@@ -1,6 +1,7 @@
 {
   "can_redo": false,
   "can_undo": false,
+  "definitions": {},
   "diagnostics": [],
   "dirty": false,
   "layout": {
@@ -125,12 +126,13 @@
   },
   "path": "foreground_ratio.ovflow.json",
   "revision": 1,
+  "subgraphs": {},
   "valid": true,
   "variable_expressions": {},
   "workflow": {
     "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
     "format": "openvision.workflow",
-    "format_version": 2,
+    "format_version": 3,
     "inputs": {
       "image_path": {
         "description": "Image to inspect.",

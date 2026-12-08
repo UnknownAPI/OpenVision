@@ -104,6 +104,13 @@ wider than the tolerance gives an invalid result, not a rejected one; the
 saved file contains the edit but no run values, and `ov run` on it agrees
 with what the application shows.
 
+`subgraphs.mjs`, 18 checks, opens a workflow that calls one subgraph twice:
+the calls are drawn with the subgraph's interface, the run gives the nested
+result, the subgraph is opened from a node, renamed there, a second subgraph
+is created from the library, the breadcrumbs lead back, and the saved
+workflow, the layout sidecar and `ov run --json` on the saved file agree
+with the application.
+
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.

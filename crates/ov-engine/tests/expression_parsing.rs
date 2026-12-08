@@ -52,11 +52,9 @@ fn expressions_are_parsed_once_per_compilation_and_never_during_a_run() {
 
     let float = || ov_core::Type::from(core_types::FLOAT);
     let expression = |text: &str| Binding::Expression(text.to_owned());
-    let node = |text: &str| NodeInstance {
-        ty: NodeTypeId::from_static("test.float"),
-        type_version: 1,
-        type_args: BTreeMap::new(),
-        inputs: [(PortId::from_static("value"), expression(text))].into(),
+    let node = |text: &str| {
+        NodeInstance::node(NodeTypeId::from_static("test.float"), 1)
+            .with_inputs([(PortId::from_static("value"), expression(text))].into())
     };
     let mut workflow = Workflow::new("parsing");
     workflow.inputs.insert(

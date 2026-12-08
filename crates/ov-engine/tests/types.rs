@@ -254,12 +254,8 @@ fn registry() -> Registry {
 }
 
 fn node(ty: &'static str, inputs: Vec<(&'static str, Binding)>) -> NodeInstance {
-    NodeInstance {
-        ty: NodeTypeId::from_static(ty),
-        type_version: 1,
-        type_args: BTreeMap::new(),
-        inputs: inputs.into_iter().map(|(p, b)| (port(p), b)).collect(),
-    }
+    NodeInstance::node(NodeTypeId::from_static(ty), 1)
+        .with_inputs(inputs.into_iter().map(|(p, b)| (port(p), b)).collect())
 }
 
 fn connect(node: &'static str, output: &'static str) -> Binding {
@@ -626,7 +622,8 @@ fn types_that_are_not_serializable_cannot_be_constants() {
     wf.nodes
         .get_mut(&NodeId::from_static("id"))
         .unwrap()
-        .type_args
+        .type_args_mut()
+        .unwrap()
         .insert(TypeVarId::from_static("t"), core_types::IMAGE.into());
     // An empty list of images is fine; an image element cannot be written.
     assert!(compile(&wf, &registry()).plan.is_some());
@@ -793,7 +790,8 @@ fn conflicting_sources_are_reported_with_both_types() {
     wf.nodes
         .get_mut(&NodeId::from_static("empty"))
         .unwrap()
-        .type_args
+        .type_args_mut()
+        .unwrap()
         .insert(TypeVarId::from_static("t"), int());
     declare(&mut wf, "s", Type::list(float()), Some("[]"));
     assert_eq!(
@@ -825,7 +823,8 @@ fn an_uninferable_parameter_needs_an_explicit_argument() {
     wf.nodes
         .get_mut(&NodeId::from_static("empty"))
         .unwrap()
-        .type_args
+        .type_args_mut()
+        .unwrap()
         .insert(TypeVarId::from_static("t"), Type::optional(GRADE.into()));
     let report = run(&wf);
     assert!(matches!(output(&report, "len"), Value::Int(0)));
@@ -860,7 +859,8 @@ fn explicit_arguments_are_validated() {
         .nodes
         .get_mut(&NodeId::from_static("empty"))
         .unwrap()
-        .type_args;
+        .type_args_mut()
+        .unwrap();
     args.insert(TypeVarId::from_static("u"), int());
     args.insert(TypeVarId::from_static("t"), Type::from(core_types::LIST));
     let mut found = codes(&compile(&wf, &registry()).diagnostics);

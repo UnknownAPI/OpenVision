@@ -10,10 +10,17 @@
 //! job and is reported as diagnostics, so an editor can pass through invalid
 //! intermediate states while the user works.
 
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
+
 use ov_core::{
-    IdError, InterfaceId, NodeId, NodeTypeId, PortId, Registry, Type, TypeVarId, VariableId,
+    IdError, InterfaceId, NodeDefinition, NodeId, NodeTypeId, PortId, Registry, SubgraphId, Type,
+    TypeVarId, VariableId,
 };
-use ov_engine::{Binding, NodeInstance, Variable, Workflow, WorkflowInput, WorkflowOutput};
+use ov_engine::{
+    Binding, GraphMut, NodeInstance, Subgraph, Variable, Workflow, WorkflowInput, WorkflowOutput,
+    operation_definition,
+};
 use serde::{Deserialize, Serialize};
 
 /// A canvas position supplied by a frontend.
@@ -38,8 +45,17 @@ pub enum EditCommand {
         /// workflow.
         position: Option<Position>,
     },
-    /// Removes nodes together with every connection from them and every
-    /// published output sourced from them.
+    /// Adds a node as it would be written in a workflow file: an instance
+    /// of a registered type or a structured operation, with its bindings.
+    /// The type must be registered and the subgraphs it runs must exist.
+    /// Without `id`, one is derived from the type or the subgraph.
+    InsertNode {
+        id: Option<NodeId>,
+        node: NodeInstance,
+        position: Option<Position>,
+    },
+    /// Removes nodes together with every connection from them, every
+    /// ordering after them and every published output sourced from them.
     RemoveNodes {
         nodes: Vec<NodeId>,
     },
@@ -62,6 +78,12 @@ pub enum EditCommand {
     Disconnect {
         node: NodeId,
         port: PortId,
+    },
+    /// States which nodes must have run before `node`, in addition to the
+    /// nodes it reads from. Replaces what was stated before.
+    SetOrder {
+        node: NodeId,
+        after: BTreeSet<NodeId>,
     },
     /// Chooses the argument of a type parameter of a generic node, or with
     /// `ty: null` leaves it to inference again.
@@ -105,6 +127,25 @@ pub enum EditCommand {
         name: String,
         description: String,
     },
+    /// Creates an empty subgraph, or changes the name and description of an
+    /// existing one.
+    SetSubgraph {
+        id: SubgraphId,
+        name: String,
+        description: String,
+    },
+    /// Removes a subgraph that no node runs any more.
+    RemoveSubgraph {
+        id: SubgraphId,
+    },
+    /// Applies a command to the graph of a subgraph instead of the
+    /// workflow's own. Every command that edits nodes, bindings, inputs,
+    /// outputs or variables can be applied this way; inside a subgraph
+    /// "workflow input" and "workflow output" mean those of the subgraph.
+    Within {
+        subgraph: SubgraphId,
+        command: Box<EditCommand>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -127,6 +168,12 @@ pub enum EditError {
     UnknownWorkflowOutput(InterfaceId),
     #[error("the workflow declares no variable `{0}`")]
     UnknownVariable(VariableId),
+    #[error("there is no subgraph `{0}`")]
+    UnknownSubgraph(SubgraphId),
+    #[error("subgraph `{subgraph}` is still run by {user}")]
+    SubgraphInUse { subgraph: SubgraphId, user: String },
+    #[error("this command does not edit a graph and cannot be applied within a subgraph")]
+    NotAGraphCommand,
     #[error(transparent)]
     InvalidId(#[from] IdError),
 }
@@ -134,13 +181,97 @@ pub enum EditError {
 /// What applying a command did beyond changing the workflow.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct EditEffect {
-    /// A node that was created, with the position requested for it.
-    pub added: Option<(NodeId, Option<Position>)>,
+    /// A node that was created: the graph it is in and the position
+    /// requested for it.
+    pub added: Option<(Option<SubgraphId>, NodeId, Option<Position>)>,
 }
 
-/// Applies `command` to `workflow`. On error the workflow is unchanged.
+/// Applies `command` to `workflow`. On error the workflow may be partly
+/// changed: callers apply commands to a copy.
 pub(crate) fn apply(
     workflow: &mut Workflow,
+    registry: &Registry,
+    command: EditCommand,
+) -> Result<EditEffect, EditError> {
+    match command {
+        EditCommand::Within { subgraph, command } => {
+            // The subgraph is taken out while it is edited, so that the
+            // interfaces of the others stay readable.
+            let mut edited = workflow
+                .subgraphs
+                .remove(&subgraph)
+                .ok_or_else(|| EditError::UnknownSubgraph(subgraph.clone()))?;
+            let result =
+                apply_to_graph(edited.graph_mut(), &workflow.subgraphs, registry, *command);
+            workflow.subgraphs.insert(subgraph.clone(), edited);
+            let mut effect = result?;
+            if let Some(added) = &mut effect.added {
+                added.0 = Some(subgraph);
+            }
+            Ok(effect)
+        }
+        EditCommand::SetSubgraph {
+            id,
+            name,
+            description,
+        } => {
+            let subgraph = workflow.subgraphs.entry(id).or_default();
+            subgraph.name = name;
+            subgraph.description = description;
+            Ok(EditEffect::default())
+        }
+        EditCommand::RemoveSubgraph { id } => {
+            if !workflow.subgraphs.contains_key(&id) {
+                return Err(EditError::UnknownSubgraph(id));
+            }
+            let runs = |nodes: &BTreeMap<NodeId, NodeInstance>| {
+                nodes
+                    .iter()
+                    .find(|(_, instance)| instance.kind.subgraphs().contains(&&id))
+                    .map(|(node, _)| node.clone())
+            };
+            let user = runs(&workflow.nodes)
+                .map(|node| format!("node `{node}`"))
+                .or_else(|| {
+                    workflow
+                        .subgraphs
+                        .iter()
+                        .filter(|(other, _)| **other != id)
+                        .find_map(|(other, subgraph)| {
+                            runs(&subgraph.nodes)
+                                .map(|node| format!("node `{node}` of subgraph `{other}`"))
+                        })
+                });
+            if let Some(user) = user {
+                return Err(EditError::SubgraphInUse { subgraph: id, user });
+            }
+            workflow.subgraphs.remove(&id);
+            Ok(EditEffect::default())
+        }
+        EditCommand::SetMetadata { name, description } => {
+            workflow.name = name;
+            workflow.description = description;
+            Ok(EditEffect::default())
+        }
+        command => {
+            let graph = GraphMut {
+                inputs: &mut workflow.inputs,
+                outputs: &mut workflow.outputs,
+                variables: &mut workflow.variables,
+                nodes: &mut workflow.nodes,
+            };
+            apply_to_graph(graph, &workflow.subgraphs, registry, command)
+        }
+    }
+}
+
+type Subgraphs = BTreeMap<SubgraphId, Subgraph>;
+
+/// Applies a command that edits one graph. `subgraphs` are the subgraphs
+/// the nodes of the graph can run.
+fn apply_to_graph(
+    workflow: GraphMut<'_>,
+    subgraphs: &Subgraphs,
     registry: &Registry,
     command: EditCommand,
 ) -> Result<EditEffect, EditError> {
@@ -154,23 +285,43 @@ pub(crate) fn apply(
             let registered = registry
                 .node(&node_type)
                 .ok_or_else(|| EditError::UnknownNodeType(node_type.clone()))?;
+            let instance = NodeInstance::node(node_type, registered.definition.version);
+            return apply_to_graph(
+                workflow,
+                subgraphs,
+                registry,
+                EditCommand::InsertNode {
+                    id,
+                    node: instance,
+                    position,
+                },
+            );
+        }
+        EditCommand::InsertNode { id, node, position } => {
+            if let Some(ty) = node.node_type() {
+                if registry.node(ty).is_none() {
+                    return Err(EditError::UnknownNodeType(ty.clone()));
+                }
+            }
+            for subgraph in node.kind.subgraphs() {
+                if !subgraphs.contains_key(subgraph) {
+                    return Err(EditError::UnknownSubgraph(subgraph.clone()));
+                }
+            }
             let id = match id {
                 Some(id) if workflow.nodes.contains_key(&id) => {
                     return Err(EditError::DuplicateNode(id));
                 }
                 Some(id) => id,
-                None => fresh_node_id(workflow, &node_type)?,
+                None => fresh_node_id(workflow.nodes, &node)?,
             };
-            workflow.nodes.insert(
-                id.clone(),
-                NodeInstance {
-                    ty: node_type,
-                    type_version: registered.definition.version,
-                    type_args: Default::default(),
-                    inputs: Default::default(),
-                },
-            );
-            effect.added = Some((id, position));
+            for other in &node.after {
+                if !workflow.nodes.contains_key(other) {
+                    return Err(EditError::UnknownNode(other.clone()));
+                }
+            }
+            workflow.nodes.insert(id.clone(), node);
+            effect.added = Some((None, id, position));
         }
         EditCommand::RemoveNodes { nodes } => {
             for id in &nodes {
@@ -185,6 +336,7 @@ pub(crate) fn apply(
                 instance.inputs.retain(|_, binding| {
                     !matches!(binding, Binding::Connection { node, .. } if nodes.contains(node))
                 });
+                instance.after.retain(|node| !nodes.contains(node));
             }
             workflow
                 .outputs
@@ -195,12 +347,12 @@ pub(crate) fn apply(
             port,
             binding,
         } => {
-            check_input_port(workflow, registry, &node, &port)?;
+            check_input_port(workflow.nodes, subgraphs, registry, &node, &port)?;
             match &binding {
                 Some(Binding::Connection {
                     node: source,
                     port: source_port,
-                }) => check_output_port(workflow, registry, source, source_port)?,
+                }) => check_output_port(workflow.nodes, subgraphs, registry, source, source_port)?,
                 Some(Binding::Input(input)) if !workflow.inputs.contains_key(input) => {
                     return Err(EditError::UnknownWorkflowInput(input.clone()));
                 }
@@ -209,7 +361,7 @@ pub(crate) fn apply(
                 }
                 _ => {}
             }
-            let inputs = &mut instance_mut(workflow, &node)?.inputs;
+            let inputs = &mut instance_mut(workflow.nodes, &node)?.inputs;
             match binding {
                 Some(binding) => {
                     inputs.insert(port, binding);
@@ -225,8 +377,9 @@ pub(crate) fn apply(
             to_node,
             to_port,
         } => {
-            return apply(
+            return apply_to_graph(
                 workflow,
+                subgraphs,
                 registry,
                 EditCommand::SetBinding {
                     node: to_node,
@@ -239,25 +392,39 @@ pub(crate) fn apply(
             );
         }
         EditCommand::Disconnect { node, port } => {
-            let inputs = &mut instance_mut(workflow, &node)?.inputs;
+            let inputs = &mut instance_mut(workflow.nodes, &node)?.inputs;
             if matches!(inputs.get(&port), Some(Binding::Connection { .. })) {
                 inputs.remove(&port);
             }
         }
+        EditCommand::SetOrder { node, after } => {
+            for other in &after {
+                if !workflow.nodes.contains_key(other) {
+                    return Err(EditError::UnknownNode(other.clone()));
+                }
+            }
+            instance_mut(workflow.nodes, &node)?.after = after;
+        }
         EditCommand::SetTypeArgument { node, param, ty } => {
-            let instance = instance_mut(workflow, &node)?;
-            if let Some(registered) = registry.node(&instance.ty) {
-                let declared = &registered.definition.type_params;
+            let instance = instance_mut(workflow.nodes, &node)?;
+            let declared = instance
+                .node_type()
+                .and_then(|ty| registry.node(ty))
+                .map(|registered| &registered.definition.type_params);
+            if let Some(declared) = declared {
                 if !declared.iter().any(|declared| declared.id == param) {
                     return Err(EditError::UnknownTypeParameter { node, param });
                 }
             }
+            let Some(type_args) = instance.type_args_mut() else {
+                return Err(EditError::UnknownTypeParameter { node, param });
+            };
             match ty {
                 Some(ty) => {
-                    instance.type_args.insert(param, ty);
+                    type_args.insert(param, ty);
                 }
                 None => {
-                    instance.type_args.remove(&param);
+                    type_args.remove(&param);
                 }
             }
         }
@@ -275,7 +442,13 @@ pub(crate) fn apply(
             }
         }
         EditCommand::SetWorkflowOutput { id, output } => {
-            check_output_port(workflow, registry, &output.source.node, &output.source.port)?;
+            check_output_port(
+                workflow.nodes,
+                subgraphs,
+                registry,
+                &output.source.node,
+                &output.source.port,
+            )?;
             workflow.outputs.insert(id, output);
         }
         EditCommand::RemoveWorkflowOutput { id } => {
@@ -296,38 +469,54 @@ pub(crate) fn apply(
                 );
             }
         }
-        EditCommand::SetMetadata { name, description } => {
-            workflow.name = name;
-            workflow.description = description;
-        }
+        EditCommand::Within { .. }
+        | EditCommand::SetSubgraph { .. }
+        | EditCommand::RemoveSubgraph { .. }
+        | EditCommand::SetMetadata { .. } => return Err(EditError::NotAGraphCommand),
     }
     Ok(effect)
 }
 
+type Nodes = BTreeMap<NodeId, NodeInstance>;
+
 fn instance_mut<'a>(
-    workflow: &'a mut Workflow,
+    nodes: &'a mut Nodes,
     node: &NodeId,
 ) -> Result<&'a mut NodeInstance, EditError> {
-    workflow
-        .nodes
+    nodes
         .get_mut(node)
         .ok_or_else(|| EditError::UnknownNode(node.clone()))
 }
 
-/// The node must exist. If its type is registered, the port must be one of
-/// its inputs; for an unregistered type nothing more can be checked.
+/// The ports of a node as far as they are known: from the registry for a
+/// registered type, from the subgraphs it runs for a structured operation.
+pub(crate) fn definition_of<'a>(
+    instance: &NodeInstance,
+    subgraphs: &Subgraphs,
+    registry: &'a Registry,
+) -> Option<Cow<'a, NodeDefinition>> {
+    match instance.node_type() {
+        Some(ty) => registry
+            .node(ty)
+            .map(|registered| Cow::Borrowed(&registered.definition)),
+        None => operation_definition(subgraphs, &instance.kind).map(Cow::Owned),
+    }
+}
+
+/// The node must exist. If its ports are known, the port must be one of
+/// its inputs; otherwise nothing more can be checked.
 fn check_input_port(
-    workflow: &Workflow,
+    nodes: &Nodes,
+    subgraphs: &Subgraphs,
     registry: &Registry,
     node: &NodeId,
     port: &PortId,
 ) -> Result<(), EditError> {
-    let instance = workflow
-        .nodes
+    let instance = nodes
         .get(node)
         .ok_or_else(|| EditError::UnknownNode(node.clone()))?;
-    match registry.node(&instance.ty) {
-        Some(registered) if registered.definition.input(port.as_str()).is_none() => {
+    match definition_of(instance, subgraphs, registry) {
+        Some(definition) if definition.input(port.as_str()).is_none() => {
             Err(EditError::UnknownInputPort {
                 node: node.clone(),
                 port: port.clone(),
@@ -338,17 +527,17 @@ fn check_input_port(
 }
 
 fn check_output_port(
-    workflow: &Workflow,
+    nodes: &Nodes,
+    subgraphs: &Subgraphs,
     registry: &Registry,
     node: &NodeId,
     port: &PortId,
 ) -> Result<(), EditError> {
-    let instance = workflow
-        .nodes
+    let instance = nodes
         .get(node)
         .ok_or_else(|| EditError::UnknownNode(node.clone()))?;
-    match registry.node(&instance.ty) {
-        Some(registered) if registered.definition.output(port.as_str()).is_none() => {
+    match definition_of(instance, subgraphs, registry) {
+        Some(definition) if definition.output(port.as_str()).is_none() => {
             Err(EditError::UnknownOutputPort {
                 node: node.clone(),
                 port: port.clone(),
@@ -359,15 +548,18 @@ fn check_output_port(
 }
 
 /// `std.image.threshold` → `threshold`, then `threshold_2`, `threshold_3`, …
-fn fresh_node_id(workflow: &Workflow, node_type: &NodeTypeId) -> Result<NodeId, EditError> {
-    let base = node_type
-        .as_str()
-        .rsplit('.')
-        .next()
-        .unwrap_or(node_type.as_str());
+/// A structured operation is named after the first subgraph it runs.
+fn fresh_node_id(nodes: &Nodes, node: &NodeInstance) -> Result<NodeId, EditError> {
+    let subgraphs = node.kind.subgraphs();
+    let name = match (node.node_type(), subgraphs.first()) {
+        (Some(ty), _) => ty.as_str(),
+        (None, Some(subgraph)) => subgraph.as_str(),
+        (None, None) => node.kind.name(),
+    };
+    let base = name.rsplit('.').next().unwrap_or(name);
     let mut candidate = NodeId::new(base)?;
     let mut suffix = 2u32;
-    while workflow.nodes.contains_key(&candidate) {
+    while nodes.contains_key(&candidate) {
         candidate = NodeId::new(format!("{base}_{suffix}"))?;
         suffix += 1;
     }

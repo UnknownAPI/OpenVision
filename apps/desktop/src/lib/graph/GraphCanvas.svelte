@@ -16,7 +16,7 @@
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
   import { connection, mayConnect } from '$lib/graph/connection.svelte';
-  import { NODE_MIME } from '$lib/graph/dnd';
+  import { NODE_MIME, SUBGRAPH_MIME } from '$lib/graph/dnd';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
@@ -42,10 +42,11 @@
     edges = graph.edges.map((edge) => ({ ...edge }));
   });
 
-  // A different document: take its stored viewport.
+  // A different document or a different graph of it: take its stored viewport.
   $effect(() => {
     void model.documentEpoch;
-    const stored = untrack(() => model.doc?.layout.viewport);
+    void model.scope;
+    const stored = untrack(() => model.current?.viewport);
     if (stored) viewport = { ...stored };
   });
 
@@ -99,7 +100,7 @@
   }
 
   function viewportMoved(next: Viewport) {
-    const stored = model.doc?.layout.viewport;
+    const stored = model.current?.viewport;
     const same =
       stored &&
       Math.round(next.x) === stored.x &&
@@ -110,21 +111,35 @@
 
   function drop(event: DragEvent) {
     const nodeType = event.dataTransfer?.getData(NODE_MIME);
-    if (!nodeType) return;
+    const subgraph = event.dataTransfer?.getData(SUBGRAPH_MIME);
+    if (!nodeType && !subgraph) return;
     event.preventDefault();
     const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    void model.addNode(nodeType, position);
+    if (nodeType) void model.addNode(nodeType, position);
+    else if (subgraph) void model.addCall(subgraph, position);
+  }
+
+  // A node that runs a subgraph offers to open it. The node renderer only
+  // marks the control; where it leads is decided here.
+  function opened(event: MouseEvent) {
+    const control = (event.target as Element | null)?.closest('[data-open-subgraph]');
+    const subgraph = control?.getAttribute('data-open-subgraph');
+    if (subgraph) model.enterSubgraph(subgraph);
   }
 </script>
 
+<!-- The click handler only routes clicks on buttons inside nodes; those buttons are reachable by keyboard themselves. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="h-full w-full"
   role="application"
   aria-label="Workflow graph"
   ondragover={(event) => {
-    if (event.dataTransfer?.types.includes(NODE_MIME)) event.preventDefault();
+    const types = event.dataTransfer?.types;
+    if (types?.includes(NODE_MIME) || types?.includes(SUBGRAPH_MIME)) event.preventDefault();
   }}
   ondrop={drop}
+  onclick={opened}
 >
   <SvelteFlow
     bind:nodes

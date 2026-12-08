@@ -18,6 +18,11 @@ exactly one source ([ADR 0003](adr/0003-input-bindings.md)):
 Connections must form a DAG. Loops and feedback will be explicit constructs,
 never arbitrary cycles.
 
+A node may instead **call a subgraph** — a named graph with a typed
+interface stored in the same workflow — and may name nodes it must run
+`after`. See [subgraphs.md](subgraphs.md) for both, for nested execution,
+error paths and execution budgets.
+
 A workflow declares **inputs** (id, type, optional default) and **published
 outputs** (id, type, optional unit, source port). Everything else is private.
 
@@ -51,6 +56,9 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `unknown-field` | error | an expression reads or sets a field the structure does not have |
 | `untyped-expression` | error | `none`, `#variant`, `{…}` or `[]` where nothing says which type is meant |
 | `expression-evaluation` | error | an expression that reads only constants always fails (division by zero, overflow, …) |
+| `unknown-subgraph` | error | a node calls a subgraph the workflow does not declare |
+| `recursive-subgraph` | error | a subgraph runs itself, directly or through others; reported at every subgraph on the cycle |
+| `unknown-predecessor` | error | `after` names a node that is not in the same graph |
 | `node-version-mismatch` | warning | instance authored against another definition version |
 | `missing-workflow-input` | error (run time) | no value and no default |
 | `invalid-value` | error (run time) | a node output, supplied workflow input or supplied variable does not have the shape of its resolved type (wrong variant, element or field) |
@@ -58,8 +66,8 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `variable-not-configurable` | error (run time) | a value was supplied for a constant or execution variable |
 | `internal` | error | engine invariant violated (a bug) |
 
-Each diagnostic carries a location (node, port, interface id and/or
-variable id). Variables are described in [variables.md](variables.md).
+Each diagnostic carries a location (subgraph, node, port, interface id
+and/or variable id; no subgraph means the workflow's own graph). Variables are described in [variables.md](variables.md).
 
 A diagnostic about an expression is located at the port or variable the
 expression belongs to and also carries a `span`, the byte range of the
@@ -100,8 +108,15 @@ the executor, so stateful nodes keep state across runs until
    it had accumulated is lost. A panicking expression function fails the
    evaluation the same way. What is and is not contained:
    [ADR 0017](adr/0017-panic-containment.md).
-6. Cancellation is checked before each node; long-running nodes may poll
-   `ctx.is_cancelled()`.
+6. Cancellation is checked before each node, nested ones included;
+   long-running nodes may poll `ctx.is_cancelled()`.
+7. Before each node the run's budget is checked (`RunOptions::budget`:
+   call depth, number of executed nodes, duration). A node refused by it
+   fails with kind `budget`; see [subgraphs.md](subgraphs.md#budgets).
+
+Node error kinds: `invalid_input`, `io`, `processing`, `cancelled`,
+`budget`, `internal`. An error raised inside a subgraph carries the path of
+calls that led to it.
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

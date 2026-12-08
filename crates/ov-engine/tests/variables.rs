@@ -99,12 +99,8 @@ fn registry() -> Registry {
 }
 
 fn node(ty: &'static str, inputs: Vec<(&'static str, Binding)>) -> NodeInstance {
-    NodeInstance {
-        ty: NodeTypeId::from_static(ty),
-        type_version: 1,
-        type_args: BTreeMap::new(),
-        inputs: inputs.into_iter().map(|(p, b)| (port(p), b)).collect(),
-    }
+    NodeInstance::node(NodeTypeId::from_static(ty), 1)
+        .with_inputs(inputs.into_iter().map(|(p, b)| (port(p), b)).collect())
 }
 
 fn connect(node: &'static str, output: &'static str) -> Binding {

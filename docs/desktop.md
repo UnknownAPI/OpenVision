@@ -281,6 +281,10 @@ Stated so that nothing here is mistaken for more than it is.
 - **Expressions draw no wires.** A node output read by an expression orders
   execution but is not shown as an edge; the editor lists what is read.
   There is no syntax highlighting.
+- **Subgraphs show no run results.** A subgraph can be opened, edited,
+  created and called ([subgraphs.md](subgraphs.md#in-the-desktop-editor)),
+  but status, values and timings are shown on the workflow's own graph only.
+  Nodes cannot yet be extracted into a subgraph, and `after` cannot be edited.
 - **Layout changes are not undoable.**
 - **Constants exist for serializable types only.** Images and opaque
   extension values must be connected or bound to a workflow input.

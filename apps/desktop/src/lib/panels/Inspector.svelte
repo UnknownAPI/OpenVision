@@ -22,11 +22,17 @@
   let { model }: { model: AppModel } = $props();
 
   const view = $derived(model.graph.nodes.find((node) => node.id === model.selectedNode)?.data ?? null);
-  const definition = $derived(view ? (model.definitions.get(view.typeId)?.definition ?? null) : null);
-  const instance = $derived(view ? (model.doc?.workflow.nodes[view.nodeId] ?? null) : null);
-  const workflowInputs = $derived(Object.entries(model.doc?.workflow.inputs ?? {}));
-  const workflowOutputs = $derived(Object.entries(model.doc?.workflow.outputs ?? {}));
-  const variables = $derived(Object.entries(model.doc?.workflow.variables ?? {}));
+  // A registered node is described by the catalog, a structured operation
+  // by the definition the backend derived for it.
+  const definition = $derived(
+    view
+      ? (model.definitions.get(view.typeId)?.definition ?? model.current?.definitions[view.nodeId] ?? null)
+      : null,
+  );
+  const instance = $derived(view ? (model.current?.nodes[view.nodeId] ?? null) : null);
+  const workflowInputs = $derived(Object.entries(model.current?.inputs ?? {}));
+  const workflowOutputs = $derived(Object.entries(model.current?.outputs ?? {}));
+  const variables = $derived(Object.entries(model.current?.variables ?? {}));
   const results = $derived(view ? (model.run?.node_outputs[view.nodeId] ?? []) : []);
 
   type Mode = 'default' | 'const' | 'input' | 'connection' | 'variable' | 'expression';
@@ -166,7 +172,21 @@
         <div class="font-mono text-[10px] text-muted-foreground">
           {view.nodeId} · {view.typeId}{definition ? ` v${definition.version}` : ''}
         </div>
-        {#if !view.known}
+        {#each view.subgraphs as subgraph (subgraph)}
+          <button
+            class="mt-1 mr-1 border px-1.5 py-0.5 font-mono text-[10px] hover:bg-accent"
+            title="Show the graph of this subgraph"
+            data-testid="open-subgraph-{subgraph}"
+            onclick={() => model.enterSubgraph(subgraph)}
+          >
+            open {subgraph}
+          </button>
+        {/each}
+        {#if !view.known && view.subgraphs.length > 0}
+          <div class="mt-1 text-xs text-destructive">
+            A subgraph this node runs does not exist. Create it, or remove the node.
+          </div>
+        {:else if !view.known}
           <div class="mt-1 text-xs text-destructive">
             This node type is not registered. Install the extension that provides it, or remove the node.
           </div>
@@ -174,7 +194,7 @@
           <div class="mt-1 text-xs text-muted-foreground">{view.description}</div>
           <div class="mt-1 flex flex-wrap gap-1 text-[10px] text-muted-foreground">
             <span class="border px-1">{view.category}</span>
-            <span class="border px-1" title="Extension that registered this node">{view.extension}</span>
+            {#if view.extension}<span class="border px-1" title="Extension that registered this node">{view.extension}</span>{/if}
             {#if definition?.capabilities.stateful}<span class="border px-1">stateful</span>{/if}
             {#if definition && !definition.capabilities.deterministic}<span class="border px-1">non-deterministic</span>{/if}
             {#if definition?.capabilities.side_effects}<span class="border border-warning px-1 text-warning">side effects</span>{/if}

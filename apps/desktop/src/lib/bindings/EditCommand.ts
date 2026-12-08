@@ -2,9 +2,11 @@
 import type { Binding } from "./Binding";
 import type { InterfaceId } from "./InterfaceId";
 import type { NodeId } from "./NodeId";
+import type { NodeInstance } from "./NodeInstance";
 import type { NodeTypeId } from "./NodeTypeId";
 import type { PortId } from "./PortId";
 import type { Position } from "./Position";
+import type { SubgraphId } from "./SubgraphId";
 import type { Type } from "./Type";
 import type { TypeVarId } from "./TypeVarId";
 import type { Variable } from "./Variable";
@@ -20,4 +22,4 @@ export type EditCommand = { "op": "add_node", node_type: NodeTypeId, id: NodeId 
  * Where an editor should draw it. Stored in the layout, not the
  * workflow.
  */
-position: Position | null, } | { "op": "remove_nodes", nodes: Array<NodeId>, } | { "op": "set_binding", node: NodeId, port: PortId, binding: Binding | null, } | { "op": "connect", from_node: NodeId, from_port: PortId, to_node: NodeId, to_port: PortId, } | { "op": "disconnect", node: NodeId, port: PortId, } | { "op": "set_type_argument", node: NodeId, param: TypeVarId, type: Type | null, } | { "op": "set_workflow_input", id: InterfaceId, input: WorkflowInput, } | { "op": "remove_workflow_input", id: InterfaceId, } | { "op": "set_workflow_output", id: InterfaceId, output: WorkflowOutput, } | { "op": "remove_workflow_output", id: InterfaceId, } | { "op": "set_variable", id: VariableId, variable: Variable, } | { "op": "remove_variable", id: VariableId, } | { "op": "set_metadata", name: string, description: string, };
+position: Position | null, } | { "op": "insert_node", id: NodeId | null, node: NodeInstance, position: Position | null, } | { "op": "remove_nodes", nodes: Array<NodeId>, } | { "op": "set_binding", node: NodeId, port: PortId, binding: Binding | null, } | { "op": "connect", from_node: NodeId, from_port: PortId, to_node: NodeId, to_port: PortId, } | { "op": "disconnect", node: NodeId, port: PortId, } | { "op": "set_order", node: NodeId, after: Array<NodeId>, } | { "op": "set_type_argument", node: NodeId, param: TypeVarId, type: Type | null, } | { "op": "set_workflow_input", id: InterfaceId, input: WorkflowInput, } | { "op": "remove_workflow_input", id: InterfaceId, } | { "op": "set_workflow_output", id: InterfaceId, output: WorkflowOutput, } | { "op": "remove_workflow_output", id: InterfaceId, } | { "op": "set_variable", id: VariableId, variable: Variable, } | { "op": "remove_variable", id: VariableId, } | { "op": "set_metadata", name: string, description: string, } | { "op": "set_subgraph", id: SubgraphId, name: string, description: string, } | { "op": "remove_subgraph", id: SubgraphId, } | { "op": "within", subgraph: SubgraphId, command: EditCommand, };

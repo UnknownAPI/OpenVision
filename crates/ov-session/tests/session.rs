@@ -507,7 +507,10 @@ fn a_type_argument_can_be_chosen_cleared_undone_and_redone() {
     // The consumer's parameter follows from the connection.
     assert_eq!(state.node_types[&node("length")].type_args[&t], string);
     assert_eq!(
-        state.workflow.nodes[&node("empty")].type_args.get(&t),
+        state.workflow.nodes[&node("empty")]
+            .type_args()
+            .unwrap()
+            .get(&t),
         Some(&string)
     );
 
@@ -527,7 +530,12 @@ fn a_type_argument_can_be_chosen_cleared_undone_and_redone() {
     );
 
     s.apply(choose(None)).unwrap();
-    assert!(s.workflow().nodes[&node("empty")].type_args.is_empty());
+    assert!(
+        s.workflow().nodes[&node("empty")]
+            .type_args()
+            .unwrap()
+            .is_empty()
+    );
     assert!(!s.state().valid);
 }
 

@@ -25,9 +25,10 @@
 
   let { model }: { model: AppModel } = $props();
 
-  const workflow = $derived(model.doc?.workflow ?? null);
+  const workflow = $derived(model.current);
   const variables = $derived(Object.entries(workflow?.variables ?? {}) as [VariableId, Variable][]);
-  const runVariables = $derived(model.doc?.layout.run_variables ?? {});
+  // Only the workflow itself has configuration variables a run can set.
+  const runVariables = $derived(model.scope === null ? (model.doc?.layout.run_variables ?? {}) : {});
   const types = $derived(model.types);
 
   const SCOPES: { value: VariableScope; label: string; hint: string }[] = [
@@ -114,7 +115,7 @@
   }
 
   function problems(id: VariableId) {
-    return model.diagnostics.filter((d) => d.location.variable === id);
+    return model.scopeDiagnostics.filter((d) => d.location.variable === id);
   }
 </script>
 

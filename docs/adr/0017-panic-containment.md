@@ -70,6 +70,12 @@ with its location. The engine does not install or replace a hook.
   discarding the instance and its outputs; it must be re-examined if nodes
   ever receive mutable access to shared engine state.
 
+Nodes inside a subgraph ([ADR 0019](0019-structured-execution-model.md))
+are executed by the same code path as top-level nodes, one nested executor
+per call, so their panics are contained in the same way and fail the calling
+node with the path of the node that panicked
+(`a_panic_inside_a_subgraph_fails_the_call_and_nothing_else`).
+
 ## Not contained
 
 - Aborts: stack overflow, out of memory, a panic while panicking, a panic

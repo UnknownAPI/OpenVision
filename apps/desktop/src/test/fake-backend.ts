@@ -17,6 +17,9 @@ import catalogJson from './fixtures/catalog.json';
 import dimensionalDocumentJson from './fixtures/dimensional-document.json';
 import dimensionalRunJson from './fixtures/dimensional-run.json';
 import documentJson from './fixtures/document.json';
+import subgraphsBrokenDocumentJson from './fixtures/subgraphs-broken-document.json';
+import subgraphsDocumentJson from './fixtures/subgraphs-document.json';
+import subgraphsRunJson from './fixtures/subgraphs-run.json';
 import expressionChecksJson from './fixtures/expression-checks.json';
 import expressionsDocumentJson from './fixtures/expressions-document.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
@@ -40,6 +43,10 @@ export const fixtures = {
   /** The dimensional-inspection example: structures, an enum, a list, an opaque value. */
   dimensionalDocument: () => clone<DocumentState>(dimensionalDocumentJson),
   dimensionalRun: () => clone<RunView>(dimensionalRunJson),
+  /** A subgraph, two calls of it, and a problem inside the subgraph. */
+  subgraphsDocument: () => clone<DocumentState>(subgraphsDocumentJson),
+  subgraphsBrokenDocument: () => clone<DocumentState>(subgraphsBrokenDocumentJson),
+  subgraphsRun: () => clone<RunView>(subgraphsRunJson),
   run: () => clone<RunView>(runJson),
   failedRun: () => clone<RunView>(failedRunJson),
   /** The encoded preview of the first image of `run`, as served by the app. */
@@ -99,12 +106,12 @@ export class FakeBackend implements Backend {
     });
   /** What `connectionCandidates` answers. Tests may replace it. */
   candidates: PortRef[] = [];
-  connectionCandidates = (node: string, port: string, direction: string) =>
-    this.#answer('connectionCandidates', [node, port, direction], () => this.candidates);
+  connectionCandidates = (subgraph: string | null, node: string, port: string, direction: string) =>
+    this.#answer('connectionCandidates', [subgraph, node, port, direction], () => this.candidates);
   /** Answers recorded from the real backend; anything else has no type and no problems. */
   checks = fixtures.expressionChecks();
-  checkExpression = (target: ExpressionTarget, text: string) =>
-    this.#answer('checkExpression', [target, text], (): ExpressionCheck => {
+  checkExpression = (subgraph: string | null, target: ExpressionTarget, text: string) =>
+    this.#answer('checkExpression', [subgraph, target, text], (): ExpressionCheck => {
       const key = JSON.stringify(target);
       const known = this.checks.find((check) => check.text === text && JSON.stringify(check.target) === key);
       return known?.result ?? { valid: true, ty: null, expected: null, problems: [], variables: [], inputs: [], nodes: [] };

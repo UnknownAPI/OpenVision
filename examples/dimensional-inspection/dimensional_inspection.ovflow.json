@@ -1,45 +1,75 @@
 {
   "format": "openvision.workflow",
-  "format_version": 2,
+  "format_version": 3,
   "name": "Dimensional Inspection",
   "description": "Judges repeated measurements of one dimension against a tolerance.",
   "inputs": {
     "measurements": {
-      "type": { "type": "core.list", "args": ["core.float"] },
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
       "description": "Measurements of the dimension, in millimetres.",
-      "default": [10.0, 10.125, 9.75, 10.125]
+      "default": [
+        10.0,
+        10.125,
+        9.75,
+        10.125
+      ]
     }
   },
   "outputs": {
+    "limits": {
+      "type": "example.limits",
+      "description": "The acceptance interval that was applied.",
+      "source": {
+        "node": "limits",
+        "port": "result"
+      }
+    },
     "pass": {
       "type": "core.bool",
       "description": "Whether the part is accepted.",
-      "source": { "node": "pass", "port": "result" }
+      "source": {
+        "node": "pass",
+        "port": "result"
+      }
     },
     "reason": {
       "type": "core.string",
       "description": "Why the part was accepted or rejected.",
-      "source": { "node": "reason", "port": "result" }
+      "source": {
+        "node": "reason",
+        "port": "result"
+      }
     },
     "report": {
       "type": "example.dimension_report",
       "description": "Summary of the measurements.",
-      "source": { "node": "report", "port": "value" }
-    },
-    "limits": {
-      "type": "example.limits",
-      "description": "The acceptance interval that was applied.",
-      "source": { "node": "limits", "port": "result" }
+      "source": {
+        "node": "report",
+        "port": "value"
+      }
     }
   },
   "variables": {
-    "spec": {
-      "name": "Specification",
-      "type": "example.tolerance",
-      "scope": "constant",
-      "value": { "nominal": 10.0, "minus": 0.25, "plus": 0.25 },
-      "unit": "mm",
-      "description": "The drawing dimension and its tolerance."
+    "guard_band": {
+      "name": "Guard Band",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 0.0,
+      "description": "Narrows the limits on both sides to allow for measurement uncertainty.",
+      "unit": "mm"
+    },
+    "limits": {
+      "name": "Limits",
+      "type": "example.limits",
+      "scope": "execution",
+      "source": {
+        "expression": "example.limits(spec, guard_band)"
+      }
     },
     "mode": {
       "name": "Mode",
@@ -48,64 +78,70 @@
       "value": "every",
       "description": "Whether every measurement or only their mean must be within the limits."
     },
-    "guard_band": {
-      "name": "Guard Band",
-      "type": "core.float",
-      "scope": "configuration",
-      "value": 0.0,
-      "unit": "mm",
-      "description": "Narrows the limits on both sides to allow for measurement uncertainty."
-    },
-    "limits": {
-      "name": "Limits",
-      "type": "example.limits",
-      "scope": "execution",
-      "source": { "expression": "example.limits(spec, guard_band)" }
+    "spec": {
+      "name": "Specification",
+      "type": "example.tolerance",
+      "scope": "constant",
+      "value": {
+        "minus": 0.25,
+        "nominal": 10.0,
+        "plus": 0.25
+      },
+      "description": "The drawing dimension and its tolerance.",
+      "unit": "mm"
     }
   },
   "nodes": {
     "count": {
       "type": "std.list.length",
       "type_version": 1,
-      "inputs": { "list": { "input": "measurements" } }
-    },
-    "smallest": {
-      "type": "std.list.min",
-      "type_version": 1,
-      "inputs": { "list": { "input": "measurements" } }
-    },
-    "largest": {
-      "type": "std.list.max",
-      "type_version": 1,
-      "inputs": { "list": { "input": "measurements" } }
-    },
-    "low": {
-      "type": "std.optional.require",
-      "type_version": 1,
-      "inputs": { "optional": { "connection": { "node": "smallest", "port": "item" } } }
+      "inputs": {
+        "list": {
+          "input": "measurements"
+        }
+      }
     },
     "high": {
       "type": "std.optional.require",
       "type_version": 1,
-      "inputs": { "optional": { "connection": { "node": "largest", "port": "item" } } }
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "largest",
+            "port": "item"
+          }
+        }
+      }
     },
-    "report": {
-      "type": "example.dimension_report.make",
+    "largest": {
+      "type": "std.list.max",
       "type_version": 1,
       "inputs": {
-        "count": { "connection": { "node": "count", "port": "result" } },
-        "mean": { "expression": "mean(@measurements)" },
-        "smallest": { "connection": { "node": "low", "port": "value" } },
-        "largest": { "connection": { "node": "high", "port": "value" } },
-        "worst_deviation": {
-          "expression": "// The signed deviation that is largest in magnitude.\nif abs(example.deviation($low.value, spec)) > abs(example.deviation($high.value, spec))\n  then example.deviation($low.value, spec)\n  else example.deviation($high.value, spec)"
+        "list": {
+          "input": "measurements"
         }
       }
     },
     "limits": {
       "type": "std.value.identity",
       "type_version": 1,
-      "inputs": { "value": { "variable": "limits" } }
+      "inputs": {
+        "value": {
+          "variable": "limits"
+        }
+      }
+    },
+    "low": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "smallest",
+            "port": "item"
+          }
+        }
+      }
     },
     "pass": {
       "type": "std.value.identity",
@@ -122,6 +158,45 @@
       "inputs": {
         "value": {
           "expression": "if $pass.result then \"within limits\"\nelse if mode == #mean then \"mean outside limits\"\nelse if example.within($report.value.smallest, limits) then \"above upper limit\"\nelse if example.within($report.value.largest, limits) then \"below lower limit\"\nelse \"below and above limits\""
+        }
+      }
+    },
+    "report": {
+      "type": "example.dimension_report.make",
+      "type_version": 1,
+      "inputs": {
+        "count": {
+          "connection": {
+            "node": "count",
+            "port": "result"
+          }
+        },
+        "largest": {
+          "connection": {
+            "node": "high",
+            "port": "value"
+          }
+        },
+        "mean": {
+          "expression": "mean(@measurements)"
+        },
+        "smallest": {
+          "connection": {
+            "node": "low",
+            "port": "value"
+          }
+        },
+        "worst_deviation": {
+          "expression": "// The signed deviation that is largest in magnitude.\nif abs(example.deviation($low.value, spec)) > abs(example.deviation($high.value, spec))\n  then example.deviation($low.value, spec)\n  else example.deviation($high.value, spec)"
+        }
+      }
+    },
+    "smallest": {
+      "type": "std.list.min",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "input": "measurements"
         }
       }
     }

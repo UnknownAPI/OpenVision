@@ -82,7 +82,9 @@ are not in the manifest yet because nothing would enforce them.
   **every** declared output with `ctx.set_output`. The engine fails the node
   if an output is missing, undeclared or of the wrong type.
 - Return `NodeError` with the fitting kind: `invalid_input`, `io`,
-  `processing`, `cancelled`, `internal`.
+  `processing`, `cancelled`, `internal`. (`budget` is raised by the engine
+  when a run exceeds its limits; `NodeError::path` is filled in by the engine
+  when the node ran inside a subgraph.)
 - Never mutate inputs. Images are immutable; produce a new one.
 - Resolve relative file paths with `ctx.resolve_path`.
 - Declare capabilities truthfully. A node that reads a file or device is not

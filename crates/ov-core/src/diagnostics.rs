@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::Serialize;
 
-use crate::id::{InterfaceId, NodeId, PortId, VariableId};
+use crate::id::{InterfaceId, NodeId, PortId, SubgraphId, VariableId};
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -41,6 +41,10 @@ impl TextSpan {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Location {
+    /// The subgraph the other parts are in. Absent for the workflow's own
+    /// graph.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subgraph: Option<SubgraphId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -85,6 +89,11 @@ impl Diagnostic {
         }
     }
 
+    pub fn at_subgraph(mut self, subgraph: &SubgraphId) -> Self {
+        self.location.subgraph = Some(subgraph.clone());
+        self
+    }
+
     pub fn at_node(mut self, node: &NodeId) -> Self {
         self.location.node = Some(node.clone());
         self
@@ -122,6 +131,9 @@ impl fmt::Display for Diagnostic {
             Severity::Warning => "warning",
         };
         write!(f, "{severity}[{}]", self.code)?;
+        if let Some(subgraph) = &self.location.subgraph {
+            write!(f, " subgraph `{subgraph}`")?;
+        }
         if let Some(node) = &self.location.node {
             write!(f, " node `{node}`")?;
         }

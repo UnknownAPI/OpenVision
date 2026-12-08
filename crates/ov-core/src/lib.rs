@@ -23,13 +23,13 @@ pub use function::{
     FunctionDefinition, FunctionError, FunctionImpl, FunctionParameter, RegisteredFunction,
 };
 pub use id::{
-    ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, TypeId,
-    TypeVarId, VariableId, VariantId,
+    ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
+    TypeId, TypeVarId, VariableId, VariantId,
 };
 pub use image::{Image, ImageError, PixelFormat};
 pub use node::{
-    Capabilities, ExecContext, InputDefinition, Node, NodeDefinition, NodeError, NodeErrorKind,
-    NodeFactory, OutputDefinition, stateless,
+    Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
+    NodeErrorKind, NodeFactory, OutputDefinition, stateless,
 };
 pub use registry::{
     CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, LiteralError,

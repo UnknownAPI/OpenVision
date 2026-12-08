@@ -1,0 +1,76 @@
+{
+  "node_outputs": {
+    "again": [
+      {
+        "image": null,
+        "port": "y",
+        "value": 30.0
+      }
+    ],
+    "first": [
+      {
+        "image": null,
+        "port": "y",
+        "value": 3.0
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "times",
+                "node_type": "std.math.multiply",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "scale"
+          }
+        ],
+        "node": "first",
+        "node_type": "core.call",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "times",
+                "node_type": "std.math.multiply",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "scale"
+          }
+        ],
+        "node": "again",
+        "node_type": "core.call",
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "result": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 30.0
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

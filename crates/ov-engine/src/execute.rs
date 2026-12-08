@@ -1,14 +1,17 @@
 //! Sequential execution of a [`Plan`] with per-node instrumentation.
 
 use std::any::Any;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ov_core::{
     CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
-    NodeFactory, NodeId, NodeTypeId, PortId, Value, VariableId,
+    NodeFactory, NodeId, NodeTypeId, PortId, SubgraphId, Value, VariableId,
 };
 use serde::{Serialize, Serializer};
 
@@ -22,6 +25,90 @@ pub struct RunOptions {
     pub cancel: CancellationToken,
     /// Values for configuration variables; the others keep their defaults.
     pub variables: BTreeMap<VariableId, Value>,
+    /// Limits the run must stay within.
+    pub budget: Budget,
+}
+
+/// Limits of one run. Exceeding one fails the node that would have gone
+/// over it with an error of kind `budget`; nothing recovers from that.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Budget {
+    /// How deep subgraphs may be nested at run time.
+    pub max_call_depth: usize,
+    /// How many nodes may execute in one run, counting those in subgraphs
+    /// every time they run. Unlimited if absent.
+    pub max_operations: Option<u64>,
+    /// How long the run may take. Checked before every node; a node that
+    /// is running is not interrupted. Unlimited if absent.
+    pub max_duration: Option<Duration>,
+}
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self {
+            max_call_depth: 64,
+            max_operations: None,
+            max_duration: None,
+        }
+    }
+}
+
+/// What all graphs of one run share.
+pub(crate) struct Shared {
+    pub budget: Budget,
+    started: Instant,
+    operations: Cell<u64>,
+}
+
+impl Shared {
+    /// Accounts for one node about to execute.
+    fn charge(&self) -> Result<(), NodeError> {
+        let operations = self.operations.get().saturating_add(1);
+        self.operations.set(operations);
+        if let Some(limit) = self.budget.max_operations {
+            if operations > limit {
+                return Err(NodeError::budget(format!(
+                    "the run is limited to {limit} node executions"
+                )));
+            }
+        }
+        if let Some(limit) = self.budget.max_duration {
+            if self.started.elapsed() > limit {
+                return Err(NodeError::budget(format!(
+                    "the run is limited to {} ms",
+                    limit.as_millis()
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The engine's side of a node execution, handed to nodes as their host.
+/// Structured operations use it to run their subgraphs in the same run.
+pub(crate) struct Host {
+    pub shared: Rc<Shared>,
+    /// Number of subgraphs around the graph being executed.
+    pub depth: usize,
+    /// The subgraph runs of the node that is executing.
+    pub nested: RefCell<Vec<NestedRun>>,
+}
+
+/// One run of a subgraph by a structured operation.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct NestedRun {
+    pub subgraph: SubgraphId,
+    /// Zero-based iteration, if a loop ran the subgraph.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number | null", optional))]
+    pub iteration: Option<u64>,
+    pub status: RunStatus,
+    #[serde(rename = "duration_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub duration: Duration,
+    /// One entry per node of the subgraph, in execution order.
+    pub nodes: Vec<NodeReport>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -81,6 +168,10 @@ pub struct NodeReport {
     pub duration: Duration,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<NodeError>,
+    /// The subgraph runs of a structured operation, in the order they
+    /// happened. Empty for every other node.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub nested: Vec<NestedRun>,
 }
 
 /// The structured result of one run.
@@ -175,13 +266,15 @@ fn replacement(factory: &dyn NodeFactory, reason: &str) -> Box<dyn Node> {
 /// Owns the node objects of one plan and runs it repeatedly. Node state
 /// persists between runs until [`Executor::reset`].
 pub struct Executor {
-    plan: Plan,
+    plan: Arc<Plan>,
     nodes: Vec<Box<dyn Node>>,
 }
 
 impl Executor {
-    /// Creates one node object per plan step.
-    pub fn new(plan: Plan) -> Result<Self, InstantiateError> {
+    /// Creates one node object per plan step, and through the structured
+    /// operations among them one per step of every subgraph run from here.
+    pub fn new(plan: impl Into<Arc<Plan>>) -> Result<Self, InstantiateError> {
+        let plan = plan.into();
         let mut nodes = Vec::with_capacity(plan.steps.len());
         for step in &plan.steps {
             let node = step.factory.create().map_err(|error| InstantiateError {
@@ -342,6 +435,79 @@ impl Executor {
                 Some(_) => {}
             }
         }
+        let host = Host {
+            shared: Rc::new(Shared {
+                budget: options.budget.clone(),
+                started,
+                operations: Cell::new(0),
+            }),
+            depth: 0,
+            nested: RefCell::new(Vec::new()),
+        };
+        self.run_steps(
+            Prepared {
+                inputs: input_values,
+                variables: variable_values,
+                diagnostics,
+            },
+            &host,
+            &options.cancel,
+            &options.base_dir,
+            observer,
+            started,
+        )
+    }
+
+    /// Executes the plan as a subgraph of a run in progress. `inputs` are
+    /// the values of the calling node's ports, already checked and
+    /// converted by the graph that contains it.
+    pub(crate) fn run_nested(
+        &mut self,
+        inputs: &[(PortId, Value)],
+        parent: &Host,
+        cancel: &CancellationToken,
+        base_dir: &Path,
+    ) -> ExecutionReport {
+        let started = Instant::now();
+        let input_values = self
+            .plan
+            .inputs
+            .iter()
+            .map(|decl| {
+                inputs
+                    .iter()
+                    .find(|(port, _)| port.as_str() == decl.id.as_str())
+                    .map(|(_, value)| value.clone())
+                    .or_else(|| decl.default.clone())
+            })
+            .collect();
+        let host = Host {
+            shared: Rc::clone(&parent.shared),
+            depth: parent.depth + 1,
+            nested: RefCell::new(Vec::new()),
+        };
+        let prepared = Prepared {
+            inputs: input_values,
+            variables: vec![None; self.plan.variables.len()],
+            diagnostics: Vec::new(),
+        };
+        self.run_steps(prepared, &host, cancel, base_dir, &mut NoObserver, started)
+    }
+
+    fn run_steps(
+        &mut self,
+        prepared: Prepared,
+        host: &Host,
+        cancel: &CancellationToken,
+        base_dir: &Path,
+        observer: &mut dyn RunObserver,
+        started: Instant,
+    ) -> ExecutionReport {
+        let Prepared {
+            inputs: input_values,
+            variables: variable_values,
+            diagnostics,
+        } = prepared;
         let inputs_ok = diagnostics.is_empty();
 
         let mut values = RunValues {
@@ -354,7 +520,7 @@ impl Executor {
         let mut cancelled = false;
 
         for (index, step) in self.plan.steps.iter().enumerate() {
-            cancelled = cancelled || options.cancel.is_cancelled();
+            cancelled = cancelled || cancel.is_cancelled();
             let blocked = !inputs_ok
                 || cancelled
                 || step
@@ -368,18 +534,22 @@ impl Executor {
                     status: NodeStatus::Skipped,
                     duration: Duration::ZERO,
                     error: None,
+                    nested: Vec::new(),
                 });
                 continue;
             }
 
-            let gathered = gather_inputs(step, &mut values);
+            let gathered = host
+                .shared
+                .charge()
+                .and_then(|()| gather_inputs(step, &mut values));
             let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
             let node = &mut self.nodes[index];
             let node_started = Instant::now();
             let result = gathered.and_then(|gathered| {
-                let mut ctx =
-                    ExecContext::new(&gathered, &mut produced, &options.cancel, &options.base_dir)
-                        .with_output_types(&step.output_types);
+                let mut ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
+                    .with_output_types(&step.output_types)
+                    .with_host(host);
                 // A panic in extension code fails this node instead of
                 // unwinding through the engine and its host.
                 match catch_unwind(AssertUnwindSafe(|| node.execute(&mut ctx))) {
@@ -411,6 +581,7 @@ impl Executor {
                 status,
                 duration,
                 error,
+                nested: host.nested.take(),
             };
             let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {
                 step.outputs
@@ -470,6 +641,15 @@ impl Executor {
             diagnostics,
         }
     }
+}
+
+/// The values a run starts from.
+struct Prepared {
+    inputs: Vec<Option<Value>>,
+    /// The values of configuration variables, `None` for the others.
+    variables: Vec<Option<Result<Value, String>>>,
+    /// What is wrong with the values supplied. Nothing runs if anything is.
+    diagnostics: Vec<Diagnostic>,
 }
 
 fn invalid(unit: Option<String>, reason: String) -> PublishedValue {

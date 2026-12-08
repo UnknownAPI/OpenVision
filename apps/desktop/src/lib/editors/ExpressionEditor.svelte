@@ -61,7 +61,7 @@
     };
   });
 
-  const names = $derived(namesIn(model.doc?.workflow ?? null, model.catalog));
+  const names = $derived(namesIn(model.current, model.catalog));
   const suggestions = $derived(focused ? suggest(names, draft, caret) : []);
   const changed = $derived(draft !== text);
   const reads = $derived(

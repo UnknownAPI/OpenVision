@@ -8,7 +8,16 @@
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
+import type { NodeInstance } from '$lib/bindings/NodeInstance';
+import type { NodeLayout } from '$lib/bindings/NodeLayout';
+import type { NodeTypes } from '$lib/bindings/NodeTypes';
+import type { SubgraphId } from '$lib/bindings/SubgraphId';
+import type { Variable } from '$lib/bindings/Variable';
+import type { Viewport } from '$lib/bindings/Viewport';
+import type { WorkflowInput } from '$lib/bindings/WorkflowInput';
+import type { WorkflowOutput } from '$lib/bindings/WorkflowOutput';
 import type { NodeId } from '$lib/bindings/NodeId';
 import type { NodeStatus } from '$lib/bindings/NodeStatus';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
@@ -74,12 +83,21 @@ export interface TypeParamRow {
 
 export interface NodeView extends Record<string, unknown> {
   nodeId: NodeId;
+  /**
+   * The registered node type, or for a structured operation the name the
+   * backend gives the kind of operation (`core.call`).
+   */
   typeId: NodeTypeId;
+  /** The subgraphs a structured operation runs; empty for a registered node. */
+  subgraphs: SubgraphId[];
   title: string;
   category: string;
   description: string;
   extension: string | null;
-  /** False when the node's type is not registered in the backend. */
+  /**
+   * False when the backend has no definition for the node: its type is not
+   * registered, or a subgraph it runs does not exist.
+   */
   known: boolean;
   collapsed: boolean;
   typeParams: TypeParamRow[];
@@ -127,29 +145,97 @@ export function parseEdgeId(id: string): { node: NodeId; port: PortId } | null {
   return { node: id.slice(0, split), port: id.slice(split + 1) };
 }
 
+/**
+ * One graph of the document with everything the backend reports about it:
+ * the workflow's own graph or that of a subgraph.
+ */
+export interface GraphContent {
+  /** `null` for the workflow's own graph. */
+  subgraph: SubgraphId | null;
+  name: string;
+  description: string;
+  inputs: { [id: string]: WorkflowInput | undefined };
+  outputs: { [id: string]: WorkflowOutput | undefined };
+  variables: { [id: string]: Variable | undefined };
+  nodes: { [id: string]: NodeInstance | undefined };
+  nodeTypes: { [id: string]: NodeTypes | undefined };
+  /** The definitions of the structured operations among the nodes. */
+  definitions: { [id: string]: NodeDefinition | undefined };
+  positions: { [id: string]: NodeLayout | undefined };
+  viewport: Viewport;
+}
+
+/** The graph of `subgraph` (`null`: the workflow's own), or `null` if there is none. */
+export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphContent | null {
+  if (subgraph === null) {
+    return {
+      subgraph,
+      name: doc.workflow.name,
+      description: doc.workflow.description ?? '',
+      inputs: doc.workflow.inputs,
+      outputs: doc.workflow.outputs,
+      variables: doc.workflow.variables ?? {},
+      nodes: doc.workflow.nodes,
+      nodeTypes: doc.node_types,
+      definitions: doc.definitions,
+      positions: doc.layout.nodes,
+      viewport: doc.layout.viewport,
+    };
+  }
+  const graph = doc.workflow.subgraphs?.[subgraph];
+  if (!graph) return null;
+  const analysis = doc.subgraphs[subgraph];
+  const layout = doc.layout.subgraphs?.[subgraph];
+  return {
+    subgraph,
+    name: graph.name ?? '',
+    description: graph.description ?? '',
+    inputs: graph.inputs,
+    outputs: graph.outputs,
+    variables: graph.variables ?? {},
+    nodes: graph.nodes,
+    nodeTypes: analysis?.node_types ?? {},
+    definitions: analysis?.definitions ?? {},
+    positions: layout?.nodes ?? {},
+    viewport: layout?.viewport ?? { x: 0, y: 0, zoom: 1 },
+  };
+}
+
+/**
+ * What the editor draws for one graph of the document. Run results are
+ * those of the workflow's own graph; the nodes of a subgraph show none.
+ */
 export function projectGraph(
   doc: DocumentState,
   definitions: ReadonlyMap<NodeTypeId, CatalogNode>,
   run: RunView | null,
   types: TypeMap = new Map(),
+  subgraph: SubgraphId | null = null,
 ): Graph {
-  const stale = run !== null && run.revision !== doc.revision;
-  const reports = new Map((run?.report.nodes ?? []).map((report) => [report.node, report]));
-  const published = new Set(
-    Object.values(doc.workflow.outputs).map((o) => edgeId(o!.source.node, o!.source.port)),
-  );
+  const content = graphOf(doc, subgraph);
+  if (!content) return { nodes: [], edges: [] };
+  const shown = subgraph === null ? run : null;
+  const stale = shown !== null && shown.revision !== doc.revision;
+  const reports = new Map((shown?.report.nodes ?? []).map((report) => [report.node, report]));
+  const published = new Set(Object.values(content.outputs).map((o) => edgeId(o!.source.node, o!.source.port)));
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
 
-  for (const [nodeId, instance] of Object.entries(doc.workflow.nodes)) {
+  for (const [nodeId, instance] of Object.entries(content.nodes)) {
     if (!instance) continue;
-    const entry = definitions.get(instance.type);
-    const definition = entry?.definition;
-    const diagnostics = doc.diagnostics.filter((d) => d.location.node === nodeId);
+    // A registered node is described by the catalog, a structured operation
+    // by the definition the backend derived for this very node. Both are
+    // drawn by the same code.
+    const entry = instance.type === undefined ? undefined : definitions.get(instance.type);
+    const definition = entry?.definition ?? content.definitions[nodeId];
+    const typeId = instance.type ?? definition?.id ?? 'operation';
+    const diagnostics = doc.diagnostics.filter(
+      (d) => d.location.node === nodeId && (d.location.subgraph ?? null) === subgraph,
+    );
     const portHasError = (port: PortId) =>
       diagnostics.some((d) => d.severity === 'error' && d.location.port === port);
     const bindings = instance.inputs ?? {};
-    const resolved = doc.node_types[nodeId];
+    const resolved = content.nodeTypes[nodeId];
 
     // Ports come from the definition. For an unregistered type the only
     // thing known is which ports the workflow binds.
@@ -181,7 +267,7 @@ export function projectGraph(
         detail = binding.input;
       } else if ('variable' in binding) {
         kind = 'variable';
-        detail = doc.workflow.variables?.[binding.variable]?.name || binding.variable;
+        detail = content.variables[binding.variable]?.name || binding.variable;
       } else if ('expression' in binding) {
         kind = 'expression';
         detail = binding.expression.replace(/\s+/g, ' ').trim();
@@ -211,7 +297,7 @@ export function projectGraph(
       };
     });
 
-    const results = run?.node_outputs[nodeId] ?? [];
+    const results = shown?.node_outputs[nodeId] ?? [];
     const outputs: OutputRow[] = (definition?.outputs ?? []).map((port) => {
       const result = results.find((r) => r.port === port.id);
       const type = resolved?.outputs[port.id] ?? port.type;
@@ -230,15 +316,16 @@ export function projectGraph(
     });
 
     const report = reports.get(nodeId);
-    const layout = doc.layout.nodes[nodeId];
+    const layout = content.positions[nodeId];
     nodes.push({
       id: nodeId,
       type: 'ov',
       position: { x: layout?.x ?? 0, y: layout?.y ?? 0 },
       data: {
         nodeId,
-        typeId: instance.type,
-        title: definition?.display_name ?? instance.type,
+        typeId,
+        subgraphs: instance.call === undefined ? [] : [instance.call],
+        title: definition?.display_name ?? instance.call ?? typeId,
         category: definition?.category ?? '',
         description: definition?.description ?? '',
         extension: entry?.extension ?? null,

@@ -4,7 +4,9 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import { Input } from '$lib/components/ui/input';
-  import { NODE_MIME } from '$lib/graph/dnd';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { NODE_MIME, SUBGRAPH_MIME } from '$lib/graph/dnd';
   import { groupLibrary } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -12,6 +14,23 @@
 
   let search = $state('');
   const groups = $derived(groupLibrary(model.catalog?.nodes ?? [], search));
+
+  // The subgraphs of the open workflow are part of the library: a node that
+  // runs one is added like a node of a registered type.
+  const subgraphs = $derived.by(() => {
+    const needle = search.trim().toLowerCase();
+    return Object.entries(model.doc?.workflow.subgraphs ?? {})
+      .flatMap(([id, subgraph]) => (subgraph ? [{ id, name: subgraph.name || id, description: subgraph.description ?? '' }] : []))
+      .filter((entry) => !needle || `${entry.id} ${entry.name} ${entry.description}`.toLowerCase().includes(needle));
+  });
+
+  let newSubgraph = $state('');
+
+  async function create() {
+    const id = newSubgraph.trim();
+    if (!id) return;
+    if (await model.createSubgraph(id)) newSubgraph = '';
+  }
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="node-library">
@@ -21,6 +40,69 @@
     <Input class="h-6 pl-6 text-xs" placeholder="Search nodes" aria-label="Search nodes" bind:value={search} spellcheck={false} />
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Subgraphs of this workflow</div>
+    {#each subgraphs as subgraph (subgraph.id)}
+      <div
+        class="group flex cursor-grab items-start gap-1 px-2 py-1 hover:bg-accent"
+        class:bg-accent={model.scope === subgraph.id}
+        role="listitem"
+        draggable="true"
+        title="Subgraph {subgraph.id}"
+        data-testid="library-subgraph-{subgraph.id}"
+        ondragstart={(event) => {
+          event.dataTransfer?.setData(SUBGRAPH_MIME, subgraph.id);
+          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+        }}
+        ondblclick={() => model.enterSubgraph(subgraph.id)}
+      >
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-xs">{subgraph.name}</div>
+          <div class="line-clamp-2 text-[10px] text-muted-foreground">{subgraph.description || subgraph.id}</div>
+        </div>
+        <button
+          class="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+          title="Show the graph of this subgraph"
+          aria-label="Open subgraph {subgraph.id}"
+          onclick={() => model.enterSubgraph(subgraph.id)}
+        >
+          <FolderOpen class="size-3.5" />
+        </button>
+        <button
+          class="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+          title="Add a node that runs this subgraph to the graph shown"
+          aria-label="Add a call of {subgraph.id}"
+          onclick={() => model.addCall(subgraph.id)}
+        >
+          <Plus class="size-3.5" />
+        </button>
+        <button
+          class="mt-0.5 p-0.5 text-muted-foreground hover:text-destructive"
+          title="Remove this subgraph (only possible when no node runs it)"
+          aria-label="Remove subgraph {subgraph.id}"
+          onclick={() => model.edit({ op: 'remove_subgraph', id: subgraph.id })}
+        >
+          <Trash2 class="size-3" />
+        </button>
+      </div>
+    {/each}
+    <form
+      class="flex items-center gap-1 border-b p-1.5"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void create();
+      }}
+    >
+      <Input class="h-6 min-w-0 flex-1 px-1.5 font-mono text-xs" placeholder="new_subgraph_id" aria-label="New subgraph id" bind:value={newSubgraph} spellcheck={false} />
+      <button
+        type="submit"
+        class="border p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+        title="Create an empty subgraph and open it"
+        aria-label="Create subgraph"
+        disabled={!newSubgraph.trim()}
+      >
+        <Plus class="size-3.5" />
+      </button>
+    </form>
     {#each groups as group (group.category)}
       <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{group.category}</div>
       {#each group.nodes as node (node.definition.id)}

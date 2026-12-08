@@ -18,6 +18,7 @@ import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
+import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Preview } from './preview';
 
 export interface Backend {
@@ -28,10 +29,19 @@ export interface Backend {
   /** `null` saves to the document's current path. */
   saveDocument(path: string | null): Promise<DocumentState>;
   applyEdit(command: EditCommand): Promise<DocumentState>;
-  /** The ports a connection starting at this port could end at, judged by the compiler. */
-  connectionCandidates(node: NodeId, port: PortId, direction: PortDirection): Promise<PortRef[]>;
+  /**
+   * The ports a connection starting at this port could end at, judged by the
+   * compiler. `subgraph` is the graph the port is in; `null` is the
+   * workflow's own.
+   */
+  connectionCandidates(
+    subgraph: SubgraphId | null,
+    node: NodeId,
+    port: PortId,
+    direction: PortDirection,
+  ): Promise<PortRef[]>;
   /** What the compiler makes of `text` as the expression of `target`; changes nothing. */
-  checkExpression(target: ExpressionTarget, text: string): Promise<ExpressionCheck>;
+  checkExpression(subgraph: SubgraphId | null, target: ExpressionTarget, text: string): Promise<ExpressionCheck>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;

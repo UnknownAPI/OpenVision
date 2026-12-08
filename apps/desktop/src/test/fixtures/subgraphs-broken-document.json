@@ -1,0 +1,264 @@
+{
+  "can_redo": false,
+  "can_undo": true,
+  "definitions": {
+    "again": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Subgraphs",
+      "description": "Multiplies by a factor.",
+      "display_name": "Scale",
+      "id": "core.call",
+      "inputs": [
+        {
+          "default": 2.0,
+          "description": "",
+          "display_name": "factor",
+          "id": "factor",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "x",
+          "id": "x",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "y",
+          "id": "y",
+          "type": "core.float"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    },
+    "first": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Subgraphs",
+      "description": "Multiplies by a factor.",
+      "display_name": "Scale",
+      "id": "core.call",
+      "inputs": [
+        {
+          "default": 2.0,
+          "description": "",
+          "display_name": "factor",
+          "id": "factor",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "x",
+          "id": "x",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "y",
+          "id": "y",
+          "type": "core.float"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "unknown-variable",
+      "location": {
+        "node": "times",
+        "port": "b",
+        "span": {
+          "end": 17,
+          "start": 10
+        },
+        "subgraph": "scale"
+      },
+      "message": "variable `missing` is not declared",
+      "severity": "error"
+    }
+  ],
+  "dirty": true,
+  "layout": {
+    "nodes": {
+      "again": {
+        "x": 280,
+        "y": 0
+      },
+      "first": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "subgraphs": {
+      "scale": {
+        "nodes": {
+          "times": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "again": {
+      "expressions": {},
+      "inputs": {
+        "factor": "core.float",
+        "x": "core.float"
+      },
+      "outputs": {
+        "y": "core.float"
+      },
+      "type_args": {}
+    },
+    "first": {
+      "expressions": {},
+      "inputs": {
+        "factor": "core.float",
+        "x": "core.float"
+      },
+      "outputs": {
+        "y": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "scaled.ovflow.json",
+  "revision": 2,
+  "subgraphs": {
+    "scale": {
+      "definitions": {},
+      "node_types": {
+        "times": {
+          "expressions": {},
+          "inputs": {
+            "a": "core.float",
+            "b": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    }
+  },
+  "valid": false,
+  "variable_expressions": {},
+  "workflow": {
+    "format": "openvision.workflow",
+    "format_version": 3,
+    "inputs": {
+      "value": {
+        "default": 1.5,
+        "type": "core.float"
+      }
+    },
+    "name": "Scaled",
+    "nodes": {
+      "again": {
+        "after": [
+          "first"
+        ],
+        "call": "scale",
+        "inputs": {
+          "factor": {
+            "const": 10.0
+          },
+          "x": {
+            "connection": {
+              "node": "first",
+              "port": "y"
+            }
+          }
+        }
+      },
+      "first": {
+        "call": "scale",
+        "inputs": {
+          "x": {
+            "input": "value"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "result": {
+        "source": {
+          "node": "again",
+          "port": "y"
+        },
+        "type": "core.float"
+      }
+    },
+    "subgraphs": {
+      "scale": {
+        "description": "Multiplies by a factor.",
+        "inputs": {
+          "factor": {
+            "default": 2.0,
+            "type": "core.float"
+          },
+          "x": {
+            "type": "core.float"
+          }
+        },
+        "name": "Scale",
+        "nodes": {
+          "times": {
+            "inputs": {
+              "a": {
+                "input": "x"
+              },
+              "b": {
+                "expression": "@factor + missing"
+              }
+            },
+            "type": "std.math.multiply",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "y": {
+            "source": {
+              "node": "times",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      }
+    }
+  }
+}

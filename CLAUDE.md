@@ -97,6 +97,17 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
 - The example extension is the proof of the SDK: a new SDK capability is not
   done until `examples/extensions/ov-ext-example` uses it with `ov-core` as
   its only dependency.
+- Structured operations (a call of a subgraph; later branches and loops) are
+  node kinds of the workflow format (`NodeKind`), not registered nodes. The
+  compiler derives a `NodeDefinition` for each one, and frontends draw them
+  from `DocumentState::definitions` with the generic renderer. Adding a kind
+  means: `NodeKind`, `NodeDocument` and both conversions, the derived
+  definition, a nested `Executor` per body through `ops::Body`, and a row in
+  `docs/subgraphs.md` or its successor.
+- A graph command applies to a subgraph through `EditCommand::Within`; never
+  add a second variant of a command for subgraphs.
+- A run stopped by a budget or by cancellation is invalid and is never
+  caught: keep `NodeErrorKind::is_recoverable` false for both.
 - Do not install system packages, push, or publish without being asked.
 
 ## Environment notes
@@ -112,6 +123,6 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs two scenarios. The connection-drag step of the first has
+- `pnpm e2e` runs three scenarios. The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

@@ -192,12 +192,8 @@ fn registry() -> Registry {
 }
 
 fn node(ty: &'static str, inputs: Vec<(&'static str, Binding)>) -> NodeInstance {
-    NodeInstance {
-        ty: NodeTypeId::from_static(ty),
-        type_version: 1,
-        type_args: BTreeMap::new(),
-        inputs: inputs.into_iter().map(|(p, b)| (port(p), b)).collect(),
-    }
+    NodeInstance::node(NodeTypeId::from_static(ty), 1)
+        .with_inputs(inputs.into_iter().map(|(p, b)| (port(p), b)).collect())
 }
 
 fn constant(value: i64) -> Binding {
@@ -381,7 +377,9 @@ fn detects_cycles_and_names_only_their_members() {
 #[test]
 fn version_mismatch_is_a_warning_not_an_error() {
     let mut instance = node("test.add", vec![("a", constant(1))]);
-    instance.type_version = 7;
+    if let ov_engine::NodeKind::Node { type_version, .. } = &mut instance.kind {
+        *type_version = 7;
+    }
     let result = compile(&workflow(vec![("n", instance)]), &registry());
     assert!(result.plan.is_some());
     assert_eq!(codes(&result.diagnostics), ["node-version-mismatch"]);

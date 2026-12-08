@@ -7,6 +7,7 @@
   import CircleMinus from '@lucide/svelte/icons/circle-minus';
   import CircleX from '@lucide/svelte/icons/circle-x';
   import ImageIcon from '@lucide/svelte/icons/image';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { portFeedback } from '$lib/graph/connection.svelte';
   import type { NodeView } from '$lib/graph/projection';
@@ -35,8 +36,18 @@
       <div class="truncate text-xs font-semibold" title={data.description}>{data.title}</div>
       <div class="truncate font-mono text-[10px] text-muted-foreground">{data.nodeId}</div>
     </div>
+    {#each data.subgraphs as subgraph (subgraph)}
+      <button
+        class="nodrag p-0.5 text-muted-foreground hover:text-foreground"
+        title="Open subgraph {subgraph}"
+        aria-label="Open subgraph {subgraph}"
+        data-open-subgraph={subgraph}
+      >
+        <FolderOpen class="size-3.5" />
+      </button>
+    {/each}
     {#if !data.known}
-      <span title="Node type {data.typeId} is not registered"><CircleAlert class="size-3.5 text-destructive" /></span>
+      <span title={data.subgraphs.length > 0 ? 'A subgraph this node runs does not exist' : `Node type ${data.typeId} is not registered`}><CircleAlert class="size-3.5 text-destructive" /></span>
     {:else if data.errors.length > 0}
       <span title={data.errors.map((d) => d.message).join('\n')}><CircleAlert class="size-3.5 text-destructive" /></span>
     {:else if data.warnings.length > 0}

@@ -1,0 +1,248 @@
+//! What the tests of subgraphs and structured operations share: a test
+//! extension defined here against `ov-core`, and helpers that go through
+//! public APIs only.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+use ov_core::{
+    Capabilities, Diagnostic, ExecContext, Extension, ExtensionId, ExtensionManifest,
+    InputDefinition, InterfaceId, Literal, Node, NodeDefinition, NodeError, NodeTypeId,
+    OutputDefinition, PortId, Registrar, Registry, RegistryError, SDK_VERSION, Value, Version,
+    core_types, stateless,
+};
+use ov_engine::{
+    ExecutionReport, Executor, NodeReport, RunOptions, Validity, WORKFLOW_FORMAT_VERSION, Workflow,
+    compile,
+};
+use serde_json::json;
+
+/// What the probe nodes of one registry have seen, in order.
+pub type Log = Arc<Mutex<Vec<String>>>;
+
+struct Counter(i64);
+
+impl Node for Counter {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        self.0 += 1;
+        ctx.set_output("count", self.0)
+    }
+    fn reset(&mut self) {
+        self.0 = 0;
+    }
+}
+
+struct TestExtension {
+    log: Log,
+}
+
+pub fn port(id: &'static str) -> PortId {
+    PortId::from_static(id)
+}
+
+fn def(id: &'static str) -> NodeDefinition {
+    NodeDefinition::new(NodeTypeId::from_static(id), id)
+}
+
+impl Extension for TestExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.structured"),
+            name: "Structured test nodes".into(),
+            version: Version::new(0, 1, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, r: &mut Registrar) -> Result<(), RegistryError> {
+        r.register_node(
+            def("test.add")
+                .with_input(InputDefinition::new(port("a"), "A", core_types::INT))
+                .with_input(
+                    InputDefinition::new(port("b"), "B", core_types::INT)
+                        .with_default(Literal::Int(1)),
+                )
+                .with_output(OutputDefinition::new(port("sum"), "Sum", core_types::INT)),
+            stateless(|ctx| {
+                let sum = ctx.input::<i64>("a")? + ctx.input::<i64>("b")?;
+                ctx.set_output("sum", sum)
+            }),
+        );
+        r.register_node(
+            def("test.half")
+                .with_input(InputDefinition::new(port("x"), "X", core_types::FLOAT))
+                .with_output(OutputDefinition::new(port("y"), "Y", core_types::FLOAT)),
+            stateless(|ctx| {
+                let x: f64 = ctx.input("x")?;
+                ctx.set_output("y", x / 2.0)
+            }),
+        );
+        // Fails with a recoverable error if `x` is negative.
+        r.register_node(
+            def("test.positive")
+                .with_input(InputDefinition::new(port("x"), "X", core_types::INT))
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT)),
+            stateless(|ctx| {
+                let x: i64 = ctx.input("x")?;
+                if x < 0 {
+                    return Err(NodeError::processing(format!("{x} is negative")));
+                }
+                ctx.set_output("x", x)
+            }),
+        );
+        r.register_node(
+            def("test.panic").with_output(OutputDefinition::new(
+                port("out"),
+                "Out",
+                core_types::INT,
+            )),
+            stateless(|_| panic!("boom")),
+        );
+        r.register_node(
+            def("test.counter")
+                .with_output(OutputDefinition::new(
+                    port("count"),
+                    "Count",
+                    core_types::INT,
+                ))
+                .with_capabilities(Capabilities {
+                    stateful: true,
+                    deterministic: true,
+                    side_effects: false,
+                }),
+            Arc::new(|| Ok(Box::new(Counter(0)) as Box<dyn Node>)),
+        );
+        // Requests cancellation of the run it is part of, then succeeds.
+        r.register_node(
+            def("test.cancel")
+                .with_input(
+                    InputDefinition::new(port("when"), "When", core_types::BOOL)
+                        .with_default(Literal::Bool(true)),
+                )
+                .with_output(OutputDefinition::new(port("out"), "Out", core_types::INT)),
+            stateless(|ctx| {
+                if ctx.input::<bool>("when")? {
+                    ctx.cancellation().cancel();
+                }
+                ctx.set_output("out", 0i64)
+            }),
+        );
+        // Records that it ran and passes its input on.
+        let log = Arc::clone(&self.log);
+        r.register_node(
+            def("test.probe")
+                .with_input(InputDefinition::new(port("tag"), "Tag", core_types::STRING))
+                .with_input(
+                    InputDefinition::new(port("x"), "X", core_types::INT)
+                        .with_default(Literal::Int(0)),
+                )
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT)),
+            stateless(move |ctx| {
+                let tag: Arc<str> = ctx.input("tag")?;
+                log.lock().unwrap().push(tag.to_string());
+                let x: i64 = ctx.input("x")?;
+                ctx.set_output("x", x)
+            }),
+        );
+        Ok(())
+    }
+}
+
+pub fn registry_with_log() -> (Registry, Log) {
+    let log: Log = Arc::default();
+    let mut registry = Registry::with_core().unwrap();
+    registry
+        .load(&TestExtension {
+            log: Arc::clone(&log),
+        })
+        .unwrap();
+    (registry, log)
+}
+
+pub fn registry() -> Registry {
+    registry_with_log().0
+}
+
+/// A workflow written as it is in a file, without the header.
+pub fn workflow(body: serde_json::Value) -> Workflow {
+    let mut document = json!({
+        "format": "openvision.workflow",
+        "format_version": WORKFLOW_FORMAT_VERSION,
+        "name": "test",
+    });
+    for (key, value) in body.as_object().unwrap() {
+        document[key] = value.clone();
+    }
+    Workflow::from_json(&document.to_string()).unwrap()
+}
+
+pub fn codes(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
+    diagnostics.iter().map(|d| d.code).collect()
+}
+
+/// The codes of the diagnostics at one node of the workflow's own graph.
+pub fn codes_at(diagnostics: &[Diagnostic], node: &str) -> Vec<&'static str> {
+    diagnostics
+        .iter()
+        .filter(|d| d.location.node.as_ref().is_some_and(|n| n.as_str() == node))
+        .map(|d| d.code)
+        .collect()
+}
+
+pub fn inputs(values: &[(&'static str, Value)]) -> BTreeMap<InterfaceId, Value> {
+    values
+        .iter()
+        .map(|(id, value)| (InterfaceId::from_static(id), value.clone()))
+        .collect()
+}
+
+pub fn executor(workflow: &Workflow, registry: &Registry) -> Executor {
+    let result = compile(workflow, registry);
+    let plan = result
+        .plan
+        .unwrap_or_else(|| panic!("does not compile: {:?}", result.diagnostics));
+    Executor::new(plan).unwrap()
+}
+
+pub fn run(workflow: &Workflow, values: &[(&'static str, Value)]) -> ExecutionReport {
+    executor(workflow, &registry()).run(&inputs(values), &RunOptions::default())
+}
+
+pub fn output(report: &ExecutionReport, id: &'static str) -> Value {
+    let published = &report.outputs[&InterfaceId::from_static(id)];
+    assert_eq!(published.validity, Validity::Valid, "output `{id}`");
+    published.value.clone().unwrap()
+}
+
+pub fn int(report: &ExecutionReport, id: &'static str) -> i64 {
+    match output(report, id) {
+        Value::Int(value) => value,
+        other => panic!("output `{id}` is {other:?}"),
+    }
+}
+
+pub fn node_report<'a>(report: &'a ExecutionReport, id: &'static str) -> &'a NodeReport {
+    report
+        .nodes
+        .iter()
+        .find(|node| node.node.as_str() == id)
+        .unwrap()
+}
+
+/// `add_two(x: int, extra: int = 2) -> (total: int)`.
+pub fn add_two() -> serde_json::Value {
+    json!({
+        "name": "Add two",
+        "inputs": {
+            "x": {"type": "core.int"},
+            "extra": {"type": "core.int", "default": 2}
+        },
+        "outputs": {"total": {"type": "core.int", "source": {"node": "sum", "port": "sum"}}},
+        "nodes": {"sum": {"type": "test.add", "type_version": 1,
+            "inputs": {"a": {"input": "x"}, "b": {"input": "extra"}}}}
+    })
+}

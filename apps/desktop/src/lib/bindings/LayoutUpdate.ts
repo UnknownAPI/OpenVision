@@ -3,6 +3,7 @@ import type { InterfaceId } from "./InterfaceId";
 import type { Literal } from "./Literal";
 import type { NodeId } from "./NodeId";
 import type { Position } from "./Position";
+import type { SubgraphId } from "./SubgraphId";
 import type { VariableId } from "./VariableId";
 import type { Viewport } from "./Viewport";
 
@@ -10,4 +11,4 @@ import type { Viewport } from "./Viewport";
  * A change to editor-only state. Never affects the workflow, its revision
  * or the undo history.
  */
-export type LayoutUpdate = { "op": "move_nodes", positions: { [key in NodeId]: Position }, } | { "op": "set_viewport", viewport: Viewport, } | { "op": "set_collapsed", node: NodeId, collapsed: boolean, } | { "op": "set_run_input", id: InterfaceId, value: Literal | null, } | { "op": "set_run_variable", id: VariableId, value: Literal | null, };
+export type LayoutUpdate = { "op": "move_nodes", positions: { [key in NodeId]: Position }, } | { "op": "set_viewport", viewport: Viewport, } | { "op": "set_collapsed", node: NodeId, collapsed: boolean, } | { "op": "set_run_input", id: InterfaceId, value: Literal | null, } | { "op": "set_run_variable", id: VariableId, value: Literal | null, } | { "op": "within", subgraph: SubgraphId, update: LayoutUpdate, };

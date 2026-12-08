@@ -823,3 +823,117 @@ fn every_standard_function_is_documented() {
         "docs/standard-library.md does not list {missing:?}"
     );
 }
+
+const SCALED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Scaled",
+  "inputs": { "value": { "type": "core.float", "default": 1.5 } },
+  "outputs": { "result": { "type": "core.float", "source": { "node": "again", "port": "y" } } },
+  "subgraphs": {
+    "scale": {
+      "name": "Scale", "description": "Multiplies by a factor.",
+      "inputs": { "x": { "type": "core.float" },
+                  "factor": { "type": "core.float", "default": 2.0 } },
+      "outputs": { "y": { "type": "core.float",
+                          "source": { "node": "times", "port": "result" } } },
+      "nodes": {
+        "times": { "type": "std.math.multiply", "type_version": 1,
+                   "inputs": { "a": { "input": "x" }, "b": { "input": "factor" } } }
+      }
+    }
+  },
+  "nodes": {
+    "first": { "call": "scale", "inputs": { "x": { "input": "value" } } },
+    "again": { "call": "scale",
+               "inputs": { "x": { "connection": { "node": "first", "port": "y" } },
+                           "factor": { "const": 10.0 } } }
+  }
+}"#;
+
+fn scaled_project(test: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ov-cli-{test}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("scaled.ovflow.json"), SCALED).unwrap();
+    dir
+}
+
+#[test]
+fn a_workflow_with_subgraphs_runs_and_reports_what_happened_inside_each_call() {
+    let dir = scaled_project("subgraphs");
+    let workflow = dir.join("scaled.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let validated = ov(&["validate", path]);
+    let json = ov(&["run", path, "--input", "value=2", "--json"]);
+    let text = ov(&["run", path]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(validated.status.success());
+    assert!(json.status.success());
+    let report = stdout_json(&json);
+    assert_eq!(report["outputs"]["result"]["value"], 40.0);
+    let first = &report["nodes"][0];
+    assert_eq!(first["node"], "first");
+    assert_eq!(first["node_type"], "core.call");
+    assert_eq!(first["nested"][0]["subgraph"], "scale");
+    assert_eq!(first["nested"][0]["status"], "completed");
+    assert_eq!(first["nested"][0]["nodes"][0]["node"], "times");
+
+    assert!(text.status.success());
+    let text = String::from_utf8_lossy(&text.stdout).into_owned();
+    assert!(text.contains("[scale]"), "{text}");
+    assert!(text.contains("std.math.multiply"), "{text}");
+}
+
+#[test]
+fn a_subgraph_runs_on_its_own_from_the_command_line() {
+    let dir = scaled_project("subgraph-alone");
+    let workflow = dir.join("scaled.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let alone = ov(&[
+        "run",
+        path,
+        "--subgraph",
+        "scale",
+        "--input",
+        "x=4",
+        "--json",
+    ]);
+    let required = ov(&["run", path, "--subgraph", "scale"]);
+    let unknown = ov(&["run", path, "--subgraph", "nope"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(alone.status.success());
+    assert_eq!(stdout_json(&alone)["outputs"]["y"]["value"], 8.0);
+    // Its input `x` has no default: without it the run is not valid.
+    assert_ne!(required.status.code(), Some(0));
+    assert_eq!(unknown.status.code(), Some(2));
+    let text = String::from_utf8_lossy(&unknown.stderr);
+    assert!(text.contains("no subgraph `nope`"), "{text}");
+}
+
+#[test]
+fn budgets_are_set_from_the_command_line_and_stop_a_run_as_invalid() {
+    let dir = scaled_project("budget");
+    let workflow = dir.join("scaled.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let enough = ov(&["run", path, "--max-operations", "4", "--json"]);
+    let short = ov(&["run", path, "--max-operations", "3", "--json"]);
+    let text = ov(&["run", path, "--max-operations", "3"]);
+    let no_time = ov(&["run", path, "--max-duration-ms", "0", "--json"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(enough.status.success());
+    // Two calls and one node inside each: the fourth operation is refused.
+    assert_eq!(short.status.code(), Some(1));
+    let report = stdout_json(&short);
+    assert_eq!(report["outputs"]["result"]["validity"]["state"], "invalid");
+    let again = &report["nodes"][1];
+    assert_eq!(again["status"], "failed");
+    assert_eq!(again["error"]["kind"], "budget");
+    assert_eq!(again["error"]["path"][0]["subgraph"], "scale");
+    assert_eq!(again["error"]["path"][0]["node"], "times");
+    let text = String::from_utf8_lossy(&text.stdout).into_owned();
+    assert!(text.contains("(in scale/times)"), "{text}");
+
+    assert_eq!(no_time.status.code(), Some(1));
+    assert_eq!(stdout_json(&no_time)["nodes"][0]["error"]["kind"], "budget");
+}

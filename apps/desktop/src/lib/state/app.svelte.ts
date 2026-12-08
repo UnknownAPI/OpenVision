@@ -12,9 +12,10 @@ import type { NodeId } from '$lib/bindings/NodeId';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
+import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
-import { projectGraph, type Graph } from '$lib/graph/projection';
+import { graphOf, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
 import type { TypeId } from '$lib/bindings/TypeId';
@@ -46,6 +47,12 @@ export class AppModel {
   documentEpoch = $state(0);
   /** Increases when something outside the canvas changes the selection. */
   selectionEpoch = $state(0);
+  /**
+   * The subgraphs opened one inside the other, outermost first. Empty while
+   * the canvas shows the workflow's own graph. This is where the user is
+   * looking, not part of the document.
+   */
+  scopePath = $state.raw<SubgraphId[]>([]);
 
   readonly #backend: Backend;
 
@@ -71,12 +78,24 @@ export class AppModel {
     return map;
   });
 
+  /** The subgraph whose graph is shown; `null` for the workflow's own. */
+  scope = $derived<SubgraphId | null>(this.scopePath[this.scopePath.length - 1] ?? null);
+
+  /** Inputs, outputs, variables and nodes of the graph that is shown. */
+  current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
+
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() =>
-    this.doc ? projectGraph(this.doc, this.definitions, this.run, this.types) : { nodes: [], edges: [] },
+    this.doc
+      ? projectGraph(this.doc, this.definitions, this.run, this.types, this.scope)
+      : { nodes: [], edges: [] },
   );
 
   diagnostics = $derived<Diagnostic[]>(this.doc?.diagnostics ?? []);
+  /** The diagnostics of the graph that is shown. */
+  scopeDiagnostics = $derived<Diagnostic[]>(
+    this.diagnostics.filter((d) => (d.location.subgraph ?? null) === this.scope),
+  );
   errorCount = $derived(this.diagnostics.filter((d) => d.severity === 'error').length);
   warningCount = $derived(this.diagnostics.filter((d) => d.severity === 'warning').length);
 
@@ -110,6 +129,7 @@ export class AppModel {
 
   #replaceDocument(doc: DocumentState): void {
     this.doc = doc;
+    this.scopePath = [];
     this.run = null;
     this.selection = [];
     this.imageSelection = null;
@@ -128,7 +148,7 @@ export class AppModel {
   async beginConnection(node: NodeId, port: PortId, direction: PortDirection): Promise<void> {
     beginConnection(node, port, direction);
     try {
-      setCandidates(node, port, await this.#backend.connectionCandidates(node, port, direction));
+      setCandidates(node, port, await this.#backend.connectionCandidates(this.scope, node, port, direction));
     } catch {
       // Leave every port available.
     }
@@ -144,7 +164,7 @@ export class AppModel {
    */
   async checkExpression(target: ExpressionTarget, text: string): Promise<ExpressionCheck | null> {
     try {
-      return await this.#backend.checkExpression(target, text);
+      return await this.#backend.checkExpression(this.scope, target, text);
     } catch {
       return null;
     }
@@ -179,30 +199,93 @@ export class AppModel {
     });
   }
 
-  /** Sends one edit command; the returned snapshot replaces the document. */
+  /** A snapshot arrived: a subgraph that was open may be gone (undo, removal). */
+  #accept(doc: DocumentState): void {
+    this.doc = doc;
+    const known = this.scopePath.findIndex((id) => doc.workflow.subgraphs?.[id] === undefined);
+    if (known >= 0) {
+      this.scopePath = this.scopePath.slice(0, known);
+      this.selection = [];
+    }
+  }
+
+  /**
+   * Sends one edit command; the returned snapshot replaces the document. A
+   * command that edits a graph applies to the graph that is shown.
+   */
   async edit(command: EditCommand): Promise<boolean> {
+    const scope = this.scope;
+    const whole =
+      command.op === 'set_metadata' ||
+      command.op === 'set_subgraph' ||
+      command.op === 'remove_subgraph' ||
+      command.op === 'within';
+    const sent: EditCommand = scope === null || whole ? command : { op: 'within', subgraph: scope, command };
     return this.#guard(async () => {
-      this.doc = await this.#backend.applyEdit(command);
+      this.#accept(await this.#backend.applyEdit(sent));
     });
+  }
+
+  /** Shows the graph of a subgraph, opened from the graph that is shown. */
+  enterSubgraph(subgraph: SubgraphId): void {
+    if (this.doc?.workflow.subgraphs?.[subgraph] === undefined) return;
+    this.scopePath = [...this.scopePath, subgraph];
+    this.selection = [];
+    this.selectionEpoch += 1;
+  }
+
+  /** Goes back to an enclosing graph: 0 is the workflow's own. */
+  leaveTo(depth: number): void {
+    if (depth >= this.scopePath.length) return;
+    this.scopePath = this.scopePath.slice(0, depth);
+    this.selection = [];
+    this.selectionEpoch += 1;
+  }
+
+  /** Shows the graph a diagnostic or a result is about and selects the node. */
+  focusIn(subgraph: SubgraphId | null, node: NodeId | null): void {
+    if (subgraph !== this.scope) this.scopePath = subgraph === null ? [] : [subgraph];
+    this.selection = node === null ? [] : [node];
+    this.selectionEpoch += 1;
+  }
+
+  /** Adds a node that runs `subgraph` once to the graph that is shown. */
+  addCall(subgraph: SubgraphId, position: { x: number; y: number } | null = null): Promise<boolean> {
+    return this.edit({ op: 'insert_node', id: null, node: { call: subgraph }, position });
+  }
+
+  /** Creates an empty subgraph and opens it. */
+  async createSubgraph(id: SubgraphId): Promise<boolean> {
+    if (this.doc?.workflow.subgraphs?.[id] !== undefined) {
+      this.error = toBackendError({ kind: 'edit', message: `a subgraph named \`${id}\` already exists`, diagnostics: [] });
+      return false;
+    }
+    const created = await this.edit({ op: 'set_subgraph', id, name: '', description: '' });
+    if (created) this.enterSubgraph(id);
+    return created;
   }
 
   async undo(): Promise<void> {
     if (!this.doc?.can_undo) return;
     await this.#guard(async () => {
-      this.doc = await this.#backend.undo();
+      this.#accept(await this.#backend.undo());
     });
   }
 
   async redo(): Promise<void> {
     if (!this.doc?.can_redo) return;
     await this.#guard(async () => {
-      this.doc = await this.#backend.redo();
+      this.#accept(await this.#backend.redo());
     });
   }
 
+  /** A change of node positions or of the viewport applies to the graph that is shown. */
   async updateLayout(update: LayoutUpdate): Promise<void> {
+    const scope = this.scope;
+    const canvas = update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed';
+    const sent: LayoutUpdate = scope !== null && canvas ? { op: 'within', subgraph: scope, update } : update;
     await this.#guard(async () => {
-      this.doc = await this.#backend.updateLayout(update);
+      this.doc = await this.#backend.updateLayout(sent);
     });
   }
 

@@ -17,7 +17,9 @@
 
   let { model }: { model: AppModel } = $props();
 
-  const workflow = $derived(model.doc?.workflow ?? null);
+  // The graph that is shown: the workflow, or the subgraph that is open.
+  const workflow = $derived(model.current);
+  const inside = $derived(model.scope);
   const inputs = $derived(Object.entries(workflow?.inputs ?? {}) as [InterfaceId, WorkflowInput][]);
   const outputs = $derived(Object.entries(workflow?.outputs ?? {}));
   const runInputs = $derived(model.doc?.layout.run_inputs ?? {});
@@ -33,7 +35,8 @@
 
   function rename() {
     if (!workflow || name === workflow.name) return;
-    void model.edit({ op: 'set_metadata', name, description: workflow.description ?? '' });
+    if (inside === null) void model.edit({ op: 'set_metadata', name, description: workflow.description });
+    else void model.edit({ op: 'set_subgraph', id: inside, name, description: workflow.description });
   }
 
   async function addInput() {
@@ -49,14 +52,14 @@
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="workflow-panel">
-  <div class="ov-section">Workflow</div>
+  <div class="ov-section">{inside === null ? 'Workflow' : `Subgraph ${inside}`}</div>
   {#if workflow}
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="flex items-center gap-1.5 border-b p-1.5">
         <span class="text-[10px] text-muted-foreground">Name</span>
         <Input
           class="h-6 px-1.5 text-xs"
-          aria-label="Workflow name"
+          aria-label={inside === null ? 'Workflow name' : 'Subgraph name'}
           bind:value={name}
           onblur={rename}
           onkeydown={(event) => {
@@ -80,6 +83,7 @@
               <Trash2 class="size-3" />
             </button>
           </div>
+          {#if inside === null}
           <div class="mt-1 flex items-center gap-1.5" title="Value the editor supplies when running. Stored in the layout file, not in the workflow.">
             <span class="w-12 shrink-0 text-[10px] text-muted-foreground">Run with</span>
             <div class="min-w-0 flex-1">
@@ -98,9 +102,12 @@
               </button>
             {/if}
           </div>
+          {:else if input.default != null}
+            <div class="mt-0.5 text-[10px] text-muted-foreground">default {formatLiteral(input.default)}</div>
+          {/if}
         </div>
       {:else}
-        <div class="px-2 py-1 text-[10px] text-muted-foreground">No workflow inputs.</div>
+        <div class="px-2 py-1 text-[10px] text-muted-foreground">{inside === null ? 'No workflow inputs.' : 'This subgraph takes no inputs.'}</div>
       {/each}
       <form
         class="flex items-center gap-1 border-b p-1.5"
@@ -118,7 +125,7 @@
 
       <VariablesSection {model} />
 
-      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Published outputs</div>
+      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{inside === null ? 'Published outputs' : 'Outputs'}</div>
       {#each outputs as [id, output] (id)}
         {#if output}
           <div class="flex items-center gap-1.5 border-b px-2 py-1" data-testid="workflow-output-{id}">

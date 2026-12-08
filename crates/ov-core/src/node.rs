@@ -6,13 +6,14 @@
 //! instance the executor asks the registered [`NodeFactory`] for one [`Node`]
 //! object, which lives as long as the executor and may therefore hold state.
 
+use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
 
 use crate::cancel::CancellationToken;
-use crate::id::{NodeTypeId, PortId};
+use crate::id::{NodeId, NodeTypeId, PortId, SubgraphId};
 use crate::types::{Type, TypeParameter};
 use crate::value::{FromValue, Literal, Value};
 
@@ -201,6 +202,44 @@ pub enum NodeErrorKind {
     Cancelled,
     /// A contract violation by the node or the engine (a bug).
     Internal,
+    /// A limit set for the run was exceeded (iterations, call depth,
+    /// operations, duration, collection size).
+    Budget,
+}
+
+impl NodeErrorKind {
+    /// Whether a workflow may handle a failure of this kind (fall back,
+    /// retry). Cancellation, exceeded budgets and bugs always end the
+    /// enclosing operation.
+    pub fn is_recoverable(self) -> bool {
+        matches!(self, Self::InvalidInput | Self::Io | Self::Processing)
+    }
+
+    /// The stable name of the kind, as it is serialized.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::InvalidInput => "invalid_input",
+            Self::Io => "io",
+            Self::Processing => "processing",
+            Self::Cancelled => "cancelled",
+            Self::Internal => "internal",
+            Self::Budget => "budget",
+        }
+    }
+}
+
+/// One level of nesting between the node that reports a failure and the
+/// node where it happened: `node` ran inside `subgraph`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ErrorFrame {
+    pub subgraph: SubgraphId,
+    /// Zero-based iteration of the loop that ran the subgraph, if a loop
+    /// ran it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number | null", optional))]
+    pub iteration: Option<u64>,
+    pub node: NodeId,
 }
 
 /// A structured node failure.
@@ -210,6 +249,10 @@ pub enum NodeErrorKind {
 pub struct NodeError {
     pub kind: NodeErrorKind,
     pub message: String,
+    /// Where inside the reporting node the failure happened, outermost
+    /// first. Empty when the reporting node failed itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<ErrorFrame>,
 }
 
 impl NodeError {
@@ -217,7 +260,32 @@ impl NodeError {
         Self {
             kind,
             message: message.into(),
+            path: Vec::new(),
         }
+    }
+    pub fn budget(message: impl Into<String>) -> Self {
+        Self::new(NodeErrorKind::Budget, message)
+    }
+    /// The same failure seen from one level further out.
+    pub fn nested_in(mut self, frame: ErrorFrame) -> Self {
+        self.path.insert(0, frame);
+        self
+    }
+    /// The path as text, e.g. `inspect[2]/measure`; empty without a path.
+    pub fn path_text(&self) -> String {
+        let mut text = String::new();
+        for frame in &self.path {
+            if !text.is_empty() {
+                text.push('/');
+            }
+            text.push_str(frame.subgraph.as_str());
+            if let Some(iteration) = frame.iteration {
+                text.push_str(&format!("[{iteration}]"));
+            }
+            text.push('/');
+            text.push_str(frame.node.as_str());
+        }
+        text
     }
     pub fn invalid_input(message: impl Into<String>) -> Self {
         Self::new(NodeErrorKind::InvalidInput, message)
@@ -247,6 +315,7 @@ pub struct ExecContext<'a> {
     cancel: &'a CancellationToken,
     base_dir: &'a Path,
     output_types: &'a [(PortId, Type)],
+    host: Option<&'a dyn Any>,
 }
 
 impl<'a> ExecContext<'a> {
@@ -264,7 +333,36 @@ impl<'a> ExecContext<'a> {
             cancel,
             base_dir,
             output_types: &[],
+            host: None,
         }
+    }
+
+    /// Attaches the state of the host that runs the node. See
+    /// [`ExecContext::host`].
+    pub fn with_host(mut self, host: &'a dyn Any) -> Self {
+        self.host = Some(host);
+        self
+    }
+
+    /// State of the host that runs the node, if it is of type `T`. The
+    /// engine uses this for the nodes it provides itself; an extension can
+    /// rely on it only in a host it controls.
+    pub fn host<T: 'static>(&self) -> Option<&'a T> {
+        self.host.and_then(|host| host.downcast_ref())
+    }
+
+    /// The token the run can be cancelled with.
+    pub fn cancellation(&self) -> &'a CancellationToken {
+        self.cancel
+    }
+
+    pub fn base_dir(&self) -> &'a Path {
+        self.base_dir
+    }
+
+    /// Every input value, in the order of the definition.
+    pub fn inputs(&self) -> &'a [(PortId, Value)] {
+        self.inputs
     }
 
     /// Supplies the resolved types of the node's output ports. Executors

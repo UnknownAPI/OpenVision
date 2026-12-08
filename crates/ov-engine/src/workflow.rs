@@ -5,10 +5,12 @@
 //! state (node positions, viewport) does not belong here. Maps are ordered by
 //! identifier so that saving is deterministic and diffs are stable.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use ov_core::{InterfaceId, Literal, NodeId, NodeTypeId, PortId, Type, TypeVarId, VariableId};
+use ov_core::{
+    InterfaceId, Literal, NodeId, NodeTypeId, PortId, SubgraphId, Type, TypeVarId, VariableId,
+};
 use serde::{Deserialize, Serialize};
 
 /// Value of the `format` field identifying a workflow document.
@@ -21,7 +23,10 @@ pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 ///   explicit type arguments on node instances, variables and variable
 ///   bindings. Every version-1 document is a valid version-2 document, so
 ///   the migration only restamps the version.
-pub const WORKFLOW_FORMAT_VERSION: u32 = 2;
+/// - 3: milestone 3. Subgraphs, structured operations on nodes (`call`),
+///   explicit ordering (`after`). Every version-2 document is a valid
+///   version-3 document, so the migration only restamps the version.
+pub const WORKFLOW_FORMAT_VERSION: u32 = 3;
 /// The oldest format version this build can still read.
 pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
 
@@ -43,8 +48,85 @@ pub struct Workflow {
     /// Named, typed values with an explicit scope. See [`Variable`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub variables: BTreeMap<VariableId, Variable>,
+    /// Reusable graphs the nodes of this workflow (and of its subgraphs)
+    /// can run. See [`Subgraph`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub subgraphs: BTreeMap<SubgraphId, Subgraph>,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeInstance>,
+}
+
+/// A reusable graph with a typed interface: the body of a visual function.
+///
+/// A subgraph has the shape of a workflow and a closed scope: its nodes see
+/// its own inputs, variables and nodes and nothing of the graph that runs
+/// it. It is run by a structured operation on a node (see [`NodeKind`]);
+/// the node's ports are the subgraph's inputs and outputs. Subgraphs may
+/// run other subgraphs but never, directly or indirectly, themselves.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Subgraph {
+    /// Display name. References use the identifier.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default)]
+    pub inputs: BTreeMap<InterfaceId, WorkflowInput>,
+    #[serde(default)]
+    pub outputs: BTreeMap<InterfaceId, WorkflowOutput>,
+    /// Constant and execution variables local to the subgraph.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub variables: BTreeMap<VariableId, Variable>,
+    #[serde(default)]
+    pub nodes: BTreeMap<NodeId, NodeInstance>,
+}
+
+/// The parts every graph has, borrowed from a workflow or a subgraph.
+#[derive(Clone, Copy, Debug)]
+pub struct Graph<'a> {
+    pub inputs: &'a BTreeMap<InterfaceId, WorkflowInput>,
+    pub outputs: &'a BTreeMap<InterfaceId, WorkflowOutput>,
+    pub variables: &'a BTreeMap<VariableId, Variable>,
+    pub nodes: &'a BTreeMap<NodeId, NodeInstance>,
+}
+
+/// Like [`Graph`], for editing.
+#[derive(Debug)]
+pub struct GraphMut<'a> {
+    pub inputs: &'a mut BTreeMap<InterfaceId, WorkflowInput>,
+    pub outputs: &'a mut BTreeMap<InterfaceId, WorkflowOutput>,
+    pub variables: &'a mut BTreeMap<VariableId, Variable>,
+    pub nodes: &'a mut BTreeMap<NodeId, NodeInstance>,
+}
+
+impl Subgraph {
+    pub fn graph(&self) -> Graph<'_> {
+        Graph {
+            inputs: &self.inputs,
+            outputs: &self.outputs,
+            variables: &self.variables,
+            nodes: &self.nodes,
+        }
+    }
+
+    pub fn graph_mut(&mut self) -> GraphMut<'_> {
+        GraphMut {
+            inputs: &mut self.inputs,
+            outputs: &mut self.outputs,
+            variables: &mut self.variables,
+            nodes: &mut self.nodes,
+        }
+    }
+
+    /// Every subgraph the nodes of this one run directly.
+    pub fn runs(&self) -> BTreeSet<&SubgraphId> {
+        self.nodes
+            .values()
+            .flat_map(|instance| instance.kind.subgraphs())
+            .collect()
+    }
 }
 
 /// When a variable gets its value and how long that value lives.
@@ -171,23 +253,224 @@ pub struct OutputSource {
     pub port: PortId,
 }
 
+/// One node of a graph: what it is, where its inputs come from and what
+/// must have run before it.
+///
+/// In a file a node is one object: a registered node has `type` and
+/// `type_version`, a structured operation has the key that names it
+/// (`call`). See [`NodeDocument`].
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(as = "NodeDocument"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "NodeDocument", into = "NodeDocument")]
 pub struct NodeInstance {
-    /// The node definition this instance refers to.
-    #[serde(rename = "type")]
-    pub ty: NodeTypeId,
-    /// Version of the definition the instance was authored against.
-    pub type_version: u32,
-    /// Explicit choices for type parameters of a generic node type. Needed
-    /// only where the compiler cannot infer a parameter from the inputs.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub type_args: BTreeMap<TypeVarId, Type>,
+    pub kind: NodeKind,
     /// Where each input port gets its value. Unbound ports use the
     /// definition's default.
+    pub inputs: BTreeMap<PortId, Binding>,
+    /// Nodes of the same graph that must have run successfully before this
+    /// one, in addition to those it reads from. This is how an order
+    /// between nodes that exchange no data is stated.
+    pub after: BTreeSet<NodeId>,
+}
+
+/// What a node does when it runs.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NodeKind {
+    /// An instance of a registered node definition.
+    Node {
+        /// The node definition this instance refers to.
+        ty: NodeTypeId,
+        /// Version of the definition the instance was authored against.
+        type_version: u32,
+        /// Explicit choices for type parameters of a generic node type.
+        /// Needed only where the compiler cannot infer a parameter from
+        /// the inputs.
+        type_args: BTreeMap<TypeVarId, Type>,
+    },
+    /// Runs a subgraph once. The node's input ports are the subgraph's
+    /// inputs and its output ports the subgraph's outputs.
+    Call { subgraph: SubgraphId },
+}
+
+impl NodeKind {
+    /// Every subgraph the node can run.
+    pub fn subgraphs(&self) -> Vec<&SubgraphId> {
+        match self {
+            NodeKind::Node { .. } => Vec::new(),
+            NodeKind::Call { subgraph } => vec![subgraph],
+        }
+    }
+
+    /// Stable name of the kind of operation: `node` or the key the
+    /// operation has in a file.
+    pub fn name(&self) -> &'static str {
+        match self {
+            NodeKind::Node { .. } => "node",
+            NodeKind::Call { .. } => "call",
+        }
+    }
+}
+
+impl NodeInstance {
+    /// An instance of the registered node type `ty` with nothing bound.
+    pub fn node(ty: NodeTypeId, type_version: u32) -> Self {
+        Self::of(NodeKind::Node {
+            ty,
+            type_version,
+            type_args: BTreeMap::new(),
+        })
+    }
+
+    /// A node that runs `subgraph` once.
+    pub fn call(subgraph: SubgraphId) -> Self {
+        Self::of(NodeKind::Call { subgraph })
+    }
+
+    pub fn of(kind: NodeKind) -> Self {
+        Self {
+            kind,
+            inputs: BTreeMap::new(),
+            after: BTreeSet::new(),
+        }
+    }
+
+    pub fn with_input(mut self, port: PortId, binding: Binding) -> Self {
+        self.inputs.insert(port, binding);
+        self
+    }
+
+    pub fn with_inputs(mut self, inputs: BTreeMap<PortId, Binding>) -> Self {
+        self.inputs = inputs;
+        self
+    }
+
+    pub fn after(mut self, node: NodeId) -> Self {
+        self.after.insert(node);
+        self
+    }
+
+    /// The registered node type, unless the node is a structured operation.
+    pub fn node_type(&self) -> Option<&NodeTypeId> {
+        match &self.kind {
+            NodeKind::Node { ty, .. } => Some(ty),
+            _ => None,
+        }
+    }
+
+    /// The explicit type arguments of an instance of a generic node type.
+    pub fn type_args(&self) -> Option<&BTreeMap<TypeVarId, Type>> {
+        match &self.kind {
+            NodeKind::Node { type_args, .. } => Some(type_args),
+            _ => None,
+        }
+    }
+
+    pub fn type_args_mut(&mut self) -> Option<&mut BTreeMap<TypeVarId, Type>> {
+        match &mut self.kind {
+            NodeKind::Node { type_args, .. } => Some(type_args),
+            _ => None,
+        }
+    }
+}
+
+/// A node as it is written in a workflow file. Exactly one of `type` and
+/// the operation keys is present.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(rename = "NodeInstance"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeDocument {
+    /// A registered node: the definition this instance refers to.
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub ty: Option<NodeTypeId>,
+    /// A registered node: the version of the definition the instance was
+    /// authored against.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub type_version: Option<u32>,
+    /// A registered node: explicit choices for type parameters.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub type_args: BTreeMap<TypeVarId, Type>,
+    /// Structured operation: run this subgraph once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub call: Option<SubgraphId>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inputs: BTreeMap<PortId, Binding>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub after: BTreeSet<NodeId>,
+}
+
+impl TryFrom<NodeDocument> for NodeInstance {
+    type Error = String;
+
+    fn try_from(document: NodeDocument) -> Result<Self, String> {
+        let NodeDocument {
+            ty,
+            type_version,
+            type_args,
+            call,
+            inputs,
+            after,
+        } = document;
+        let operations = usize::from(call.is_some());
+        let kind = match (ty, call) {
+            (Some(ty), None) => NodeKind::Node {
+                ty,
+                type_version: type_version
+                    .ok_or("a node of a registered `type` needs a `type_version`")?,
+                type_args,
+            },
+            (None, Some(subgraph)) if operations == 1 => {
+                if type_version.is_some() || !type_args.is_empty() {
+                    return Err(
+                        "`type_version` and `type_args` belong to a node of a registered `type`"
+                            .into(),
+                    );
+                }
+                NodeKind::Call { subgraph }
+            }
+            _ => {
+                return Err(
+                    "a node has either a registered `type` or exactly one operation (`call`)"
+                        .into(),
+                );
+            }
+        };
+        Ok(Self {
+            kind,
+            inputs,
+            after,
+        })
+    }
+}
+
+impl From<NodeInstance> for NodeDocument {
+    fn from(instance: NodeInstance) -> Self {
+        let mut document = NodeDocument {
+            ty: None,
+            type_version: None,
+            type_args: BTreeMap::new(),
+            call: None,
+            inputs: instance.inputs,
+            after: instance.after,
+        };
+        match instance.kind {
+            NodeKind::Node {
+                ty,
+                type_version,
+                type_args,
+            } => {
+                document.ty = Some(ty);
+                document.type_version = Some(type_version);
+                document.type_args = type_args;
+            }
+            NodeKind::Call { subgraph } => document.call = Some(subgraph),
+        }
+        document
+    }
 }
 
 /// The single source of an input port's value.
@@ -257,6 +540,8 @@ pub fn backup_path(workflow_path: &Path, version: u32) -> PathBuf {
 fn migrate_one(document: &mut serde_json::Value, version: u32) {
     // 1 -> 2: version 2 only adds to version 1 (structured types where a
     // type identifier was the only form, composite constants, `type_args`).
+    // 2 -> 3: version 3 only adds to version 2 (`subgraphs`, operations on
+    // nodes, `after`).
     // Nothing has to be rewritten.
     if let Some(object) = document.as_object_mut() {
         object.insert("format_version".into(), (version + 1).into());
@@ -280,8 +565,73 @@ impl Workflow {
             inputs: BTreeMap::new(),
             outputs: BTreeMap::new(),
             variables: BTreeMap::new(),
+            subgraphs: BTreeMap::new(),
             nodes: BTreeMap::new(),
         }
+    }
+
+    /// The workflow's own graph.
+    pub fn graph(&self) -> Graph<'_> {
+        Graph {
+            inputs: &self.inputs,
+            outputs: &self.outputs,
+            variables: &self.variables,
+            nodes: &self.nodes,
+        }
+    }
+
+    /// The workflow's own graph (`None`) or that of a subgraph.
+    pub fn graph_of(&self, subgraph: Option<&SubgraphId>) -> Option<Graph<'_>> {
+        match subgraph {
+            None => Some(self.graph()),
+            Some(id) => self.subgraphs.get(id).map(Subgraph::graph),
+        }
+    }
+
+    /// Like [`Workflow::graph_of`], for editing.
+    pub fn graph_mut(&mut self, subgraph: Option<&SubgraphId>) -> Option<GraphMut<'_>> {
+        match subgraph {
+            None => Some(GraphMut {
+                inputs: &mut self.inputs,
+                outputs: &mut self.outputs,
+                variables: &mut self.variables,
+                nodes: &mut self.nodes,
+            }),
+            Some(id) => self.subgraphs.get_mut(id).map(Subgraph::graph_mut),
+        }
+    }
+
+    /// A workflow that consists of one subgraph of this one: its interface,
+    /// variables and nodes become the workflow's own, and the subgraphs it
+    /// runs, directly or indirectly, come along. This is how a subgraph is
+    /// run or tested on its own. `None` if there is no such subgraph.
+    pub fn standalone(&self, subgraph: &SubgraphId) -> Option<Workflow> {
+        let root = self.subgraphs.get(subgraph)?;
+        let mut needed: BTreeSet<&SubgraphId> = BTreeSet::new();
+        let mut pending: Vec<&SubgraphId> = root.runs().into_iter().collect();
+        while let Some(id) = pending.pop() {
+            let Some((key, other)) = self.subgraphs.get_key_value(id) else {
+                continue;
+            };
+            if needed.insert(key) {
+                pending.extend(other.runs());
+            }
+        }
+        let mut workflow = Workflow::new(if root.name.is_empty() {
+            subgraph.as_str()
+        } else {
+            root.name.as_str()
+        });
+        workflow.description = root.description.clone();
+        workflow.inputs = root.inputs.clone();
+        workflow.outputs = root.outputs.clone();
+        workflow.variables = root.variables.clone();
+        workflow.nodes = root.nodes.clone();
+        workflow.subgraphs = needed
+            .into_iter()
+            .filter_map(|id| Some((id.clone(), self.subgraphs.get(id)?.clone())))
+            .collect();
+        Some(workflow)
     }
 
     /// Parses a workflow document, migrating it from an older format
@@ -377,12 +727,7 @@ mod tests {
         );
         workflow.nodes.insert(
             NodeId::from_static("sum"),
-            NodeInstance {
-                ty: NodeTypeId::from_static("std.math.add"),
-                type_version: 1,
-                type_args: BTreeMap::new(),
-                inputs,
-            },
+            NodeInstance::node(NodeTypeId::from_static("std.math.add"), 1).with_inputs(inputs),
         );
         workflow.outputs.insert(
             InterfaceId::from_static("total"),
@@ -463,7 +808,13 @@ mod tests {
                 "inputs": {"a": {"const": 2.0}, "b": {"input": "limit"}}}}
         }"#;
         let (workflow, migration) = Workflow::from_json_migrating(v1).unwrap();
-        assert_eq!(migration, Some(Migration { from: 1, to: 2 }));
+        assert_eq!(
+            migration,
+            Some(Migration {
+                from: 1,
+                to: WORKFLOW_FORMAT_VERSION
+            })
+        );
         assert_eq!(workflow.format_version, WORKFLOW_FORMAT_VERSION);
         let limit = &workflow.inputs[&InterfaceId::from_static("limit")];
         assert_eq!(limit.ty, Type::from(ov_core::core_types::FLOAT));

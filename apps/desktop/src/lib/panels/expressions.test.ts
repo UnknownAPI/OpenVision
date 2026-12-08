@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { beforeAll, describe, expect, it } from 'vitest';
 import { complete, expressionFor, namesIn, quoteName, suggest, wordStart } from '$lib/expression';
 import { registerBuiltins } from '$lib/extensibility/builtins';
-import { projectGraph } from '$lib/graph/projection';
+import { graphOf, projectGraph } from '$lib/graph/projection';
 import { AppModel } from '$lib/state/app.svelte';
 import editCommands from '../../test/fixtures/edit-commands.json';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
@@ -67,7 +67,7 @@ describe('spelling names', () => {
 
   it('completes the word before the caret from what the workflow declares', () => {
     const doc = fixtures.expressionsDocument();
-    const names = namesIn(doc.workflow, fixtures.catalog());
+    const names = namesIn(graphOf(doc, null), fixtures.catalog());
     const inserts = (text: string) => suggest(names, text, text.length).map((s) => s.insert);
 
     expect(inserts('1 + nom')).toEqual(['nominal']);
@@ -106,6 +106,7 @@ describe('expressions in the inspector', () => {
     expect(problems()).toHaveLength(0);
     expect(apply().disabled).toBe(true);
     expect(backend.callsTo('checkExpression')[0]).toEqual([
+      null,
       { kind: 'input', node: 'check', port: 'a' },
       'abs(@measured - nominal)',
     ]);
@@ -231,7 +232,7 @@ describe('expressions as the source of a variable', () => {
     const { area, type, problems, apply } = editorIn(upper);
     expect(area.value).toBe('nominal + tolerance');
     await waitFor(() => expect(type()).toBe('Float'));
-    expect(backend.callsTo('checkExpression')[0]?.[0]).toEqual({ kind: 'variable', variable: 'upper' });
+    expect(backend.callsTo('checkExpression')[0]?.[1]).toEqual({ kind: 'variable', variable: 'upper' });
 
     // A variable that reads itself is refused by the backend.
     await typeInto(area, 'upper + 1');

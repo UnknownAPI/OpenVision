@@ -43,7 +43,7 @@ describe('connection feedback', () => {
     await model.init();
     backend.candidates = [{ node: 'count', port: 'image' }];
     await model.beginConnection('threshold', 'image', 'output');
-    expect(backend.callsTo('connectionCandidates')).toEqual([['threshold', 'image', 'output']]);
+    expect(backend.callsTo('connectionCandidates')).toEqual([[null, 'threshold', 'image', 'output']]);
     expect(portFeedback('count', 'image', 'input')).toBe('candidate');
     expect(portFeedback('gray', 'image', 'input')).toBe('incompatible');
     model.endConnection();

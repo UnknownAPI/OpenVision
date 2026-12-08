@@ -12,7 +12,7 @@ produces the same bytes for the same content.
 ```json
 {
   "format": "openvision.workflow",
-  "format_version": 2,
+  "format_version": 3,
   "name": "Dark Area Ratio",
   "description": "…",
   "inputs":  { "<input id>":  { "type": "core.float", "description": "…", "default": 0.8 } },
@@ -22,9 +22,15 @@ produces the same bytes for the same content.
                                 "type_args": { "<type parameter id>": "core.float" },
                                 "inputs": { "<port id>": { "const": 1 } } } },
   "variables": { "<variable id>": { "name": "…", "type": "core.float",
-                                    "scope": "constant", "value": 0.5 } }
+                                    "scope": "constant", "value": 0.5 } },
+  "subgraphs": { "<subgraph id>": { "name": "…", "description": "…",
+                                    "inputs": {}, "outputs": {}, "variables": {}, "nodes": {} } }
 }
 ```
+
+A node is either of a registered `type` or a `call` of a subgraph
+(`{"call": "<subgraph id>", "inputs": {…}}`), and may list nodes it runs
+`after`. Subgraphs are described in [subgraphs.md](subgraphs.md).
 
 A `type` is a type expression: a plain identifier (`"core.float"`) or an
 applied constructor (`{"type": "core.list", "args": ["core.float"]}`); see
@@ -61,7 +67,9 @@ Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
 upgrades older documents step by step **in memory**
 (`Workflow::from_json_migrating` also reports that it did). Version 1 → 2
 changes nothing but the version number: every version 1 document is a valid
-version 2 document. A file from a newer version is refused with a specific
+version 2 document. Version 2 → 3 (subgraphs, `call`, `after`) likewise only
+adds: every version 2 document is a valid version 3 document. A file from a
+newer version is refused with a specific
 error before anything else is parsed.
 
 Nothing is rewritten silently:
@@ -79,7 +87,9 @@ Nodes and types that are not registered (a missing extension) are kept in
 the document as they are and reported by validation; loading never drops
 them.
 
-The file exactly as Milestone 1 committed it is kept in
+The example workflows exactly as Milestone 2 committed them (version 2) are
+kept in `crates/ov-engine/tests/data/milestone-2/`; the engine tests load,
+migrate and run them. The file exactly as Milestone 1 committed it is kept in
 `crates/ov-engine/tests/data/milestone-1/` and used by the migration tests of
 the engine, the session, the CLI and the desktop end-to-end scenario.
 
@@ -96,14 +106,19 @@ session ([editing-session.md](editing-session.md),
 ```json
 {
   "format": "openvision.layout",
-  "format_version": 1,
+  "format_version": 2,
   "viewport": { "x": 40.0, "y": 120.0, "zoom": 0.5 },
   "nodes": { "<node id>": { "x": 280, "y": 0, "collapsed": true } },
   "run_inputs": { "<input id>": "sample.ppm" },
-  "run_variables": { "<variable id>": 0.25 }
+  "run_variables": { "<variable id>": 0.25 },
+  "subgraphs": { "<subgraph id>": { "viewport": { "x": 0.0, "y": 0.0, "zoom": 1.0 },
+                                    "nodes": { "<node id>": { "x": 0, "y": 0 } } } }
 }
 ```
 
+- `subgraphs`: the canvas of each subgraph. Omitted when empty; entries for
+  subgraphs that no longer exist are dropped on save. Version 1 files (no
+  `subgraphs`) are read as they are.
 - `nodes`: canvas position in whole units; `collapsed` is omitted when false.
 - `run_inputs`: literals the editor supplies for workflow inputs when
   running. Omitted when empty.

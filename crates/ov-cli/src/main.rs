@@ -7,13 +7,16 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Type, Value, VariableId, core_types};
+use ov_core::{
+    Diagnostic, InterfaceId, Literal, Registry, SubgraphId, Type, Value, VariableId, core_types,
+};
 use ov_engine::{
-    BenchOptions, ExecutionReport, Executor, NodeStatus, PreparationBench, RunOptions, RunStatus,
-    Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow, benchmark_preparation,
-    compile, describe_diagnostic, run_benchmark, run_suite,
+    BenchOptions, Budget, ExecutionReport, Executor, NodeReport, NodeStatus, PreparationBench,
+    RunOptions, RunStatus, Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow,
+    benchmark_preparation, compile, describe_diagnostic, run_benchmark, run_suite,
 };
 use serde::Serialize;
 
@@ -87,6 +90,15 @@ struct RunArgs {
     /// Directory for resolving relative paths [default: the workflow's directory].
     #[arg(long)]
     base_dir: Option<PathBuf>,
+    /// Run this subgraph of the workflow on its own; inputs are its inputs.
+    #[arg(long, value_name = "ID")]
+    subgraph: Option<String>,
+    /// Fail the run when more than this many nodes have executed.
+    #[arg(long, value_name = "N")]
+    max_operations: Option<u64>,
+    /// Fail the run when it has taken longer than this.
+    #[arg(long, value_name = "MS")]
+    max_duration_ms: Option<u64>,
 }
 
 /// A failure that prevents the command from being carried out (exit code 2).
@@ -323,7 +335,13 @@ fn prepare(
     path: &Path,
     args: &RunArgs,
 ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), Failure> {
-    let workflow = Workflow::load(path)?;
+    let mut workflow = Workflow::load(path)?;
+    if let Some(id) = &args.subgraph {
+        let id = SubgraphId::new(id.as_str())?;
+        workflow = workflow
+            .standalone(&id)
+            .ok_or_else(|| Failure(format!("the workflow has no subgraph `{id}`")))?;
+    }
     let result = compile(&workflow, registry);
     for diagnostic in &result.diagnostics {
         eprintln!("{}", describe_diagnostic(&workflow, diagnostic));
@@ -375,6 +393,11 @@ fn prepare(
     let options = RunOptions {
         base_dir,
         variables,
+        budget: Budget {
+            max_operations: args.max_operations,
+            max_duration: args.max_duration_ms.map(Duration::from_millis),
+            ..Budget::default()
+        },
         ..RunOptions::default()
     };
     Ok((Executor::new(plan)?, inputs, options))
@@ -419,25 +442,7 @@ fn print_report(report: &ExecutionReport) {
         }
     }
     println!("nodes:");
-    for node in &report.nodes {
-        let status = match node.status {
-            NodeStatus::Ok => "ok",
-            NodeStatus::Failed => "FAILED",
-            NodeStatus::Skipped => "skipped",
-        };
-        let duration = millis(node.duration.as_nanos() as f64);
-        print!(
-            "  {:<16} {:<28} {:<8} {:>12}",
-            node.node.as_str(),
-            node.node_type.as_str(),
-            status,
-            duration
-        );
-        match &node.error {
-            Some(error) => println!("  {error}"),
-            None => println!(),
-        }
-    }
+    print_nodes(&report.nodes, 1);
     println!(
         "total: {} (nodes {}, engine overhead {})",
         millis(report.total_duration.as_nanos() as f64),
@@ -449,6 +454,39 @@ fn print_report(report: &ExecutionReport) {
                 .as_nanos() as f64
         ),
     );
+}
+
+/// One line per node; the subgraph runs of a structured operation follow
+/// it, indented.
+fn print_nodes(nodes: &[NodeReport], depth: usize) {
+    let indent = "  ".repeat(depth);
+    for node in nodes {
+        let status = match node.status {
+            NodeStatus::Ok => "ok",
+            NodeStatus::Failed => "FAILED",
+            NodeStatus::Skipped => "skipped",
+        };
+        let duration = millis(node.duration.as_nanos() as f64);
+        print!(
+            "{indent}{:<16} {:<28} {:<8} {:>12}",
+            node.node.as_str(),
+            node.node_type.as_str(),
+            status,
+            duration
+        );
+        match &node.error {
+            Some(error) if error.path.is_empty() => println!("  {error}"),
+            Some(error) => println!("  {error} (in {})", error.path_text()),
+            None => println!(),
+        }
+        for run in &node.nested {
+            match run.iteration {
+                Some(iteration) => println!("{indent}  [{} #{iteration}]", run.subgraph),
+                None => println!("{indent}  [{}]", run.subgraph),
+            }
+            print_nodes(&run.nodes, depth + 2);
+        }
+    }
 }
 
 fn run_once(

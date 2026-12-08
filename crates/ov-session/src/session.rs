@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
-    InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry, Type, TypeDefinition, Value,
-    ValueSummary, VariableId,
+    InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry, SubgraphId, Type,
+    TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
-    Binding, ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions,
-    VariableScope, Workflow, WorkflowFileError, backup_path, binding_dependencies, compile,
-    expression_language, expression_position,
+    Binding, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes, RunObserver,
+    RunOptions, VariableScope, Workflow, WorkflowFileError, backup_path, binding_dependencies,
+    compile, expression_language, expression_position,
 };
 use serde::{Deserialize, Serialize};
 
@@ -127,6 +127,14 @@ pub struct DocumentState {
     /// The type of the source expression of every variable computed by an
     /// expression that type-checks.
     pub variable_expressions: BTreeMap<VariableId, Type>,
+    /// The ports of every node of the workflow's own graph that is a
+    /// structured operation. Such a node has no entry in the catalog: its
+    /// ports follow from the subgraphs it runs. Frontends draw it from
+    /// this definition exactly as they draw a registered node from its.
+    pub definitions: BTreeMap<NodeId, NodeDefinition>,
+    /// `node_types`, `variable_expressions` and `definitions` of every
+    /// subgraph.
+    pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
     /// Set when the file was written in an older format version and has
     /// been upgraded in memory. Saving writes the current version and keeps
     /// the original as a backup next to it.
@@ -181,6 +189,12 @@ pub enum LayoutUpdate {
     SetRunVariable {
         id: VariableId,
         value: Option<Literal>,
+    },
+    /// Applies `MoveNodes`, `SetViewport` or `SetCollapsed` to the canvas
+    /// of a subgraph. Other updates are ignored.
+    Within {
+        subgraph: SubgraphId,
+        update: Box<LayoutUpdate>,
     },
 }
 
@@ -410,6 +424,24 @@ impl Session {
         target: &ExpressionTarget,
         text: &str,
     ) -> Result<ExpressionCheck, SessionError> {
+        self.check_expression_in(None, target, text)
+    }
+
+    /// Like [`Session::check_expression`], for a place in the graph of a
+    /// subgraph (`None`: the workflow's own graph).
+    pub fn check_expression_in(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        target: &ExpressionTarget,
+        text: &str,
+    ) -> Result<ExpressionCheck, SessionError> {
+        let graph = self.workflow.graph_of(subgraph).ok_or_else(|| {
+            EditError::UnknownSubgraph(
+                subgraph
+                    .cloned()
+                    .unwrap_or_else(|| SubgraphId::from_static("unknown")),
+            )
+        })?;
         let binding = Binding::Expression(text.to_owned());
         let command = match target {
             ExpressionTarget::Input { node, port } => EditCommand::SetBinding {
@@ -418,8 +450,7 @@ impl Session {
                 binding: Some(binding.clone()),
             },
             ExpressionTarget::Variable { variable } => {
-                let mut declaration = self
-                    .workflow
+                let mut declaration = graph
                     .variables
                     .get(variable)
                     .cloned()
@@ -432,18 +463,28 @@ impl Session {
             }
         };
         let mut trial = self.workflow.clone();
-        edit::apply(&mut trial, &self.registry, command)?;
+        edit::apply(&mut trial, &self.registry, scoped(subgraph, command))?;
         let compiled = compile(&trial, &self.registry);
         let before = compile(&self.workflow, &self.registry).diagnostics;
+        let (node_types, variable_expressions) = match subgraph {
+            None => (&compiled.node_types, &compiled.variable_expressions),
+            Some(id) => match compiled.subgraphs.get(id) {
+                Some(analysis) => (&analysis.node_types, &analysis.variable_expressions),
+                None => (&compiled.node_types, &compiled.variable_expressions),
+            },
+        };
 
-        let here = |diagnostic: &Diagnostic| match target {
-            ExpressionTarget::Input { node, port } => {
-                diagnostic.location.node.as_ref() == Some(node)
-                    && diagnostic.location.port.as_ref() == Some(port)
-            }
-            ExpressionTarget::Variable { variable } => {
-                diagnostic.location.variable.as_ref() == Some(variable)
-            }
+        let here = |diagnostic: &Diagnostic| {
+            diagnostic.location.subgraph.as_ref() == subgraph
+                && match target {
+                    ExpressionTarget::Input { node, port } => {
+                        diagnostic.location.node.as_ref() == Some(node)
+                            && diagnostic.location.port.as_ref() == Some(port)
+                    }
+                    ExpressionTarget::Variable { variable } => {
+                        diagnostic.location.variable.as_ref() == Some(variable)
+                    }
+                }
         };
         // A cycle is reported at one of its members, not necessarily here.
         let caused = |diagnostic: &Diagnostic| {
@@ -457,15 +498,15 @@ impl Session {
             .collect();
         let (ty, expected) = match target {
             ExpressionTarget::Input { node, port } => {
-                let types = compiled.node_types.get(node);
+                let types = node_types.get(node);
                 (
                     types.and_then(|types| types.expressions.get(port).cloned()),
                     types.and_then(|types| types.inputs.get(port).cloned()),
                 )
             }
             ExpressionTarget::Variable { variable } => (
-                compiled.variable_expressions.get(variable).cloned(),
-                trial.variables.get(variable).map(|decl| decl.ty.clone()),
+                variable_expressions.get(variable).cloned(),
+                graph.variables.get(variable).map(|decl| decl.ty.clone()),
             ),
         };
         let read = binding_dependencies(&binding);
@@ -523,13 +564,30 @@ impl Session {
         port: &PortId,
         direction: PortDirection,
     ) -> Vec<PortRef> {
+        self.connection_candidates_in(None, node, port, direction)
+    }
+
+    /// Like [`Session::connection_candidates`], for the graph of a subgraph
+    /// (`None`: the workflow's own graph).
+    pub fn connection_candidates_in(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        node: &NodeId,
+        port: &PortId,
+        direction: PortDirection,
+    ) -> Vec<PortRef> {
+        let Some(graph) = self.workflow.graph_of(subgraph) else {
+            return Vec::new();
+        };
         let baseline = compile(&self.workflow, &self.registry).diagnostics;
         let mut pairs: Vec<(PortRef, PortRef)> = Vec::new();
-        for (other, instance) in &self.workflow.nodes {
+        for (other, instance) in graph.nodes {
             if other == node {
                 continue;
             }
-            let Some(registered) = self.registry.node(&instance.ty) else {
+            let Some(definition) =
+                edit::definition_of(instance, &self.workflow.subgraphs, &self.registry)
+            else {
                 continue;
             };
             let here = PortRef {
@@ -538,7 +596,7 @@ impl Session {
             };
             match direction {
                 PortDirection::Output => {
-                    for input in &registered.definition.inputs {
+                    for input in &definition.inputs {
                         let there = PortRef {
                             node: other.clone(),
                             port: input.id.clone(),
@@ -547,7 +605,7 @@ impl Session {
                     }
                 }
                 PortDirection::Input => {
-                    for output in &registered.definition.outputs {
+                    for output in &definition.outputs {
                         let there = PortRef {
                             node: other.clone(),
                             port: output.id.clone(),
@@ -567,13 +625,14 @@ impl Session {
                 to_node: to.node.clone(),
                 to_port: to.port.clone(),
             };
-            if edit::apply(&mut trial, &self.registry, command).is_err() {
+            if edit::apply(&mut trial, &self.registry, scoped(subgraph, command)).is_err() {
                 continue;
             }
             let introduced_problem = compile(&trial, &self.registry)
                 .diagnostics
                 .iter()
                 .filter(|diagnostic| diagnostic.is_error() && !baseline.contains(diagnostic))
+                .filter(|diagnostic| diagnostic.location.subgraph.as_ref() == subgraph)
                 .any(|diagnostic| {
                     diagnostic.code == "cycle"
                         || diagnostic.location.node.as_ref() == Some(&to.node)
@@ -595,6 +654,8 @@ impl Session {
         DocumentState {
             node_types: compiled.node_types,
             variable_expressions: compiled.variable_expressions,
+            definitions: compiled.definitions,
+            subgraphs: compiled.subgraphs,
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
@@ -759,15 +820,20 @@ impl Session {
         // Nothing was rejected: from here on the change takes effect.
         // Nodes added without a position go below everything placed so far,
         // including the nodes this batch has just placed.
-        for (node, position) in added {
-            if !edited.nodes.contains_key(&node) {
+        for (subgraph, node, position) in added {
+            let exists = edited
+                .graph_of(subgraph.as_ref())
+                .is_some_and(|graph| graph.nodes.contains_key(&node));
+            if !exists {
                 continue;
             }
             let placed = match position {
                 Some(position) => to_node_layout(position),
-                None => self.free_position(&edited),
+                None => self.free_position(&edited, subgraph.as_ref()),
             };
-            self.layout.nodes.insert(node, placed);
+            self.layout
+                .nodes_mut(subgraph.as_ref())
+                .insert(node, placed);
         }
         if edited != self.workflow {
             let previous = std::mem::replace(&mut self.workflow, edited);
@@ -782,14 +848,15 @@ impl Session {
     }
 
     /// A position below everything already placed.
-    fn free_position(&self, workflow: &Workflow) -> NodeLayout {
-        let lowest = self
-            .layout
-            .nodes
-            .iter()
-            .filter(|(id, _)| workflow.nodes.contains_key(*id))
-            .map(|(_, node)| node.y)
-            .max();
+    fn free_position(&self, workflow: &Workflow, subgraph: Option<&SubgraphId>) -> NodeLayout {
+        let lowest = match (self.layout.nodes_of(subgraph), workflow.graph_of(subgraph)) {
+            (Some(placed), Some(graph)) => placed
+                .iter()
+                .filter(|(id, _)| graph.nodes.contains_key(*id))
+                .map(|(_, node)| node.y)
+                .max(),
+            _ => None,
+        };
         NodeLayout {
             x: 0,
             y: lowest.map_or(0, |y| y.saturating_add(160)),
@@ -816,14 +883,33 @@ impl Session {
 
     /// Applies an editor-only change. Entries for unknown nodes are ignored.
     pub fn update_layout(&mut self, update: LayoutUpdate) {
+        self.update_layout_in(None, update);
+    }
+
+    fn update_layout_in(&mut self, subgraph: Option<&SubgraphId>, update: LayoutUpdate) {
+        let Some(graph) = self.workflow.graph_of(subgraph) else {
+            return;
+        };
         match update {
+            LayoutUpdate::Within { subgraph, update } => {
+                if !matches!(
+                    *update,
+                    LayoutUpdate::MoveNodes { .. }
+                        | LayoutUpdate::SetViewport { .. }
+                        | LayoutUpdate::SetCollapsed { .. }
+                ) {
+                    return;
+                }
+                self.update_layout_in(Some(&subgraph), *update);
+            }
             LayoutUpdate::MoveNodes { positions } => {
+                let placed = self.layout.nodes_mut(subgraph);
                 for (node, position) in positions {
-                    if !self.workflow.nodes.contains_key(&node) {
+                    if !graph.nodes.contains_key(&node) {
                         continue;
                     }
-                    let collapsed = self.layout.nodes.get(&node).is_some_and(|n| n.collapsed);
-                    self.layout.nodes.insert(
+                    let collapsed = placed.get(&node).is_some_and(|n| n.collapsed);
+                    placed.insert(
                         node,
                         NodeLayout {
                             collapsed,
@@ -832,11 +918,18 @@ impl Session {
                     );
                 }
             }
-            LayoutUpdate::SetViewport { viewport } => {
-                self.layout.viewport = viewport.normalized();
-            }
+            LayoutUpdate::SetViewport { viewport } => match subgraph {
+                None => self.layout.viewport = viewport.normalized(),
+                Some(id) => {
+                    self.layout
+                        .subgraphs
+                        .entry(id.clone())
+                        .or_default()
+                        .viewport = viewport.normalized();
+                }
+            },
             LayoutUpdate::SetCollapsed { node, collapsed } => {
-                if let Some(entry) = self.layout.nodes.get_mut(&node) {
+                if let Some(entry) = self.layout.nodes_mut(subgraph).get_mut(&node) {
                     entry.collapsed = collapsed;
                 }
             }
@@ -922,6 +1015,7 @@ impl Session {
                 base_dir,
                 cancel,
                 variables,
+                budget: Budget::default(),
             },
         })
     }
@@ -984,6 +1078,17 @@ impl Session {
     /// Number of images currently kept alive for the frontend.
     pub fn retained_images(&self) -> usize {
         self.images.len()
+    }
+}
+
+/// `command` as it applies to the graph of `subgraph`.
+fn scoped(subgraph: Option<&SubgraphId>, command: EditCommand) -> EditCommand {
+    match subgraph {
+        None => command,
+        Some(subgraph) => EditCommand::Within {
+            subgraph: subgraph.clone(),
+            command: Box::new(command),
+        },
     }
 }
 

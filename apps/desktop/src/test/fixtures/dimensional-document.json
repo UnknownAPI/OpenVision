@@ -1,6 +1,7 @@
 {
   "can_redo": false,
   "can_undo": false,
+  "definitions": {},
   "diagnostics": [],
   "dirty": false,
   "layout": {
@@ -207,6 +208,7 @@
   },
   "path": "dimensional_inspection.ovflow.json",
   "revision": 1,
+  "subgraphs": {},
   "valid": true,
   "variable_expressions": {
     "limits": "example.limits"
@@ -214,7 +216,7 @@
   "workflow": {
     "description": "Judges repeated measurements of one dimension against a tolerance.",
     "format": "openvision.workflow",
-    "format_version": 2,
+    "format_version": 3,
     "inputs": {
       "measurements": {
         "default": [

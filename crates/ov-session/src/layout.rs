@@ -12,12 +12,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use ov_core::{InterfaceId, Literal, NodeId, VariableId};
-use ov_engine::{VariableScope, Workflow, binding_dependencies};
+use ov_core::{InterfaceId, Literal, NodeId, SubgraphId, VariableId};
+use ov_engine::{Graph, VariableScope, Workflow, binding_dependencies};
 use serde::{Deserialize, Serialize};
 
 pub const LAYOUT_FORMAT: &str = "openvision.layout";
-pub const LAYOUT_FORMAT_VERSION: u32 = 1;
+/// The version this build writes. Version 1 (no `subgraphs`) is still read.
+pub const LAYOUT_FORMAT_VERSION: u32 = 2;
+pub const OLDEST_LAYOUT_FORMAT_VERSION: u32 = 1;
 
 const COLUMN_SPACING: i32 = 280;
 const ROW_SPACING: i32 = 160;
@@ -31,6 +33,9 @@ pub struct Layout {
     pub viewport: Viewport,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeLayout>,
+    /// The canvas of every subgraph that has been laid out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub subgraphs: BTreeMap<SubgraphId, GraphLayout>,
     /// Values the editor supplies for workflow inputs when running. They are
     /// a testing convenience of the editor, not part of the workflow.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -39,6 +44,17 @@ pub struct Layout {
     /// in place of their defaults.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub run_variables: BTreeMap<VariableId, Literal>,
+}
+
+/// Editor state for the graph of one subgraph.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GraphLayout {
+    #[serde(default)]
+    pub viewport: Viewport,
+    #[serde(default)]
+    pub nodes: BTreeMap<NodeId, NodeLayout>,
 }
 
 /// Canvas pan and zoom.
@@ -104,6 +120,8 @@ struct LayoutFile {
     #[serde(default)]
     nodes: BTreeMap<NodeId, NodeLayout>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    subgraphs: BTreeMap<SubgraphId, GraphLayout>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     run_inputs: BTreeMap<InterfaceId, Literal>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     run_variables: BTreeMap<VariableId, Literal>,
@@ -141,15 +159,20 @@ impl Layout {
                 file.format
             ));
         }
-        if file.format_version != LAYOUT_FORMAT_VERSION {
+        if !(OLDEST_LAYOUT_FORMAT_VERSION..=LAYOUT_FORMAT_VERSION).contains(&file.format_version) {
             return Err(format!(
-                "layout format version {} is not supported (this build supports version {LAYOUT_FORMAT_VERSION})",
+                "layout format version {} is not supported (this build supports versions {OLDEST_LAYOUT_FORMAT_VERSION} to {LAYOUT_FORMAT_VERSION})",
                 file.format_version
             ));
+        }
+        let mut subgraphs = file.subgraphs;
+        for graph in subgraphs.values_mut() {
+            graph.viewport = graph.viewport.normalized();
         }
         Ok(Self {
             viewport: file.viewport.normalized(),
             nodes: file.nodes,
+            subgraphs,
             run_inputs: file.run_inputs,
             run_variables: file.run_variables,
         })
@@ -161,6 +184,7 @@ impl Layout {
             format_version: LAYOUT_FORMAT_VERSION,
             viewport: self.viewport.normalized(),
             nodes: self.nodes.clone(),
+            subgraphs: self.subgraphs.clone(),
             run_inputs: self.run_inputs.clone(),
             run_variables: self.run_variables.clone(),
         };
@@ -193,6 +217,24 @@ impl Layout {
                 .filter(|(id, _)| workflow.nodes.contains_key(*id))
                 .map(|(id, node)| (id.clone(), *node))
                 .collect(),
+            subgraphs: self
+                .subgraphs
+                .iter()
+                .filter_map(|(id, graph)| {
+                    let subgraph = workflow.subgraphs.get(id)?;
+                    let pruned = GraphLayout {
+                        viewport: graph.viewport.normalized(),
+                        nodes: graph
+                            .nodes
+                            .iter()
+                            .filter(|(node, _)| subgraph.nodes.contains_key(*node))
+                            .map(|(node, placed)| (node.clone(), *placed))
+                            .collect(),
+                    };
+                    // A canvas nobody has touched is not worth a file entry.
+                    (pruned != GraphLayout::default()).then(|| (id.clone(), pruned))
+                })
+                .collect(),
             run_inputs: self
                 .run_inputs
                 .iter()
@@ -213,41 +255,73 @@ impl Layout {
         }
     }
 
-    /// Gives every node of `workflow` that has no position one, arranged in
-    /// columns by dependency depth. Existing positions are kept.
+    /// The node positions of the workflow's own graph (`None`) or of a
+    /// subgraph, if it has been laid out.
+    pub fn nodes_of(&self, subgraph: Option<&SubgraphId>) -> Option<&BTreeMap<NodeId, NodeLayout>> {
+        match subgraph {
+            None => Some(&self.nodes),
+            Some(id) => self.subgraphs.get(id).map(|graph| &graph.nodes),
+        }
+    }
+
+    /// Like [`Layout::nodes_of`], creating the entry of a subgraph.
+    pub fn nodes_mut(
+        &mut self,
+        subgraph: Option<&SubgraphId>,
+    ) -> &mut BTreeMap<NodeId, NodeLayout> {
+        match subgraph {
+            None => &mut self.nodes,
+            Some(id) => &mut self.subgraphs.entry(id.clone()).or_default().nodes,
+        }
+    }
+
+    /// Gives every node of `workflow` and of its subgraphs that has no
+    /// position one, arranged in columns by dependency depth. Existing
+    /// positions are kept.
     pub fn place_missing_nodes(&mut self, workflow: &Workflow) {
-        if workflow.nodes.keys().all(|id| self.nodes.contains_key(id)) {
-            return;
-        }
-        let depths = dependency_depths(workflow);
-        let mut rows_used: BTreeMap<usize, i32> = BTreeMap::new();
-        for (id, depth) in &depths {
-            let row = rows_used.entry(*depth).or_insert(0);
-            if !self.nodes.contains_key(*id) {
-                let column = i32::try_from(*depth).unwrap_or(i32::MAX / COLUMN_SPACING);
-                self.nodes.insert(
-                    (*id).clone(),
-                    NodeLayout {
-                        x: column.saturating_mul(COLUMN_SPACING),
-                        y: row.saturating_mul(ROW_SPACING),
-                        collapsed: false,
-                    },
-                );
+        place_missing(&mut self.nodes, workflow.graph());
+        for (id, subgraph) in &workflow.subgraphs {
+            if subgraph.nodes.is_empty() {
+                continue;
             }
-            *row += 1;
+            place_missing(self.nodes_mut(Some(id)), subgraph.graph());
         }
+    }
+}
+
+fn place_missing(placed: &mut BTreeMap<NodeId, NodeLayout>, workflow: Graph<'_>) {
+    if workflow.nodes.keys().all(|id| placed.contains_key(id)) {
+        return;
+    }
+    let depths = dependency_depths(workflow);
+    let mut rows_used: BTreeMap<usize, i32> = BTreeMap::new();
+    for (id, depth) in &depths {
+        let row = rows_used.entry(*depth).or_insert(0);
+        if !placed.contains_key(*id) {
+            let column = i32::try_from(*depth).unwrap_or(i32::MAX / COLUMN_SPACING);
+            placed.insert(
+                (*id).clone(),
+                NodeLayout {
+                    x: column.saturating_mul(COLUMN_SPACING),
+                    y: row.saturating_mul(ROW_SPACING),
+                    collapsed: false,
+                },
+            );
+        }
+        *row += 1;
     }
 }
 
 /// Longest connection path leading to each node. Bounded iteration keeps
 /// this finite for (invalid) cyclic workflows.
-fn dependency_depths(workflow: &Workflow) -> BTreeMap<&NodeId, usize> {
+fn dependency_depths(workflow: Graph<'_>) -> BTreeMap<&NodeId, usize> {
     let mut depths: BTreeMap<&NodeId, usize> = workflow.nodes.keys().map(|id| (id, 0)).collect();
     // The nodes each node reads: through connections, expressions and the
     // sources of the variables it reads.
     let mut sources: BTreeMap<&NodeId, BTreeSet<NodeId>> = BTreeMap::new();
-    for (id, instance) in &workflow.nodes {
+    for (id, instance) in workflow.nodes {
         let nodes = sources.entry(id).or_default();
+        nodes.extend(instance.after.iter().cloned());
         for binding in instance.inputs.values() {
             let read = binding_dependencies(binding);
             for variable in &read.variables {
@@ -347,8 +421,10 @@ mod tests {
                 .unwrap_err()
                 .contains("expected format")
         );
-        let newer = r#"{"format": "openvision.layout", "format_version": 2}"#;
-        assert!(Layout::from_json(newer).unwrap_err().contains("version 2"));
+        let newer = r#"{"format": "openvision.layout", "format_version": 3}"#;
+        assert!(Layout::from_json(newer).unwrap_err().contains("version 3"));
+        let older = r#"{"format": "openvision.layout", "format_version": 1}"#;
+        assert_eq!(Layout::from_json(older).unwrap(), Layout::default());
         assert!(Layout::from_json("not json").is_err());
     }
 

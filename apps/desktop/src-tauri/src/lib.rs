@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::{NodeId, PortId, Registry};
+use ov_core::{NodeId, PortId, Registry, SubgraphId};
 use ov_session::{
     Catalog, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
     LayoutUpdate, PortDirection, PortRef, RunView, Session, SessionError, encode_preview,
@@ -83,24 +83,26 @@ fn apply_edit(state: State<'_, AppState>, command: EditCommand) -> CommandResult
 #[tauri::command(async)]
 fn connection_candidates(
     state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
     node: NodeId,
     port: PortId,
     direction: PortDirection,
 ) -> Vec<PortRef> {
     state
         .session()
-        .connection_candidates(&node, &port, direction)
+        .connection_candidates_in(subgraph.as_ref(), &node, &port, direction)
 }
 
 #[tauri::command(async)]
 fn check_expression(
     state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
     target: ExpressionTarget,
     text: String,
 ) -> CommandResult<ExpressionCheck> {
     state
         .session()
-        .check_expression(&target, &text)
+        .check_expression_in(subgraph.as_ref(), &target, &text)
         .map_err(view)
 }
 

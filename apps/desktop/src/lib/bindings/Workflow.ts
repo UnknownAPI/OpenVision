@@ -2,6 +2,8 @@
 import type { InterfaceId } from "./InterfaceId";
 import type { NodeId } from "./NodeId";
 import type { NodeInstance } from "./NodeInstance";
+import type { Subgraph } from "./Subgraph";
+import type { SubgraphId } from "./SubgraphId";
 import type { Variable } from "./Variable";
 import type { VariableId } from "./VariableId";
 import type { WorkflowInput } from "./WorkflowInput";
@@ -19,4 +21,9 @@ outputs: { [key in InterfaceId]: WorkflowOutput },
 /**
  * Named, typed values with an explicit scope. See [`Variable`].
  */
-variables?: { [key in VariableId]: Variable }, nodes: { [key in NodeId]: NodeInstance }, };
+variables?: { [key in VariableId]: Variable }, 
+/**
+ * Reusable graphs the nodes of this workflow (and of its subgraphs)
+ * can run. See [`Subgraph`].
+ */
+subgraphs?: { [key in SubgraphId]: Subgraph }, nodes: { [key in NodeId]: NodeInstance }, };

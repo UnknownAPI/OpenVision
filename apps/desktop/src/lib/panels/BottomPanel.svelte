@@ -36,7 +36,7 @@
             severity: 'error',
             code: `node-${node.error.kind}`.replaceAll('_', '-'),
             message: node.error.message,
-            location: { node: node.node, port: null, interface: null, variable: null, span: null },
+            location: { subgraph: null, node: node.node, port: null, interface: null, variable: null, span: null },
           },
         });
       }
@@ -48,7 +48,7 @@
           severity: 'error',
           code: model.error.kind.replaceAll('_', '-'),
           message: model.error.message,
-          location: { node: null, port: null, interface: null, variable: null, span: null },
+          location: { subgraph: null, node: null, port: null, interface: null, variable: null, span: null },
         },
       });
     }
@@ -58,16 +58,16 @@
   const slowest = $derived(Math.max(1, ...(report?.nodes ?? []).map((node) => node.duration_ns)));
 
   function locate(diagnostic: Diagnostic): string {
-    const { node, port, interface: iface, variable } = diagnostic.location;
-    if (node) return port ? `${node}.${port}` : node;
-    if (variable) return `variable ${variable}`;
-    return iface ?? '';
+    const { subgraph, node, port, interface: iface, variable } = diagnostic.location;
+    const where = node ? (port ? `${node}.${port}` : node) : variable ? `variable ${variable}` : (iface ?? '');
+    if (!subgraph) return where;
+    return where ? `${subgraph} › ${where}` : subgraph;
   }
 
   function showOutput(id: string) {
     const source = model.doc?.workflow.outputs[id]?.source;
     if (!source) return;
-    model.focusNode(source.node);
+    model.focusIn(null, source.node);
     const output = model.run?.node_outputs[source.node]?.find((o) => o.port === source.port);
     if (output?.image) model.imageSelection = { node: source.node, port: source.port };
   }
@@ -101,7 +101,9 @@
       <button
         class="flex w-full items-start gap-2 border-b px-2 py-1 text-left hover:bg-accent"
         data-testid="problem"
-        onclick={() => d.location.node && model.focusNode(d.location.node)}
+        onclick={() => {
+          if (d.location.node || d.location.subgraph) model.focusIn(d.location.subgraph ?? null, d.location.node);
+        }}
       >
         {#if d.severity === 'error'}
           <CircleAlert class="mt-px size-3.5 shrink-0 text-destructive" />
@@ -185,7 +187,7 @@
         </thead>
         <tbody>
           {#each report.nodes as node, index (node.node)}
-            <tr class="cursor-pointer border-b hover:bg-accent" data-testid="timing-{node.node}" onclick={() => model.focusNode(node.node)}>
+            <tr class="cursor-pointer border-b hover:bg-accent" data-testid="timing-{node.node}" onclick={() => model.focusIn(null, node.node)}>
               <td class="px-2 py-1 text-muted-foreground">{index + 1}</td>
               <td class="px-2 py-1 font-mono">{node.node}</td>
               <td class="px-2 py-1 font-mono text-muted-foreground">{node.node_type}</td>

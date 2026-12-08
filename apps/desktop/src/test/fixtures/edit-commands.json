@@ -148,5 +148,72 @@
         "expression": "nominal + tolerance"
       }
     }
+  },
+  {
+    "op": "insert_node",
+    "id": null,
+    "node": {
+      "call": "scale",
+      "inputs": {
+        "x": {
+          "input": "value"
+        }
+      }
+    },
+    "position": {
+      "x": 40,
+      "y": 80
+    }
+  },
+  {
+    "op": "insert_node",
+    "id": "sum",
+    "node": {
+      "type": "std.math.add",
+      "type_version": 1,
+      "after": [
+        "first"
+      ]
+    },
+    "position": null
+  },
+  {
+    "op": "set_order",
+    "node": "again",
+    "after": [
+      "first"
+    ]
+  },
+  {
+    "op": "set_subgraph",
+    "id": "scale",
+    "name": "Scale",
+    "description": "Multiplies by a factor."
+  },
+  {
+    "op": "remove_subgraph",
+    "id": "scale"
+  },
+  {
+    "op": "within",
+    "subgraph": "scale",
+    "command": {
+      "op": "add_node",
+      "node_type": "std.math.add",
+      "id": null,
+      "position": null
+    }
+  },
+  {
+    "op": "set_type_argument",
+    "node": "sort",
+    "param": "t",
+    "type": "core.float"
+  },
+  {
+    "op": "set_type_argument",
+    "node": "sort",
+    "param": "t",
+    "type": null
   }
 ]

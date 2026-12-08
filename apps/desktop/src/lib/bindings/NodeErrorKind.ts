@@ -3,4 +3,4 @@
 /**
  * Category of a node failure.
  */
-export type NodeErrorKind = "invalid_input" | "io" | "processing" | "cancelled" | "internal";
+export type NodeErrorKind = "invalid_input" | "io" | "processing" | "cancelled" | "internal" | "budget";

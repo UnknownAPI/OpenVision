@@ -1,6 +1,7 @@
 {
   "can_redo": false,
   "can_undo": false,
+  "definitions": {},
   "diagnostics": [
     {
       "code": "unknown-node-type",
@@ -79,11 +80,12 @@
   },
   "path": "broken.ovflow.json",
   "revision": 1,
+  "subgraphs": {},
   "valid": false,
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 2,
+    "format_version": 3,
     "inputs": {},
     "name": "Broken",
     "nodes": {

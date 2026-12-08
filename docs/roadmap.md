@@ -159,12 +159,73 @@ Geometry types; coordinate frames and transforms; fixtures; units;
 interactive ROIs; overlays in the viewer. (Previously listed under
 Milestone 2.)
 
-## Milestone 3 — programming model
+## Milestone 3 — visual programming, composition and control flow
 
-Subgraphs as reusable nodes; conditionals and bounded loops as explicit
-constructs; mutable variables with ordered writes; breakpoints and
-intermediate value inspection; first optimisation passes gated by
-capabilities.
+In progress. Increments: M3.0 baseline and execution architecture ·
+M3.1 subgraphs and nested execution · M3.2 lazy conditionals and match ·
+M3.3 bounded loops and collection operations · M3.4 state, effects, errors
+and budgets · M3.5 transactions, patches and extract-subgraph ·
+M3.6 machine-readable CLI and compact projection · M3.7 traces, desktop
+debugging and the multi-component demonstration · M3.8 hardening.
+
+**Done so far: M3.0 and M3.1.** Everything else is open; nothing below is
+claimed beyond the named evidence. Verified on Windows only.
+
+Baseline before M3 (commit `e519bea`): all commands of `CLAUDE.md` passed,
+including both example suites and both desktop end-to-end scenarios. The
+architecture is [ADR 0019](adr/0019-structured-execution-model.md);
+subgraphs are documented in [subgraphs.md](subgraphs.md).
+
+Status values as for Milestone 2: **done**, **partial**, **open**.
+
+| # | Criterion | Status | Evidence / what is missing |
+| --- | --- | --- | --- |
+| 1 | Existing M1 and M2 workflows remain compatible | done (so far) | `files_of_both_earlier_format_versions_are_migrated` (engine; the frozen files in `tests/data/milestone-1` and `milestone-2` load, migrate to v3 and run); the M1/M2 CLI, session and e2e migration tests still pass. To be re-verified at the end of the milestone |
+| 2 | Reusable typed subgraphs can be defined | done | `a_call_maps_typed_inputs_and_outputs_and_uses_interface_defaults`, `the_ports_of_a_call_are_the_interface_of_its_subgraph`, `arguments_are_checked_against_the_interface`, `subgraphs_and_operations_round_trip_through_the_file_format`; session `a_subgraph_is_built_called_and_run_with_commands_alone` |
+| 3 | Subgraphs can be instantiated multiple times | done | `every_place_a_subgraph_is_used_has_its_own_node_state`; CLI `a_workflow_with_subgraphs_runs_and_reports_what_happened_inside_each_call` |
+| 4 | Nested subgraphs execute correctly | done | `subgraphs_nest_and_a_failure_names_the_path_to_its_origin`, `a_subgraph_runs_on_its_own_as_a_workflow` |
+| 5 | Subgraph-local scope is isolated | done | `a_subgraph_sees_nothing_of_the_graph_that_runs_it`, `a_subgraph_has_constants_and_execution_variables_but_no_configuration`; session `candidates_and_expressions_are_checked_inside_a_subgraph` |
+| 6 | Invalid recursion is detected | done | `recursion_is_rejected_whether_direct_or_indirect`; at run time `the_call_depth_is_limited` |
+| 7 | Subgraphs appear dynamically in the node library | done | `subgraphs.test.ts` "lists the subgraphs in the library, adds calls and creates new ones"; e2e `subgraphs.mjs` "the library lists the new subgraph" |
+| 8 | Users can navigate and edit nested graphs | partial | open from a node, the inspector or the library; breadcrumbs; every panel and every edit follows the shown graph (`subgraphs.test.ts`, 12 tests; e2e `subgraphs.mjs`, 18 checks). Missing: run results on the canvas of a subgraph (M3.7), editing `after` |
+| 9 | Compatible node groups can be extracted into reusable subgraphs | open | M3.5 |
+| 10 | Conditional branches execute lazily | open | M3.2 |
+| 11 | Inactive branches cannot perform side effects | open | M3.2 |
+| 12 | Branch output types are validated | open | M3.2 |
+| 13 | Switch or match operations execute correctly | open | M3.2 |
+| 14 | Bounded loops execute correctly | open | M3.3 |
+| 15 | Collection iteration works with reusable functions | open | M3.3 |
+| 16 | Map, filter and reduce are available | open | M3.3 |
+| 17 | Iteration limits are enforced | open | M3.3 |
+| 18 | Mutable variables have explicit ordering and scope | open | M3.4 |
+| 19 | Ambiguous state access is rejected or explicitly resolved | open | M3.4 |
+| 20 | Side effects preserve defined execution order | partial | explicit ordering between nodes exists (`after`: `after_orders_nodes_that_exchange_no_data`, `a_node_does_not_run_after_a_node_that_failed`, `ordering_is_validated_like_a_connection`). Missing: requiring an order between side-effecting nodes (M3.4) |
+| 21 | Errors contain meaningful nested execution context | partial | `NodeError::path`: `subgraphs_nest_and_a_failure_names_the_path_to_its_origin`; CLI `budgets_are_set_from_the_command_line_and_stop_a_run_as_invalid`. Missing: iterations (M3.3), structured error handling (M3.4) |
+| 22 | Cancellation propagates through supported execution operations | partial | calls: `cancellation_inside_a_subgraph_cancels_the_run`. Missing: branches and loops |
+| 23 | Execution budgets prevent uncontrolled loops | partial | call depth, operation count, duration: `the_operation_budget_counts_nodes_in_subgraphs`, `the_call_depth_is_limited`, `a_duration_budget_of_zero_stops_before_the_first_node`. Missing: loop iteration and collection size limits (M3.3/M3.4) |
+| 24 | Execution traces distinguish nested calls and iterations | partial | `NodeReport::nested` per call, printed by `ov run`. Missing: iterations, trace levels and bounds (M3.7) |
+| 25 | Resource ownership remains correct | partial | one node instance per call site, reset recursively (`every_place_a_subgraph_is_used_has_its_own_node_state`); a panicking nested node is replaced (`a_panic_inside_a_subgraph_fails_the_call_and_nothing_else`). Missing: resources of side-effecting nodes (M3.4) |
+| 26 | Semantic editing operations are programmatically accessible | partial | subgraph commands (`insert_node`, `set_order`, `set_subgraph`, `remove_subgraph`, `within`): `crates/ov-session/tests/subgraphs.rs`. Missing: commands for later constructs, extraction |
+| 27 | Multi-operation graph transactions are atomic | partial | `Session::transact` from Milestone 2 (`a_batch_of_commands_is_one_revision_and_one_undo_step`). Missing: transaction-local references, validation policies (M3.5) |
+| 28 | Failed transactions leave the graph unchanged | partial | `a_batch_with_a_rejected_command_changes_nothing`; to be extended in M3.5 |
+| 29 | Stale document revisions are detected | partial | `an_edit_based_on_an_outdated_revision_is_refused`; patches in M3.5 |
+| 30 | Transaction dry runs do not modify the workflow | open | M3.5 |
+| 31 | Transactions integrate with undo and redo | partial | one undo step per batch (Milestone 2); to be extended in M3.5 |
+| 32 | Structured graph patches can be applied through a programmatic interface | open | M3.5 |
+| 33 | Machine-readable CLI discovery and diagnostics are available | open | M3.6 (`ov nodes --json`, `ov run --json` exist) |
+| 34 | Compact workflow representations can be generated | open | M3.6 |
+| 35 | Canonical workflow serialization remains deterministic | done (so far) | `subgraphs_and_operations_round_trip_through_the_file_format`; the examples are re-saved byte-identically (session test); e2e checks LF and absence of layout |
+| 36 | Previous schema versions migrate correctly | done (so far) | workflow v1, v2 → v3: `files_of_both_earlier_format_versions_are_migrated`, CLI `migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup`; layout v1 → v2 is read unchanged |
+| 37 | The independent extension demonstrates the new execution contracts | open | M3.4 |
+| 38 | The multi-component example executes successfully | open | M3.7 |
+| 39 | Passing, rejected and invalid inspection cases are tested | open | for the new example: M3.7 |
+| 40 | CLI and desktop results are semantically equivalent | partial | subgraphs: e2e `subgraphs.mjs` compares the application with `ov run` on the saved file |
+| 41 | New frontend features use actual backend services | done (so far) | call nodes are drawn from `DocumentState::definitions`; fixtures `subgraphs-*.json` are generated by the backend (`frontend_fixtures.rs`); no frontend code names an operation or a node type |
+| 42 | All existing and new automated tests pass | done (so far) | at the M3.1 commit: `cargo test --workspace`, `pnpm test` (137), both example suites |
+| 43 | Desktop end-to-end verification passes on available platforms | done (so far) | Windows: `pnpm e2e`, three scenarios |
+| 44 | Relevant performance measurements are documented | open | M3.8 |
+| 45 | AI-native architecture requirements remain satisfied | done (so far) | every M3.1 operation is an `EditCommand` with a headless test; new diagnostics have stable codes listed in [execution-model.md](execution-model.md) |
+| 46 | Documentation accurately reflects implementation and limitations | done (so far) | [subgraphs.md](subgraphs.md) with its "Not implemented" list; this table |
 
 ## Milestone 4 — data and validation
 

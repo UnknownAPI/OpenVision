@@ -1,6 +1,6 @@
 {
   "format": "openvision.layout",
-  "format_version": 1,
+  "format_version": 2,
   "viewport": {
     "x": 40.0,
     "y": 120.0,

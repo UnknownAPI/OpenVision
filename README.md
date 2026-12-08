@@ -69,6 +69,7 @@ by the example extension ([examples/dimensional-inspection/README.md](examples/d
 | Crates and dependency rules | [docs/architecture.md](docs/architecture.md) |
 | Operating OpenVision by AI agents: principles, current state, plan | [docs/ai-native-architecture.md](docs/ai-native-architecture.md) |
 | Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
+| Subgraphs, nested execution, budgets | [docs/subgraphs.md](docs/subgraphs.md) |
 | Building, testing, conventions | [docs/development.md](docs/development.md) |
 | Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
 | Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |

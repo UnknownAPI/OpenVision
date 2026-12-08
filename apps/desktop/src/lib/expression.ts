@@ -6,7 +6,7 @@
 import type { Binding } from '$lib/bindings/Binding';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { Literal } from '$lib/bindings/Literal';
-import type { Workflow } from '$lib/bindings/Workflow';
+import type { GraphContent } from '$lib/graph/projection';
 
 const KEYWORDS = new Set(['true', 'false', 'none', 'if', 'then', 'else', 'and', 'or', 'not']);
 const PLAIN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -40,8 +40,11 @@ export interface Suggestion {
   detail: string;
 }
 
-/** Everything an expression in this workflow can name. */
-export function namesIn(workflow: Workflow | null, catalog: Catalog | null): Suggestion[] {
+/** Everything an expression in this graph can name. */
+export function namesIn(
+  workflow: Pick<GraphContent, 'variables' | 'inputs' | 'nodes' | 'definitions'> | null,
+  catalog: Catalog | null,
+): Suggestion[] {
   const names: Suggestion[] = [];
   for (const [id, variable] of Object.entries(workflow?.variables ?? {})) {
     if (variable) names.push({ insert: quoteName(id), detail: `variable${variable.name ? ` · ${variable.name}` : ''}` });
@@ -57,7 +60,12 @@ export function namesIn(workflow: Workflow | null, catalog: Catalog | null): Sug
     );
   }
   for (const [id, node] of Object.entries(workflow?.nodes ?? {})) {
-    for (const port of (node && outputs.get(node.type)) ?? []) {
+    // A structured operation has the outputs the backend derived for it.
+    const ports =
+      node?.type === undefined
+        ? workflow?.definitions[id]?.outputs.map((output) => output.id)
+        : outputs.get(node.type);
+    for (const port of ports ?? []) {
       names.push({ insert: `$${quoteName(id)}.${quoteName(port)}`, detail: 'node output' });
     }
   }

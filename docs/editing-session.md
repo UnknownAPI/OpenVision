@@ -78,6 +78,10 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_variable` | `id`, `variable` — declares or replaces a variable ([variables.md](variables.md)) |
 | `remove_variable` | `id` — also removes every node input bound to it |
 | `set_metadata` | `name`, `description` |
+| `insert_node` | optional `id`, `node` (as in the file: of a `type` or a `call`), optional `position` |
+| `set_order` | `node`, `after` — the nodes it must run after |
+| `set_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `id` ([subgraphs.md](subgraphs.md#editing)) |
+| `within` | `subgraph`, `command` — a graph command applied inside a subgraph |
 
 Commands are checked for *structural* sense — the node exists, the port
 exists on that node type, an identifier is well formed — and rejected with an
@@ -120,7 +124,8 @@ of the document, not a refused command.
 Editor state lives next to the workflow: `name.ovflow.json` →
 `name.ovflow.layout.json`. See [project-format.md](project-format.md) for the
 file. `LayoutUpdate` (`"op"`): `move_nodes`, `set_viewport`, `set_collapsed`,
-`set_run_input`, `set_run_variable`.
+`set_run_input`, `set_run_variable`, and `within` (`subgraph`, `update`) for
+the first three on the canvas of a subgraph.
 
 - Opening a workflow without a layout generates positions from the graph
   (columns by dependency depth).

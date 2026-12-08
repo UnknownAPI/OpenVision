@@ -8,6 +8,7 @@
 pub mod bench;
 pub mod compile;
 pub mod execute;
+mod ops;
 pub mod testing;
 pub mod workflow;
 
@@ -16,12 +17,12 @@ pub use bench::{
     benchmark_preparation, run_benchmark,
 };
 pub use compile::{
-    BindingDependencies, CompileResult, NodeTypes, Plan, binding_dependencies, compile,
-    describe_diagnostic,
+    BindingDependencies, CompileResult, GraphAnalysis, NodeTypes, Plan, binding_dependencies,
+    compile, describe_diagnostic, operation_definition,
 };
 pub use execute::{
-    ExecutionReport, Executor, InstantiateError, NodeReport, NodeStatus, PublishedValue,
-    RunObserver, RunOptions, RunStatus, Validity,
+    Budget, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport, NodeStatus,
+    PublishedValue, RunObserver, RunOptions, RunStatus, Validity,
 };
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
@@ -35,7 +36,8 @@ pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
 pub use workflow::{
-    Binding, Migration, NodeInstance, OLDEST_WORKFLOW_FORMAT_VERSION, OutputSource, Variable,
-    VariableScope, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError,
-    WorkflowInput, WorkflowOutput, backup_path,
+    Binding, Graph, GraphMut, Migration, NodeDocument, NodeInstance, NodeKind,
+    OLDEST_WORKFLOW_FORMAT_VERSION, OutputSource, Subgraph, Variable, VariableScope,
+    WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput,
+    WorkflowOutput, backup_path,
 };

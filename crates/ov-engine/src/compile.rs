@@ -12,14 +12,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ov_core::{
-    Compatibility, Conversion, Diagnostic, InputDefinition, InterfaceId, Literal, NodeFactory,
-    NodeId, NodeTypeId, PortId, RegisteredNode, Registry, Type, TypeVarId, Value, ValueCheck,
-    VariableId,
+    Capabilities, Compatibility, Conversion, Diagnostic, InputDefinition, InterfaceId, Literal,
+    NodeDefinition, NodeFactory, NodeId, NodeTypeId, OutputDefinition, PortId, RegisteredNode,
+    Registry, SubgraphId, Type, TypeVarId, Value, ValueCheck, VariableId,
 };
 use ov_expr::{Checked, Compiled, ErrorKind, Expr, ExprError, Missing, Scope};
 use serde::Serialize;
 
-use crate::workflow::{Binding, NodeInstance, Variable, VariableScope, Workflow};
+use crate::ops;
+use crate::workflow::{
+    Binding, Graph, NodeInstance, NodeKind, Subgraph, Variable, VariableScope, Workflow,
+};
 
 /// A validated workflow lowered to a linear, dependency-ordered list of
 /// steps. Values travel through numbered slots instead of named connections.
@@ -138,17 +141,41 @@ pub struct NodeTypes {
     pub expressions: BTreeMap<PortId, Type>,
 }
 
-/// Outcome of [`compile`].
-pub struct CompileResult {
-    /// Present only if `diagnostics` contains no errors.
-    pub plan: Option<Plan>,
-    pub diagnostics: Vec<Diagnostic>,
-    /// Resolved types per node instance, available even when the workflow
-    /// has errors. Nodes of unregistered types are absent.
+/// What the compiler found out about one graph: the workflow's own or a
+/// subgraph's. Available even when the graph has errors.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct GraphAnalysis {
+    /// Resolved types per node instance. Nodes of unregistered types are
+    /// absent.
     pub node_types: BTreeMap<NodeId, NodeTypes>,
     /// The type of the source expression of every variable that has one
     /// which type-checks.
     pub variable_expressions: BTreeMap<VariableId, Type>,
+    /// The ports of every node that is a structured operation, derived
+    /// from the subgraphs it runs. Nodes of a registered type are
+    /// described by the registry instead.
+    pub definitions: BTreeMap<NodeId, NodeDefinition>,
+}
+
+/// Outcome of [`compile`].
+pub struct CompileResult {
+    /// Present only if `diagnostics` contains no errors.
+    pub plan: Option<Plan>,
+    /// Diagnostics of the workflow and of all its subgraphs; those of a
+    /// subgraph name it in their location.
+    pub diagnostics: Vec<Diagnostic>,
+    /// Resolved types per node instance of the workflow's own graph,
+    /// available even when the workflow has errors. Nodes of unregistered
+    /// types are absent.
+    pub node_types: BTreeMap<NodeId, NodeTypes>,
+    /// The type of the source expression of every variable that has one
+    /// which type-checks.
+    pub variable_expressions: BTreeMap<VariableId, Type>,
+    /// The ports of the structured operations in the workflow's own graph.
+    pub definitions: BTreeMap<NodeId, NodeDefinition>,
+    /// The same three for every subgraph.
+    pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
 }
 
 impl CompileResult {
@@ -169,7 +196,7 @@ enum Resolved {
 /// its text.
 type Parsed<'a> = BTreeMap<&'a str, Result<Expr, ExprError>>;
 
-fn parse_expressions(workflow: &Workflow) -> Parsed<'_> {
+fn parse_expressions<'a>(workflow: Graph<'a>) -> Parsed<'a> {
     let node_bindings = workflow
         .nodes
         .values()
@@ -260,12 +287,13 @@ fn parsed_dependencies(binding: &Binding, parsed: &Parsed<'_>) -> BindingDepende
 /// expression also says where: line, column and the text concerned.
 pub fn describe_diagnostic(workflow: &Workflow, diagnostic: &Diagnostic) -> String {
     let location = &diagnostic.location;
-    let binding = match (&location.node, &location.port, &location.variable) {
-        (Some(node), Some(port), _) => workflow
+    let graph = workflow.graph_of(location.subgraph.as_ref());
+    let binding = match (graph, &location.node, &location.port, &location.variable) {
+        (Some(graph), Some(node), Some(port), _) => graph
             .nodes
             .get(node)
             .and_then(|instance| instance.inputs.get(port)),
-        (_, _, Some(variable)) => workflow
+        (Some(graph), _, _, Some(variable)) => graph
             .variables
             .get(variable)
             .and_then(|declaration| declaration.source.as_ref()),
@@ -309,15 +337,21 @@ struct DeclaredVariable<'a> {
 /// depends on. Sources are type-checked later, once the nodes are typed:
 /// readers only need the declared type.
 fn declare_variables<'a>(
-    workflow: &'a Workflow,
+    workflow: Graph<'a>,
     registry: &Registry,
     parsed: &Parsed<'_>,
+    in_subgraph: bool,
     diags: &mut Vec<Diagnostic>,
 ) -> Vec<DeclaredVariable<'a>> {
     let invalid = |message: &str| Diagnostic::error("invalid-variable", message);
     let mut declared: Vec<DeclaredVariable<'a>> = Vec::with_capacity(workflow.variables.len());
-    for (id, decl) in &workflow.variables {
+    for (id, decl) in workflow.variables {
         let mut problems: Vec<Diagnostic> = Vec::new();
+        if in_subgraph && decl.scope == VariableScope::Configuration {
+            problems.push(invalid(
+                "a subgraph cannot declare configuration variables; declare an input instead",
+            ));
+        }
         let typed = match type_problem(registry, &decl.ty) {
             Some(problem) => {
                 problems.push(problem);
@@ -610,14 +644,271 @@ fn type_problem(registry: &Registry, ty: &Type) -> Option<Diagnostic> {
     })
 }
 
+/// Where a node gets its ports and its implementation from.
+enum Def<'a> {
+    /// A node type from the registry.
+    Registered(&'a RegisteredNode),
+    /// A structured operation: its ports follow from the subgraphs it runs.
+    Operation(Box<Operation>),
+}
+
+struct Operation {
+    definition: NodeDefinition,
+    /// Absent while a subgraph the operation runs does not compile.
+    factory: Option<Arc<dyn NodeFactory>>,
+}
+
+impl Def<'_> {
+    fn definition(&self) -> &NodeDefinition {
+        match self {
+            Def::Registered(registered) => &registered.definition,
+            Def::Operation(operation) => &operation.definition,
+        }
+    }
+
+    fn factory(&self) -> Option<Arc<dyn NodeFactory>> {
+        match self {
+            Def::Registered(registered) => Some(Arc::clone(&registered.factory)),
+            Def::Operation(operation) => operation.factory.clone(),
+        }
+    }
+}
+
+/// A subgraph as the graphs that run it see it.
+struct CompiledSubgraph {
+    inputs: Vec<InputDefinition>,
+    outputs: Vec<OutputDefinition>,
+    name: String,
+    description: String,
+    /// What running the subgraph can do, from the nodes in it.
+    capabilities: Capabilities,
+    /// Absent if the subgraph has errors.
+    plan: Option<Arc<Plan>>,
+}
+
+/// The identifier a subgraph interface has as a port of the node that runs
+/// the subgraph. Both kinds of identifier have the same syntax.
+fn port_of(interface: &InterfaceId) -> Option<PortId> {
+    PortId::new(interface.as_str()).ok()
+}
+
+impl CompiledSubgraph {
+    /// The interface alone; the body is compiled later.
+    fn interface(subgraph: &Subgraph) -> Self {
+        let inputs = subgraph
+            .inputs
+            .iter()
+            .filter_map(|(id, decl)| {
+                let mut input = InputDefinition::new(port_of(id)?, id.as_str(), decl.ty.clone())
+                    .with_description(decl.description.clone());
+                input.default = decl.default.clone();
+                Some(input)
+            })
+            .collect();
+        let outputs = subgraph
+            .outputs
+            .iter()
+            .filter_map(|(id, decl)| {
+                Some(
+                    OutputDefinition::new(port_of(id)?, id.as_str(), decl.ty.clone())
+                        .with_description(decl.description.clone()),
+                )
+            })
+            .collect();
+        Self {
+            inputs,
+            outputs,
+            name: subgraph.name.clone(),
+            description: subgraph.description.clone(),
+            capabilities: Capabilities::PURE,
+            plan: None,
+        }
+    }
+}
+
+/// The definition every structured operation of one kind reports as its
+/// node type. These identifiers name constructs of the engine; nothing is
+/// registered under them.
+fn operation_type(kind: &NodeKind) -> NodeTypeId {
+    match kind {
+        NodeKind::Node { ty, .. } => ty.clone(),
+        NodeKind::Call { .. } => NodeTypeId::from_static("core.call"),
+    }
+}
+
+/// Builds the definition and the implementation of a structured operation
+/// from the subgraphs it names.
+fn operation(
+    id: &NodeId,
+    kind: &NodeKind,
+    subgraphs: &BTreeMap<&SubgraphId, CompiledSubgraph>,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<Operation> {
+    let mut found = |subgraph: &SubgraphId| {
+        let compiled = subgraphs.get(subgraph);
+        if compiled.is_none() {
+            diags.push(
+                Diagnostic::error(
+                    "unknown-subgraph",
+                    format!("subgraph `{subgraph}` does not exist"),
+                )
+                .at_node(id),
+            );
+        }
+        compiled
+    };
+    match kind {
+        NodeKind::Node { .. } => None,
+        NodeKind::Call { subgraph } => {
+            let compiled = found(subgraph)?;
+            let name = if compiled.name.is_empty() {
+                subgraph.as_str()
+            } else {
+                compiled.name.as_str()
+            };
+            let mut definition = NodeDefinition::new(operation_type(kind), name)
+                .with_description(compiled.description.clone())
+                .with_category("Subgraphs")
+                .with_capabilities(compiled.capabilities);
+            definition.inputs = compiled.inputs.clone();
+            definition.outputs = compiled.outputs.clone();
+            let factory = compiled
+                .plan
+                .as_ref()
+                .map(|plan| ops::call(subgraph.clone(), Arc::clone(plan)));
+            Some(Operation {
+                definition,
+                factory,
+            })
+        }
+    }
+}
+
+/// The ports of a structured operation, derived from the interfaces of the
+/// subgraphs it names. `None` for a node of a registered type and for an
+/// operation that names a subgraph which does not exist.
+///
+/// This is what [`compile`] reports in [`GraphAnalysis::definitions`],
+/// except that the capabilities are not worked out here.
+pub fn operation_definition(
+    subgraphs: &BTreeMap<SubgraphId, Subgraph>,
+    kind: &NodeKind,
+) -> Option<NodeDefinition> {
+    let interfaces: BTreeMap<&SubgraphId, CompiledSubgraph> = kind
+        .subgraphs()
+        .into_iter()
+        .filter_map(|id| subgraphs.get_key_value(id))
+        .map(|(id, subgraph)| (id, CompiledSubgraph::interface(subgraph)))
+        .collect();
+    let anywhere = NodeId::from_static("node");
+    operation(&anywhere, kind, &interfaces, &mut Vec::new()).map(|operation| operation.definition)
+}
+
 /// Validates `workflow` against `registry` and builds an execution plan.
+///
+/// Subgraphs are compiled first, each exactly once and before the graphs
+/// that run it; a subgraph that runs itself, directly or through others, is
+/// an error.
 pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
+    let mut diagnostics: Vec<Diagnostic> = Vec::new();
+    let mut compiled: BTreeMap<&SubgraphId, CompiledSubgraph> = workflow
+        .subgraphs
+        .iter()
+        .map(|(id, subgraph)| (id, CompiledSubgraph::interface(subgraph)))
+        .collect();
+
+    // Which subgraph runs which, and an order with every subgraph after
+    // the ones it runs.
+    let runs: BTreeMap<&SubgraphId, BTreeSet<&SubgraphId>> = workflow
+        .subgraphs
+        .iter()
+        .map(|(id, subgraph)| {
+            let known = subgraph
+                .runs()
+                .into_iter()
+                .filter_map(|other| workflow.subgraphs.get_key_value(other).map(|(key, _)| key))
+                .collect();
+            (id, known)
+        })
+        .collect();
+    let order = topological_order(&runs);
+    if order.len() < runs.len() {
+        let cyclic = cycle_members(&runs, &order);
+        let names: Vec<String> = cyclic.iter().map(|id| format!("`{id}`")).collect();
+        for id in &cyclic {
+            diagnostics.push(
+                Diagnostic::error(
+                    "recursive-subgraph",
+                    format!(
+                        "subgraphs {} run each other in a circle; a subgraph must not run itself, directly or indirectly",
+                        names.join(", ")
+                    ),
+                )
+                .at_subgraph(id),
+            );
+        }
+    }
+    let ordered: BTreeSet<&SubgraphId> = order.iter().copied().collect();
+    let sequence: Vec<&SubgraphId> = order
+        .iter()
+        .copied()
+        .chain(runs.keys().copied().filter(|id| !ordered.contains(id)))
+        .collect();
+    let mut analyses: BTreeMap<SubgraphId, GraphAnalysis> = BTreeMap::new();
+    for id in sequence {
+        let Some(subgraph) = workflow.subgraphs.get(id) else {
+            continue;
+        };
+        let result = compile_graph(subgraph.graph(), registry, &compiled, true);
+        diagnostics.extend(
+            result
+                .diagnostics
+                .into_iter()
+                .map(|diagnostic| diagnostic.at_subgraph(id)),
+        );
+        if let Some(entry) = compiled.get_mut(id) {
+            entry.capabilities = result.capabilities;
+            // A subgraph on a circle is never given a plan, so no plan can
+            // contain itself.
+            entry.plan = result.plan.filter(|_| ordered.contains(id)).map(Arc::new);
+        }
+        analyses.insert(id.clone(), result.analysis);
+    }
+
+    let root = compile_graph(workflow.graph(), registry, &compiled, false);
+    diagnostics.splice(0..0, root.diagnostics);
+    let failed = diagnostics.iter().any(Diagnostic::is_error);
+    CompileResult {
+        plan: root.plan.filter(|_| !failed),
+        diagnostics,
+        node_types: root.analysis.node_types,
+        variable_expressions: root.analysis.variable_expressions,
+        definitions: root.analysis.definitions,
+        subgraphs: analyses,
+    }
+}
+
+struct GraphResult {
+    plan: Option<Plan>,
+    diagnostics: Vec<Diagnostic>,
+    analysis: GraphAnalysis,
+    capabilities: Capabilities,
+}
+
+/// Validates one graph and lowers it. `subgraphs` holds what is known of
+/// every subgraph: always its interface, and its plan once it compiled.
+fn compile_graph(
+    workflow: Graph<'_>,
+    registry: &Registry,
+    subgraphs: &BTreeMap<&SubgraphId, CompiledSubgraph>,
+    in_subgraph: bool,
+) -> GraphResult {
     let mut diags: Vec<Diagnostic> = Vec::new();
 
     // Workflow inputs.
     let mut plan_inputs = Vec::new();
     let mut input_index: BTreeMap<&InterfaceId, usize> = BTreeMap::new();
-    for (id, decl) in &workflow.inputs {
+    for (id, decl) in workflow.inputs {
         let mut default = None;
         if let Some(problem) = type_problem(registry, &decl.ty) {
             diags.push(problem.at_interface(id));
@@ -642,7 +933,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     }
 
     let parsed = parse_expressions(workflow);
-    let variables = declare_variables(workflow, registry, &parsed, &mut diags);
+    let variables = declare_variables(workflow, registry, &parsed, in_subgraph, &mut diags);
     let variable_index: BTreeMap<&VariableId, usize> = variables
         .iter()
         .enumerate()
@@ -650,41 +941,73 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         .collect();
 
     // Node definitions.
-    let mut defs: BTreeMap<&NodeId, &RegisteredNode> = BTreeMap::new();
-    for (id, instance) in &workflow.nodes {
-        match registry.node(&instance.ty) {
+    let mut defs: BTreeMap<&NodeId, Def<'_>> = BTreeMap::new();
+    let mut definitions: BTreeMap<NodeId, NodeDefinition> = BTreeMap::new();
+    for (id, instance) in workflow.nodes {
+        let NodeKind::Node {
+            ty, type_version, ..
+        } = &instance.kind
+        else {
+            if let Some(operation) = operation(id, &instance.kind, subgraphs, &mut diags) {
+                definitions.insert(id.clone(), operation.definition.clone());
+                defs.insert(id, Def::Operation(Box::new(operation)));
+            }
+            continue;
+        };
+        match registry.node(ty) {
             Some(registered) => {
                 let current = registered.definition.version;
-                if instance.type_version != current {
+                if *type_version != current {
                     diags.push(
                         Diagnostic::warning(
                             "node-version-mismatch",
                             format!(
-                                "authored against version {} of `{}`, but version {current} is registered",
-                                instance.type_version, instance.ty
+                                "authored against version {type_version} of `{ty}`, but version {current} is registered"
                             ),
                         )
                         .at_node(id),
                     );
                 }
-                defs.insert(id, registered);
+                defs.insert(id, Def::Registered(registered));
             }
             None => diags.push(
                 Diagnostic::error(
                     "unknown-node-type",
-                    format!("node type `{}` is not registered", instance.ty),
+                    format!("node type `{ty}` is not registered"),
                 )
                 .at_node(id),
             ),
         }
     }
+    let capabilities = defs.values().map(|def| def.definition().capabilities).fold(
+        Capabilities::PURE,
+        |all, one| Capabilities {
+            stateful: all.stateful || one.stateful,
+            deterministic: all.deterministic && one.deterministic,
+            side_effects: all.side_effects || one.side_effects,
+        },
+    );
 
     // Dependency edges and a deterministic topological order (Kahn's
     // algorithm, ties broken by id). A node that reads a variable depends
     // on every node the variable is computed from.
     let mut deps: BTreeMap<&NodeId, BTreeSet<&NodeId>> = BTreeMap::new();
-    for (id, instance) in &workflow.nodes {
+    for (id, instance) in workflow.nodes {
         let node_deps = deps.entry(id).or_default();
+        for other in &instance.after {
+            match workflow.nodes.get_key_value(other) {
+                Some((key, _)) => {
+                    node_deps.insert(key);
+                }
+                None => diags.push(
+                    Diagnostic::error(
+                        "unknown-predecessor",
+                        format!("ordered after node `{other}`, which does not exist"),
+                    )
+                    .at_node(id),
+                ),
+            }
+        }
         for binding in instance.inputs.values() {
             let read = parsed_dependencies(binding, &parsed);
             for node in &read.nodes {
@@ -728,7 +1051,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         .chain(workflow.nodes.keys().filter(|id| !ordered.contains(id)))
         .collect();
     for id in sequence {
-        let (Some(registered), Some(instance)) = (defs.get(id), workflow.nodes.get(id)) else {
+        let (Some(def), Some(instance)) = (defs.get(id), workflow.nodes.get(id)) else {
             continue;
         };
         let context = NodeContext {
@@ -742,7 +1065,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             node_types: &node_types,
             parsed: &parsed,
         };
-        let (types, inputs) = context.resolve(id, instance, registered, &mut diags);
+        let (types, inputs) = context.resolve(id, instance, def.definition(), &mut diags);
         node_types.insert(id.clone(), types);
         resolved.insert(id, inputs);
     }
@@ -798,7 +1121,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
 
     // Published outputs.
     let mut output_bindings: Vec<(&InterfaceId, Option<Conversion>)> = Vec::new();
-    for (id, decl) in &workflow.outputs {
+    for (id, decl) in workflow.outputs {
         let located = |d: Diagnostic| d.at_interface(id);
         if let Some(problem) = type_problem(registry, &decl.ty) {
             diags.push(located(problem));
@@ -818,7 +1141,11 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         let Some(registered) = defs.get(&source.node) else {
             continue;
         };
-        if registered.definition.output(source.port.as_str()).is_none() {
+        if registered
+            .definition()
+            .output(source.port.as_str())
+            .is_none()
+        {
             diags.push(located(Diagnostic::error(
                 "unknown-output-port",
                 format!(
@@ -842,11 +1169,29 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     }
 
     if diags.iter().any(Diagnostic::is_error) {
-        return CompileResult {
+        return GraphResult {
             plan: None,
             diagnostics: diags,
-            node_types,
-            variable_expressions,
+            analysis: GraphAnalysis {
+                node_types,
+                variable_expressions,
+                definitions,
+            },
+            capabilities,
+        };
+    }
+
+    if defs.values().any(|def| def.factory().is_none()) {
+        // A subgraph run from here has errors, reported there.
+        return GraphResult {
+            plan: None,
+            diagnostics: diags,
+            analysis: GraphAnalysis {
+                node_types,
+                variable_expressions,
+                definitions,
+            },
+            capabilities,
         };
     }
 
@@ -863,14 +1208,31 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     let mut slots: BTreeMap<(&NodeId, &PortId), usize> = BTreeMap::new();
     let mut slot_count = 0usize;
     let mut steps = Vec::with_capacity(order.len());
+    let mut incomplete = false;
     for id in &order {
-        let (Some(registered), Some(node_inputs), Some(types)) =
+        let (Some(def), Some(node_inputs), Some(types)) =
             (defs.get(id), resolved.remove(id), node_types.get(*id))
         else {
             internal("node without definition in plan order");
             continue;
         };
+        let definition = def.definition();
+        let Some(factory) = def.factory() else {
+            // A subgraph the node runs has errors, reported there.
+            incomplete = true;
+            continue;
+        };
         let mut step_deps = BTreeSet::new();
+        if let Some(instance) = workflow.nodes.get(*id) {
+            for other in &instance.after {
+                match step_index.get(other) {
+                    Some(&step) => {
+                        step_deps.insert(step);
+                    }
+                    None => internal("ordered after a node that is not scheduled"),
+                }
+            }
+        }
         let mut inputs = Vec::with_capacity(node_inputs.len());
         for input in node_inputs {
             let Some(source) = lower_source(
@@ -889,9 +1251,9 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
                 conversion: input.conversion,
             });
         }
-        let mut outputs = Vec::with_capacity(registered.definition.outputs.len());
-        let mut output_types = Vec::with_capacity(registered.definition.outputs.len());
-        for output in &registered.definition.outputs {
+        let mut outputs = Vec::with_capacity(definition.outputs.len());
+        let mut output_types = Vec::with_capacity(definition.outputs.len());
+        for output in &definition.outputs {
             let Some(ty) = types.outputs.get(&output.id) else {
                 internal("output port without a resolved type");
                 continue;
@@ -908,8 +1270,8 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         }
         steps.push(Step {
             node: (*id).clone(),
-            node_type: registered.definition.id.clone(),
-            factory: Arc::clone(&registered.factory),
+            node_type: definition.id.clone(),
+            factory,
             inputs,
             outputs,
             output_types,
@@ -971,15 +1333,19 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     }
 
     if diags.iter().any(Diagnostic::is_error) {
-        return CompileResult {
+        return GraphResult {
             plan: None,
             diagnostics: diags,
-            node_types,
-            variable_expressions,
+            analysis: GraphAnalysis {
+                node_types,
+                variable_expressions,
+                definitions,
+            },
+            capabilities,
         };
     }
-    CompileResult {
-        plan: Some(Plan {
+    GraphResult {
+        plan: (!incomplete).then_some(Plan {
             steps,
             slot_count,
             inputs: plan_inputs,
@@ -987,8 +1353,12 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             variables: plan_variables,
         }),
         diagnostics: diags,
-        node_types,
-        variable_expressions,
+        analysis: GraphAnalysis {
+            node_types,
+            variable_expressions,
+            definitions,
+        },
+        capabilities,
     }
 }
 
@@ -1026,9 +1396,9 @@ fn lower_source(
 }
 
 struct NodeContext<'a> {
-    workflow: &'a Workflow,
+    workflow: Graph<'a>,
     registry: &'a Registry,
-    defs: &'a BTreeMap<&'a NodeId, &'a RegisteredNode>,
+    defs: &'a BTreeMap<&'a NodeId, Def<'a>>,
     input_index: &'a BTreeMap<&'a InterfaceId, usize>,
     plan_inputs: &'a [PlanInput],
     variables: &'a [DeclaredVariable<'a>],
@@ -1184,7 +1554,7 @@ impl NodeContext<'_> {
                 let Some(source) = self.defs.get(node) else {
                     return Sourced::Unknown;
                 };
-                if source.definition.output(port.as_str()).is_none() {
+                if source.definition().output(port.as_str()).is_none() {
                     return Sourced::Invalid(Diagnostic::error(
                         "unknown-output-port",
                         format!("node `{node}` has no output port `{port}`"),
@@ -1240,17 +1610,18 @@ impl NodeContext<'_> {
         &self,
         id: &NodeId,
         instance: &NodeInstance,
-        registered: &RegisteredNode,
+        definition: &NodeDefinition,
         diags: &mut Vec<Diagnostic>,
     ) -> (NodeTypes, Vec<ResolvedInput>) {
-        let definition = &registered.definition;
         let registry = self.registry;
+        let no_type_args = BTreeMap::new();
+        let type_args = instance.type_args().unwrap_or(&no_type_args);
         for port in instance.inputs.keys() {
             if definition.input(port.as_str()).is_none() {
                 diags.push(
                     Diagnostic::error(
                         "unknown-input-port",
-                        format!("node type `{}` has no input port `{port}`", instance.ty),
+                        format!("the node has no input port `{port}`"),
                     )
                     .at_node(id)
                     .at_port(port),
@@ -1260,12 +1631,15 @@ impl NodeContext<'_> {
 
         // Explicit type arguments.
         let mut inference = infer::Inference::default();
-        for (var, ty) in &instance.type_args {
+        for (var, ty) in type_args {
             if !definition.type_params.iter().any(|param| &param.id == var) {
                 diags.push(
                     Diagnostic::error(
                         "unknown-type-parameter",
-                        format!("node type `{}` has no type parameter `{var}`", instance.ty),
+                        format!(
+                            "node type `{}` has no type parameter `{var}`",
+                            definition.id
+                        ),
                     )
                     .at_node(id),
                 );

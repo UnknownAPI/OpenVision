@@ -266,6 +266,65 @@ fn frontend_fixtures_match_the_backend() {
         &mut stale,
     );
 
+    // A subgraph called twice, with its own canvas layout, and the run that
+    // reports what happened inside each call; then the same document with
+    // a problem inside the subgraph.
+    let mut nested = self::session();
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 3, "name": "Scaled",
+      "inputs": {"value": {"type": "core.float", "default": 1.5}},
+      "outputs": {
+        "result": {"type": "core.float", "source": {"node": "again", "port": "y"}}
+      },
+      "subgraphs": {
+        "scale": {
+          "name": "Scale", "description": "Multiplies by a factor.",
+          "inputs": {"x": {"type": "core.float"},
+                     "factor": {"type": "core.float", "default": 2.0}},
+          "outputs": {"y": {"type": "core.float",
+                            "source": {"node": "times", "port": "result"}}},
+          "nodes": {
+            "times": {"type": "std.math.multiply", "type_version": 1,
+                      "inputs": {"a": {"input": "x"}, "b": {"input": "factor"}}}
+          }
+        }
+      },
+      "nodes": {
+        "first": {"call": "scale", "inputs": {"x": {"input": "value"}}},
+        "again": {"call": "scale", "after": ["first"],
+                  "inputs": {"x": {"connection": {"node": "first", "port": "y"}},
+                             "factor": {"const": 10.0}}}
+      }
+    }"#;
+    let nested_path = dir.join("scaled.ovflow.json");
+    std::fs::write(&nested_path, workflow).unwrap();
+    nested.open(&nested_path).unwrap();
+    let mut document = serde_json::to_value(nested.state()).unwrap();
+    document["path"] = Value::from("scaled.ovflow.json");
+    check("subgraphs-document.json", &json(&document), &mut stale);
+    check(
+        "subgraphs-run.json",
+        &json(&nested.run().unwrap()),
+        &mut stale,
+    );
+    nested
+        .apply(
+            serde_json::from_value(serde_json::json!({
+                "op": "within", "subgraph": "scale",
+                "command": {"op": "set_binding", "node": "times", "port": "b",
+                            "binding": {"expression": "@factor + missing"}}
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    let mut document = serde_json::to_value(nested.state()).unwrap();
+    document["path"] = Value::from("scaled.ovflow.json");
+    check(
+        "subgraphs-broken-document.json",
+        &json(&document),
+        &mut stale,
+    );
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();
@@ -294,7 +353,20 @@ fn frontend_fixtures_match_the_backend() {
             .unwrap(),
     )
     .unwrap();
-    assert!(commands.len() >= 10, "every command kind should be covered");
+    let kinds: std::collections::BTreeSet<String> = commands
+        .iter()
+        .map(|command| {
+            serde_json::to_value(command).unwrap()["op"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(
+        kinds.len(),
+        18,
+        "every command kind should be covered: {kinds:?}"
+    );
 
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(

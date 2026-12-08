@@ -197,6 +197,11 @@ define_id!(
     /// Identifies a registered expression function, e.g. `abs`.
     FunctionId
 );
+define_id!(
+    /// Identifies a subgraph (a reusable graph with a typed interface)
+    /// within one workflow.
+    SubgraphId
+);
 
 #[cfg(test)]
 mod tests {
