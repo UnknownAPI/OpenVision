@@ -11,9 +11,10 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
+cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
 ```
 
-All four must pass before a change is reported as done. Never report a
+All of them must pass before a change is reported as done. Never report a
 command as passing without having run it.
 
 `--workspace` includes the Tauri shell, which embeds the built frontend: run
@@ -80,6 +81,14 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   decision, consequences, open questions).
 - Keep docs honest: update the status in `docs/roadmap.md` in the same change
   that alters it. Never describe planned behaviour as implemented.
+- `docs/roadmap.md` has one table per milestone and the row numbers repeat:
+  select a row by its section, never by `| 9 |` alone.
+- The engine calls extension code during a run only through `catch_unwind`
+  (`Node::execute`, expression functions). A new call site must be contained
+  too or added to "Not contained" in `docs/adr/0017-panic-containment.md`.
+- The example extension is the proof of the SDK: a new SDK capability is not
+  done until `examples/extensions/ov-ext-example` uses it with `ov-core` as
+  its only dependency.
 - Do not install system packages, push, or publish without being asked.
 
 ## Environment notes
@@ -95,3 +104,6 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
+- `pnpm e2e` runs two scenarios. The connection-drag step of the first has
+  timed out intermittently with no known cause; it prints the page state when
+  it does. Rerun once before treating it as a regression.

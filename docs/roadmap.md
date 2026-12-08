@@ -65,11 +65,12 @@ Known gaps after increment 2:
   frontend code yet.
 - Extensions are linked at build time. `ov-cli` and the desktop shell link
   the example extension unconditionally, as a demonstration.
-- No structured logging/tracing. Node panics are not contained.
+- No structured logging/tracing. Node panics were not contained (they are since Milestone 2, ADR 0017).
 
 ## Milestone 2 — type system and programming foundations
 
-In progress. Increments: M2.0 baseline and architecture · M2.1 enums ·
+Complete on Windows; not verified on Linux or macOS, and the CI workflow has
+never run (nothing has been pushed). Increments: M2.0 baseline and architecture · M2.1 enums ·
 M2.2 parameterized types and composite values · M2.3 generic nodes and
 inference · M2.4 variables and bindings · M2.5 expressions · M2.6 extension
 proof and demonstration workflow · M2.7 hardening.
@@ -111,10 +112,10 @@ Status values: **done** (implemented and verified by the named evidence),
 | 29 | The independent example extension proves the new SDK contracts | done | `ov-ext-example` depends on `ov-core` only and registers: an enum (`example.flip_axis`, `example.inspection_mode`), two structures with generated nodes, an opaque type with a declared capability and inspectable parts (`example.limits`: `limits_are_opaque_equatable_and_inspectable`), a node consuming it (`limit_bounds_reads_the_opaque_value`), a generic node with a constrained parameter (`distinct_is_generic_over_equatable_items`) and three expression functions. Nothing in `ov-core`, `ov-expr`, `ov-engine`, `ov-session` or the frontend names any of them |
 | 30 | The new demonstration workflow has passing, rejected and invalid test cases | done | `examples/dimensional-inspection`: 6 cases (2 accepted, 2 rejected, 2 invalid — an empty measurement list and a guard band wider than the tolerance); `ov test` passes them (`the_dimensional_inspection_suite_passes`) |
 | 31 | Existing regression tests remain passing | done | every Milestone-1 test still exists and passes; one assertion text changed (`expected 3 but got 12` instead of the debug form) |
-| 32 | New frontend and backend tests pass | done (so far) | see the commit of each increment |
-| 33 | Desktop end-to-end verification passes on the available platform | done (so far) | `pnpm e2e` on Windows 11; 93 checks at the end of M2.6 (70 on the foreground-ratio example, 23 on the dimensional-inspection example). The connection-drag step timed out in one of six runs during M2.4 and in one of five during M2.5 ("timed out waiting for the dragged connection"); it passes when repeated. To be examined in M2.7 |
-| 34 | Relevant benchmark results are documented | partial | Milestone-1 baseline in [benchmark-results.md](benchmark-results.md). Missing: measurements after the changes (M2.7) |
-| 35 | Documentation reflects the actual implementation | done (so far) | updated with each increment |
+| 32 | New frontend and backend tests pass | done | at the end of M2.7 on Windows: `cargo test --workspace`, `pnpm test`, both example suites, `pnpm e2e`; the counts are in the commit of each increment |
+| 33 | Desktop end-to-end verification passes on the available platform | done, with one known intermittent step | `pnpm e2e` on Windows 11; 93 checks at the end of M2.6 (70 on the foreground-ratio example, 23 on the dimensional-inspection example). The connection-drag step timed out in one of six runs during M2.4 and in one of five during M2.5 ("timed out waiting for the dragged connection"); it passes when repeated. Examined in M2.7: not reproduced in 11 further consecutive runs, cause **not identified**. The step now measures the source port again after the preceding drag and, if it times out, reports the page state (edge count, connection line, element under the pointer) so that the next occurrence can be diagnosed. Treat a single failure of this step as the known flake and a repeated one as a defect |
+| 34 | Relevant benchmark results are documented | done | [benchmark-results.md](benchmark-results.md): Milestone-1 baseline and measurements after the changes for both examples (run path unchanged, compilation about 60 % slower on the unchanged workflow). Not measured: large graphs, long lists, the desktop edit round trip, memory |
+| 35 | Documentation reflects the actual implementation | done | updated with each increment; `every_standard_node_is_documented` and `every_standard_function_is_documented` compare the standard-library page with the registry; limitations are listed in [desktop.md](desktop.md), [expressions.md](expressions.md), [type-system.md](type-system.md) and ADR 0017 |
 
 Additional criteria adopted for this milestone:
 
@@ -124,7 +125,7 @@ Additional criteria adopted for this milestone:
 | 37 | Unregistered node and data types are preserved and reported, not dropped | done | `a_missing_extension_type_is_reported_and_the_document_is_kept` |
 | 38 | A node output that does not match its resolved type cannot propagate | done | `a_node_that_produces_an_undeclared_variant_fails_…`, `a_malformed_structure_from_a_node_is_rejected` |
 | 39 | Arithmetic and expression failures (division by zero, overflow, non-finite results) are defined and tested | done | defined in [expressions.md](expressions.md#evaluation-failures). Language: `arithmetic_failures_are_errors_not_wrong_values`, `integer_literals_cover_the_whole_range`, `failing_functions_fail_the_evaluation`, `logic_is_lazy`, `lists_and_optionals` (index out of range), `deep_and_long_expressions_are_rejected_not_overflowed`. Engine: `a_failing_evaluation_fails_the_node_and_invalidates_the_result`, `integer_overflow_and_non_finite_results_fail_the_run`, `a_failing_variable_expression_fails_only_its_readers`, `a_branch_that_is_not_taken_does_not_fail`. Standard functions: `functions::tests::numbers` (overflow, negative root, out-of-range rounding). Node arithmetic was already covered in Milestone 1 (`std.math.divide` by zero fails the node) |
-| 40 | Panic containment is reviewed and its limits documented | open | M2.7 |
+| 40 | Panic containment is reviewed and its limits documented | done | [ADR 0017](adr/0017-panic-containment.md): panics in `Node::execute` and in expression functions become failed nodes (`a_panicking_node_fails_its_run_and_is_replaced`, `a_panicking_function_fails_the_run`); the ADR lists what is not contained (aborts, endless loops, `register`, factories, `reset`, `CustomValue` methods) |
 | 41 | Type compatibility is shown while a connection is dragged, judged by the backend | done | `connection_candidates_come_from_the_compiler`, `connection.test.ts`, e2e (candidate outlined, other type dimmed, drop refused) |
 
 Explicitly outside this milestone: control-flow graphs, loops, recursive

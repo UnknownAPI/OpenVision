@@ -117,6 +117,11 @@ impl Extension for ExpressionExtension {
                 _ => Err(FunctionError::new("bad arguments")),
             },
         );
+        r.register_function(
+            FunctionDefinition::new(FunctionId::from_static("test.explode"), float())
+                .with_param("x", float()),
+            |_| panic!("exploded"),
+        );
         Ok(())
     }
 }
@@ -664,6 +669,29 @@ fn a_failing_function_fails_the_run() {
     let message = failure(&workflow, vec![("raw", Value::Float(-1.0))]);
     assert!(message.contains("test.positive"), "{message}");
     assert!(message.contains("-1 is not positive"), "{message}");
+}
+
+/// A panic in an extension's function fails the evaluation; it does not
+/// unwind through the engine.
+#[test]
+fn a_panicking_function_fails_the_run() {
+    let workflow = single("test.explode(@raw) + 1").0;
+    let message = failure(&workflow, vec![("raw", Value::Float(1.0))]);
+    assert!(message.contains("`test.explode` panicked"), "{message}");
+    assert!(message.contains("(at 1:1)"), "{message}");
+
+    // The same in a constant expression, which is evaluated while compiling.
+    let folded = single("test.explode(1.0)").0;
+    let result = compile(&folded, &registry());
+    assert!(result.plan.is_none());
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "expression-evaluation" && d.message.contains("panicked")),
+        "{:?}",
+        result.diagnostics
+    );
 }
 
 #[test]

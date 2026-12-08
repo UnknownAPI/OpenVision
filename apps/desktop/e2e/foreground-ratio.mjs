@@ -177,8 +177,26 @@ async function main() {
   check((await page.evaluate(count('.svelte-flow__edge'))) === 6, 'releasing on an incompatible port makes no connection');
 
   check((await page.evaluate('String(getSelection())')) === '', 'dragging a connection across nodes selects no text');
-  await page.drag(from, await page.centre('.svelte-flow__handle.target[data-nodeid="invert"][data-handleid="image"]'));
-  await page.waitFor(`${count('.svelte-flow__edge')} === 7`, 'the dragged connection');
+  // Measured again: the first drag may have moved the canvas.
+  const source = await page.centre('.svelte-flow__handle.source[data-nodeid="gray"][data-handleid="image"]');
+  const moved = Math.abs(source.x - from.x) > 0.5 || Math.abs(source.y - from.y) > 0.5;
+  const target = await page.centre('.svelte-flow__handle.target[data-nodeid="invert"][data-handleid="image"]');
+  await page.drag(source, target);
+  try {
+    await page.waitFor(`${count('.svelte-flow__edge')} === 7`, 'the dragged connection');
+  } catch (error) {
+    // This step has timed out intermittently (about one run in five during
+    // Milestone 2) and the cause is not known. Say what the page looked like.
+    const state = await page.evaluate(`JSON.stringify({
+      edges: ${count('.svelte-flow__edge')},
+      line: ${count('.svelte-flow__connection')},
+      status: ${text(tid('status-bar'))},
+      targetClass: ${handleClass('invert', 'image')},
+      under: document.elementFromPoint(${target.x}, ${target.y})?.className ?? null,
+    })`);
+    error.message += ` — canvas moved by the first drag: ${moved}; from ${JSON.stringify(source)} to ${JSON.stringify(target)}; page: ${state}`;
+    throw error;
+  }
   check((await status()).includes('0 errors'), 'dragging between two ports connects them');
 
   console.log('layout');

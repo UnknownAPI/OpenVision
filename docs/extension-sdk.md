@@ -88,6 +88,16 @@ are not in the manifest yet because nothing would enforce them.
 - Declare capabilities truthfully. A node that reads a file or device is not
   `deterministic`; one that writes anything has `side_effects`.
 
+### Panics
+
+Return errors; do not panic. If `execute` or an expression function panics
+anyway, the engine reports a failed node (`internal`, "the node panicked: …")
+and discards the node instance, so a stateful node starts again from its
+initial state. This is a safety net for bugs, not an error channel: the
+message is whatever the panic carried, and panics in `register`, the node
+factory, `reset` or `CustomValue` methods are not caught
+([ADR 0017](adr/0017-panic-containment.md)).
+
 ## Identifier rules
 
 `[a-z0-9_.-]`, starting with a letter or digit, at most 128 bytes. Namespace

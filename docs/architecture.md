@@ -126,7 +126,7 @@ All of them are adapters that produce what the registry already consumes —
 | `Value` enum growth vs. extensibility | `Custom` variant proven by test; geometry will show whether more built-ins are needed. |
 | Structure types can only be defined by extensions | Users will want to define record types in a project without writing Rust. **Open.** |
 | Sequential executor only | Plan records explicit dependencies; parallel scheduling can be added without changing node contracts (`Node: Send`). |
-| A panicking node takes down the host | Not caught today. Isolation modes are the real answer; whether to add in-process `catch_unwind` is **open**. |
+| A defective extension takes down the host | Panics in node execution and expression functions are caught and reported as failed nodes ([ADR 0017](adr/0017-panic-containment.md)). Aborts, endless loops and panics in other extension callbacks are not; isolation modes are the real answer. |
 | JSON vs. TOML for project files | JSON for workflows (ADR 0004); project manifest format **open**. |
 | Svelte Flow compatibility with Svelte 5 | Resolved: `@xyflow/svelte` 2 is built on Svelte 5 runes; used by the editor. |
 | Whole-document snapshots after every edit | Simple and drift-free; cost grows with workflow size. Patches can be added behind the same commands (ADR 0008). Not measured on large graphs. |

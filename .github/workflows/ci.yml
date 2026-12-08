@@ -40,8 +40,10 @@ jobs:
         run: cargo clippy -p ov-session --features ts --all-targets -- -D warnings
       - name: Tests
         run: cargo test
-      - name: Example workflow test suite
-        run: cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
+      - name: Example workflow test suites
+        run: |
+          cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
+          cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
@@ -127,6 +129,7 @@ jobs:
         run: |
           cargo build -p ov-cli
           node apps/desktop/e2e/foreground-ratio.mjs
+          node apps/desktop/e2e/dimensional-inspection.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

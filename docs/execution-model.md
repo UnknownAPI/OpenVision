@@ -95,7 +95,12 @@ the executor, so stateful nodes keep state across runs until
    `skipped`; unrelated nodes still run.
 4. After `execute`, the engine checks that the node set exactly its declared
    outputs with the declared types; violations fail the node (`internal`).
-5. Cancellation is checked before each node; long-running nodes may poll
+5. A node that panics is `failed` with kind `internal` and the message
+   `the node panicked: …`; the instance is replaced by a fresh one, so state
+   it had accumulated is lost. A panicking expression function fails the
+   evaluation the same way. What is and is not contained:
+   [ADR 0017](adr/0017-panic-containment.md).
+6. Cancellation is checked before each node; long-running nodes may poll
    `ctx.is_cancelled()`.
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is

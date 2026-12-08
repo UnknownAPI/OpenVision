@@ -291,6 +291,9 @@ Stated so that nothing here is mistaken for more than it is.
 - **Image viewer:** nearest-neighbour previews, 8-bit formats, no overlays,
   no histogram, no side-by-side comparison; pixel values are read from the
   preview, so for a subsampled image they are those of the sampled pixel.
-- **A panicking node terminates the application** (not contained yet).
+- **Panics are contained only in node execution and expression functions.**
+  Such a panic is shown as a failed node. Aborts (stack overflow, out of
+  memory) and panics elsewhere in an extension still end or disturb the
+  application ([ADR 0017](adr/0017-panic-containment.md)).
 - **Extensions are linked at build time.** There is no plugin loading.
 - **The installer is unsigned** and has not been tested.

@@ -43,6 +43,19 @@ impl Node for Counter {
     }
 }
 
+/// Counts its executions and panics when asked to.
+struct Fragile(i64);
+
+impl Node for Fragile {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        self.0 += 1;
+        if ctx.input::<i64>("trip")? != 0 {
+            panic!("tripped");
+        }
+        ctx.set_output("count", self.0)
+    }
+}
+
 struct TestExtension;
 
 fn port(id: &'static str) -> PortId {
@@ -126,6 +139,21 @@ impl Extension for TestExtension {
                     side_effects: false,
                 }),
             std::sync::Arc::new(|| Ok(Box::new(Counter(0)) as Box<dyn Node>)),
+        );
+        r.register_node(
+            def("test.fragile")
+                .with_input(InputDefinition::new(port("trip"), "Trip", core_types::INT))
+                .with_output(OutputDefinition::new(
+                    port("count"),
+                    "Count",
+                    core_types::INT,
+                ))
+                .with_capabilities(Capabilities {
+                    stateful: true,
+                    deterministic: true,
+                    side_effects: false,
+                }),
+            std::sync::Arc::new(|| Ok(Box::new(Fragile(0)) as Box<dyn Node>)),
         );
         r.register_node(
             def("test.make_token")
@@ -497,6 +525,66 @@ fn cancellation_skips_remaining_nodes() {
     let report = executor(&wf).run(&no_inputs(), &options);
     assert_eq!(report.status, RunStatus::Cancelled);
     assert_eq!(report.nodes[0].status, NodeStatus::Skipped);
+}
+
+/// A panic in a node is a failure of that node, not of the host: the run is
+/// reported as failed, independent nodes still execute, and the instance —
+/// whose state the panic left undefined — is replaced by a fresh one.
+#[test]
+fn a_panicking_node_fails_its_run_and_is_replaced() {
+    let mut wf = workflow(vec![
+        (
+            "fragile",
+            node(
+                "test.fragile",
+                vec![("trip", Binding::Input(InterfaceId::from_static("trip")))],
+            ),
+        ),
+        (
+            "after",
+            node("test.add", vec![("a", connect("fragile", "count"))]),
+        ),
+        ("separate", node("test.add", vec![("a", constant(2))])),
+    ]);
+    wf.inputs.insert(
+        InterfaceId::from_static("trip"),
+        WorkflowInput {
+            ty: core_types::INT.into(),
+            description: String::new(),
+            default: Some(Literal::Int(0)),
+        },
+    );
+    publish(&mut wf, "count", core_types::INT, "fragile", "count");
+    publish(&mut wf, "intact", core_types::INT, "separate", "sum");
+    let mut executor = executor(&wf);
+    let trip = |value: i64| -> BTreeMap<InterfaceId, Value> {
+        [(InterfaceId::from_static("trip"), Value::Int(value))].into()
+    };
+
+    let first = executor.run(&trip(0), &RunOptions::default());
+    assert!(matches!(output(&first, "count"), Value::Int(1)));
+    let second = executor.run(&trip(0), &RunOptions::default());
+    assert!(matches!(output(&second, "count"), Value::Int(2)));
+
+    let failed = executor.run(&trip(1), &RunOptions::default());
+    assert_eq!(failed.status, RunStatus::Failed);
+    let find = |id: &str| failed.nodes.iter().find(|n| n.node.as_str() == id).unwrap();
+    assert_eq!(find("fragile").status, NodeStatus::Failed);
+    let error = find("fragile").error.as_ref().unwrap();
+    assert_eq!(error.kind, ov_core::NodeErrorKind::Internal);
+    assert_eq!(error.message, "the node panicked: tripped");
+    assert_eq!(find("after").status, NodeStatus::Skipped);
+    assert_eq!(find("separate").status, NodeStatus::Ok);
+    assert!(matches!(output(&failed, "intact"), Value::Int(3)));
+    assert!(matches!(
+        failed.outputs[&InterfaceId::from_static("count")].validity,
+        Validity::Invalid { .. }
+    ));
+
+    // The executor is still usable, with a fresh instance of the node.
+    let again = executor.run(&trip(0), &RunOptions::default());
+    assert_eq!(again.status, RunStatus::Completed);
+    assert!(matches!(output(&again, "count"), Value::Int(1)));
 }
 
 #[test]

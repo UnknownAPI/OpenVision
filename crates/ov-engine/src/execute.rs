@@ -1,12 +1,14 @@
 //! Sequential execution of a [`Plan`] with per-node instrumentation.
 
+use std::any::Any;
 use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use ov_core::{
     CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
-    NodeId, NodeTypeId, PortId, Value, VariableId,
+    NodeFactory, NodeId, NodeTypeId, PortId, Value, VariableId,
 };
 use serde::{Serialize, Serializer};
 
@@ -136,6 +138,38 @@ struct NoObserver;
 
 impl RunObserver for NoObserver {
     fn node_finished(&mut self, _report: &NodeReport, _outputs: &[(&PortId, &Value)]) {}
+}
+
+/// The text a panic was raised with, when it has one.
+fn panic_message(payload: &(dyn Any + Send)) -> &str {
+    if let Some(text) = payload.downcast_ref::<&str>() {
+        text
+    } else if let Some(text) = payload.downcast_ref::<String>() {
+        text
+    } else {
+        "no message"
+    }
+}
+
+/// Stands in for a node that panicked and could not be created again:
+/// it fails every execution with the original reason.
+struct Poisoned(String);
+
+impl Node for Poisoned {
+    fn execute(&mut self, _ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        Err(NodeError::internal(format!(
+            "the node cannot run again: {}",
+            self.0
+        )))
+    }
+}
+
+/// A fresh instance for a node that panicked.
+fn replacement(factory: &dyn NodeFactory, reason: &str) -> Box<dyn Node> {
+    match catch_unwind(AssertUnwindSafe(|| factory.create())) {
+        Ok(Ok(node)) => node,
+        _ => Box::new(Poisoned(reason.to_owned())),
+    }
 }
 
 /// Owns the node objects of one plan and runs it repeatedly. Node state
@@ -346,7 +380,18 @@ impl Executor {
                 let mut ctx =
                     ExecContext::new(&gathered, &mut produced, &options.cancel, &options.base_dir)
                         .with_output_types(&step.output_types);
-                node.execute(&mut ctx)
+                // A panic in extension code fails this node instead of
+                // unwinding through the engine and its host.
+                match catch_unwind(AssertUnwindSafe(|| node.execute(&mut ctx))) {
+                    Ok(result) => result,
+                    Err(payload) => {
+                        let message = format!("the node panicked: {}", panic_message(&*payload));
+                        // What the panic left of the node's state is
+                        // unknown: the instance is not used again.
+                        *node = replacement(step.factory.as_ref(), &message);
+                        Err(NodeError::internal(message))
+                    }
+                }
             });
             let duration = node_started.elapsed();
             let result = result.and_then(|()| store_outputs(step, produced, &mut values.slots));

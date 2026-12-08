@@ -1,6 +1,7 @@
 //! The checked form of an expression and its evaluation.
 
 use std::cmp::Ordering;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use ov_core::{Conversion, FieldId, FunctionImpl, TextSpan, Type, TypeId, Value};
 
@@ -400,7 +401,11 @@ impl<R> Context<'_, R> {
                     .iter()
                     .map(|arg| self.eval(arg))
                     .collect::<Result<Vec<_>, _>>()?;
-                let value = implementation(&args).map_err(|error| {
+                // A panic in an extension's function fails the evaluation
+                // instead of unwinding through the engine and its host.
+                let outcome = catch_unwind(AssertUnwindSafe(|| implementation(&args)))
+                    .map_err(|_| EvalError::at(*span, format!("`{name}` panicked")))?;
+                let value = outcome.map_err(|error| {
                     EvalError::at(*span, format!("`{name}`: {}", error.message))
                 })?;
                 if !value.has_type(result) {
