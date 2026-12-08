@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::Serialize;
 
-use crate::id::{InterfaceId, NodeId, PortId};
+use crate::id::{InterfaceId, NodeId, PortId, VariableId};
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -25,6 +25,9 @@ pub struct Location {
     /// A declared workflow input or published output.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interface: Option<InterfaceId>,
+    /// A workflow variable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variable: Option<VariableId>,
 }
 
 /// A problem report with a stable machine-readable `code`.
@@ -70,6 +73,11 @@ impl Diagnostic {
         self
     }
 
+    pub fn at_variable(mut self, variable: &VariableId) -> Self {
+        self.location.variable = Some(variable.clone());
+        self
+    }
+
     pub fn is_error(&self) -> bool {
         self.severity == Severity::Error
     }
@@ -90,6 +98,9 @@ impl fmt::Display for Diagnostic {
         }
         if let Some(interface) = &self.location.interface {
             write!(f, " interface `{interface}`")?;
+        }
+        if let Some(variable) = &self.location.variable {
+            write!(f, " variable `{variable}`")?;
         }
         write!(f, ": {}", self.message)
     }

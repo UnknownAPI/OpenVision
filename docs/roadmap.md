@@ -94,9 +94,9 @@ Status values: **done** (implemented and verified by the named evidence),
 | 12 | Conflicting type constraints produce diagnostics | done | `conflicting_sources_are_reported_with_both_types`, `capability_constraints_are_enforced`, `explicit_arguments_are_validated`, `an_uninferable_parameter_needs_an_explicit_argument` |
 | 13 | Invalid connections cannot enter executable plans | done | a plan exists only without errors (`reports_all_binding_errors_at_once`, the tests of 12); the executor re-checks values (`invalid-value`) |
 | 14 | Generic collection nodes execute correctly | open | M2.3 |
-| 15 | Typed variables have explicit scope and lifetime | open | M2.4 |
-| 16 | Variable references survive display-name changes | open | M2.4 |
-| 17 | Variable input bindings execute correctly | open | M2.4 |
+| 15 | Typed variables have explicit scope and lifetime | done | scopes `constant`, `configuration`, `execution` ([variables.md](variables.md), ADR 0015). `crates/ov-engine/tests/variables.rs`: `a_configuration_variable_uses_its_default_unless_the_run_sets_it`, `a_value_set_for_one_run_does_not_leak_into_the_next`, `an_execution_variable_is_computed_from_its_source_in_every_run`, `declarations_that_contradict_their_scope_are_rejected`, `values_and_sources_are_checked_against_the_declared_type`. Variables are single-assignment; mutable variables are out of scope |
+| 16 | Variable references survive display-name changes | done | `bindings_refer_to_the_identifier_so_a_display_name_can_change` (engine), `renaming_a_variable_keeps_every_binding` (session), `variables.test.ts`, e2e (rename in the running application) |
+| 17 | Variable input bindings execute correctly | done | engine `variables.rs` (25 tests: folding, conversion, ordering through variables, chains, failure propagation, cycles); session `variables_are_declared_bound_and_executed`, `an_execution_variable_carries_a_node_result_to_its_readers`; CLI `configuration_variables_are_set_from_the_command_line`, `test_cases_set_configuration_variables`; e2e |
 | 18 | Expression bindings execute correctly | open | M2.5 |
 | 19 | Expressions are parsed and type-checked before execution | open | M2.5 |
 | 20 | Expression dependencies are tracked | open | M2.5 |
@@ -104,15 +104,15 @@ Status values: **done** (implemented and verified by the named evidence),
 | 22 | Extensions can register custom expression functions | open | M2.5 |
 | 23 | Invalid expressions produce meaningful diagnostics | open | M2.5 |
 | 24 | Complex values can be inspected dynamically in the frontend | partial | `ValueView` for enums, lists, optionals, structures and opaque values with exposed parts (`editors.test.ts`). Missing: verification in the running application with a workflow that produces them (M2.2, M2.6) |
-| 25 | Binding changes support undo and redo | partial | constant, connection and workflow-input bindings: `revisions_undo_and_redo`, e2e. Missing: variable and expression bindings (M2.4, M2.5) |
+| 25 | Binding changes support undo and redo | partial | constant, connection and workflow-input bindings: `revisions_undo_and_redo`, e2e; variable bindings and declarations: `variable_and_binding_changes_undo_and_redo`, `removing_a_variable_unbinds_it_and_undo_restores_the_bindings`, e2e. Missing: expression bindings (M2.5) |
 | 26 | Workflow format migrations are tested | done | see 1; `files_outside_the_supported_version_range_are_refused_with_a_reason`, `save_as_of_an_upgraded_file_leaves_the_original_alone`, `migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup` |
 | 27 | Image ownership remains correct through composite values | done | `images_inside_composites_share_their_pixels` (core), `images_inside_lists_are_shared_not_copied` (engine), `image_values_serialize_as_metadata_only` |
-| 28 | CLI and desktop produce equivalent semantic results | partial | e2e compares the desktop results of the saved example with `ov run`. Missing: the same for the Milestone-2 demonstration workflow (M2.6) |
+| 28 | CLI and desktop produce equivalent semantic results | partial | e2e compares the desktop results of the saved example with `ov run`; `variables_give_the_same_results_in_the_session_and_the_cli`. Missing: the same for the Milestone-2 demonstration workflow (M2.6) |
 | 29 | The independent example extension proves the new SDK contracts | partial | custom enum and a node using it. Missing: custom structure, generic node, expression function, capability, inspectable value (M2.6) |
 | 30 | The new demonstration workflow has passing, rejected and invalid test cases | open | M2.6 |
 | 31 | Existing regression tests remain passing | done | every Milestone-1 test still exists and passes; one assertion text changed (`expected 3 but got 12` instead of the debug form) |
 | 32 | New frontend and backend tests pass | done (so far) | see the commit of each increment |
-| 33 | Desktop end-to-end verification passes on the available platform | done (so far) | `pnpm e2e` on Windows 11; 57 checks at the end of M2.3 |
+| 33 | Desktop end-to-end verification passes on the available platform | done (so far) | `pnpm e2e` on Windows 11; 63 checks at the end of M2.4. One of six consecutive runs during M2.4 timed out in the connection-drag step (not reproduced since; to be examined in M2.7) |
 | 34 | Relevant benchmark results are documented | partial | Milestone-1 baseline in [benchmark-results.md](benchmark-results.md). Missing: measurements after the changes (M2.7) |
 | 35 | Documentation reflects the actual implementation | done (so far) | updated with each increment |
 
@@ -131,7 +131,7 @@ Explicitly outside this milestone: control-flow graphs, loops, recursive
 subgraphs, state machines, streaming, GPU, cameras, PLC communication,
 dynamic plugin loading, WebAssembly, Python, fixtures and calibration,
 metrology, AI inference, HMI, runtime export. Tuples, maps and result types
-are deferred. Variables will be immutable within an execution: assignment
+are deferred. Variables are immutable within an execution: assignment
 needs ordered side effects, which belong to the control-flow milestone.
 
 ## Later: space and geometry

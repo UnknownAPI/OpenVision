@@ -17,6 +17,7 @@ A suite file sits next to the workflow:
     {
       "name": "accepts the sample",
       "inputs": { "image_path": "sample.ppm", "max_ratio": 0.8 },
+      "variables": { "tolerance": 0.05 },
       "status": "completed",
       "expect": {
         "foreground_pixels": { "equals": 12 },
@@ -29,6 +30,9 @@ A suite file sits next to the workflow:
 ```
 
 - `inputs`: literals for workflow inputs, adapted to the declared types.
+- `variables` (optional): values for configuration variables of the
+  workflow ([variables.md](variables.md)); the others keep their defaults.
+  The example suite does not use any.
 - `status`: expected run status (`completed` by default, or `failed`,
   `cancelled`).
 - `expect`, per published output:

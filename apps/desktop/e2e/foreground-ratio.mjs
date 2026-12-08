@@ -314,6 +314,48 @@ async function main() {
   await page.waitFor(`${count('.ov-node')} === 0`, 'an empty canvas');
   check((await status()).includes('Untitled') && (await status()).includes('Not run yet'), 'New starts an empty, unsaved document without results');
   check((await page.evaluate(count('[data-testid^="library-"]'))) >= 16, 'the node library is still available');
+
+  console.log('variables');
+  await page.fill('[aria-label="New variable id"]', 'limit');
+  await page.waitFor(`${q(tid('variable-limit'))} !== null`, 'the declared variable');
+  check((await page.evaluate(`${q('[aria-label="Scope of limit"]')}.value`)) === 'constant', 'a variable is declared from the workflow panel with an explicit scope');
+  await page.fill('[aria-label="Value of limit"]', '2.5');
+  await page.evaluate(`${q(tid('library-std.value.identity'))}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+  await page.waitFor(`${count('.ov-node')} === 1`, 'the added node');
+  await page.click(`${tid('node-identity')} .truncate`);
+  await page.waitFor(`${q(tid('inspector-input-value'))} !== null`, 'the inspector to show the node');
+  await choose(`${tid('inspector-input-value')} select`, 'variable');
+  await page.waitFor(`${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('limit')`, 'the node to show its variable binding');
+  await page.waitFor(`${text(tid('toolbar-status'))}.includes('Valid')`, 'the workflow to be valid');
+  check(
+    (await page.evaluate(text(`${tid('inspector-output-result')} ${tid('port-type')}`))) === 'Float',
+    'a generic node bound to a variable takes the type of the variable',
+  );
+  await page.click(`${tid('inspector-output-result')} button`);
+  await page.waitFor(`${q(tid('workflow-output-identity_result'))} !== null`, 'the published output');
+  const variableResult = `(${q(`${tid('result-identity_result')} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${variableResult} === '2.5'`, 'the run to publish the variable', 30_000);
+  check(true, 'a variable binding executes: the published value is the value of the variable');
+
+  await page.fill('[aria-label="Name of variable limit"]', 'Upper limit');
+  await page.waitFor(`${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('Upper limit')`, 'the node to show the new name');
+  check((await status()).includes('0 errors'), 'renaming a variable keeps its bindings: they refer to the identifier');
+
+  await choose('[aria-label="Scope of limit"]', 'configuration');
+  await page.waitFor(`${q('[aria-label="Run value of limit"]')} !== null`, 'the run value field');
+  await page.fill('[aria-label="Run value of limit"]', '4');
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${variableResult} === '4'`, 'the run with the configured value', 30_000);
+  check((await page.evaluate(`${q('[aria-label="Default of limit"]')}.value`)) === '2.5', 'a run value overrides a configuration variable without changing its default');
+
+  await page.click(tid('bottom-panel'));
+  await page.key('z', { code: 'KeyZ', keyCode: 90, modifiers: CTRL });
+  await page.waitFor(`${q('[aria-label="Scope of limit"]')}.value === 'constant'`, 'undo to restore the scope');
+  await page.key('z', { code: 'KeyZ', keyCode: 90, modifiers: CTRL });
+  await page.waitFor(`${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('limit')`, 'undo to restore the name');
+  check(true, 'variable changes are undone step by step');
+  await shot('5-variables');
   page.close();
 }
 

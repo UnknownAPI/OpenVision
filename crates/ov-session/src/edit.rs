@@ -10,8 +10,10 @@
 //! job and is reported as diagnostics, so an editor can pass through invalid
 //! intermediate states while the user works.
 
-use ov_core::{IdError, InterfaceId, NodeId, NodeTypeId, PortId, Registry, Type, TypeVarId};
-use ov_engine::{Binding, NodeInstance, Workflow, WorkflowInput, WorkflowOutput};
+use ov_core::{
+    IdError, InterfaceId, NodeId, NodeTypeId, PortId, Registry, Type, TypeVarId, VariableId,
+};
+use ov_engine::{Binding, NodeInstance, Variable, Workflow, WorkflowInput, WorkflowOutput};
 use serde::{Deserialize, Serialize};
 
 /// A canvas position supplied by a frontend.
@@ -86,6 +88,18 @@ pub enum EditCommand {
     RemoveWorkflowOutput {
         id: InterfaceId,
     },
+    /// Declares a variable or replaces its declaration. Bindings refer to
+    /// the identifier, so changing the display name breaks nothing.
+    SetVariable {
+        id: VariableId,
+        variable: Variable,
+    },
+    /// Removes a variable and every node input bound to it. Another
+    /// variable computed from it keeps its source and is reported as
+    /// invalid until it is given a new one.
+    RemoveVariable {
+        id: VariableId,
+    },
     /// Changes the workflow's name and description.
     SetMetadata {
         name: String,
@@ -111,6 +125,8 @@ pub enum EditError {
     UnknownWorkflowInput(InterfaceId),
     #[error("the workflow publishes no output `{0}`")]
     UnknownWorkflowOutput(InterfaceId),
+    #[error("the workflow declares no variable `{0}`")]
+    UnknownVariable(VariableId),
     #[error(transparent)]
     InvalidId(#[from] IdError),
 }
@@ -188,6 +204,9 @@ pub(crate) fn apply(
                 Some(Binding::Input(input)) if !workflow.inputs.contains_key(input) => {
                     return Err(EditError::UnknownWorkflowInput(input.clone()));
                 }
+                Some(Binding::Variable(variable)) if !workflow.variables.contains_key(variable) => {
+                    return Err(EditError::UnknownVariable(variable.clone()));
+                }
                 _ => {}
             }
             let inputs = &mut instance_mut(workflow, &node)?.inputs;
@@ -262,6 +281,19 @@ pub(crate) fn apply(
         EditCommand::RemoveWorkflowOutput { id } => {
             if workflow.outputs.remove(&id).is_none() {
                 return Err(EditError::UnknownWorkflowOutput(id));
+            }
+        }
+        EditCommand::SetVariable { id, variable } => {
+            workflow.variables.insert(id, variable);
+        }
+        EditCommand::RemoveVariable { id } => {
+            if workflow.variables.remove(&id).is_none() {
+                return Err(EditError::UnknownVariable(id));
+            }
+            for instance in workflow.nodes.values_mut() {
+                instance.inputs.retain(
+                    |_, binding| !matches!(binding, Binding::Variable(variable) if *variable == id),
+                );
             }
         }
         EditCommand::SetMetadata { name, description } => {

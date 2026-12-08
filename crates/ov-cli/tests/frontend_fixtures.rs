@@ -143,6 +143,41 @@ fn frontend_fixtures_match_the_backend() {
     document["path"] = Value::from("broken.ovflow.json");
     check("broken-document.json", &json(&document), &mut stale);
 
+    // A document with variables of every scope, a run value and a
+    // declaration the compiler rejects.
+    let mut variables = self::session();
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 2, "name": "Limits",
+      "outputs": {
+        "within": {"type": "core.bool", "source": {"node": "check", "port": "result"}}
+      },
+      "variables": {
+        "nominal": {"name": "Nominal", "type": "core.float", "scope": "constant",
+                    "value": 10.0, "unit": "mm"},
+        "tolerance": {"name": "Tolerance", "type": "core.float",
+                      "scope": "configuration", "value": 0.5},
+        "upper": {"type": "core.float", "scope": "execution",
+                  "source": {"connection": {"node": "sum", "port": "result"}}},
+        "pending": {"type": "core.int", "scope": "execution"}
+      },
+      "nodes": {
+        "sum": {"type": "std.math.add", "type_version": 1,
+                "inputs": {"a": {"variable": "nominal"}, "b": {"variable": "tolerance"}}},
+        "check": {"type": "std.math.less_or_equal", "type_version": 1,
+                  "inputs": {"a": {"const": 10.2}, "b": {"variable": "upper"}}}
+      }
+    }"#;
+    let variables_path = dir.join("variables.ovflow.json");
+    std::fs::write(&variables_path, workflow).unwrap();
+    variables.open(&variables_path).unwrap();
+    variables.update_layout(LayoutUpdate::SetRunVariable {
+        id: ov_core::VariableId::from_static("tolerance"),
+        value: Some(ov_core::Literal::Float(0.1)),
+    });
+    let mut document = serde_json::to_value(variables.state()).unwrap();
+    document["path"] = Value::from("variables.ovflow.json");
+    check("variables-document.json", &json(&document), &mut stale);
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();

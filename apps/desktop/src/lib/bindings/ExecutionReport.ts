@@ -18,6 +18,7 @@ nodes: Array<NodeReport>,
  */
 total_duration_ns: number, 
 /**
- * Problems with the run as a whole (e.g. missing workflow inputs).
+ * Problems with the run as a whole (e.g. missing workflow inputs or
+ * configuration variables).
  */
 diagnostics: Array<Diagnostic>, };

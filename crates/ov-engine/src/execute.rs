@@ -6,11 +6,11 @@ use std::time::{Duration, Instant};
 
 use ov_core::{
     CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
-    NodeId, NodeTypeId, PortId, Value,
+    NodeId, NodeTypeId, PortId, Value, VariableId,
 };
 use serde::{Serialize, Serializer};
 
-use crate::compile::{Plan, Source, Step};
+use crate::compile::{Plan, PlanVariable, Source, Step, VariableKind};
 
 /// Per-run settings.
 #[derive(Clone, Debug, Default)]
@@ -18,6 +18,8 @@ pub struct RunOptions {
     /// Directory against which nodes resolve relative paths.
     pub base_dir: PathBuf,
     pub cancel: CancellationToken,
+    /// Values for configuration variables; the others keep their defaults.
+    pub variables: BTreeMap<VariableId, Value>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -91,7 +93,8 @@ pub struct ExecutionReport {
     #[serde(rename = "total_duration_ns", serialize_with = "as_nanos")]
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub total_duration: Duration,
-    /// Problems with the run as a whole (e.g. missing workflow inputs).
+    /// Problems with the run as a whole (e.g. missing workflow inputs or
+    /// configuration variables).
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -251,9 +254,68 @@ impl Executor {
                 );
             }
         }
+        let mut variable_values: Vec<Option<Result<Value, String>>> =
+            Vec::with_capacity(self.plan.variables.len());
+        for decl in &self.plan.variables {
+            let VariableKind::Configuration { default } = &decl.kind else {
+                variable_values.push(None);
+                continue;
+            };
+            let value = match options.variables.get(&decl.id) {
+                Some(value) if !value.has_type(&decl.ty) => Err(Diagnostic::error(
+                    "type-mismatch",
+                    format!(
+                        "the variable is `{}` but received `{}`",
+                        decl.ty,
+                        value.value_type()
+                    ),
+                )),
+                Some(value) => match decl.check.check(value, &decl.ty) {
+                    Ok(()) => Ok(value.clone()),
+                    Err(problem) => Err(Diagnostic::error(
+                        "invalid-value",
+                        format!("the variable received a malformed value: {problem}"),
+                    )),
+                },
+                None => default.clone().ok_or_else(|| {
+                    Diagnostic::error(
+                        "missing-variable",
+                        "no value supplied and the configuration variable has no default",
+                    )
+                }),
+            };
+            variable_values.push(Some(value.map_err(|diagnostic| {
+                let message = diagnostic.message.clone();
+                diagnostics.push(diagnostic.at_variable(&decl.id));
+                message
+            })));
+        }
+        for id in options.variables.keys() {
+            match self.plan.variables.iter().find(|decl| &decl.id == id) {
+                None => diagnostics.push(
+                    Diagnostic::error("unknown-variable", "the workflow declares no such variable")
+                        .at_variable(id),
+                ),
+                Some(decl) if !matches!(decl.kind, VariableKind::Configuration { .. }) => {
+                    diagnostics.push(
+                        Diagnostic::error(
+                            "variable-not-configurable",
+                            "only configuration variables can be set for a run",
+                        )
+                        .at_variable(id),
+                    );
+                }
+                Some(_) => {}
+            }
+        }
         let inputs_ok = diagnostics.is_empty();
 
-        let mut slots: Vec<Option<Value>> = vec![None; self.plan.slot_count];
+        let mut values = RunValues {
+            variables: &self.plan.variables,
+            slots: vec![None; self.plan.slot_count],
+            inputs: input_values,
+            variable_values,
+        };
         let mut reports: Vec<NodeReport> = Vec::with_capacity(self.plan.steps.len());
         let mut cancelled = false;
 
@@ -276,18 +338,18 @@ impl Executor {
                 continue;
             }
 
-            let gathered = gather_inputs(step, &slots, &input_values);
+            let gathered = gather_inputs(step, &mut values);
             let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
             let node = &mut self.nodes[index];
             let node_started = Instant::now();
-            let result = gathered.and_then(|values| {
+            let result = gathered.and_then(|gathered| {
                 let mut ctx =
-                    ExecContext::new(&values, &mut produced, &options.cancel, &options.base_dir)
+                    ExecContext::new(&gathered, &mut produced, &options.cancel, &options.base_dir)
                         .with_output_types(&step.output_types);
                 node.execute(&mut ctx)
             });
             let duration = node_started.elapsed();
-            let result = result.and_then(|()| store_outputs(step, produced, &mut slots));
+            let result = result.and_then(|()| store_outputs(step, produced, &mut values.slots));
 
             let (status, error) = match result {
                 Ok(()) => (NodeStatus::Ok, None),
@@ -308,7 +370,7 @@ impl Executor {
             let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {
                 step.outputs
                     .iter()
-                    .filter_map(|output| Some((&output.port, slots[output.slot].as_ref()?)))
+                    .filter_map(|output| Some((&output.port, values.slots[output.slot].as_ref()?)))
                     .collect()
             } else {
                 Vec::new()
@@ -320,7 +382,7 @@ impl Executor {
         let mut outputs = BTreeMap::new();
         for output in &self.plan.outputs {
             let producer = &reports[output.step];
-            let published = match (producer.status, slots[output.slot].as_ref()) {
+            let published = match (producer.status, values.slots[output.slot].as_ref()) {
                 (NodeStatus::Ok, Some(value)) => {
                     let converted = match &output.conversion {
                         Some(conversion) => conversion.apply(value),
@@ -373,28 +435,110 @@ fn invalid(unit: Option<String>, reason: String) -> PublishedValue {
     }
 }
 
+/// The values of one run: node outputs, workflow inputs and variables.
+struct RunValues<'a> {
+    variables: &'a [PlanVariable],
+    slots: Vec<Option<Value>>,
+    inputs: Vec<Option<Value>>,
+    /// `None` until evaluated. A variable is evaluated at most once per run
+    /// and a failure is remembered like a value.
+    variable_values: Vec<Option<Result<Value, String>>>,
+}
+
+impl RunValues<'_> {
+    fn read(&mut self, source: &Source) -> Result<Value, String> {
+        match source {
+            Source::Const(value) => Ok(value.clone()),
+            Source::Slot(slot) => self
+                .slots
+                .get(*slot)
+                .cloned()
+                .flatten()
+                .ok_or_else(|| "the source node produced no value".to_owned()),
+            Source::WorkflowInput(index) => self
+                .inputs
+                .get(*index)
+                .cloned()
+                .flatten()
+                .ok_or_else(|| "the workflow input has no value".to_owned()),
+            Source::Variable(index) => self.variable(*index),
+        }
+    }
+
+    /// Evaluates a variable and everything it reads, without recursion: the
+    /// length of a chain of variables is under the author's control.
+    fn variable(&mut self, index: usize) -> Result<Value, String> {
+        let variables = self.variables;
+        let mut pending = vec![index];
+        while let Some(&current) = pending.last() {
+            let Some(decl) = variables.get(current) else {
+                return Err("the plan refers to a variable it does not contain".to_owned());
+            };
+            if matches!(self.variable_values.get(current), Some(Some(_))) {
+                pending.pop();
+                continue;
+            }
+            let unevaluated: Vec<usize> = decl
+                .reads
+                .iter()
+                .copied()
+                .filter(|read| matches!(self.variable_values.get(*read), Some(None)))
+                .collect();
+            if !unevaluated.is_empty() {
+                pending.extend(unevaluated);
+                continue;
+            }
+            let result = match &decl.kind {
+                VariableKind::Computed { source, conversion } => {
+                    self.read_direct(source).and_then(|value| match conversion {
+                        Some(conversion) => conversion.apply(&value).map_err(|error| error.message),
+                        None => Ok(value),
+                    })
+                }
+                VariableKind::Constant | VariableKind::Configuration { .. } => {
+                    Err("the variable has no value".to_owned())
+                }
+            }
+            .map_err(|message| format!("variable `{}`: {message}", decl.id));
+            if let Some(entry) = self.variable_values.get_mut(current) {
+                *entry = Some(result);
+            }
+            pending.pop();
+        }
+        match self.variable_values.get(index) {
+            Some(Some(result)) => result.clone(),
+            _ => Err("the variable was not evaluated".to_owned()),
+        }
+    }
+
+    /// Reads a source whose variables have all been evaluated.
+    fn read_direct(&mut self, source: &Source) -> Result<Value, String> {
+        match source {
+            Source::Variable(index) => match self.variable_values.get(*index) {
+                Some(Some(result)) => result.clone(),
+                _ => Err("the variable was not evaluated".to_owned()),
+            },
+            other => self.read(other),
+        }
+    }
+}
+
 fn gather_inputs(
     step: &Step,
-    slots: &[Option<Value>],
-    input_values: &[Option<Value>],
+    values: &mut RunValues<'_>,
 ) -> Result<Vec<(PortId, Value)>, NodeError> {
-    let mut values = Vec::with_capacity(step.inputs.len());
+    let mut gathered = Vec::with_capacity(step.inputs.len());
     for input in &step.inputs {
-        let value = match &input.source {
-            Source::Const(value) => Some(value.clone()),
-            Source::Slot(slot) => slots.get(*slot).cloned().flatten(),
-            Source::WorkflowInput(index) => input_values.get(*index).cloned().flatten(),
-        }
-        .ok_or_else(|| {
-            NodeError::internal(format!("no value available for input `{}`", input.port))
+        let value = values.read(&input.source).map_err(|message| {
+            NodeError::invalid_input(format!("input `{}`: {message}", input.port))
         })?;
         let value = match &input.conversion {
             Some(conversion) => conversion.apply(&value)?,
             None => value,
         };
-        values.push((input.port.clone(), value));
+        gathered.push((input.port.clone(), value));
     }
-    Ok(values)
+    Ok(gathered)
 }
 
 /// Checks the node honoured its declared outputs and moves them into slots.

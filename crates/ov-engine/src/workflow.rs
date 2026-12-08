@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ov_core::{InterfaceId, Literal, NodeId, NodeTypeId, PortId, Type, TypeVarId};
+use ov_core::{InterfaceId, Literal, NodeId, NodeTypeId, PortId, Type, TypeVarId, VariableId};
 use serde::{Deserialize, Serialize};
 
 /// Value of the `format` field identifying a workflow document.
@@ -17,9 +17,10 @@ pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 /// they are read; see [`Workflow::from_json_migrating`].
 ///
 /// - 1: milestone 1. Types are plain identifiers, constants are scalars.
-/// - 2: structured type expressions, composite constants, explicit type
-///   arguments on node instances. Every version-1 document is a valid
-///   version-2 document, so the migration only restamps the version.
+/// - 2: milestone 2. Structured type expressions, composite constants,
+///   explicit type arguments on node instances, variables and variable
+///   bindings. Every version-1 document is a valid version-2 document, so
+///   the migration only restamps the version.
 pub const WORKFLOW_FORMAT_VERSION: u32 = 2;
 /// The oldest format version this build can still read.
 pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
@@ -39,8 +40,98 @@ pub struct Workflow {
     /// Published outputs. Everything else inside the workflow is private.
     #[serde(default)]
     pub outputs: BTreeMap<InterfaceId, WorkflowOutput>,
+    /// Named, typed values with an explicit scope. See [`Variable`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub variables: BTreeMap<VariableId, Variable>,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeInstance>,
+}
+
+/// When a variable gets its value and how long that value lives.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VariableScope {
+    /// Fixed in the workflow file. The same in every run of every
+    /// deployment; changing it is an edit of the workflow.
+    Constant,
+    /// A parameter of the workflow: has a default in the file and may be
+    /// set from outside for a run (a recipe or line setting). Fixed for the
+    /// duration of one run.
+    Configuration,
+    /// Computed once in every run from its `source`, then read-only until
+    /// the run ends. Nothing survives into the next run.
+    Execution,
+}
+
+/// A named, typed value that inputs can be bound to.
+///
+/// Variables are single-assignment: no node writes to one. A value either
+/// comes from the file (`constant`), from the caller (`configuration`) or
+/// from exactly one source evaluated once per run (`execution`). Mutable
+/// variables need ordered side effects, which dataflow without control flow
+/// cannot express; they are deliberately absent.
+///
+/// A variable is referred to by its identifier, never by its `name`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Variable {
+    /// Display name. May be changed freely; references use the identifier.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(rename = "type")]
+    pub ty: Type,
+    pub scope: VariableScope,
+    /// `constant`: the value (required). `configuration`: the default, used
+    /// when the caller sets nothing (if absent the caller must set it,
+    /// unless the type is optional). Not allowed for `execution`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<Literal>,
+    /// `execution` only: where the value comes from in each run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Binding>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// Physical unit of the value, if any (informational).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+impl Variable {
+    pub fn constant(ty: impl Into<Type>, value: Literal) -> Self {
+        Self::new(ty, VariableScope::Constant, Some(value), None)
+    }
+
+    pub fn configuration(ty: impl Into<Type>, default: Option<Literal>) -> Self {
+        Self::new(ty, VariableScope::Configuration, default, None)
+    }
+
+    pub fn execution(ty: impl Into<Type>, source: Binding) -> Self {
+        Self::new(ty, VariableScope::Execution, None, Some(source))
+    }
+
+    fn new(
+        ty: impl Into<Type>,
+        scope: VariableScope,
+        value: Option<Literal>,
+        source: Option<Binding>,
+    ) -> Self {
+        Self {
+            name: String::new(),
+            ty: ty.into(),
+            scope,
+            value,
+            source,
+            description: String::new(),
+            unit: None,
+        }
+    }
+
+    pub fn named(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
+        self
+    }
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -110,6 +201,8 @@ pub enum Binding {
     Connection { node: NodeId, port: PortId },
     /// A declared workflow input.
     Input(InterfaceId),
+    /// A workflow variable, by identifier.
+    Variable(VariableId),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -183,6 +276,7 @@ impl Workflow {
             description: String::new(),
             inputs: BTreeMap::new(),
             outputs: BTreeMap::new(),
+            variables: BTreeMap::new(),
             nodes: BTreeMap::new(),
         }
     }

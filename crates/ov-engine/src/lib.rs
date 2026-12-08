@@ -24,7 +24,7 @@ pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
 pub use workflow::{
-    Binding, Migration, NodeInstance, OLDEST_WORKFLOW_FORMAT_VERSION, OutputSource,
-    WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput,
-    WorkflowOutput, backup_path,
+    Binding, Migration, NodeInstance, OLDEST_WORKFLOW_FORMAT_VERSION, OutputSource, Variable,
+    VariableScope, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError,
+    WorkflowInput, WorkflowOutput, backup_path,
 };

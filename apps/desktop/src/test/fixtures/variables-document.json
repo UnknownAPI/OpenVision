@@ -1,0 +1,133 @@
+{
+  "can_redo": false,
+  "can_undo": false,
+  "diagnostics": [
+    {
+      "code": "invalid-variable",
+      "location": {
+        "variable": "pending"
+      },
+      "message": "an execution variable needs a source",
+      "severity": "error"
+    }
+  ],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "check": {
+        "x": 0,
+        "y": 0
+      },
+      "sum": {
+        "x": 0,
+        "y": 160
+      }
+    },
+    "run_variables": {
+      "tolerance": 0.1
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "check": {
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {}
+    },
+    "sum": {
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "variables.ovflow.json",
+  "revision": 1,
+  "valid": false,
+  "workflow": {
+    "format": "openvision.workflow",
+    "format_version": 2,
+    "inputs": {},
+    "name": "Limits",
+    "nodes": {
+      "check": {
+        "inputs": {
+          "a": {
+            "const": 10.2
+          },
+          "b": {
+            "variable": "upper"
+          }
+        },
+        "type": "std.math.less_or_equal",
+        "type_version": 1
+      },
+      "sum": {
+        "inputs": {
+          "a": {
+            "variable": "nominal"
+          },
+          "b": {
+            "variable": "tolerance"
+          }
+        },
+        "type": "std.math.add",
+        "type_version": 1
+      }
+    },
+    "outputs": {
+      "within": {
+        "source": {
+          "node": "check",
+          "port": "result"
+        },
+        "type": "core.bool"
+      }
+    },
+    "variables": {
+      "nominal": {
+        "name": "Nominal",
+        "scope": "constant",
+        "type": "core.float",
+        "unit": "mm",
+        "value": 10.0
+      },
+      "pending": {
+        "scope": "execution",
+        "type": "core.int"
+      },
+      "tolerance": {
+        "name": "Tolerance",
+        "scope": "configuration",
+        "type": "core.float",
+        "value": 0.5
+      },
+      "upper": {
+        "scope": "execution",
+        "source": {
+          "connection": {
+            "node": "sum",
+            "port": "result"
+          }
+        },
+        "type": "core.float"
+      }
+    }
+  }
+}

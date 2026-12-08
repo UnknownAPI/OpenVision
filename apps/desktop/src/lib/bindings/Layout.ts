@@ -3,6 +3,7 @@ import type { InterfaceId } from "./InterfaceId";
 import type { Literal } from "./Literal";
 import type { NodeId } from "./NodeId";
 import type { NodeLayout } from "./NodeLayout";
+import type { VariableId } from "./VariableId";
 import type { Viewport } from "./Viewport";
 
 /**
@@ -13,4 +14,9 @@ export type Layout = { viewport: Viewport, nodes: { [key in NodeId]: NodeLayout 
  * Values the editor supplies for workflow inputs when running. They are
  * a testing convenience of the editor, not part of the workflow.
  */
-run_inputs?: { [key in InterfaceId]: Literal }, };
+run_inputs?: { [key in InterfaceId]: Literal }, 
+/**
+ * Values the editor supplies for configuration variables when running,
+ * in place of their defaults.
+ */
+run_variables?: { [key in VariableId]: Literal }, };

@@ -358,3 +358,120 @@ fn every_standard_node_is_documented() {
         "docs/standard-library.md does not list {missing:?}"
     );
 }
+
+// ------------------------------------------------------------- variables
+
+const LIMITS: &str = r#"{
+  "format": "openvision.workflow",
+  "format_version": 2,
+  "name": "limits",
+  "outputs": {
+    "upper": { "type": "core.float", "source": { "node": "add", "port": "result" } }
+  },
+  "variables": {
+    "nominal": { "name": "Nominal", "type": "core.float", "scope": "constant", "value": 10.0 },
+    "tolerance": { "type": "core.float", "scope": "configuration", "value": 0.5 },
+    "upper": { "type": "core.float", "scope": "execution",
+               "source": { "connection": { "node": "sum", "port": "result" } } }
+  },
+  "nodes": {
+    "sum": { "type": "std.math.add", "type_version": 1,
+             "inputs": { "a": { "variable": "nominal" }, "b": { "variable": "tolerance" } } },
+    "add": { "type": "std.math.add", "type_version": 1,
+             "inputs": { "a": { "variable": "upper" }, "b": { "const": 0.0 } } }
+  }
+}"#;
+
+fn limits_project(test: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ov-cli-{test}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("limits.ovflow.json"), LIMITS).unwrap();
+    dir
+}
+
+#[test]
+fn configuration_variables_are_set_from_the_command_line() {
+    let dir = limits_project("set");
+    let workflow = dir.join("limits.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let default = ov(&["run", path, "--json"]);
+    let set = ov(&["run", path, "--set", "tolerance=2", "--json"]);
+    let constant = ov(&["run", path, "--set", "nominal=1"]);
+    let unknown = ov(&["run", path, "--set", "nope=1"]);
+    let malformed = ov(&["run", path, "--set", "tolerance=wide"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert_eq!(stdout_json(&default)["outputs"]["upper"]["value"], 10.5);
+    assert_eq!(stdout_json(&set)["outputs"]["upper"]["value"], 12.0);
+    for (output, expected) in [
+        (&constant, "not a configuration variable"),
+        (&unknown, "declares no variable `nope`"),
+        (&malformed, "variable `tolerance`"),
+    ] {
+        assert_eq!(output.status.code(), Some(2));
+        let text = String::from_utf8_lossy(&output.stderr);
+        assert!(text.contains(expected), "{text}");
+    }
+}
+
+#[test]
+fn test_cases_set_configuration_variables() {
+    let dir = limits_project("suite");
+    let suite = dir.join("limits.ovtest.json");
+    std::fs::write(
+        &suite,
+        r#"{"format": "openvision.test", "format_version": 1,
+            "workflow": "limits.ovflow.json",
+            "cases": [
+              {"name": "default", "expect": {"upper": {"equals": 10.5}}},
+              {"name": "wide", "variables": {"tolerance": 3},
+               "expect": {"upper": {"equals": 13.0}}},
+              {"name": "default again", "expect": {"upper": {"equals": 10.5}}},
+              {"name": "not configurable", "variables": {"nominal": 1}}
+            ]}"#,
+    )
+    .unwrap();
+    let output = ov(&["test", suite.to_str().unwrap()]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("3 of 4 cases passed"), "{text}");
+    assert!(
+        text.contains("variable `nominal` is not a configuration variable"),
+        "{text}"
+    );
+}
+
+/// Variables behave the same in the editing session and in the CLI: the
+/// same file and the same run values give the same report.
+#[test]
+fn variables_give_the_same_results_in_the_session_and_the_cli() {
+    use ov_session::{LayoutUpdate, Session};
+    use std::sync::Arc;
+
+    let dir = limits_project("equivalence");
+    let path = dir.join("limits.ovflow.json");
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    let mut session = Session::new(Arc::new(registry));
+    session.open(&path).unwrap();
+    session.update_layout(LayoutUpdate::SetRunVariable {
+        id: ov_core::VariableId::from_static("tolerance"),
+        value: Some(ov_core::Literal::Float(0.125)),
+    });
+    let run = session.run().unwrap();
+    let session_report = serde_json::to_value(&run.report).unwrap();
+
+    let output = ov(&[
+        "run",
+        path.to_str().unwrap(),
+        "--set",
+        "tolerance=0.125",
+        "--json",
+    ]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    let cli_report = stdout_json(&output);
+    assert_eq!(cli_report["status"], session_report["status"]);
+    assert_eq!(cli_report["outputs"], session_report["outputs"]);
+    assert_eq!(cli_report["outputs"]["upper"]["value"], 10.125);
+}

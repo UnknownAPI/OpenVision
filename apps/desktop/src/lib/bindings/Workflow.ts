@@ -2,6 +2,8 @@
 import type { InterfaceId } from "./InterfaceId";
 import type { NodeId } from "./NodeId";
 import type { NodeInstance } from "./NodeInstance";
+import type { Variable } from "./Variable";
+import type { VariableId } from "./VariableId";
 import type { WorkflowInput } from "./WorkflowInput";
 import type { WorkflowOutput } from "./WorkflowOutput";
 
@@ -13,4 +15,8 @@ inputs: { [key in InterfaceId]: WorkflowInput },
 /**
  * Published outputs. Everything else inside the workflow is private.
  */
-outputs: { [key in InterfaceId]: WorkflowOutput }, nodes: { [key in NodeId]: NodeInstance }, };
+outputs: { [key in InterfaceId]: WorkflowOutput }, 
+/**
+ * Named, typed values with an explicit scope. See [`Variable`].
+ */
+variables?: { [key in VariableId]: Variable }, nodes: { [key in NodeId]: NodeInstance }, };

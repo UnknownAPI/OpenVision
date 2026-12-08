@@ -2,6 +2,7 @@
 import type { InterfaceId } from "./InterfaceId";
 import type { NodeId } from "./NodeId";
 import type { PortId } from "./PortId";
+import type { VariableId } from "./VariableId";
 
 /**
  * Where in a workflow a diagnostic applies. All parts are optional.
@@ -10,4 +11,8 @@ export type Location = { node: NodeId | null, port: PortId | null,
 /**
  * A declared workflow input or published output.
  */
-interface: InterfaceId | null, };
+interface: InterfaceId | null, 
+/**
+ * A workflow variable.
+ */
+variable: VariableId | null, };

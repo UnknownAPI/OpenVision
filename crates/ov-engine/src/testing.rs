@@ -11,6 +11,7 @@
 //!   "cases": [
 //!     { "name": "good part",
 //!       "inputs": { "image_path": "good.png" },
+//!       "variables": { "tolerance": 0.05 },
 //!       "expect": { "pass": { "equals": true },
 //!                   "ratio": { "approx": { "value": 0.25, "tolerance": 0.001 } } } }
 //!   ]
@@ -21,14 +22,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Value};
+use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Value, VariableId};
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::compile::compile;
 use crate::execute::{
     Executor, InstantiateError, PublishedValue, RunOptions, RunStatus, Validity, nanos,
 };
-use crate::workflow::{Workflow, WorkflowFileError};
+use crate::workflow::{VariableScope, Workflow, WorkflowFileError};
 
 pub const TEST_FORMAT: &str = "openvision.test";
 pub const TEST_FORMAT_VERSION: u32 = 1;
@@ -49,6 +50,10 @@ pub struct TestCase {
     pub name: String,
     #[serde(default)]
     pub inputs: BTreeMap<InterfaceId, Literal>,
+    /// Values for configuration variables, decoded against their declared
+    /// types. Variables not listed keep their defaults.
+    #[serde(default)]
+    pub variables: BTreeMap<VariableId, Literal>,
     /// Expected run status; `completed` unless stated.
     #[serde(default = "completed")]
     pub status: RunStatus,
@@ -156,10 +161,6 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
         });
     };
     let mut executor = Executor::new(plan)?;
-    let options = RunOptions {
-        base_dir,
-        ..RunOptions::default()
-    };
 
     let mut cases = Vec::with_capacity(suite.cases.len());
     for case in &suite.cases {
@@ -179,6 +180,28 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
                 None => failures.push(format!("the workflow declares no input `{id}`")),
             }
         }
+        let mut variables = BTreeMap::new();
+        for (id, literal) in &case.variables {
+            match workflow.variables.get(id) {
+                Some(decl) if decl.scope == VariableScope::Configuration => {
+                    match registry.value_from_literal(literal, &decl.ty) {
+                        Ok(value) => {
+                            variables.insert(id.clone(), value);
+                        }
+                        Err(e) => failures.push(format!("variable `{id}`: {e}")),
+                    }
+                }
+                Some(_) => failures.push(format!(
+                    "variable `{id}` is not a configuration variable and cannot be set"
+                )),
+                None => failures.push(format!("the workflow declares no variable `{id}`")),
+            }
+        }
+        let options = RunOptions {
+            base_dir: base_dir.clone(),
+            variables,
+            ..RunOptions::default()
+        };
         let report = executor.run(&inputs, &options);
         if report.status != case.status {
             let detail: Vec<String> = report

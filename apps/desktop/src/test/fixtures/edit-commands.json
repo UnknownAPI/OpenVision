@@ -93,5 +93,41 @@
     "op": "set_metadata",
     "name": "Name",
     "description": "Text"
+  },
+  {
+    "op": "set_variable",
+    "id": "tolerance",
+    "variable": {
+      "name": "Tolerance",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 0.5
+    }
+  },
+  {
+    "op": "set_variable",
+    "id": "upper",
+    "variable": {
+      "type": "core.float",
+      "scope": "execution",
+      "source": {
+        "connection": {
+          "node": "sum",
+          "port": "result"
+        }
+      }
+    }
+  },
+  {
+    "op": "set_binding",
+    "node": "threshold",
+    "port": "threshold",
+    "binding": {
+      "variable": "tolerance"
+    }
+  },
+  {
+    "op": "remove_variable",
+    "id": "tolerance"
   }
 ]

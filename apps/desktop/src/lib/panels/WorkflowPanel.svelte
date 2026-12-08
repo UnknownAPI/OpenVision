@@ -13,6 +13,7 @@
   import { formatLiteral } from '$lib/format';
   import { formatType } from '$lib/types';
   import type { AppModel } from '$lib/state/app.svelte';
+  import VariablesSection from './VariablesSection.svelte';
 
   let { model }: { model: AppModel } = $props();
 
@@ -114,6 +115,8 @@
           <Plus />
         </Button>
       </form>
+
+      <VariablesSection {model} />
 
       <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Published outputs</div>
       {#each outputs as [id, output] (id)}

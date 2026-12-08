@@ -116,6 +116,22 @@ node type invented inside the test, from a definition alone.
 A node whose type is not registered (an extension is missing) is still drawn,
 with the ports its bindings mention and an `unknown-node-type` error.
 
+### Variables
+
+The workflow panel lists the workflow's variables ([variables.md](variables.md))
+and edits them with `set_variable` / `remove_variable`: display name, scope,
+type, and — by scope — the value, the default with a separate "Run with"
+value (stored in the layout, sent with `set_run_variable`), or the source of
+an execution variable chosen from every node output, workflow input and
+other variable. Diagnostics located at a variable are shown in its row and
+in the Problems tab.
+
+In the inspector an input's source can be set to "Variable"; every declared
+variable is offered with its type and the backend decides whether it fits.
+On the canvas the port shows the variable's display name. The binding stores
+the identifier, so renaming a variable changes what is displayed and nothing
+else.
+
 ### Editors and inspectors from type definitions
 
 The frontend never decides what a type is. The catalog carries every

@@ -12,7 +12,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ov_core::{InterfaceId, Literal, NodeId};
+use ov_core::{InterfaceId, Literal, NodeId, VariableId};
+use ov_engine::VariableScope;
 use ov_engine::{Binding, Workflow};
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,10 @@ pub struct Layout {
     /// a testing convenience of the editor, not part of the workflow.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub run_inputs: BTreeMap<InterfaceId, Literal>,
+    /// Values the editor supplies for configuration variables when running,
+    /// in place of their defaults.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub run_variables: BTreeMap<VariableId, Literal>,
 }
 
 /// Canvas pan and zoom.
@@ -101,6 +106,8 @@ struct LayoutFile {
     nodes: BTreeMap<NodeId, NodeLayout>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     run_inputs: BTreeMap<InterfaceId, Literal>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    run_variables: BTreeMap<VariableId, Literal>,
 }
 
 /// Outcome of looking for a layout file.
@@ -145,6 +152,7 @@ impl Layout {
             viewport: file.viewport.normalized(),
             nodes: file.nodes,
             run_inputs: file.run_inputs,
+            run_variables: file.run_variables,
         })
     }
 
@@ -155,6 +163,7 @@ impl Layout {
             viewport: self.viewport.normalized(),
             nodes: self.nodes.clone(),
             run_inputs: self.run_inputs.clone(),
+            run_variables: self.run_variables.clone(),
         };
         let mut text = serde_json::to_string_pretty(&file)?;
         text.push('\n');
@@ -173,7 +182,8 @@ impl Layout {
     }
 
     /// A copy restricted to what `workflow` still contains: entries for
-    /// removed nodes and undeclared inputs are dropped. This is what is
+    /// removed nodes, undeclared inputs and variables that are not
+    /// configuration variables are dropped. This is what is
     /// written to disk.
     pub fn pruned_for(&self, workflow: &Workflow) -> Layout {
         Layout {
@@ -188,6 +198,17 @@ impl Layout {
                 .run_inputs
                 .iter()
                 .filter(|(id, _)| workflow.inputs.contains_key(*id))
+                .map(|(id, value)| (id.clone(), value.clone()))
+                .collect(),
+            run_variables: self
+                .run_variables
+                .iter()
+                .filter(|(id, _)| {
+                    workflow
+                        .variables
+                        .get(*id)
+                        .is_some_and(|variable| variable.scope == VariableScope::Configuration)
+                })
                 .map(|(id, value)| (id.clone(), value.clone()))
                 .collect(),
         }

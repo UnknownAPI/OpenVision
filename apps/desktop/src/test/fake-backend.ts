@@ -16,6 +16,7 @@ import documentJson from './fixtures/document.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
 import runJson from './fixtures/run.json';
+import variablesDocumentJson from './fixtures/variables-document.json';
 
 const clone = <T>(value: unknown): T => structuredClone(value) as T;
 
@@ -24,6 +25,7 @@ export const fixtures = {
   document: () => clone<DocumentState>(documentJson),
   emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
   brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
+  variablesDocument: () => clone<DocumentState>(variablesDocumentJson),
   run: () => clone<RunView>(runJson),
   failedRun: () => clone<RunView>(failedRunJson),
   /** The encoded preview of the first image of `run`, as served by the app. */

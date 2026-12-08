@@ -9,10 +9,11 @@ use std::sync::Arc;
 
 use ov_core::{
     InterfaceId, Literal, NodeId, NodeTypeId, PixelFormat, PortId, Registry, Scalar, Type, TypeId,
-    TypeVarId, ValueSummary, core_types,
+    TypeVarId, ValueSummary, VariableId, core_types,
 };
 use ov_engine::{
-    Binding, NodeStatus, OutputSource, RunStatus, Validity, WorkflowInput, WorkflowOutput,
+    Binding, NodeStatus, OutputSource, RunStatus, Validity, Variable, VariableScope, WorkflowInput,
+    WorkflowOutput,
 };
 use ov_session::{
     EditCommand, EditError, ErrorView, ImageHandle, LayoutUpdate, NodeLayout, PREVIEW_HEADER_LEN,
@@ -1086,6 +1087,271 @@ fn run_inputs_of_the_wrong_type_are_reported_before_running() {
     let error = s.run().unwrap_err();
     assert!(matches!(error, SessionError::RunInput { .. }));
     assert_eq!(ErrorView::from(&error).kind, "run_input");
+}
+
+// ------------------------------------------------------------ variables
+
+fn variable(id: &str) -> VariableId {
+    VariableId::new(id).unwrap()
+}
+
+fn set_variable(s: &mut Session, id: &str, declaration: Variable) {
+    s.apply(EditCommand::SetVariable {
+        id: variable(id),
+        variable: declaration,
+    })
+    .unwrap();
+}
+
+fn bind_variable(s: &mut Session, to: (&str, &str), id: &str) {
+    s.apply(EditCommand::SetBinding {
+        node: node(to.0),
+        port: port(to.1),
+        binding: Some(Binding::Variable(variable(id))),
+    })
+    .unwrap();
+}
+
+/// `nominal + tolerance`, published as `upper`.
+fn limits_session() -> Session {
+    let float: Type = core_types::FLOAT.into();
+    let mut s = session();
+    add(&mut s, "std.math.add");
+    set_variable(
+        &mut s,
+        "nominal",
+        Variable::constant(float.clone(), Literal::Float(10.0)).named("Nominal"),
+    );
+    set_variable(
+        &mut s,
+        "tolerance",
+        Variable::configuration(float.clone(), Some(Literal::Float(0.5))).named("Tolerance"),
+    );
+    bind_variable(&mut s, ("add", "a"), "nominal");
+    bind_variable(&mut s, ("add", "b"), "tolerance");
+    publish(&mut s, "upper", float, ("add", "result"));
+    s
+}
+
+#[test]
+fn variables_are_declared_bound_and_executed() {
+    let mut s = limits_session();
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    assert_eq!(state.workflow.variables.len(), 2);
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "upper"),
+        ValueSummary::Scalar(Scalar::Float(10.5))
+    );
+}
+
+#[test]
+fn a_run_value_overrides_a_configuration_default_without_changing_the_workflow() {
+    let mut s = limits_session();
+    let revision = s.revision();
+    s.update_layout(LayoutUpdate::SetRunVariable {
+        id: variable("tolerance"),
+        value: Some(Literal::Float(2.0)),
+    });
+    assert_eq!(s.revision(), revision);
+    assert_eq!(
+        s.workflow().variables[&variable("tolerance")].value,
+        Some(Literal::Float(0.5))
+    );
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "upper"),
+        ValueSummary::Scalar(Scalar::Float(12.0))
+    );
+
+    // A value that does not fit the declared type is refused before running.
+    s.update_layout(LayoutUpdate::SetRunVariable {
+        id: variable("tolerance"),
+        value: Some(Literal::String("wide".into())),
+    });
+    let error = s.run().unwrap_err();
+    assert!(matches!(error, SessionError::RunVariable { .. }));
+    assert_eq!(ErrorView::from(&error).kind, "run_variable");
+
+    s.update_layout(LayoutUpdate::SetRunVariable {
+        id: variable("tolerance"),
+        value: None,
+    });
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "upper"),
+        ValueSummary::Scalar(Scalar::Float(10.5))
+    );
+}
+
+#[test]
+fn renaming_a_variable_keeps_every_binding() {
+    let mut s = limits_session();
+    let mut renamed = s.workflow().variables[&variable("tolerance")].clone();
+    renamed.name = "Allowed deviation".into();
+    set_variable(&mut s, "tolerance", renamed);
+    assert!(s.state().valid);
+    assert_eq!(
+        s.workflow().nodes[&node("add")].inputs[&port("b")],
+        Binding::Variable(variable("tolerance"))
+    );
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "upper"),
+        ValueSummary::Scalar(Scalar::Float(10.5))
+    );
+}
+
+#[test]
+fn variable_and_binding_changes_undo_and_redo() {
+    let mut s = limits_session();
+    let complete = s.workflow().clone();
+
+    // Rebind to a constant, then change the variable's scope.
+    set_const(&mut s, "add", "b", Literal::Float(1.0));
+    let mut constant = complete.variables[&variable("tolerance")].clone();
+    constant.scope = VariableScope::Constant;
+    set_variable(&mut s, "tolerance", constant);
+    let edited = s.workflow().clone();
+    assert_ne!(edited, complete);
+
+    s.undo().unwrap();
+    s.undo().unwrap();
+    assert_eq!(s.workflow(), &complete);
+    s.redo().unwrap();
+    assert_eq!(
+        s.workflow().nodes[&node("add")].inputs[&port("b")],
+        Binding::Const(Literal::Float(1.0))
+    );
+    s.redo().unwrap();
+    assert_eq!(s.workflow(), &edited);
+}
+
+#[test]
+fn removing_a_variable_unbinds_it_and_undo_restores_the_bindings() {
+    let mut s = limits_session();
+    let before = s.workflow().clone();
+    s.apply(EditCommand::RemoveVariable {
+        id: variable("tolerance"),
+    })
+    .unwrap();
+    assert!(
+        !s.workflow().nodes[&node("add")]
+            .inputs
+            .contains_key(&port("b"))
+    );
+    assert!(
+        s.state()
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "missing-input")
+    );
+    s.undo().unwrap();
+    assert_eq!(s.workflow(), &before);
+
+    let revision = s.revision();
+    assert_eq!(
+        s.apply(EditCommand::RemoveVariable {
+            id: variable("nope"),
+        })
+        .unwrap_err()
+        .to_string(),
+        "the workflow declares no variable `nope`"
+    );
+    let error = s
+        .apply(EditCommand::SetBinding {
+            node: node("add"),
+            port: port("a"),
+            binding: Some(Binding::Variable(variable("nope"))),
+        })
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        SessionError::Edit(EditError::UnknownVariable(_))
+    ));
+    assert_eq!(s.revision(), revision);
+}
+
+#[test]
+fn an_execution_variable_carries_a_node_result_to_its_readers() {
+    let float: Type = core_types::FLOAT.into();
+    let mut s = limits_session();
+    add(&mut s, "std.value.identity");
+    set_variable(
+        &mut s,
+        "upper",
+        Variable::execution(
+            float.clone(),
+            Binding::Connection {
+                node: node("add"),
+                port: port("result"),
+            },
+        ),
+    );
+    bind_variable(&mut s, ("identity", "value"), "upper");
+    publish(&mut s, "copy", float.clone(), ("identity", "result"));
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    // The generic node is typed from the variable's declared type.
+    assert_eq!(
+        state.node_types[&node("identity")].outputs[&port("result")],
+        float
+    );
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "copy"),
+        ValueSummary::Scalar(Scalar::Float(10.5))
+    );
+
+    // A problem in a declaration is located at the variable.
+    let mut broken = s.workflow().variables[&variable("upper")].clone();
+    broken.source = None;
+    set_variable(&mut s, "upper", broken);
+    let state = s.state();
+    assert!(!state.valid);
+    let diagnostic = state
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "invalid-variable")
+        .unwrap();
+    assert_eq!(diagnostic.location.variable, Some(variable("upper")));
+}
+
+#[test]
+fn variables_and_run_values_survive_save_and_reopen() {
+    let project = TempProject::new("variables");
+    let path = project.0.join("limits.ovflow.json");
+    let mut s = limits_session();
+    s.update_layout(LayoutUpdate::SetRunVariable {
+        id: variable("tolerance"),
+        value: Some(Literal::Float(2.0)),
+    });
+    // A run value for a variable that is not configurable is not kept.
+    s.update_layout(LayoutUpdate::SetRunVariable {
+        id: variable("nominal"),
+        value: Some(Literal::Float(1.0)),
+    });
+    s.save(Some(&path)).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(r#""scope": "configuration""#), "{text}");
+    assert!(
+        !text.contains("2.0"),
+        "run values belong to the layout: {text}"
+    );
+
+    let mut reopened = session();
+    reopened.open(&path).unwrap();
+    assert_eq!(reopened.workflow(), s.workflow());
+    assert_eq!(
+        reopened.layout().run_variables,
+        BTreeMap::from([(variable("tolerance"), Literal::Float(2.0))])
+    );
+    let run = reopened.run().unwrap();
+    assert_eq!(
+        published(&run, "upper"),
+        ValueSummary::Scalar(Scalar::Float(12.0))
+    );
 }
 
 // ------------------------------------------------------------- contract

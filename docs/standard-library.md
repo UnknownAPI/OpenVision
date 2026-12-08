@@ -60,6 +60,7 @@ parameter resolved per node instance
 | `std.optional.require` | optional: Optional<T> | value: T | The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected. |
 | `std.optional.some` | value: T | optional: Optional<T> | An optional that holds the value. |
 | `std.optional.unwrap_or` | optional: Optional<T>, fallback: T | value: T | The held value, or Fallback when there is none. |
+| `std.value.identity` | value: T | result: T | Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published. |
 
 ## Semantics worth knowing
 

@@ -9,11 +9,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Type, Value, core_types};
+use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Type, Value, VariableId, core_types};
 use ov_engine::{
     BenchOptions, ExecutionReport, Executor, NodeStatus, PreparationBench, RunOptions, RunStatus,
-    Stats, Validity, WORKFLOW_FORMAT_VERSION, Workflow, benchmark_preparation, compile,
-    run_benchmark, run_suite,
+    Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow, benchmark_preparation,
+    compile, run_benchmark, run_suite,
 };
 use serde::Serialize;
 
@@ -81,6 +81,9 @@ struct RunArgs {
     /// Workflow input, parsed according to its declared type. Repeatable.
     #[arg(long = "input", short = 'i', value_name = "ID=VALUE")]
     inputs: Vec<String>,
+    /// Configuration variable, parsed according to its declared type. Repeatable.
+    #[arg(long = "set", short = 's', value_name = "ID=VALUE")]
+    variables: Vec<String>,
     /// Directory for resolving relative paths [default: the workflow's directory].
     #[arg(long)]
     base_dir: Option<PathBuf>,
@@ -317,6 +320,26 @@ fn prepare(
             .map_err(|message| Failure(format!("input `{id}`: {message}")))?;
         inputs.insert(id, value);
     }
+    let mut variables = BTreeMap::new();
+    for argument in &args.variables {
+        let Some((id, text)) = argument.split_once('=') else {
+            return Err(Failure(format!(
+                "variable `{argument}` must have the form ID=VALUE"
+            )));
+        };
+        let id = VariableId::new(id)?;
+        let Some(decl) = workflow.variables.get(&id) else {
+            return Err(Failure(format!("the workflow declares no variable `{id}`")));
+        };
+        if decl.scope != VariableScope::Configuration {
+            return Err(Failure(format!(
+                "variable `{id}` is not a configuration variable and cannot be set for a run"
+            )));
+        }
+        let value = parse_input(registry, &decl.ty, text)
+            .map_err(|message| Failure(format!("variable `{id}`: {message}")))?;
+        variables.insert(id, value);
+    }
 
     let base_dir = match &args.base_dir {
         Some(dir) => dir.clone(),
@@ -324,6 +347,7 @@ fn prepare(
     };
     let options = RunOptions {
         base_dir,
+        variables,
         ..RunOptions::default()
     };
     Ok((Executor::new(plan)?, inputs, options))

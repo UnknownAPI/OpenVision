@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, Image, InterfaceId, Literal,
-    NodeDefinition, NodeId, PortId, Registry, TypeDefinition, Value, ValueSummary,
+    NodeDefinition, NodeId, PortId, Registry, TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
-    ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions, Workflow,
-    WorkflowFileError, backup_path, compile,
+    ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions, VariableScope,
+    Workflow, WorkflowFileError, backup_path, compile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -112,6 +112,12 @@ pub enum LayoutUpdate {
         id: InterfaceId,
         value: Option<Literal>,
     },
+    /// Sets (or with `null` clears) the value the editor supplies for a
+    /// configuration variable when running. The workflow keeps its default.
+    SetRunVariable {
+        id: VariableId,
+        value: Option<Literal>,
+    },
 }
 
 /// One output value of an executed node.
@@ -147,6 +153,8 @@ pub enum SessionError {
     Invalid { diagnostics: Vec<Diagnostic> },
     #[error("run input `{id}`: {message}")]
     RunInput { id: InterfaceId, message: String },
+    #[error("run value of variable `{id}`: {message}")]
+    RunVariable { id: VariableId, message: String },
     #[error(transparent)]
     Instantiate(#[from] ov_engine::InstantiateError),
     #[error("the workflow has never been saved; a file path is required")]
@@ -180,6 +188,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Edit(_) => "edit",
             SessionError::Invalid { .. } => "invalid_workflow",
             SessionError::RunInput { .. } => "run_input",
+            SessionError::RunVariable { .. } => "run_variable",
             SessionError::Instantiate(_) => "instantiate",
             SessionError::NoPath => "no_path",
             SessionError::LayoutWrite { .. } => "layout_write",
@@ -647,11 +656,19 @@ impl Session {
                     self.layout.run_inputs.remove(&id);
                 }
             },
+            LayoutUpdate::SetRunVariable { id, value } => match value {
+                Some(value) => {
+                    self.layout.run_variables.insert(id, value);
+                }
+                None => {
+                    self.layout.run_variables.remove(&id);
+                }
+            },
         }
     }
 
     /// Compiles the current workflow and prepares a run using the layout's
-    /// run inputs. Relative paths resolve against the workflow's directory.
+    /// run inputs and run variables. Relative paths resolve against the workflow's directory.
     /// Fails if the workflow has errors or a run input does not fit its
     /// declared type.
     pub fn begin_run(&mut self) -> Result<RunJob, SessionError> {
@@ -675,6 +692,27 @@ impl Session {
                 })?;
             inputs.insert(id.clone(), value);
         }
+        let mut variables = BTreeMap::new();
+        for (id, literal) in &self.layout.run_variables {
+            // A value left over for a variable that no longer exists or is
+            // no longer configurable is not the user's current intent.
+            let Some(declaration) = self
+                .workflow
+                .variables
+                .get(id)
+                .filter(|variable| variable.scope == VariableScope::Configuration)
+            else {
+                continue;
+            };
+            let value = self
+                .registry
+                .value_from_literal(literal, &declaration.ty)
+                .map_err(|e| SessionError::RunVariable {
+                    id: id.clone(),
+                    message: e.to_string(),
+                })?;
+            variables.insert(id.clone(), value);
+        }
         let cancel = CancellationToken::new();
         self.cancel = Some(cancel.clone());
         let base_dir = self
@@ -688,7 +726,11 @@ impl Session {
             revision: self.revision,
             executor: Executor::new(plan)?,
             inputs,
-            options: RunOptions { base_dir, cancel },
+            options: RunOptions {
+                base_dir,
+                cancel,
+                variables,
+            },
         })
     }
 

@@ -13,7 +13,7 @@
   import ValueField from '$lib/editors/ValueField.svelte';
   import { formatDuration, typeColor } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
-  import { initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
+  import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -24,9 +24,10 @@
   const instance = $derived(view ? (model.doc?.workflow.nodes[view.nodeId] ?? null) : null);
   const workflowInputs = $derived(Object.entries(model.doc?.workflow.inputs ?? {}));
   const workflowOutputs = $derived(Object.entries(model.doc?.workflow.outputs ?? {}));
+  const variables = $derived(Object.entries(model.doc?.workflow.variables ?? {}));
   const results = $derived(view ? (model.run?.node_outputs[view.nodeId] ?? []) : []);
 
-  type Mode = 'default' | 'const' | 'input' | 'connection';
+  type Mode = 'default' | 'const' | 'input' | 'connection' | 'variable';
 
   function modeOf(row: InputRow): Mode {
     return row.kind === 'unbound' ? 'default' : row.kind;
@@ -75,6 +76,10 @@
     } else if (mode === 'const') {
       const value = constValue(row.id) ?? defaultOf(row.id) ?? initialLiteral(row.type, model.types);
       if (value !== undefined) setBinding(row.id, { const: value });
+    } else if (mode === 'variable') {
+      // The backend decides whether the variable's type fits the port.
+      const first = variables[0]?.[0];
+      if (first) setBinding(row.id, { variable: first });
     } else if (mode === 'input') {
       const existing = compatibleInputs(row.type)[0];
       if (existing) {
@@ -224,6 +229,7 @@
                 <option value="default">{defaultOf(row.id) === null && shapeOf(row.type, model.types) !== 'optional' ? 'Unbound' : 'Default'}</option>
                 {#if canEdit || mode === 'const'}<option value="const">Constant</option>{/if}
                 <option value="input">Workflow input</option>
+                {#if variables.length > 0 || mode === 'variable'}<option value="variable">Variable</option>{/if}
                 {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
               </select>
               <div class="min-w-0 flex-1">
@@ -247,6 +253,22 @@
                     {/each}
                     {#if !compatibleInputs(row.type).includes(row.detail)}
                       <option value={row.detail}>{row.detail} (incompatible)</option>
+                    {/if}
+                  </select>
+                {:else if mode === 'variable'}
+                  <select
+                    class="ov-select w-full"
+                    aria-label="Variable for {row.name}"
+                    value={row.variable}
+                    onchange={(event) => setBinding(row.id, { variable: event.currentTarget.value })}
+                  >
+                    {#each variables as [id, variable] (id)}
+                      {#if variable}
+                        <option value={id}>{variable.name || id} · {formatType(variable.type, model.types)}</option>
+                      {/if}
+                    {/each}
+                    {#if row.variable !== null && !variables.some(([id]) => id === row.variable)}
+                      <option value={row.variable}>{row.variable} (not declared)</option>
                     {/if}
                   </select>
                 {:else if mode === 'connection'}

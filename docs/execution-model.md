@@ -41,13 +41,19 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `unresolved-type-parameter` | error | nothing determines a generic node's type parameter (not reported when the cause is an upstream error) |
 | `constraint-not-satisfied` | error | the type chosen or inferred for a parameter lacks a required capability |
 | `unknown-type-parameter` | error | the workflow gives an argument for a parameter the node does not declare |
-| `cycle` | error | dependency cycle; names the nodes on it |
+| `cycle` | error | dependency cycle; names the nodes on it (also when the cycle passes through a variable) |
+| `invalid-variable` | error | a variable declaration contradicts its scope (constant without value, execution variable without source, …) |
+| `unknown-variable` | error | a binding or variable source names an undeclared variable (also: undeclared variable supplied at run time) |
+| `variable-cycle` | error | variables are defined in terms of each other; names them |
 | `node-version-mismatch` | warning | instance authored against another definition version |
 | `missing-workflow-input` | error (run time) | no value and no default |
-| `invalid-value` | error (run time) | a node output or supplied workflow input does not have the shape of its resolved type (wrong variant, element or field) |
+| `invalid-value` | error (run time) | a node output, supplied workflow input or supplied variable does not have the shape of its resolved type (wrong variant, element or field) |
+| `missing-variable` | error (run time) | a configuration variable has no supplied value and no default |
+| `variable-not-configurable` | error (run time) | a value was supplied for a constant or execution variable |
 | `internal` | error | engine invariant violated (a bug) |
 
-Each diagnostic carries a location (node, port and/or interface id).
+Each diagnostic carries a location (node, port, interface id and/or
+variable id). Variables are described in [variables.md](variables.md).
 
 Nodes are processed in dependency order, so that the types of a generic
 node's inputs are known when its parameters are resolved

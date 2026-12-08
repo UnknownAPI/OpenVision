@@ -21,7 +21,7 @@ import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import { formatConstant, formatValue } from '$lib/format';
 import { formatType, shapeOf, type TypeMap } from '$lib/types';
 
-export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input';
+export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable';
 
 export interface InputRow {
   id: PortId;
@@ -40,6 +40,8 @@ export interface InputRow {
   kind: BindingKind;
   /** Text shown next to the port: the constant, the default, the input id. */
   detail: string;
+  /** The identifier behind `detail` when the source is a variable. */
+  variable: string | null;
   hasError: boolean;
 }
 
@@ -177,6 +179,9 @@ export function projectGraph(
       } else if ('input' in binding) {
         kind = 'input';
         detail = binding.input;
+      } else if ('variable' in binding) {
+        kind = 'variable';
+        detail = doc.workflow.variables?.[binding.variable]?.name || binding.variable;
       } else {
         kind = 'connection';
         detail = `${binding.connection.node}.${binding.connection.port}`;
@@ -198,6 +203,7 @@ export function projectGraph(
         description: port.description,
         kind,
         detail,
+        variable: binding && 'variable' in binding ? binding.variable : null,
         hasError: portHasError(port.id),
       };
     });

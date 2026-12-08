@@ -20,7 +20,9 @@ produces the same bytes for the same content.
                                 "source": { "node": "<node id>", "port": "<port id>" } } },
   "nodes":   { "<node id>":   { "type": "std.math.divide", "type_version": 1,
                                 "type_args": { "<type parameter id>": "core.float" },
-                                "inputs": { "<port id>": { "const": 1 } } } }
+                                "inputs": { "<port id>": { "const": 1 } } } },
+  "variables": { "<variable id>": { "name": "…", "type": "core.float",
+                                    "scope": "constant", "value": 0.5 } }
 }
 ```
 
@@ -33,7 +35,11 @@ a list an array, a structure an object keyed by field id, an absent optional
 `null`.
 
 Input bindings: `{"const": <literal>}`, `{"connection": {"node", "port"}}`,
-`{"input": "<input id>"}`. Unknown fields are rejected.
+`{"input": "<input id>"}`, `{"variable": "<variable id>"}`. Unknown fields
+are rejected.
+
+`variables` (omitted when empty) declares named values with a scope of
+`constant`, `configuration` or `execution`; see [variables.md](variables.md).
 
 #### Versions and migration
 
@@ -42,7 +48,7 @@ Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
 | Version | Written by | Changes |
 | --- | --- | --- |
 | 1 | Milestone 1 | — |
-| 2 | Milestone 2 | structured type expressions, composite constants, `type_args` |
+| 2 | Milestone 2 | structured type expressions, composite constants, `type_args`, `variables` and variable bindings |
 
 `Workflow::from_json` reads every version from 1 to the current one and
 upgrades older documents step by step **in memory**
@@ -86,13 +92,17 @@ session ([editing-session.md](editing-session.md),
   "format_version": 1,
   "viewport": { "x": 40.0, "y": 120.0, "zoom": 0.5 },
   "nodes": { "<node id>": { "x": 280, "y": 0, "collapsed": true } },
-  "run_inputs": { "<input id>": "sample.ppm" }
+  "run_inputs": { "<input id>": "sample.ppm" },
+  "run_variables": { "<variable id>": 0.25 }
 }
 ```
 
 - `nodes`: canvas position in whole units; `collapsed` is omitted when false.
 - `run_inputs`: literals the editor supplies for workflow inputs when
   running. Omitted when empty.
+- `run_variables`: literals the editor supplies for configuration variables
+  in place of their defaults. Omitted when empty; entries for variables that
+  no longer exist or are no longer configurable are dropped on save.
 - Keys are sorted, line endings are LF, the file ends with a newline.
 - The file is optional. Missing: positions are generated. Unreadable or of
   another `format_version`: ignored with a warning and replaced on the next

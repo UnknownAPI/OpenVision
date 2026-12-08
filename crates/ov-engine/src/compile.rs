@@ -14,10 +14,11 @@ use std::sync::Arc;
 use ov_core::{
     Compatibility, Conversion, Diagnostic, InputDefinition, InterfaceId, Literal, NodeFactory,
     NodeId, NodeTypeId, PortId, RegisteredNode, Registry, Type, TypeVarId, Value, ValueCheck,
+    VariableId,
 };
 use serde::Serialize;
 
-use crate::workflow::{Binding, NodeInstance, Workflow};
+use crate::workflow::{Binding, NodeInstance, Variable, VariableScope, Workflow};
 
 /// A validated workflow lowered to a linear, dependency-ordered list of
 /// steps. Values travel through numbered slots instead of named connections.
@@ -30,6 +31,8 @@ pub struct Plan {
     pub(crate) slot_count: usize,
     pub(crate) inputs: Vec<PlanInput>,
     pub(crate) outputs: Vec<PlanOutput>,
+    /// Every declared variable, in identifier order.
+    pub(crate) variables: Vec<PlanVariable>,
 }
 
 impl Plan {
@@ -62,6 +65,30 @@ pub(crate) enum Source {
     Const(Value),
     Slot(usize),
     WorkflowInput(usize),
+    /// A configuration or execution variable (constants are folded into
+    /// [`Source::Const`]).
+    Variable(usize),
+}
+
+pub(crate) struct PlanVariable {
+    pub id: VariableId,
+    pub ty: Type,
+    pub check: ValueCheck,
+    pub kind: VariableKind,
+    /// Variables this one reads directly; they are evaluated first.
+    pub reads: Vec<usize>,
+}
+
+pub(crate) enum VariableKind {
+    /// Folded into its readers; listed so a run can refuse to override it.
+    Constant,
+    /// Set by the caller of a run, else the default.
+    Configuration { default: Option<Value> },
+    /// Evaluated at most once per run, when first read.
+    Computed {
+        source: Source,
+        conversion: Option<Conversion>,
+    },
 }
 
 pub(crate) struct StepOutput {
@@ -118,6 +145,178 @@ enum Resolved {
     Const(Value),
     Node(NodeId, PortId),
     Input(usize),
+    Variable(usize),
+}
+
+/// A variable declaration after validation.
+struct DeclaredVariable<'a> {
+    id: &'a VariableId,
+    decl: &'a Variable,
+    /// False if the variable cannot be read; the reason has been reported.
+    usable: bool,
+    /// The value of a constant or the default of a configuration variable.
+    value: Option<Value>,
+    /// Variables the source reads directly.
+    reads: BTreeSet<usize>,
+    /// Nodes that must have run before the variable can be evaluated,
+    /// including those reached through other variables.
+    node_deps: BTreeSet<&'a NodeId>,
+}
+
+/// Nodes a binding reads directly.
+fn binding_nodes(binding: &Binding) -> Vec<&NodeId> {
+    match binding {
+        Binding::Connection { node, .. } => vec![node],
+        Binding::Const(_) | Binding::Input(_) | Binding::Variable(_) => Vec::new(),
+    }
+}
+
+/// Variables a binding reads directly.
+fn binding_variables(binding: &Binding) -> Vec<&VariableId> {
+    match binding {
+        Binding::Variable(variable) => vec![variable],
+        Binding::Const(_) | Binding::Input(_) | Binding::Connection { .. } => Vec::new(),
+    }
+}
+
+/// Validates the variable declarations and works out what each variable
+/// depends on. Sources are type-checked later, once the nodes are typed:
+/// readers only need the declared type.
+fn declare_variables<'a>(
+    workflow: &'a Workflow,
+    registry: &Registry,
+    diags: &mut Vec<Diagnostic>,
+) -> Vec<DeclaredVariable<'a>> {
+    let invalid = |message: &str| Diagnostic::error("invalid-variable", message);
+    let mut declared: Vec<DeclaredVariable<'a>> = Vec::with_capacity(workflow.variables.len());
+    for (id, decl) in &workflow.variables {
+        let mut problems: Vec<Diagnostic> = Vec::new();
+        let typed = match type_problem(registry, &decl.ty) {
+            Some(problem) => {
+                problems.push(problem);
+                false
+            }
+            None => true,
+        };
+        let decode = |literal: &Literal, what: &str, problems: &mut Vec<Diagnostic>| {
+            if !typed {
+                return None;
+            }
+            match registry.value_from_literal(literal, &decl.ty) {
+                Ok(decoded) => Some(decoded),
+                Err(e) => {
+                    problems.push(Diagnostic::error("type-mismatch", format!("{what}: {e}")));
+                    None
+                }
+            }
+        };
+        let mut value = None;
+        match decl.scope {
+            VariableScope::Constant => {
+                if decl.source.is_some() {
+                    problems.push(invalid(
+                        "a constant variable takes its value from the workflow and cannot have a source",
+                    ));
+                }
+                match &decl.value {
+                    Some(literal) => value = decode(literal, "value", &mut problems),
+                    None => problems.push(invalid("a constant variable needs a value")),
+                }
+            }
+            VariableScope::Configuration => {
+                if decl.source.is_some() {
+                    problems.push(invalid(
+                        "a configuration variable is set by the caller of a run and cannot have a source",
+                    ));
+                }
+                match &decl.value {
+                    Some(literal) => value = decode(literal, "default value", &mut problems),
+                    None if typed => value = registry.default_value(&decl.ty),
+                    None => {}
+                }
+            }
+            VariableScope::Execution => {
+                if decl.value.is_some() {
+                    problems.push(invalid(
+                        "an execution variable is computed in every run and cannot have a stored value",
+                    ));
+                }
+                if decl.source.is_none() {
+                    problems.push(invalid("an execution variable needs a source"));
+                }
+            }
+        }
+        let usable = problems.is_empty();
+        diags.extend(problems.into_iter().map(|problem| problem.at_variable(id)));
+        declared.push(DeclaredVariable {
+            id,
+            decl,
+            usable,
+            value,
+            reads: BTreeSet::new(),
+            node_deps: BTreeSet::new(),
+        });
+    }
+
+    let index: BTreeMap<&VariableId, usize> = declared
+        .iter()
+        .enumerate()
+        .map(|(position, variable)| (variable.id, position))
+        .collect();
+    let mut edges: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    for (position, variable) in declared.iter().enumerate() {
+        let reads = edges.entry(position).or_default();
+        if let Some(source) = &variable.decl.source {
+            for referenced in binding_variables(source) {
+                if let Some(&other) = index.get(referenced) {
+                    reads.insert(other);
+                }
+            }
+        }
+    }
+    let order = topological_order(&edges);
+    if order.len() < declared.len() {
+        let cyclic = cycle_members(&edges, &order);
+        let names: Vec<String> = cyclic
+            .iter()
+            .map(|position| format!("`{}`", declared[*position].id))
+            .collect();
+        let mut diagnostic = Diagnostic::error(
+            "variable-cycle",
+            format!(
+                "variables {} are defined in terms of each other",
+                names.join(", ")
+            ),
+        );
+        if let Some(first) = cyclic.first() {
+            diagnostic = diagnostic.at_variable(declared[*first].id);
+        }
+        diags.push(diagnostic);
+        let ordered: BTreeSet<usize> = order.iter().copied().collect();
+        for (position, variable) in declared.iter_mut().enumerate() {
+            if !ordered.contains(&position) {
+                variable.usable = false;
+            }
+        }
+    }
+    for position in order {
+        let Some(source) = &declared[position].decl.source else {
+            continue;
+        };
+        let mut node_deps: BTreeSet<&NodeId> = BTreeSet::new();
+        for node in binding_nodes(source) {
+            if let Some((key, _)) = workflow.nodes.get_key_value(node) {
+                node_deps.insert(key);
+            }
+        }
+        let reads = edges.remove(&position).unwrap_or_default();
+        for other in &reads {
+            node_deps.extend(declared[*other].node_deps.iter().copied());
+        }
+        declared[position].reads = reads;
+        declared[position].node_deps = node_deps;
+    }
+    declared
 }
 
 struct ResolvedInput {
@@ -313,6 +512,13 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         });
     }
 
+    let variables = declare_variables(workflow, registry, &mut diags);
+    let variable_index: BTreeMap<&VariableId, usize> = variables
+        .iter()
+        .enumerate()
+        .map(|(position, variable)| (variable.id, position))
+        .collect();
+
     // Node definitions.
     let mut defs: BTreeMap<&NodeId, &RegisteredNode> = BTreeMap::new();
     for (id, instance) in &workflow.nodes {
@@ -344,14 +550,20 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     }
 
     // Dependency edges and a deterministic topological order (Kahn's
-    // algorithm, ties broken by id).
+    // algorithm, ties broken by id). A node that reads a variable depends
+    // on every node the variable is computed from.
     let mut deps: BTreeMap<&NodeId, BTreeSet<&NodeId>> = BTreeMap::new();
     for (id, instance) in &workflow.nodes {
         let node_deps = deps.entry(id).or_default();
         for binding in instance.inputs.values() {
-            if let Binding::Connection { node, .. } = binding {
+            for node in binding_nodes(binding) {
                 if let Some((key, _)) = workflow.nodes.get_key_value(node) {
                     node_deps.insert(key);
+                }
+            }
+            for variable in binding_variables(binding) {
+                if let Some(&position) = variable_index.get(variable) {
+                    node_deps.extend(variables[position].node_deps.iter().copied());
                 }
             }
         }
@@ -394,11 +606,52 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             defs: &defs,
             input_index: &input_index,
             plan_inputs: &plan_inputs,
+            variables: &variables,
+            variable_index: &variable_index,
             node_types: &node_types,
         };
         let (types, inputs) = context.resolve(id, instance, registered, &mut diags);
         node_types.insert(id.clone(), types);
         resolved.insert(id, inputs);
+    }
+
+    // Sources of execution variables, now that every node is typed.
+    let mut variable_sources: Vec<Option<(Resolved, Option<Conversion>)>> =
+        Vec::with_capacity(variables.len());
+    for variable in &variables {
+        let mut entry = None;
+        if let (true, Some(binding)) = (variable.usable, &variable.decl.source) {
+            let context = NodeContext {
+                workflow,
+                registry,
+                defs: &defs,
+                input_index: &input_index,
+                plan_inputs: &plan_inputs,
+                variables: &variables,
+                variable_index: &variable_index,
+                node_types: &node_types,
+            };
+            let expected = &variable.decl.ty;
+            let outcome = match context.sourced(binding) {
+                Sourced::Literal(literal) => registry
+                    .value_from_literal(&literal, expected)
+                    .map(|value| (Resolved::Const(value), None))
+                    .map_err(|e| {
+                        Some(Diagnostic::error("type-mismatch", format!("constant: {e}")))
+                    }),
+                Sourced::Typed(resolved, ty) => convertible(registry, &ty, expected)
+                    .map(|conversion| (resolved, conversion))
+                    .map_err(|e| Some(Diagnostic::error("type-mismatch", e))),
+                Sourced::Invalid(diagnostic) => Err(Some(diagnostic)),
+                Sourced::Missing | Sourced::Unknown => Err(None),
+            };
+            match outcome {
+                Ok(source) => entry = Some(source),
+                Err(Some(diagnostic)) => diags.push(diagnostic.at_variable(variable.id)),
+                Err(None) => {}
+            }
+        }
+        variable_sources.push(entry);
     }
 
     // Published outputs.
@@ -477,21 +730,15 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         let mut step_deps = BTreeSet::new();
         let mut inputs = Vec::with_capacity(node_inputs.len());
         for input in node_inputs {
-            let source = match input.source {
-                Resolved::Const(value) => Source::Const(value),
-                Resolved::Input(index) => Source::WorkflowInput(index),
-                Resolved::Node(node, port) => {
-                    match (slots.get(&(&node, &port)), step_index.get(&node)) {
-                        (Some(&slot), Some(&step)) => {
-                            step_deps.insert(step);
-                            Source::Slot(slot)
-                        }
-                        _ => {
-                            internal("connection to a node that is not scheduled earlier");
-                            continue;
-                        }
-                    }
-                }
+            let Some(source) = lower_source(
+                input.source,
+                &slots,
+                &step_index,
+                &variables,
+                &mut step_deps,
+            ) else {
+                internal("connection to a node that is not scheduled earlier");
+                continue;
             };
             inputs.push(StepInput {
                 port: input.port,
@@ -547,6 +794,39 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         }
     }
 
+    let mut plan_variables = Vec::with_capacity(variables.len());
+    for (variable, source) in variables.iter().zip(variable_sources) {
+        let kind = match (variable.decl.scope, source) {
+            (VariableScope::Constant, _) => VariableKind::Constant,
+            (VariableScope::Configuration, _) => VariableKind::Configuration {
+                default: variable.value.clone(),
+            },
+            (VariableScope::Execution, Some((resolved, conversion))) => {
+                // Readers carry the step dependencies; the variable itself
+                // is evaluated on demand.
+                let mut unused = BTreeSet::new();
+                match lower_source(resolved, &slots, &step_index, &variables, &mut unused) {
+                    Some(source) => VariableKind::Computed { source, conversion },
+                    None => {
+                        internal("variable source that is not scheduled");
+                        continue;
+                    }
+                }
+            }
+            (VariableScope::Execution, None) => {
+                internal("execution variable without a resolved source");
+                continue;
+            }
+        };
+        plan_variables.push(PlanVariable {
+            id: variable.id.clone(),
+            ty: variable.decl.ty.clone(),
+            check: registry.value_check(&variable.decl.ty),
+            kind,
+            reads: variable.reads.iter().copied().collect(),
+        });
+    }
+
     if diags.iter().any(Diagnostic::is_error) {
         return CompileResult {
             plan: None,
@@ -560,10 +840,38 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             slot_count,
             inputs: plan_inputs,
             outputs,
+            variables: plan_variables,
         }),
         diagnostics: diags,
         node_types,
     }
+}
+
+/// Turns a checked source into its plan form, adding the steps that must
+/// have succeeded before it can be read to `deps`. `None` if the source is
+/// not scheduled, which the checks before lowering rule out.
+fn lower_source(
+    resolved: Resolved,
+    slots: &BTreeMap<(&NodeId, &PortId), usize>,
+    step_index: &BTreeMap<&NodeId, usize>,
+    variables: &[DeclaredVariable<'_>],
+    deps: &mut BTreeSet<usize>,
+) -> Option<Source> {
+    Some(match resolved {
+        Resolved::Const(value) => Source::Const(value),
+        Resolved::Input(index) => Source::WorkflowInput(index),
+        Resolved::Node(node, port) => {
+            let slot = *slots.get(&(&node, &port))?;
+            deps.insert(*step_index.get(&node)?);
+            Source::Slot(slot)
+        }
+        Resolved::Variable(index) => {
+            for node in &variables.get(index)?.node_deps {
+                deps.insert(*step_index.get(node)?);
+            }
+            Source::Variable(index)
+        }
+    })
 }
 
 struct NodeContext<'a> {
@@ -572,6 +880,8 @@ struct NodeContext<'a> {
     defs: &'a BTreeMap<&'a NodeId, &'a RegisteredNode>,
     input_index: &'a BTreeMap<&'a InterfaceId, usize>,
     plan_inputs: &'a [PlanInput],
+    variables: &'a [DeclaredVariable<'a>],
+    variable_index: &'a BTreeMap<&'a VariableId, usize>,
     node_types: &'a BTreeMap<NodeId, NodeTypes>,
 }
 
@@ -583,8 +893,15 @@ impl NodeContext<'_> {
                 Some(literal) => Sourced::Literal(literal.clone()),
                 None => Sourced::Missing,
             },
-            Some(Binding::Const(literal)) => Sourced::Literal(literal.clone()),
-            Some(Binding::Connection { node, port }) => {
+            Some(binding) => self.sourced(binding),
+        }
+    }
+
+    /// The source a binding names and the type it provides.
+    fn sourced(&self, binding: &Binding) -> Sourced {
+        match binding {
+            Binding::Const(literal) => Sourced::Literal(literal.clone()),
+            Binding::Connection { node, port } => {
                 if !self.workflow.nodes.contains_key(node) {
                     return Sourced::Invalid(Diagnostic::error(
                         "unknown-source-node",
@@ -613,7 +930,7 @@ impl NodeContext<'_> {
                     None => Sourced::Unknown,
                 }
             }
-            Some(Binding::Input(interface)) => match self.input_index.get(interface) {
+            Binding::Input(interface) => match self.input_index.get(interface) {
                 Some(&index) => {
                     Sourced::Typed(Resolved::Input(index), self.plan_inputs[index].ty.clone())
                 }
@@ -621,6 +938,26 @@ impl NodeContext<'_> {
                     "unknown-workflow-input",
                     format!("workflow input `{interface}` is not declared"),
                 )),
+            },
+            Binding::Variable(variable) => match self.variable_index.get(variable) {
+                None => Sourced::Invalid(Diagnostic::error(
+                    "unknown-variable",
+                    format!("variable `{variable}` is not declared"),
+                )),
+                Some(&index) => {
+                    let declared = &self.variables[index];
+                    // Reported at the variable.
+                    if !declared.usable {
+                        return Sourced::Unknown;
+                    }
+                    let ty = declared.decl.ty.clone();
+                    match (declared.decl.scope, &declared.value) {
+                        (VariableScope::Constant, Some(value)) => {
+                            Sourced::Typed(Resolved::Const(value.clone()), ty)
+                        }
+                        _ => Sourced::Typed(Resolved::Variable(index), ty),
+                    }
+                }
             },
         }
     }
@@ -841,16 +1178,15 @@ impl NodeContext<'_> {
     }
 }
 
-fn topological_order<'a>(deps: &BTreeMap<&'a NodeId, BTreeSet<&'a NodeId>>) -> Vec<&'a NodeId> {
-    let mut remaining: BTreeMap<&NodeId, usize> =
-        deps.iter().map(|(id, d)| (*id, d.len())).collect();
-    let mut dependents: BTreeMap<&NodeId, Vec<&NodeId>> = BTreeMap::new();
+fn topological_order<T: Ord + Copy>(deps: &BTreeMap<T, BTreeSet<T>>) -> Vec<T> {
+    let mut remaining: BTreeMap<T, usize> = deps.iter().map(|(id, d)| (*id, d.len())).collect();
+    let mut dependents: BTreeMap<T, Vec<T>> = BTreeMap::new();
     for (id, node_deps) in deps {
         for dep in node_deps {
             dependents.entry(*dep).or_default().push(*id);
         }
     }
-    let mut ready: BTreeSet<&NodeId> = remaining
+    let mut ready: BTreeSet<T> = remaining
         .iter()
         .filter(|(_, count)| **count == 0)
         .map(|(id, _)| *id)
@@ -858,7 +1194,7 @@ fn topological_order<'a>(deps: &BTreeMap<&'a NodeId, BTreeSet<&'a NodeId>>) -> V
     let mut order = Vec::with_capacity(deps.len());
     while let Some(id) = ready.pop_first() {
         order.push(id);
-        for dependent in dependents.get(id).into_iter().flatten() {
+        for dependent in dependents.get(&id).into_iter().flatten() {
             if let Some(count) = remaining.get_mut(dependent) {
                 *count -= 1;
                 if *count == 0 {
@@ -872,18 +1208,15 @@ fn topological_order<'a>(deps: &BTreeMap<&'a NodeId, BTreeSet<&'a NodeId>>) -> V
 
 /// Nodes that lie on a cycle or between two cycles: the unordered nodes minus
 /// those that merely sit downstream of a cycle.
-fn cycle_members<'a>(
-    deps: &BTreeMap<&'a NodeId, BTreeSet<&'a NodeId>>,
-    ordered: &[&'a NodeId],
-) -> Vec<&'a NodeId> {
-    let ordered: BTreeSet<&NodeId> = ordered.iter().copied().collect();
-    let mut left: BTreeSet<&NodeId> = deps
+fn cycle_members<T: Ord + Copy>(deps: &BTreeMap<T, BTreeSet<T>>, ordered: &[T]) -> Vec<T> {
+    let ordered: BTreeSet<T> = ordered.iter().copied().collect();
+    let mut left: BTreeSet<T> = deps
         .keys()
         .copied()
         .filter(|id| !ordered.contains(id))
         .collect();
     loop {
-        let removable: Vec<&NodeId> = left
+        let removable: Vec<T> = left
             .iter()
             .copied()
             .filter(|candidate| {
@@ -897,7 +1230,7 @@ fn cycle_members<'a>(
             break;
         }
         for id in removable {
-            left.remove(id);
+            left.remove(&id);
         }
     }
     left.into_iter().collect()

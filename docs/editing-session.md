@@ -71,6 +71,8 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_type_argument` | `node`, `param`, `type` (`null` leaves the parameter to inference) |
 | `set_workflow_input` / `remove_workflow_input` | `id`, `input` |
 | `set_workflow_output` / `remove_workflow_output` | `id`, `output` |
+| `set_variable` | `id`, `variable` — declares or replaces a variable ([variables.md](variables.md)) |
+| `remove_variable` | `id` — also removes every node input bound to it |
 | `set_metadata` | `name`, `description` |
 
 Commands are checked for *structural* sense — the node exists, the port
@@ -98,7 +100,7 @@ loaded from disk. An editor must be able to pass through invalid states.
 Editor state lives next to the workflow: `name.ovflow.json` →
 `name.ovflow.layout.json`. See [project-format.md](project-format.md) for the
 file. `LayoutUpdate` (`"op"`): `move_nodes`, `set_viewport`, `set_collapsed`,
-`set_run_input`.
+`set_run_input`, `set_run_variable`.
 
 - Opening a workflow without a layout generates positions from the graph
   (columns by dependency depth).
@@ -110,7 +112,10 @@ file. `LayoutUpdate` (`"op"`): `move_nodes`, `set_viewport`, `set_collapsed`,
   modifies the workflow file.
 
 `run_inputs` in the layout are the values the editor supplies for workflow
-inputs when running. They are editor conveniences, not part of the workflow.
+inputs when running, `run_variables` those it supplies for configuration
+variables in place of their defaults. They are editor conveniences, not part
+of the workflow. A value that does not fit its declared type is refused when
+a run starts (`run_input`, `run_variable` errors).
 
 ## Running
 

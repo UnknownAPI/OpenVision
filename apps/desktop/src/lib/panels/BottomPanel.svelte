@@ -36,7 +36,7 @@
             severity: 'error',
             code: `node-${node.error.kind}`.replaceAll('_', '-'),
             message: node.error.message,
-            location: { node: node.node, port: null, interface: null },
+            location: { node: node.node, port: null, interface: null, variable: null },
           },
         });
       }
@@ -48,7 +48,7 @@
           severity: 'error',
           code: model.error.kind.replaceAll('_', '-'),
           message: model.error.message,
-          location: { node: null, port: null, interface: null },
+          location: { node: null, port: null, interface: null, variable: null },
         },
       });
     }
@@ -58,8 +58,9 @@
   const slowest = $derived(Math.max(1, ...(report?.nodes ?? []).map((node) => node.duration_ns)));
 
   function locate(diagnostic: Diagnostic): string {
-    const { node, port, interface: iface } = diagnostic.location;
+    const { node, port, interface: iface, variable } = diagnostic.location;
     if (node) return port ? `${node}.${port}` : node;
+    if (variable) return `variable ${variable}`;
     return iface ?? '';
   }
 

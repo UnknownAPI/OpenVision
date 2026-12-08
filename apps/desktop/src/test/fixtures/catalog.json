@@ -2308,6 +2308,50 @@
         "version": 1
       },
       "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Value",
+        "description": "Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published.",
+        "display_name": "Value",
+        "id": "std.value.identity",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
     }
   ],
   "types": [

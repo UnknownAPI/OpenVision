@@ -116,6 +116,21 @@ pub fn register(registrar: &mut Registrar) {
         }),
     );
     registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.value.identity"), "Value")
+            .with_description(
+                "Passes its input through unchanged. Gives a constant, a variable or an \
+                 expression an output port, so that it can be inspected or published.",
+            )
+            .with_category("Value")
+            .with_type_param(TypeParameter::new(T, "Value"))
+            .with_input(InputDefinition::new(VALUE, "Value", Type::var(T)))
+            .with_output(OutputDefinition::new(RESULT, "Result", Type::var(T))),
+        stateless(|ctx| {
+            let value = ctx.input_value("value")?.clone();
+            ctx.set_output("result", value)
+        }),
+    );
+    registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.logic.not"), "Not")
             .with_description("Inverts a boolean.")
             .with_category("Logic")
