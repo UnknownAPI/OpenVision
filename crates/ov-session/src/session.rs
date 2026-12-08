@@ -1,0 +1,642 @@
+//! The editing session: one open workflow document and everything an editor
+//! does with it.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ov_core::{
+    CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, Image, InterfaceId, Literal,
+    NodeDefinition, NodeId, PortId, Registry, TypeDefinition, Value, ValueSummary,
+};
+use ov_engine::{
+    ExecutionReport, Executor, NodeReport, RunObserver, RunOptions, Workflow, WorkflowFileError,
+    compile,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::edit::{self, EditCommand, EditError, Position};
+use crate::images::{ImageHandle, ImageInfo, ImageStore};
+use crate::layout::{Layout, LayoutLoad, NodeLayout, Viewport, layout_path};
+
+/// Number of undo steps kept.
+pub const UNDO_LIMIT: usize = 200;
+
+/// Everything registered with the backend, for a frontend to render from.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Catalog {
+    pub extensions: Vec<ExtensionManifest>,
+    pub types: Vec<TypeDefinition>,
+    pub nodes: Vec<CatalogNode>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogNode {
+    pub definition: NodeDefinition,
+    /// The extension that registered the node.
+    pub extension: ExtensionId,
+}
+
+/// A complete snapshot of the open document. Every operation that can change
+/// the document returns one, so a frontend never has to patch its own copy.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DocumentState {
+    /// File the workflow was opened from or last saved to.
+    pub path: Option<String>,
+    /// Counts semantic changes since the session started. Run results record
+    /// the revision they were computed from.
+    pub revision: u64,
+    /// The workflow differs from what is on disk.
+    pub dirty: bool,
+    /// The layout differs from what is on disk.
+    pub layout_dirty: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub workflow: Workflow,
+    pub layout: Layout,
+    /// Result of validating the current workflow.
+    pub diagnostics: Vec<Diagnostic>,
+    /// True when validation found no errors, i.e. the workflow can run.
+    pub valid: bool,
+    /// Set when a layout file existed but could not be used.
+    pub layout_warning: Option<String>,
+}
+
+/// A change to editor-only state. Never affects the workflow, its revision
+/// or the undo history.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum LayoutUpdate {
+    MoveNodes {
+        positions: BTreeMap<NodeId, Position>,
+    },
+    SetViewport {
+        viewport: Viewport,
+    },
+    SetCollapsed {
+        node: NodeId,
+        collapsed: bool,
+    },
+    /// Sets (or with `null` clears) the value the editor supplies for a
+    /// workflow input when running.
+    SetRunInput {
+        id: InterfaceId,
+        value: Option<Literal>,
+    },
+}
+
+/// One output value of an executed node.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct OutputView {
+    pub port: PortId,
+    pub value: ValueSummary,
+    /// Present when the value is an image; fetch pixels with the handle.
+    pub image: Option<ImageInfo>,
+}
+
+/// The result of a run, as presented to a frontend.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct RunView {
+    /// Document revision the run was computed from. If it differs from the
+    /// document's current revision the results are out of date.
+    pub revision: u64,
+    pub report: ExecutionReport,
+    /// Output values of every successfully executed node, including
+    /// unpublished intermediate ones.
+    pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SessionError {
+    #[error(transparent)]
+    WorkflowFile(#[from] WorkflowFileError),
+    #[error(transparent)]
+    Edit(#[from] EditError),
+    #[error("the workflow has errors and cannot run")]
+    Invalid { diagnostics: Vec<Diagnostic> },
+    #[error("run input `{id}`: {message}")]
+    RunInput { id: InterfaceId, message: String },
+    #[error(transparent)]
+    Instantiate(#[from] ov_engine::InstantiateError),
+    #[error("the workflow has never been saved; a file path is required")]
+    NoPath,
+    #[error("cannot write layout `{path}`: {message}")]
+    LayoutWrite { path: PathBuf, message: String },
+    #[error("nothing to undo")]
+    NothingToUndo,
+    #[error("nothing to redo")]
+    NothingToRedo,
+    #[error("image handle {} is stale or unknown; images are only available for the most recent run", .0.0)]
+    StaleImage(ImageHandle),
+    #[error("the run belongs to a document that is no longer open; its results were discarded")]
+    Superseded,
+}
+
+/// A serializable error for frontends: a stable `kind`, a message for the
+/// user, and diagnostics where the error has them.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ErrorView {
+    pub kind: String,
+    pub message: String,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl From<&SessionError> for ErrorView {
+    fn from(error: &SessionError) -> Self {
+        let kind = match error {
+            SessionError::WorkflowFile(_) => "workflow_file",
+            SessionError::Edit(_) => "edit",
+            SessionError::Invalid { .. } => "invalid_workflow",
+            SessionError::RunInput { .. } => "run_input",
+            SessionError::Instantiate(_) => "instantiate",
+            SessionError::NoPath => "no_path",
+            SessionError::LayoutWrite { .. } => "layout_write",
+            SessionError::NothingToUndo => "nothing_to_undo",
+            SessionError::NothingToRedo => "nothing_to_redo",
+            SessionError::StaleImage(_) => "stale_image",
+            SessionError::Superseded => "superseded",
+        };
+        let diagnostics = match error {
+            SessionError::Invalid { diagnostics } => diagnostics.clone(),
+            _ => Vec::new(),
+        };
+        Self {
+            kind: kind.to_owned(),
+            message: error.to_string(),
+            diagnostics,
+        }
+    }
+}
+
+/// A run that has been prepared but not executed. It owns everything it
+/// needs, so [`RunJob::execute`] can be called on another thread without
+/// holding the session.
+pub struct RunJob {
+    document: u64,
+    revision: u64,
+    executor: Executor,
+    inputs: BTreeMap<InterfaceId, Value>,
+    options: RunOptions,
+}
+
+/// The raw result of [`RunJob::execute`], to be handed back to
+/// [`Session::finish_run`].
+pub struct RunOutcome {
+    document: u64,
+    revision: u64,
+    report: ExecutionReport,
+    outputs: Vec<(NodeId, PortId, Value)>,
+}
+
+struct Collector(Vec<(NodeId, PortId, Value)>);
+
+impl RunObserver for Collector {
+    fn node_finished(&mut self, report: &NodeReport, outputs: &[(&PortId, &Value)]) {
+        for (port, value) in outputs {
+            self.0
+                .push((report.node.clone(), (*port).clone(), (*value).clone()));
+        }
+    }
+}
+
+impl RunJob {
+    /// Executes the workflow with the engine. Blocks until it finishes.
+    pub fn execute(mut self) -> RunOutcome {
+        let mut collector = Collector(Vec::new());
+        let report = self
+            .executor
+            .run_observed(&self.inputs, &self.options, &mut collector);
+        RunOutcome {
+            document: self.document,
+            revision: self.revision,
+            report,
+            outputs: collector.0,
+        }
+    }
+}
+
+/// One open workflow document with its layout, history and last run.
+///
+/// The session owns the authoritative [`Workflow`]. It has no dependency on
+/// any GUI toolkit; a desktop shell, a test or a script drive it the same way.
+pub struct Session {
+    registry: Arc<Registry>,
+    workflow: Workflow,
+    /// The workflow as it is on disk (or the empty workflow if never saved).
+    baseline: Workflow,
+    layout: Layout,
+    layout_baseline: Layout,
+    layout_warning: Option<String>,
+    path: Option<PathBuf>,
+    revision: u64,
+    /// Incremented whenever a different document becomes current.
+    document: u64,
+    undo: Vec<Workflow>,
+    redo: Vec<Workflow>,
+    images: ImageStore,
+    last_run: Option<RunView>,
+    cancel: Option<CancellationToken>,
+}
+
+impl Session {
+    /// Starts with a new, empty, unsaved workflow.
+    pub fn new(registry: Arc<Registry>) -> Self {
+        let workflow = Workflow::new("Untitled");
+        Self {
+            registry,
+            baseline: workflow.clone(),
+            workflow,
+            layout: Layout::default(),
+            layout_baseline: Layout::default(),
+            layout_warning: None,
+            path: None,
+            revision: 0,
+            document: 0,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            images: ImageStore::default(),
+            last_run: None,
+            cancel: None,
+        }
+    }
+
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+
+    /// All registered extensions, types and node definitions.
+    pub fn catalog(&self) -> Catalog {
+        Catalog {
+            extensions: self.registry.extensions().cloned().collect(),
+            types: self.registry.types().cloned().collect(),
+            nodes: self
+                .registry
+                .nodes()
+                .map(|node| CatalogNode {
+                    definition: node.definition.clone(),
+                    extension: node.extension.clone(),
+                })
+                .collect(),
+        }
+    }
+
+    pub fn workflow(&self) -> &Workflow {
+        &self.workflow
+    }
+
+    pub fn layout(&self) -> &Layout {
+        &self.layout
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.workflow != self.baseline
+    }
+
+    pub fn is_layout_dirty(&self) -> bool {
+        self.layout.pruned_for(&self.workflow) != self.layout_baseline
+    }
+
+    /// Validates the current workflow.
+    pub fn diagnostics(&self) -> Vec<Diagnostic> {
+        compile(&self.workflow, &self.registry).diagnostics
+    }
+
+    /// A full snapshot for a frontend.
+    pub fn state(&self) -> DocumentState {
+        let diagnostics = self.diagnostics();
+        DocumentState {
+            path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            revision: self.revision,
+            dirty: self.is_dirty(),
+            layout_dirty: self.is_layout_dirty(),
+            can_undo: !self.undo.is_empty(),
+            can_redo: !self.redo.is_empty(),
+            valid: !diagnostics.iter().any(Diagnostic::is_error),
+            diagnostics,
+            workflow: self.workflow.clone(),
+            layout: self.layout.clone(),
+            layout_warning: self.layout_warning.clone(),
+        }
+    }
+
+    /// Replaces the current document. Unsaved changes are discarded; callers
+    /// decide whether to ask the user first.
+    fn replace_document(&mut self, workflow: Workflow, layout: Layout, path: Option<PathBuf>) {
+        self.baseline = workflow.clone();
+        self.workflow = workflow;
+        self.layout_baseline = layout.pruned_for(&self.workflow);
+        self.layout = layout;
+        self.path = path;
+        self.revision += 1;
+        self.document += 1;
+        self.undo.clear();
+        self.redo.clear();
+        self.images.clear();
+        self.last_run = None;
+        if let Some(cancel) = self.cancel.take() {
+            cancel.cancel();
+        }
+    }
+
+    /// Discards the current document and starts an empty one.
+    pub fn new_document(&mut self) {
+        self.layout_warning = None;
+        self.replace_document(Workflow::new("Untitled"), Layout::default(), None);
+    }
+
+    /// Closing leaves the session with an empty document; images and results
+    /// of the closed document are released.
+    pub fn close_document(&mut self) {
+        self.new_document();
+    }
+
+    /// Opens a workflow file and its layout sidecar. If the workflow cannot
+    /// be loaded the current document stays open and untouched. A missing or
+    /// unusable layout is replaced by a generated one.
+    pub fn open(&mut self, path: &Path) -> Result<(), SessionError> {
+        let workflow = Workflow::load(path)?;
+        let (mut layout, warning, on_disk) = match Layout::load(&layout_path(path)) {
+            LayoutLoad::Loaded(layout) => (layout.clone(), None, Some(layout)),
+            LayoutLoad::Missing => (Layout::default(), None, None),
+            LayoutLoad::Unusable(reason) => (
+                Layout::default(),
+                Some(format!(
+                    "The layout file could not be used ({reason}). Node positions were generated; saving will replace the file."
+                )),
+                None,
+            ),
+        };
+        layout.place_missing_nodes(&workflow);
+        self.layout_warning = warning;
+        self.replace_document(workflow, layout, Some(path.to_path_buf()));
+        // Generated positions are not on disk yet: report the layout as
+        // unsaved unless the file already matched.
+        self.layout_baseline = match on_disk {
+            Some(layout) => layout.pruned_for(&self.workflow),
+            None => Layout::default(),
+        };
+        Ok(())
+    }
+
+    /// Saves the workflow and its layout. With `path`, saves under a new
+    /// name ("save as"). Each file is written only if its content changed or
+    /// it does not exist, so layout-only changes never touch the workflow
+    /// file.
+    pub fn save(&mut self, path: Option<&Path>) -> Result<(), SessionError> {
+        let target = match (path, &self.path) {
+            (Some(path), _) => path.to_path_buf(),
+            (None, Some(path)) => path.clone(),
+            (None, None) => return Err(SessionError::NoPath),
+        };
+        let relocated = self.path.as_deref() != Some(target.as_path());
+
+        if relocated || self.is_dirty() || !target.exists() {
+            self.workflow.save(&target)?;
+        }
+        self.baseline = self.workflow.clone();
+        self.path = Some(target.clone());
+
+        let layout_file = layout_path(&target);
+        let layout = self.layout.pruned_for(&self.workflow);
+        if relocated || layout != self.layout_baseline || !layout_file.exists() {
+            let write_error = |message: String| SessionError::LayoutWrite {
+                path: layout_file.clone(),
+                message,
+            };
+            let text = layout.to_json().map_err(|e| write_error(e.to_string()))?;
+            std::fs::write(&layout_file, text).map_err(|e| write_error(e.to_string()))?;
+        }
+        self.layout_baseline = layout;
+        self.layout_warning = None;
+        Ok(())
+    }
+
+    /// Applies one edit command. On success the revision increases and the
+    /// previous workflow becomes an undo step; a command that changes nothing
+    /// leaves revision and history alone. On error nothing changes.
+    pub fn apply(&mut self, command: EditCommand) -> Result<(), SessionError> {
+        let mut edited = self.workflow.clone();
+        let effect = edit::apply(&mut edited, &self.registry, command)?;
+        if let Some((node, position)) = effect.added {
+            let placed = match position {
+                Some(position) => to_node_layout(position),
+                None => self.free_position(),
+            };
+            self.layout.nodes.insert(node, placed);
+        }
+        if edited != self.workflow {
+            let previous = std::mem::replace(&mut self.workflow, edited);
+            self.undo.push(previous);
+            if self.undo.len() > UNDO_LIMIT {
+                self.undo.remove(0);
+            }
+            self.redo.clear();
+            self.revision += 1;
+        }
+        Ok(())
+    }
+
+    /// A position below everything already placed.
+    fn free_position(&self) -> NodeLayout {
+        let lowest = self
+            .layout
+            .nodes
+            .iter()
+            .filter(|(id, _)| self.workflow.nodes.contains_key(*id))
+            .map(|(_, node)| node.y)
+            .max();
+        NodeLayout {
+            x: 0,
+            y: lowest.map_or(0, |y| y.saturating_add(160)),
+            collapsed: false,
+        }
+    }
+
+    /// Reverts the most recent edit. Undo covers the workflow only; node
+    /// positions are kept, so an undone removal reappears where it was.
+    pub fn undo(&mut self) -> Result<(), SessionError> {
+        let previous = self.undo.pop().ok_or(SessionError::NothingToUndo)?;
+        self.redo
+            .push(std::mem::replace(&mut self.workflow, previous));
+        self.revision += 1;
+        Ok(())
+    }
+
+    pub fn redo(&mut self) -> Result<(), SessionError> {
+        let next = self.redo.pop().ok_or(SessionError::NothingToRedo)?;
+        self.undo.push(std::mem::replace(&mut self.workflow, next));
+        self.revision += 1;
+        Ok(())
+    }
+
+    /// Applies an editor-only change. Entries for unknown nodes are ignored.
+    pub fn update_layout(&mut self, update: LayoutUpdate) {
+        match update {
+            LayoutUpdate::MoveNodes { positions } => {
+                for (node, position) in positions {
+                    if !self.workflow.nodes.contains_key(&node) {
+                        continue;
+                    }
+                    let collapsed = self.layout.nodes.get(&node).is_some_and(|n| n.collapsed);
+                    self.layout.nodes.insert(
+                        node,
+                        NodeLayout {
+                            collapsed,
+                            ..to_node_layout(position)
+                        },
+                    );
+                }
+            }
+            LayoutUpdate::SetViewport { viewport } => {
+                self.layout.viewport = viewport.normalized();
+            }
+            LayoutUpdate::SetCollapsed { node, collapsed } => {
+                if let Some(entry) = self.layout.nodes.get_mut(&node) {
+                    entry.collapsed = collapsed;
+                }
+            }
+            LayoutUpdate::SetRunInput { id, value } => match value {
+                Some(value) => {
+                    self.layout.run_inputs.insert(id, value);
+                }
+                None => {
+                    self.layout.run_inputs.remove(&id);
+                }
+            },
+        }
+    }
+
+    /// Compiles the current workflow and prepares a run using the layout's
+    /// run inputs. Relative paths resolve against the workflow's directory.
+    /// Fails if the workflow has errors or a run input does not fit its
+    /// declared type.
+    pub fn begin_run(&mut self) -> Result<RunJob, SessionError> {
+        let compiled = compile(&self.workflow, &self.registry);
+        let Some(plan) = compiled.plan else {
+            return Err(SessionError::Invalid {
+                diagnostics: compiled.diagnostics,
+            });
+        };
+        let mut inputs = BTreeMap::new();
+        for (id, literal) in &self.layout.run_inputs {
+            let Some(declaration) = self.workflow.inputs.get(id) else {
+                continue;
+            };
+            let value = self
+                .registry
+                .coerce(Value::from(literal.clone()), &declaration.ty)
+                .map_err(|e| SessionError::RunInput {
+                    id: id.clone(),
+                    message: e.to_string(),
+                })?;
+            inputs.insert(id.clone(), value);
+        }
+        let cancel = CancellationToken::new();
+        self.cancel = Some(cancel.clone());
+        let base_dir = self
+            .path
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        Ok(RunJob {
+            document: self.document,
+            revision: self.revision,
+            executor: Executor::new(plan)?,
+            inputs,
+            options: RunOptions { base_dir, cancel },
+        })
+    }
+
+    /// Stores the outcome of a run as the session's last run. Images of the
+    /// previous run are released first; images of this run get new handles.
+    pub fn finish_run(&mut self, outcome: RunOutcome) -> Result<RunView, SessionError> {
+        if outcome.document != self.document {
+            return Err(SessionError::Superseded);
+        }
+        self.cancel = None;
+        self.images.clear();
+        let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
+        for (node, port, value) in outcome.outputs {
+            let image = match &value {
+                Value::Image(image) => Some(self.images.insert(image.clone())),
+                _ => None,
+            };
+            node_outputs.entry(node).or_default().push(OutputView {
+                port,
+                value: value.summary(),
+                image,
+            });
+        }
+        let view = RunView {
+            revision: outcome.revision,
+            report: outcome.report,
+            node_outputs,
+        };
+        self.last_run = Some(view.clone());
+        Ok(view)
+    }
+
+    /// Prepares, executes and stores a run on the calling thread.
+    pub fn run(&mut self) -> Result<RunView, SessionError> {
+        let job = self.begin_run()?;
+        self.finish_run(job.execute())
+    }
+
+    /// Requests cancellation of the run in progress, if any.
+    pub fn cancel_run(&self) {
+        if let Some(cancel) = &self.cancel {
+            cancel.cancel();
+        }
+    }
+
+    pub fn last_run(&self) -> Option<&RunView> {
+        self.last_run.as_ref()
+    }
+
+    /// The image behind a handle from the most recent run. Cloning the
+    /// returned image does not copy pixels.
+    pub fn image(&self, handle: ImageHandle) -> Result<Image, SessionError> {
+        self.images
+            .get(handle)
+            .cloned()
+            .ok_or(SessionError::StaleImage(handle))
+    }
+
+    /// Number of images currently kept alive for the frontend.
+    pub fn retained_images(&self) -> usize {
+        self.images.len()
+    }
+}
+
+fn to_node_layout(position: Position) -> NodeLayout {
+    let clamp = |value: f64| {
+        if value.is_finite() {
+            value
+                .round()
+                .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
+        } else {
+            0
+        }
+    };
+    NodeLayout {
+        x: clamp(position.x),
+        y: clamp(position.y),
+        collapsed: false,
+    }
+}

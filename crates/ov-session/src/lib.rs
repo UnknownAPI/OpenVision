@@ -1,0 +1,26 @@
+//! OpenVision headless editing session.
+//!
+//! Sits between the engine and any editor shell. It owns the open
+//! [`ov_engine::Workflow`], applies [`EditCommand`]s to it, keeps undo
+//! history, persists the editor [`Layout`] in a sidecar file, runs the
+//! workflow with the engine and hands out [`ImageHandle`]s for image results.
+//! It depends on no GUI toolkit and is tested without one. See
+//! `docs/editing-session.md`.
+
+pub mod edit;
+pub mod images;
+pub mod layout;
+pub mod session;
+
+pub use edit::{EditCommand, EditError, Position};
+pub use images::{
+    DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageStore, PREVIEW_HEADER_LEN,
+    PREVIEW_MAGIC, PREVIEW_VERSION, encode_preview,
+};
+pub use layout::{
+    LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,
+};
+pub use session::{
+    Catalog, CatalogNode, DocumentState, ErrorView, LayoutUpdate, OutputView, RunJob, RunOutcome,
+    RunView, Session, SessionError, UNDO_LIMIT,
+};

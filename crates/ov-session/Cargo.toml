@@ -1,0 +1,26 @@
+[package]
+name = "ov-session"
+description = "OpenVision headless editing session: document state, edit commands, undo, layout sidecar, runs and image handles."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for every type that crosses to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-engine/ts"]
+
+[dependencies]
+ov-core.workspace = true
+ov-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+ov-std.workspace = true
+ov-ext-example.workspace = true
+
+[lints]
+workspace = true

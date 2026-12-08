@@ -609,3 +609,37 @@ fn benchmark_measures_every_node_and_refuses_failing_workflows() {
         .is_err()
     );
 }
+
+// --------------------------------------------------------------- observer
+
+#[test]
+fn observer_sees_intermediate_values_of_executed_nodes_only() {
+    struct Collect(Vec<(String, Vec<(String, String)>)>);
+    impl ov_engine::RunObserver for Collect {
+        fn node_finished(&mut self, report: &ov_engine::NodeReport, outputs: &[(&PortId, &Value)]) {
+            let values = outputs
+                .iter()
+                .map(|(port, value)| (port.to_string(), value.to_string()))
+                .collect();
+            self.0.push((report.node.to_string(), values));
+        }
+    }
+    // `sum` is not published anywhere, yet the observer receives its value.
+    let wf = workflow(vec![
+        ("boom", node("test.fail", vec![])),
+        (
+            "skipped",
+            node("test.add", vec![("a", connect("boom", "out"))]),
+        ),
+        ("sum", node("test.add", vec![("a", constant(4))])),
+    ]);
+    let mut seen = Collect(Vec::new());
+    executor(&wf).run_observed(&no_inputs(), &RunOptions::default(), &mut seen);
+    assert_eq!(
+        seen.0,
+        vec![
+            ("boom".to_owned(), vec![]),
+            ("sum".to_owned(), vec![("sum".to_owned(), "5".to_owned())]),
+        ]
+    );
+}

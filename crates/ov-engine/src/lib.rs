@@ -15,7 +15,7 @@ pub use bench::{BenchError, BenchOptions, BenchReport, NodeBench, Stats, run_ben
 pub use compile::{CompileResult, Plan, compile};
 pub use execute::{
     ExecutionReport, Executor, InstantiateError, NodeReport, NodeStatus, PublishedValue,
-    RunOptions, RunStatus, Validity,
+    RunObserver, RunOptions, RunStatus, Validity,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,

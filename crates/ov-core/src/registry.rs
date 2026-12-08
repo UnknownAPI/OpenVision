@@ -17,6 +17,7 @@ use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::value::Value;
 
 /// A semantic version.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct Version {
     pub major: u32,
@@ -56,6 +57,7 @@ impl fmt::Display for Version {
 pub const SDK_VERSION: Version = Version::new(0, 1, 0);
 
 /// Identity and compatibility metadata of an extension.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ExtensionManifest {
     pub id: ExtensionId,
@@ -75,6 +77,7 @@ pub trait Extension {
 }
 
 /// Static description of a data type.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TypeDefinition {
     pub id: TypeId,

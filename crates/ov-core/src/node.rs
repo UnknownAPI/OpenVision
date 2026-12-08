@@ -16,6 +16,7 @@ use crate::id::{NodeTypeId, PortId, TypeId};
 use crate::value::{FromValue, Literal, Value};
 
 /// An input port. An input without a default must be bound in the workflow.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct InputDefinition {
     pub id: PortId,
@@ -49,6 +50,7 @@ impl InputDefinition {
 }
 
 /// An output port.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct OutputDefinition {
     pub id: PortId,
@@ -78,6 +80,7 @@ impl OutputDefinition {
 /// must respect these; in particular a node with `side_effects` may never be
 /// removed or reordered relative to other side-effecting nodes by an
 /// optimisation.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Capabilities {
     /// Keeps state between executions of the same instance.
@@ -98,6 +101,7 @@ impl Capabilities {
 }
 
 /// Static description of a kind of node.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct NodeDefinition {
     pub id: NodeTypeId,
@@ -167,6 +171,7 @@ impl NodeDefinition {
 }
 
 /// Category of a node failure.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeErrorKind {
@@ -183,6 +188,7 @@ pub enum NodeErrorKind {
 }
 
 /// A structured node failure.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, thiserror::Error)]
 #[error("{message}")]
 pub struct NodeError {

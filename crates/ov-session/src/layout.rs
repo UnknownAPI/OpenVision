@@ -1,0 +1,331 @@
+//! Editor layout sidecar.
+//!
+//! Everything an editor needs to remember about a workflow that has no
+//! effect on what the workflow computes lives here, in a file next to the
+//! workflow (`name.ovflow.json` → `name.ovflow.layout.json`). Moving a node
+//! or panning the canvas therefore never changes the workflow file.
+//!
+//! The file is written deterministically (sorted keys, integer positions,
+//! LF, trailing newline). A missing, outdated or unreadable layout is never
+//! an error for opening a workflow: positions are generated instead.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use ov_core::{InterfaceId, Literal, NodeId};
+use ov_engine::{Binding, Workflow};
+use serde::{Deserialize, Serialize};
+
+pub const LAYOUT_FORMAT: &str = "openvision.layout";
+pub const LAYOUT_FORMAT_VERSION: u32 = 1;
+
+const COLUMN_SPACING: i32 = 280;
+const ROW_SPACING: i32 = 160;
+
+/// Editor state for one workflow.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    #[serde(default)]
+    pub viewport: Viewport,
+    #[serde(default)]
+    pub nodes: BTreeMap<NodeId, NodeLayout>,
+    /// Values the editor supplies for workflow inputs when running. They are
+    /// a testing convenience of the editor, not part of the workflow.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub run_inputs: BTreeMap<InterfaceId, Literal>,
+}
+
+/// Canvas pan and zoom.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Viewport {
+    pub x: f64,
+    pub y: f64,
+    pub zoom: f64,
+}
+
+impl Default for Viewport {
+    fn default() -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            zoom: 1.0,
+        }
+    }
+}
+
+impl Viewport {
+    /// Rounds to the precision that is stored, so that tiny floating-point
+    /// differences do not produce file changes. Non-finite values fall back
+    /// to the default.
+    pub fn normalized(self) -> Self {
+        if !(self.x.is_finite() && self.y.is_finite() && self.zoom.is_finite()) || self.zoom <= 0.0
+        {
+            return Self::default();
+        }
+        Self {
+            x: self.x.round(),
+            y: self.y.round(),
+            zoom: (self.zoom * 1000.0).round() / 1000.0,
+        }
+    }
+}
+
+/// Position and display state of one node, in whole canvas units.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeLayout {
+    pub x: i32,
+    pub y: i32,
+    /// Whether the node is drawn without its port list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsed: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LayoutFile {
+    format: String,
+    format_version: u32,
+    #[serde(default)]
+    viewport: Viewport,
+    #[serde(default)]
+    nodes: BTreeMap<NodeId, NodeLayout>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    run_inputs: BTreeMap<InterfaceId, Literal>,
+}
+
+/// Outcome of looking for a layout file.
+#[derive(Debug, PartialEq)]
+pub enum LayoutLoad {
+    Loaded(Layout),
+    /// There is no layout file.
+    Missing,
+    /// A file exists but cannot be used; the message says why.
+    Unusable(String),
+}
+
+/// The sidecar path belonging to a workflow path.
+pub fn layout_path(workflow_path: &Path) -> PathBuf {
+    let name = workflow_path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let layout_name = match name.strip_suffix(".ovflow.json") {
+        Some(stem) => format!("{stem}.ovflow.layout.json"),
+        None => format!("{name}.layout.json"),
+    };
+    workflow_path.with_file_name(layout_name)
+}
+
+impl Layout {
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let file: LayoutFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        if file.format != LAYOUT_FORMAT {
+            return Err(format!(
+                "expected format `{LAYOUT_FORMAT}`, found `{}`",
+                file.format
+            ));
+        }
+        if file.format_version != LAYOUT_FORMAT_VERSION {
+            return Err(format!(
+                "layout format version {} is not supported (this build supports version {LAYOUT_FORMAT_VERSION})",
+                file.format_version
+            ));
+        }
+        Ok(Self {
+            viewport: file.viewport.normalized(),
+            nodes: file.nodes,
+            run_inputs: file.run_inputs,
+        })
+    }
+
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        let file = LayoutFile {
+            format: LAYOUT_FORMAT.to_owned(),
+            format_version: LAYOUT_FORMAT_VERSION,
+            viewport: self.viewport.normalized(),
+            nodes: self.nodes.clone(),
+            run_inputs: self.run_inputs.clone(),
+        };
+        let mut text = serde_json::to_string_pretty(&file)?;
+        text.push('\n');
+        Ok(text)
+    }
+
+    pub fn load(path: &Path) -> LayoutLoad {
+        match std::fs::read_to_string(path) {
+            Ok(text) => match Self::from_json(&text) {
+                Ok(layout) => LayoutLoad::Loaded(layout),
+                Err(reason) => LayoutLoad::Unusable(reason),
+            },
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => LayoutLoad::Missing,
+            Err(error) => LayoutLoad::Unusable(error.to_string()),
+        }
+    }
+
+    /// A copy restricted to what `workflow` still contains: entries for
+    /// removed nodes and undeclared inputs are dropped. This is what is
+    /// written to disk.
+    pub fn pruned_for(&self, workflow: &Workflow) -> Layout {
+        Layout {
+            viewport: self.viewport.normalized(),
+            nodes: self
+                .nodes
+                .iter()
+                .filter(|(id, _)| workflow.nodes.contains_key(*id))
+                .map(|(id, node)| (id.clone(), *node))
+                .collect(),
+            run_inputs: self
+                .run_inputs
+                .iter()
+                .filter(|(id, _)| workflow.inputs.contains_key(*id))
+                .map(|(id, value)| (id.clone(), value.clone()))
+                .collect(),
+        }
+    }
+
+    /// Gives every node of `workflow` that has no position one, arranged in
+    /// columns by dependency depth. Existing positions are kept.
+    pub fn place_missing_nodes(&mut self, workflow: &Workflow) {
+        if workflow.nodes.keys().all(|id| self.nodes.contains_key(id)) {
+            return;
+        }
+        let depths = dependency_depths(workflow);
+        let mut rows_used: BTreeMap<usize, i32> = BTreeMap::new();
+        for (id, depth) in &depths {
+            let row = rows_used.entry(*depth).or_insert(0);
+            if !self.nodes.contains_key(*id) {
+                let column = i32::try_from(*depth).unwrap_or(i32::MAX / COLUMN_SPACING);
+                self.nodes.insert(
+                    (*id).clone(),
+                    NodeLayout {
+                        x: column.saturating_mul(COLUMN_SPACING),
+                        y: row.saturating_mul(ROW_SPACING),
+                        collapsed: false,
+                    },
+                );
+            }
+            *row += 1;
+        }
+    }
+}
+
+/// Longest connection path leading to each node. Bounded iteration keeps
+/// this finite for (invalid) cyclic workflows.
+fn dependency_depths(workflow: &Workflow) -> BTreeMap<&NodeId, usize> {
+    let mut depths: BTreeMap<&NodeId, usize> = workflow.nodes.keys().map(|id| (id, 0)).collect();
+    for _ in 0..workflow.nodes.len() {
+        let mut changed = false;
+        for (id, instance) in &workflow.nodes {
+            for binding in instance.inputs.values() {
+                let Binding::Connection { node, .. } = binding else {
+                    continue;
+                };
+                let Some(source_depth) = depths.get(node).copied() else {
+                    continue;
+                };
+                if let Some(depth) = depths.get_mut(id) {
+                    if *depth < source_depth + 1 {
+                        *depth = source_depth + 1;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    depths
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sidecar_path_follows_the_workflow_name() {
+        assert_eq!(
+            layout_path(Path::new("dir/part.ovflow.json")),
+            Path::new("dir/part.ovflow.layout.json")
+        );
+        assert_eq!(
+            layout_path(Path::new("dir/other.json")),
+            Path::new("dir/other.json.layout.json")
+        );
+    }
+
+    #[test]
+    fn round_trips_deterministically_with_lf_and_trailing_newline() {
+        let mut layout = Layout {
+            viewport: Viewport {
+                x: 10.4,
+                y: -3.6,
+                zoom: 1.23456,
+            },
+            ..Layout::default()
+        };
+        layout.nodes.insert(
+            NodeId::from_static("b"),
+            NodeLayout {
+                x: 5,
+                y: 6,
+                collapsed: true,
+            },
+        );
+        layout
+            .nodes
+            .insert(NodeId::from_static("a"), NodeLayout::default());
+        let text = layout.to_json().unwrap();
+        assert!(text.ends_with("}\n") && !text.contains('\r'));
+        assert!(text.find("\"a\"").unwrap() < text.find("\"b\"").unwrap());
+        let parsed = Layout::from_json(&text).unwrap();
+        assert_eq!(
+            parsed.viewport,
+            Viewport {
+                x: 10.0,
+                y: -4.0,
+                zoom: 1.235
+            }
+        );
+        assert_eq!(parsed.to_json().unwrap(), text);
+    }
+
+    #[test]
+    fn rejects_other_formats_and_versions_with_a_reason() {
+        let wrong = r#"{"format": "x", "format_version": 1}"#;
+        assert!(
+            Layout::from_json(wrong)
+                .unwrap_err()
+                .contains("expected format")
+        );
+        let newer = r#"{"format": "openvision.layout", "format_version": 2}"#;
+        assert!(Layout::from_json(newer).unwrap_err().contains("version 2"));
+        assert!(Layout::from_json("not json").is_err());
+    }
+
+    #[test]
+    fn non_finite_viewports_fall_back_to_the_default() {
+        let broken = Viewport {
+            x: f64::NAN,
+            y: 0.0,
+            zoom: 1.0,
+        };
+        assert_eq!(broken.normalized(), Viewport::default());
+        let zero_zoom = Viewport {
+            x: 1.0,
+            y: 1.0,
+            zoom: 0.0,
+        };
+        assert_eq!(zero_zoom.normalized(), Viewport::default());
+    }
+}

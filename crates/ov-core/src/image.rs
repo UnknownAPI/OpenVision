@@ -12,6 +12,7 @@ use std::sync::Arc;
 use serde::Serialize;
 
 /// Pixel layout of an [`Image`]. All formats are interleaved, 8 bits per channel.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PixelFormat {

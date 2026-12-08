@@ -1,0 +1,771 @@
+//! The editing session exercised headlessly, with the same extensions the
+//! desktop application loads.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ov_core::{
+    InterfaceId, Literal, NodeId, NodeTypeId, PixelFormat, PortId, Registry, ValueSummary,
+    core_types,
+};
+use ov_engine::{
+    Binding, NodeStatus, OutputSource, RunStatus, Validity, WorkflowInput, WorkflowOutput,
+};
+use ov_session::{
+    EditCommand, EditError, ErrorView, ImageHandle, LayoutUpdate, NodeLayout, PREVIEW_HEADER_LEN,
+    Position, Session, SessionError, Viewport, encode_preview, layout_path,
+};
+
+fn session() -> Session {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    Session::new(Arc::new(registry))
+}
+
+fn example_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/foreground-ratio")
+}
+
+/// A private copy of the example project, removed when dropped.
+struct TempProject(PathBuf);
+
+impl TempProject {
+    fn new(test: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("ov-session-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for entry in std::fs::read_dir(example_dir()).unwrap() {
+            let entry = entry.unwrap();
+            std::fs::copy(entry.path(), dir.join(entry.file_name())).unwrap();
+        }
+        Self(dir)
+    }
+    fn workflow(&self) -> PathBuf {
+        self.0.join("foreground_ratio.ovflow.json")
+    }
+    fn layout(&self) -> PathBuf {
+        layout_path(&self.workflow())
+    }
+}
+
+impl Drop for TempProject {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn node(id: &str) -> NodeId {
+    NodeId::new(id).unwrap()
+}
+fn port(id: &str) -> PortId {
+    PortId::new(id).unwrap()
+}
+fn interface(id: &str) -> InterfaceId {
+    InterfaceId::new(id).unwrap()
+}
+
+fn add(session: &mut Session, node_type: &str) {
+    session
+        .apply(EditCommand::AddNode {
+            node_type: NodeTypeId::new(node_type).unwrap(),
+            id: None,
+            position: None,
+        })
+        .unwrap();
+}
+
+fn set_const(session: &mut Session, node_id: &str, port_id: &str, literal: Literal) {
+    session
+        .apply(EditCommand::SetBinding {
+            node: node(node_id),
+            port: port(port_id),
+            binding: Some(Binding::Const(literal)),
+        })
+        .unwrap();
+}
+
+fn published(run: &ov_session::RunView, id: &str) -> ValueSummary {
+    let output = &run.report.outputs[&interface(id)];
+    assert_eq!(output.validity, Validity::Valid, "{id}");
+    output.value.as_ref().unwrap().summary()
+}
+
+// ------------------------------------------------------------- discovery
+
+#[test]
+fn catalog_lists_nodes_of_every_loaded_extension() {
+    let catalog = session().catalog();
+    let find = |id: &str| {
+        catalog
+            .nodes
+            .iter()
+            .find(|n| n.definition.id.as_str() == id)
+            .unwrap()
+    };
+    assert_eq!(
+        find("std.image.threshold").extension.as_str(),
+        "openvision.std"
+    );
+    let invert = find("example.image.invert");
+    assert_eq!(invert.extension.as_str(), "example.imaging");
+    assert_eq!(invert.definition.display_name, "Invert");
+    assert_eq!(invert.definition.inputs[0].ty, core_types::IMAGE);
+    assert!(catalog.types.iter().any(|t| t.id == core_types::IMAGE));
+    assert_eq!(catalog.extensions.len(), 3);
+}
+
+// --------------------------------------------------------------- editing
+
+#[test]
+fn builds_validates_and_runs_a_workflow_from_scratch() {
+    let mut s = session();
+    assert!(!s.is_dirty());
+    add(&mut s, "std.math.add");
+    add(&mut s, "std.math.add");
+    add(&mut s, "std.math.less_than");
+    assert_eq!(
+        s.workflow()
+            .nodes
+            .keys()
+            .map(NodeId::as_str)
+            .collect::<Vec<_>>(),
+        ["add", "add_2", "less_than"]
+    );
+    // Unbound required inputs are diagnostics, not edit errors.
+    let state = s.state();
+    assert!(!state.valid);
+    assert!(state.diagnostics.iter().all(|d| d.code == "missing-input"));
+    assert_eq!(state.diagnostics.len(), 6);
+    assert!(matches!(s.begin_run(), Err(SessionError::Invalid { .. })));
+
+    s.apply(EditCommand::SetWorkflowInput {
+        id: interface("x"),
+        input: WorkflowInput {
+            ty: core_types::FLOAT,
+            description: String::new(),
+            default: Some(Literal::Float(1.5)),
+        },
+    })
+    .unwrap();
+    s.apply(EditCommand::SetBinding {
+        node: node("add"),
+        port: port("a"),
+        binding: Some(Binding::Input(interface("x"))),
+    })
+    .unwrap();
+    set_const(&mut s, "add", "b", Literal::Int(2));
+    s.apply(EditCommand::Connect {
+        from_node: node("add"),
+        from_port: port("result"),
+        to_node: node("add_2"),
+        to_port: port("a"),
+    })
+    .unwrap();
+    set_const(&mut s, "add_2", "b", Literal::Float(10.0));
+    s.apply(EditCommand::Connect {
+        from_node: node("add_2"),
+        from_port: port("result"),
+        to_node: node("less_than"),
+        to_port: port("a"),
+    })
+    .unwrap();
+    set_const(&mut s, "less_than", "b", Literal::Int(100));
+    for (id, source, ty) in [
+        ("total", "add_2", core_types::FLOAT),
+        ("small", "less_than", core_types::BOOL),
+    ] {
+        s.apply(EditCommand::SetWorkflowOutput {
+            id: interface(id),
+            output: WorkflowOutput {
+                ty,
+                description: String::new(),
+                unit: None,
+                source: OutputSource {
+                    node: node(source),
+                    port: port("result"),
+                },
+            },
+        })
+        .unwrap();
+    }
+    assert!(s.state().valid, "{:?}", s.diagnostics());
+
+    let run = s.run().unwrap();
+    assert_eq!(run.report.status, RunStatus::Completed);
+    assert_eq!(run.revision, s.revision());
+    assert_eq!(
+        published(&run, "total"),
+        ValueSummary::Literal(Literal::Float(13.5))
+    );
+    assert_eq!(
+        published(&run, "small"),
+        ValueSummary::Literal(Literal::Bool(true))
+    );
+    // Intermediate, unpublished values are available per node.
+    assert_eq!(
+        run.node_outputs[&node("add")][0].value,
+        ValueSummary::Literal(Literal::Float(3.5))
+    );
+    assert_eq!(run.report.nodes.len(), 3);
+
+    // The editor's run input overrides the default; an int literal is
+    // adapted to the declared float type.
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: interface("x"),
+        value: Some(Literal::Int(88)),
+    });
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "total"),
+        ValueSummary::Literal(Literal::Float(100.0))
+    );
+    assert_eq!(
+        published(&run, "small"),
+        ValueSummary::Literal(Literal::Bool(false))
+    );
+}
+
+#[test]
+fn rejected_commands_change_nothing() {
+    let mut s = session();
+    add(&mut s, "std.math.add");
+    let before = s.state();
+    let errors = [
+        s.apply(EditCommand::AddNode {
+            node_type: NodeTypeId::new("no.such.node").unwrap(),
+            id: None,
+            position: None,
+        }),
+        s.apply(EditCommand::AddNode {
+            node_type: NodeTypeId::new("std.math.add").unwrap(),
+            id: Some(node("add")),
+            position: None,
+        }),
+        s.apply(EditCommand::RemoveNodes {
+            nodes: vec![node("add"), node("ghost")],
+        }),
+        s.apply(EditCommand::SetBinding {
+            node: node("add"),
+            port: port("nope"),
+            binding: None,
+        }),
+        s.apply(EditCommand::Connect {
+            from_node: node("add"),
+            from_port: port("nope"),
+            to_node: node("add"),
+            to_port: port("a"),
+        }),
+        s.apply(EditCommand::SetBinding {
+            node: node("add"),
+            port: port("a"),
+            binding: Some(Binding::Input(interface("undeclared"))),
+        }),
+        s.apply(EditCommand::RemoveWorkflowInput { id: interface("x") }),
+        s.apply(EditCommand::RemoveWorkflowOutput { id: interface("x") }),
+    ];
+    let kinds: Vec<&EditError> = errors
+        .iter()
+        .map(|result| match result {
+            Err(SessionError::Edit(error)) => error,
+            other => panic!("expected an edit error, got {other:?}"),
+        })
+        .collect();
+    assert!(matches!(kinds[0], EditError::UnknownNodeType(_)));
+    assert!(matches!(kinds[1], EditError::DuplicateNode(_)));
+    assert!(matches!(kinds[2], EditError::UnknownNode(_)));
+    assert!(matches!(kinds[3], EditError::UnknownInputPort { .. }));
+    assert!(matches!(kinds[4], EditError::UnknownOutputPort { .. }));
+    assert!(matches!(kinds[5], EditError::UnknownWorkflowInput(_)));
+    assert_eq!(s.state(), before);
+}
+
+#[test]
+fn revisions_undo_and_redo() {
+    let mut s = session();
+    assert!(matches!(s.undo(), Err(SessionError::NothingToUndo)));
+    let r0 = s.revision();
+    add(&mut s, "std.math.add");
+    set_const(&mut s, "add", "a", Literal::Int(1));
+    assert_eq!(s.revision(), r0 + 2);
+
+    // A command that changes nothing is not a revision or an undo step.
+    set_const(&mut s, "add", "a", Literal::Int(1));
+    s.apply(EditCommand::Disconnect {
+        node: node("add"),
+        port: port("a"),
+    })
+    .unwrap();
+    assert_eq!(s.revision(), r0 + 2);
+
+    s.undo().unwrap();
+    assert!(s.workflow().nodes[&node("add")].inputs.is_empty());
+    assert!(s.state().can_redo);
+    s.undo().unwrap();
+    assert!(s.workflow().nodes.is_empty());
+    assert!(!s.is_dirty(), "undoing everything restores the saved state");
+    assert!(!s.state().can_undo);
+    // Undo and redo are changes too: the revision keeps increasing.
+    assert_eq!(s.revision(), r0 + 4);
+
+    s.redo().unwrap();
+    s.redo().unwrap();
+    assert!(matches!(s.redo(), Err(SessionError::NothingToRedo)));
+    assert_eq!(
+        s.workflow().nodes[&node("add")].inputs[&port("a")],
+        Binding::Const(Literal::Int(1))
+    );
+
+    // A new edit after undo discards the redo branch.
+    s.undo().unwrap();
+    set_const(&mut s, "add", "b", Literal::Int(2));
+    assert!(!s.state().can_redo);
+}
+
+#[test]
+fn removing_a_node_removes_what_referred_to_it_and_undo_restores_everything() {
+    let project = TempProject::new("remove");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let position = s.layout().nodes[&node("count")];
+    let before = s.workflow().clone();
+
+    s.apply(EditCommand::RemoveNodes {
+        nodes: vec![node("count")],
+    })
+    .unwrap();
+    let workflow = s.workflow();
+    assert!(!workflow.nodes.contains_key(&node("count")));
+    // `ratio` lost both connections; the output published from `count` is gone.
+    assert!(workflow.nodes[&node("ratio")].inputs.is_empty());
+    assert!(
+        !workflow
+            .outputs
+            .contains_key(&interface("foreground_pixels"))
+    );
+    assert!(workflow.outputs.contains_key(&interface("pass")));
+    assert!(!s.state().valid);
+
+    s.undo().unwrap();
+    assert_eq!(s.workflow(), &before);
+    assert_eq!(s.layout().nodes[&node("count")], position);
+    assert!(s.state().valid);
+}
+
+#[test]
+fn removing_a_workflow_input_unbinds_it() {
+    let project = TempProject::new("remove-input");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    s.apply(EditCommand::RemoveWorkflowInput {
+        id: interface("threshold"),
+    })
+    .unwrap();
+    // The port falls back to the node's default (128), so it stays valid.
+    assert!(
+        !s.workflow().nodes[&node("threshold")]
+            .inputs
+            .contains_key(&port("threshold"))
+    );
+    assert!(s.state().valid);
+}
+
+// ------------------------------------------------------ files and layout
+
+#[test]
+fn the_committed_example_opens_clean_and_resaves_byte_identically() {
+    let project = TempProject::new("canonical");
+    let workflow_before = std::fs::read(project.workflow()).unwrap();
+    let layout_before = std::fs::read(project.layout()).unwrap();
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let state = s.state();
+    assert!(!state.dirty && !state.layout_dirty && state.valid);
+    assert_eq!(state.layout_warning, None);
+    assert_eq!(state.layout.nodes.len(), 7);
+
+    // Force both files to be rewritten through "save as" onto themselves.
+    let copy = project.0.join("copy.ovflow.json");
+    s.save(Some(&copy)).unwrap();
+    assert_eq!(std::fs::read(&copy).unwrap(), workflow_before);
+    assert_eq!(std::fs::read(layout_path(&copy)).unwrap(), layout_before);
+    assert!(!workflow_before.contains(&b'\r') && !layout_before.contains(&b'\r'));
+}
+
+#[test]
+fn layout_changes_never_touch_the_workflow_file() {
+    let project = TempProject::new("layout");
+    let workflow_before = std::fs::read(project.workflow()).unwrap();
+    let layout_before = std::fs::read(project.layout()).unwrap();
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let revision = s.revision();
+
+    // Make the workflow file read-only: a write attempt would fail the save.
+    let mut permissions = std::fs::metadata(project.workflow()).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(project.workflow(), permissions.clone()).unwrap();
+
+    let mut positions = BTreeMap::new();
+    positions.insert(node("load"), Position { x: 41.6, y: -7.2 });
+    positions.insert(node("ghost"), Position { x: 1.0, y: 1.0 });
+    s.update_layout(LayoutUpdate::MoveNodes { positions });
+    s.update_layout(LayoutUpdate::SetViewport {
+        viewport: Viewport {
+            x: 12.3,
+            y: 4.0,
+            zoom: 0.75049,
+        },
+    });
+    s.update_layout(LayoutUpdate::SetCollapsed {
+        node: node("gray"),
+        collapsed: true,
+    });
+    let state = s.state();
+    assert!(state.layout_dirty && !state.dirty);
+    assert_eq!(state.revision, revision, "layout changes are not revisions");
+    assert!(!state.can_undo, "layout changes are not undo steps");
+
+    s.save(None).unwrap();
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(project.workflow(), permissions).unwrap();
+
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), workflow_before);
+    assert_ne!(std::fs::read(project.layout()).unwrap(), layout_before);
+    assert!(!s.state().layout_dirty);
+
+    let mut reopened = session();
+    reopened.open(&project.workflow()).unwrap();
+    let layout = reopened.layout();
+    assert_eq!(
+        layout.nodes[&node("load")],
+        NodeLayout {
+            x: 42,
+            y: -7,
+            collapsed: false
+        }
+    );
+    assert!(layout.nodes[&node("gray")].collapsed);
+    assert!(!layout.nodes.contains_key(&node("ghost")));
+    assert_eq!(
+        layout.viewport,
+        Viewport {
+            x: 12.0,
+            y: 4.0,
+            zoom: 0.75
+        }
+    );
+    assert!(!reopened.state().layout_dirty);
+}
+
+#[test]
+fn missing_invalid_and_outdated_layouts_do_not_prevent_opening() {
+    let project = TempProject::new("bad-layout");
+
+    std::fs::remove_file(project.layout()).unwrap();
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let state = s.state();
+    assert_eq!(state.layout_warning, None);
+    assert_eq!(state.layout.nodes.len(), 7);
+    // Generated positions follow the dependency order, left to right.
+    let x = |id: &str| state.layout.nodes[&node(id)].x;
+    assert!(x("load") < x("gray") && x("gray") < x("invert") && x("ratio") < x("compare"));
+    assert!(state.layout_dirty, "generated positions are not saved yet");
+
+    for broken in [
+        "{ this is not json",
+        r#"{"format": "openvision.layout", "format_version": 999}"#,
+        r#"{"format": "openvision.layout", "format_version": 1, "nodes": {"load": {"x": "a"}}}"#,
+    ] {
+        std::fs::write(project.layout(), broken).unwrap();
+        let mut s = session();
+        s.open(&project.workflow()).unwrap();
+        let state = s.state();
+        assert!(state.layout_warning.is_some(), "{broken}");
+        assert_eq!(state.layout.nodes.len(), 7);
+        assert!(state.valid);
+        // Saving replaces the unusable file with a valid one.
+        s.save(None).unwrap();
+        assert_eq!(s.state().layout_warning, None);
+        let mut again = session();
+        again.open(&project.workflow()).unwrap();
+        assert_eq!(again.state().layout_warning, None);
+    }
+}
+
+#[test]
+fn layout_entries_of_removed_nodes_are_not_saved() {
+    let project = TempProject::new("prune");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    s.apply(EditCommand::RemoveNodes {
+        nodes: vec![node("compare")],
+    })
+    .unwrap();
+    s.save(None).unwrap();
+    let text = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(!text.contains("\"compare\""), "{text}");
+}
+
+#[test]
+fn save_requires_a_path_once_and_tracks_unsaved_changes() {
+    let project = TempProject::new("save");
+    let mut s = session();
+    add(&mut s, "std.logic.not");
+    assert!(s.is_dirty());
+    assert!(matches!(s.save(None), Err(SessionError::NoPath)));
+
+    let target = project.0.join("new.ovflow.json");
+    s.save(Some(&target)).unwrap();
+    assert!(!s.is_dirty());
+    assert_eq!(s.path(), Some(target.as_path()));
+    assert!(layout_path(&target).exists());
+
+    set_const(&mut s, "not", "value", Literal::Bool(true));
+    assert!(s.is_dirty());
+    s.save(None).unwrap();
+    assert!(!s.is_dirty());
+
+    let mut reopened = session();
+    reopened.open(&target).unwrap();
+    assert_eq!(reopened.workflow(), s.workflow());
+    assert_eq!(reopened.layout().nodes, s.layout().nodes);
+}
+
+#[test]
+fn a_failed_open_keeps_the_current_document() {
+    let mut s = session();
+    add(&mut s, "std.logic.not");
+    let before = s.state();
+    assert!(matches!(
+        s.open(Path::new("definitely/not/here.ovflow.json")),
+        Err(SessionError::WorkflowFile(_))
+    ));
+    assert_eq!(s.state(), before);
+}
+
+// ------------------------------------------------------ runs and images
+
+#[test]
+fn example_run_exposes_intermediate_images_through_handles() {
+    let project = TempProject::new("images");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let run = s.run().unwrap();
+    assert_eq!(run.report.status, RunStatus::Completed);
+    assert_eq!(
+        published(&run, "foreground_pixels"),
+        ValueSummary::Literal(Literal::Int(12))
+    );
+    assert_eq!(
+        published(&run, "ratio"),
+        ValueSummary::Literal(Literal::Float(0.75))
+    );
+    assert_eq!(
+        published(&run, "pass"),
+        ValueSummary::Literal(Literal::Bool(true))
+    );
+    assert!(run.report.nodes.iter().all(|n| n.status == NodeStatus::Ok));
+
+    let image_of =
+        |run: &ov_session::RunView, id: &str| run.node_outputs[&node(id)][0].image.unwrap();
+    let loaded = image_of(&run, "load");
+    assert_eq!(
+        (loaded.width, loaded.height, loaded.format),
+        (4, 4, PixelFormat::Rgb8)
+    );
+    let mask = image_of(&run, "threshold");
+    assert_eq!(mask.format, PixelFormat::Gray8);
+    // Scalar outputs carry no handle.
+    assert!(
+        run.node_outputs[&node("count")]
+            .iter()
+            .all(|o| o.image.is_none())
+    );
+    assert_eq!(s.retained_images(), 4);
+
+    // The preview of the mask has 12 white pixels, as the count says. This
+    // is the example extension's node feeding a standard node, inspected
+    // through the same path the desktop viewer uses.
+    let bytes = encode_preview(&s.image(mask.handle).unwrap(), 4096);
+    let white = bytes[PREVIEW_HEADER_LEN..]
+        .chunks_exact(4)
+        .filter(|p| p[0] == 255)
+        .count();
+    assert_eq!(white, 12);
+
+    // A second run replaces the images: old handles are stale, and the
+    // number retained does not grow.
+    let second = s.run().unwrap();
+    assert_eq!(s.retained_images(), 4);
+    assert!(matches!(
+        s.image(mask.handle),
+        Err(SessionError::StaleImage(_))
+    ));
+    assert!(s.image(image_of(&second, "threshold").handle).is_ok());
+    assert!(matches!(
+        s.image(ImageHandle(u64::MAX)),
+        Err(SessionError::StaleImage(_))
+    ));
+
+    s.close_document();
+    assert_eq!(s.retained_images(), 0);
+    assert!(s.last_run().is_none());
+}
+
+#[test]
+fn rejected_part_and_failed_inspection_stay_distinguishable() {
+    let project = TempProject::new("validity");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: interface("max_ratio"),
+        value: Some(Literal::Float(0.5)),
+    });
+    let rejected = s.run().unwrap();
+    assert_eq!(rejected.report.status, RunStatus::Completed);
+    assert_eq!(
+        published(&rejected, "pass"),
+        ValueSummary::Literal(Literal::Bool(false))
+    );
+
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: interface("image_path"),
+        value: Some(Literal::String("missing.ppm".into())),
+    });
+    let failed = s.run().unwrap();
+    assert_eq!(failed.report.status, RunStatus::Failed);
+    assert!(matches!(
+        failed.report.outputs[&interface("pass")].validity,
+        Validity::Invalid { .. }
+    ));
+    assert_eq!(failed.report.nodes[0].status, NodeStatus::Failed);
+    assert!(failed.report.nodes[0].error.is_some());
+    assert_eq!(failed.report.nodes[1].status, NodeStatus::Skipped);
+    assert!(failed.node_outputs.is_empty());
+    assert_eq!(s.retained_images(), 0);
+}
+
+#[test]
+fn run_results_record_their_revision_and_edits_make_them_stale() {
+    let project = TempProject::new("stale");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let run = s.run().unwrap();
+    assert_eq!(run.revision, s.revision());
+    set_const(&mut s, "threshold", "threshold", Literal::Int(200));
+    assert!(s.last_run().unwrap().revision < s.revision());
+    let rerun = s.run().unwrap();
+    assert_eq!(
+        published(&rerun, "foreground_pixels"),
+        ValueSummary::Literal(Literal::Int(11))
+    );
+}
+
+#[test]
+fn a_run_finishing_after_its_document_was_replaced_is_discarded() {
+    let project = TempProject::new("superseded");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let job = s.begin_run().unwrap();
+    s.new_document();
+    let outcome = job.execute();
+    assert!(matches!(
+        s.finish_run(outcome),
+        Err(SessionError::Superseded)
+    ));
+    assert!(s.last_run().is_none());
+    assert_eq!(s.retained_images(), 0);
+}
+
+#[test]
+fn run_inputs_of_the_wrong_type_are_reported_before_running() {
+    let project = TempProject::new("run-input");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: interface("threshold"),
+        value: Some(Literal::String("high".into())),
+    });
+    let error = s.run().unwrap_err();
+    assert!(matches!(error, SessionError::RunInput { .. }));
+    assert_eq!(ErrorView::from(&error).kind, "run_input");
+}
+
+// ------------------------------------------------------------- contract
+
+#[test]
+fn frontend_contract_json_shapes() {
+    // Commands exactly as the frontend sends them.
+    let command: EditCommand = serde_json::from_str(
+        r#"{"op": "set_binding", "node": "threshold", "port": "threshold", "binding": {"const": 100}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        command,
+        EditCommand::SetBinding {
+            node: node("threshold"),
+            port: port("threshold"),
+            binding: Some(Binding::Const(Literal::Int(100))),
+        }
+    );
+    let command: EditCommand = serde_json::from_str(
+        r#"{"op": "add_node", "node_type": "example.image.invert", "id": null, "position": {"x": 1.5, "y": 2}}"#,
+    )
+    .unwrap();
+    assert!(matches!(command, EditCommand::AddNode { .. }));
+    let update: LayoutUpdate =
+        serde_json::from_str(r#"{"op": "set_run_input", "id": "threshold", "value": null}"#)
+            .unwrap();
+    assert!(matches!(
+        update,
+        LayoutUpdate::SetRunInput { value: None, .. }
+    ));
+    assert!(serde_json::from_str::<EditCommand>(r#"{"op": "format_disk"}"#).is_err());
+
+    let project = TempProject::new("contract");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let state = serde_json::to_value(s.state()).unwrap();
+    assert_eq!(state["valid"], true);
+    assert_eq!(
+        state["workflow"]["nodes"]["invert"]["type"],
+        "example.image.invert"
+    );
+    assert_eq!(state["layout"]["run_inputs"]["image_path"], "sample.ppm");
+    assert!(state["layout"]["nodes"]["load"]["x"].is_i64());
+
+    let run = serde_json::to_value(s.run().unwrap()).unwrap();
+    assert_eq!(run["report"]["status"], "completed");
+    assert_eq!(
+        run["report"]["outputs"]["pass"]["validity"]["state"],
+        "valid"
+    );
+    assert!(run["report"]["nodes"][0]["duration_ns"].is_u64());
+    let image = &run["node_outputs"]["gray"][0]["image"];
+    assert!(image["handle"].is_u64());
+    assert_eq!(image["format"], "gray8");
+    // Images cross as metadata only: no pixel array anywhere in the payload.
+    let text = run.to_string();
+    assert!(
+        text.len() < 4000,
+        "unexpectedly large run payload: {} bytes",
+        text.len()
+    );
+
+    let error = ErrorView::from(&s.image(ImageHandle(0)).unwrap_err());
+    let error = serde_json::to_value(error).unwrap();
+    assert_eq!(error["kind"], "stale_image");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("most recent run")
+    );
+}

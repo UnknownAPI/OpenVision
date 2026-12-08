@@ -4,6 +4,7 @@ members = [
     "crates/ov-core",
     "crates/ov-engine",
     "crates/ov-std",
+    "crates/ov-session",
     "crates/ov-cli",
     "examples/extensions/ov-ext-example",
 ]
@@ -18,10 +19,12 @@ rust-version = "1.85"
 ov-core = { path = "crates/ov-core" }
 ov-engine = { path = "crates/ov-engine" }
 ov-std = { path = "crates/ov-std" }
+ov-session = { path = "crates/ov-session" }
 ov-ext-example = { path = "examples/extensions/ov-ext-example" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
 clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "pnm"] }
 

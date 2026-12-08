@@ -16,6 +16,7 @@ pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 /// The format version this build reads and writes.
 pub const WORKFLOW_FORMAT_VERSION: u32 = 1;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Workflow {
@@ -34,6 +35,7 @@ pub struct Workflow {
     pub nodes: BTreeMap<NodeId, NodeInstance>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkflowInput {
@@ -46,6 +48,7 @@ pub struct WorkflowInput {
     pub default: Option<Literal>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkflowOutput {
@@ -60,6 +63,7 @@ pub struct WorkflowOutput {
 }
 
 /// The node output a published workflow output takes its value from.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OutputSource {
@@ -67,6 +71,7 @@ pub struct OutputSource {
     pub port: PortId,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NodeInstance {
@@ -82,6 +87,7 @@ pub struct NodeInstance {
 }
 
 /// The single source of an input port's value.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Binding {

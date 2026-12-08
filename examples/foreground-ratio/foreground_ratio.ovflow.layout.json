@@ -1,0 +1,42 @@
+{
+  "format": "openvision.layout",
+  "format_version": 1,
+  "viewport": {
+    "x": 40.0,
+    "y": 80.0,
+    "zoom": 0.8
+  },
+  "nodes": {
+    "compare": {
+      "x": 1680,
+      "y": 40
+    },
+    "count": {
+      "x": 1120,
+      "y": 0
+    },
+    "gray": {
+      "x": 280,
+      "y": 0
+    },
+    "invert": {
+      "x": 560,
+      "y": 0
+    },
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "ratio": {
+      "x": 1400,
+      "y": 0
+    },
+    "threshold": {
+      "x": 840,
+      "y": 0
+    }
+  },
+  "run_inputs": {
+    "image_path": "sample.ppm"
+  }
+}

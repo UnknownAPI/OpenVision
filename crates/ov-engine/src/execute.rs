@@ -20,6 +20,7 @@ pub struct RunOptions {
     pub cancel: CancellationToken,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunStatus {
@@ -31,6 +32,7 @@ pub enum RunStatus {
     Cancelled,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeStatus {
@@ -44,6 +46,7 @@ pub enum NodeStatus {
 ///
 /// This separates a *rejected part* (a valid `false` result) from an *invalid
 /// inspection* (no result because processing failed).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum Validity {
@@ -51,14 +54,17 @@ pub enum Validity {
     Invalid { reason: String },
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize)]
 pub struct PublishedValue {
+    #[cfg_attr(feature = "ts", ts(as = "Option<ov_core::ValueSummary>"))]
     pub value: Option<Value>,
     pub validity: Validity,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize)]
 pub struct NodeReport {
     pub node: NodeId,
@@ -67,12 +73,14 @@ pub struct NodeReport {
     /// Time spent inside the node's `execute`, measured with a monotonic
     /// clock. Zero for skipped nodes.
     #[serde(rename = "duration_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub duration: Duration,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<NodeError>,
 }
 
 /// The structured result of one run.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize)]
 pub struct ExecutionReport {
     pub status: RunStatus,
@@ -81,6 +89,7 @@ pub struct ExecutionReport {
     pub nodes: Vec<NodeReport>,
     /// Wall time of the whole run, including engine overhead.
     #[serde(rename = "total_duration_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub total_duration: Duration,
     /// Problems with the run as a whole (e.g. missing workflow inputs).
     pub diagnostics: Vec<Diagnostic>,
@@ -108,6 +117,22 @@ pub struct InstantiateError {
     pub node: NodeId,
     pub node_type: NodeTypeId,
     pub error: NodeError,
+}
+
+/// Receives nodes as they finish during [`Executor::run_observed`].
+///
+/// Called on the executing thread, outside the node's timed section, for
+/// every node that was executed (not for skipped nodes). `outputs` holds the
+/// values of all output ports of a successful node and is empty for a failed
+/// one. Values are cheap to clone.
+pub trait RunObserver {
+    fn node_finished(&mut self, report: &NodeReport, outputs: &[(&PortId, &Value)]);
+}
+
+struct NoObserver;
+
+impl RunObserver for NoObserver {
+    fn node_finished(&mut self, _report: &NodeReport, _outputs: &[(&PortId, &Value)]) {}
 }
 
 /// Owns the node objects of one plan and runs it repeatedly. Node state
@@ -153,6 +178,18 @@ impl Executor {
         &mut self,
         inputs: &BTreeMap<InterfaceId, Value>,
         options: &RunOptions,
+    ) -> ExecutionReport {
+        self.run_observed(inputs, options, &mut NoObserver)
+    }
+
+    /// Like [`Executor::run`], additionally reporting every node to
+    /// `observer` as soon as it has finished. This is how tools obtain
+    /// intermediate (unpublished) values.
+    pub fn run_observed(
+        &mut self,
+        inputs: &BTreeMap<InterfaceId, Value>,
+        options: &RunOptions,
+        observer: &mut dyn RunObserver,
     ) -> ExecutionReport {
         let started = Instant::now();
         let mut diagnostics = Vec::new();
@@ -248,13 +285,23 @@ impl Executor {
                     (NodeStatus::Failed, Some(error))
                 }
             };
-            reports.push(NodeReport {
+            let report = NodeReport {
                 node: step.node.clone(),
                 node_type: step.node_type.clone(),
                 status,
                 duration,
                 error,
-            });
+            };
+            let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {
+                step.outputs
+                    .iter()
+                    .filter_map(|output| Some((&output.port, slots[output.slot].as_ref()?)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            observer.node_finished(&report, &outputs);
+            reports.push(report);
         }
 
         let mut outputs = BTreeMap::new();

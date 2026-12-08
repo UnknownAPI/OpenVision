@@ -1,0 +1,5 @@
+# Settings for generating the frontend's TypeScript bindings with ts-rs:
+#   cargo test -p ov-session --features ts export_bindings
+[env]
+TS_RS_EXPORT_DIR = { value = "apps/desktop/src/lib/bindings", relative = true }
+TS_RS_LARGE_INT = "number"

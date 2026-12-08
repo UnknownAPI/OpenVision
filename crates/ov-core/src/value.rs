@@ -108,6 +108,7 @@ impl Serialize for Value {
 }
 
 /// Serializable description of a [`Value`].
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum ValueSummary {
@@ -130,6 +131,7 @@ pub enum ValueSummary {
 ///
 /// JSON numbers without a fraction are `Int`, others `Float`; the registry's
 /// implicit conversions adapt a literal to the port it is bound to.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Literal {

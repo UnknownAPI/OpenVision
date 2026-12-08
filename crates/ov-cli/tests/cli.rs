@@ -192,3 +192,68 @@ fn bench_reports_statistics_for_every_node() {
     assert_eq!(report["total"]["samples"], 20);
     assert_eq!(report["nodes"].as_array().unwrap().len(), 7);
 }
+
+/// The editing session (what the desktop application drives) and the CLI
+/// must agree: a workflow modified, run and saved through the session gives
+/// the same published results when the saved file is run with `ov`.
+#[test]
+fn a_workflow_edited_and_saved_by_the_session_runs_identically_in_the_cli() {
+    use ov_session::{EditCommand, Session};
+    use std::sync::Arc;
+
+    let dir = std::env::temp_dir().join(format!("ov-cli-session-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for file in [
+        WORKFLOW,
+        "foreground_ratio.ovflow.layout.json",
+        "sample.ppm",
+    ] {
+        std::fs::copy(example(file), dir.join(file)).unwrap();
+    }
+    let path = dir.join(WORKFLOW);
+
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    let mut session = Session::new(Arc::new(registry));
+
+    // Open, modify the threshold to a constant, validate, execute, save.
+    session.open(&path).unwrap();
+    let command: EditCommand = serde_json::from_str(
+        r#"{"op": "set_binding", "node": "threshold", "port": "threshold", "binding": {"const": 200}}"#,
+    )
+    .unwrap();
+    session.apply(command).unwrap();
+    assert!(session.state().valid);
+    let run = session.run().unwrap();
+    let session_report = serde_json::to_value(&run.report).unwrap();
+    session.save(None).unwrap();
+
+    let output = ov(&[
+        "run",
+        path.to_str().unwrap(),
+        "-i",
+        "image_path=sample.ppm",
+        "--json",
+    ]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let cli_report = stdout_json(&output);
+
+    assert_eq!(cli_report["status"], session_report["status"]);
+    assert_eq!(cli_report["outputs"], session_report["outputs"]);
+    assert_eq!(cli_report["outputs"]["foreground_pixels"]["value"], 11);
+    let statuses = |report: &serde_json::Value| -> Vec<(String, String)> {
+        report["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| (n["node"].to_string(), n["status"].to_string()))
+            .collect()
+    };
+    assert_eq!(statuses(&cli_report), statuses(&session_report));
+}

@@ -65,6 +65,7 @@ macro_rules! define_id {
         $(#[$meta])*
         #[derive(Clone, serde::Serialize, serde::Deserialize)]
         #[serde(try_from = "String", into = "String")]
+        #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
         pub struct $name(Repr);
 
         impl $name {
