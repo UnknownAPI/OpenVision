@@ -1,0 +1,381 @@
+{
+  "bodies": {
+    "by_mode": [
+      {
+        "role": "case binary",
+        "subgraph": "multiply"
+      },
+      {
+        "role": "default",
+        "subgraph": "divide"
+      }
+    ],
+    "safe": [
+      {
+        "role": "then",
+        "subgraph": "divide"
+      },
+      {
+        "role": "else",
+        "subgraph": "multiply"
+      }
+    ]
+  },
+  "can_redo": false,
+  "can_undo": false,
+  "definitions": {
+    "by_mode": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs the subgraph of the case that equals the value. The others do not run.",
+      "display_name": "Match",
+      "id": "core.match",
+      "inputs": [
+        {
+          "default": null,
+          "description": "Compared with the cases, in order.",
+          "display_name": "Value",
+          "id": "value",
+          "type": "std.image.threshold_mode"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "a",
+          "id": "a",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "b",
+          "id": "b",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "q",
+          "id": "q",
+          "type": "core.float"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    },
+    "safe": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs one subgraph when the condition is true and another when it is false. The one that is not chosen does not run.",
+      "display_name": "If",
+      "id": "core.if",
+      "inputs": [
+        {
+          "default": null,
+          "description": "Decides which subgraph runs.",
+          "display_name": "Condition",
+          "id": "condition",
+          "type": "core.bool"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "a",
+          "id": "a",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "b",
+          "id": "b",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "q",
+          "id": "q",
+          "type": "core.float"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    }
+  },
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "by_mode": {
+        "x": 0,
+        "y": 0
+      },
+      "safe": {
+        "x": 0,
+        "y": 194
+      }
+    },
+    "subgraphs": {
+      "divide": {
+        "nodes": {
+          "op": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "multiply": {
+        "nodes": {
+          "op": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "by_mode": {
+      "expressions": {},
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float",
+        "value": "std.image.threshold_mode"
+      },
+      "outputs": {
+        "q": "core.float"
+      },
+      "type_args": {}
+    },
+    "safe": {
+      "expressions": {
+        "condition": "core.bool"
+      },
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float",
+        "condition": "core.bool"
+      },
+      "outputs": {
+        "q": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "guarded.ovflow.json",
+  "revision": 1,
+  "subgraphs": {
+    "divide": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "op": {
+          "expressions": {},
+          "inputs": {
+            "a": "core.float",
+            "b": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    },
+    "multiply": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "op": {
+          "expressions": {},
+          "inputs": {
+            "a": "core.float",
+            "b": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    }
+  },
+  "valid": true,
+  "variable_expressions": {},
+  "workflow": {
+    "format": "openvision.workflow",
+    "format_version": 3,
+    "inputs": {
+      "a": {
+        "default": 6.0,
+        "type": "core.float"
+      },
+      "b": {
+        "default": 3.0,
+        "type": "core.float"
+      },
+      "mode": {
+        "default": "binary",
+        "type": "std.image.threshold_mode"
+      }
+    },
+    "name": "Guarded division",
+    "nodes": {
+      "by_mode": {
+        "inputs": {
+          "a": {
+            "input": "a"
+          },
+          "b": {
+            "const": 2.0
+          },
+          "value": {
+            "input": "mode"
+          }
+        },
+        "match": {
+          "cases": [
+            {
+              "run": "multiply",
+              "when": "binary"
+            }
+          ],
+          "default": "divide",
+          "type": "std.image.threshold_mode"
+        }
+      },
+      "safe": {
+        "if": {
+          "else": "multiply",
+          "then": "divide"
+        },
+        "inputs": {
+          "a": {
+            "input": "a"
+          },
+          "b": {
+            "input": "b"
+          },
+          "condition": {
+            "expression": "@b != 0.0"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "m": {
+        "source": {
+          "node": "by_mode",
+          "port": "q"
+        },
+        "type": "core.float"
+      },
+      "q": {
+        "source": {
+          "node": "safe",
+          "port": "q"
+        },
+        "type": "core.float"
+      }
+    },
+    "subgraphs": {
+      "divide": {
+        "inputs": {
+          "a": {
+            "type": "core.float"
+          },
+          "b": {
+            "type": "core.float"
+          }
+        },
+        "nodes": {
+          "op": {
+            "inputs": {
+              "a": {
+                "input": "a"
+              },
+              "b": {
+                "input": "b"
+              }
+            },
+            "type": "std.math.divide",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "q": {
+            "source": {
+              "node": "op",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      },
+      "multiply": {
+        "inputs": {
+          "a": {
+            "type": "core.float"
+          },
+          "b": {
+            "type": "core.float"
+          }
+        },
+        "nodes": {
+          "op": {
+            "inputs": {
+              "a": {
+                "input": "a"
+              },
+              "b": {
+                "input": "b"
+              }
+            },
+            "type": "std.math.multiply",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "q": {
+            "source": {
+              "node": "op",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      }
+    }
+  }
+}

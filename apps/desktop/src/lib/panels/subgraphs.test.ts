@@ -37,7 +37,7 @@ describe('projection of a document with subgraphs', () => {
     expect(first.known).toBe(true);
     expect(first.typeId).toBe('core.call');
     expect(first.title).toBe('Scale');
-    expect(first.subgraphs).toEqual(['scale']);
+    expect(first.bodies).toEqual([{ role: 'body', subgraph: 'scale' }]);
     expect(first.inputs.map((p) => [p.id, p.kind])).toEqual([
       ['factor', 'default'],
       ['x', 'input'],
@@ -52,7 +52,7 @@ describe('projection of a document with subgraphs', () => {
     expect(graph.nodes.map((n) => n.id)).toEqual(['times']);
     const times = graph.nodes[0]!.data;
     expect(times.typeId).toBe('std.math.multiply');
-    expect(times.subgraphs).toEqual([]);
+    expect(times.bodies).toEqual([]);
     expect(times.status).toBeNull();
     expect(times.inputs.map((p) => [p.id, p.kind, p.type])).toEqual([
       ['a', 'input', 'core.float'],
@@ -201,5 +201,69 @@ describe('navigating into a subgraph', () => {
     await fireEvent.click(problem);
     expect(model.scope).toBe('scale');
     expect(model.selection).toEqual(['times']);
+  });
+});
+
+describe('nodes that choose between subgraphs', () => {
+  it('draws an if and a match from derived definitions, with what each can run', () => {
+    const doc = fixtures.branchesDocument();
+    const graph = projectGraph(doc, definitions(), null);
+    const safe = graph.nodes.find((n) => n.id === 'safe')!.data;
+    expect(safe.known).toBe(true);
+    expect(safe.typeId).toBe('core.if');
+    expect(safe.title).toBe('If');
+    expect(safe.category).toBe('Control flow');
+    expect(safe.inputs.map((p) => [p.id, p.kind])).toEqual([
+      ['condition', 'expression'],
+      ['a', 'input'],
+      ['b', 'input'],
+    ]);
+    expect(safe.bodies).toEqual([
+      { role: 'then', subgraph: 'divide' },
+      { role: 'else', subgraph: 'multiply' },
+    ]);
+    expect(safe.ran).toEqual([]);
+
+    const byMode = graph.nodes.find((n) => n.id === 'by_mode')!.data;
+    expect(byMode.typeId).toBe('core.match');
+    expect(byMode.inputs[0]).toMatchObject({ id: 'value', type: 'std.image.threshold_mode' });
+    expect(byMode.bodies.map((b) => b.role)).toEqual(['case binary', 'default']);
+  });
+
+  it('marks the subgraph the last run ran', () => {
+    const doc = fixtures.branchesDocument();
+    const graph = projectGraph(doc, definitions(), fixtures.branchesRun());
+    expect(graph.nodes.find((n) => n.id === 'safe')!.data.ran).toEqual(['then']);
+    expect(graph.nodes.find((n) => n.id === 'by_mode')!.data.ran).toEqual(['case binary']);
+  });
+
+  it('opens each branch from the inspector', async () => {
+    const { model } = await ready(fixtures.branchesDocument());
+    model.focusNode('safe');
+    render(Inspector, { model });
+    expect(screen.getByTestId('open-subgraph-divide').textContent).toContain('then: divide');
+    await fireEvent.click(screen.getByTestId('open-subgraph-multiply'));
+    expect(model.scope).toBe('multiply');
+  });
+
+  it('offers the operations of the catalog and adds one to the graph shown', async () => {
+    const { model, backend } = await ready();
+    render(NodeLibrary, { model });
+    expect(screen.getByTestId('library-operation-if').textContent).toContain('If');
+    expect(screen.getByTestId('library-operation-match')).toBeTruthy();
+    // `call` needs a subgraph: it is added from the list of subgraphs.
+    expect(screen.queryByTestId('library-operation-call')).toBeNull();
+
+    await fireEvent.click(screen.getByLabelText('Add If'));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({
+      op: 'add_operation',
+      operation: 'if',
+      within: null,
+      id: null,
+      position: null,
+    });
+    model.enterSubgraph('scale');
+    await fireEvent.click(screen.getByLabelText('Add Match'));
+    expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ op: 'add_operation', operation: 'match', within: 'scale' });
   });
 });

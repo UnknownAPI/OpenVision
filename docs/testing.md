@@ -111,6 +111,13 @@ is created from the library, the breadcrumbs lead back, and the saved
 workflow, the layout sidecar and `ov run --json` on the saved file agree
 with the application.
 
+`branches.mjs`, 19 checks, opens a workflow with an `if` and a `match`: both
+are drawn from derived definitions and list their subgraphs; a run marks
+the branch that ran; with a divisor of zero the dividing branch does not run
+and the run completes; a branch is opened from the node; an `if` is added
+from the library with its two subgraphs and removed again by one undo; the
+saved file and `ov run --json` agree with the application.
+
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.

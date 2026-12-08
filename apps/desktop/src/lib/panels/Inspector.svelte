@@ -172,17 +172,17 @@
         <div class="font-mono text-[10px] text-muted-foreground">
           {view.nodeId} · {view.typeId}{definition ? ` v${definition.version}` : ''}
         </div>
-        {#each view.subgraphs as subgraph (subgraph)}
+        {#each view.bodies as body, index (index)}
           <button
             class="mt-1 mr-1 border px-1.5 py-0.5 font-mono text-[10px] hover:bg-accent"
             title="Show the graph of this subgraph"
-            data-testid="open-subgraph-{subgraph}"
-            onclick={() => model.enterSubgraph(subgraph)}
+            data-testid="open-subgraph-{body.subgraph}"
+            onclick={() => model.enterSubgraph(body.subgraph)}
           >
-            open {subgraph}
+            {view.bodies.length > 1 ? `${body.role}: ` : 'open '}{body.subgraph}
           </button>
         {/each}
-        {#if !view.known && view.subgraphs.length > 0}
+        {#if !view.known && view.bodies.length > 0}
           <div class="mt-1 text-xs text-destructive">
             A subgraph this node runs does not exist. Create it, or remove the node.
           </div>

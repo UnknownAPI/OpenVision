@@ -28,9 +28,10 @@ produces the same bytes for the same content.
 }
 ```
 
-A node is either of a registered `type` or a `call` of a subgraph
-(`{"call": "<subgraph id>", "inputs": {…}}`), and may list nodes it runs
-`after`. Subgraphs are described in [subgraphs.md](subgraphs.md).
+A node is either of a registered `type` or one structured operation: a
+`call` of a subgraph (`{"call": "<subgraph id>", "inputs": {…}}`), an `if`
+or a `match`. It may list nodes it runs `after`. See
+[subgraphs.md](subgraphs.md) and [control-flow.md](control-flow.md).
 
 A `type` is a type expression: a plain identifier (`"core.float"`) or an
 applied constructor (`{"type": "core.list", "args": ["core.float"]}`); see

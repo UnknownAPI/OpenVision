@@ -5,6 +5,7 @@ import type { Layout } from "./Layout";
 import type { NodeDefinition } from "./NodeDefinition";
 import type { NodeId } from "./NodeId";
 import type { NodeTypes } from "./NodeTypes";
+import type { OperationBody } from "./OperationBody";
 import type { SubgraphId } from "./SubgraphId";
 import type { Type } from "./Type";
 import type { VariableId } from "./VariableId";
@@ -55,8 +56,13 @@ variable_expressions: { [key in VariableId]: Type },
  */
 definitions: { [key in NodeId]: NodeDefinition }, 
 /**
- * `node_types`, `variable_expressions` and `definitions` of every
- * subgraph.
+ * The subgraphs each of those nodes can run, with the role each has
+ * for the node (`then`, `else`, `case 0`, …).
+ */
+bodies: { [key in NodeId]: Array<OperationBody> }, 
+/**
+ * `node_types`, `variable_expressions`, `definitions` and `bodies` of
+ * every subgraph.
  */
 subgraphs: { [key in SubgraphId]: GraphAnalysis }, 
 /**

@@ -45,6 +45,7 @@ impl Body {
     pub fn run(
         &mut self,
         inputs: &[(PortId, Value)],
+        label: Option<&str>,
         iteration: Option<u64>,
         ctx: &ExecContext<'_>,
     ) -> Result<Vec<(InterfaceId, Value)>, NodeError> {
@@ -99,6 +100,7 @@ impl Body {
         }
         host.nested.borrow_mut().push(NestedRun {
             subgraph: self.subgraph.clone(),
+            label: label.map(str::to_owned),
             iteration,
             status: report.status,
             duration: report.total_duration,
@@ -124,7 +126,7 @@ struct Call {
 
 impl Node for Call {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-        let outputs = self.body.run(ctx.inputs(), None, ctx)?;
+        let outputs = self.body.run(ctx.inputs(), None, None, ctx)?;
         for (id, value) in outputs {
             ctx.set_output(id.as_str(), value)?;
         }
@@ -151,4 +153,97 @@ impl NodeFactory for CallFactory {
 
 pub(crate) fn call(subgraph: SubgraphId, plan: Arc<Plan>) -> Arc<dyn NodeFactory> {
     Arc::new(CallFactory { subgraph, plan })
+}
+
+/// One alternative of a node that runs exactly one of several subgraphs.
+pub(crate) struct Arm {
+    /// The selector value that chooses this alternative; `None` is chosen
+    /// when no other alternative is.
+    pub when: Option<Value>,
+    /// Shown in reports: `then`, `else`, `case …`, `default`.
+    pub label: String,
+    /// What runs. `None`: nothing runs and the node has no outputs.
+    pub body: Option<(SubgraphId, Arc<Plan>)>,
+}
+
+/// `if` and `match`: runs the first alternative whose value equals the
+/// selector input. The other alternatives are not touched in any way: their
+/// nodes do not execute, so they can neither fail nor have effects.
+struct Branch {
+    selector: PortId,
+    arms: Vec<(Option<Value>, String, Option<Body>)>,
+}
+
+impl Node for Branch {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let selected = ctx.input_value(self.selector.as_str())?.clone();
+        let chosen = self
+            .arms
+            .iter_mut()
+            .find(|(when, _, _)| match when {
+                Some(value) => value.try_eq(&selected) == Some(true),
+                None => true,
+            })
+            .ok_or_else(|| {
+                NodeError::invalid_input(format!("no case matches {}", show(&selected)))
+            })?;
+        let (_, label, body) = chosen;
+        let Some(body) = body else {
+            return Ok(());
+        };
+        let outputs = body.run(ctx.inputs(), Some(label.as_str()), None, ctx)?;
+        for (id, value) in outputs {
+            ctx.set_output(id.as_str(), value)?;
+        }
+        Ok(())
+    }
+
+    fn reset(&mut self) {
+        for (_, _, body) in &mut self.arms {
+            if let Some(body) = body {
+                body.reset();
+            }
+        }
+    }
+}
+
+struct BranchFactory {
+    selector: PortId,
+    arms: Vec<Arm>,
+}
+
+impl NodeFactory for BranchFactory {
+    fn create(&self) -> Result<Box<dyn Node>, NodeError> {
+        let arms = self
+            .arms
+            .iter()
+            .map(|arm| {
+                let body = match &arm.body {
+                    Some((subgraph, plan)) => Some(Body::new(subgraph, plan)?),
+                    None => None,
+                };
+                Ok((arm.when.clone(), arm.label.clone(), body))
+            })
+            .collect::<Result<_, NodeError>>()?;
+        Ok(Box::new(Branch {
+            selector: self.selector.clone(),
+            arms,
+        }))
+    }
+}
+
+/// `arms` are tried in order; one without a value must come last.
+pub(crate) fn branch(selector: PortId, arms: Vec<Arm>) -> Arc<dyn NodeFactory> {
+    Arc::new(BranchFactory { selector, arms })
+}
+
+/// A selector value as it is named in messages and reports.
+pub(crate) fn show(value: &Value) -> String {
+    match value {
+        Value::Bool(value) => value.to_string(),
+        Value::Int(value) => value.to_string(),
+        Value::String(value) => value.to_string(),
+        Value::Enum(value) => value.variant().to_string(),
+        other => format!("a value of `{}`", other.value_type()),
+    }
 }

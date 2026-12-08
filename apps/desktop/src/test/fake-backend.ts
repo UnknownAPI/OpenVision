@@ -12,6 +12,8 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
+import branchesDocumentJson from './fixtures/branches-document.json';
+import branchesRunJson from './fixtures/branches-run.json';
 import brokenDocumentJson from './fixtures/broken-document.json';
 import catalogJson from './fixtures/catalog.json';
 import dimensionalDocumentJson from './fixtures/dimensional-document.json';
@@ -43,6 +45,9 @@ export const fixtures = {
   /** The dimensional-inspection example: structures, an enum, a list, an opaque value. */
   dimensionalDocument: () => clone<DocumentState>(dimensionalDocumentJson),
   dimensionalRun: () => clone<RunView>(dimensionalRunJson),
+  /** An `if` and a `match` over two subgraphs, and a run of them. */
+  branchesDocument: () => clone<DocumentState>(branchesDocumentJson),
+  branchesRun: () => clone<RunView>(branchesRunJson),
   /** A subgraph, two calls of it, and a problem inside the subgraph. */
   subgraphsDocument: () => clone<DocumentState>(subgraphsDocumentJson),
   subgraphsBrokenDocument: () => clone<DocumentState>(subgraphsBrokenDocumentJson),

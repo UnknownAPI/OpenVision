@@ -47,8 +47,9 @@ Everything on this page is implemented and tested
 - A subgraph has the same parts as a workflow: `inputs`, `outputs`,
   `variables`, `nodes`. Its id (`SubgraphId`) follows the identifier rules of
   every other id and is never derived from its name.
-- A node has either `type` (a registered node type) or `call` (a subgraph of
-  the same workflow), never both. A node with `call` has no `type_version`
+- A node has either `type` (a registered node type) or exactly one
+  operation — `call` (a subgraph of the same workflow), `if` or `match`
+  ([control-flow.md](control-flow.md)) — never both. A node with `call` has no `type_version`
   and no `type_args`.
 - `after` lists nodes of the same graph that must have run successfully
   before this one, in addition to what its inputs imply. Any node may have
@@ -74,6 +75,9 @@ registered node. Their id is `core.call`. It names the kind of operation; it
 is not a registered node type and cannot be used as `type`.
 
 Subgraph interfaces are concrete: a subgraph cannot have type parameters.
+
+A call is one of several structured operations. The ones that choose between
+subgraphs are in [control-flow.md](control-flow.md).
 
 ## Scope
 

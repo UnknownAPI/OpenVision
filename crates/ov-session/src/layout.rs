@@ -289,26 +289,41 @@ impl Layout {
     }
 }
 
+/// The room a node needs below its position, estimated from what the
+/// workflow says about it: at least one ordinary row.
+pub(crate) fn row_height(node: &ov_engine::NodeInstance) -> i32 {
+    let rows = node.inputs.len() + 1 + node.kind.bodies().len();
+    let drawn = 74_i32.saturating_add(
+        i32::try_from(rows)
+            .unwrap_or(i32::MAX / 20)
+            .saturating_mul(20),
+    );
+    drawn.max(ROW_SPACING)
+}
+
 fn place_missing(placed: &mut BTreeMap<NodeId, NodeLayout>, workflow: Graph<'_>) {
     if workflow.nodes.keys().all(|id| placed.contains_key(id)) {
         return;
     }
     let depths = dependency_depths(workflow);
+    // The next free height of every column. A node that lists many bound
+    // inputs or subgraphs is drawn taller and gets more room.
     let mut rows_used: BTreeMap<usize, i32> = BTreeMap::new();
     for (id, depth) in &depths {
         let row = rows_used.entry(*depth).or_insert(0);
+        let height = workflow.nodes.get(*id).map_or(ROW_SPACING, row_height);
         if !placed.contains_key(*id) {
             let column = i32::try_from(*depth).unwrap_or(i32::MAX / COLUMN_SPACING);
             placed.insert(
                 (*id).clone(),
                 NodeLayout {
                     x: column.saturating_mul(COLUMN_SPACING),
-                    y: row.saturating_mul(ROW_SPACING),
+                    y: *row,
                     collapsed: false,
                 },
             );
         }
-        *row += 1;
+        *row = row.saturating_add(height);
     }
 }
 

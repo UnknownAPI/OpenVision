@@ -179,6 +179,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             nodes: Vec<NodeEntry<'a>>,
             functions: Vec<FunctionEntry<'a>>,
             expression_language: ov_engine::ExpressionLanguage,
+            operations: Vec<ov_engine::OperationDescription>,
         }
         print_json(&Catalog {
             extensions: registry.extensions().collect(),
@@ -199,6 +200,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                 })
                 .collect(),
             expression_language: ov_engine::expression_language(),
+            operations: ov_engine::operations(),
         })?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -480,9 +482,13 @@ fn print_nodes(nodes: &[NodeReport], depth: usize) {
             None => println!(),
         }
         for run in &node.nested {
+            let label = match &run.label {
+                Some(label) => format!("{label}: "),
+                None => String::new(),
+            };
             match run.iteration {
-                Some(iteration) => println!("{indent}  [{} #{iteration}]", run.subgraph),
-                None => println!("{indent}  [{}]", run.subgraph),
+                Some(iteration) => println!("{indent}  [{label}{} #{iteration}]", run.subgraph),
+                None => println!("{indent}  [{label}{}]", run.subgraph),
             }
             print_nodes(&run.nodes, depth + 2);
         }

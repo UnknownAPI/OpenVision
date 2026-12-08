@@ -70,6 +70,7 @@ by the example extension ([examples/dimensional-inspection/README.md](examples/d
 | Operating OpenVision by AI agents: principles, current state, plan | [docs/ai-native-architecture.md](docs/ai-native-architecture.md) |
 | Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
 | Subgraphs, nested execution, budgets | [docs/subgraphs.md](docs/subgraphs.md) |
+| Lazy branches: `if` and `match` | [docs/control-flow.md](docs/control-flow.md) |
 | Building, testing, conventions | [docs/development.md](docs/development.md) |
 | Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
 | Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |

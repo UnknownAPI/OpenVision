@@ -1,0 +1,84 @@
+{
+  "node_outputs": {
+    "by_mode": [
+      {
+        "image": null,
+        "port": "q",
+        "value": 12.0
+      }
+    ],
+    "safe": [
+      {
+        "image": null,
+        "port": "q",
+        "value": 2.0
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "label": "case binary",
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "op",
+                "node_type": "std.math.multiply",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "multiply"
+          }
+        ],
+        "node": "by_mode",
+        "node_type": "core.match",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "label": "then",
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "op",
+                "node_type": "std.math.divide",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "divide"
+          }
+        ],
+        "node": "safe",
+        "node_type": "core.if",
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "m": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 12.0
+      },
+      "q": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 2.0
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

@@ -3653,6 +3653,26 @@
       "extension": "openvision.std"
     }
   ],
+  "operations": [
+    {
+      "description": "Runs a subgraph once. The ports of the node are the inputs and outputs of the subgraph.",
+      "display_name": "Call",
+      "id": "call",
+      "scaffold": false
+    },
+    {
+      "description": "Runs one subgraph when the input `condition` is true and, if an `else` is given, another when it is false. The subgraph that is not chosen does not run. Every input a branch declares is an input of the node; all branches produce the same outputs.",
+      "display_name": "If",
+      "id": "if",
+      "scaffold": true
+    },
+    {
+      "description": "Runs the subgraph of the first case whose value equals the input `value` (a boolean, integer, string or enumeration), or the `default`. The other subgraphs do not run. Without a default the cases must cover every value of the type.",
+      "display_name": "Match",
+      "id": "match",
+      "scaffold": true
+    }
+  ],
   "types": [
     {
       "capabilities": {

@@ -14,12 +14,12 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ov_core::{
-    IdError, InterfaceId, NodeDefinition, NodeId, NodeTypeId, PortId, Registry, SubgraphId, Type,
-    TypeVarId, VariableId,
+    IdError, InterfaceId, Literal, NodeDefinition, NodeId, NodeTypeId, PortId, Registry,
+    SubgraphId, Type, TypeVarId, VariableId, core_types,
 };
 use ov_engine::{
-    Binding, GraphMut, NodeInstance, Subgraph, Variable, Workflow, WorkflowInput, WorkflowOutput,
-    operation_definition,
+    Binding, GraphMut, IfOperation, MatchCase, MatchOperation, NodeInstance, NodeKind, Subgraph,
+    Variable, Workflow, WorkflowInput, WorkflowOutput, operation_definition,
 };
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +52,24 @@ pub enum EditCommand {
     InsertNode {
         id: Option<NodeId>,
         node: NodeInstance,
+        position: Option<Position>,
+    },
+    /// Replaces what a node is and what its inputs are bound to, keeping
+    /// its id, its place on the canvas and every connection, ordering and
+    /// published output that refers to it. This is how the subgraphs or
+    /// the cases of a structured operation are changed.
+    ReplaceNode {
+        node: NodeId,
+        with: NodeInstance,
+    },
+    /// Adds a structured operation together with new, empty subgraphs for
+    /// it to run: `if` with a `then` and an `else`, `match` on a boolean
+    /// with a case for each value. `within` is the subgraph whose graph
+    /// gets the node (`null`: the workflow's own).
+    AddOperation {
+        operation: String,
+        within: Option<SubgraphId>,
+        id: Option<NodeId>,
         position: Option<Position>,
     },
     /// Removes nodes together with every connection from them, every
@@ -172,6 +190,8 @@ pub enum EditError {
     UnknownSubgraph(SubgraphId),
     #[error("subgraph `{subgraph}` is still run by {user}")]
     SubgraphInUse { subgraph: SubgraphId, user: String },
+    #[error("`{0}` is not a structured operation that can be added with empty subgraphs")]
+    UnknownOperation(String),
     #[error("this command does not edit a graph and cannot be applied within a subgraph")]
     NotAGraphCommand,
     #[error(transparent)]
@@ -248,6 +268,79 @@ pub(crate) fn apply(
             workflow.subgraphs.remove(&id);
             Ok(EditEffect::default())
         }
+        EditCommand::AddOperation {
+            operation,
+            within,
+            id,
+            position,
+        } => {
+            let nodes = match &within {
+                Some(subgraph) => {
+                    &workflow
+                        .subgraphs
+                        .get(subgraph)
+                        .ok_or_else(|| EditError::UnknownSubgraph(subgraph.clone()))?
+                        .nodes
+                }
+                None => &workflow.nodes,
+            };
+            let id = match id {
+                Some(id) if nodes.contains_key(&id) => return Err(EditError::DuplicateNode(id)),
+                Some(id) => id,
+                None => fresh_id(nodes, &operation)?,
+            };
+            // One new subgraph per role, named after the node.
+            let mut fresh = |role: &str| -> Result<SubgraphId, EditError> {
+                let base = format!("{id}_{role}");
+                let mut candidate = SubgraphId::new(base.as_str())?;
+                let mut suffix = 2u32;
+                while workflow.subgraphs.contains_key(&candidate) {
+                    candidate = SubgraphId::new(format!("{base}_{suffix}"))?;
+                    suffix += 1;
+                }
+                workflow
+                    .subgraphs
+                    .insert(candidate.clone(), Subgraph::default());
+                Ok(candidate)
+            };
+            let kind = match operation.as_str() {
+                "if" => NodeKind::If(IfOperation {
+                    then: fresh("then")?,
+                    otherwise: Some(fresh("else")?),
+                }),
+                "match" => NodeKind::Match(MatchOperation {
+                    ty: core_types::BOOL.into(),
+                    cases: vec![
+                        MatchCase {
+                            when: Literal::Bool(true),
+                            run: fresh("true")?,
+                        },
+                        MatchCase {
+                            when: Literal::Bool(false),
+                            run: fresh("false")?,
+                        },
+                    ],
+                    default: None,
+                }),
+                _ => return Err(EditError::UnknownOperation(operation)),
+            };
+            let insert = EditCommand::InsertNode {
+                id: Some(id),
+                node: NodeInstance::of(kind),
+                position,
+            };
+            apply(
+                workflow,
+                registry,
+                match within {
+                    Some(subgraph) => EditCommand::Within {
+                        subgraph,
+                        command: Box::new(insert),
+                    },
+                    None => insert,
+                },
+            )
+        }
         EditCommand::SetMetadata { name, description } => {
             workflow.name = name;
             workflow.description = description;
@@ -297,17 +390,15 @@ fn apply_to_graph(
                 },
             );
         }
+        EditCommand::ReplaceNode { node, with } => {
+            if !workflow.nodes.contains_key(&node) {
+                return Err(EditError::UnknownNode(node));
+            }
+            check_instance(&with, workflow.nodes, subgraphs, registry)?;
+            workflow.nodes.insert(node, with);
+        }
         EditCommand::InsertNode { id, node, position } => {
-            if let Some(ty) = node.node_type() {
-                if registry.node(ty).is_none() {
-                    return Err(EditError::UnknownNodeType(ty.clone()));
-                }
-            }
-            for subgraph in node.kind.subgraphs() {
-                if !subgraphs.contains_key(subgraph) {
-                    return Err(EditError::UnknownSubgraph(subgraph.clone()));
-                }
-            }
+            check_instance(&node, workflow.nodes, subgraphs, registry)?;
             let id = match id {
                 Some(id) if workflow.nodes.contains_key(&id) => {
                     return Err(EditError::DuplicateNode(id));
@@ -315,11 +406,6 @@ fn apply_to_graph(
                 Some(id) => id,
                 None => fresh_node_id(workflow.nodes, &node)?,
             };
-            for other in &node.after {
-                if !workflow.nodes.contains_key(other) {
-                    return Err(EditError::UnknownNode(other.clone()));
-                }
-            }
             workflow.nodes.insert(id.clone(), node);
             effect.added = Some((None, id, position));
         }
@@ -470,6 +556,7 @@ fn apply_to_graph(
             }
         }
         EditCommand::Within { .. }
+        | EditCommand::AddOperation { .. }
         | EditCommand::SetSubgraph { .. }
         | EditCommand::RemoveSubgraph { .. }
         | EditCommand::SetMetadata { .. } => return Err(EditError::NotAGraphCommand),
@@ -478,6 +565,43 @@ fn apply_to_graph(
 }
 
 type Nodes = BTreeMap<NodeId, NodeInstance>;
+
+/// What a node refers to must exist: its type, the subgraphs it runs and
+/// the nodes it runs after.
+fn check_instance(
+    node: &NodeInstance,
+    nodes: &Nodes,
+    subgraphs: &Subgraphs,
+    registry: &Registry,
+) -> Result<(), EditError> {
+    if let Some(ty) = node.node_type() {
+        if registry.node(ty).is_none() {
+            return Err(EditError::UnknownNodeType(ty.clone()));
+        }
+    }
+    for subgraph in node.kind.subgraphs() {
+        if !subgraphs.contains_key(subgraph) {
+            return Err(EditError::UnknownSubgraph(subgraph.clone()));
+        }
+    }
+    for other in &node.after {
+        if !nodes.contains_key(other) {
+            return Err(EditError::UnknownNode(other.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// The structured operations of the engine, for the catalog.
+pub(crate) fn operations() -> Vec<crate::session::CatalogOperation> {
+    ov_engine::operations()
+        .into_iter()
+        .map(|operation| crate::session::CatalogOperation {
+            scaffold: matches!(operation.id, "if" | "match"),
+            operation,
+        })
+        .collect()
+}
 
 fn instance_mut<'a>(
     nodes: &'a mut Nodes,
@@ -499,7 +623,7 @@ pub(crate) fn definition_of<'a>(
         Some(ty) => registry
             .node(ty)
             .map(|registered| Cow::Borrowed(&registered.definition)),
-        None => operation_definition(subgraphs, &instance.kind).map(Cow::Owned),
+        None => operation_definition(subgraphs, registry, &instance.kind).map(Cow::Owned),
     }
 }
 
@@ -550,12 +674,15 @@ fn check_output_port(
 /// `std.image.threshold` → `threshold`, then `threshold_2`, `threshold_3`, …
 /// A structured operation is named after the first subgraph it runs.
 fn fresh_node_id(nodes: &Nodes, node: &NodeInstance) -> Result<NodeId, EditError> {
-    let subgraphs = node.kind.subgraphs();
-    let name = match (node.node_type(), subgraphs.first()) {
-        (Some(ty), _) => ty.as_str(),
-        (None, Some(subgraph)) => subgraph.as_str(),
-        (None, None) => node.kind.name(),
+    let name = match &node.kind {
+        NodeKind::Node { ty, .. } => ty.as_str(),
+        NodeKind::Call { subgraph } => subgraph.as_str(),
+        other => other.name(),
     };
+    fresh_id(nodes, name)
+}
+
+fn fresh_id(nodes: &Nodes, name: &str) -> Result<NodeId, EditError> {
     let base = name.rsplit('.').next().unwrap_or(name);
     let mut candidate = NodeId::new(base)?;
     let mut suffix = 2u32;

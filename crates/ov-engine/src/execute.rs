@@ -99,6 +99,11 @@ pub(crate) struct Host {
 #[derive(Clone, Debug, Serialize)]
 pub struct NestedRun {
     pub subgraph: SubgraphId,
+    /// What the subgraph is to the node that ran it, where the node could
+    /// have run another: `then`, `else`, `case <value>`, `default`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub label: Option<String>,
     /// Zero-based iteration, if a loop ran the subgraph.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(type = "number | null", optional))]

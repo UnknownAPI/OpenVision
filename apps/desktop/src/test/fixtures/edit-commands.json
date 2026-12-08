@@ -215,5 +215,52 @@
     "node": "sort",
     "param": "t",
     "type": null
+  },
+  {
+    "op": "replace_node",
+    "node": "safe",
+    "with": {
+      "if": {
+        "then": "divide"
+      },
+      "inputs": {
+        "condition": {
+          "const": true
+        }
+      }
+    }
+  },
+  {
+    "op": "replace_node",
+    "node": "by_mode",
+    "with": {
+      "match": {
+        "type": "core.int",
+        "cases": [
+          {
+            "when": 1,
+            "run": "divide"
+          }
+        ],
+        "default": "multiply"
+      }
+    }
+  },
+  {
+    "op": "add_operation",
+    "operation": "if",
+    "within": null,
+    "id": null,
+    "position": {
+      "x": 1,
+      "y": 2
+    }
+  },
+  {
+    "op": "add_operation",
+    "operation": "match",
+    "within": "scale",
+    "id": "route",
+    "position": null
   }
 ]

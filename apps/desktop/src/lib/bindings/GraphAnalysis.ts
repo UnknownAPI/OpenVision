@@ -2,6 +2,7 @@
 import type { NodeDefinition } from "./NodeDefinition";
 import type { NodeId } from "./NodeId";
 import type { NodeTypes } from "./NodeTypes";
+import type { OperationBody } from "./OperationBody";
 import type { Type } from "./Type";
 import type { VariableId } from "./VariableId";
 
@@ -25,4 +26,9 @@ variable_expressions: { [key in VariableId]: Type },
  * from the subgraphs it runs. Nodes of a registered type are
  * described by the registry instead.
  */
-definitions: { [key in NodeId]: NodeDefinition }, };
+definitions: { [key in NodeId]: NodeDefinition }, 
+/**
+ * The subgraphs every structured operation can run, in the order the
+ * node names them, whether or not they exist.
+ */
+bodies: { [key in NodeId]: Array<OperationBody> }, };

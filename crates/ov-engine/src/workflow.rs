@@ -291,15 +291,100 @@ pub enum NodeKind {
     /// Runs a subgraph once. The node's input ports are the subgraph's
     /// inputs and its output ports the subgraph's outputs.
     Call { subgraph: SubgraphId },
+    /// Runs one of two subgraphs, chosen by the input `condition`. The
+    /// other one does not run.
+    If(IfOperation),
+    /// Runs the subgraph of the case that equals the input `value`. The
+    /// others do not run.
+    Match(MatchOperation),
+}
+
+/// `if`: the subgraph to run when the condition is true and, optionally,
+/// the one to run when it is false.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IfOperation {
+    pub then: SubgraphId,
+    /// Without it nothing runs when the condition is false, and `then`
+    /// must not have outputs.
+    #[serde(rename = "else", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub otherwise: Option<SubgraphId>,
+}
+
+/// `match`: one subgraph per value of a boolean, integer, string or
+/// enumeration.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatchOperation {
+    /// The type of the value that is matched.
+    #[serde(rename = "type")]
+    pub ty: Type,
+    /// Tried in order; no two may have the same value.
+    pub cases: Vec<MatchCase>,
+    /// Runs when no case matches. Required unless the cases cover every
+    /// value of the type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub default: Option<SubgraphId>,
+}
+
+/// One case of a `match`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatchCase {
+    /// A literal of the matched type; for an enumeration its variant id.
+    pub when: Literal,
+    pub run: SubgraphId,
 }
 
 impl NodeKind {
-    /// Every subgraph the node can run.
-    pub fn subgraphs(&self) -> Vec<&SubgraphId> {
+    /// Every subgraph the node can run, with the role it has for the node:
+    /// `body`, `then`, `else`, `case <value>`, `default`. A run reports
+    /// the subgraph it ran under the same name.
+    pub fn bodies(&self) -> Vec<(String, &SubgraphId)> {
         match self {
             NodeKind::Node { .. } => Vec::new(),
-            NodeKind::Call { subgraph } => vec![subgraph],
+            NodeKind::Call { subgraph } => vec![("body".to_owned(), subgraph)],
+            NodeKind::If(operation) => std::iter::once(("then".to_owned(), &operation.then))
+                .chain(
+                    operation
+                        .otherwise
+                        .iter()
+                        .map(|subgraph| ("else".to_owned(), subgraph)),
+                )
+                .collect(),
+            NodeKind::Match(operation) => operation
+                .cases
+                .iter()
+                .map(|case| {
+                    let value = match &case.when {
+                        Literal::Bool(value) => value.to_string(),
+                        Literal::Int(value) => value.to_string(),
+                        Literal::String(value) => value.clone(),
+                        other => serde_json::to_string(other).unwrap_or_default(),
+                    };
+                    (format!("case {value}"), &case.run)
+                })
+                .chain(
+                    operation
+                        .default
+                        .iter()
+                        .map(|subgraph| ("default".to_owned(), subgraph)),
+                )
+                .collect(),
         }
+    }
+
+    /// Every subgraph the node can run.
+    pub fn subgraphs(&self) -> Vec<&SubgraphId> {
+        self.bodies()
+            .into_iter()
+            .map(|(_, subgraph)| subgraph)
+            .collect()
     }
 
     /// Stable name of the kind of operation: `node` or the key the
@@ -308,6 +393,8 @@ impl NodeKind {
         match self {
             NodeKind::Node { .. } => "node",
             NodeKind::Call { .. } => "call",
+            NodeKind::If(_) => "if",
+            NodeKind::Match(_) => "match",
         }
     }
 }
@@ -397,11 +484,22 @@ pub struct NodeDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub call: Option<SubgraphId>,
+    /// Structured operation: run one of two subgraphs.
+    #[serde(rename = "if", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub branch: Option<IfOperation>,
+    /// Structured operation: run the subgraph of the matching case.
+    #[serde(rename = "match", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub select: Option<MatchOperation>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inputs: BTreeMap<PortId, Binding>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub after: BTreeSet<NodeId>,
 }
+
+const ONE_KIND: &str =
+    "a node has either a registered `type` or exactly one operation (`call`, `if`, `match`)";
 
 impl TryFrom<NodeDocument> for NodeInstance {
     type Error = String;
@@ -412,32 +510,35 @@ impl TryFrom<NodeDocument> for NodeInstance {
             type_version,
             type_args,
             call,
+            branch,
+            select,
             inputs,
             after,
         } = document;
-        let operations = usize::from(call.is_some());
-        let kind = match (ty, call) {
+        let operation = match (call, branch, select) {
+            (None, None, None) => None,
+            (Some(subgraph), None, None) => Some(NodeKind::Call { subgraph }),
+            (None, Some(operation), None) => Some(NodeKind::If(operation)),
+            (None, None, Some(operation)) => Some(NodeKind::Match(operation)),
+            _ => return Err(ONE_KIND.into()),
+        };
+        let kind = match (ty, operation) {
             (Some(ty), None) => NodeKind::Node {
                 ty,
                 type_version: type_version
                     .ok_or("a node of a registered `type` needs a `type_version`")?,
                 type_args,
             },
-            (None, Some(subgraph)) if operations == 1 => {
+            (None, Some(operation)) => {
                 if type_version.is_some() || !type_args.is_empty() {
                     return Err(
                         "`type_version` and `type_args` belong to a node of a registered `type`"
                             .into(),
                     );
                 }
-                NodeKind::Call { subgraph }
+                operation
             }
-            _ => {
-                return Err(
-                    "a node has either a registered `type` or exactly one operation (`call`)"
-                        .into(),
-                );
-            }
+            _ => return Err(ONE_KIND.into()),
         };
         Ok(Self {
             kind,
@@ -454,6 +555,8 @@ impl From<NodeInstance> for NodeDocument {
             type_version: None,
             type_args: BTreeMap::new(),
             call: None,
+            branch: None,
+            select: None,
             inputs: instance.inputs,
             after: instance.after,
         };
@@ -468,6 +571,8 @@ impl From<NodeInstance> for NodeDocument {
                 document.type_args = type_args;
             }
             NodeKind::Call { subgraph } => document.call = Some(subgraph),
+            NodeKind::If(operation) => document.branch = Some(operation),
+            NodeKind::Match(operation) => document.select = Some(operation),
         }
         document
     }
@@ -848,4 +953,44 @@ mod tests {
         assert_eq!(Workflow::from_json(&text).unwrap(), workflow);
         assert!(text.contains(r#""type": "core.list""#), "{text}");
     }
+}
+
+/// A kind of structured operation: what a node can be instead of an
+/// instance of a registered node type.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OperationDescription {
+    /// The key the operation has in a workflow file: `call`, `if`, `match`.
+    pub id: &'static str,
+    pub display_name: &'static str,
+    pub description: &'static str,
+}
+
+/// Every kind of structured operation the engine provides. They are part of
+/// the workflow format, not registered by extensions.
+pub fn operations() -> Vec<OperationDescription> {
+    vec![
+        OperationDescription {
+            id: "call",
+            display_name: "Call",
+            description: "Runs a subgraph once. The ports of the node are the inputs and \
+                          outputs of the subgraph.",
+        },
+        OperationDescription {
+            id: "if",
+            display_name: "If",
+            description: "Runs one subgraph when the input `condition` is true and, if an \
+                          `else` is given, another when it is false. The subgraph that is \
+                          not chosen does not run. Every input a branch declares is an input \
+                          of the node; all branches produce the same outputs.",
+        },
+        OperationDescription {
+            id: "match",
+            display_name: "Match",
+            description: "Runs the subgraph of the first case whose value equals the input \
+                          `value` (a boolean, integer, string or enumeration), or the \
+                          `default`. The other subgraphs do not run. Without a default the \
+                          cases must cover every value of the type.",
+        },
+    ]
 }

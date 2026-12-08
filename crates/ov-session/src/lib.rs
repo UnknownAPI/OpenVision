@@ -21,7 +21,7 @@ pub use layout::{
     LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,
 };
 pub use session::{
-    Catalog, CatalogFunction, CatalogNode, DocumentState, ErrorView, ExpressionCheck,
-    ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PortDirection, PortRef, RunJob,
-    RunOutcome, RunView, Session, SessionError, UNDO_LIMIT,
+    Catalog, CatalogFunction, CatalogNode, CatalogOperation, DocumentState, ErrorView,
+    ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PortDirection,
+    PortRef, RunJob, RunOutcome, RunView, Session, SessionError, UNDO_LIMIT,
 };

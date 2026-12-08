@@ -11,9 +11,9 @@ use ov_core::{
     TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
-    Binding, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes, RunObserver,
-    RunOptions, VariableScope, Workflow, WorkflowFileError, backup_path, binding_dependencies,
-    compile, expression_language, expression_position,
+    Binding, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
+    OperationBody, RunObserver, RunOptions, VariableScope, Workflow, WorkflowFileError,
+    backup_path, binding_dependencies, compile, expression_language, expression_position,
 };
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +36,20 @@ pub struct Catalog {
     /// The operators, literal and reference forms, keywords and limits of
     /// the expression language. Functions are in `functions`.
     pub expression_language: ov_engine::ExpressionLanguage,
+    /// The structured operations a node can be instead of an instance of a
+    /// registered type. They are part of the engine, not of an extension.
+    pub operations: Vec<CatalogOperation>,
+}
+
+/// A kind of structured operation, by the key it has in a workflow file.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogOperation {
+    #[serde(flatten)]
+    pub operation: ov_engine::OperationDescription,
+    /// Whether [`EditCommand::AddOperation`] can create one together with
+    /// empty subgraphs for it to run.
+    pub scaffold: bool,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -132,8 +146,11 @@ pub struct DocumentState {
     /// ports follow from the subgraphs it runs. Frontends draw it from
     /// this definition exactly as they draw a registered node from its.
     pub definitions: BTreeMap<NodeId, NodeDefinition>,
-    /// `node_types`, `variable_expressions` and `definitions` of every
-    /// subgraph.
+    /// The subgraphs each of those nodes can run, with the role each has
+    /// for the node (`then`, `else`, `case 0`, …).
+    pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
+    /// `node_types`, `variable_expressions`, `definitions` and `bodies` of
+    /// every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
     /// Set when the file was written in an older format version and has
     /// been upgraded in memory. Saving writes the current version and keeps
@@ -413,6 +430,7 @@ impl Session {
                 })
                 .collect(),
             expression_language: expression_language(),
+            operations: edit::operations(),
         }
     }
 
@@ -655,6 +673,7 @@ impl Session {
             node_types: compiled.node_types,
             variable_expressions: compiled.variable_expressions,
             definitions: compiled.definitions,
+            bodies: compiled.bodies,
             subgraphs: compiled.subgraphs,
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
@@ -852,14 +871,16 @@ impl Session {
         let lowest = match (self.layout.nodes_of(subgraph), workflow.graph_of(subgraph)) {
             (Some(placed), Some(graph)) => placed
                 .iter()
-                .filter(|(id, _)| graph.nodes.contains_key(*id))
-                .map(|(_, node)| node.y)
+                .filter_map(|(id, node)| {
+                    let height = crate::layout::row_height(graph.nodes.get(id)?);
+                    Some(node.y.saturating_add(height))
+                })
                 .max(),
             _ => None,
         };
         NodeLayout {
             x: 0,
-            y: lowest.map_or(0, |y| y.saturating_add(160)),
+            y: lowest.unwrap_or(0),
             collapsed: false,
         }
     }

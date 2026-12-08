@@ -36,18 +36,18 @@
       <div class="truncate text-xs font-semibold" title={data.description}>{data.title}</div>
       <div class="truncate font-mono text-[10px] text-muted-foreground">{data.nodeId}</div>
     </div>
-    {#each data.subgraphs as subgraph (subgraph)}
+    {#each data.bodies.length === 1 ? data.bodies : [] as body (body.subgraph)}
       <button
         class="nodrag p-0.5 text-muted-foreground hover:text-foreground"
-        title="Open subgraph {subgraph}"
-        aria-label="Open subgraph {subgraph}"
-        data-open-subgraph={subgraph}
+        title="Open subgraph {body.subgraph}"
+        aria-label="Open subgraph {body.subgraph}"
+        data-open-subgraph={body.subgraph}
       >
         <FolderOpen class="size-3.5" />
       </button>
     {/each}
     {#if !data.known}
-      <span title={data.subgraphs.length > 0 ? 'A subgraph this node runs does not exist' : `Node type ${data.typeId} is not registered`}><CircleAlert class="size-3.5 text-destructive" /></span>
+      <span title={data.bodies.length > 0 ? 'A subgraph this node runs does not exist' : `Node type ${data.typeId} is not registered`}><CircleAlert class="size-3.5 text-destructive" /></span>
     {:else if data.errors.length > 0}
       <span title={data.errors.map((d) => d.message).join('\n')}><CircleAlert class="size-3.5 text-destructive" /></span>
     {:else if data.warnings.length > 0}
@@ -142,6 +142,26 @@
         </div>
       {/each}
     </div>
+    {#if data.bodies.length > 1}
+      <!-- A node that chooses between subgraphs lists them: what runs when. -->
+      <div class="border-t py-0.5" data-testid="bodies">
+        {#each data.bodies as body, index (index)}
+          <button
+            class="nodrag flex h-5 w-full items-center gap-1.5 px-2.5 text-left text-[10px] hover:bg-accent"
+            title="Open subgraph {body.subgraph}"
+            aria-label="Open subgraph {body.subgraph} ({body.role})"
+            data-open-subgraph={body.subgraph}
+            data-ran={data.ran.includes(body.role)}
+          >
+            <span class:text-muted-foreground={!data.ran.includes(body.role)} class:text-success={data.ran.includes(body.role)}>
+              {data.ran.includes(body.role) ? '▸ ' : ''}{body.role}
+            </span>
+            <span class="ml-auto truncate font-mono">{body.subgraph}</span>
+            <FolderOpen class="size-3 shrink-0 text-muted-foreground" />
+          </button>
+        {/each}
+      </div>
+    {/if}
     {#if data.runError}
       <div class="ov-text border-t border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">
         {data.runError.message}

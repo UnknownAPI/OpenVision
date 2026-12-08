@@ -24,6 +24,15 @@
       .filter((entry) => !needle || `${entry.id} ${entry.name} ${entry.description}`.toLowerCase().includes(needle));
   });
 
+  // The structured operations the backend can add together with empty
+  // subgraphs. Which ones exist is the backend's business.
+  const operations = $derived.by(() => {
+    const needle = search.trim().toLowerCase();
+    return (model.catalog?.operations ?? [])
+      .filter((operation) => operation.scaffold)
+      .filter((o) => !needle || `${o.id} ${o.display_name} ${o.description}`.toLowerCase().includes(needle));
+  });
+
   let newSubgraph = $state('');
 
   async function create() {
@@ -103,6 +112,31 @@
         <Plus class="size-3.5" />
       </button>
     </form>
+    {#if operations.length > 0}
+      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Control flow</div>
+    {/if}
+    {#each operations as operation (operation.id)}
+      <div
+        class="group flex items-start gap-1 px-2 py-1 hover:bg-accent"
+        role="listitem"
+        title="Adds the node and one empty subgraph for each of its branches"
+        data-testid="library-operation-{operation.id}"
+        ondblclick={() => model.addOperation(operation.id)}
+      >
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-xs">{operation.display_name}</div>
+          <div class="line-clamp-2 text-[10px] text-muted-foreground">{operation.description}</div>
+        </div>
+        <button
+          class="mt-0.5 p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+          title="Add to the graph shown"
+          aria-label="Add {operation.display_name}"
+          onclick={() => model.addOperation(operation.id)}
+        >
+          <Plus class="size-3.5" />
+        </button>
+      </div>
+    {/each}
     {#each groups as group (group.category)}
       <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{group.category}</div>
       {#each group.nodes as node (node.definition.id)}

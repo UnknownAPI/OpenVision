@@ -13,6 +13,7 @@ import type { NodeError } from '$lib/bindings/NodeError';
 import type { NodeInstance } from '$lib/bindings/NodeInstance';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
+import type { OperationBody } from '$lib/bindings/OperationBody';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Variable } from '$lib/bindings/Variable';
 import type { Viewport } from '$lib/bindings/Viewport';
@@ -88,8 +89,14 @@ export interface NodeView extends Record<string, unknown> {
    * backend gives the kind of operation (`core.call`).
    */
   typeId: NodeTypeId;
-  /** The subgraphs a structured operation runs; empty for a registered node. */
-  subgraphs: SubgraphId[];
+  /**
+   * The subgraphs a structured operation can run, each with the role it has
+   * for the node (`then`, `else`, `case 0`, …), as the backend reports
+   * them. Empty for a registered node.
+   */
+  bodies: OperationBody[];
+  /** The roles of the bodies the last run ran, in order (`then`, `case 1`, …). */
+  ran: string[];
   title: string;
   category: string;
   description: string;
@@ -161,6 +168,8 @@ export interface GraphContent {
   nodeTypes: { [id: string]: NodeTypes | undefined };
   /** The definitions of the structured operations among the nodes. */
   definitions: { [id: string]: NodeDefinition | undefined };
+  /** The subgraphs each of those operations can run. */
+  bodies: { [id: string]: OperationBody[] | undefined };
   positions: { [id: string]: NodeLayout | undefined };
   viewport: Viewport;
 }
@@ -178,6 +187,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       nodes: doc.workflow.nodes,
       nodeTypes: doc.node_types,
       definitions: doc.definitions,
+      bodies: doc.bodies,
       positions: doc.layout.nodes,
       viewport: doc.layout.viewport,
     };
@@ -196,6 +206,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     nodes: graph.nodes,
     nodeTypes: analysis?.node_types ?? {},
     definitions: analysis?.definitions ?? {},
+    bodies: analysis?.bodies ?? {},
     positions: layout?.nodes ?? {},
     viewport: layout?.viewport ?? { x: 0, y: 0, zoom: 1 },
   };
@@ -324,8 +335,9 @@ export function projectGraph(
       data: {
         nodeId,
         typeId,
-        subgraphs: instance.call === undefined ? [] : [instance.call],
-        title: definition?.display_name ?? instance.call ?? typeId,
+        bodies: content.bodies[nodeId] ?? [],
+        ran: (report?.nested ?? []).map((nested) => nested.label ?? 'body'),
+        title: definition?.display_name ?? typeId,
         category: definition?.category ?? '',
         description: definition?.description ?? '',
         extension: entry?.extension ?? null,

@@ -102,8 +102,12 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   compiler derives a `NodeDefinition` for each one, and frontends draw them
   from `DocumentState::definitions` with the generic renderer. Adding a kind
   means: `NodeKind`, `NodeDocument` and both conversions, the derived
-  definition, a nested `Executor` per body through `ops::Body`, and a row in
-  `docs/subgraphs.md` or its successor.
+  definition, a nested `Executor` per body through `ops::Body`,
+  `NodeKind::bodies` (roles equal the labels of `NestedRun`),
+  `ov_engine::operations`, and `docs/control-flow.md`.
+- Frontends learn which subgraphs a node runs from `DocumentState::bodies`
+  and which operations exist from `Catalog::operations`; they never read
+  `if`/`match`/`call` out of a node.
 - A graph command applies to a subgraph through `EditCommand::Within`; never
   add a second variant of a command for subgraphs.
 - A run stopped by a budget or by cancellation is invalid and is never
@@ -123,6 +127,6 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs three scenarios. The connection-drag step of the first has
+- `pnpm e2e` runs four scenarios. The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

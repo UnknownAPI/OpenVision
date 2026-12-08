@@ -82,6 +82,8 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_order` | `node`, `after` — the nodes it must run after |
 | `set_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `id` ([subgraphs.md](subgraphs.md#editing)) |
 | `within` | `subgraph`, `command` — a graph command applied inside a subgraph |
+| `replace_node` | `node`, `with` — replaces what a node is and its bindings, keeping id, position and references ([control-flow.md](control-flow.md#editing)) |
+| `add_operation` | `operation`, `within`, optional `id`, optional `position` — an `if` or `match` together with new empty subgraphs |
 
 Commands are checked for *structural* sense — the node exists, the port
 exists on that node type, an identifier is well formed — and rejected with an

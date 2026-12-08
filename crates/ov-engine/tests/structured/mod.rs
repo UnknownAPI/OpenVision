@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use ov_core::{
-    Capabilities, Diagnostic, ExecContext, Extension, ExtensionId, ExtensionManifest,
+    Capabilities, Diagnostic, EnumVariant, ExecContext, Extension, ExtensionId, ExtensionManifest,
     InputDefinition, InterfaceId, Literal, Node, NodeDefinition, NodeError, NodeTypeId,
-    OutputDefinition, PortId, Registrar, Registry, RegistryError, SDK_VERSION, Value, Version,
-    core_types, stateless,
+    OutputDefinition, PortId, Registrar, Registry, RegistryError, SDK_VERSION, TypeDefinition,
+    TypeId, Value, VariantId, Version, core_types, stateless,
 };
 use ov_engine::{
     ExecutionReport, Executor, NodeReport, RunOptions, Validity, WORKFLOW_FORMAT_VERSION, Workflow,
@@ -140,7 +140,12 @@ impl Extension for TestExtension {
                     InputDefinition::new(port("x"), "X", core_types::INT)
                         .with_default(Literal::Int(0)),
                 )
-                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT)),
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities {
+                    stateful: false,
+                    deterministic: true,
+                    side_effects: true,
+                }),
             stateless(move |ctx| {
                 let tag: Arc<str> = ctx.input("tag")?;
                 log.lock().unwrap().push(tag.to_string());
@@ -148,6 +153,16 @@ impl Extension for TestExtension {
                 ctx.set_output("x", x)
             }),
         );
+        r.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("test.size"),
+            "Size",
+            "How large a part is.",
+            vec![
+                EnumVariant::new(VariantId::from_static("small"), "Small"),
+                EnumVariant::new(VariantId::from_static("medium"), "Medium"),
+                EnumVariant::new(VariantId::from_static("large"), "Large"),
+            ],
+        ));
         Ok(())
     }
 }

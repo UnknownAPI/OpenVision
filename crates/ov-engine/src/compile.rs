@@ -14,14 +14,15 @@ use std::sync::Arc;
 use ov_core::{
     Capabilities, Compatibility, Conversion, Diagnostic, InputDefinition, InterfaceId, Literal,
     NodeDefinition, NodeFactory, NodeId, NodeTypeId, OutputDefinition, PortId, RegisteredNode,
-    Registry, SubgraphId, Type, TypeVarId, Value, ValueCheck, VariableId,
+    Registry, SubgraphId, Type, TypeKind, TypeVarId, Value, ValueCheck, VariableId, core_types,
 };
 use ov_expr::{Checked, Compiled, ErrorKind, Expr, ExprError, Missing, Scope};
 use serde::Serialize;
 
 use crate::ops;
 use crate::workflow::{
-    Binding, Graph, NodeInstance, NodeKind, Subgraph, Variable, VariableScope, Workflow,
+    Binding, Graph, MatchOperation, NodeInstance, NodeKind, Subgraph, Variable, VariableScope,
+    Workflow,
 };
 
 /// A validated workflow lowered to a linear, dependency-ordered list of
@@ -156,6 +157,20 @@ pub struct GraphAnalysis {
     /// from the subgraphs it runs. Nodes of a registered type are
     /// described by the registry instead.
     pub definitions: BTreeMap<NodeId, NodeDefinition>,
+    /// The subgraphs every structured operation can run, in the order the
+    /// node names them, whether or not they exist.
+    pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
+}
+
+/// One subgraph a structured operation can run.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OperationBody {
+    /// What the subgraph is to the node: `body`, `then`, `else`,
+    /// `case <value>`, `default`. [`crate::NestedRun::label`] uses the same
+    /// names.
+    pub role: String,
+    pub subgraph: SubgraphId,
 }
 
 /// Outcome of [`compile`].
@@ -174,7 +189,10 @@ pub struct CompileResult {
     pub variable_expressions: BTreeMap<VariableId, Type>,
     /// The ports of the structured operations in the workflow's own graph.
     pub definitions: BTreeMap<NodeId, NodeDefinition>,
-    /// The same three for every subgraph.
+    /// The subgraphs the structured operations in the workflow's own graph
+    /// can run.
+    pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
+    /// The same for every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
 }
 
@@ -733,7 +751,115 @@ fn operation_type(kind: &NodeKind) -> NodeTypeId {
     match kind {
         NodeKind::Node { ty, .. } => ty.clone(),
         NodeKind::Call { .. } => NodeTypeId::from_static("core.call"),
+        NodeKind::If(_) => NodeTypeId::from_static("core.if"),
+        NodeKind::Match(_) => NodeTypeId::from_static("core.match"),
     }
+}
+
+fn union(all: Capabilities, one: Capabilities) -> Capabilities {
+    Capabilities {
+        stateful: all.stateful || one.stateful,
+        deterministic: all.deterministic && one.deterministic,
+        side_effects: all.side_effects || one.side_effects,
+    }
+}
+
+/// The interface of a node that runs exactly one of several subgraphs.
+///
+/// Inputs are the selector followed by every input any branch declares; a
+/// branch receives the ones it declares. Outputs must be the same in every
+/// branch, because whichever runs has to produce all of them. Returns
+/// whether the branches agree.
+fn merge_branches(
+    id: &NodeId,
+    definition: &mut NodeDefinition,
+    selector: InputDefinition,
+    branches: &[(String, &SubgraphId, &CompiledSubgraph)],
+    diags: &mut Vec<Diagnostic>,
+) -> bool {
+    let mut agree = true;
+    let mut inputs: BTreeMap<PortId, InputDefinition> = BTreeMap::new();
+    let mut capabilities = Capabilities::PURE;
+    for (role, subgraph, compiled) in branches {
+        capabilities = union(capabilities, compiled.capabilities);
+        for input in &compiled.inputs {
+            let known = if input.id == selector.id {
+                Some(&selector)
+            } else {
+                inputs.get(&input.id)
+            };
+            match known {
+                Some(known) if known.ty != input.ty => {
+                    agree = false;
+                    diags.push(
+                        Diagnostic::error(
+                            "branch-input-mismatch",
+                            format!(
+                                "input `{}` is `{}` in subgraph `{subgraph}` ({role}) but `{}` elsewhere in this node",
+                                input.id, input.ty, known.ty
+                            ),
+                        )
+                        .at_node(id)
+                        .at_port(&input.id),
+                    );
+                }
+                Some(_) if input.id == selector.id => {}
+                Some(known) => {
+                    // A default is offered only where every branch agrees on it.
+                    if known.default != input.default {
+                        if let Some(entry) = inputs.get_mut(&input.id) {
+                            entry.default = None;
+                        }
+                    }
+                }
+                None => {
+                    inputs.insert(input.id.clone(), input.clone());
+                }
+            }
+        }
+    }
+    let reference = branches.first();
+    if let Some((first_role, first, reference)) = reference {
+        for (role, subgraph, compiled) in branches.iter().skip(1) {
+            let same = compiled.outputs.len() == reference.outputs.len()
+                && compiled
+                    .outputs
+                    .iter()
+                    .zip(&reference.outputs)
+                    .all(|(a, b)| a.id == b.id && a.ty == b.ty);
+            if !same {
+                agree = false;
+                let list = |outputs: &[OutputDefinition]| {
+                    if outputs.is_empty() {
+                        "nothing".to_owned()
+                    } else {
+                        outputs
+                            .iter()
+                            .map(|output| format!("`{}`: `{}`", output.id, output.ty))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }
+                };
+                diags.push(
+                    Diagnostic::error(
+                        "branch-output-mismatch",
+                        format!(
+                            "every branch must produce the same outputs: subgraph `{first}` ({first_role}) produces {}, subgraph `{subgraph}` ({role}) produces {}",
+                            list(&reference.outputs),
+                            list(&compiled.outputs)
+                        ),
+                    )
+                    .at_node(id),
+                );
+            }
+        }
+        definition.outputs = reference.outputs.clone();
+    }
+    definition.inputs = std::iter::once(selector)
+        .chain(inputs.into_values())
+        .collect();
+    definition.capabilities = capabilities;
+    agree
 }
 
 /// Builds the definition and the implementation of a structured operation
@@ -741,26 +867,129 @@ fn operation_type(kind: &NodeKind) -> NodeTypeId {
 fn operation(
     id: &NodeId,
     kind: &NodeKind,
+    registry: &Registry,
     subgraphs: &BTreeMap<&SubgraphId, CompiledSubgraph>,
     diags: &mut Vec<Diagnostic>,
 ) -> Option<Operation> {
-    let mut found = |subgraph: &SubgraphId| {
-        let compiled = subgraphs.get(subgraph);
-        if compiled.is_none() {
-            diags.push(
-                Diagnostic::error(
-                    "unknown-subgraph",
-                    format!("subgraph `{subgraph}` does not exist"),
-                )
-                .at_node(id),
-            );
+    // Every subgraph the node names must exist; all missing ones are reported.
+    let mut branches: Vec<(String, &SubgraphId, &CompiledSubgraph)> = Vec::new();
+    let mut missing = false;
+    for (role, subgraph) in kind.bodies() {
+        match subgraphs.get(subgraph) {
+            Some(compiled) => branches.push((role, subgraph, compiled)),
+            None => {
+                missing = true;
+                diags.push(
+                    Diagnostic::error(
+                        "unknown-subgraph",
+                        format!("subgraph `{subgraph}` does not exist"),
+                    )
+                    .at_node(id),
+                );
+            }
         }
-        compiled
+    }
+    if missing {
+        return None;
+    }
+    let found = |subgraph: &SubgraphId| subgraphs.get(subgraph);
+    let plans = |branches: &[(String, &SubgraphId, &CompiledSubgraph)]| {
+        branches
+            .iter()
+            .map(|(role, subgraph, compiled)| {
+                Some((
+                    role.clone(),
+                    (*subgraph).clone(),
+                    Arc::clone(compiled.plan.as_ref()?),
+                ))
+            })
+            .collect::<Option<Vec<_>>>()
     };
     match kind {
         NodeKind::Node { .. } => None,
+        NodeKind::If(operation) => {
+            let condition = PortId::from_static("condition");
+            let mut definition = NodeDefinition::new(operation_type(kind), "If")
+                .with_description(
+                    "Runs one subgraph when the condition is true and another when it is false. \
+                     The one that is not chosen does not run.",
+                )
+                .with_category("Control flow");
+            let selector = InputDefinition::new(condition.clone(), "Condition", core_types::BOOL)
+                .with_description("Decides which subgraph runs.");
+            let mut agree = merge_branches(id, &mut definition, selector, &branches, diags);
+            if operation.otherwise.is_none() && !definition.outputs.is_empty() {
+                agree = false;
+                diags.push(
+                    Diagnostic::error(
+                        "branch-output-mismatch",
+                        format!(
+                            "subgraph `{}` has outputs, so the node needs an `else` that produces them when the condition is false",
+                            operation.then
+                        ),
+                    )
+                    .at_node(id),
+                );
+            }
+            let factory = plans(&branches).filter(|_| agree).map(|plans| {
+                let mut arms: Vec<ops::Arm> = plans
+                    .into_iter()
+                    .zip([true, false])
+                    .map(|((role, subgraph, plan), when)| ops::Arm {
+                        when: Some(Value::Bool(when)),
+                        label: role,
+                        body: Some((subgraph, plan)),
+                    })
+                    .collect();
+                if operation.otherwise.is_none() {
+                    arms.push(ops::Arm {
+                        when: Some(Value::Bool(false)),
+                        label: "else".to_owned(),
+                        body: None,
+                    });
+                }
+                ops::branch(condition, arms)
+            });
+            Some(Operation {
+                definition,
+                factory,
+            })
+        }
+        NodeKind::Match(operation) => {
+            let value = PortId::from_static("value");
+            let mut definition = NodeDefinition::new(operation_type(kind), "Match")
+                .with_description(
+                    "Runs the subgraph of the case that equals the value. The others do not run.",
+                )
+                .with_category("Control flow");
+            let selector = InputDefinition::new(value.clone(), "Value", operation.ty.clone())
+                .with_description("Compared with the cases, in order.");
+            let mut agree = merge_branches(id, &mut definition, selector, &branches, diags);
+            let cases = match_cases(id, operation, registry, diags);
+            agree &= cases.is_some();
+            let factory = plans(&branches)
+                .zip(cases)
+                .filter(|_| agree)
+                .map(|(plans, cases)| {
+                    let arms = plans
+                        .into_iter()
+                        .zip(cases.into_iter().map(Some).chain(std::iter::once(None)))
+                        .map(|((role, subgraph, plan), when)| ops::Arm {
+                            label: role,
+                            when,
+                            body: Some((subgraph, plan)),
+                        })
+                        .collect();
+                    ops::branch(value, arms)
+                });
+            Some(Operation {
+                definition,
+                factory,
+            })
+        }
         NodeKind::Call { subgraph } => {
             let compiled = found(subgraph)?;
+            let _ = &branches;
             let name = if compiled.name.is_empty() {
                 subgraph.as_str()
             } else {
@@ -784,6 +1013,117 @@ fn operation(
     }
 }
 
+/// Checks the cases of a `match` and returns their values in order: the
+/// matched type must be one whose values can be listed in a file, every
+/// case a value of it, no value twice, and without a default the cases
+/// must cover the type.
+fn match_cases(
+    id: &NodeId,
+    operation: &MatchOperation,
+    registry: &Registry,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<Vec<Value>> {
+    let ty = &operation.ty;
+    if type_problem(registry, ty).is_some() {
+        // Reported where the type of the port `value` is checked.
+        return None;
+    }
+    // `Some(n)`: the type has exactly `n` values.
+    let size = match ty {
+        Type::Named(name) if name == &core_types::BOOL => Some(2),
+        Type::Named(name) if name == &core_types::INT || name == &core_types::STRING => None,
+        Type::Named(name) => match registry.type_def(name).map(|definition| &definition.kind) {
+            Some(TypeKind::Enum { variants, .. }) => Some(variants.len()),
+            _ => {
+                diags.push(
+                    Diagnostic::error(
+                        "type-mismatch",
+                        format!(
+                            "`{ty}` cannot be matched: cases are booleans, integers, strings or the variants of an enumeration"
+                        ),
+                    )
+                    .at_node(id),
+                );
+                return None;
+            }
+        },
+        _ => {
+            diags.push(
+                Diagnostic::error(
+                    "type-mismatch",
+                    format!(
+                        "`{ty}` cannot be matched: cases are booleans, integers, strings or the variants of an enumeration"
+                    ),
+                )
+                .at_node(id),
+            );
+            return None;
+        }
+    };
+    let mut ok = true;
+    let mut values: Vec<Value> = Vec::new();
+    for (index, case) in operation.cases.iter().enumerate() {
+        match registry.value_from_literal(&case.when, ty) {
+            Ok(value) => {
+                if values
+                    .iter()
+                    .any(|earlier| earlier.try_eq(&value) == Some(true))
+                {
+                    ok = false;
+                    diags.push(
+                        Diagnostic::error(
+                            "duplicate-case",
+                            format!(
+                                "case {index} has the value {}, which an earlier case already has",
+                                ops::show(&value)
+                            ),
+                        )
+                        .at_node(id),
+                    );
+                }
+                values.push(value);
+            }
+            Err(error) => {
+                ok = false;
+                diags.push(
+                    Diagnostic::error("unknown-case", format!("case {index}: {error}")).at_node(id),
+                );
+            }
+        }
+    }
+    if ok && operation.default.is_none() && size != Some(values.len()) {
+        ok = false;
+        let missing = match (ty, size) {
+            (Type::Named(name), Some(_)) if name != &core_types::BOOL => {
+                let variants = match registry.type_def(name).map(|definition| &definition.kind) {
+                    Some(TypeKind::Enum { variants, .. }) => variants.as_slice(),
+                    _ => &[],
+                };
+                let absent: Vec<String> = variants
+                    .iter()
+                    .filter(|variant| {
+                        !values.iter().any(|value| {
+                            matches!(value, Value::Enum(found) if found.variant() == &variant.id)
+                        })
+                    })
+                    .map(|variant| format!("`{}`", variant.id))
+                    .collect();
+                format!("no case for {}", absent.join(", "))
+            }
+            (_, Some(_)) => "`true` and `false` both need a case".to_owned(),
+            (_, None) => format!("the cases cannot list every `{ty}`"),
+        };
+        diags.push(
+            Diagnostic::error(
+                "match-not-exhaustive",
+                format!("{missing}; add the missing cases or a `default`"),
+            )
+            .at_node(id),
+        );
+    }
+    ok.then_some(values)
+}
+
 /// The ports of a structured operation, derived from the interfaces of the
 /// subgraphs it names. `None` for a node of a registered type and for an
 /// operation that names a subgraph which does not exist.
@@ -792,6 +1132,7 @@ fn operation(
 /// except that the capabilities are not worked out here.
 pub fn operation_definition(
     subgraphs: &BTreeMap<SubgraphId, Subgraph>,
+    registry: &Registry,
     kind: &NodeKind,
 ) -> Option<NodeDefinition> {
     let interfaces: BTreeMap<&SubgraphId, CompiledSubgraph> = kind
@@ -801,7 +1142,8 @@ pub fn operation_definition(
         .map(|(id, subgraph)| (id, CompiledSubgraph::interface(subgraph)))
         .collect();
     let anywhere = NodeId::from_static("node");
-    operation(&anywhere, kind, &interfaces, &mut Vec::new()).map(|operation| operation.definition)
+    operation(&anywhere, kind, registry, &interfaces, &mut Vec::new())
+        .map(|operation| operation.definition)
 }
 
 /// Validates `workflow` against `registry` and builds an execution plan.
@@ -884,6 +1226,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         node_types: root.analysis.node_types,
         variable_expressions: root.analysis.variable_expressions,
         definitions: root.analysis.definitions,
+        bodies: root.analysis.bodies,
         subgraphs: analyses,
     }
 }
@@ -943,12 +1286,30 @@ fn compile_graph(
     // Node definitions.
     let mut defs: BTreeMap<&NodeId, Def<'_>> = BTreeMap::new();
     let mut definitions: BTreeMap<NodeId, NodeDefinition> = BTreeMap::new();
+    let bodies: BTreeMap<NodeId, Vec<OperationBody>> = workflow
+        .nodes
+        .iter()
+        .filter(|(_, instance)| instance.node_type().is_none())
+        .map(|(id, instance)| {
+            let bodies = instance
+                .kind
+                .bodies()
+                .into_iter()
+                .map(|(role, subgraph)| OperationBody {
+                    role,
+                    subgraph: subgraph.clone(),
+                })
+                .collect();
+            (id.clone(), bodies)
+        })
+        .collect();
     for (id, instance) in workflow.nodes {
         let NodeKind::Node {
             ty, type_version, ..
         } = &instance.kind
         else {
-            if let Some(operation) = operation(id, &instance.kind, subgraphs, &mut diags) {
+            if let Some(operation) = operation(id, &instance.kind, registry, subgraphs, &mut diags)
+            {
                 definitions.insert(id.clone(), operation.definition.clone());
                 defs.insert(id, Def::Operation(Box::new(operation)));
             }
@@ -1176,6 +1537,7 @@ fn compile_graph(
                 node_types,
                 variable_expressions,
                 definitions,
+                bodies: bodies.clone(),
             },
             capabilities,
         };
@@ -1190,6 +1552,7 @@ fn compile_graph(
                 node_types,
                 variable_expressions,
                 definitions,
+                bodies: bodies.clone(),
             },
             capabilities,
         };
@@ -1340,6 +1703,7 @@ fn compile_graph(
                 node_types,
                 variable_expressions,
                 definitions,
+                bodies: bodies.clone(),
             },
             capabilities,
         };
@@ -1357,6 +1721,7 @@ fn compile_graph(
             node_types,
             variable_expressions,
             definitions,
+            bodies: bodies.clone(),
         },
         capabilities,
     }

@@ -24,6 +24,39 @@ use ov_session::{
 };
 use serde_json::Value;
 
+const GUARDED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Guarded division",
+  "inputs": { "a": { "type": "core.float", "default": 6.0 },
+              "b": { "type": "core.float", "default": 3.0 },
+              "mode": { "type": "std.image.threshold_mode", "default": "binary" } },
+  "outputs": { "q": { "type": "core.float", "source": { "node": "safe", "port": "q" } },
+               "m": { "type": "core.float", "source": { "node": "by_mode", "port": "q" } } },
+  "subgraphs": {
+    "divide": {
+      "inputs": { "a": { "type": "core.float" }, "b": { "type": "core.float" } },
+      "outputs": { "q": { "type": "core.float", "source": { "node": "op", "port": "result" } } },
+      "nodes": { "op": { "type": "std.math.divide", "type_version": 1,
+                         "inputs": { "a": { "input": "a" }, "b": { "input": "b" } } } }
+    },
+    "multiply": {
+      "inputs": { "a": { "type": "core.float" }, "b": { "type": "core.float" } },
+      "outputs": { "q": { "type": "core.float", "source": { "node": "op", "port": "result" } } },
+      "nodes": { "op": { "type": "std.math.multiply", "type_version": 1,
+                         "inputs": { "a": { "input": "a" }, "b": { "input": "b" } } } }
+    }
+  },
+  "nodes": {
+    "safe": { "if": { "then": "divide", "else": "multiply" },
+              "inputs": { "condition": { "expression": "@b != 0.0" },
+                          "a": { "input": "a" }, "b": { "input": "b" } } },
+    "by_mode": { "match": { "type": "std.image.threshold_mode",
+                            "cases": [ { "when": "binary", "run": "multiply" } ],
+                            "default": "divide" },
+                 "inputs": { "value": { "input": "mode" },
+                             "a": { "input": "a" }, "b": { "const": 2.0 } } }
+  }
+}"#;
+
 fn repo(path: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -325,6 +358,21 @@ fn frontend_fixtures_match_the_backend() {
         &mut stale,
     );
 
+    // An `if` and a `match`: drawn from derived definitions, with the
+    // subgraphs each can run, and a run that says which one ran.
+    let mut branches = self::session();
+    let branches_path = dir.join("guarded.ovflow.json");
+    std::fs::write(&branches_path, GUARDED).unwrap();
+    branches.open(&branches_path).unwrap();
+    let mut document = serde_json::to_value(branches.state()).unwrap();
+    document["path"] = Value::from("guarded.ovflow.json");
+    check("branches-document.json", &json(&document), &mut stale);
+    check(
+        "branches-run.json",
+        &json(&branches.run().unwrap()),
+        &mut stale,
+    );
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();
@@ -364,7 +412,7 @@ fn frontend_fixtures_match_the_backend() {
         .collect();
     assert_eq!(
         kinds.len(),
-        18,
+        20,
         "every command kind should be covered: {kinds:?}"
     );
 

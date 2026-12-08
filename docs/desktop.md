@@ -281,6 +281,11 @@ Stated so that nothing here is mistaken for more than it is.
 - **Expressions draw no wires.** A node output read by an expression orders
   execution but is not shown as an edge; the editor lists what is read.
   There is no syntax highlighting.
+- **Branches are created, not rewired.** An `if` or `match` is added from
+  the library with new empty subgraphs and its branches are opened from the
+  node ([control-flow.md](control-flow.md#in-the-desktop-editor)). Changing
+  which subgraphs it runs, or the cases and the type of a `match`, has no
+  form in the editor yet.
 - **Subgraphs show no run results.** A subgraph can be opened, edited,
   created and called ([subgraphs.md](subgraphs.md#in-the-desktop-editor)),
   but status, values and timings are shown on the workflow's own graph only.

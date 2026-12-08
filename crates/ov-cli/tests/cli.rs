@@ -92,6 +92,15 @@ fn everything_in_the_catalog_is_described() {
     }
     assert!(missing.is_empty(), "without a description: {missing:#?}");
 
+    let operations = catalog["operations"].as_array().unwrap();
+    assert_eq!(operations.len(), 3);
+    for operation in operations {
+        if blank(&operation["description"]) || blank(&operation["display_name"]) {
+            missing.push(format!("operation {}", operation["id"]));
+        }
+    }
+    assert!(missing.is_empty(), "without a description: {missing:#?}");
+
     let language = &catalog["expression_language"];
     assert!(language["operators"].as_array().unwrap().len() >= 20);
     assert_eq!(language["limits"]["max_nesting"], 32);
@@ -936,4 +945,99 @@ fn budgets_are_set_from_the_command_line_and_stop_a_run_as_invalid() {
 
     assert_eq!(no_time.status.code(), Some(1));
     assert_eq!(stdout_json(&no_time)["nodes"][0]["error"]["kind"], "budget");
+}
+
+const GUARDED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Guarded division",
+  "inputs": { "a": { "type": "core.float", "default": 6.0 },
+              "b": { "type": "core.float", "default": 3.0 },
+              "mode": { "type": "std.image.threshold_mode", "default": "binary" } },
+  "outputs": { "q": { "type": "core.float", "source": { "node": "safe", "port": "q" } },
+               "m": { "type": "core.float", "source": { "node": "by_mode", "port": "q" } } },
+  "subgraphs": {
+    "divide": {
+      "inputs": { "a": { "type": "core.float" }, "b": { "type": "core.float" } },
+      "outputs": { "q": { "type": "core.float", "source": { "node": "op", "port": "result" } } },
+      "nodes": { "op": { "type": "std.math.divide", "type_version": 1,
+                         "inputs": { "a": { "input": "a" }, "b": { "input": "b" } } } }
+    },
+    "multiply": {
+      "inputs": { "a": { "type": "core.float" }, "b": { "type": "core.float" } },
+      "outputs": { "q": { "type": "core.float", "source": { "node": "op", "port": "result" } } },
+      "nodes": { "op": { "type": "std.math.multiply", "type_version": 1,
+                         "inputs": { "a": { "input": "a" }, "b": { "input": "b" } } } }
+    }
+  },
+  "nodes": {
+    "safe": { "if": { "then": "divide", "else": "multiply" },
+              "inputs": { "condition": { "expression": "@b != 0.0" },
+                          "a": { "input": "a" }, "b": { "input": "b" } } },
+    "by_mode": { "match": { "type": "std.image.threshold_mode",
+                            "cases": [ { "when": "binary", "run": "multiply" } ],
+                            "default": "divide" },
+                 "inputs": { "value": { "input": "mode" },
+                             "a": { "input": "a" }, "b": { "const": 2.0 } } }
+  }
+}"#;
+
+#[test]
+fn branches_run_lazily_from_the_command_line_and_say_which_one_ran() {
+    let dir = std::env::temp_dir().join(format!("ov-cli-branches-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let workflow = dir.join("guarded.ovflow.json");
+    std::fs::write(&workflow, GUARDED).unwrap();
+    let path = workflow.to_str().unwrap();
+    let divided = ov(&["run", path, "--json"]);
+    let guarded = ov(&[
+        "run",
+        path,
+        "--input",
+        "b=0",
+        "--input",
+        "mode=binary_inverse",
+        "--json",
+    ]);
+    let text = ov(&["run", path, "--input", "b=0"]);
+    let broken = std::fs::read_to_string(&workflow)
+        .unwrap()
+        .replace(r#""default": "divide" }"#, r#""default": "nowhere" }"#);
+    std::fs::write(&workflow, broken).unwrap();
+    let invalid = ov(&["validate", path]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(divided.status.success());
+    let report = stdout_json(&divided);
+    assert_eq!(report["outputs"]["q"]["value"], 2.0);
+    assert_eq!(report["outputs"]["m"]["value"], 12.0);
+    let by = |report: &serde_json::Value, node: &str| {
+        report["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["node"] == node)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(by(&report, "safe")["node_type"], "core.if");
+    assert_eq!(by(&report, "safe")["nested"][0]["label"], "then");
+    assert_eq!(by(&report, "by_mode")["nested"][0]["label"], "case binary");
+
+    // b = 0: the division is not chosen and therefore cannot fail.
+    assert!(guarded.status.success());
+    let report = stdout_json(&guarded);
+    assert_eq!(report["outputs"]["q"]["value"], 0.0);
+    assert_eq!(by(&report, "safe")["nested"].as_array().unwrap().len(), 1);
+    assert_eq!(by(&report, "safe")["nested"][0]["subgraph"], "multiply");
+    assert_eq!(by(&report, "by_mode")["nested"][0]["label"], "default");
+    assert_eq!(report["outputs"]["m"]["value"], 3.0);
+    let text = String::from_utf8_lossy(&text.stdout).into_owned();
+    assert!(text.contains("[else: multiply]"), "{text}");
+
+    assert_eq!(invalid.status.code(), Some(2));
+    let text = String::from_utf8_lossy(&invalid.stderr).into_owned()
+        + &String::from_utf8_lossy(&invalid.stdout);
+    assert!(
+        text.contains("unknown-subgraph") && text.contains("nowhere"),
+        "{text}"
+    );
 }

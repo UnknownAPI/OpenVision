@@ -8,6 +8,11 @@ import type { SubgraphId } from "./SubgraphId";
  */
 export type NestedRun = { subgraph: SubgraphId, 
 /**
+ * What the subgraph is to the node that ran it, where the node could
+ * have run another: `then`, `else`, `case <value>`, `default`.
+ */
+label?: string, 
+/**
  * Zero-based iteration, if a loop ran the subgraph.
  */
 iteration?: number | null, status: RunStatus, duration_ns: number, 

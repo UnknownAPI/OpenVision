@@ -1,4 +1,18 @@
 {
+  "bodies": {
+    "again": [
+      {
+        "role": "body",
+        "subgraph": "scale"
+      }
+    ],
+    "first": [
+      {
+        "role": "body",
+        "subgraph": "scale"
+      }
+    ]
+  },
   "can_redo": false,
   "can_undo": false,
   "definitions": {
@@ -142,6 +156,7 @@
   "revision": 1,
   "subgraphs": {
     "scale": {
+      "bodies": {},
       "definitions": {},
       "node_types": {
         "times": {

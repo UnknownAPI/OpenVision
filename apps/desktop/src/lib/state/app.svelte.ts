@@ -219,6 +219,7 @@ export class AppModel {
       command.op === 'set_metadata' ||
       command.op === 'set_subgraph' ||
       command.op === 'remove_subgraph' ||
+      command.op === 'add_operation' ||
       command.op === 'within';
     const sent: EditCommand = scope === null || whole ? command : { op: 'within', subgraph: scope, command };
     return this.#guard(async () => {
@@ -252,6 +253,14 @@ export class AppModel {
   /** Adds a node that runs `subgraph` once to the graph that is shown. */
   addCall(subgraph: SubgraphId, position: { x: number; y: number } | null = null): Promise<boolean> {
     return this.edit({ op: 'insert_node', id: null, node: { call: subgraph }, position });
+  }
+
+  /**
+   * Adds a structured operation the catalog offers, with new empty
+   * subgraphs for it to run, to the graph that is shown.
+   */
+  addOperation(operation: string, position: { x: number; y: number } | null = null): Promise<boolean> {
+    return this.edit({ op: 'add_operation', operation, within: this.scope, id: null, position });
   }
 
   /** Creates an empty subgraph and opens it. */

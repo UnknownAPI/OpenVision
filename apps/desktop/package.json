@@ -10,7 +10,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "tauri": "tauri",
-    "e2e": "node e2e/foreground-ratio.mjs && node e2e/dimensional-inspection.mjs && node e2e/subgraphs.mjs"
+    "e2e": "node e2e/foreground-ratio.mjs && node e2e/dimensional-inspection.mjs && node e2e/subgraphs.mjs && node e2e/branches.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
