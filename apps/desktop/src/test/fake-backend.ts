@@ -8,11 +8,15 @@ import type { Backend } from '$lib/backend/api';
 import { decodePreview, type Preview } from '$lib/backend/preview';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
 import brokenDocumentJson from './fixtures/broken-document.json';
 import catalogJson from './fixtures/catalog.json';
 import documentJson from './fixtures/document.json';
+import expressionChecksJson from './fixtures/expression-checks.json';
+import expressionsDocumentJson from './fixtures/expressions-document.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
 import runJson from './fixtures/run.json';
@@ -26,6 +30,11 @@ export const fixtures = {
   emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
   brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
   variablesDocument: () => clone<DocumentState>(variablesDocumentJson),
+  /** Expression bindings on a port and a variable, one of them wrong. */
+  expressionsDocument: () => clone<DocumentState>(expressionsDocumentJson),
+  /** What the backend answered for a few drafts in `expressionsDocument`. */
+  expressionChecks: () =>
+    clone<{ target: ExpressionTarget; text: string; result: ExpressionCheck }[]>(expressionChecksJson),
   run: () => clone<RunView>(runJson),
   failedRun: () => clone<RunView>(failedRunJson),
   /** The encoded preview of the first image of `run`, as served by the app. */
@@ -87,6 +96,14 @@ export class FakeBackend implements Backend {
   candidates: PortRef[] = [];
   connectionCandidates = (node: string, port: string, direction: string) =>
     this.#answer('connectionCandidates', [node, port, direction], () => this.candidates);
+  /** Answers recorded from the real backend; anything else has no type and no problems. */
+  checks = fixtures.expressionChecks();
+  checkExpression = (target: ExpressionTarget, text: string) =>
+    this.#answer('checkExpression', [target, text], (): ExpressionCheck => {
+      const key = JSON.stringify(target);
+      const known = this.checks.find((check) => check.text === text && JSON.stringify(check.target) === key);
+      return known?.result ?? { valid: true, ty: null, expected: null, problems: [], variables: [], inputs: [], nodes: [] };
+    });
   undo = () => this.#answer('undo', [], () => this.doc);
   redo = () => this.#answer('redo', [], () => this.doc);
   updateLayout = (update: unknown) => this.#answer('updateLayout', [update], () => (this.doc = { ...this.doc, layout_dirty: true }));

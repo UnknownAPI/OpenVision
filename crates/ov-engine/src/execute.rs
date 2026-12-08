@@ -462,6 +462,10 @@ impl RunValues<'_> {
                 .flatten()
                 .ok_or_else(|| "the workflow input has no value".to_owned()),
             Source::Variable(index) => self.variable(*index),
+            Source::Expression(expression) => expression
+                .compiled
+                .evaluate(&mut |source: &Source| self.read(source))
+                .map_err(|error| format!("expression: {}", error.describe(&expression.text))),
         }
     }
 

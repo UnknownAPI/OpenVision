@@ -11,4 +11,9 @@ export type NodeTypes = {
 /**
  * The inferred or chosen argument of every resolved type parameter.
  */
-type_args: { [key in TypeVarId]: Type }, inputs: { [key in PortId]: Type }, outputs: { [key in PortId]: Type }, };
+type_args: { [key in TypeVarId]: Type }, inputs: { [key in PortId]: Type }, outputs: { [key in PortId]: Type }, 
+/**
+ * The type of the expression bound to an input, where one is bound
+ * and it type-checks.
+ */
+expressions: { [key in PortId]: Type }, };

@@ -12,7 +12,8 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::core_types::{self, CoreExtension};
-use crate::id::{ExtensionId, FieldId, NodeTypeId, TypeId, VariantId};
+use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
+use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
@@ -124,6 +125,7 @@ pub struct Registrar {
     types: Vec<TypeDefinition>,
     conversions: Vec<Conversion>,
     nodes: Vec<(NodeDefinition, Arc<dyn NodeFactory>)>,
+    functions: Vec<(FunctionDefinition, crate::function::FunctionImpl)>,
 }
 
 impl Registrar {
@@ -145,6 +147,16 @@ impl Registrar {
 
     pub fn register_node(&mut self, definition: NodeDefinition, factory: Arc<dyn NodeFactory>) {
         self.nodes.push((definition, factory));
+    }
+
+    /// Registers one signature of a function callable from expressions.
+    /// Registering the same identifier again adds an overload. The function
+    /// must be pure: its result may depend on its arguments only.
+    pub fn register_function<F>(&mut self, definition: FunctionDefinition, function: F)
+    where
+        F: Fn(&[Value]) -> Result<Value, FunctionError> + Send + Sync + 'static,
+    {
+        self.functions.push((definition, Arc::new(function)));
     }
 }
 
@@ -172,6 +184,18 @@ pub enum RegistryError {
     InvalidNode { node: NodeTypeId, reason: String },
     #[error("invalid definition of type `{ty}`: {reason}")]
     InvalidType { ty: TypeId, reason: String },
+    #[error("function `{0}` is already registered with these parameter types")]
+    DuplicateFunction(FunctionId),
+    #[error("function `{function}` is already registered by extension `{owner}`")]
+    FunctionOwned {
+        function: FunctionId,
+        owner: ExtensionId,
+    },
+    #[error("invalid definition of function `{function}`: {reason}")]
+    InvalidFunction {
+        function: FunctionId,
+        reason: String,
+    },
     #[error("extension `{extension}` failed to register: {message}")]
     Extension {
         extension: ExtensionId,
@@ -328,6 +352,8 @@ pub struct Registry {
     types: BTreeMap<TypeId, TypeDefinition>,
     conversions: BTreeMap<(TypeId, TypeId), Conversion>,
     nodes: BTreeMap<NodeTypeId, RegisteredNode>,
+    /// Every signature of every function, in registration order.
+    functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
 }
 
 impl Registry {
@@ -398,6 +424,35 @@ impl Registry {
                     extension: manifest.id.clone(),
                 },
             );
+        }
+        for (definition, implementation) in registrar.functions {
+            staged.validate_function(&definition)?;
+            let overloads = staged.functions.entry(definition.id.clone()).or_default();
+            if let Some(existing) = overloads.first() {
+                if existing.extension != manifest.id {
+                    return Err(RegistryError::FunctionOwned {
+                        function: definition.id,
+                        owner: existing.extension.clone(),
+                    });
+                }
+            }
+            let same_parameters = |other: &RegisteredFunction| {
+                other.definition.params.len() == definition.params.len()
+                    && other
+                        .definition
+                        .params
+                        .iter()
+                        .zip(&definition.params)
+                        .all(|(a, b)| a.ty == b.ty)
+            };
+            if overloads.iter().any(same_parameters) {
+                return Err(RegistryError::DuplicateFunction(definition.id));
+            }
+            overloads.push(RegisteredFunction {
+                definition,
+                implementation,
+                extension: manifest.id.clone(),
+            });
         }
         staged.extensions.insert(manifest.id.clone(), manifest);
         *self = staged;
@@ -585,6 +640,60 @@ impl Registry {
         Ok(())
     }
 
+    fn validate_function(&self, definition: &FunctionDefinition) -> Result<(), RegistryError> {
+        let invalid = |reason: String| RegistryError::InvalidFunction {
+            function: definition.id.clone(),
+            reason,
+        };
+        if !is_callable_name(definition.id.as_str()) {
+            return Err(invalid(
+                "the name must consist of dot-separated words of lowercase letters, digits \
+                 and `_`, each starting with a letter"
+                    .into(),
+            ));
+        }
+        let mut declared = BTreeSet::new();
+        for param in &definition.type_params {
+            if !declared.insert(&param.id) {
+                return Err(invalid(format!("duplicate type parameter `{}`", param.id)));
+            }
+        }
+        let check = |what: &str, ty: &Type| {
+            let mut used = Vec::new();
+            ty.variables(&mut used);
+            for var in used {
+                if !declared.contains(var) {
+                    return Err(invalid(format!(
+                        "{what} uses the undeclared type parameter `{var}`"
+                    )));
+                }
+            }
+            self.check_signature_type(ty).map_err(|e| match e {
+                TypeError::Unknown(ty) => RegistryError::UnknownType {
+                    ty,
+                    context: format!("{what} of function `{}`", definition.id),
+                },
+                other => invalid(format!("{what}: {other}")),
+            })
+        };
+        let mut determined = Vec::new();
+        for param in &definition.params {
+            check(&format!("parameter `{}`", param.name), &param.ty)?;
+            param.ty.variables(&mut determined);
+        }
+        check("the result", &definition.result)?;
+        // A type parameter must be determined by the arguments of a call.
+        for param in &definition.type_params {
+            if !determined.contains(&&param.id) {
+                return Err(invalid(format!(
+                    "type parameter `{}` does not occur in any parameter type",
+                    param.id
+                )));
+            }
+        }
+        Ok(())
+    }
+
     pub fn extensions(&self) -> impl Iterator<Item = &ExtensionManifest> {
         self.extensions.values()
     }
@@ -605,6 +714,17 @@ impl Registry {
     /// All registered nodes, ordered by identifier.
     pub fn nodes(&self) -> impl Iterator<Item = &RegisteredNode> {
         self.nodes.values()
+    }
+
+    /// The signatures registered under a function name, in registration
+    /// order; empty if there is no such function.
+    pub fn function(&self, id: &str) -> &[RegisteredFunction] {
+        self.functions.get(id).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Every signature of every function, ordered by name.
+    pub fn functions(&self) -> impl Iterator<Item = &RegisteredFunction> {
+        self.functions.values().flatten()
     }
 
     /// Looks up a conversion, implicit or explicit.

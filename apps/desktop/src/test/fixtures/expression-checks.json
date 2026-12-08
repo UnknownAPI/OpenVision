@@ -1,0 +1,219 @@
+[
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [
+        "measured"
+      ],
+      "nodes": [],
+      "problems": [],
+      "ty": "core.float",
+      "valid": true,
+      "variables": [
+        "nominal"
+      ]
+    },
+    "target": {
+      "kind": "input",
+      "node": "check",
+      "port": "a"
+    },
+    "text": "abs(@measured - nominal)"
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [
+        "measured"
+      ],
+      "nodes": [],
+      "problems": [],
+      "ty": "core.float",
+      "valid": true,
+      "variables": [
+        "nominal"
+      ]
+    },
+    "target": {
+      "kind": "input",
+      "node": "check",
+      "port": "a"
+    },
+    "text": "abs(@measured - nominal) * 2"
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [
+        "measured"
+      ],
+      "nodes": [],
+      "problems": [
+        {
+          "code": "unknown-variable",
+          "column": 17,
+          "end": 22,
+          "line": 1,
+          "message": "variable `nominl` is not declared",
+          "start": 16
+        }
+      ],
+      "ty": null,
+      "valid": false,
+      "variables": [
+        "nominl"
+      ]
+    },
+    "target": {
+      "kind": "input",
+      "node": "check",
+      "port": "a"
+    },
+    "text": "abs(@measured - nominl)"
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [],
+      "nodes": [],
+      "problems": [
+        {
+          "code": "expression-syntax",
+          "column": 17,
+          "end": 16,
+          "line": 1,
+          "message": "expected a value, found the end of the expression",
+          "start": 16
+        }
+      ],
+      "ty": null,
+      "valid": false,
+      "variables": []
+    },
+    "target": {
+      "kind": "input",
+      "node": "check",
+      "port": "a"
+    },
+    "text": "abs(@measured - "
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [],
+      "nodes": [],
+      "problems": [
+        {
+          "code": "type-mismatch",
+          "column": null,
+          "end": null,
+          "line": null,
+          "message": "expected `core.float` but the source is `core.bool`",
+          "start": null
+        }
+      ],
+      "ty": "core.bool",
+      "valid": false,
+      "variables": [
+        "nominal"
+      ]
+    },
+    "target": {
+      "kind": "input",
+      "node": "check",
+      "port": "a"
+    },
+    "text": "nominal > 1"
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [],
+      "nodes": [],
+      "problems": [
+        {
+          "code": "expression-syntax",
+          "column": 1,
+          "end": 0,
+          "line": 1,
+          "message": "the expression is empty",
+          "start": 0
+        }
+      ],
+      "ty": null,
+      "valid": false,
+      "variables": []
+    },
+    "target": {
+      "kind": "input",
+      "node": "check",
+      "port": "a"
+    },
+    "text": ""
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [],
+      "nodes": [],
+      "problems": [],
+      "ty": "core.float",
+      "valid": true,
+      "variables": [
+        "nominal",
+        "tolerance"
+      ]
+    },
+    "target": {
+      "kind": "variable",
+      "variable": "upper"
+    },
+    "text": "nominal + tolerance"
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [],
+      "nodes": [],
+      "problems": [],
+      "ty": "core.float",
+      "valid": true,
+      "variables": [
+        "nominal",
+        "tolerance"
+      ]
+    },
+    "target": {
+      "kind": "variable",
+      "variable": "upper"
+    },
+    "text": "nominal - tolerance"
+  },
+  {
+    "result": {
+      "expected": "core.float",
+      "inputs": [],
+      "nodes": [],
+      "problems": [
+        {
+          "code": "variable-cycle",
+          "column": null,
+          "end": null,
+          "line": null,
+          "message": "variables `upper` are defined in terms of each other",
+          "start": null
+        }
+      ],
+      "ty": null,
+      "valid": false,
+      "variables": [
+        "upper"
+      ]
+    },
+    "target": {
+      "kind": "variable",
+      "variable": "upper"
+    },
+    "text": "upper + 1"
+  }
+]

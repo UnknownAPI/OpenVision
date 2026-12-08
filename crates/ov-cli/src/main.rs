@@ -13,7 +13,7 @@ use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Type, Value, VariableI
 use ov_engine::{
     BenchOptions, ExecutionReport, Executor, NodeStatus, PreparationBench, RunOptions, RunStatus,
     Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow, benchmark_preparation,
-    compile, run_benchmark, run_suite,
+    compile, describe_diagnostic, run_benchmark, run_suite,
 };
 use serde::Serialize;
 
@@ -26,7 +26,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// List loaded extensions, types and node definitions.
+    /// List loaded extensions, types, node definitions and expression functions.
     Nodes {
         /// Print machine-readable JSON.
         #[arg(long)]
@@ -154,10 +154,18 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             extension: &'a ov_core::ExtensionId,
         }
         #[derive(Serialize)]
+        struct FunctionEntry<'a> {
+            #[serde(flatten)]
+            definition: &'a ov_core::FunctionDefinition,
+            signature: String,
+            extension: &'a ov_core::ExtensionId,
+        }
+        #[derive(Serialize)]
         struct Catalog<'a> {
             extensions: Vec<&'a ov_core::ExtensionManifest>,
             types: Vec<&'a ov_core::TypeDefinition>,
             nodes: Vec<NodeEntry<'a>>,
+            functions: Vec<FunctionEntry<'a>>,
         }
         print_json(&Catalog {
             extensions: registry.extensions().collect(),
@@ -167,6 +175,14 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                 .map(|node| NodeEntry {
                     definition: &node.definition,
                     extension: &node.extension,
+                })
+                .collect(),
+            functions: registry
+                .functions()
+                .map(|function| FunctionEntry {
+                    definition: &function.definition,
+                    signature: function.definition.signature(),
+                    extension: &function.extension,
                 })
                 .collect(),
         })?;
@@ -212,6 +228,15 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             )
         );
     }
+    println!("Functions (for expressions):");
+    for function in registry.functions() {
+        println!(
+            "  {} — {} [{}]",
+            function.definition.signature(),
+            function.definition.description,
+            function.extension
+        );
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -230,7 +255,7 @@ fn validate(registry: &Registry, path: &Path, json: bool) -> Result<ExitCode, Fa
         })?;
     } else {
         for diagnostic in &result.diagnostics {
-            println!("{diagnostic}");
+            println!("{}", describe_diagnostic(&workflow, diagnostic));
         }
         match &result.plan {
             Some(plan) => {
@@ -299,7 +324,7 @@ fn prepare(
     let workflow = Workflow::load(path)?;
     let result = compile(&workflow, registry);
     for diagnostic in &result.diagnostics {
-        eprintln!("{diagnostic}");
+        eprintln!("{}", describe_diagnostic(&workflow, diagnostic));
     }
     let Some(plan) = result.plan else {
         return Err(Failure(format!("workflow `{}` is invalid", path.display())));

@@ -45,6 +45,12 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `invalid-variable` | error | a variable declaration contradicts its scope (constant without value, execution variable without source, …) |
 | `unknown-variable` | error | a binding or variable source names an undeclared variable (also: undeclared variable supplied at run time) |
 | `variable-cycle` | error | variables are defined in terms of each other; names them |
+| `expression-syntax` | error | the text of an expression binding is not an expression |
+| `expression-too-complex` | error | an expression exceeds the length or nesting limits |
+| `unknown-function` | error | an expression calls a function no extension registered |
+| `unknown-field` | error | an expression reads or sets a field the structure does not have |
+| `untyped-expression` | error | `none`, `#variant`, `{…}` or `[]` where nothing says which type is meant |
+| `expression-evaluation` | error | an expression that reads only constants always fails (division by zero, overflow, …) |
 | `node-version-mismatch` | warning | instance authored against another definition version |
 | `missing-workflow-input` | error (run time) | no value and no default |
 | `invalid-value` | error (run time) | a node output, supplied workflow input or supplied variable does not have the shape of its resolved type (wrong variant, element or field) |
@@ -54,6 +60,14 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 
 Each diagnostic carries a location (node, port, interface id and/or
 variable id). Variables are described in [variables.md](variables.md).
+
+A diagnostic about an expression is located at the port or variable the
+expression belongs to and also carries a `span`, the byte range of the
+affected text. The `unknown-…` and `type-mismatch` codes are used inside
+expressions with the same meaning as for bindings. Expressions are parsed
+and type-checked here, once per compilation; a run never parses
+([expressions.md](expressions.md)). `ov_engine::describe_diagnostic` renders
+a diagnostic with the line, column and text of its span.
 
 Nodes are processed in dependency order, so that the types of a generic
 node's inputs are known when its parameters are resolved
@@ -89,6 +103,16 @@ Run status: `completed`, `failed`, `cancelled`. Each published output is
 criteria is a **completed** run with a valid `false`; a run that could not
 measure is **failed** with invalid outputs. The two never collapse into one
 another.
+
+### Expressions at run time
+
+An input bound to an expression is evaluated when its node gathers its
+inputs; a variable computed by an expression when it is first read. A failing
+evaluation (integer overflow, division by zero, a non-finite result, an index
+out of range, a failing function) is a failure of that node with kind
+`invalid_input`: its dependants are skipped and published outputs it feeds
+are invalid. It is never a wrong value and never a rejected part. See
+[expressions.md](expressions.md#evaluation-failures).
 
 ### Determinism and observability
 

@@ -62,6 +62,56 @@ parameter resolved per node instance
 | `std.optional.unwrap_or` | optional: Optional<T>, fallback: T | value: T | The held value, or Fallback when there is none. |
 | `std.value.identity` | value: T | result: T | Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published. |
 
+## Expression functions
+
+Functions that [expressions](expressions.md) can call. They are registered by
+`ov-std` like its nodes; an extension adds its own the same way. `t` is a
+type parameter: `max(a: t, b: t) -> t` accepts any two values of one
+comparable type, and an integer next to a float is converted to float.
+
+A function that cannot compute its result fails, which fails the evaluation
+of the expression (see [expressions.md](expressions.md#evaluation-failures)).
+A float result that is infinite or not a number is always a failure.
+
+| Signature | Description |
+| --- | --- |
+| `abs(x: core.int) -> core.int` | Absolute value. |
+| `abs(x: core.float) -> core.float` | Absolute value. |
+| `atan2(y: core.float, x: core.float) -> core.float` | Angle in radians of the point (`x`, `y`), from -π to π. |
+| `ceil(x: core.float) -> core.int` | The smallest integer not below `x`. |
+| `clamp(x: t, low: t, high: t) -> t` | `x` limited to the range from `low` to `high`. Fails if `low` is above `high`. |
+| `contains(items: core.list<t>, value: t) -> core.bool` | Whether an element equals `value`. |
+| `contains(text: core.string, part: core.string) -> core.bool` | Whether `part` occurs in `text`. |
+| `cos(x: core.float) -> core.float` | Cosine of an angle in radians. |
+| `exp(x: core.float) -> core.float` | e raised to the power `x`. |
+| `first(items: core.list<t>) -> core.optional<t>` | The first element; absent for an empty list. |
+| `floor(x: core.float) -> core.int` | The largest integer not above `x`. |
+| `hypot(x: core.float, y: core.float) -> core.float` | Length of the hypotenuse: the distance of (`x`, `y`) from the origin. |
+| `is_some(value: core.optional<t>) -> core.bool` | Whether an optional value is present. |
+| `largest(items: core.list<t>) -> core.optional<t>` | The largest element; absent for an empty list. |
+| `last(items: core.list<t>) -> core.optional<t>` | The last element; absent for an empty list. |
+| `length(items: core.list<t>) -> core.int` | Number of elements. |
+| `length(text: core.string) -> core.int` | Number of characters. |
+| `ln(x: core.float) -> core.float` | Natural logarithm. Fails unless `x` is above zero. |
+| `max(a: t, b: t) -> t` | The larger of two values. |
+| `mean(items: core.list<core.float>) -> core.float` | Arithmetic mean of the elements. Fails for an empty list. |
+| `min(a: t, b: t) -> t` | The smaller of two values. |
+| `pow(base: core.float, exponent: core.float) -> core.float` | `base` raised to the power `exponent`. |
+| `round(x: core.float) -> core.int` | The nearest integer; halves round away from zero. |
+| `sin(x: core.float) -> core.float` | Sine of an angle in radians. |
+| `smallest(items: core.list<t>) -> core.optional<t>` | The smallest element; absent for an empty list. |
+| `sqrt(x: core.float) -> core.float` | Square root. Fails for a negative number. |
+| `sum(items: core.list<core.int>) -> core.int` | Sum of the elements; 0 for an empty list. |
+| `sum(items: core.list<core.float>) -> core.float` | Sum of the elements; 0 for an empty list. |
+| `to_string(value: core.int) -> core.string` | The integer as text. |
+| `to_string(value: core.float) -> core.string` | The number as text, in the shortest form that reads back as the same number. |
+| `to_string(value: core.bool) -> core.string` | `true` or `false`. |
+
+`min`, `max`, `clamp`, `smallest` and `largest` need a comparable type
+(numbers and strings, for example); `contains` on a list needs an equatable
+one. `crates/ov-cli/tests/cli.rs` (`every_standard_function_is_documented`)
+fails when a signature is missing from this table.
+
 ## Semantics worth knowing
 
 - **These are data operations, not control flow.** Every input of a node is

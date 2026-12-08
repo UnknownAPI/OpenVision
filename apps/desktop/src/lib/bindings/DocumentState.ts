@@ -3,6 +3,8 @@ import type { Diagnostic } from "./Diagnostic";
 import type { Layout } from "./Layout";
 import type { NodeId } from "./NodeId";
 import type { NodeTypes } from "./NodeTypes";
+import type { Type } from "./Type";
+import type { VariableId } from "./VariableId";
 import type { Workflow } from "./Workflow";
 
 /**
@@ -37,6 +39,11 @@ diagnostics: Array<Diagnostic>,
  * types themselves.
  */
 node_types: { [key in NodeId]: NodeTypes }, 
+/**
+ * The type of the source expression of every variable computed by an
+ * expression that type-checks.
+ */
+variable_expressions: { [key in VariableId]: Type }, 
 /**
  * Set when the file was written in an older format version and has
  * been upgraded in memory. Saving writes the current version and keeps

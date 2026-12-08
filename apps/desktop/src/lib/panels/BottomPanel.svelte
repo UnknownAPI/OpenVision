@@ -36,7 +36,7 @@
             severity: 'error',
             code: `node-${node.error.kind}`.replaceAll('_', '-'),
             message: node.error.message,
-            location: { node: node.node, port: null, interface: null, variable: null },
+            location: { node: node.node, port: null, interface: null, variable: null, span: null },
           },
         });
       }
@@ -48,7 +48,7 @@
           severity: 'error',
           code: model.error.kind.replaceAll('_', '-'),
           message: model.error.message,
-          location: { node: null, port: null, interface: null, variable: null },
+          location: { node: null, port: null, interface: null, variable: null, span: null },
         },
       });
     }

@@ -100,6 +100,8 @@
               <span class="text-primary">⇠ {port.detail}</span>
             {:else if port.kind === 'variable'}
               <span class="text-primary" title="Variable {port.variable}">◆ {port.detail}</span>
+            {:else if port.kind === 'expression'}
+              <span class="text-primary" title={port.detail}>ƒ {port.detail}</span>
             {:else if port.kind === 'unbound'}
               <span class="text-destructive">unbound</span>
             {:else if port.type}

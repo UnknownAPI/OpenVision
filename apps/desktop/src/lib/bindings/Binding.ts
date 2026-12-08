@@ -8,4 +8,4 @@ import type { VariableId } from "./VariableId";
 /**
  * The single source of an input port's value.
  */
-export type Binding = { "const": Literal } | { "connection": { node: NodeId, port: PortId, } } | { "input": InterfaceId } | { "variable": VariableId };
+export type Binding = { "const": Literal } | { "connection": { node: NodeId, port: PortId, } } | { "input": InterfaceId } | { "variable": VariableId } | { "expression": string };

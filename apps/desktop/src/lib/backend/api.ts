@@ -9,6 +9,8 @@ import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
+import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import type { NodeId } from '$lib/bindings/NodeId';
@@ -28,6 +30,8 @@ export interface Backend {
   applyEdit(command: EditCommand): Promise<DocumentState>;
   /** The ports a connection starting at this port could end at, judged by the compiler. */
   connectionCandidates(node: NodeId, port: PortId, direction: PortDirection): Promise<PortRef[]>;
+  /** What the compiler makes of `text` as the expression of `target`; changes nothing. */
+  checkExpression(target: ExpressionTarget, text: string): Promise<ExpressionCheck>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;

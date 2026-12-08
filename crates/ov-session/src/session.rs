@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ov_core::{
-    CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, Image, InterfaceId, Literal,
-    NodeDefinition, NodeId, PortId, Registry, TypeDefinition, Value, ValueSummary, VariableId,
+    CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
+    InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry, Type, TypeDefinition, Value,
+    ValueSummary, VariableId,
 };
 use ov_engine::{
-    ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions, VariableScope,
-    Workflow, WorkflowFileError, backup_path, compile,
+    Binding, ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions,
+    VariableScope, Workflow, WorkflowFileError, backup_path, binding_dependencies, compile,
+    expression_position,
 };
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +31,62 @@ pub struct Catalog {
     pub extensions: Vec<ExtensionManifest>,
     pub types: Vec<TypeDefinition>,
     pub nodes: Vec<CatalogNode>,
+    /// Functions that expressions can call, one entry per signature.
+    pub functions: Vec<CatalogFunction>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogFunction {
+    pub definition: FunctionDefinition,
+    /// The signature as text, e.g. `clamp(x: t, low: t, high: t) -> t`.
+    pub signature: String,
+    /// The extension that registered the function.
+    pub extension: ExtensionId,
+}
+
+/// The place an expression is (or would be) written in.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ExpressionTarget {
+    /// The binding of an input port.
+    Input { node: NodeId, port: PortId },
+    /// The source of an execution variable.
+    Variable { variable: VariableId },
+}
+
+/// A problem with an expression, positioned for a text editor.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ExpressionProblem {
+    pub code: String,
+    pub message: String,
+    /// The affected text in UTF-16 code units, the unit of a JavaScript
+    /// string. Absent if the problem concerns the expression as a whole.
+    pub start: Option<u32>,
+    pub end: Option<u32>,
+    /// One-based line and column (in characters) of `start`.
+    pub line: Option<u32>,
+    pub column: Option<u32>,
+}
+
+/// What the compiler makes of an expression in a given place, without the
+/// document being changed.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ExpressionCheck {
+    /// No problem was found: binding the expression leaves the place valid.
+    pub valid: bool,
+    /// The type of the expression, if it type-checks.
+    pub ty: Option<Type>,
+    /// The type the place requires, if it is known.
+    pub expected: Option<Type>,
+    pub problems: Vec<ExpressionProblem>,
+    /// What the expression reads.
+    pub variables: Vec<VariableId>,
+    pub inputs: Vec<InterfaceId>,
+    pub nodes: Vec<NodeId>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -63,6 +121,9 @@ pub struct DocumentState {
     /// resolved by the compiler. Frontends display these; they never infer
     /// types themselves.
     pub node_types: BTreeMap<NodeId, NodeTypes>,
+    /// The type of the source expression of every variable computed by an
+    /// expression that type-checks.
+    pub variable_expressions: BTreeMap<VariableId, Type>,
     /// Set when the file was written in an older format version and has
     /// been upgraded in memory. Saving writes the current version and keeps
     /// the original as a backup next to it.
@@ -322,7 +383,94 @@ impl Session {
                     extension: node.extension.clone(),
                 })
                 .collect(),
+            functions: self
+                .registry
+                .functions()
+                .map(|function| CatalogFunction {
+                    signature: function.definition.signature(),
+                    definition: function.definition.clone(),
+                    extension: function.extension.clone(),
+                })
+                .collect(),
         }
+    }
+
+    /// Checks `text` as the expression of `target` with the real compiler,
+    /// on a copy of the workflow. Editors call this while the user types;
+    /// they do not parse or type expressions themselves.
+    pub fn check_expression(
+        &self,
+        target: &ExpressionTarget,
+        text: &str,
+    ) -> Result<ExpressionCheck, SessionError> {
+        let binding = Binding::Expression(text.to_owned());
+        let command = match target {
+            ExpressionTarget::Input { node, port } => EditCommand::SetBinding {
+                node: node.clone(),
+                port: port.clone(),
+                binding: Some(binding.clone()),
+            },
+            ExpressionTarget::Variable { variable } => {
+                let mut declaration = self
+                    .workflow
+                    .variables
+                    .get(variable)
+                    .cloned()
+                    .ok_or_else(|| EditError::UnknownVariable(variable.clone()))?;
+                declaration.source = Some(binding.clone());
+                EditCommand::SetVariable {
+                    id: variable.clone(),
+                    variable: declaration,
+                }
+            }
+        };
+        let mut trial = self.workflow.clone();
+        edit::apply(&mut trial, &self.registry, command)?;
+        let compiled = compile(&trial, &self.registry);
+        let before = compile(&self.workflow, &self.registry).diagnostics;
+
+        let here = |diagnostic: &Diagnostic| match target {
+            ExpressionTarget::Input { node, port } => {
+                diagnostic.location.node.as_ref() == Some(node)
+                    && diagnostic.location.port.as_ref() == Some(port)
+            }
+            ExpressionTarget::Variable { variable } => {
+                diagnostic.location.variable.as_ref() == Some(variable)
+            }
+        };
+        // A cycle is reported at one of its members, not necessarily here.
+        let caused = |diagnostic: &Diagnostic| {
+            matches!(diagnostic.code, "cycle" | "variable-cycle") && !before.contains(diagnostic)
+        };
+        let problems: Vec<ExpressionProblem> = compiled
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.is_error() && (here(diagnostic) || caused(diagnostic)))
+            .map(|diagnostic| expression_problem(diagnostic, text))
+            .collect();
+        let (ty, expected) = match target {
+            ExpressionTarget::Input { node, port } => {
+                let types = compiled.node_types.get(node);
+                (
+                    types.and_then(|types| types.expressions.get(port).cloned()),
+                    types.and_then(|types| types.inputs.get(port).cloned()),
+                )
+            }
+            ExpressionTarget::Variable { variable } => (
+                compiled.variable_expressions.get(variable).cloned(),
+                trial.variables.get(variable).map(|decl| decl.ty.clone()),
+            ),
+        };
+        let read = binding_dependencies(&binding);
+        Ok(ExpressionCheck {
+            valid: problems.is_empty(),
+            ty,
+            expected,
+            problems,
+            variables: read.variables.into_iter().collect(),
+            inputs: read.inputs.into_iter().collect(),
+            nodes: read.nodes.into_iter().collect(),
+        })
     }
 
     pub fn workflow(&self) -> &Workflow {
@@ -439,6 +587,7 @@ impl Session {
         let diagnostics = compiled.diagnostics;
         DocumentState {
             node_types: compiled.node_types,
+            variable_expressions: compiled.variable_expressions,
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
@@ -809,5 +958,24 @@ fn to_node_layout(position: Position) -> NodeLayout {
         x: clamp(position.x),
         y: clamp(position.y),
         collapsed: false,
+    }
+}
+
+/// Positions a diagnostic of an expression for a text editor.
+fn expression_problem(diagnostic: &Diagnostic, text: &str) -> ExpressionProblem {
+    let utf16 = |offset: usize| {
+        let prefix = text.get(..offset.min(text.len())).unwrap_or(text);
+        u32::try_from(prefix.encode_utf16().count()).unwrap_or(u32::MAX)
+    };
+    let span = diagnostic.location.span;
+    let position = span.map(|span| expression_position(text, span.start));
+    let narrow = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+    ExpressionProblem {
+        code: diagnostic.code.to_owned(),
+        message: diagnostic.message.clone(),
+        start: span.map(|span| utf16(span.start)),
+        end: span.map(|span| utf16(span.end)),
+        line: position.map(|(line, _)| narrow(line)),
+        column: position.map(|(_, column)| narrow(column)),
     }
 }

@@ -132,6 +132,30 @@ On the canvas the port shows the variable's display name. The binding stores
 the identifier, so renaming a variable changes what is displayed and nothing
 else.
 
+### Expressions
+
+An input's source can be set to "Expression" in the inspector, and an
+execution variable's source to "expression…" in the workflow panel. Both open
+the same multiline editor (`ExpressionEditor.svelte`):
+
+- The draft starts from an expression that reads what the port read before
+  (a variable becomes `name`, a workflow input `@name`, a connection
+  `$node.port`, a scalar constant its literal). Nothing is stored until
+  **Apply** (Ctrl+Enter); Escape or Revert discards the draft.
+- While typing, the draft is sent to the backend (`check_expression`,
+  debounced). The editor shows the inferred type, the type the place expects,
+  every problem with `line:column` — clicking one selects the affected text —
+  and what the expression reads.
+- Completion offers the variables, workflow inputs, node outputs and
+  registered functions (with their signatures) that contain the word being
+  typed; Tab or a click inserts one. Names that need backquotes are inserted
+  with them.
+- On the canvas the port shows `ƒ` and the text.
+
+The frontend contains no parser and no typing rules for the language. What
+it knows is how names are spelled (`src/lib/expression.ts`): when a name
+needs backquotes and which sigil a workflow input or node output takes.
+
 ### Editors and inspectors from type definitions
 
 The frontend never decides what a type is. The catalog carries every
@@ -254,6 +278,9 @@ Stated so that nothing here is mistaken for more than it is.
 - **No visual grouping, comments, copy/paste, node renaming or alignment
   tools.** The layout format stores positions, viewport, collapsed state and
   run inputs only.
+- **Expressions draw no wires.** A node output read by an expression orders
+  execution but is not shown as an edge; the editor lists what is read.
+  There is no syntax highlighting.
 - **Layout changes are not undoable.**
 - **Constants exist for serializable types only.** Images and opaque
   extension values must be connected or bound to a workflow input.

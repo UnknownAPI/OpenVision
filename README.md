@@ -67,6 +67,7 @@ Run. A workflow saved from the editor runs unchanged with `ov run`.
 | Types, values, images | [docs/type-system.md](docs/type-system.md) |
 | Standard node library | [docs/standard-library.md](docs/standard-library.md) |
 | Variables | [docs/variables.md](docs/variables.md) |
+| Expressions | [docs/expressions.md](docs/expressions.md) |
 | File formats | [docs/project-format.md](docs/project-format.md) |
 | Editing API for frontends | [docs/editing-session.md](docs/editing-session.md) |
 | Desktop application | [docs/desktop.md](docs/desktop.md) |

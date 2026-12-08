@@ -13,6 +13,7 @@ ts = ["dep:ts-rs", "ov-core/ts"]
 [dependencies]
 ts-rs = { workspace = true, optional = true }
 ov-core.workspace = true
+ov-expr.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

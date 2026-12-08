@@ -19,7 +19,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ov_session::{
-    DEFAULT_MAX_PREVIEW_DIMENSION, EditCommand, LayoutUpdate, Session, encode_preview,
+    DEFAULT_MAX_PREVIEW_DIMENSION, EditCommand, ExpressionTarget, LayoutUpdate, Session,
+    encode_preview,
 };
 use serde_json::Value;
 
@@ -177,6 +178,71 @@ fn frontend_fixtures_match_the_backend() {
     let mut document = serde_json::to_value(variables.state()).unwrap();
     document["path"] = Value::from("variables.ovflow.json");
     check("variables-document.json", &json(&document), &mut stale);
+
+    // Expression bindings: one valid on a port, one computing a variable and
+    // one with an error, plus what the backend answers while one is edited.
+    let mut expressions = self::session();
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 2, "name": "Expressions",
+      "inputs": {"measured": {"type": "core.float", "default": 10.2}},
+      "outputs": {
+        "within": {"type": "core.bool", "source": {"node": "check", "port": "result"}}
+      },
+      "variables": {
+        "nominal": {"name": "Nominal", "type": "core.float", "scope": "constant",
+                    "value": 10.0, "unit": "mm"},
+        "tolerance": {"name": "Tolerance", "type": "core.float",
+                      "scope": "configuration", "value": 0.5},
+        "upper": {"type": "core.float", "scope": "execution",
+                  "source": {"expression": "nominal + tolerance"}}
+      },
+      "nodes": {
+        "check": {"type": "std.math.less_or_equal", "type_version": 1,
+                  "inputs": {"a": {"expression": "abs(@measured - nominal)"},
+                             "b": {"variable": "tolerance"}}},
+        "scaled": {"type": "std.math.add", "type_version": 1,
+                   "inputs": {"a": {"expression": "upper * factor"}, "b": {"const": 1.0}}}
+      }
+    }"#;
+    let expressions_path = dir.join("expressions.ovflow.json");
+    std::fs::write(&expressions_path, workflow).unwrap();
+    expressions.open(&expressions_path).unwrap();
+    let mut document = serde_json::to_value(expressions.state()).unwrap();
+    document["path"] = Value::from("expressions.ovflow.json");
+    check("expressions-document.json", &json(&document), &mut stale);
+
+    let on_port = ExpressionTarget::Input {
+        node: ov_core::NodeId::from_static("check"),
+        port: ov_core::PortId::from_static("a"),
+    };
+    let on_variable = ExpressionTarget::Variable {
+        variable: ov_core::VariableId::from_static("upper"),
+    };
+    let checks: Vec<Value> = [
+        (&on_port, "abs(@measured - nominal)"),
+        (&on_port, "abs(@measured - nominal) * 2"),
+        (&on_port, "abs(@measured - nominl)"),
+        (&on_port, "abs(@measured - "),
+        (&on_port, "nominal > 1"),
+        (&on_port, ""),
+        (&on_variable, "nominal + tolerance"),
+        (&on_variable, "nominal - tolerance"),
+        (&on_variable, "upper + 1"),
+    ]
+    .into_iter()
+    .map(|(target, text)| {
+        serde_json::json!({
+            "target": target,
+            "text": text,
+            "result": expressions.check_expression(target, text).unwrap(),
+        })
+    })
+    .collect();
+    check(
+        "expression-checks.json",
+        &json(&Value::from(checks)),
+        &mut stale,
+    );
 
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.

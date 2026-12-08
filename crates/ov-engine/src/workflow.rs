@@ -203,6 +203,9 @@ pub enum Binding {
     Input(InterfaceId),
     /// A workflow variable, by identifier.
     Variable(VariableId),
+    /// A typed expression over variables, workflow inputs and node outputs
+    /// (see `docs/expressions.md`). The text is stored as written.
+    Expression(String),
 }
 
 #[derive(Debug, thiserror::Error)]

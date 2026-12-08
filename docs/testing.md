@@ -68,7 +68,10 @@ produced by the real registry and engine in
 longer matches what the backend produces, so the two sides cannot drift
 apart unnoticed. `edit-commands.json` goes the other way: the Rust test
 deserializes it into `EditCommand`s and frontend tests compare the commands
-the components emit with its entries.
+the components emit with its entries. `expression-checks.json` records what
+the backend answers for a handful of expression drafts (valid, misspelt,
+unfinished, wrongly typed, cyclic); the test double replays them, so the
+expression editor is tested against real diagnostics and positions.
 
 Because nodes are rendered from definitions, "the example extension's node
 works without frontend changes" is tested directly: the catalog fixture
@@ -80,13 +83,16 @@ tests. One test also renders a node type that exists only in the test.
 `pnpm e2e` (from `apps/desktop`) starts the built `openvision-studio` binary
 on a copy of the example and drives the window through the web view's
 debugging protocol — real mouse and keyboard events, real Tauri commands,
-the real engine. 53 checks: opening a file in the previous format, loading, dynamic nodes, library search, editing
+the real engine. 70 checks: opening a file in the previous format, loading, dynamic nodes, library search, editing
 a constant, rejected input, undo/redo, validation and problem navigation,
 deleting, connecting by dragging, moving a node, running, results, timings,
 selecting and inspecting images, the binary image channel, themes, choosing
 an enum variant from a selector built from backend metadata and re-running,
 saving (with the backup of the upgraded file), LF line endings, layout in the sidecar only, and finally `ov run` on the
-saved file with equal results.
+saved file with equal results; then, in a new document, declaring a variable,
+binding it, renaming it and overriding it for a run, and writing an
+expression: diagnosis while typing, the inferred type, Apply, a run that
+publishes its value, undo and redo.
 
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. Native file dialogs cannot be driven this way and are not covered.

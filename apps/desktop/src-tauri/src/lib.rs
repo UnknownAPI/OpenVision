@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ov_core::{NodeId, PortId, Registry};
 use ov_session::{
-    Catalog, DocumentState, EditCommand, ErrorView, LayoutUpdate, PortDirection, PortRef, RunView,
-    Session, SessionError, encode_preview, parse_preview_request,
+    Catalog, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
+    LayoutUpdate, PortDirection, PortRef, RunView, Session, SessionError, encode_preview,
+    parse_preview_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -89,6 +90,18 @@ fn connection_candidates(
     state
         .session()
         .connection_candidates(&node, &port, direction)
+}
+
+#[tauri::command(async)]
+fn check_expression(
+    state: State<'_, AppState>,
+    target: ExpressionTarget,
+    text: String,
+) -> CommandResult<ExpressionCheck> {
+    state
+        .session()
+        .check_expression(&target, &text)
+        .map_err(view)
 }
 
 #[tauri::command(async)]
@@ -214,6 +227,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             save_document,
             apply_edit,
             connection_candidates,
+            check_expression,
             undo,
             redo,
             update_layout,

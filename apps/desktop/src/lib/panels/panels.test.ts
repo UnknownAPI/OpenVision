@@ -139,7 +139,7 @@ describe('Inspector', () => {
     model.focusNode('invert');
     const select = within(await screen.findByTestId('inspector-input-image')).getByLabelText('Source of Image') as HTMLSelectElement;
     // An image cannot be typed in: no "Constant" choice.
-    expect([...select.options].map((o) => o.value)).toEqual(['default', 'input', 'connection']);
+    expect([...select.options].map((o) => o.value)).toEqual(['default', 'input', 'expression', 'connection']);
     expect(select.value).toBe('connection');
   });
 

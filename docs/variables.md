@@ -40,8 +40,11 @@ stateful nodes.
 - `type` is any type expression ([type-system.md](type-system.md)).
 - `value` is a constant of that type. Required for `constant`; the optional
   default of `configuration`; not allowed for `execution`.
-- `source` is a binding (`const`, `connection`, `input` or `variable`).
-  Required for `execution`; not allowed otherwise.
+- `source` is a binding (`const`, `connection`, `input`, `variable` or
+  `expression`). Required for `execution`; not allowed otherwise. With
+  `{"expression": "abs(@measured - nominal)"}` the variable is computed from
+  other variables, inputs and node outputs ([expressions.md](expressions.md));
+  the result must be of the declared type or convert to it implicitly.
 - `unit` and `description` are informational.
 - The section is omitted when there are no variables.
 
@@ -101,6 +104,7 @@ All of them are undoable like every other edit.
 ## Not implemented
 
 - Assignment: no node or expression writes a variable (see the ADR).
+  Expressions read variables; an execution variable can be *defined* by one.
 - Variables shared between workflows, and recipe files.
 - Publishing a variable directly: route it through `std.value.identity`.
 - Showing variable values of the last run in the editor, other than through

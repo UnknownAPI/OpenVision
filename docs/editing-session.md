@@ -31,12 +31,13 @@ session.save(None)?;
 
 | Operation | Effect |
 | --- | --- |
-| `catalog()` | Extensions, types and node definitions registered in the backend. |
+| `catalog()` | Extensions, types, node definitions and expression functions registered in the backend. |
 | `state()` | A `DocumentState` snapshot (see below). Validates the workflow. |
 | `new_document()`, `open(path)`, `close_document()` | Replace the document. History, run results and images are dropped. |
 | `save(path)` | Writes the workflow and the layout; `None` saves in place. |
 | `apply(command)` | One semantic edit. All-or-nothing. |
 | `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
+| `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
 | `undo()`, `redo()` | Step through semantic edits. |
 | `update_layout(update)` | Editor-only state. Never touches the workflow. |
 | `run()` / `begin_run()` + `finish_run()` | Execute the current workflow. |
@@ -50,7 +51,9 @@ session.save(None)?;
 whole `workflow`, the whole `layout`, the `diagnostics` of validating the
 current workflow, `valid` (no error diagnostics), `layout_warning`,
 `node_types` (the concrete types the compiler resolved for every node's ports
-and type parameters) and `migrated_from` (set while a file upgraded from an
+and type parameters, and the type of every expression bound to a port),
+`variable_expressions` (the type of every variable's source expression) and
+`migrated_from` (set while a file upgraded from an
 older format has not been saved).
 
 A snapshot of a typical workflow is a few kilobytes. Sending all of it after
@@ -65,7 +68,7 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | --- | --- |
 | `add_node` | `node_type`, optional `id`, optional `position` |
 | `remove_nodes` | `nodes` — also removes their connections and published outputs |
-| `set_binding` | `node`, `port`, `binding` (`null` restores the default) |
+| `set_binding` | `node`, `port`, `binding` (`null` restores the default). An expression is the binding `{"expression": "<text>"}` ([expressions.md](expressions.md)) |
 | `connect` | `from_node`, `from_port`, `to_node`, `to_port` |
 | `disconnect` | `node`, `port` |
 | `set_type_argument` | `node`, `param`, `type` (`null` leaves the parameter to inference) |
@@ -81,6 +84,22 @@ exists on that node type, an identifier is well formed — and rejected with an
 required to leave the workflow valid: connecting incompatible ports succeeds
 and produces a `type-mismatch` diagnostic, exactly as it would in a file
 loaded from disk. An editor must be able to pass through invalid states.
+
+### Checking an expression while it is edited
+
+`check_expression` answers with an `ExpressionCheck`: `valid`, `ty` (the type
+of the expression in that place, if it type-checks), `expected` (the type the
+port or variable requires, if known), `problems` and the `variables`,
+`inputs` and `nodes` the text reads. Each problem has the diagnostic `code`
+and `message` and, when it concerns part of the text, `start`/`end` in UTF-16
+code units (what a JavaScript string and a text area count in) plus a
+one-based `line` and `column`.
+
+It applies the binding to a copy of the workflow and runs the ordinary
+compiler, so the answer is exactly what `state()` would report after the
+edit, including a cycle the expression would close. An expression with
+problems can still be stored: like any other binding it is then a diagnostic
+of the document, not a refused command.
 
 ## Revisions, dirtiness and undo
 

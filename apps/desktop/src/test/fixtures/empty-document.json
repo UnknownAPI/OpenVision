@@ -18,6 +18,7 @@
   "path": null,
   "revision": 0,
   "valid": true,
+  "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
     "format_version": 2,

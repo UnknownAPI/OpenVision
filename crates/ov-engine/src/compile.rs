@@ -16,6 +16,7 @@ use ov_core::{
     NodeId, NodeTypeId, PortId, RegisteredNode, Registry, Type, TypeVarId, Value, ValueCheck,
     VariableId,
 };
+use ov_expr::{Checked, Compiled, ErrorKind, Expr, ExprError, Missing, Scope};
 use serde::Serialize;
 
 use crate::workflow::{Binding, NodeInstance, Variable, VariableScope, Workflow};
@@ -68,6 +69,15 @@ pub(crate) enum Source {
     /// A configuration or execution variable (constants are folded into
     /// [`Source::Const`]).
     Variable(usize),
+    /// A checked expression; its references are sources of the other kinds.
+    Expression(Box<PlanExpression>),
+}
+
+pub(crate) struct PlanExpression {
+    pub compiled: Compiled<Source>,
+    /// The text as written, to say where an evaluation failed. It is never
+    /// parsed again.
+    pub text: Arc<str>,
 }
 
 pub(crate) struct PlanVariable {
@@ -123,6 +133,9 @@ pub struct NodeTypes {
     pub type_args: BTreeMap<TypeVarId, Type>,
     pub inputs: BTreeMap<PortId, Type>,
     pub outputs: BTreeMap<PortId, Type>,
+    /// The type of the expression bound to an input, where one is bound
+    /// and it type-checks.
+    pub expressions: BTreeMap<PortId, Type>,
 }
 
 /// Outcome of [`compile`].
@@ -133,6 +146,9 @@ pub struct CompileResult {
     /// Resolved types per node instance, available even when the workflow
     /// has errors. Nodes of unregistered types are absent.
     pub node_types: BTreeMap<NodeId, NodeTypes>,
+    /// The type of the source expression of every variable that has one
+    /// which type-checks.
+    pub variable_expressions: BTreeMap<VariableId, Type>,
 }
 
 impl CompileResult {
@@ -146,6 +162,132 @@ enum Resolved {
     Node(NodeId, PortId),
     Input(usize),
     Variable(usize),
+    Expression(Box<Compiled<Resolved>>, Arc<str>),
+}
+
+/// Every expression of a workflow, parsed once per compilation and keyed by
+/// its text.
+type Parsed<'a> = BTreeMap<&'a str, Result<Expr, ExprError>>;
+
+fn parse_expressions(workflow: &Workflow) -> Parsed<'_> {
+    let node_bindings = workflow
+        .nodes
+        .values()
+        .flat_map(|instance| instance.inputs.values());
+    let variable_sources = workflow
+        .variables
+        .values()
+        .filter_map(|variable| variable.source.as_ref());
+    let mut parsed = Parsed::new();
+    for binding in node_bindings.chain(variable_sources) {
+        if let Binding::Expression(text) = binding {
+            parsed
+                .entry(text.as_str())
+                .or_insert_with(|| ov_expr::parse(text));
+        }
+    }
+    parsed
+}
+
+/// What a binding reads directly. Names that are not valid identifiers
+/// cannot refer to anything and are left out.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BindingDependencies {
+    pub nodes: BTreeSet<NodeId>,
+    pub variables: BTreeSet<VariableId>,
+    pub inputs: BTreeSet<InterfaceId>,
+}
+
+/// What `binding` reads directly: the other end of a connection, or every
+/// name an expression mentions. An expression that does not parse reads
+/// nothing.
+pub fn binding_dependencies(binding: &Binding) -> BindingDependencies {
+    match binding {
+        Binding::Expression(text) => match ov_expr::parse(text) {
+            Ok(expr) => dependencies(binding, Some(&expr)),
+            Err(_) => BindingDependencies::default(),
+        },
+        other => dependencies(other, None),
+    }
+}
+
+fn dependencies(binding: &Binding, expr: Option<&Expr>) -> BindingDependencies {
+    let mut found = BindingDependencies::default();
+    match binding {
+        Binding::Const(_) => {}
+        Binding::Connection { node, .. } => {
+            found.nodes.insert(node.clone());
+        }
+        Binding::Input(input) => {
+            found.inputs.insert(input.clone());
+        }
+        Binding::Variable(variable) => {
+            found.variables.insert(variable.clone());
+        }
+        Binding::Expression(_) => {
+            if let Some(expr) = expr {
+                let references = expr.references();
+                found.nodes = references
+                    .outputs
+                    .iter()
+                    .filter_map(|(node, _)| NodeId::new(node).ok())
+                    .collect();
+                found.variables = references
+                    .variables
+                    .iter()
+                    .filter_map(|name| VariableId::new(name).ok())
+                    .collect();
+                found.inputs = references
+                    .inputs
+                    .iter()
+                    .filter_map(|name| InterfaceId::new(name).ok())
+                    .collect();
+            }
+        }
+    }
+    found
+}
+
+fn parsed_dependencies(binding: &Binding, parsed: &Parsed<'_>) -> BindingDependencies {
+    let expr = match binding {
+        Binding::Expression(text) => parsed.get(text.as_str()).and_then(|r| r.as_ref().ok()),
+        _ => None,
+    };
+    dependencies(binding, expr)
+}
+
+/// A diagnostic as one line of text. One that is about part of an
+/// expression also says where: line, column and the text concerned.
+pub fn describe_diagnostic(workflow: &Workflow, diagnostic: &Diagnostic) -> String {
+    let location = &diagnostic.location;
+    let binding = match (&location.node, &location.port, &location.variable) {
+        (Some(node), Some(port), _) => workflow
+            .nodes
+            .get(node)
+            .and_then(|instance| instance.inputs.get(port)),
+        (_, _, Some(variable)) => workflow
+            .variables
+            .get(variable)
+            .and_then(|declaration| declaration.source.as_ref()),
+        _ => None,
+    };
+    let excerpt = match (binding, location.span) {
+        (Some(Binding::Expression(text)), Some(span)) => text
+            .get(span.start..span.end)
+            .map(|excerpt| (ov_expr::position(text, span.start), excerpt)),
+        _ => None,
+    };
+    match excerpt {
+        Some(((line, column), "")) => format!("{diagnostic} (at {line}:{column})"),
+        Some(((line, column), excerpt)) => {
+            format!("{diagnostic} (at {line}:{column}, `{excerpt}`)")
+        }
+        None => diagnostic.to_string(),
+    }
+}
+
+fn expression_diagnostic(error: ExprError) -> Diagnostic {
+    Diagnostic::error(error.kind.code(), error.message).at_span(error.span)
 }
 
 /// A variable declaration after validation.
@@ -163,28 +305,13 @@ struct DeclaredVariable<'a> {
     node_deps: BTreeSet<&'a NodeId>,
 }
 
-/// Nodes a binding reads directly.
-fn binding_nodes(binding: &Binding) -> Vec<&NodeId> {
-    match binding {
-        Binding::Connection { node, .. } => vec![node],
-        Binding::Const(_) | Binding::Input(_) | Binding::Variable(_) => Vec::new(),
-    }
-}
-
-/// Variables a binding reads directly.
-fn binding_variables(binding: &Binding) -> Vec<&VariableId> {
-    match binding {
-        Binding::Variable(variable) => vec![variable],
-        Binding::Const(_) | Binding::Input(_) | Binding::Connection { .. } => Vec::new(),
-    }
-}
-
 /// Validates the variable declarations and works out what each variable
 /// depends on. Sources are type-checked later, once the nodes are typed:
 /// readers only need the declared type.
 fn declare_variables<'a>(
     workflow: &'a Workflow,
     registry: &Registry,
+    parsed: &Parsed<'_>,
     diags: &mut Vec<Diagnostic>,
 ) -> Vec<DeclaredVariable<'a>> {
     let invalid = |message: &str| Diagnostic::error("invalid-variable", message);
@@ -267,8 +394,8 @@ fn declare_variables<'a>(
     for (position, variable) in declared.iter().enumerate() {
         let reads = edges.entry(position).or_default();
         if let Some(source) = &variable.decl.source {
-            for referenced in binding_variables(source) {
-                if let Some(&other) = index.get(referenced) {
+            for referenced in parsed_dependencies(source, parsed).variables {
+                if let Some(&other) = index.get(&referenced) {
                     reads.insert(other);
                 }
             }
@@ -304,8 +431,8 @@ fn declare_variables<'a>(
             continue;
         };
         let mut node_deps: BTreeSet<&NodeId> = BTreeSet::new();
-        for node in binding_nodes(source) {
-            if let Some((key, _)) = workflow.nodes.get_key_value(node) {
+        for node in parsed_dependencies(source, parsed).nodes {
+            if let Some((key, _)) = workflow.nodes.get_key_value(&node) {
                 node_deps.insert(key);
             }
         }
@@ -343,6 +470,8 @@ enum Sourced {
     Typed(Resolved, Type),
     /// The binding is wrong; the diagnostic says why.
     Invalid(Diagnostic),
+    /// The expression is wrong, possibly in several places.
+    Rejected(Vec<Diagnostic>),
     /// The source cannot be typed because of a problem reported elsewhere.
     Unknown,
 }
@@ -512,7 +641,8 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         });
     }
 
-    let variables = declare_variables(workflow, registry, &mut diags);
+    let parsed = parse_expressions(workflow);
+    let variables = declare_variables(workflow, registry, &parsed, &mut diags);
     let variable_index: BTreeMap<&VariableId, usize> = variables
         .iter()
         .enumerate()
@@ -556,12 +686,13 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     for (id, instance) in &workflow.nodes {
         let node_deps = deps.entry(id).or_default();
         for binding in instance.inputs.values() {
-            for node in binding_nodes(binding) {
+            let read = parsed_dependencies(binding, &parsed);
+            for node in &read.nodes {
                 if let Some((key, _)) = workflow.nodes.get_key_value(node) {
                     node_deps.insert(key);
                 }
             }
-            for variable in binding_variables(binding) {
+            for variable in &read.variables {
                 if let Some(&position) = variable_index.get(variable) {
                     node_deps.extend(variables[position].node_deps.iter().copied());
                 }
@@ -609,6 +740,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             variables: &variables,
             variable_index: &variable_index,
             node_types: &node_types,
+            parsed: &parsed,
         };
         let (types, inputs) = context.resolve(id, instance, registered, &mut diags);
         node_types.insert(id.clone(), types);
@@ -616,6 +748,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     }
 
     // Sources of execution variables, now that every node is typed.
+    let mut variable_expressions: BTreeMap<VariableId, Type> = BTreeMap::new();
     let mut variable_sources: Vec<Option<(Resolved, Option<Conversion>)>> =
         Vec::with_capacity(variables.len());
     for variable in &variables {
@@ -630,25 +763,34 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
                 variables: &variables,
                 variable_index: &variable_index,
                 node_types: &node_types,
+                parsed: &parsed,
             };
             let expected = &variable.decl.ty;
-            let outcome = match context.sourced(binding) {
+            let sourced = context.sourced(binding, Some(expected));
+            if let (Binding::Expression(_), Sourced::Typed(_, ty)) = (binding, &sourced) {
+                variable_expressions.insert(variable.id.clone(), ty.clone());
+            }
+            let outcome = match sourced {
                 Sourced::Literal(literal) => registry
                     .value_from_literal(&literal, expected)
                     .map(|value| (Resolved::Const(value), None))
                     .map_err(|e| {
-                        Some(Diagnostic::error("type-mismatch", format!("constant: {e}")))
+                        vec![Diagnostic::error("type-mismatch", format!("constant: {e}"))]
                     }),
                 Sourced::Typed(resolved, ty) => convertible(registry, &ty, expected)
                     .map(|conversion| (resolved, conversion))
-                    .map_err(|e| Some(Diagnostic::error("type-mismatch", e))),
-                Sourced::Invalid(diagnostic) => Err(Some(diagnostic)),
-                Sourced::Missing | Sourced::Unknown => Err(None),
+                    .map_err(|e| vec![Diagnostic::error("type-mismatch", e)]),
+                Sourced::Invalid(diagnostic) => Err(vec![diagnostic]),
+                Sourced::Rejected(diagnostics) => Err(diagnostics),
+                Sourced::Missing | Sourced::Unknown => Err(Vec::new()),
             };
             match outcome {
                 Ok(source) => entry = Some(source),
-                Err(Some(diagnostic)) => diags.push(diagnostic.at_variable(variable.id)),
-                Err(None) => {}
+                Err(problems) => diags.extend(
+                    problems
+                        .into_iter()
+                        .map(|problem| problem.at_variable(variable.id)),
+                ),
             }
         }
         variable_sources.push(entry);
@@ -704,6 +846,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             plan: None,
             diagnostics: diags,
             node_types,
+            variable_expressions,
         };
     }
 
@@ -832,6 +975,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             plan: None,
             diagnostics: diags,
             node_types,
+            variable_expressions,
         };
     }
     CompileResult {
@@ -844,6 +988,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         }),
         diagnostics: diags,
         node_types,
+        variable_expressions,
     }
 }
 
@@ -871,6 +1016,12 @@ fn lower_source(
             }
             Source::Variable(index)
         }
+        Resolved::Expression(compiled, text) => {
+            let compiled = compiled.map_references(|reference| {
+                lower_source(reference, slots, step_index, variables, deps)
+            })?;
+            Source::Expression(Box::new(PlanExpression { compiled, text }))
+        }
     })
 }
 
@@ -883,23 +1034,144 @@ struct NodeContext<'a> {
     variables: &'a [DeclaredVariable<'a>],
     variable_index: &'a BTreeMap<&'a VariableId, usize>,
     node_types: &'a BTreeMap<NodeId, NodeTypes>,
+    parsed: &'a Parsed<'a>,
+}
+
+impl Scope<Resolved> for NodeContext<'_> {
+    fn variable(&self, name: &str) -> Result<(Resolved, Type), Missing> {
+        match VariableId::new(name) {
+            Ok(id) => self.referenced(&Binding::Variable(id)),
+            Err(_) => Err(Missing::Unknown {
+                kind: ErrorKind::UnknownVariable,
+                message: format!("variable `{name}` is not declared"),
+            }),
+        }
+    }
+
+    fn input(&self, name: &str) -> Result<(Resolved, Type), Missing> {
+        match InterfaceId::new(name) {
+            Ok(id) => self.referenced(&Binding::Input(id)),
+            Err(_) => Err(Missing::Unknown {
+                kind: ErrorKind::UnknownInput,
+                message: format!("workflow input `{name}` is not declared"),
+            }),
+        }
+    }
+
+    fn output(&self, node: &str, port: &str) -> Result<(Resolved, Type), Missing> {
+        let unknown_node = || Missing::Unknown {
+            kind: ErrorKind::UnknownNode,
+            message: format!("node `{node}` does not exist"),
+        };
+        let node_id = NodeId::new(node).map_err(|_| unknown_node())?;
+        if !self.workflow.nodes.contains_key(&node_id) {
+            return Err(unknown_node());
+        }
+        let port_id = PortId::new(port).map_err(|_| Missing::Unknown {
+            kind: ErrorKind::UnknownPort,
+            message: format!("node `{node}` has no output port `{port}`"),
+        })?;
+        self.referenced(&Binding::Connection {
+            node: node_id,
+            port: port_id,
+        })
+    }
 }
 
 impl NodeContext<'_> {
     /// Finds where an input gets its value and what type that source has.
-    fn source(&self, instance: &NodeInstance, input: &InputDefinition) -> Sourced {
+    /// `hint` is the port's type as far as it is known before inference.
+    fn source(
+        &self,
+        instance: &NodeInstance,
+        input: &InputDefinition,
+        hint: Option<&Type>,
+    ) -> Sourced {
         match instance.inputs.get(&input.id) {
             None => match &input.default {
                 Some(literal) => Sourced::Literal(literal.clone()),
                 None => Sourced::Missing,
             },
-            Some(binding) => self.sourced(binding),
+            Some(binding) => self.sourced(binding, hint),
         }
     }
 
-    /// The source a binding names and the type it provides.
-    fn sourced(&self, binding: &Binding) -> Sourced {
+    /// What a name in an expression refers to.
+    fn referenced(&self, binding: &Binding) -> Result<(Resolved, Type), Missing> {
+        match self.sourced(binding, None) {
+            Sourced::Typed(resolved, ty) => Ok((resolved, ty)),
+            Sourced::Invalid(diagnostic) => Err(Missing::Unknown {
+                kind: match diagnostic.code {
+                    "unknown-variable" => ErrorKind::UnknownVariable,
+                    "unknown-workflow-input" => ErrorKind::UnknownInput,
+                    "unknown-output-port" => ErrorKind::UnknownPort,
+                    _ => ErrorKind::UnknownNode,
+                },
+                message: diagnostic.message,
+            }),
+            // Reported where the problem is.
+            _ => Err(Missing::Unavailable),
+        }
+    }
+
+    /// Type-checks an expression. One that reads nothing that can change
+    /// between runs is evaluated here, once.
+    fn expression(&self, text: &str, hint: Option<&Type>) -> Sourced {
+        let expr = match self.parsed.get(text) {
+            Some(Ok(expr)) => expr,
+            Some(Err(error)) => {
+                return Sourced::Rejected(vec![expression_diagnostic(error.clone())]);
+            }
+            None => {
+                return Sourced::Invalid(Diagnostic::error(
+                    "internal",
+                    "compiler invariant violated: expression was not parsed",
+                ));
+            }
+        };
+        match ov_expr::check(expr, self, self.registry, hint) {
+            Checked::Errors(errors) => {
+                Sourced::Rejected(errors.into_iter().map(expression_diagnostic).collect())
+            }
+            Checked::Unavailable => Sourced::Unknown,
+            Checked::Ok(compiled) => {
+                let ty = compiled.ty().clone();
+                let constant = compiled
+                    .references()
+                    .iter()
+                    .all(|reference| matches!(reference, Resolved::Const(_)));
+                if !constant {
+                    return Sourced::Typed(
+                        Resolved::Expression(Box::new(compiled), Arc::from(text)),
+                        ty,
+                    );
+                }
+                let folded = compiled.evaluate(&mut |reference: &Resolved| match reference {
+                    Resolved::Const(value) => Ok(value.clone()),
+                    _ => Err("not a constant".to_owned()),
+                });
+                match folded {
+                    Ok(value) => Sourced::Typed(Resolved::Const(value), ty),
+                    Err(error) => {
+                        let diagnostic = Diagnostic::error(
+                            "expression-evaluation",
+                            format!("the expression always fails: {}", error.message),
+                        );
+                        Sourced::Rejected(vec![match error.span {
+                            Some(span) => diagnostic.at_span(span),
+                            None => diagnostic,
+                        }])
+                    }
+                }
+            }
+        }
+    }
+
+    /// The source a binding names and the type it provides. `hint` is the
+    /// type expected of an expression, if it is known.
+    fn sourced(&self, binding: &Binding, hint: Option<&Type>) -> Sourced {
         match binding {
+            Binding::Expression(text) => self.expression(text, hint),
             Binding::Const(literal) => Sourced::Literal(literal.clone()),
             Binding::Connection { node, port } => {
                 if !self.workflow.nodes.contains_key(node) {
@@ -1011,17 +1283,24 @@ impl NodeContext<'_> {
             }
         }
 
+        // An expression is checked against the type of its port where that
+        // does not depend on the expression itself.
+        let explicit = inference.substitution();
         let sources: Vec<(&InputDefinition, Sourced)> = definition
             .inputs
             .iter()
-            .map(|input| (input, self.source(instance, input)))
+            .map(|input| {
+                let hint = input.ty.substitute(&explicit);
+                let hint = hint.is_concrete().then_some(&hint);
+                (input, self.source(instance, input, hint))
+            })
             .collect();
 
         // A source that cannot be typed because of a problem elsewhere must
         // not be blamed on this node as well.
         let blocked = sources
             .iter()
-            .any(|(_, source)| matches!(source, Sourced::Unknown));
+            .any(|(_, source)| matches!(source, Sourced::Unknown | Sourced::Rejected(_)));
         let mut conflicting: BTreeSet<PortId> = BTreeSet::new();
         if definition.is_generic() {
             for (input, source) in &sources {
@@ -1119,11 +1398,20 @@ impl NodeContext<'_> {
         let mut inputs = Vec::new();
         for (input, source) in sources {
             let located = |d: Diagnostic| d.at_node(id).at_port(&input.id);
+            if let (Some(Binding::Expression(_)), Sourced::Typed(_, ty)) =
+                (instance.inputs.get(&input.id), &source)
+            {
+                types.expressions.insert(input.id.clone(), ty.clone());
+            }
             let expected = input.ty.substitute(&substitution);
             if !expected.is_concrete() {
                 // The unresolved parameter has been reported at the node.
-                if let Sourced::Invalid(diagnostic) = source {
-                    diags.push(located(diagnostic));
+                match source {
+                    Sourced::Invalid(diagnostic) => diags.push(located(diagnostic)),
+                    Sourced::Rejected(diagnostics) => {
+                        diags.extend(diagnostics.into_iter().map(located));
+                    }
+                    _ => {}
                 }
                 continue;
             }
@@ -1143,26 +1431,27 @@ impl NodeContext<'_> {
                         .value_from_literal(&literal, &expected)
                         .map(|value| (Resolved::Const(value), None))
                         .map_err(|e| {
-                            Some(Diagnostic::error("type-mismatch", format!("{what}: {e}")))
+                            vec![Diagnostic::error("type-mismatch", format!("{what}: {e}"))]
                         })
                 }
                 Sourced::Missing => match registry.default_value(&expected) {
                     Some(value) => Ok((Resolved::Const(value), None)),
-                    None => Err(Some(Diagnostic::error(
+                    None => Err(vec![Diagnostic::error(
                         "missing-input",
                         format!(
                             "input `{}` has no default and must be bound",
                             input.display_name
                         ),
-                    ))),
+                    )]),
                 },
                 // The conflict on this port already says what is wrong.
-                Sourced::Typed(..) if conflicting.contains(&input.id) => Err(None),
+                Sourced::Typed(..) if conflicting.contains(&input.id) => Err(Vec::new()),
                 Sourced::Typed(resolved, ty) => convertible(registry, &ty, &expected)
                     .map(|conversion| (resolved, conversion))
-                    .map_err(|e| Some(Diagnostic::error("type-mismatch", e))),
-                Sourced::Invalid(diagnostic) => Err(Some(diagnostic)),
-                Sourced::Unknown => Err(None),
+                    .map_err(|e| vec![Diagnostic::error("type-mismatch", e)]),
+                Sourced::Invalid(diagnostic) => Err(vec![diagnostic]),
+                Sourced::Rejected(diagnostics) => Err(diagnostics),
+                Sourced::Unknown => Err(Vec::new()),
             };
             match outcome {
                 Ok((source, conversion)) => inputs.push(ResolvedInput {
@@ -1170,8 +1459,7 @@ impl NodeContext<'_> {
                     source,
                     conversion,
                 }),
-                Err(Some(diagnostic)) => diags.push(located(diagnostic)),
-                Err(None) => {}
+                Err(problems) => diags.extend(problems.into_iter().map(located)),
             }
         }
         (types, inputs)

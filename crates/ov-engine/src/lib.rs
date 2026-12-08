@@ -15,11 +15,17 @@ pub use bench::{
     BenchError, BenchOptions, BenchReport, NodeBench, PreparationBench, Stats,
     benchmark_preparation, run_benchmark,
 };
-pub use compile::{CompileResult, NodeTypes, Plan, compile};
+pub use compile::{
+    BindingDependencies, CompileResult, NodeTypes, Plan, binding_dependencies, compile,
+    describe_diagnostic,
+};
 pub use execute::{
     ExecutionReport, Executor, InstantiateError, NodeReport, NodeStatus, PublishedValue,
     RunObserver, RunOptions, RunStatus, Validity,
 };
+/// Line and column (one-based, in characters) of a byte offset in the text
+/// of an expression.
+pub use ov_expr::position as expression_position;
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };

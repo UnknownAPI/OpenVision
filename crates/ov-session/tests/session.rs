@@ -16,8 +16,8 @@ use ov_engine::{
     WorkflowOutput,
 };
 use ov_session::{
-    EditCommand, EditError, ErrorView, ImageHandle, LayoutUpdate, NodeLayout, PREVIEW_HEADER_LEN,
-    Position, Session, SessionError, Viewport, encode_preview, layout_path,
+    EditCommand, EditError, ErrorView, ExpressionTarget, ImageHandle, LayoutUpdate, NodeLayout,
+    PREVIEW_HEADER_LEN, Position, Session, SessionError, Viewport, encode_preview, layout_path,
 };
 
 fn session() -> Session {
@@ -1425,3 +1425,218 @@ fn frontend_contract_json_shapes() {
             .contains("most recent run")
     );
 }
+
+// ---------------------------------------------------------- expressions
+
+fn bind_expression(s: &mut Session, to: (&str, &str), text: &str) {
+    s.apply(EditCommand::SetBinding {
+        node: node(to.0),
+        port: port(to.1),
+        binding: Some(Binding::Expression(text.to_owned())),
+    })
+    .unwrap();
+}
+
+fn input_target(node_id: &str, port_id: &str) -> ExpressionTarget {
+    ExpressionTarget::Input {
+        node: node(node_id),
+        port: port(port_id),
+    }
+}
+
+#[test]
+fn the_catalog_lists_the_functions_expressions_can_call() {
+    let catalog = session().catalog();
+    let signatures: Vec<&str> = catalog
+        .functions
+        .iter()
+        .filter(|function| function.definition.id.as_str() == "abs")
+        .map(|function| function.signature.as_str())
+        .collect();
+    assert_eq!(
+        signatures,
+        [
+            "abs(x: core.int) -> core.int",
+            "abs(x: core.float) -> core.float"
+        ]
+    );
+    assert!(
+        catalog
+            .functions
+            .iter()
+            .all(|function| !function.definition.description.is_empty())
+    );
+}
+
+#[test]
+fn an_expression_binding_is_validated_executed_undone_and_redone() {
+    let mut s = limits_session();
+    let before = s.workflow().clone();
+    bind_expression(&mut s, ("add", "b"), "max(tolerance, 0.1) * 2");
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    assert_eq!(
+        state.node_types[&node("add")].expressions[&port("b")],
+        Type::from(core_types::FLOAT)
+    );
+    assert_eq!(
+        published(&s.run().unwrap(), "upper"),
+        ValueSummary::Scalar(Scalar::Float(11.0))
+    );
+    let bound = s.workflow().clone();
+
+    s.undo().unwrap();
+    assert_eq!(s.workflow(), &before);
+    assert_eq!(
+        published(&s.run().unwrap(), "upper"),
+        ValueSummary::Scalar(Scalar::Float(10.5))
+    );
+    s.redo().unwrap();
+    assert_eq!(s.workflow(), &bound);
+
+    // Editing the text is one undo step as well.
+    bind_expression(&mut s, ("add", "b"), "tolerance + nominal");
+    assert_eq!(
+        published(&s.run().unwrap(), "upper"),
+        ValueSummary::Scalar(Scalar::Float(20.5))
+    );
+    s.undo().unwrap();
+    assert_eq!(s.workflow(), &bound);
+}
+
+#[test]
+fn an_invalid_expression_is_stored_and_reported_not_rejected() {
+    let mut s = limits_session();
+    bind_expression(&mut s, ("add", "b"), "tolerance +");
+    let state = s.state();
+    assert!(!state.valid);
+    let diagnostic = state
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "expression-syntax")
+        .unwrap();
+    assert_eq!(diagnostic.location.node, Some(node("add")));
+    assert_eq!(diagnostic.location.port, Some(port("b")));
+    assert!(matches!(s.run(), Err(SessionError::Invalid { .. })));
+}
+
+#[test]
+fn an_expression_is_checked_without_changing_the_document() {
+    let s = limits_session();
+    let revision = s.revision();
+    let before = s.workflow().clone();
+
+    let good = s
+        .check_expression(&input_target("add", "b"), "round(tolerance) + 1")
+        .unwrap();
+    assert!(good.valid, "{:?}", good.problems);
+    // An integer result is converted where a float is expected.
+    assert_eq!(good.ty, Some(core_types::FLOAT.into()));
+    assert_eq!(good.expected, Some(core_types::FLOAT.into()));
+    assert_eq!(good.variables, [variable("tolerance")]);
+    assert!(good.inputs.is_empty() && good.nodes.is_empty());
+
+    let text = "\"é\" + tolerance\n  + nope";
+    let bad = s.check_expression(&input_target("add", "b"), text).unwrap();
+    assert!(!bad.valid);
+    assert_eq!(bad.ty, None);
+    let found: Vec<Located<'_>> = bad
+        .problems
+        .iter()
+        .map(|p| (p.code.as_str(), p.start, p.line, p.column))
+        .collect();
+    // Offsets count UTF-16 units: `é` is one unit but two bytes, so `nope`
+    // is at 20 and not at byte 21.
+    assert_eq!(
+        found,
+        [
+            ("type-mismatch", Some(0), Some(1), Some(1)),
+            ("unknown-variable", Some(20), Some(2), Some(5)),
+        ]
+    );
+
+    let wrong = s
+        .check_expression(&input_target("add", "b"), "tolerance > 1")
+        .unwrap();
+    assert!(!wrong.valid);
+    assert_eq!(wrong.ty, Some(core_types::BOOL.into()));
+    assert_eq!(wrong.problems[0].code, "type-mismatch");
+    assert_eq!(wrong.problems[0].start, None);
+
+    let cyclic = s
+        .check_expression(&input_target("add", "b"), "$add.result")
+        .unwrap();
+    assert!(cyclic.problems.iter().any(|p| p.code == "cycle"));
+    assert_eq!(cyclic.nodes, [node("add")]);
+
+    assert!(matches!(
+        s.check_expression(&input_target("nope", "b"), "1"),
+        Err(SessionError::Edit(_))
+    ));
+    assert_eq!(s.revision(), revision);
+    assert_eq!(s.workflow(), &before);
+}
+
+#[test]
+fn a_variable_can_be_computed_by_an_expression_and_checked_before_it_is() {
+    let float: Type = core_types::FLOAT.into();
+    let mut s = limits_session();
+    set_variable(
+        &mut s,
+        "span",
+        Variable::execution(
+            float.clone(),
+            Binding::Expression("tolerance * 2".to_owned()),
+        ),
+    );
+    bind_variable(&mut s, ("add", "b"), "span");
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    assert_eq!(state.variable_expressions[&variable("span")], float);
+    assert_eq!(
+        published(&s.run().unwrap(), "upper"),
+        ValueSummary::Scalar(Scalar::Float(11.0))
+    );
+
+    let target = ExpressionTarget::Variable {
+        variable: variable("span"),
+    };
+    let check = s.check_expression(&target, "span + 1").unwrap();
+    assert!(check.problems.iter().any(|p| p.code == "variable-cycle"));
+    let check = s.check_expression(&target, "nominal / 4").unwrap();
+    assert!(check.valid, "{:?}", check.problems);
+    assert_eq!(check.expected, Some(float));
+    assert_eq!(check.variables, [variable("nominal")]);
+}
+
+#[test]
+fn generated_positions_follow_expression_dependencies() {
+    let mut s = session();
+    add(&mut s, "std.math.add");
+    add(&mut s, "std.math.add");
+    let ids: Vec<NodeId> = s.workflow().nodes.keys().cloned().collect();
+    // The first node reads the second through an expression.
+    bind_expression(
+        &mut s,
+        (ids[0].as_str(), "a"),
+        &format!("$`{}`.result * 2", ids[1]),
+    );
+    let dir = std::env::temp_dir().join(format!("ov-session-exprlayout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("w.ovflow.json");
+    s.save(Some(&path)).unwrap();
+    std::fs::remove_file(layout_path(&path)).unwrap();
+    let mut reopened = session();
+    reopened.open(&path).unwrap();
+    let layout = reopened.layout();
+    assert!(
+        layout.nodes[&ids[0]].x > layout.nodes[&ids[1]].x,
+        "{:?}",
+        layout.nodes
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A problem's code, UTF-16 start, line and column.
+type Located<'a> = (&'a str, Option<u32>, Option<u32>, Option<u32>);

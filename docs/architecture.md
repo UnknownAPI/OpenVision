@@ -11,6 +11,9 @@ for, not built), **open** (undecided).
                       │              │  node contracts, registry, diagnostics
                       └──────▲───────┘
           ┌──────────────────┼─────────────────────┐
+  ┌───────┴──────┐           │                     │
+  │   ov-expr    │  expression language: parse, type-check, evaluate
+  └───────▲──────┘           │                     │
   ┌───────┴──────┐    ┌──────┴───────┐   ┌─────────┴──────────┐
   │  ov-engine   │    │    ov-std    │   │   ov-ext-example   │
   │ workflow,    │    │ standard     │   │ third-party-style  │
@@ -31,7 +34,8 @@ for, not built), **open** (undecided).
 | Crate | Responsibility | May depend on |
 | --- | --- | --- |
 | `ov-core` | Public SDK contracts. No workflow or scheduling logic. | external crates only |
-| `ov-engine` | Workflow document, compiler, executor, test and bench harness. | `ov-core` |
+| `ov-expr` | The expression language: parser, type checker and evaluator over `ov-core` types, values and registered functions. Knows nothing about workflows; names are resolved through a trait the engine implements. | `ov-core` |
+| `ov-engine` | Workflow document, compiler, executor, test and bench harness. | `ov-core`, `ov-expr` |
 | `ov-std` | Standard nodes, as an ordinary extension. | `ov-core` |
 | `examples/extensions/*` | Example third-party extensions. | `ov-core` |
 | `ov-session` | Editing session for interactive frontends: one open workflow, edit commands, undo, layout sidecar, runs, image handles. No GUI or Tauri types. | `ov-core`, `ov-engine` |

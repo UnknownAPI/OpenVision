@@ -356,6 +356,43 @@ async function main() {
   await page.waitFor(`${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('limit')`, 'undo to restore the name');
   check(true, 'variable changes are undone step by step');
   await shot('5-variables');
+
+  console.log('expressions');
+  const valueRow = tid('inspector-input-value');
+  const area = `${valueRow} textarea`;
+  const write = async (value) => {
+    await page.click(area);
+    await page.evaluate(`${q(area)}.select()`);
+    await page.send('Input.insertText', { text: value });
+  };
+  const problems = `[...document.querySelectorAll(${JSON.stringify(`${valueRow} ${tid('expression-problem')}`)})].map((e) => e.innerText).join(' | ')`;
+  const exprType = `(${q(`${valueRow} ${tid('expression-type')}`)}?.innerText.trim() ?? '')`;
+  await choose(`${valueRow} select`, 'expression');
+  await page.waitFor(`${q(area)} !== null`, 'the expression editor');
+  check((await page.evaluate(`${q(area)}.value`)) === 'limit', 'switching a port to an expression starts from what the port read before');
+
+  await write('limit * 2 + nope');
+  await page.waitFor(`${problems}.includes('nope')`, 'the backend to report the unknown name');
+  check((await page.evaluate(problems)).includes('1:13'), 'an invalid expression is diagnosed with its position while it is typed');
+  check((await page.evaluate(text(`${tid('node-identity')} ${tid('input-value')}`))).includes('limit'), 'typing does not change the workflow');
+
+  await write('max(limit * 2, 1)');
+  await page.waitFor(`${exprType} === 'Float' && ${problems} === ''`, 'the backend to type the expression');
+  check(true, 'the editor shows the type the compiler inferred for the expression');
+  await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${valueRow} button`)})].find((b) => b.innerText.trim() === 'Apply').click()`);
+  await page.waitFor(`${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('max(limit * 2, 1)')`, 'the node to show its expression');
+  check((await status()).includes('0 errors'), 'the workflow with the expression is valid');
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${variableResult} === '5'`, 'the run to publish the value of the expression', 30_000);
+  check(true, 'an expression binding executes: it calls a function on a variable');
+
+  await page.click(tid('bottom-panel'));
+  await page.key('z', { code: 'KeyZ', keyCode: 90, modifiers: CTRL });
+  await page.waitFor(`!${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('max(')`, 'undo to restore the variable binding');
+  await page.key('y', { code: 'KeyY', keyCode: 89, modifiers: CTRL });
+  await page.waitFor(`${text(`${tid('node-identity')} ${tid('input-value')}`)}.includes('max(limit * 2, 1)')`, 'redo to bind the expression again');
+  check(true, 'an expression binding is undone and redone');
+  await shot('6-expressions');
   page.close();
 }
 

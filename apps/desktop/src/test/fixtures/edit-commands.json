@@ -129,5 +129,24 @@
   {
     "op": "remove_variable",
     "id": "tolerance"
+  },
+  {
+    "op": "set_binding",
+    "node": "threshold",
+    "port": "threshold",
+    "binding": {
+      "expression": "abs(@measured - nominal) * 2"
+    }
+  },
+  {
+    "op": "set_variable",
+    "id": "upper",
+    "variable": {
+      "type": "core.float",
+      "scope": "execution",
+      "source": {
+        "expression": "nominal + tolerance"
+      }
+    }
   }
 ]

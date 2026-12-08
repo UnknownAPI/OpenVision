@@ -21,7 +21,7 @@ import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import { formatConstant, formatValue } from '$lib/format';
 import { formatType, shapeOf, type TypeMap } from '$lib/types';
 
-export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable';
+export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable' | 'expression';
 
 export interface InputRow {
   id: PortId;
@@ -182,6 +182,9 @@ export function projectGraph(
       } else if ('variable' in binding) {
         kind = 'variable';
         detail = doc.workflow.variables?.[binding.variable]?.name || binding.variable;
+      } else if ('expression' in binding) {
+        kind = 'expression';
+        detail = binding.expression.replace(/\s+/g, ' ').trim();
       } else {
         kind = 'connection';
         detail = `${binding.connection.node}.${binding.connection.port}`;

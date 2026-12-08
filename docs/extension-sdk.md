@@ -62,6 +62,7 @@ library `crates/ov-std` is a larger one.
 | Data types: enums, structures, opaque types | `register_type` | implemented |
 | Conversions (implicit or explicit) | `register_conversion` | implemented |
 | Nodes | `register_node` | implemented |
+| Functions for expressions | `register_function` | implemented |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -142,6 +143,52 @@ in generic equality and ordering. See the `Token` type in
 
 Ports can use parameterized types (`Type::list(..)`, `Type::optional(..)`)
 and nodes can be generic (`NodeDefinition::with_type_param`).
+
+## Expression functions
+
+A function is something an [expression](expressions.md) can call. It has a
+typed signature and a pure implementation:
+
+```rust
+registrar.register_function(
+    FunctionDefinition::new(FunctionId::from_static("acme.gauge.deviation"), core_types::FLOAT)
+        .with_description("Distance of a measurement from its nominal value.")
+        .with_param("measured", core_types::FLOAT)
+        .with_param("nominal", core_types::FLOAT),
+    |args| match args {
+        [Value::Float(measured), Value::Float(nominal)] => Ok(Value::Float((measured - nominal).abs())),
+        _ => Err(FunctionError::new("called with arguments that do not match its signature")),
+    },
+);
+```
+
+- **Name.** Dot-separated words of lowercase letters, digits and `_`, each
+  starting with a letter. Prefix it like your other identifiers; unprefixed
+  names are used by the standard library. A name belongs to the extension
+  that registered it first: another extension registering it is refused
+  (`FunctionOwned`).
+- **Overloads.** Registering the same name again in the same extension adds a
+  signature (`abs` for integers and for floats). A call picks the first
+  signature its argument types match exactly, else the first they convert to
+  implicitly.
+- **Generic signatures.** `with_type_param(TypeParameter::new(t, "Value")
+  .with_constraint(Capability::Comparable))` and `Type::var(t)` in parameters
+  and result. Every type parameter must occur in a parameter type, so that a
+  call determines it.
+- **Arguments** arrive with exactly the declared types, already converted.
+  The length and types need not be re-validated beyond the `match`.
+- **Result.** Must be a value of the declared result type; anything else, and
+  any non-finite float, fails the evaluation.
+- **Errors.** Return `FunctionError` for what cannot be computed (a negative
+  square root, an empty list). The message is shown to the user with the
+  function's name and position. Never return a placeholder value.
+- **Purity.** A function may be called at compile time (constant folding),
+  any number of times, on any thread. It must not have side effects, keep
+  state, block, or depend on anything but its arguments.
+- **Panics** are not caught per call. Return an error instead.
+
+Functions appear in `ov nodes`, in the session's `Catalog.functions` and in
+the editor's completion list without any frontend change.
 
 ## Stability
 

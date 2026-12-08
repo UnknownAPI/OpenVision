@@ -5,6 +5,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend } from './api';
@@ -28,6 +29,7 @@ export const tauriBackend: Backend = {
   saveDocument: (path) => call<DocumentState>('save_document', { path }),
   applyEdit: (command) => call<DocumentState>('apply_edit', { command }),
   connectionCandidates: (node, port, direction) => call<PortRef[]>('connection_candidates', { node, port, direction }),
+  checkExpression: (target, text) => call<ExpressionCheck>('check_expression', { target, text }),
   undo: () => call<DocumentState>('undo'),
   redo: () => call<DocumentState>('redo'),
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),

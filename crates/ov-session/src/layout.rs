@@ -9,12 +9,11 @@
 //! LF, trailing newline). A missing, outdated or unreadable layout is never
 //! an error for opening a workflow: positions are generated instead.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ov_core::{InterfaceId, Literal, NodeId, VariableId};
-use ov_engine::VariableScope;
-use ov_engine::{Binding, Workflow};
+use ov_engine::{VariableScope, Workflow, binding_dependencies};
 use serde::{Deserialize, Serialize};
 
 pub const LAYOUT_FORMAT: &str = "openvision.layout";
@@ -244,13 +243,32 @@ impl Layout {
 /// this finite for (invalid) cyclic workflows.
 fn dependency_depths(workflow: &Workflow) -> BTreeMap<&NodeId, usize> {
     let mut depths: BTreeMap<&NodeId, usize> = workflow.nodes.keys().map(|id| (id, 0)).collect();
+    // The nodes each node reads: through connections, expressions and the
+    // sources of the variables it reads.
+    let mut sources: BTreeMap<&NodeId, BTreeSet<NodeId>> = BTreeMap::new();
+    for (id, instance) in &workflow.nodes {
+        let nodes = sources.entry(id).or_default();
+        for binding in instance.inputs.values() {
+            let read = binding_dependencies(binding);
+            for variable in &read.variables {
+                let source = workflow
+                    .variables
+                    .get(variable)
+                    .and_then(|declaration| declaration.source.as_ref());
+                if let Some(source) = source {
+                    nodes.extend(binding_dependencies(source).nodes);
+                }
+            }
+            nodes.extend(read.nodes);
+        }
+    }
     for _ in 0..workflow.nodes.len() {
         let mut changed = false;
-        for (id, instance) in &workflow.nodes {
-            for binding in instance.inputs.values() {
-                let Binding::Connection { node, .. } = binding else {
-                    continue;
-                };
+        for id in workflow.nodes.keys() {
+            let Some(sources) = sources.get(id) else {
+                continue;
+            };
+            for node in sources {
                 let Some(source_depth) = depths.get(node).copied() else {
                     continue;
                 };

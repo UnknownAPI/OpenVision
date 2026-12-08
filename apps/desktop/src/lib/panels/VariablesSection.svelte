@@ -15,8 +15,10 @@
   import type { VariableScope } from '$lib/bindings/VariableScope';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import ExpressionEditor from '$lib/editors/ExpressionEditor.svelte';
   import TypePicker from '$lib/editors/TypePicker.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
+  import { expressionFor } from '$lib/expression';
   import { formatLiteral } from '$lib/format';
   import { initialLiteral, isSerializable } from '$lib/types';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -94,10 +96,19 @@
     if ('connection' in binding) return `connection:${binding.connection.node}:${binding.connection.port}`;
     if ('input' in binding) return `input:${binding.input}`;
     if ('variable' in binding) return `variable:${binding.variable}`;
+    if ('expression' in binding) return 'expression';
     return 'const';
   }
 
+  // An expression being written for a variable whose source is not one yet.
+  let drafting = $state<{ id: VariableId; seed: string } | null>(null);
+
   function setSource(id: VariableId, variable: Variable, key: string) {
+    if (key === 'expression') {
+      drafting = { id, seed: expressionFor(variable.source) };
+      return;
+    }
+    drafting = null;
     const found = sources.find((source) => source.key === key);
     if (found) void declare(id, { ...variable, source: found.binding });
   }
@@ -110,7 +121,7 @@
 <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Variables</div>
 {#each variables as [id, variable] (id)}
   {@const scope = SCOPES.find((entry) => entry.value === variable.scope)}
-  {@const key = sourceKey(variable.source)}
+  {@const key = drafting?.id === id ? 'expression' : sourceKey(variable.source)}
   <div class="border-b px-2 py-1" data-testid="variable-{id}">
     <div class="flex items-center gap-1.5">
       <Input
@@ -159,11 +170,28 @@
           {#each sources.filter((source) => source.key !== `variable:${id}`) as source (source.key)}
             <option value={source.key}>{source.label}</option>
           {/each}
-          {#if key !== '' && !sources.some((source) => source.key === key)}
+          <option value="expression">expression…</option>
+          {#if key !== '' && key !== 'expression' && !sources.some((source) => source.key === key)}
             <option value={key}>{key} (missing)</option>
           {/if}
         </select>
       </div>
+      {#if key === 'expression'}
+        <div class="mt-1">
+          <ExpressionEditor
+            {model}
+            target={{ kind: 'variable', variable: id }}
+            text={variable.source && 'expression' in variable.source ? variable.source.expression : ''}
+            seed={drafting?.id === id ? drafting.seed : ''}
+            label="Expression for {id}"
+            onapply={(text) => {
+              drafting = null;
+              void declare(id, { ...variable, source: { expression: text } });
+            }}
+            oncancel={() => (drafting = null)}
+          />
+        </div>
+      {/if}
     {:else if isSerializable(variable.type, types)}
       <div class="mt-1 flex items-center gap-1.5">
         <span class="w-12 shrink-0 text-[10px] text-muted-foreground">{variable.scope === 'constant' ? 'Value' : 'Default'}</span>

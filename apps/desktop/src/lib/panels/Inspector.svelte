@@ -9,8 +9,10 @@
   import type { PortId } from '$lib/bindings/PortId';
   import type { Type } from '$lib/bindings/Type';
   import { Button } from '$lib/components/ui/button';
+  import ExpressionEditor from '$lib/editors/ExpressionEditor.svelte';
   import TypePicker from '$lib/editors/TypePicker.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
+  import { expressionFor } from '$lib/expression';
   import { formatDuration, typeColor } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
@@ -27,10 +29,26 @@
   const variables = $derived(Object.entries(model.doc?.workflow.variables ?? {}));
   const results = $derived(view ? (model.run?.node_outputs[view.nodeId] ?? []) : []);
 
-  type Mode = 'default' | 'const' | 'input' | 'connection' | 'variable';
+  type Mode = 'default' | 'const' | 'input' | 'connection' | 'variable' | 'expression';
+
+  // An expression that is being written for a port that has none yet. It
+  // becomes a binding when it is applied; until then nothing is stored.
+  let drafting = $state<{ node: string; port: PortId; seed: string } | null>(null);
+
+  function draftFor(row: InputRow): string | null {
+    return drafting !== null && view !== null && drafting.node === view.nodeId && drafting.port === row.id
+      ? drafting.seed
+      : null;
+  }
 
   function modeOf(row: InputRow): Mode {
+    if (draftFor(row) !== null) return 'expression';
     return row.kind === 'unbound' ? 'default' : row.kind;
+  }
+
+  function expressionOf(row: InputRow): string {
+    const current = binding(row.id);
+    return current && 'expression' in current ? current.expression : '';
   }
 
   function binding(port: PortId): Binding | undefined {
@@ -71,6 +89,12 @@
 
   async function setMode(row: InputRow, mode: string) {
     if (!view || !row.type) return;
+    if (mode === 'expression') {
+      // Start from an expression that reads what the port reads now.
+      drafting = { node: view.nodeId, port: row.id, seed: expressionFor(binding(row.id)) };
+      return;
+    }
+    drafting = null;
     if (mode === 'default') {
       setBinding(row.id, null);
     } else if (mode === 'const') {
@@ -230,6 +254,7 @@
                 {#if canEdit || mode === 'const'}<option value="const">Constant</option>{/if}
                 <option value="input">Workflow input</option>
                 {#if variables.length > 0 || mode === 'variable'}<option value="variable">Variable</option>{/if}
+                <option value="expression">Expression</option>
                 {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
               </select>
               <div class="min-w-0 flex-1">
@@ -289,6 +314,8 @@
                       <Unlink class="size-3" />
                     </button>
                   </div>
+                {:else if mode === 'expression'}
+                  <span class="text-[10px] text-muted-foreground">computed from variables, inputs and node outputs</span>
                 {:else if row.kind === 'default'}
                   <span class="font-mono text-xs text-muted-foreground italic">{row.detail}</span>
                 {:else}
@@ -296,6 +323,23 @@
                 {/if}
               </div>
             </div>
+            {#if mode === 'expression'}
+              {@const seed = draftFor(row)}
+              <div class="mt-1">
+                <ExpressionEditor
+                  {model}
+                  target={{ kind: 'input', node: view.nodeId, port: row.id }}
+                  text={expressionOf(row)}
+                  seed={seed ?? ''}
+                  label="Expression for {row.name}"
+                  onapply={(text) => {
+                    drafting = null;
+                    setBinding(row.id, { expression: text });
+                  }}
+                  oncancel={() => (drafting = null)}
+                />
+              </div>
+            {/if}
           {:else}
             <div class="mt-1 flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
               {row.kind}: {row.detail}

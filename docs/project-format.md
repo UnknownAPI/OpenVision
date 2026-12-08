@@ -35,8 +35,15 @@ a list an array, a structure an object keyed by field id, an absent optional
 `null`.
 
 Input bindings: `{"const": <literal>}`, `{"connection": {"node", "port"}}`,
-`{"input": "<input id>"}`, `{"variable": "<variable id>"}`. Unknown fields
-are rejected.
+`{"input": "<input id>"}`, `{"variable": "<variable id>"}`,
+`{"expression": "<text>"}`. Unknown fields are rejected.
+
+An expression is stored as its text, exactly as written (including line
+breaks and comments); see [expressions.md](expressions.md). It names
+variables, inputs and nodes by identifier. Expression bindings were added
+within format version 2: a file without them is unchanged, and a build that
+predates them refuses a file that has one (unknown binding kind) instead of
+misreading it.
 
 `variables` (omitted when empty) declares named values with a scope of
 `constant`, `configuration` or `execution`; see [variables.md](variables.md).

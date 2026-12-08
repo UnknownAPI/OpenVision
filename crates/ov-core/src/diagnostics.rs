@@ -14,6 +14,29 @@ pub enum Severity {
     Warning,
 }
 
+/// A range of bytes in the text of an expression.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct TextSpan {
+    pub start: usize,
+    /// One past the last byte.
+    pub end: usize,
+}
+
+impl TextSpan {
+    pub fn new(start: usize, end: usize) -> Self {
+        Self { start, end }
+    }
+
+    /// The smallest span covering both.
+    pub fn to(self, other: TextSpan) -> Self {
+        Self {
+            start: self.start.min(other.start),
+            end: self.end.max(other.end),
+        }
+    }
+}
+
 /// Where in a workflow a diagnostic applies. All parts are optional.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -28,6 +51,10 @@ pub struct Location {
     /// A workflow variable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variable: Option<VariableId>,
+    /// The part of an expression the diagnostic is about. The expression is
+    /// the binding of `node`.`port` or the source of `variable`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub span: Option<TextSpan>,
 }
 
 /// A problem report with a stable machine-readable `code`.
@@ -75,6 +102,11 @@ impl Diagnostic {
 
     pub fn at_variable(mut self, variable: &VariableId) -> Self {
         self.location.variable = Some(variable.clone());
+        self
+    }
+
+    pub fn at_span(mut self, span: TextSpan) -> Self {
+        self.location.span = Some(span);
         self
     }
 

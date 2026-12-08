@@ -2,6 +2,7 @@
 import type { InterfaceId } from "./InterfaceId";
 import type { NodeId } from "./NodeId";
 import type { PortId } from "./PortId";
+import type { TextSpan } from "./TextSpan";
 import type { VariableId } from "./VariableId";
 
 /**
@@ -15,4 +16,9 @@ interface: InterfaceId | null,
 /**
  * A workflow variable.
  */
-variable: VariableId | null, };
+variable: VariableId | null, 
+/**
+ * The part of an expression the diagnostic is about. The expression is
+ * the binding of `node`.`port` or the source of `variable`.
+ */
+span: TextSpan | null, };

@@ -58,6 +58,7 @@ nothing has been pushed to a remote.
 
 ```
 crates/ov-core              SDK contracts
+crates/ov-expr              expression language: parse, type-check, evaluate
 crates/ov-engine            workflow, compile, execute, testing, bench
 crates/ov-std               standard node library (an extension)
 crates/ov-session           editing session for frontends
@@ -80,7 +81,7 @@ files opt out with a crate-level `allow`).
 | --- | --- | --- | --- |
 | serde | core, engine, cli | serialization | MIT OR Apache-2.0 |
 | serde_json | engine, cli | workflow/test files, reports | MIT OR Apache-2.0 |
-| thiserror | core, engine | error types | MIT OR Apache-2.0 |
+| thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, engine, session | generates TypeScript types | MIT |

@@ -49,6 +49,736 @@
       }
     }
   ],
+  "functions": [
+    {
+      "definition": {
+        "description": "Absolute value.",
+        "id": "abs",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.int"
+          }
+        ],
+        "result": "core.int",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "abs(x: core.int) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "Absolute value.",
+        "id": "abs",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "abs(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "Angle in radians of the point (`x`, `y`), from -π to π.",
+        "id": "atan2",
+        "params": [
+          {
+            "name": "y",
+            "type": "core.float"
+          },
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "atan2(y: core.float, x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The smallest integer not below `x`.",
+        "id": "ceil",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.int",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "ceil(x: core.float) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "`x` limited to the range from `low` to `high`. Fails if `low` is above `high`.",
+        "id": "clamp",
+        "params": [
+          {
+            "name": "x",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "name": "low",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "name": "high",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": {
+          "var": "t"
+        },
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "clamp(x: t, low: t, high: t) -> t"
+    },
+    {
+      "definition": {
+        "description": "Whether an element equals `value`.",
+        "id": "contains",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "name": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": "core.bool",
+        "type_params": [
+          {
+            "constraints": [
+              "equatable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "contains(items: core.list<t>, value: t) -> core.bool"
+    },
+    {
+      "definition": {
+        "description": "Whether `part` occurs in `text`.",
+        "id": "contains",
+        "params": [
+          {
+            "name": "text",
+            "type": "core.string"
+          },
+          {
+            "name": "part",
+            "type": "core.string"
+          }
+        ],
+        "result": "core.bool",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "contains(text: core.string, part: core.string) -> core.bool"
+    },
+    {
+      "definition": {
+        "description": "Cosine of an angle in radians.",
+        "id": "cos",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "cos(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "e raised to the power `x`.",
+        "id": "exp",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "exp(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The first element; absent for an empty list.",
+        "id": "first",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": {
+          "args": [
+            {
+              "var": "t"
+            }
+          ],
+          "type": "core.optional"
+        },
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "first(items: core.list<t>) -> core.optional<t>"
+    },
+    {
+      "definition": {
+        "description": "The largest integer not above `x`.",
+        "id": "floor",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.int",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "floor(x: core.float) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "Length of the hypotenuse: the distance of (`x`, `y`) from the origin.",
+        "id": "hypot",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          },
+          {
+            "name": "y",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "hypot(x: core.float, y: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "Whether an optional value is present.",
+        "id": "is_some",
+        "params": [
+          {
+            "name": "value",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "result": "core.bool",
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "is_some(value: core.optional<t>) -> core.bool"
+    },
+    {
+      "definition": {
+        "description": "The largest element; absent for an empty list.",
+        "id": "largest",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": {
+          "args": [
+            {
+              "var": "t"
+            }
+          ],
+          "type": "core.optional"
+        },
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "largest(items: core.list<t>) -> core.optional<t>"
+    },
+    {
+      "definition": {
+        "description": "The last element; absent for an empty list.",
+        "id": "last",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": {
+          "args": [
+            {
+              "var": "t"
+            }
+          ],
+          "type": "core.optional"
+        },
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "last(items: core.list<t>) -> core.optional<t>"
+    },
+    {
+      "definition": {
+        "description": "Number of elements.",
+        "id": "length",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": "core.int",
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "length(items: core.list<t>) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "Number of characters.",
+        "id": "length",
+        "params": [
+          {
+            "name": "text",
+            "type": "core.string"
+          }
+        ],
+        "result": "core.int",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "length(text: core.string) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "Natural logarithm. Fails unless `x` is above zero.",
+        "id": "ln",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "ln(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The larger of two values.",
+        "id": "max",
+        "params": [
+          {
+            "name": "a",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "name": "b",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": {
+          "var": "t"
+        },
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "max(a: t, b: t) -> t"
+    },
+    {
+      "definition": {
+        "description": "Arithmetic mean of the elements. Fails for an empty list.",
+        "id": "mean",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "mean(items: core.list<core.float>) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The smaller of two values.",
+        "id": "min",
+        "params": [
+          {
+            "name": "a",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "name": "b",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": {
+          "var": "t"
+        },
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "min(a: t, b: t) -> t"
+    },
+    {
+      "definition": {
+        "description": "`base` raised to the power `exponent`.",
+        "id": "pow",
+        "params": [
+          {
+            "name": "base",
+            "type": "core.float"
+          },
+          {
+            "name": "exponent",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "pow(base: core.float, exponent: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The nearest integer; halves round away from zero.",
+        "id": "round",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.int",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "round(x: core.float) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "Sine of an angle in radians.",
+        "id": "sin",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "sin(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The smallest element; absent for an empty list.",
+        "id": "smallest",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": {
+          "args": [
+            {
+              "var": "t"
+            }
+          ],
+          "type": "core.optional"
+        },
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "smallest(items: core.list<t>) -> core.optional<t>"
+    },
+    {
+      "definition": {
+        "description": "Square root. Fails for a negative number.",
+        "id": "sqrt",
+        "params": [
+          {
+            "name": "x",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "sqrt(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "Sum of the elements; 0 for an empty list.",
+        "id": "sum",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": "core.int",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "sum(items: core.list<core.int>) -> core.int"
+    },
+    {
+      "definition": {
+        "description": "Sum of the elements; 0 for an empty list.",
+        "id": "sum",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "sum(items: core.list<core.float>) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The integer as text.",
+        "id": "to_string",
+        "params": [
+          {
+            "name": "value",
+            "type": "core.int"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "to_string(value: core.int) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "The number as text, in the shortest form that reads back as the same number.",
+        "id": "to_string",
+        "params": [
+          {
+            "name": "value",
+            "type": "core.float"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "to_string(value: core.float) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "`true` or `false`.",
+        "id": "to_string",
+        "params": [
+          {
+            "name": "value",
+            "type": "core.bool"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "to_string(value: core.bool) -> core.string"
+    }
+  ],
   "nodes": [
     {
       "definition": {

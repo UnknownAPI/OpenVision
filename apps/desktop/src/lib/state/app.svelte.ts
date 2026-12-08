@@ -18,6 +18,8 @@ import { projectGraph, type Graph } from '$lib/graph/projection';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
 import type { TypeId } from '$lib/bindings/TypeId';
+import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
 
 export type Theme = 'dark' | 'light';
@@ -134,6 +136,18 @@ export class AppModel {
 
   endConnection(): void {
     endConnection();
+  }
+
+  /**
+   * Asks the backend what it makes of an expression draft. `null` if it
+   * cannot say (the place no longer exists); the editor then shows nothing.
+   */
+  async checkExpression(target: ExpressionTarget, text: string): Promise<ExpressionCheck | null> {
+    try {
+      return await this.#backend.checkExpression(target, text);
+    } catch {
+      return null;
+    }
   }
 
   async newDocument(): Promise<void> {

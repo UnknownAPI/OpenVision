@@ -475,3 +475,169 @@ fn variables_give_the_same_results_in_the_session_and_the_cli() {
     assert_eq!(cli_report["outputs"], session_report["outputs"]);
     assert_eq!(cli_report["outputs"]["upper"]["value"], 10.125);
 }
+
+// ----------------------------------------------------------- expressions
+
+const DEVIATION: &str = r#"{
+  "format": "openvision.workflow",
+  "format_version": 2,
+  "name": "deviation",
+  "inputs": { "measured": { "type": "core.float", "default": 10.2 } },
+  "outputs": {
+    "deviation": { "type": "core.float", "source": { "node": "value", "port": "result" } },
+    "within": { "type": "core.bool", "source": { "node": "check", "port": "result" } }
+  },
+  "variables": {
+    "nominal": { "type": "core.float", "scope": "constant", "value": 10.0 },
+    "tolerance": { "type": "core.float", "scope": "configuration", "value": 0.5 },
+    "deviation": { "type": "core.float", "scope": "execution",
+                   "source": { "expression": "abs(@measured - nominal)" } }
+  },
+  "nodes": {
+    "value": { "type": "std.value.identity", "type_version": 1,
+               "inputs": { "value": { "expression": "round(deviation * 1000) / 1000" } } },
+    "check": { "type": "std.value.identity", "type_version": 1,
+               "inputs": { "value": { "expression": "deviation >= 0\n  and tolerance / @measured > 0 and deviation <= tolerance" } } }
+  }
+}"#;
+
+fn deviation_project(test: &str, workflow: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ov-cli-{test}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("deviation.ovflow.json"), workflow).unwrap();
+    dir
+}
+
+#[test]
+fn expression_bindings_are_validated_and_executed_from_the_command_line() {
+    let dir = deviation_project("expr", DEVIATION);
+    let workflow = dir.join("deviation.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let validate = ov(&["validate", path]);
+    let default = ov(&["run", path, "--json"]);
+    let rejected = ov(&["run", path, "-i", "measured=10.75", "--json"]);
+    let widened = ov(&[
+        "run",
+        path,
+        "-i",
+        "measured=10.75",
+        "--set",
+        "tolerance=1",
+        "--json",
+    ]);
+    // Dividing by a measured value of zero cannot be computed: the run
+    // fails, which is not the same as a part that is out of tolerance.
+    let failed = ov(&["run", path, "-i", "measured=0", "--json"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(validate.status.success(), "{validate:?}");
+    let report = stdout_json(&default);
+    assert_eq!(report["status"], "completed");
+    assert_eq!(report["outputs"]["deviation"]["value"], 0.2);
+    assert_eq!(report["outputs"]["within"]["value"], true);
+    let report = stdout_json(&rejected);
+    assert_eq!(report["status"], "completed");
+    assert_eq!(report["outputs"]["within"]["value"], false);
+    assert_eq!(stdout_json(&widened)["outputs"]["within"]["value"], true);
+
+    let report = stdout_json(&failed);
+    assert_eq!(report["status"], "failed");
+    assert_eq!(report["outputs"]["within"]["validity"]["state"], "invalid");
+    assert_eq!(
+        report["outputs"]["within"]["validity"]["reason"]
+            .as_str()
+            .map(|reason| reason.contains("check")),
+        Some(true),
+        "{report}"
+    );
+    let text = report.to_string();
+    assert!(text.contains("division by zero"), "{text}");
+    assert!(text.contains("2:7"), "{text}");
+}
+
+#[test]
+fn expression_errors_are_printed_with_their_position() {
+    let broken = DEVIATION
+        .replace("abs(@measured - nominal)", "abs(@measured - nominl)")
+        .replace("round(deviation * 1000) / 1000", "round(deviation *");
+    let dir = deviation_project("exprerr", &broken);
+    let path = dir.join("deviation.ovflow.json");
+    let text_output = ov(&["validate", path.to_str().unwrap()]);
+    let json_output = ov(&["validate", path.to_str().unwrap(), "--json"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert_eq!(text_output.status.code(), Some(2));
+    let text = String::from_utf8_lossy(&text_output.stdout);
+    assert!(
+        text.contains(
+            "error[unknown-variable] variable `deviation`: variable `nominl` is not declared \
+             (at 1:17, `nominl`)"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("error[expression-syntax] node `value` port `value`:"),
+        "{text}"
+    );
+    assert!(text.contains("(at 1:18)"), "{text}");
+
+    let report = stdout_json(&json_output);
+    assert_eq!(report["valid"], false);
+    let spans: Vec<&serde_json::Value> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|diagnostic| &diagnostic["location"]["span"])
+        .filter(|span| !span.is_null())
+        .collect();
+    assert!(
+        spans.contains(&&serde_json::json!({"start": 16, "end": 22})),
+        "{report}"
+    );
+}
+
+/// The same file gives the same report in the editing session and the CLI.
+#[test]
+fn expressions_give_the_same_results_in_the_session_and_the_cli() {
+    use ov_session::Session;
+    use std::sync::Arc;
+
+    let dir = deviation_project("exprequiv", DEVIATION);
+    let path = dir.join("deviation.ovflow.json");
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    let mut session = Session::new(Arc::new(registry));
+    session.open(&path).unwrap();
+    let state = serde_json::to_value(session.state().diagnostics).unwrap();
+    let run = session.run().unwrap();
+    let session_report = serde_json::to_value(&run.report).unwrap();
+    let cli_run = ov(&["run", path.to_str().unwrap(), "--json"]);
+    let cli_validate = ov(&["validate", path.to_str().unwrap(), "--json"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let cli_report = stdout_json(&cli_run);
+    assert_eq!(cli_report["status"], session_report["status"]);
+    assert_eq!(cli_report["outputs"], session_report["outputs"]);
+    assert_eq!(stdout_json(&cli_validate)["diagnostics"], state);
+}
+
+#[test]
+fn every_standard_function_is_documented() {
+    let catalog = stdout_json(&ov(&["nodes", "--json"]));
+    let doc = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/standard-library.md"),
+    )
+    .unwrap();
+    let functions = catalog["functions"].as_array().unwrap();
+    assert!(functions.len() > 20, "the standard functions are listed");
+    let missing: Vec<&str> = functions
+        .iter()
+        .filter(|function| function["extension"] == "openvision.std")
+        .map(|function| function["signature"].as_str().unwrap())
+        .filter(|signature| !doc.contains(&format!("| `{signature}` |")))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "docs/standard-library.md does not list {missing:?}"
+    );
+}

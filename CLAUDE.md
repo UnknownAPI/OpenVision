@@ -39,8 +39,9 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
 
 ## Architectural invariants
 
-1. Dependency direction: `ov-core` ← `ov-engine` ← `ov-session` ←
-   applications (`ov-cli`, `ov-desktop`). `ov-session` must not depend on
+1. Dependency direction: `ov-core` ← `ov-expr` ← `ov-engine` ← `ov-session`
+   ← applications (`ov-cli`, `ov-desktop`). `ov-expr` depends on `ov-core`
+   only and knows nothing about workflows. `ov-session` must not depend on
    Tauri or on any extension. Extensions (`ov-std`, anything under
    `examples/extensions/`) depend on `ov-core` **only**. `ov-engine` must not
    depend on any extension, on Tauri, or on a GUI.

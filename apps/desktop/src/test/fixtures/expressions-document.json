@@ -1,0 +1,140 @@
+{
+  "can_redo": false,
+  "can_undo": false,
+  "diagnostics": [
+    {
+      "code": "unknown-variable",
+      "location": {
+        "node": "scaled",
+        "port": "a",
+        "span": {
+          "end": 14,
+          "start": 8
+        }
+      },
+      "message": "variable `factor` is not declared",
+      "severity": "error"
+    }
+  ],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "check": {
+        "x": 0,
+        "y": 0
+      },
+      "scaled": {
+        "x": 0,
+        "y": 160
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "check": {
+      "expressions": {
+        "a": "core.float"
+      },
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {}
+    },
+    "scaled": {
+      "expressions": {},
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "expressions.ovflow.json",
+  "revision": 1,
+  "valid": false,
+  "variable_expressions": {
+    "upper": "core.float"
+  },
+  "workflow": {
+    "format": "openvision.workflow",
+    "format_version": 2,
+    "inputs": {
+      "measured": {
+        "default": 10.2,
+        "type": "core.float"
+      }
+    },
+    "name": "Expressions",
+    "nodes": {
+      "check": {
+        "inputs": {
+          "a": {
+            "expression": "abs(@measured - nominal)"
+          },
+          "b": {
+            "variable": "tolerance"
+          }
+        },
+        "type": "std.math.less_or_equal",
+        "type_version": 1
+      },
+      "scaled": {
+        "inputs": {
+          "a": {
+            "expression": "upper * factor"
+          },
+          "b": {
+            "const": 1.0
+          }
+        },
+        "type": "std.math.add",
+        "type_version": 1
+      }
+    },
+    "outputs": {
+      "within": {
+        "source": {
+          "node": "check",
+          "port": "result"
+        },
+        "type": "core.bool"
+      }
+    },
+    "variables": {
+      "nominal": {
+        "name": "Nominal",
+        "scope": "constant",
+        "type": "core.float",
+        "unit": "mm",
+        "value": 10.0
+      },
+      "tolerance": {
+        "name": "Tolerance",
+        "scope": "configuration",
+        "type": "core.float",
+        "value": 0.5
+      },
+      "upper": {
+        "scope": "execution",
+        "source": {
+          "expression": "nominal + tolerance"
+        },
+        "type": "core.float"
+      }
+    }
+  }
+}

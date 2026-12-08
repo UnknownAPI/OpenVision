@@ -48,6 +48,7 @@
   "migrated_from": null,
   "node_types": {
     "compare": {
+      "expressions": {},
       "inputs": {
         "a": "core.float",
         "b": "core.float"
@@ -58,6 +59,7 @@
       "type_args": {}
     },
     "count": {
+      "expressions": {},
       "inputs": {
         "image": "core.image"
       },
@@ -68,6 +70,7 @@
       "type_args": {}
     },
     "gray": {
+      "expressions": {},
       "inputs": {
         "image": "core.image"
       },
@@ -77,6 +80,7 @@
       "type_args": {}
     },
     "invert": {
+      "expressions": {},
       "inputs": {
         "image": "core.image"
       },
@@ -86,6 +90,7 @@
       "type_args": {}
     },
     "load": {
+      "expressions": {},
       "inputs": {
         "path": "core.string"
       },
@@ -95,6 +100,7 @@
       "type_args": {}
     },
     "ratio": {
+      "expressions": {},
       "inputs": {
         "a": "core.float",
         "b": "core.float"
@@ -105,6 +111,7 @@
       "type_args": {}
     },
     "threshold": {
+      "expressions": {},
       "inputs": {
         "image": "core.image",
         "mode": "std.image.threshold_mode",
@@ -119,6 +126,7 @@
   "path": "foreground_ratio.ovflow.json",
   "revision": 1,
   "valid": true,
+  "variable_expressions": {},
   "workflow": {
     "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
     "format": "openvision.workflow",

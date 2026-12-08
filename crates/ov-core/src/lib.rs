@@ -8,6 +8,7 @@
 pub mod cancel;
 pub mod core_types;
 pub mod diagnostics;
+pub mod function;
 pub mod id;
 pub mod image;
 pub mod node;
@@ -17,7 +18,10 @@ pub mod types;
 pub mod value;
 
 pub use cancel::CancellationToken;
-pub use diagnostics::{Diagnostic, Location, Severity};
+pub use diagnostics::{Diagnostic, Location, Severity, TextSpan};
+pub use function::{
+    FunctionDefinition, FunctionError, FunctionImpl, FunctionParameter, RegisteredFunction,
+};
 pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, TypeId,
     TypeVarId, VariableId, VariantId,

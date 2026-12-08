@@ -15,12 +15,12 @@
   "layout": {
     "nodes": {
       "check": {
-        "x": 0,
+        "x": 280,
         "y": 0
       },
       "sum": {
         "x": 0,
-        "y": 160
+        "y": 0
       }
     },
     "run_variables": {
@@ -37,6 +37,7 @@
   "migrated_from": null,
   "node_types": {
     "check": {
+      "expressions": {},
       "inputs": {
         "a": "core.float",
         "b": "core.float"
@@ -47,6 +48,7 @@
       "type_args": {}
     },
     "sum": {
+      "expressions": {},
       "inputs": {
         "a": "core.float",
         "b": "core.float"
@@ -60,6 +62,7 @@
   "path": "variables.ovflow.json",
   "revision": 1,
   "valid": false,
+  "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
     "format_version": 2,
