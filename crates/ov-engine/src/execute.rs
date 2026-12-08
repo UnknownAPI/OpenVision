@@ -197,8 +197,7 @@ impl Executor {
         let mut input_values: Vec<Option<Value>> = Vec::with_capacity(self.plan.inputs.len());
         for decl in &self.plan.inputs {
             let value = match inputs.get(&decl.id) {
-                Some(value) if value.value_type() == decl.ty => Some(value.clone()),
-                Some(value) => {
+                Some(value) if !value.has_type(&decl.ty) => {
                     diagnostics.push(
                         Diagnostic::error(
                             "type-mismatch",
@@ -212,6 +211,19 @@ impl Executor {
                     );
                     None
                 }
+                Some(value) => match decl.check.check(value, &decl.ty) {
+                    Ok(()) => Some(value.clone()),
+                    Err(problem) => {
+                        diagnostics.push(
+                            Diagnostic::error(
+                                "invalid-value",
+                                format!("workflow input received a malformed value: {problem}"),
+                            )
+                            .at_interface(&decl.id),
+                        );
+                        None
+                    }
+                },
                 None => match &decl.default {
                     Some(default) => Some(default.clone()),
                     None => {
@@ -270,7 +282,8 @@ impl Executor {
             let node_started = Instant::now();
             let result = gathered.and_then(|values| {
                 let mut ctx =
-                    ExecContext::new(&values, &mut produced, &options.cancel, &options.base_dir);
+                    ExecContext::new(&values, &mut produced, &options.cancel, &options.base_dir)
+                        .with_output_types(&step.output_types);
                 node.execute(&mut ctx)
             });
             let duration = node_started.elapsed();
@@ -407,13 +420,19 @@ fn store_outputs(
             )));
         };
         let (_, value) = produced.swap_remove(position);
-        if value.value_type() != output.ty {
+        if !value.has_type(&output.ty) {
             return Err(NodeError::internal(format!(
                 "node type `{}` set output `{}` to `{}` but declares `{}`",
                 step.node_type,
                 output.port,
                 value.value_type(),
                 output.ty
+            )));
+        }
+        if let Err(problem) = output.check.check(&value, &output.ty) {
+            return Err(NodeError::internal(format!(
+                "node type `{}` set output `{}` to a malformed value: {problem}",
+                step.node_type, output.port
             )));
         }
         slots[output.slot] = Some(value);

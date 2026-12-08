@@ -7,11 +7,13 @@
   import type { InterfaceId } from '$lib/bindings/InterfaceId';
   import type { Literal } from '$lib/bindings/Literal';
   import type { PortId } from '$lib/bindings/PortId';
-  import type { TypeId } from '$lib/bindings/TypeId';
+  import type { Type } from '$lib/bindings/Type';
   import { Button } from '$lib/components/ui/button';
+  import TypePicker from '$lib/editors/TypePicker.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
-  import { typeInspectors, valueEditors } from '$lib/extensibility/registry';
-  import { formatDuration, formatValue, typeColor } from '$lib/format';
+  import { formatDuration, typeColor } from '$lib/format';
+  import ValueView from '$lib/inspectors/ValueView.svelte';
+  import { initialLiteral, isConcrete, isSerializable, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -43,22 +45,15 @@
     return definition?.inputs.find((input) => input.id === port)?.default ?? null;
   }
 
-  function zero(type: TypeId): Literal | null {
-    switch (type) {
-      case 'core.bool':
-        return false;
-      case 'core.int':
-      case 'core.float':
-        return 0;
-      case 'core.string':
-        return '';
-      default:
-        return null;
-    }
+  /** Workflow inputs declared with exactly the port's type. */
+  function compatibleInputs(type: Type | null): InterfaceId[] {
+    if (type === null) return [];
+    return workflowInputs.filter(([, input]) => input && typesEqual(input.type, type)).map(([id]) => id);
   }
 
-  function compatibleInputs(type: TypeId | null): InterfaceId[] {
-    return workflowInputs.filter(([, input]) => input?.type === type).map(([id]) => id);
+  /** A constant can be written when the port's type is known and has a literal form. */
+  function editable(row: InputRow): boolean {
+    return row.type !== null && isConcrete(row.type) && isSerializable(row.type, model.types);
   }
 
   function setBinding(port: PortId, next: Binding | null) {
@@ -78,14 +73,15 @@
     if (mode === 'default') {
       setBinding(row.id, null);
     } else if (mode === 'const') {
-      const value = constValue(row.id) ?? defaultOf(row.id) ?? zero(row.type);
-      if (value !== null) setBinding(row.id, { const: value });
+      const value = constValue(row.id) ?? defaultOf(row.id) ?? initialLiteral(row.type, model.types);
+      if (value !== undefined) setBinding(row.id, { const: value });
     } else if (mode === 'input') {
       const existing = compatibleInputs(row.type)[0];
       if (existing) {
         setBinding(row.id, { input: existing });
         return;
       }
+      if (!isConcrete(row.type)) return;
       // No workflow input of this type yet: declare one, then bind to it.
       const id = freshInterfaceId(
         row.id,
@@ -115,6 +111,7 @@
       void model.edit({ op: 'remove_workflow_output', id: current });
       return;
     }
+    if (!isConcrete(row.type)) return;
     const id = freshInterfaceId(
       `${view.nodeId}_${row.id}`,
       workflowOutputs.map(([key]) => key),
@@ -176,17 +173,44 @@
         </div>
       {/if}
 
+      {#if view.typeParams.length > 0}
+        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Type parameters</div>
+        {#each view.typeParams as param (param.id)}
+          <div class="border-b px-2 py-1.5" data-testid="inspector-type-param-{param.id}">
+            <div class="flex items-center gap-1.5">
+              <span class="truncate text-xs font-medium">{param.name}</span>
+              {#if param.constraints.length > 0}
+                <span class="text-[10px] text-muted-foreground" title="The type must have these capabilities">{param.constraints.join(', ')}</span>
+              {/if}
+              <span class="ml-auto font-mono text-[10px]" class:text-destructive={param.resolved === null} data-testid="type-param-resolved">
+                {param.resolvedText}
+              </span>
+            </div>
+            {#if param.description}<div class="text-[10px] text-muted-foreground">{param.description}</div>{/if}
+            <div class="mt-1">
+              <TypePicker
+                value={param.explicit}
+                types={model.types}
+                allowNone="inferred"
+                label="Type for {param.name}"
+                onchange={(type) => model.edit({ op: 'set_type_argument', node: view.nodeId, param: param.id, type })}
+              />
+            </div>
+          </div>
+        {/each}
+      {/if}
+
       {#if view.inputs.length > 0}
         <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>
       {/if}
       {#each view.inputs as row (row.id)}
         {@const mode = modeOf(row)}
-        {@const editable = row.type !== null && valueEditors.get(row.type) !== undefined}
+        {@const canEdit = editable(row)}
         <div class="border-b px-2 py-1.5" data-testid="inspector-input-{row.id}">
           <div class="flex items-center gap-1.5">
-            <span class="size-2 shrink-0 rounded-full" style="background:{row.type ? typeColor(row.type) : 'var(--destructive)'}"></span>
+            <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
             <span class="truncate text-xs font-medium" class:text-destructive={row.hasError}>{row.name}</span>
-            <span class="ml-auto font-mono text-[10px] text-muted-foreground">{row.type ?? 'unknown'}</span>
+            <span class="ml-auto font-mono text-[10px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
           </div>
           {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
           {#if row.type}
@@ -198,13 +222,19 @@
                 onchange={(event) => setMode(row, event.currentTarget.value)}
               >
                 <option value="default">{defaultOf(row.id) === null ? 'Unbound' : 'Default'}</option>
-                {#if editable}<option value="const">Constant</option>{/if}
+                {#if canEdit || mode === 'const'}<option value="const">Constant</option>{/if}
                 <option value="input">Workflow input</option>
                 {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
               </select>
               <div class="min-w-0 flex-1">
                 {#if mode === 'const'}
-                  <ValueField value={constValue(row.id)} type={row.type} onchange={(value) => setBinding(row.id, { const: value })} />
+                  <ValueField
+                    value={constValue(row.id)}
+                    type={row.type}
+                    types={model.types}
+                    label={row.name}
+                    onchange={(value) => setBinding(row.id, { const: value })}
+                  />
                 {:else if mode === 'input'}
                   <select
                     class="ov-select w-full font-mono"
@@ -259,24 +289,21 @@
       {#each view.outputs as row (row.id)}
         {@const image = imageOf(row.id)}
         {@const published = publishedAs(row.id)}
-        {@const Detail = row.type ? typeInspectors.get(row.type) : undefined}
         <div class="border-b px-2 py-1.5" data-testid="inspector-output-{row.id}">
           <div class="flex items-center gap-1.5">
-            <span class="size-2 shrink-0 rounded-full" style="background:{row.type ? typeColor(row.type) : 'var(--destructive)'}"></span>
+            <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
             <span class="truncate text-xs font-medium">{row.name}</span>
-            <span class="ml-auto font-mono text-[10px] text-muted-foreground">{row.type ?? 'unknown'}</span>
+            <span class="ml-auto font-mono text-[10px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
           </div>
           {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
-          <div class="mt-1 flex items-center gap-1.5">
-            <span class="min-w-0 flex-1 truncate font-mono text-xs" class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : ''}>
+          <div class="mt-1 flex items-start gap-1.5">
+            <div class="min-w-0 flex-1 overflow-hidden" class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : ''}>
               {#if row.value === null}
-                <span class="text-muted-foreground">no value yet</span>
-              {:else if Detail}
-                <Detail value={row.value} {image} />
+                <span class="font-mono text-xs text-muted-foreground">no value yet</span>
               {:else}
-                {formatValue(row.value)}
+                <ValueView value={row.value} types={model.types} {image} />
               {/if}
-            </span>
+            </div>
             {#if image}
               <Button variant="outline" size="xs" title="Show in the image viewer" onclick={() => (model.imageSelection = { node: view.nodeId, port: row.id })}>
                 <Eye />View

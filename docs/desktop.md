@@ -100,8 +100,12 @@ canvas, its row in the library and its form in the inspector are all produced
 from its `NodeDefinition` in the catalog:
 
 - title, description, category, extension → header, library entry, inspector
-- inputs and outputs with their type ids → ports, coloured by a hash of the
-  type id (so extension-defined types get a colour too)
+- inputs and outputs with their types → ports, coloured by a hash of the
+  type id (so extension-defined types get a colour too; a list or optional
+  takes the colour of its element)
+- type parameters of a generic node → a section in the inspector showing
+  what the backend resolved each one to, with a type picker to choose it
+  explicitly or leave it to inference
 - defaults → shown on unbound ports; starting value of a new constant
 - capabilities → badges (`stateful`, `non-deterministic`, `side effects`)
 
@@ -112,6 +116,33 @@ node type invented inside the test, from a definition alone.
 A node whose type is not registered (an extension is missing) is still drawn,
 with the ports its bindings mention and an `unknown-node-type` error.
 
+### Editors and inspectors from type definitions
+
+The frontend never decides what a type is. The catalog carries every
+`TypeDefinition`; the document snapshot carries the concrete types the
+compiler resolved for every port (`DocumentState.node_types`). From those:
+
+- `lib/editors/ValueField.svelte` edits a constant of any type by the *kind*
+  its definition declares: scalar → text field or checkbox; enum → a selector
+  listing the declared variants by label; optional → a presence toggle around
+  the inner editor; list → one row per item with add/remove; struct → one row
+  per field. The editors nest, so `List<Optional<acme.tolerance>>` works
+  without further code. A stored enum variant the type no longer has stays
+  visible and is marked. A type with no constant form (an image, an opaque
+  extension value) is shown read-only and "Constant" is not offered for it.
+- `lib/inspectors/ValueView.svelte` displays a run-time value the same way,
+  read-only: enum label, `none`, collapsible lists (the backend sends at
+  most 64 items and the total length) and structures, image metadata, and
+  the named parts an opaque value exposes. It is used in the inspector and
+  the Results table.
+- `lib/editors/TypePicker.svelte` chooses a type from the registered ones,
+  including the arguments of a constructor (`List<…>`).
+- `lib/types.ts` holds the presentation helpers (names, colours, initial
+  constants). Compatibility and inference are not reimplemented there.
+
+`editors.test.ts` renders all of these for the standard library's enum, the
+example extension's enum and for definitions invented inside the test.
+
 ### Extension points
 
 `lib/extensibility/registry.ts` defines four registries, keyed by the same
@@ -120,8 +151,8 @@ stable identifiers the backend uses:
 | Registry | Key | Contribution |
 | --- | --- | --- |
 | `nodeRenderers` | node type id | replaces the generic node on the canvas |
-| `valueEditors` | data type id | edits a constant of that type |
-| `typeInspectors` | data type id | shows a run-time value in the inspector |
+| `valueEditors` | data type id (the constructor for a parameterized type) | edits a constant of that type, in place of the generic editor, at any nesting depth |
+| `typeInspectors` | data type id | shows a run-time value, in place of the generic view |
 | `panels` | panel id | an additional panel |
 
 The editors for `core.bool`, `core.int`, `core.float` and `core.string` are
@@ -197,8 +228,10 @@ Stated so that nothing here is mistaken for more than it is.
   tools.** The layout format stores positions, viewport, collapsed state and
   run inputs only.
 - **Layout changes are not undoable.**
-- **Only scalar constants are editable** (bool, int, float, string). Other
-  types must be connected or bound to a workflow input.
+- **Constants exist for serializable types only.** Images and opaque
+  extension values must be connected or bound to a workflow input.
+- **Structure types come from extensions.** They cannot be defined in the
+  editor yet.
 - **Connections are not validated while dragging.** Any two ports can be
   joined; an incompatible connection is then reported by validation and
   drawn dashed in red.

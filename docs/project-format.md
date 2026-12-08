@@ -12,21 +12,63 @@ produces the same bytes for the same content.
 ```json
 {
   "format": "openvision.workflow",
-  "format_version": 1,
+  "format_version": 2,
   "name": "Dark Area Ratio",
   "description": "…",
   "inputs":  { "<input id>":  { "type": "core.float", "description": "…", "default": 0.8 } },
   "outputs": { "<output id>": { "type": "core.bool", "description": "…", "unit": "px",
                                 "source": { "node": "<node id>", "port": "<port id>" } } },
   "nodes":   { "<node id>":   { "type": "std.math.divide", "type_version": 1,
+                                "type_args": { "<type parameter id>": "core.float" },
                                 "inputs": { "<port id>": { "const": 1 } } } }
 }
 ```
 
+A `type` is a type expression: a plain identifier (`"core.float"`) or an
+applied constructor (`{"type": "core.list", "args": ["core.float"]}`); see
+[type-system.md](type-system.md). `type_args` is present only on generic
+nodes whose parameters were chosen explicitly. Constants are JSON values
+decoded against the port's type: an enum constant is its variant identifier,
+a list an array, a structure an object keyed by field id, an absent optional
+`null`.
+
 Input bindings: `{"const": <literal>}`, `{"connection": {"node", "port"}}`,
-`{"input": "<input id>"}`. Unknown fields are rejected. Files with another
-`format_version` are refused with a specific error; migrations will be applied
-in `Workflow::from_json`.
+`{"input": "<input id>"}`. Unknown fields are rejected.
+
+#### Versions and migration
+
+Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
+
+| Version | Written by | Changes |
+| --- | --- | --- |
+| 1 | Milestone 1 | — |
+| 2 | Milestone 2 | structured type expressions, composite constants, `type_args` |
+
+`Workflow::from_json` reads every version from 1 to the current one and
+upgrades older documents step by step **in memory**
+(`Workflow::from_json_migrating` also reports that it did). Version 1 → 2
+changes nothing but the version number: every version 1 document is a valid
+version 2 document. A file from a newer version is refused with a specific
+error before anything else is parsed.
+
+Nothing is rewritten silently:
+
+- The CLI commands that read a workflow (`validate`, `run`, `test`, `bench`)
+  never write it.
+- `ov migrate <file>` reports the version; `ov migrate <file> --write`
+  rewrites the file in the current format after copying the original to
+  `<file>.v<N>.bak`. It refuses to overwrite an existing backup.
+- The desktop editor shows "Upgraded from format v1 (not yet saved)". The
+  first save writes the current format and keeps the original as the same
+  `.v<N>.bak` backup; "Save as" leaves the original untouched.
+
+Nodes and types that are not registered (a missing extension) are kept in
+the document as they are and reported by validation; loading never drops
+them.
+
+The file exactly as Milestone 1 committed it is kept in
+`crates/ov-engine/tests/data/milestone-1/` and used by the migration tests of
+the engine, the session, the CLI and the desktop end-to-end scenario.
 
 The file contains semantic data only. Node positions and other editor state
 live in a sidecar file so that moving a node never changes the workflow's

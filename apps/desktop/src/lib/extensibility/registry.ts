@@ -13,24 +13,32 @@ import type { Component } from 'svelte';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
 import type { Literal } from '$lib/bindings/Literal';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
+import type { Type } from '$lib/bindings/Type';
 import type { TypeId } from '$lib/bindings/TypeId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import type { NodeView } from '$lib/graph/projection';
+import type { TypeMap } from '$lib/types';
 
 /** Draws a node on the canvas in place of the generic renderer. */
 export type NodeRenderer = Component<{ data: NodeView; selected: boolean }>;
 
-/** Edits a constant of one data type. */
+/**
+ * Edits a constant of one data type. Registered under the type's identifier;
+ * for a parameterized type that is the constructor (`core.list`), and `type`
+ * carries the full type expression.
+ */
 export type ValueEditor = Component<{
   value: Literal | null;
-  type: TypeId;
+  type: Type;
+  types: TypeMap;
   onchange: (value: Literal) => void;
   disabled?: boolean;
   placeholder?: string;
+  label?: string;
 }>;
 
 /** Displays a run-time value of one data type in detail. */
-export type TypeInspector = Component<{ value: ValueSummary; image: ImageInfo | null }>;
+export type TypeInspector = Component<{ value: ValueSummary; image: ImageInfo | null; types?: TypeMap }>;
 
 /** An additional panel offered in one of the editor's panel areas. */
 export interface PanelContribution {

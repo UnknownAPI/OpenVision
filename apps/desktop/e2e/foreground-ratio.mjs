@@ -46,6 +46,10 @@ for (const file of ['foreground_ratio.ovflow.json', 'foreground_ratio.ovflow.lay
   cpSync(join(example, file), join(work, file));
 }
 const workflowPath = join(work, 'foreground_ratio.ovflow.json');
+// The workflow is opened as Milestone 1 wrote it (format version 1), so the
+// scenario also covers opening, upgrading and saving an older file.
+const milestone1 = join(root, 'crates', 'ov-engine', 'tests', 'data', 'milestone-1', 'foreground_ratio.ovflow.json');
+cpSync(milestone1, workflowPath);
 const layoutPath = join(work, 'foreground_ratio.ovflow.layout.json');
 mkdirSync(output, { recursive: true });
 
@@ -99,7 +103,7 @@ async function main() {
     'the Invert node is drawn with its typed ports',
   );
   await page.click('[aria-label="Search nodes"]');
-  await page.send('Input.insertText', { text: 'example.image' });
+  await page.send('Input.insertText', { text: 'example.image.invert' });
   await page.waitFor(`${count('[data-testid^="library-"]')} === 1`, 'the search to filter the library');
   check(true, 'searching the library filters it');
   await page.evaluate(`(() => { const i = ${q('[aria-label="Search nodes"]')}; i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
@@ -242,12 +246,41 @@ async function main() {
   await shot('3-run-light');
   await page.click('[aria-label="Toggle theme"]');
 
+  console.log('enum input rendered from backend type metadata');
+  const mode = tid('inspector-input-mode');
+  const resultCell = `(${q(`${tid('result-foreground_pixels')} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
+  await page.click(`${tid('node-threshold')} .truncate`);
+  await page.waitFor(`${q(mode)} !== null`, 'the inspector to show the mode input');
+  check((await page.evaluate(text(mode))).includes('Threshold Mode'), 'the enum port is named from its type definition');
+  check((await page.evaluate(text(`${tid('node-threshold')} ${tid('input-mode')}`))).includes('Binary'), 'the node shows the default variant by its label');
+  await choose(`${mode} select`, 'const');
+  await page.waitFor(`${q(`${mode} ${tid('enum-editor')}`)} !== null`, 'an enum selector');
+  const variants = await page.evaluate(`[...${q(`${mode} ${tid('enum-editor')}`)}.options].map((o) => o.value)`);
+  check(variants.join() === 'binary,binary_inverse,truncate,to_zero', 'the selector offers exactly the variants the backend declares');
+  await choose(`${mode} ${tid('enum-editor')}`, 'binary_inverse');
+  await page.waitFor(`${text(`${tid('node-threshold')} ${tid('input-mode')}`)}.includes('Binary Inverse')`, 'the node to show the chosen variant');
+  await page.click(tid('tab-results'));
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${resultCell} === '5'`, 'the run with the inverse mode', 30_000);
+  check(true, 'running with the inverse variant counts the other 5 of 16 pixels');
+  await choose(`${mode} ${tid('enum-editor')}`, 'binary');
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${resultCell} === '11'`, 'the run with the binary mode again', 30_000);
+  check(true, 'choosing the binary variant restores the original result');
+
   console.log('save, then run the saved file with the CLI');
+  check((await page.evaluate(text(tid('migration-notice')))).includes('format v1'), 'a file in the previous format is reported as upgraded, not silently rewritten');
   await page.click('[aria-label="Save"]');
   await page.waitFor(`${text(tid('status-bar'))}.includes('Saved')`, 'the save to finish');
+  check(
+    readFileSync(`${workflowPath}.v1.bak`, 'utf8') === readFileSync(milestone1, 'utf8'),
+    'saving the upgraded workflow keeps the original file as a backup',
+  );
   const savedText = readFileSync(workflowPath, 'utf8');
   const saved = JSON.parse(savedText);
   check(saved.nodes.threshold.inputs.threshold.const === 200, 'the saved workflow contains the edited constant');
+  check(saved.format_version === 2 && saved.nodes.threshold.inputs.mode.const === 'binary', 'it is written in format version 2 with the enum constant as its variant identifier');
+  check((await page.evaluate(q(tid('migration-notice')))) === null, 'the upgrade notice is gone after saving');
   check(!savedText.includes('\r') && savedText.endsWith('\n'), 'the workflow file is written with LF line endings');
   check(!('layout' in saved) && !savedText.includes('viewport'), 'the workflow file contains no editor layout');
   const layout = JSON.parse(readFileSync(layoutPath, 'utf8'));

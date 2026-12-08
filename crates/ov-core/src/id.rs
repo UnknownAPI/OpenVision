@@ -177,6 +177,26 @@ define_id!(
     /// Identifies an extension, e.g. `openvision.std`.
     ExtensionId
 );
+define_id!(
+    /// Names a type variable in a generic signature, e.g. `t`.
+    TypeVarId
+);
+define_id!(
+    /// Identifies a variant within one enum type.
+    VariantId
+);
+define_id!(
+    /// Identifies a field within one structure type.
+    FieldId
+);
+define_id!(
+    /// Identifies a variable within one workflow.
+    VariableId
+);
+define_id!(
+    /// Identifies a registered expression function, e.g. `abs`.
+    FunctionId
+);
 
 #[cfg(test)]
 mod tests {

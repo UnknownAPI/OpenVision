@@ -11,8 +11,11 @@ pub mod execute;
 pub mod testing;
 pub mod workflow;
 
-pub use bench::{BenchError, BenchOptions, BenchReport, NodeBench, Stats, run_benchmark};
-pub use compile::{CompileResult, Plan, compile};
+pub use bench::{
+    BenchError, BenchOptions, BenchReport, NodeBench, PreparationBench, Stats,
+    benchmark_preparation, run_benchmark,
+};
+pub use compile::{CompileResult, NodeTypes, Plan, compile};
 pub use execute::{
     ExecutionReport, Executor, InstantiateError, NodeReport, NodeStatus, PublishedValue,
     RunObserver, RunOptions, RunStatus, Validity,
@@ -21,6 +24,7 @@ pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
 pub use workflow::{
-    Binding, NodeInstance, OutputSource, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow,
-    WorkflowFileError, WorkflowInput, WorkflowOutput,
+    Binding, Migration, NodeInstance, OLDEST_WORKFLOW_FORMAT_VERSION, OutputSource,
+    WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput,
+    WorkflowOutput, backup_path,
 };

@@ -1,7 +1,7 @@
 //! Repeatable headless benchmarking of a compiled workflow.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ov_core::{InterfaceId, NodeId, NodeTypeId, Value};
 use serde::Serialize;
@@ -166,4 +166,48 @@ mod tests {
         let stats = Stats::from_samples(&[Duration::from_nanos(7)]).unwrap();
         assert_eq!((stats.min_ns, stats.median_ns, stats.p99_ns), (7, 7, 7));
     }
+}
+
+/// One-time costs paid before the first run: reading the document,
+/// validating and planning it, and creating the node objects.
+#[derive(Clone, Debug, Serialize)]
+pub struct PreparationBench {
+    pub iterations: u32,
+    /// `Workflow::from_json`.
+    pub parse: Stats,
+    /// `compile`: validation, type resolution and plan construction.
+    pub compile: Stats,
+    /// `Executor::new`: one node object per step.
+    pub instantiate: Stats,
+}
+
+/// Measures the preparation phases of `text` repeatedly. Returns `None` when
+/// the document does not parse or compile, or `iterations` is zero.
+pub fn benchmark_preparation(
+    text: &str,
+    registry: &ov_core::Registry,
+    iterations: u32,
+) -> Option<PreparationBench> {
+    let mut parse = Vec::with_capacity(iterations as usize);
+    let mut compile = Vec::with_capacity(iterations as usize);
+    let mut instantiate = Vec::with_capacity(iterations as usize);
+    for _ in 0..iterations {
+        let started = Instant::now();
+        let workflow = crate::workflow::Workflow::from_json(text).ok()?;
+        parse.push(started.elapsed());
+        let started = Instant::now();
+        let result = crate::compile::compile(&workflow, registry);
+        compile.push(started.elapsed());
+        let plan = result.plan?;
+        let started = Instant::now();
+        let executor = Executor::new(plan).ok()?;
+        instantiate.push(started.elapsed());
+        drop(executor);
+    }
+    Some(PreparationBench {
+        iterations,
+        parse: Stats::from_samples(&parse)?,
+        compile: Stats::from_samples(&compile)?,
+        instantiate: Stats::from_samples(&instantiate)?,
+    })
 }

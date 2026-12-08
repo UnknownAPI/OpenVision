@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use ov_core::{Diagnostic, InterfaceId, Registry, Value, core_types};
+use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Type, Value, core_types};
 use ov_engine::{
-    BenchOptions, ExecutionReport, Executor, NodeStatus, RunOptions, RunStatus, Stats, Validity,
-    Workflow, compile, run_benchmark, run_suite,
+    BenchOptions, ExecutionReport, Executor, NodeStatus, PreparationBench, RunOptions, RunStatus,
+    Stats, Validity, WORKFLOW_FORMAT_VERSION, Workflow, benchmark_preparation, compile,
+    run_benchmark, run_suite,
 };
 use serde::Serialize;
 
@@ -36,6 +37,14 @@ enum Command {
         workflow: PathBuf,
         #[arg(long)]
         json: bool,
+    },
+    /// Report a workflow file's format version; with `--write`, rewrite it in
+    /// the current format, keeping the original as `<file>.v<N>.bak`.
+    Migrate {
+        workflow: PathBuf,
+        /// Rewrite the file. Without this nothing on disk changes.
+        #[arg(long)]
+        write: bool,
     },
     /// Execute a workflow once and print its published outputs and timings.
     Run {
@@ -111,6 +120,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
     match command {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Validate { workflow, json } => validate(&registry, &workflow, json),
+        Command::Migrate { workflow, write } => migrate(&workflow, write),
         Command::Run {
             workflow,
             run,
@@ -234,6 +244,49 @@ fn validate(registry: &Registry, path: &Path, json: bool) -> Result<ExitCode, Fa
     })
 }
 
+/// Reports the format version of a workflow file and optionally rewrites it
+/// in the current one. The original is never destroyed: it is copied to a
+/// backup first, and an existing backup is never overwritten.
+fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| Failure(format!("cannot read {}: {error}", path.display())))?;
+    let (workflow, migration) = Workflow::from_json_migrating(&text)?;
+    let Some(migration) = migration else {
+        println!(
+            "{} is in the current format (version {WORKFLOW_FORMAT_VERSION}); nothing to do",
+            path.display()
+        );
+        return Ok(ExitCode::SUCCESS);
+    };
+    if !write {
+        println!(
+            "{} is in format version {} and can be upgraded to version {}; run again with --write",
+            path.display(),
+            migration.from,
+            migration.to
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
+    let backup = ov_engine::backup_path(path, migration.from);
+    if backup.exists() {
+        return Err(Failure(format!(
+            "the backup {} already exists; move it away first",
+            backup.display()
+        )));
+    }
+    std::fs::copy(path, &backup)
+        .map_err(|error| Failure(format!("cannot write {}: {error}", backup.display())))?;
+    workflow.save(path)?;
+    println!(
+        "upgraded {} from format version {} to {}; original kept as {}",
+        path.display(),
+        migration.from,
+        migration.to,
+        backup.display()
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
 /// Loads and compiles a workflow and prepares everything needed to run it.
 fn prepare(
     registry: &Registry,
@@ -260,21 +313,8 @@ fn prepare(
         let Some(decl) = workflow.inputs.get(&id) else {
             return Err(Failure(format!("the workflow declares no input `{id}`")));
         };
-        let bad = |expected: &str| Failure(format!("input `{id}`: `{text}` is not {expected}"));
-        let value = if decl.ty == core_types::STRING {
-            Value::from(text)
-        } else if decl.ty == core_types::BOOL {
-            Value::Bool(text.parse().map_err(|_| bad("`true` or `false`"))?)
-        } else if decl.ty == core_types::INT {
-            Value::Int(text.parse().map_err(|_| bad("an integer"))?)
-        } else if decl.ty == core_types::FLOAT {
-            Value::Float(text.parse().map_err(|_| bad("a number"))?)
-        } else {
-            return Err(Failure(format!(
-                "input `{id}` has type `{}`, which cannot be given on the command line",
-                decl.ty
-            )));
-        };
+        let value = parse_input(registry, &decl.ty, text)
+            .map_err(|message| Failure(format!("input `{id}`: {message}")))?;
         inputs.insert(id, value);
     }
 
@@ -287,6 +327,22 @@ fn prepare(
         ..RunOptions::default()
     };
     Ok((Executor::new(plan)?, inputs, options))
+}
+
+/// Decodes a command-line value against the declared type of an input.
+///
+/// A string input takes the text as it is. Everything else is read as JSON
+/// (`3`, `true`, `[1.5, 2]`, `{"nominal": 10}`); text that is not JSON is
+/// tried as a bare word, so an enum variant needs no quotes.
+fn parse_input(registry: &Registry, ty: &Type, text: &str) -> Result<Value, String> {
+    if ty.is(&core_types::STRING) {
+        return Ok(Value::from(text));
+    }
+    let literal =
+        serde_json::from_str::<Literal>(text).unwrap_or_else(|_| Literal::String(text.to_owned()));
+    registry
+        .value_from_literal(&literal, ty)
+        .map_err(|e| format!("`{text}` is not a valid `{ty}`: {e}"))
 }
 
 fn millis(nanoseconds: f64) -> String {
@@ -407,6 +463,9 @@ fn bench(
     json: bool,
 ) -> Result<ExitCode, Failure> {
     let (mut executor, inputs, options) = prepare(registry, path, args)?;
+    let preparation = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| benchmark_preparation(&text, registry, iterations));
     let report = match run_benchmark(
         &mut executor,
         &inputs,
@@ -422,7 +481,16 @@ fn bench(
         Err(error) => return Err(error.into()),
     };
     if json {
-        print_json(&report)?;
+        #[derive(Serialize)]
+        struct Output<'a> {
+            #[serde(flatten)]
+            report: &'a ov_engine::BenchReport,
+            preparation: &'a Option<PreparationBench>,
+        }
+        print_json(&Output {
+            report: &report,
+            preparation: &preparation,
+        })?;
         return Ok(ExitCode::SUCCESS);
     }
     println!(
@@ -450,5 +518,14 @@ fn bench(
     }
     row("(engine overhead)", &report.overhead);
     row("total", &report.total);
+    if let Some(preparation) = &preparation {
+        println!(
+            "one-time preparation ({} repetitions)",
+            preparation.iterations
+        );
+        row("parse document", &preparation.parse);
+        row("validate and plan", &preparation.compile);
+        row("create node objects", &preparation.instantiate);
+    }
     Ok(ExitCode::SUCCESS)
 }

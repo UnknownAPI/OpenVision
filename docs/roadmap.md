@@ -55,9 +55,8 @@ Known gaps after increment 2:
   tested.
 - One document at a time; no node grouping, comments or copy/paste.
 - Layout changes (positions, viewport) are not part of undo.
-- Only scalar constants (bool, int, float, string) can be edited in the
-  inspector. Connection compatibility is checked when the connection is made,
-  not while dragging.
+- Connection compatibility is checked when the connection is made, not
+  while dragging.
 - Runs cannot be cancelled and report no progress. Previews are unscaled
   RGBA with nearest-neighbour display; large images are not tiled.
 - The frontend registries for custom node renderers, value editors, type
@@ -68,21 +67,84 @@ Known gaps after increment 2:
   the example extension unconditionally, as a demonstration.
 - No structured logging/tracing. Node panics are not contained.
 
-Next: milestone 2, starting with enum parameters and parameterised types
-(which the inspector and the ROI/overlay work both depend on), together with
-a first run of the CI on Linux and macOS.
+## Milestone 2 — type system and programming foundations
 
-## Milestone 2 — types and space
+In progress. Increments: M2.0 baseline and architecture · M2.1 enums ·
+M2.2 parameterized types and composite values · M2.3 generic nodes and
+inference · M2.4 variables and bindings · M2.5 expressions · M2.6 extension
+proof and demonstration workflow · M2.7 hardening.
 
-Parameterised types (lists, optionals, structs) and generic nodes; enum
-parameters; geometry types; coordinate frames and transforms; fixtures;
-units; interactive ROIs; overlays in the viewer.
+Status values: **done** (implemented and verified by the named evidence),
+**partial** (what exists is verified, what is missing is stated),
+**open** (not started). Verified on Windows only.
+
+| # | Criterion | Status | Evidence / what is missing |
+| --- | --- | --- | --- |
+| 1 | Previous workflows load and execute correctly | done | the Milestone-1 file in `crates/ov-engine/tests/data/milestone-1/`: `a_milestone_1_file_is_migrated_without_losing_anything` (engine), `an_older_file_is_upgraded_in_memory_and_backed_up_on_the_first_save` (session), `a_milestone_1_workflow_runs_unchanged_and_gives_the_same_results` (CLI); the desktop e2e opens that file |
+| 2 | Enum types can be registered through the public SDK | done | `std.image.threshold_mode` in `ov-std`, `example.flip_axis` in the example extension, `test.grade` in `tests/types.rs`; `enums_are_registered_with_derived_capabilities`, `invalid_enum_definitions_are_rejected` |
+| 3 | Enum parameters render dynamically in the desktop application | done | `editors.test.ts` (standard, extension and test-only enums); e2e "enum input rendered from backend type metadata" |
+| 4 | Enum values are validated and serialized correctly | done | `an_unknown_variant_is_a_compile_error_wherever_it_is_written`, `a_node_that_produces_an_undeclared_variant_fails_…`, `a_run_input_with_an_undeclared_variant_is_rejected`, `enum_constants_defaults_and_inputs_flow_as_typed_values`; e2e checks the saved variant id |
+| 5 | Parameterized types have a structured representation | done | `Type` ([ADR 0013](adr/0013-structured-type-expressions.md)); `types::tests::*`, `type_expressions_are_checked_for_existence_and_arity` |
+| 6 | Nested composite types are supported | partial | engine: `nested_composite_inputs_are_decoded_checked_and_published`, `nested_constants_decode_against_the_expected_type`; frontend editors/inspectors tested in `editors.test.ts`. Missing: standard-library nodes that produce and consume composites (M2.2) |
+| 7 | Lists preserve type safety | partial | `lists_reject_elements_of_another_type`, `a_list_is_not_implicitly_converted_element_by_element`, `value_checks_catch_malformed_values_from_extensions`. Missing: standard list nodes (M2.2/M2.3) |
+| 8 | Optional values have explicit semantics | partial | `optional_inputs_are_absent_unless_supplied`, `an_empty_list_and_an_absent_optional_keep_their_type`. Missing: standard optional nodes (M2.2) |
+| 9 | Structures can be defined and inspected | partial | extension-defined structures: `structures_fill_defaults_and_reject_unknown_or_missing_fields`, `a_malformed_structure_from_a_node_is_rejected`; `ValueView` shows them (`editors.test.ts`). Missing: standard structure nodes; structures defined by the user in a workflow |
+| 10 | Extension-defined types require no engine-specific modifications | done | every type in `tests/types.rs` and the example extension is registered through `Registrar`; `the_core_value_shapes_are_reserved` |
+| 11 | Generic nodes can resolve concrete types | partial | engine: `generic_nodes_resolve_from_their_sources_and_the_plan_is_concrete`, `the_same_generic_definition_is_instantiated_at_different_types`, `an_integer_source_widens_to_float_in_either_order`. Missing: generic nodes outside tests; desktop verification (M2.3) |
+| 12 | Conflicting type constraints produce diagnostics | done | `conflicting_sources_are_reported_with_both_types`, `capability_constraints_are_enforced`, `explicit_arguments_are_validated`, `an_uninferable_parameter_needs_an_explicit_argument` |
+| 13 | Invalid connections cannot enter executable plans | done | a plan exists only without errors (`reports_all_binding_errors_at_once`, the tests of 12); the executor re-checks values (`invalid-value`) |
+| 14 | Generic collection nodes execute correctly | open | M2.3 |
+| 15 | Typed variables have explicit scope and lifetime | open | M2.4 |
+| 16 | Variable references survive display-name changes | open | M2.4 |
+| 17 | Variable input bindings execute correctly | open | M2.4 |
+| 18 | Expression bindings execute correctly | open | M2.5 |
+| 19 | Expressions are parsed and type-checked before execution | open | M2.5 |
+| 20 | Expression dependencies are tracked | open | M2.5 |
+| 21 | Expressions are not unnecessarily reparsed during execution | open | M2.5 |
+| 22 | Extensions can register custom expression functions | open | M2.5 |
+| 23 | Invalid expressions produce meaningful diagnostics | open | M2.5 |
+| 24 | Complex values can be inspected dynamically in the frontend | partial | `ValueView` for enums, lists, optionals, structures and opaque values with exposed parts (`editors.test.ts`). Missing: verification in the running application with a workflow that produces them (M2.2, M2.6) |
+| 25 | Binding changes support undo and redo | partial | constant, connection and workflow-input bindings: `revisions_undo_and_redo`, e2e. Missing: variable and expression bindings (M2.4, M2.5) |
+| 26 | Workflow format migrations are tested | done | see 1; `files_outside_the_supported_version_range_are_refused_with_a_reason`, `save_as_of_an_upgraded_file_leaves_the_original_alone`, `migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup` |
+| 27 | Image ownership remains correct through composite values | done | `images_inside_composites_share_their_pixels` (core), `images_inside_lists_are_shared_not_copied` (engine), `image_values_serialize_as_metadata_only` |
+| 28 | CLI and desktop produce equivalent semantic results | partial | e2e compares the desktop results of the saved example with `ov run`. Missing: the same for the Milestone-2 demonstration workflow (M2.6) |
+| 29 | The independent example extension proves the new SDK contracts | partial | custom enum and a node using it. Missing: custom structure, generic node, expression function, capability, inspectable value (M2.6) |
+| 30 | The new demonstration workflow has passing, rejected and invalid test cases | open | M2.6 |
+| 31 | Existing regression tests remain passing | done | every Milestone-1 test still exists and passes; one assertion text changed (`expected 3 but got 12` instead of the debug form) |
+| 32 | New frontend and backend tests pass | done (so far) | 143 Rust tests, 92 frontend tests at the end of M2.1 |
+| 33 | Desktop end-to-end verification passes on the available platform | done (so far) | `pnpm e2e`: 53 checks on Windows 11 at the end of M2.1 |
+| 34 | Relevant benchmark results are documented | partial | Milestone-1 baseline in [benchmark-results.md](benchmark-results.md). Missing: measurements after the changes (M2.7) |
+| 35 | Documentation reflects the actual implementation | done (so far) | updated with each increment |
+
+Additional criteria adopted for this milestone:
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 36 | An older file is never overwritten without a backup | done | session and CLI migration tests; e2e compares the `.v1.bak` with the original |
+| 37 | Unregistered node and data types are preserved and reported, not dropped | done | `a_missing_extension_type_is_reported_and_the_document_is_kept` |
+| 38 | A node output that does not match its resolved type cannot propagate | done | `a_node_that_produces_an_undeclared_variant_fails_…`, `a_malformed_structure_from_a_node_is_rejected` |
+| 39 | Arithmetic and expression failures (division by zero, overflow, non-finite results) are defined and tested | open | M2.5 |
+| 40 | Panic containment is reviewed and its limits documented | open | M2.7 |
+
+Explicitly outside this milestone: control-flow graphs, loops, recursive
+subgraphs, state machines, streaming, GPU, cameras, PLC communication,
+dynamic plugin loading, WebAssembly, Python, fixtures and calibration,
+metrology, AI inference, HMI, runtime export. Tuples, maps and result types
+are deferred. Variables will be immutable within an execution: assignment
+needs ordered side effects, which belong to the control-flow milestone.
+
+## Later: space and geometry
+
+Geometry types; coordinate frames and transforms; fixtures; units;
+interactive ROIs; overlays in the viewer. (Previously listed under
+Milestone 2.)
 
 ## Milestone 3 — programming model
 
 Subgraphs as reusable nodes; conditionals and bounded loops as explicit
-constructs; variables with scopes; expressions; breakpoints and intermediate
-value inspection; first optimisation passes gated by capabilities.
+constructs; mutable variables with ordered writes; breakpoints and
+intermediate value inspection; first optimisation passes gated by
+capabilities.
 
 ## Milestone 4 — data and validation
 

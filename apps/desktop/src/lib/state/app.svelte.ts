@@ -14,6 +14,9 @@ import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import { projectGraph, type Graph } from '$lib/graph/projection';
+import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
+import type { TypeId } from '$lib/bindings/TypeId';
+import type { TypeMap } from '$lib/types';
 
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
@@ -57,9 +60,16 @@ export class AppModel {
     return map;
   });
 
+  /** Type definitions by id, as registered in the backend. */
+  types = $derived.by<TypeMap>(() => {
+    const map = new Map<TypeId, TypeDefinition>();
+    for (const type of this.catalog?.types ?? []) map.set(type.id, type);
+    return map;
+  });
+
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() =>
-    this.doc ? projectGraph(this.doc, this.definitions, this.run) : { nodes: [], edges: [] },
+    this.doc ? projectGraph(this.doc, this.definitions, this.run, this.types) : { nodes: [], edges: [] },
   );
 
   diagnostics = $derived<Diagnostic[]>(this.doc?.diagnostics ?? []);

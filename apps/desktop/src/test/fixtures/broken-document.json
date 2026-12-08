@@ -11,21 +11,21 @@
       "severity": "error"
     },
     {
-      "code": "type-mismatch",
-      "location": {
-        "node": "compare",
-        "port": "a"
-      },
-      "message": "expected `core.float` but the source is `core.image`",
-      "severity": "error"
-    },
-    {
       "code": "missing-input",
       "location": {
         "node": "gray",
         "port": "image"
       },
       "message": "input `Image` has no default and must be bound",
+      "severity": "error"
+    },
+    {
+      "code": "type-mismatch",
+      "location": {
+        "node": "compare",
+        "port": "a"
+      },
+      "message": "expected `core.float` but the source is `core.image`",
       "severity": "error"
     }
   ],
@@ -53,12 +53,34 @@
   },
   "layout_dirty": true,
   "layout_warning": null,
+  "migrated_from": 1,
+  "node_types": {
+    "compare": {
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {}
+    },
+    "gray": {
+      "inputs": {
+        "image": "core.image"
+      },
+      "outputs": {
+        "image": "core.image"
+      },
+      "type_args": {}
+    }
+  },
   "path": "broken.ovflow.json",
   "revision": 1,
   "valid": false,
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 1,
+    "format_version": 2,
     "inputs": {},
     "name": "Broken",
     "nodes": {

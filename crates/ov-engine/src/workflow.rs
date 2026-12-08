@@ -8,13 +8,21 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ov_core::{InterfaceId, Literal, NodeId, NodeTypeId, PortId, TypeId};
+use ov_core::{InterfaceId, Literal, NodeId, NodeTypeId, PortId, Type, TypeVarId};
 use serde::{Deserialize, Serialize};
 
 /// Value of the `format` field identifying a workflow document.
 pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
-/// The format version this build reads and writes.
-pub const WORKFLOW_FORMAT_VERSION: u32 = 1;
+/// The format version this build writes. Older versions are migrated when
+/// they are read; see [`Workflow::from_json_migrating`].
+///
+/// - 1: milestone 1. Types are plain identifiers, constants are scalars.
+/// - 2: structured type expressions, composite constants, explicit type
+///   arguments on node instances. Every version-1 document is a valid
+///   version-2 document, so the migration only restamps the version.
+pub const WORKFLOW_FORMAT_VERSION: u32 = 2;
+/// The oldest format version this build can still read.
+pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,10 +48,11 @@ pub struct Workflow {
 #[serde(deny_unknown_fields)]
 pub struct WorkflowInput {
     #[serde(rename = "type")]
-    pub ty: TypeId,
+    pub ty: Type,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
-    /// Used when the caller does not supply the input.
+    /// Used when the caller does not supply the input. An input of optional
+    /// type without a default is absent when not supplied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Literal>,
 }
@@ -53,7 +62,7 @@ pub struct WorkflowInput {
 #[serde(deny_unknown_fields)]
 pub struct WorkflowOutput {
     #[serde(rename = "type")]
-    pub ty: TypeId,
+    pub ty: Type,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     /// Physical unit of the value, if any (informational in this version).
@@ -80,6 +89,10 @@ pub struct NodeInstance {
     pub ty: NodeTypeId,
     /// Version of the definition the instance was authored against.
     pub type_version: u32,
+    /// Explicit choices for type parameters of a generic node type. Needed
+    /// only where the compiler cannot infer a parameter from the inputs.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub type_args: BTreeMap<TypeVarId, Type>,
     /// Where each input port gets its value. Unbound ports use the
     /// definition's default.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -116,13 +129,42 @@ pub enum WorkflowFileError {
     #[error("not a workflow document: expected format `{WORKFLOW_FORMAT}`, found `{0}`")]
     WrongFormat(String),
     #[error(
-        "workflow format version {found} is not supported (this build supports version {WORKFLOW_FORMAT_VERSION})"
+        "workflow format version {found} is not supported (this build reads versions {OLDEST_WORKFLOW_FORMAT_VERSION} to {WORKFLOW_FORMAT_VERSION})"
     )]
     UnsupportedVersion { found: u32 },
     #[error("invalid workflow document: {0}")]
     Invalid(serde_json::Error),
     #[error("cannot serialize workflow: {0}")]
     Serialize(serde_json::Error),
+}
+
+/// Records that a document was upgraded while it was read.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Migration {
+    pub from: u32,
+    pub to: u32,
+}
+
+/// Where the original of a migrated workflow file is kept:
+/// `part.ovflow.json` → `part.ovflow.json.v1.bak`.
+pub fn backup_path(workflow_path: &Path, version: u32) -> PathBuf {
+    let mut name = workflow_path
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
+    name.push(format!(".v{version}.bak"));
+    workflow_path.with_file_name(name)
+}
+
+/// Upgrades a JSON document from `version` to `version + 1`.
+fn migrate_one(document: &mut serde_json::Value, version: u32) {
+    // 1 -> 2: version 2 only adds to version 1 (structured types where a
+    // type identifier was the only form, composite constants, `type_args`).
+    // Nothing has to be rewritten.
+    if let Some(object) = document.as_object_mut() {
+        object.insert("format_version".into(), (version + 1).into());
+    }
 }
 
 #[derive(Deserialize)]
@@ -145,11 +187,20 @@ impl Workflow {
         }
     }
 
-    /// Parses a workflow document. The format header is checked first so that
-    /// a file from a newer version is reported as such rather than as a
-    /// confusing schema error. This is where migrations from older versions
-    /// will be applied.
+    /// Parses a workflow document, migrating it from an older format
+    /// version if necessary. See [`Workflow::from_json_migrating`].
     pub fn from_json(text: &str) -> Result<Self, WorkflowFileError> {
+        Self::from_json_migrating(text).map(|(workflow, _)| workflow)
+    }
+
+    /// Parses a workflow document and reports whether it was migrated.
+    ///
+    /// The format header is checked first so that a file from a newer
+    /// version is reported as such rather than as a confusing schema error.
+    /// A document in an older version is upgraded step by step in memory;
+    /// the file it came from is not touched. The returned workflow is always
+    /// in the current version.
+    pub fn from_json_migrating(text: &str) -> Result<(Self, Option<Migration>), WorkflowFileError> {
         let header: Header = serde_json::from_str(text).map_err(|e| {
             if e.is_syntax() || e.is_eof() {
                 WorkflowFileError::Syntax(e)
@@ -160,12 +211,27 @@ impl Workflow {
         if header.format != WORKFLOW_FORMAT {
             return Err(WorkflowFileError::WrongFormat(header.format));
         }
-        if header.format_version != WORKFLOW_FORMAT_VERSION {
-            return Err(WorkflowFileError::UnsupportedVersion {
-                found: header.format_version,
-            });
+        let found = header.format_version;
+        if !(OLDEST_WORKFLOW_FORMAT_VERSION..=WORKFLOW_FORMAT_VERSION).contains(&found) {
+            return Err(WorkflowFileError::UnsupportedVersion { found });
         }
-        serde_json::from_str(text).map_err(WorkflowFileError::Invalid)
+        if found == WORKFLOW_FORMAT_VERSION {
+            let workflow = serde_json::from_str(text).map_err(WorkflowFileError::Invalid)?;
+            return Ok((workflow, None));
+        }
+        let mut document: serde_json::Value =
+            serde_json::from_str(text).map_err(WorkflowFileError::Syntax)?;
+        for version in found..WORKFLOW_FORMAT_VERSION {
+            migrate_one(&mut document, version);
+        }
+        let workflow = serde_json::from_value(document).map_err(WorkflowFileError::Invalid)?;
+        Ok((
+            workflow,
+            Some(Migration {
+                from: found,
+                to: WORKFLOW_FORMAT_VERSION,
+            }),
+        ))
     }
 
     /// Serializes deterministically: pretty-printed, keys in a fixed order,
@@ -201,7 +267,7 @@ mod tests {
         workflow.inputs.insert(
             InterfaceId::from_static("limit"),
             WorkflowInput {
-                ty: TypeId::from_static("core.float"),
+                ty: ov_core::core_types::FLOAT.into(),
                 description: "Upper limit".into(),
                 default: Some(Literal::Float(0.5)),
             },
@@ -217,13 +283,14 @@ mod tests {
             NodeInstance {
                 ty: NodeTypeId::from_static("std.math.add"),
                 type_version: 1,
+                type_args: BTreeMap::new(),
                 inputs,
             },
         );
         workflow.outputs.insert(
             InterfaceId::from_static("total"),
             WorkflowOutput {
-                ty: TypeId::from_static("core.float"),
+                ty: ov_core::core_types::FLOAT.into(),
                 description: String::new(),
                 unit: Some("mm".into()),
                 source: OutputSource {
@@ -283,5 +350,54 @@ mod tests {
             Workflow::from_json(unknown_field),
             Err(WorkflowFileError::Invalid(_))
         ));
+        let ancient = r#"{"format": "openvision.workflow", "format_version": 0, "name": "x"}"#;
+        assert!(matches!(
+            Workflow::from_json(ancient),
+            Err(WorkflowFileError::UnsupportedVersion { found: 0 })
+        ));
+    }
+
+    #[test]
+    fn version_1_documents_are_migrated_in_memory() {
+        let v1 = r#"{
+            "format": "openvision.workflow", "format_version": 1, "name": "old",
+            "inputs": {"limit": {"type": "core.float", "default": 1}},
+            "nodes": {"sum": {"type": "std.math.add", "type_version": 1,
+                "inputs": {"a": {"const": 2.0}, "b": {"input": "limit"}}}}
+        }"#;
+        let (workflow, migration) = Workflow::from_json_migrating(v1).unwrap();
+        assert_eq!(migration, Some(Migration { from: 1, to: 2 }));
+        assert_eq!(workflow.format_version, WORKFLOW_FORMAT_VERSION);
+        let limit = &workflow.inputs[&InterfaceId::from_static("limit")];
+        assert_eq!(limit.ty, Type::from(ov_core::core_types::FLOAT));
+        // Scalar constants keep their exact spelling: an integer stays an
+        // integer, a float stays a float.
+        assert_eq!(limit.default, Some(Literal::Int(1)));
+        let sum = &workflow.nodes[&NodeId::from_static("sum")];
+        assert_eq!(
+            sum.inputs[&PortId::from_static("a")],
+            Binding::Const(Literal::Float(2.0))
+        );
+        // Saving writes the current version; reading that back migrates nothing.
+        let (again, migration) =
+            Workflow::from_json_migrating(&workflow.to_json().unwrap()).unwrap();
+        assert_eq!(migration, None);
+        assert_eq!(again, workflow);
+    }
+
+    #[test]
+    fn structured_types_and_composite_constants_round_trip() {
+        let mut workflow = sample();
+        workflow.inputs.insert(
+            InterfaceId::from_static("values"),
+            WorkflowInput {
+                ty: Type::list(Type::optional(ov_core::core_types::FLOAT.into())),
+                description: String::new(),
+                default: Some(Literal::List(vec![Literal::Float(1.5), Literal::Null])),
+            },
+        );
+        let text = workflow.to_json().unwrap();
+        assert_eq!(Workflow::from_json(&text).unwrap(), workflow);
+        assert!(text.contains(r#""type": "core.list""#), "{text}");
     }
 }

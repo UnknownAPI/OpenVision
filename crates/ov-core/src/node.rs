@@ -12,7 +12,8 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::cancel::CancellationToken;
-use crate::id::{NodeTypeId, PortId, TypeId};
+use crate::id::{NodeTypeId, PortId};
+use crate::types::{Type, TypeParameter};
 use crate::value::{FromValue, Literal, Value};
 
 /// An input port. An input without a default must be bound in the workflow.
@@ -22,18 +23,19 @@ pub struct InputDefinition {
     pub id: PortId,
     pub display_name: String,
     pub description: String,
+    /// May contain the node definition's type parameters.
     #[serde(rename = "type")]
-    pub ty: TypeId,
+    pub ty: Type,
     pub default: Option<Literal>,
 }
 
 impl InputDefinition {
-    pub fn new(id: PortId, display_name: impl Into<String>, ty: TypeId) -> Self {
+    pub fn new(id: PortId, display_name: impl Into<String>, ty: impl Into<Type>) -> Self {
         Self {
             id,
             display_name: display_name.into(),
             description: String::new(),
-            ty,
+            ty: ty.into(),
             default: None,
         }
     }
@@ -56,17 +58,18 @@ pub struct OutputDefinition {
     pub id: PortId,
     pub display_name: String,
     pub description: String,
+    /// May contain the node definition's type parameters.
     #[serde(rename = "type")]
-    pub ty: TypeId,
+    pub ty: Type,
 }
 
 impl OutputDefinition {
-    pub fn new(id: PortId, display_name: impl Into<String>, ty: TypeId) -> Self {
+    pub fn new(id: PortId, display_name: impl Into<String>, ty: impl Into<Type>) -> Self {
         Self {
             id,
             display_name: display_name.into(),
             description: String::new(),
-            ty,
+            ty: ty.into(),
         }
     }
 
@@ -112,6 +115,9 @@ pub struct NodeDefinition {
     pub description: String,
     /// Library grouping shown by editors, `/`-separated (e.g. `Image/Filter`).
     pub category: String,
+    /// Type parameters of a generic node. Each instance resolves them to
+    /// concrete types when the workflow is compiled.
+    pub type_params: Vec<TypeParameter>,
     pub inputs: Vec<InputDefinition>,
     pub outputs: Vec<OutputDefinition>,
     pub capabilities: Capabilities,
@@ -125,6 +131,7 @@ impl NodeDefinition {
             display_name: display_name.into(),
             description: String::new(),
             category: String::new(),
+            type_params: Vec::new(),
             inputs: Vec::new(),
             outputs: Vec::new(),
             capabilities: Capabilities::PURE,
@@ -144,6 +151,15 @@ impl NodeDefinition {
     pub fn with_category(mut self, category: impl Into<String>) -> Self {
         self.category = category.into();
         self
+    }
+
+    pub fn with_type_param(mut self, param: TypeParameter) -> Self {
+        self.type_params.push(param);
+        self
+    }
+
+    pub fn is_generic(&self) -> bool {
+        !self.type_params.is_empty()
     }
 
     pub fn with_input(mut self, input: InputDefinition) -> Self {
@@ -230,6 +246,7 @@ pub struct ExecContext<'a> {
     outputs: &'a mut Vec<(PortId, Value)>,
     cancel: &'a CancellationToken,
     base_dir: &'a Path,
+    output_types: &'a [(PortId, Type)],
 }
 
 impl<'a> ExecContext<'a> {
@@ -246,7 +263,40 @@ impl<'a> ExecContext<'a> {
             outputs,
             cancel,
             base_dir,
+            output_types: &[],
         }
+    }
+
+    /// Supplies the resolved types of the node's output ports. Executors
+    /// always do; a test of a generic node must as well.
+    pub fn with_output_types(mut self, output_types: &'a [(PortId, Type)]) -> Self {
+        self.output_types = output_types;
+        self
+    }
+
+    /// The concrete type this instance's output port has in the workflow.
+    /// A generic node uses it to build values it cannot infer from inputs
+    /// (an empty list, an absent optional).
+    pub fn output_type(&self, port: &str) -> Result<&Type, NodeError> {
+        self.output_types
+            .iter()
+            .find(|(id, _)| id.as_str() == port)
+            .map(|(_, ty)| ty)
+            .ok_or_else(|| NodeError::internal(format!("no type known for output port `{port}`")))
+    }
+
+    /// The variant identifier of an enum input.
+    pub fn input_variant(&self, port: &str) -> Result<&str, NodeError> {
+        let value = self.input_value(port)?;
+        value
+            .as_enum()
+            .map(|value| value.variant().as_str())
+            .ok_or_else(|| {
+                NodeError::internal(format!(
+                    "input port `{port}` holds `{}` but the node read it as an enum",
+                    value.value_type()
+                ))
+            })
     }
 
     /// The value bound to an input port.

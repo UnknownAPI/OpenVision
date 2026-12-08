@@ -5,10 +5,15 @@
 //! here; the host application merely loads the extension into its registry.
 
 use ov_core::{
-    ExecContext, Extension, ExtensionId, ExtensionManifest, Image, InputDefinition, NodeDefinition,
-    NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar, RegistryError,
-    SDK_VERSION, Version, core_types, stateless,
+    EnumVariant, ExecContext, Extension, ExtensionId, ExtensionManifest, Image, InputDefinition,
+    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId,
+    Registrar, RegistryError, SDK_VERSION, TypeDefinition, TypeId, VariantId, Version, core_types,
+    stateless,
 };
+
+/// An enum defined by this extension. Neither the engine nor any frontend
+/// knows its variants; both learn them from the registered definition.
+pub const FLIP_AXIS: TypeId = TypeId::from_static("example.flip_axis");
 
 pub struct ExampleExtension;
 
@@ -38,6 +43,43 @@ impl Extension for ExampleExtension {
                 .with_output(OutputDefinition::new(image, "Image", core_types::IMAGE)),
             stateless(invert),
         );
+
+        let variant = |id: &'static str, name: &str, description: &str| {
+            EnumVariant::new(VariantId::from_static(id), name).with_description(description)
+        };
+        registrar.register_type(
+            TypeDefinition::enumeration(
+                FLIP_AXIS,
+                "Flip Axis",
+                "The direction in which an image is mirrored.",
+                vec![
+                    variant("horizontal", "Horizontal", "Swap left and right."),
+                    variant("vertical", "Vertical", "Swap top and bottom."),
+                    variant("both", "Both", "Rotate by 180 degrees."),
+                ],
+            )
+            .with_default_variant(VariantId::from_static("horizontal")),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("example.image.flip"), "Flip")
+                .with_description("Mirrors an image along the chosen axis.")
+                .with_category("Image/Example")
+                .with_input(InputDefinition::new(
+                    PortId::from_static("image"),
+                    "Image",
+                    core_types::IMAGE,
+                ))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("axis"), "Axis", FLIP_AXIS)
+                        .with_default(Literal::String("horizontal".into())),
+                )
+                .with_output(OutputDefinition::new(
+                    PortId::from_static("image"),
+                    "Image",
+                    core_types::IMAGE,
+                )),
+            stateless(flip),
+        );
         Ok(())
     }
 }
@@ -53,6 +95,34 @@ fn invert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 let is_alpha = has_alpha && channel == channels - 1;
                 data.push(if is_alpha { value } else { 255 - value });
             }
+        }
+    }
+    let output = Image::from_vec(input.width(), input.height(), input.format(), data)
+        .map_err(|e| NodeError::internal(e.to_string()))?;
+    ctx.set_output("image", output)
+}
+
+fn flip(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (horizontal, vertical) = match ctx.input_variant("axis")? {
+        "horizontal" => (true, false),
+        "vertical" => (false, true),
+        "both" => (true, true),
+        other => return Err(NodeError::internal(format!("unknown flip axis `{other}`"))),
+    };
+    let channels = input.format().bytes_per_pixel();
+    let mut rows: Vec<&[u8]> = input.rows().collect();
+    if vertical {
+        rows.reverse();
+    }
+    let mut data = Vec::with_capacity(input.pixel_count() * channels);
+    for row in rows {
+        if horizontal {
+            for pixel in row.chunks_exact(channels).rev() {
+                data.extend_from_slice(pixel);
+            }
+        } else {
+            data.extend_from_slice(row);
         }
     }
     let output = Image::from_vec(input.width(), input.height(), input.format(), data)
@@ -84,6 +154,56 @@ mod tests {
             Some((_, Value::Image(image))) => image,
             other => panic!("unexpected {other:?}"),
         }
+    }
+
+    fn run_flip(axis: &'static str) -> Vec<u8> {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&ExampleExtension).unwrap();
+        let registered = registry
+            .node(&NodeTypeId::from_static("example.image.flip"))
+            .unwrap();
+        let mut node = registered.factory.create().unwrap();
+        let image = Image::from_vec(2, 2, PixelFormat::Gray8, vec![1, 2, 3, 4]).unwrap();
+        let axis = registry
+            .value_from_literal(&Literal::String(axis.into()), &FLIP_AXIS.into())
+            .unwrap();
+        let inputs = vec![
+            (PortId::from_static("image"), Value::Image(image)),
+            (PortId::from_static("axis"), axis),
+        ];
+        let mut outputs = Vec::new();
+        let cancel = CancellationToken::new();
+        let mut ctx = ExecContext::new(&inputs, &mut outputs, &cancel, Path::new("."));
+        node.execute(&mut ctx).unwrap();
+        match outputs.pop() {
+            Some((_, Value::Image(image))) => image.data().to_vec(),
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn flips_along_the_chosen_axis() {
+        assert_eq!(run_flip("horizontal"), [2, 1, 4, 3]);
+        assert_eq!(run_flip("vertical"), [3, 4, 1, 2]);
+        assert_eq!(run_flip("both"), [4, 3, 2, 1]);
+    }
+
+    #[test]
+    fn the_enum_is_registered_with_labels_and_a_default() {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&ExampleExtension).unwrap();
+        let definition = registry.type_def(&FLIP_AXIS).unwrap();
+        let labels: Vec<&str> = definition
+            .variants()
+            .iter()
+            .map(|variant| variant.display_name.as_str())
+            .collect();
+        assert_eq!(labels, ["Horizontal", "Vertical", "Both"]);
+        assert!(
+            registry
+                .value_from_literal(&Literal::String("diagonal".into()), &FLIP_AXIS.into())
+                .is_err()
+        );
     }
 
     #[test]

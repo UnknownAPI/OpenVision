@@ -46,6 +46,7 @@ describe('NodeLibrary', () => {
         display_name: 'Edge Distance',
         description: 'Distance between two edges.',
         category: 'Measure',
+        type_params: [],
         inputs: [],
         outputs: [],
         capabilities: { stateful: false, deterministic: true, side_effects: false },
@@ -60,7 +61,7 @@ describe('NodeLibrary', () => {
   it('filters by search text', async () => {
     const { model } = await ready();
     render(NodeLibrary, { model });
-    await fireEvent.input(screen.getByLabelText('Search nodes'), { target: { value: 'example.image' } });
+    await fireEvent.input(screen.getByLabelText('Search nodes'), { target: { value: 'example.image.invert' } });
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     await fireEvent.input(screen.getByLabelText('Search nodes'), { target: { value: 'zzz' } });
     expect(screen.getByText('No node matches the search.')).toBeTruthy();
@@ -83,7 +84,10 @@ describe('Inspector', () => {
 
     model.focusNode('invert');
     const inspector = await screen.findByTestId('inspector-input-image');
-    expect(inspector.textContent).toContain('core.image');
+    // The type is named from its definition; the identifier is in the tooltip.
+    const type = within(inspector).getByTestId('port-type');
+    expect(type.textContent).toBe('Image');
+    expect(type.getAttribute('title')).toBe('core.image');
     const panel = screen.getByTestId('inspector');
     expect(panel.textContent).toContain('example.image.invert v1');
     expect(panel.textContent).toContain('Inverts every colour channel');
@@ -370,7 +374,7 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
     const { model, backend } = await ready();
     render(WorkflowPanel, { model });
     const row = screen.getByTestId('workflow-input-threshold');
-    expect(row.textContent).toContain('int');
+    expect(row.textContent).toContain('Integer');
     const field = within(row).getByRole('textbox') as HTMLInputElement;
     expect(field.placeholder).toBe('default 128');
 
@@ -385,7 +389,7 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
     await fireEvent.input(screen.getByLabelText('New input id'), { target: { value: 'limit' } });
     const type = screen.getByLabelText('New input type') as HTMLSelectElement;
     // Every registered data type is offered; the pre-selected one is used here.
-    expect([...type.options].map((o) => o.value)).toEqual(backend.catalog.types.map((t) => t.id));
+    expect([...type.options].map((o) => o.value).sort()).toEqual(backend.catalog.types.map((t) => t.id).sort());
     await fireEvent.click(screen.getByLabelText('Add workflow input'));
     await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
     expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({ op: 'set_workflow_input', id: 'limit', input: { type: 'core.float' } });

@@ -10,8 +10,8 @@ use ov_core::{
     NodeDefinition, NodeId, PortId, Registry, TypeDefinition, Value, ValueSummary,
 };
 use ov_engine::{
-    ExecutionReport, Executor, NodeReport, RunObserver, RunOptions, Workflow, WorkflowFileError,
-    compile,
+    ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions, Workflow,
+    WorkflowFileError, backup_path, compile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +59,14 @@ pub struct DocumentState {
     pub layout: Layout,
     /// Result of validating the current workflow.
     pub diagnostics: Vec<Diagnostic>,
+    /// The concrete types of every node's ports and type parameters, as
+    /// resolved by the compiler. Frontends display these; they never infer
+    /// types themselves.
+    pub node_types: BTreeMap<NodeId, NodeTypes>,
+    /// Set when the file was written in an older format version and has
+    /// been upgraded in memory. Saving writes the current version and keeps
+    /// the original as a backup next to it.
+    pub migrated_from: Option<u32>,
     /// True when validation found no errors, i.e. the workflow can run.
     pub valid: bool,
     /// Set when a layout file existed but could not be used.
@@ -234,6 +242,9 @@ pub struct Session {
     layout: Layout,
     layout_baseline: Layout,
     layout_warning: Option<String>,
+    /// Format version of the file the document was read from, if older than
+    /// the current one and not saved since.
+    migrated_from: Option<u32>,
     path: Option<PathBuf>,
     revision: u64,
     /// Incremented whenever a different document becomes current.
@@ -256,6 +267,7 @@ impl Session {
             layout: Layout::default(),
             layout_baseline: Layout::default(),
             layout_warning: None,
+            migrated_from: None,
             path: None,
             revision: 0,
             document: 0,
@@ -318,8 +330,11 @@ impl Session {
 
     /// A full snapshot for a frontend.
     pub fn state(&self) -> DocumentState {
-        let diagnostics = self.diagnostics();
+        let compiled = compile(&self.workflow, &self.registry);
+        let diagnostics = compiled.diagnostics;
         DocumentState {
+            node_types: compiled.node_types,
+            migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
             dirty: self.is_dirty(),
@@ -356,6 +371,7 @@ impl Session {
     /// Discards the current document and starts an empty one.
     pub fn new_document(&mut self) {
         self.layout_warning = None;
+        self.migrated_from = None;
         self.replace_document(Workflow::new("Untitled"), Layout::default(), None);
     }
 
@@ -369,7 +385,11 @@ impl Session {
     /// be loaded the current document stays open and untouched. A missing or
     /// unusable layout is replaced by a generated one.
     pub fn open(&mut self, path: &Path) -> Result<(), SessionError> {
-        let workflow = Workflow::load(path)?;
+        let text = std::fs::read_to_string(path).map_err(|source| WorkflowFileError::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        let (workflow, migration) = Workflow::from_json_migrating(&text)?;
         let (mut layout, warning, on_disk) = match Layout::load(&layout_path(path)) {
             LayoutLoad::Loaded(layout) => (layout.clone(), None, Some(layout)),
             LayoutLoad::Missing => (Layout::default(), None, None),
@@ -383,6 +403,7 @@ impl Session {
         };
         layout.place_missing_nodes(&workflow);
         self.layout_warning = warning;
+        self.migrated_from = migration.map(|migration| migration.from);
         self.replace_document(workflow, layout, Some(path.to_path_buf()));
         // Generated positions are not on disk yet: report the layout as
         // unsaved unless the file already matched.
@@ -405,9 +426,21 @@ impl Session {
         };
         let relocated = self.path.as_deref() != Some(target.as_path());
 
-        if relocated || self.is_dirty() || !target.exists() {
+        if let (Some(version), false) = (self.migrated_from, relocated) {
+            // The file on disk is in an older format. Keep it: the first
+            // save after a migration never destroys the original.
+            let backup = backup_path(&target, version);
+            if target.exists() && !backup.exists() {
+                std::fs::copy(&target, &backup).map_err(|source| WorkflowFileError::Write {
+                    path: backup.clone(),
+                    source,
+                })?;
+            }
+        }
+        if relocated || self.is_dirty() || self.migrated_from.is_some() || !target.exists() {
             self.workflow.save(&target)?;
         }
+        self.migrated_from = None;
         self.baseline = self.workflow.clone();
         self.path = Some(target.clone());
 
@@ -539,7 +572,7 @@ impl Session {
             };
             let value = self
                 .registry
-                .coerce(Value::from(literal.clone()), &declaration.ty)
+                .value_from_literal(literal, &declaration.ty)
                 .map_err(|e| SessionError::RunInput {
                     id: id.clone(),
                     message: e.to_string(),

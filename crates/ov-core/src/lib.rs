@@ -12,18 +12,30 @@ pub mod id;
 pub mod image;
 pub mod node;
 pub mod registry;
+pub mod types;
 pub mod value;
 
 pub use cancel::CancellationToken;
 pub use diagnostics::{Diagnostic, Location, Severity};
-pub use id::{ExtensionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, TypeId};
+pub use id::{
+    ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, TypeId,
+    TypeVarId, VariableId, VariantId,
+};
 pub use image::{Image, ImageError, PixelFormat};
 pub use node::{
     Capabilities, ExecContext, InputDefinition, Node, NodeDefinition, NodeError, NodeErrorKind,
     NodeFactory, OutputDefinition, stateless,
 };
 pub use registry::{
-    CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, RegisteredNode,
-    Registrar, Registry, RegistryError, SDK_VERSION, TypeDefinition, Version,
+    CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, LiteralError,
+    RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION, TypeError, ValueCheck,
+    Version,
 };
-pub use value::{CustomValue, FromValue, Literal, Value, ValueSummary};
+pub use types::{
+    Capability, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities,
+    TypeDefinition, TypeKind, TypeParameter,
+};
+pub use value::{
+    CompositeSummary, CustomValue, EnumValue, FromValue, ListValue, Literal, OptionalValue,
+    SUMMARY_LIST_LIMIT, Scalar, StructValue, SummaryField, Value, ValueError, ValueSummary,
+};

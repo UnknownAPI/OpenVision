@@ -62,6 +62,7 @@ describe('projectGraph', () => {
         display_name: 'Edge Distance',
         description: 'Distance between two edges.',
         category: 'Measure/Acme',
+        type_params: [],
         inputs: [
           { id: 'image', display_name: 'Image', description: '', type: 'core.image', default: null },
           { id: 'tolerance', display_name: 'Tolerance', description: 'In millimetres.', type: 'core.float', default: 0.05 },
@@ -183,12 +184,12 @@ describe('groupLibrary', () => {
     expect(groups.flatMap((g) => g.nodes)).toHaveLength(nodes.length);
     expect(groups.map((g) => g.category)).toEqual([...groups.map((g) => g.category)].sort((a, b) => a.localeCompare(b)));
     const example = groups.find((g) => g.category === 'Image/Example');
-    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.image.invert']);
+    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.image.flip', 'example.image.invert']);
   });
 
   it('searches names, ids, categories and descriptions', () => {
     const ids = (search: string) => groupLibrary(nodes, search).flatMap((g) => g.nodes.map((n) => n.definition.id));
-    expect(ids('example.image')).toEqual(['example.image.invert']);
+    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert']);
     expect(ids('GRAYSCALE')).toContain('std.image.to_grayscale');
     expect(ids('logic').every((id) => id.startsWith('std.logic.'))).toBe(true);
     expect(ids('no such node')).toEqual([]);

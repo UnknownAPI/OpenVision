@@ -45,13 +45,84 @@
   },
   "layout_dirty": false,
   "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "compare": {
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {}
+    },
+    "count": {
+      "inputs": {
+        "image": "core.image"
+      },
+      "outputs": {
+        "count": "core.int",
+        "total": "core.int"
+      },
+      "type_args": {}
+    },
+    "gray": {
+      "inputs": {
+        "image": "core.image"
+      },
+      "outputs": {
+        "image": "core.image"
+      },
+      "type_args": {}
+    },
+    "invert": {
+      "inputs": {
+        "image": "core.image"
+      },
+      "outputs": {
+        "image": "core.image"
+      },
+      "type_args": {}
+    },
+    "load": {
+      "inputs": {
+        "path": "core.string"
+      },
+      "outputs": {
+        "image": "core.image"
+      },
+      "type_args": {}
+    },
+    "ratio": {
+      "inputs": {
+        "a": "core.float",
+        "b": "core.float"
+      },
+      "outputs": {
+        "result": "core.float"
+      },
+      "type_args": {}
+    },
+    "threshold": {
+      "inputs": {
+        "image": "core.image",
+        "mode": "std.image.threshold_mode",
+        "threshold": "core.int"
+      },
+      "outputs": {
+        "image": "core.image"
+      },
+      "type_args": {}
+    }
+  },
   "path": "foreground_ratio.ovflow.json",
   "revision": 1,
   "valid": true,
   "workflow": {
     "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
     "format": "openvision.workflow",
-    "format_version": 1,
+    "format_version": 2,
     "inputs": {
       "image_path": {
         "description": "Image to inspect.",

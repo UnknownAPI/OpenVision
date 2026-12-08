@@ -1,6 +1,9 @@
 import type { Literal } from '$lib/bindings/Literal';
-import type { TypeId } from '$lib/bindings/TypeId';
+import type { Type } from '$lib/bindings/Type';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
+import { formatType, typeArgs, typeHead, type TypeMap } from '$lib/types';
+
+export { typeColor } from '$lib/types';
 
 /** Formats nanoseconds with a unit suited to the magnitude. */
 export function formatDuration(ns: number): string {
@@ -10,37 +13,75 @@ export function formatDuration(ns: number): string {
   return `${(ns / 1_000_000_000).toFixed(2)} s`;
 }
 
+/** A constant as compact JSON, which is how it is stored. */
 export function formatLiteral(literal: Literal): string {
-  return typeof literal === 'string' ? JSON.stringify(literal) : String(literal);
+  return typeof literal === 'number' || typeof literal === 'boolean' ? String(literal) : JSON.stringify(literal);
 }
 
-/** A short rendering of a runtime value for tables and node rows. */
-export function formatValue(value: ValueSummary | null | undefined): string {
-  if (value === null || value === undefined) return '—';
-  if (typeof value === 'object') {
-    if ('width' in value) return `image ${value.width}×${value.height} ${value.format}`;
-    return value.display;
-  }
-  if (typeof value === 'number' && !Number.isInteger(value)) {
-    return String(Number(value.toPrecision(8)));
-  }
-  return formatLiteral(value);
-}
-
-/** The last dot-separated segment: `core.float` -> `float`. */
-export function shortType(type: TypeId): string {
-  const dot = type.lastIndexOf('.');
-  return dot === -1 ? type : type.slice(dot + 1);
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(8)));
 }
 
 /**
- * A stable colour for a data type, derived from its identifier so that
- * extension-defined types get a colour without any frontend change.
+ * A short, single-line rendering of a runtime value for tables and node
+ * rows. With the catalog's types, enum variants show their label.
  */
-export function typeColor(type: TypeId): string {
-  let hash = 0;
-  for (let i = 0; i < type.length; i++) hash = (hash * 31 + type.charCodeAt(i)) >>> 0;
-  return `oklch(0.7 0.14 ${hash % 360})`;
+export function formatValue(value: ValueSummary | null | undefined, types?: TypeMap): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'number') return formatNumber(value);
+  if (typeof value !== 'object') return formatLiteral(value);
+  if ('kind' in value) {
+    switch (value.kind) {
+      case 'enum': {
+        const head = typeHead(value.type);
+        const definition = head === null ? undefined : types?.get(head);
+        const variants = definition?.kind === 'enum' ? definition.variants : [];
+        return variants.find((variant) => variant.id === value.variant)?.display_name ?? value.variant;
+      }
+      case 'list': {
+        const shown = value.items.slice(0, 4).map((item) => formatValue(item, types));
+        const more = value.len > shown.length ? `, … ${value.len} items` : '';
+        return `[${shown.join(', ')}${more}]`;
+      }
+      case 'optional':
+        return value.value === null ? 'none' : formatValue(value.value, types);
+      case 'struct':
+        return `{${value.fields.map((field) => `${field.name}: ${formatValue(field.value, types)}`).join(', ')}}`;
+    }
+  }
+  if ('width' in value) return `image ${value.width}×${value.height} ${value.format}`;
+  return value.display;
+}
+
+/**
+ * A constant as shown on a node row: like `formatLiteral`, except that an
+ * enum variant is shown by the label its type definition gives it.
+ */
+export function formatConstant(literal: Literal, type: Type | null, types?: TypeMap): string {
+  if (typeof literal === 'string' && type !== null) {
+    const head = typeHead(type);
+    const definition = head === null ? undefined : types?.get(head);
+    if (definition?.kind === 'enum') {
+      return definition.variants.find((variant) => variant.id === literal)?.display_name ?? literal;
+    }
+  }
+  return formatLiteral(literal);
+}
+
+/** Identifier-based short name: `core.float` -> `float`, `core.list<core.float>` -> `list<float>`. */
+export function shortType(type: Type): string {
+  if (typeof type === 'object' && 'var' in type) return type.var;
+  const head = typeHead(type)!;
+  const dot = head.lastIndexOf('.');
+  const name = dot === -1 ? head : head.slice(dot + 1);
+  const args = typeArgs(type);
+  return args.length === 0 ? name : `${name}<${args.map(shortType).join(', ')}>`;
+}
+
+/** The display name where the catalog is at hand, the short identifier otherwise. */
+export function typeLabel(type: Type | null, types?: TypeMap): string {
+  if (type === null) return 'unknown';
+  return types ? formatType(type, types) : shortType(type);
 }
 
 export function fileName(path: string | null): string {
@@ -50,11 +91,11 @@ export function fileName(path: string | null): string {
 }
 
 /**
- * Parses text typed by the user into a literal for a port of the given
- * type. Returns `undefined` when the text is not a valid value. Only the
- * core scalar types can be typed in; other types must be connected.
+ * Parses text typed by the user into a scalar constant. Returns `undefined`
+ * when the text is not a valid value of the scalar type. Constants of every
+ * other type are built by the structured editors, not parsed from text.
  */
-export function parseLiteral(text: string, type: TypeId): Literal | undefined {
+export function parseLiteral(text: string, type: Type): Literal | undefined {
   switch (type) {
     case 'core.string':
       return text;
@@ -75,7 +116,7 @@ export function parseLiteral(text: string, type: TypeId): Literal | undefined {
   }
 }
 
-/** Whether constants of a type can be entered in the editor. */
-export function isLiteralType(type: TypeId): boolean {
+/** Whether a type is one of the scalars that are typed in as text. */
+export function isLiteralType(type: Type): boolean {
   return type === 'core.string' || type === 'core.bool' || type === 'core.int' || type === 'core.float';
 }

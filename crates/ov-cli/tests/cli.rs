@@ -165,7 +165,7 @@ fn test_command_fails_when_an_expectation_is_wrong() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(output.status.code(), Some(1));
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(text.contains("expected Int(3) but got 12"), "{text}");
+    assert!(text.contains("expected 3 but got 12"), "{text}");
 }
 
 #[test]
@@ -256,4 +256,82 @@ fn a_workflow_edited_and_saved_by_the_session_runs_identically_in_the_cli() {
             .collect()
     };
     assert_eq!(statuses(&cli_report), statuses(&session_report));
+}
+
+// ------------------------------------------------------------- migration
+
+fn milestone_1_workflow() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../ov-engine/tests/data/milestone-1/foreground_ratio.ovflow.json")
+}
+
+#[test]
+fn a_milestone_1_workflow_runs_unchanged_and_gives_the_same_results() {
+    let base = example("");
+    let run = |workflow: &std::path::Path| {
+        let output = ov(&[
+            "run",
+            workflow.to_str().unwrap(),
+            "-i",
+            "image_path=sample.ppm",
+            "--base-dir",
+            base.to_str().unwrap(),
+            "--json",
+        ]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        stdout_json(&output)["outputs"].clone()
+    };
+    let old = run(&milestone_1_workflow());
+    assert_eq!(old["foreground_pixels"]["value"], 12);
+    assert_eq!(old, run(&example(WORKFLOW)));
+}
+
+#[test]
+fn migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup() {
+    let dir = std::env::temp_dir().join(format!("ov-cli-migrate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("part.ovflow.json");
+    let original = std::fs::read(milestone_1_workflow()).unwrap();
+    std::fs::write(&file, &original).unwrap();
+    let path = file.to_str().unwrap();
+    let backup = dir.join("part.ovflow.json.v1.bak");
+
+    // Without --write nothing changes on disk.
+    let report = ov(&["migrate", path]);
+    assert!(report.status.success());
+    assert!(String::from_utf8_lossy(&report.stdout).contains("format version 1"));
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+    assert!(!backup.exists());
+
+    let written = ov(&["migrate", path, "--write"]);
+    assert!(
+        written.status.success(),
+        "{}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+    assert_eq!(std::fs::read(&backup).unwrap(), original);
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        std::fs::read(example(WORKFLOW)).unwrap(),
+        "the upgraded file is the committed current-format example"
+    );
+
+    // Already current: nothing to do, the backup stays.
+    let again = ov(&["migrate", path, "--write"]);
+    assert!(again.status.success());
+    assert!(String::from_utf8_lossy(&again.stdout).contains("nothing to do"));
+
+    // An existing backup is never overwritten.
+    std::fs::write(&file, &original).unwrap();
+    let refused = ov(&["migrate", path, "--write"]);
+    assert_eq!(refused.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("already exists"));
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

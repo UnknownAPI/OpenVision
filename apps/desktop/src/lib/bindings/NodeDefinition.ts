@@ -3,6 +3,7 @@ import type { Capabilities } from "./Capabilities";
 import type { InputDefinition } from "./InputDefinition";
 import type { NodeTypeId } from "./NodeTypeId";
 import type { OutputDefinition } from "./OutputDefinition";
+import type { TypeParameter } from "./TypeParameter";
 
 /**
  * Static description of a kind of node.
@@ -16,4 +17,9 @@ version: number, display_name: string, description: string,
 /**
  * Library grouping shown by editors, `/`-separated (e.g. `Image/Filter`).
  */
-category: string, inputs: Array<InputDefinition>, outputs: Array<OutputDefinition>, capabilities: Capabilities, };
+category: string, 
+/**
+ * Type parameters of a generic node. Each instance resolves them to
+ * concrete types when the workflow is compiled.
+ */
+type_params: Array<TypeParameter>, inputs: Array<InputDefinition>, outputs: Array<OutputDefinition>, capabilities: Capabilities, };

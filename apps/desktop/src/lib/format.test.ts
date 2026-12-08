@@ -47,7 +47,7 @@ describe('formatting', () => {
     expect(formatValue(0.6875)).toBe('0.6875');
     expect(formatValue(1 / 3)).toBe('0.33333333');
     expect(formatValue({ type: 'core.image', width: 4, height: 4, format: 'gray8' })).toBe('image 4×4 gray8');
-    expect(formatValue({ type: 'vendor.blob', display: 'blob#1' })).toBe('blob#1');
+    expect(formatValue({ type: 'vendor.blob', display: 'blob#1', fields: [] })).toBe('blob#1');
     expect(formatValue(null)).toBe('—');
   });
 

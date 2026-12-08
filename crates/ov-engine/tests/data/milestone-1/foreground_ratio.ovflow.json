@@ -1,0 +1,144 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 1,
+  "name": "Dark Area Ratio",
+  "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "Image to inspect."
+    },
+    "max_ratio": {
+      "type": "core.float",
+      "description": "Largest acceptable dark-pixel ratio.",
+      "default": 0.8
+    },
+    "threshold": {
+      "type": "core.int",
+      "description": "Gray level separating dark from bright, applied after inversion.",
+      "default": 128
+    }
+  },
+  "outputs": {
+    "foreground_pixels": {
+      "type": "core.int",
+      "description": "Number of dark pixels.",
+      "unit": "px",
+      "source": {
+        "node": "count",
+        "port": "count"
+      }
+    },
+    "pass": {
+      "type": "core.bool",
+      "description": "True when the dark-pixel ratio is within the limit.",
+      "source": {
+        "node": "compare",
+        "port": "result"
+      }
+    },
+    "ratio": {
+      "type": "core.float",
+      "description": "Dark pixels divided by all pixels.",
+      "source": {
+        "node": "ratio",
+        "port": "result"
+      }
+    }
+  },
+  "nodes": {
+    "compare": {
+      "type": "std.math.less_or_equal",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "ratio",
+            "port": "result"
+          }
+        },
+        "b": {
+          "input": "max_ratio"
+        }
+      }
+    },
+    "count": {
+      "type": "std.image.count_nonzero",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "threshold",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "invert": {
+      "type": "example.image.invert",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "ratio": {
+      "type": "std.math.divide",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "count",
+            "port": "count"
+          }
+        },
+        "b": {
+          "connection": {
+            "node": "count",
+            "port": "total"
+          }
+        }
+      }
+    },
+    "threshold": {
+      "type": "std.image.threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "invert",
+            "port": "image"
+          }
+        },
+        "threshold": {
+          "input": "threshold"
+        }
+      }
+    }
+  }
+}

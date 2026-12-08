@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ov_core::{
-    InterfaceId, Literal, NodeId, NodeTypeId, PixelFormat, PortId, Registry, ValueSummary,
+    InterfaceId, Literal, NodeId, NodeTypeId, PixelFormat, PortId, Registry, Scalar, ValueSummary,
     core_types,
 };
 use ov_engine::{
@@ -145,7 +145,7 @@ fn builds_validates_and_runs_a_workflow_from_scratch() {
     s.apply(EditCommand::SetWorkflowInput {
         id: interface("x"),
         input: WorkflowInput {
-            ty: core_types::FLOAT,
+            ty: core_types::FLOAT.into(),
             description: String::new(),
             default: Some(Literal::Float(1.5)),
         },
@@ -181,7 +181,7 @@ fn builds_validates_and_runs_a_workflow_from_scratch() {
         s.apply(EditCommand::SetWorkflowOutput {
             id: interface(id),
             output: WorkflowOutput {
-                ty,
+                ty: ty.into(),
                 description: String::new(),
                 unit: None,
                 source: OutputSource {
@@ -199,16 +199,16 @@ fn builds_validates_and_runs_a_workflow_from_scratch() {
     assert_eq!(run.revision, s.revision());
     assert_eq!(
         published(&run, "total"),
-        ValueSummary::Literal(Literal::Float(13.5))
+        ValueSummary::Scalar(Scalar::Float(13.5))
     );
     assert_eq!(
         published(&run, "small"),
-        ValueSummary::Literal(Literal::Bool(true))
+        ValueSummary::Scalar(Scalar::Bool(true))
     );
     // Intermediate, unpublished values are available per node.
     assert_eq!(
         run.node_outputs[&node("add")][0].value,
-        ValueSummary::Literal(Literal::Float(3.5))
+        ValueSummary::Scalar(Scalar::Float(3.5))
     );
     assert_eq!(run.report.nodes.len(), 3);
 
@@ -221,11 +221,11 @@ fn builds_validates_and_runs_a_workflow_from_scratch() {
     let run = s.run().unwrap();
     assert_eq!(
         published(&run, "total"),
-        ValueSummary::Literal(Literal::Float(100.0))
+        ValueSummary::Scalar(Scalar::Float(100.0))
     );
     assert_eq!(
         published(&run, "small"),
-        ValueSummary::Literal(Literal::Bool(false))
+        ValueSummary::Scalar(Scalar::Bool(false))
     );
 }
 
@@ -395,6 +395,95 @@ fn the_committed_example_opens_clean_and_resaves_byte_identically() {
     assert!(!workflow_before.contains(&b'\r') && !layout_before.contains(&b'\r'));
 }
 
+/// The workflow file exactly as Milestone 1 committed it (format version 1).
+fn milestone_1_workflow() -> Vec<u8> {
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../ov-engine/tests/data/milestone-1/foreground_ratio.ovflow.json"),
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_older_file_is_upgraded_in_memory_and_backed_up_on_the_first_save() {
+    let project = TempProject::new("migration");
+    let original = milestone_1_workflow();
+    std::fs::write(project.workflow(), &original).unwrap();
+    let backup = ov_engine::backup_path(&project.workflow(), 1);
+
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let state = s.state();
+    assert_eq!(state.migrated_from, Some(1));
+    // Opening is not a modification, and nothing on disk changed.
+    assert!(!state.dirty && state.valid);
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), original);
+    assert!(!backup.exists());
+
+    // The migrated workflow runs like the original did.
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "foreground_pixels"),
+        ValueSummary::Scalar(Scalar::Int(12))
+    );
+
+    // Saving writes the current format and keeps the original next to it.
+    s.save(None).unwrap();
+    assert_eq!(s.state().migrated_from, None);
+    assert_eq!(std::fs::read(&backup).unwrap(), original);
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(project.workflow()).unwrap()).unwrap();
+    assert_eq!(saved["format_version"], ov_engine::WORKFLOW_FORMAT_VERSION);
+
+    // An existing backup is never replaced: migrate "again" from a file that
+    // differs from the first original.
+    let mut edited: serde_json::Value = serde_json::from_slice(&original).unwrap();
+    edited["name"] = "Edited later".into();
+    std::fs::write(
+        project.workflow(),
+        serde_json::to_vec_pretty(&edited).unwrap(),
+    )
+    .unwrap();
+    s.open(&project.workflow()).unwrap();
+    assert_eq!(s.state().migrated_from, Some(1));
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(&backup).unwrap(), original);
+}
+
+#[test]
+fn save_as_of_an_upgraded_file_leaves_the_original_alone() {
+    let project = TempProject::new("migration-save-as");
+    let original = milestone_1_workflow();
+    std::fs::write(project.workflow(), &original).unwrap();
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let copy = project.0.join("copy.ovflow.json");
+    s.save(Some(&copy)).unwrap();
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), original);
+    assert!(!ov_engine::backup_path(&project.workflow(), 1).exists());
+    assert_eq!(s.state().migrated_from, None);
+    let (_, migration) =
+        ov_engine::Workflow::from_json_migrating(&std::fs::read_to_string(&copy).unwrap()).unwrap();
+    assert_eq!(migration, None);
+}
+
+#[test]
+fn a_type_argument_is_only_accepted_for_a_declared_parameter() {
+    let mut s = session();
+    add(&mut s, "std.logic.and");
+    let before = s.state();
+    let id = before.workflow.nodes.keys().next().unwrap().clone();
+    let error = s
+        .apply(EditCommand::SetTypeArgument {
+            node: id,
+            param: ov_core::TypeVarId::new("t").unwrap(),
+            ty: Some(core_types::INT.into()),
+        })
+        .unwrap_err();
+    assert!(error.to_string().contains("type parameter"), "{error}");
+    assert_eq!(s.state().revision, before.revision);
+}
+
 #[test]
 fn layout_changes_never_touch_the_workflow_file() {
     let project = TempProject::new("layout");
@@ -560,15 +649,15 @@ fn example_run_exposes_intermediate_images_through_handles() {
     assert_eq!(run.report.status, RunStatus::Completed);
     assert_eq!(
         published(&run, "foreground_pixels"),
-        ValueSummary::Literal(Literal::Int(12))
+        ValueSummary::Scalar(Scalar::Int(12))
     );
     assert_eq!(
         published(&run, "ratio"),
-        ValueSummary::Literal(Literal::Float(0.75))
+        ValueSummary::Scalar(Scalar::Float(0.75))
     );
     assert_eq!(
         published(&run, "pass"),
-        ValueSummary::Literal(Literal::Bool(true))
+        ValueSummary::Scalar(Scalar::Bool(true))
     );
     assert!(run.report.nodes.iter().all(|n| n.status == NodeStatus::Ok));
 
@@ -632,7 +721,7 @@ fn rejected_part_and_failed_inspection_stay_distinguishable() {
     assert_eq!(rejected.report.status, RunStatus::Completed);
     assert_eq!(
         published(&rejected, "pass"),
-        ValueSummary::Literal(Literal::Bool(false))
+        ValueSummary::Scalar(Scalar::Bool(false))
     );
 
     s.update_layout(LayoutUpdate::SetRunInput {
@@ -664,7 +753,7 @@ fn run_results_record_their_revision_and_edits_make_them_stale() {
     let rerun = s.run().unwrap();
     assert_eq!(
         published(&rerun, "foreground_pixels"),
-        ValueSummary::Literal(Literal::Int(11))
+        ValueSummary::Scalar(Scalar::Int(11))
     );
 }
 

@@ -1,68 +1,179 @@
 # Type system
 
-## Implemented
+Everything on this page is implemented unless it is under "Planned".
+The design decision and its alternatives are in
+[ADR 0013](adr/0013-structured-type-expressions.md).
 
-### Type identity
+## Type expressions
 
-A type is a registered `TypeDefinition { id, display_name, description }`.
-Ports, workflow inputs and outputs refer to types by `TypeId`.
+Ports, workflow inputs and outputs, structure fields and type arguments all
+carry a `Type`:
 
-Built-in types, registered by `CoreExtension` through the public registrar:
+| Form | Rust | JSON | Example |
+| --- | --- | --- | --- |
+| Plain type | `Type::Named(TypeId)` | `"core.float"` | a float |
+| Applied constructor | `Type::Applied { ctor, args }` | `{"type": "core.list", "args": ["core.float"]}` | list of floats |
+| Type variable | `Type::Var { var }` | `{"var": "t"}` | a generic node's `T` |
 
-| Id | Rust representation |
-| --- | --- |
-| `core.bool` | `bool` |
-| `core.int` | `i64` |
-| `core.float` | `f64` |
-| `core.string` | `Arc<str>` |
-| `core.image` | `Image` |
+Types nest (`List<Optional<acme.tolerance>>`), up to `MAX_TYPE_DEPTH` (16)
+levels. A plain type is written as a bare string, so every type written by
+Milestone 1 is still valid. Type variables may only appear in node
+definitions; a workflow file never contains one.
 
-### Runtime values
+## Type definitions
+
+A `TypeDefinition` is plain data registered by an extension: `id`,
+`display_name`, `description`, `params` (for a constructor), `kind` and
+`capabilities`. The kind tells the engine and the frontends how values look:
+
+| Kind | Values | Who may register it |
+| --- | --- | --- |
+| `scalar` (`bool`, `int`, `float`, `string`) | native `Value` variants | core only |
+| `enum` — ordered `variants` (id, label, description) and a `default` | `Value::Enum` | any extension |
+| `struct` — ordered `fields` (id, label, type, optional default) | `Value::Struct` | any extension |
+| `list` — one parameter | `Value::List` | core only (`core.list`) |
+| `optional` — one parameter | `Value::Optional` | core only (`core.optional`) |
+| `opaque` | `Value::Image`, `Value::Custom` | any extension |
+
+Built-in types, registered by `CoreExtension` through the public registrar
+like any other: `core.bool`, `core.int`, `core.float`, `core.string`,
+`core.image`, `core.list<T>`, `core.optional<T>`.
+
+Tuples, maps and result types are **not** implemented (see Planned).
+
+### Capabilities
+
+`Capability`: `equatable`, `comparable`, `numeric`, `hashable`,
+`serializable`. Scalar and opaque types declare them. For the other kinds
+the registry derives them and ignores what the definition says:
+
+- enum: equatable, hashable, serializable;
+- struct: equatable/hashable/serializable if every field is; never comparable;
+- list: equatable/comparable/hashable/serializable if the element is;
+- optional: as its inner type (none orders before any present value).
+
+`Registry::capabilities(&Type)` answers for any concrete type. Type
+parameters of generic nodes and of type constructors can require
+capabilities (`TypeParameter::with_constraint`).
+
+## Runtime values
 
 ```rust
-enum Value { Bool, Int, Float, String, Image, Custom(Arc<dyn CustomValue>) }
+enum Value {
+    Bool(bool), Int(i64), Float(f64), String(Arc<str>), Image(Image),
+    Enum(Arc<EnumValue>), List(Arc<ListValue>), Optional(Arc<OptionalValue>),
+    Struct(Arc<StructValue>), Custom(Arc<dyn CustomValue>),
+}
 ```
 
-Built-in kinds are native variants — no JSON, no boxing for scalars. An
-extension type implements `CustomValue` (its `TypeId`, `as_any` for
-downcasting, a display string) and travels as `Value::Custom`. Values are
-immutable and cheap to clone ([ADR 0002](adr/0002-value-representation.md)).
+Values are immutable and cheap to clone: composites are reference-counted,
+so placing an image in a list or a structure shares its pixels and never
+copies them (tests `images_inside_composites_share_their_pixels`,
+`updating_a_struct_field_shares_the_other_fields`). "Updating" a structure
+(`StructValue::with_field`) creates a new value that shares the untouched
+fields.
 
-### Compatibility and conversions
+- A list knows its element type, so an empty list is still typed.
+  `Value::list` refuses items of another type.
+- An optional is either `some(value)` or `none(inner type)`. Absence is a
+  value of the optional type, not a missing input and not an invalid result.
+- An enum value is a `(TypeId, VariantId)` pair; nodes read it with
+  `ctx.input_variant("port")`.
+- `Value::try_eq` / `try_cmp` compare structurally and return `None` when the
+  type does not support it. Floats compare by IEEE total order, so NaN equals
+  itself and sorting is deterministic.
+- An opaque extension value implements `CustomValue`; it can expose named
+  parts for display (`inspect`) and opt into equality and ordering.
+
+## Constants (literals)
+
+Constants in workflow files, defaults and test suites are `Literal`s — JSON
+`null`, booleans, numbers, strings, arrays and objects — decoded **against
+the expected type** by `Registry::value_from_literal`:
+
+| Type | Literal |
+| --- | --- |
+| bool / int / float / string | the JSON scalar; an integer is accepted for a float |
+| enum | the variant identifier as a string: `"binary_inverse"` |
+| list | array of element literals |
+| optional | `null` for none, otherwise the inner literal |
+| struct | object keyed by field id; a missing field takes its default, or none if optional; unknown fields are errors |
+| opaque (image, custom) | none — such a type has no constants |
+
+A literal that does not fit is rejected with the path of the offending part
+(for example ``at `[2].nominal`: …``). `Registry::default_value` and
+`literal_from_value` go the other way.
+
+## Compatibility and conversions
 
 A source may feed a target when the types are identical or an **implicit**
-conversion is registered. Extensions register conversions with
-`Registrar::register_conversion(from, to, implicit, fn)`. The only built-in
-one is `core.int → core.float`. Explicit (non-implicit) conversions can be
-registered and looked up, but nothing inserts them automatically.
+conversion is registered (`Registrar::register_conversion`). The only
+built-in one is `core.int → core.float`. Conversions apply between plain
+types only: a `List<Int>` does not silently become a `List<Float>`.
 
-The compiler records conversions in the plan; the executor applies them. The
-engine verifies at run time that every node output has its declared type.
+## Generic nodes and inference
 
-### Literals
+A node definition can declare type parameters and use them in its ports:
 
-Constants in workflow files are `Literal`s: bool, int, float, string. A JSON
-number without a fraction is an int, otherwise a float; implicit conversion
-adapts `128` bound to a float port.
+```rust
+NodeDefinition::new(id, "First")
+    .with_type_param(TypeParameter::new(t, "Element").with_constraint(Capability::Comparable))
+    .with_input(InputDefinition::new(items, "Items", Type::list(Type::var(t))))
+    .with_output(OutputDefinition::new(first, "First", Type::optional(Type::var(t))))
+```
 
-### Images
+For every generic node instance the compiler resolves each parameter:
+
+1. An explicit choice in the workflow (`"type_args": {"t": "core.float"}`)
+   fixes the parameter.
+2. Otherwise input ports are unified, in declaration order, with the types of
+   what is bound to them (connections, workflow inputs).
+3. A parameter bound directly by a port may widen through an implicit
+   conversion (int and float inputs resolve to float).
+4. A scalar constant contributes its natural type only as a last resort.
+
+Inference flows forward only: a node never takes its type from what consumes
+its outputs. The result (`NodeTypes`) is reported per node; frontends display
+it and never infer types themselves. Nodes ask for their resolved output
+types with `ctx.output_type("port")`, e.g. to create an empty typed list.
+
+Diagnostics: `type-conflict`, `unresolved-type-parameter`,
+`constraint-not-satisfied`, `unknown-type-parameter`, `invalid-type` (see
+[execution-model.md](execution-model.md)). A plan is only produced when every
+port of every node has a concrete, valid type.
+
+## Run-time checks
+
+The plan stores the concrete type of every output and workflow input
+together with a precompiled `ValueCheck`. The executor verifies each node
+output against it — including enum variants, list elements and structure
+fields — so a node that returns a value of the wrong shape fails with
+`invalid-value` instead of handing it on.
+
+## Frontend
+
+The catalog carries every type definition. The desktop editor renders
+editors and inspectors from the `kind` alone (enum → selector, list → rows,
+optional → presence toggle, struct → field form, recursively), so a type from
+a new extension needs no frontend code. See [desktop.md](desktop.md).
+
+## Images
 
 See [ADR 0005](adr/0005-image-ownership.md). `Image` is an immutable,
 reference-counted buffer with width, height, `PixelFormat` (`gray8`, `rgb8`,
 `rgba8`, interleaved) and stride. Cloning shares pixels. Serializing a `Value`
-holding an image yields metadata only.
+holding an image yields metadata only, at any nesting depth.
 
 ## Planned
 
-- **Parameterised types**: `list<T>`, `optional<T>`, maps, tuples, structs;
-  generic node signatures. Requires port types to become type *expressions*
-  rather than plain ids. Design is the first task of milestone 2.
-- **Enum types** with declared choices (for mode selectors in the inspector).
+- Tuples, maps and result types; type aliases; structure types defined in a
+  workflow or project rather than by an extension.
+- Explicit conversion nodes inserted on request; conversions between
+  parameterized types.
 - **Geometry** (point, line, circle, polygon, contour) carrying a coordinate
   frame id; **transforms** between frames; **measurements** with unit and
-  optional uncertainty. Frames will be part of the type system so that mixing
-  geometry from different frames can be rejected or converted explicitly.
+  optional uncertainty.
 - **Images**: more bit depths, float, Bayer, planar layouts, views/regions
   sharing a parent buffer, external (camera) buffers, pooling, frame metadata.
 - **Device and resource handles** as non-serializable types.
-- Per-type validation, serialization, inspectors and versioned migration.
+- Versioned migration of type definitions.

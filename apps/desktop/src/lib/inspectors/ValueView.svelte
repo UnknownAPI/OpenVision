@@ -1,0 +1,107 @@
+<script lang="ts">
+  // Read-only, recursive display of a run-time value.
+  //
+  // Driven by the value summary the backend sends: scalars, enum variants
+  // (shown with the label from the type definition), lists, optionals,
+  // structures, images (metadata only) and opaque values with the named
+  // parts they expose. A specialised inspector registered for the value's
+  // type identifier takes precedence at any depth.
+  import type { ImageInfo } from '$lib/bindings/ImageInfo';
+  import type { ValueSummary } from '$lib/bindings/ValueSummary';
+  import { typeInspectors } from '$lib/extensibility/registry';
+  import { formatValue } from '$lib/format';
+  import { formatType, typeHead, type TypeMap } from '$lib/types';
+  import ValueView from './ValueView.svelte';
+
+  let {
+    value,
+    types,
+    image = null,
+    depth = 0,
+  }: {
+    value: ValueSummary;
+    types: TypeMap;
+    image?: ImageInfo | null;
+    depth?: number;
+  } = $props();
+
+  const structured = $derived(typeof value === 'object' && value !== null);
+  const head = $derived(
+    typeof value === 'object' && value !== null && 'type' in value ? typeHead(value.type) : null,
+  );
+  const Custom = $derived(head === null ? undefined : typeInspectors.get(head));
+  // Deep values start collapsed below the second level.
+  let open = $state(true);
+  $effect.pre(() => {
+    open = depth < 2;
+  });
+</script>
+
+{#if Custom}
+  <Custom {value} {image} {types} />
+{:else if !structured}
+  <span class="font-mono text-xs" data-testid="value-scalar">{formatValue(value, types)}</span>
+{:else if typeof value === 'object' && 'kind' in value}
+  {#if value.kind === 'enum'}
+    <span class="font-mono text-xs" data-testid="value-enum" title="{formatType(value.type, types)} · {value.variant}">
+      {formatValue(value, types)}
+    </span>
+  {:else if value.kind === 'optional'}
+    {#if value.value === null}
+      <span class="font-mono text-xs text-muted-foreground italic" data-testid="value-none">none</span>
+    {:else}
+      <ValueView value={value.value} {types} {depth} />
+    {/if}
+  {:else if value.kind === 'list'}
+    <div data-testid="value-list">
+      <button class="font-mono text-[10px] text-muted-foreground hover:text-foreground" onclick={() => (open = !open)}>
+        {open ? '▾' : '▸'} {formatType(value.type, types)} · {value.len} item{value.len === 1 ? '' : 's'}
+      </button>
+      {#if open}
+        <div class="ml-1 border-l pl-1.5">
+          {#each value.items as item, index (index)}
+            <div class="flex items-start gap-1.5">
+              <span class="w-4 shrink-0 text-right font-mono text-[10px] leading-5 text-muted-foreground">{index}</span>
+              <div class="min-w-0 flex-1"><ValueView value={item} {types} depth={depth + 1} /></div>
+            </div>
+          {/each}
+          {#if value.len > value.items.length}
+            <div class="font-mono text-[10px] text-muted-foreground">… {value.len - value.items.length} more not shown</div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <div data-testid="value-struct">
+      <button class="font-mono text-[10px] text-muted-foreground hover:text-foreground" onclick={() => (open = !open)}>
+        {open ? '▾' : '▸'} {formatType(value.type, types)}
+      </button>
+      {#if open}
+        <div class="ml-1 border-l pl-1.5">
+          {#each value.fields as field (field.name)}
+            <div class="flex items-start gap-1.5">
+              <span class="w-20 shrink-0 truncate text-[10px] leading-5 text-muted-foreground">{field.name}</span>
+              <div class="min-w-0 flex-1"><ValueView value={field.value} {types} depth={depth + 1} /></div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+{:else if typeof value === 'object' && 'width' in value}
+  <span class="font-mono text-xs" data-testid="value-image">{formatValue(value, types)}</span>
+{:else if typeof value === 'object'}
+  <div data-testid="value-opaque">
+    <span class="font-mono text-xs">{value.display}</span>
+    {#if value.fields && value.fields.length > 0}
+      <div class="ml-1 border-l pl-1.5">
+        {#each value.fields as field (field.name)}
+          <div class="flex items-start gap-1.5">
+            <span class="w-20 shrink-0 truncate text-[10px] leading-5 text-muted-foreground">{field.name}</span>
+            <div class="min-w-0 flex-1"><ValueView value={field.value} {types} depth={depth + 1} /></div>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+{/if}

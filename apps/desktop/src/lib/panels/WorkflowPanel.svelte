@@ -7,8 +7,11 @@
   import type { WorkflowInput } from '$lib/bindings/WorkflowInput';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import type { Type } from '$lib/bindings/Type';
+  import TypePicker from '$lib/editors/TypePicker.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
-  import { formatLiteral, shortType } from '$lib/format';
+  import { formatLiteral } from '$lib/format';
+  import { formatType } from '$lib/types';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -17,11 +20,11 @@
   const inputs = $derived(Object.entries(workflow?.inputs ?? {}) as [InterfaceId, WorkflowInput][]);
   const outputs = $derived(Object.entries(workflow?.outputs ?? {}));
   const runInputs = $derived(model.doc?.layout.run_inputs ?? {});
-  const types = $derived(model.catalog?.types ?? []);
+  const types = $derived(model.types);
 
   let name = $state('');
   let newId = $state('');
-  let newType = $state('core.float');
+  let newType = $state<Type>('core.float');
 
   $effect(() => {
     name = workflow?.name ?? '';
@@ -66,7 +69,7 @@
         <div class="border-b px-2 py-1" data-testid="workflow-input-{id}">
           <div class="flex items-center gap-1.5">
             <span class="truncate font-mono text-xs">{id}</span>
-            <span class="text-[10px] text-muted-foreground">{shortType(input.type)}</span>
+            <span class="text-[10px] text-muted-foreground">{formatType(input.type, types)}</span>
             <button
               class="ml-auto p-0.5 text-muted-foreground hover:text-destructive"
               title="Remove this workflow input"
@@ -82,6 +85,8 @@
               <ValueField
                 value={runInputs[id] ?? null}
                 type={input.type}
+                {types}
+                label="Run value of {id}"
                 placeholder={input.default == null ? 'required' : `default ${formatLiteral(input.default)}`}
                 onchange={(value) => setRunInput(id, value)}
               />
@@ -104,11 +109,7 @@
         }}
       >
         <Input class="h-6 min-w-0 flex-1 px-1.5 font-mono text-xs" placeholder="new_input_id" aria-label="New input id" bind:value={newId} spellcheck={false} />
-        <select class="ov-select w-20" aria-label="New input type" bind:value={newType}>
-          {#each types as type (type.id)}
-            <option value={type.id} title={type.description}>{shortType(type.id)}</option>
-          {/each}
-        </select>
+        <TypePicker value={newType} {types} label="New input type" onchange={(type) => (newType = type ?? newType)} />
         <Button type="submit" variant="outline" size="icon-xs" title="Add workflow input" aria-label="Add workflow input" disabled={!newId.trim()}>
           <Plus />
         </Button>
@@ -121,7 +122,7 @@
             <button class="min-w-0 flex-1 text-left" title="Select the source node" onclick={() => model.focusNode(output.source.node)}>
               <div class="truncate font-mono text-xs">{id}</div>
               <div class="truncate text-[10px] text-muted-foreground">
-                {output.source.node}.{output.source.port} · {shortType(output.type)}{output.unit ? ` · ${output.unit}` : ''}
+                {output.source.node}.{output.source.port} · {formatType(output.type, types)}{output.unit ? ` · ${output.unit}` : ''}
               </div>
             </button>
             <button

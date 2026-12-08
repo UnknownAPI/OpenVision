@@ -10,7 +10,7 @@
 //! job and is reported as diagnostics, so an editor can pass through invalid
 //! intermediate states while the user works.
 
-use ov_core::{IdError, InterfaceId, NodeId, NodeTypeId, PortId, Registry};
+use ov_core::{IdError, InterfaceId, NodeId, NodeTypeId, PortId, Registry, Type, TypeVarId};
 use ov_engine::{Binding, NodeInstance, Workflow, WorkflowInput, WorkflowOutput};
 use serde::{Deserialize, Serialize};
 
@@ -61,6 +61,14 @@ pub enum EditCommand {
         node: NodeId,
         port: PortId,
     },
+    /// Chooses the argument of a type parameter of a generic node, or with
+    /// `ty: null` leaves it to inference again.
+    SetTypeArgument {
+        node: NodeId,
+        param: TypeVarId,
+        #[serde(rename = "type")]
+        ty: Option<Type>,
+    },
     /// Declares a workflow input or replaces its declaration.
     SetWorkflowInput {
         id: InterfaceId,
@@ -97,6 +105,8 @@ pub enum EditError {
     UnknownInputPort { node: NodeId, port: PortId },
     #[error("node `{node}` has no output port `{port}`")]
     UnknownOutputPort { node: NodeId, port: PortId },
+    #[error("node `{node}` has no type parameter `{param}`")]
+    UnknownTypeParameter { node: NodeId, param: TypeVarId },
     #[error("the workflow declares no input `{0}`")]
     UnknownWorkflowInput(InterfaceId),
     #[error("the workflow publishes no output `{0}`")]
@@ -140,6 +150,7 @@ pub(crate) fn apply(
                 NodeInstance {
                     ty: node_type,
                     type_version: registered.definition.version,
+                    type_args: Default::default(),
                     inputs: Default::default(),
                 },
             );
@@ -212,6 +223,23 @@ pub(crate) fn apply(
             let inputs = &mut instance_mut(workflow, &node)?.inputs;
             if matches!(inputs.get(&port), Some(Binding::Connection { .. })) {
                 inputs.remove(&port);
+            }
+        }
+        EditCommand::SetTypeArgument { node, param, ty } => {
+            let instance = instance_mut(workflow, &node)?;
+            if let Some(registered) = registry.node(&instance.ty) {
+                let declared = &registered.definition.type_params;
+                if !declared.iter().any(|declared| declared.id == param) {
+                    return Err(EditError::UnknownTypeParameter { node, param });
+                }
+            }
+            match ty {
+                Some(ty) => {
+                    instance.type_args.insert(param, ty);
+                }
+                None => {
+                    instance.type_args.remove(&param);
+                }
             }
         }
         EditCommand::SetWorkflowInput { id, input } => {

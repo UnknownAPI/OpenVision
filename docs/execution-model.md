@@ -35,13 +35,25 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `unknown-source-node` | error | connection/output from a nonexistent node |
 | `unknown-output-port` | error | connection/output from a nonexistent port |
 | `unknown-workflow-input` | error | binding to an undeclared input (also: undeclared input supplied at run time) |
-| `type-mismatch` | error | source type is not the target type and no implicit conversion exists |
+| `type-mismatch` | error | source type is not the target type and no implicit conversion exists; also a constant that is not a literal of the port's type |
+| `invalid-type` | error | a type expression is malformed: wrong number of arguments, nested too deeply, a type variable outside a node definition |
+| `type-conflict` | error | two inputs of a generic node require different types for the same parameter |
+| `unresolved-type-parameter` | error | nothing determines a generic node's type parameter (not reported when the cause is an upstream error) |
+| `constraint-not-satisfied` | error | the type chosen or inferred for a parameter lacks a required capability |
+| `unknown-type-parameter` | error | the workflow gives an argument for a parameter the node does not declare |
 | `cycle` | error | dependency cycle; names the nodes on it |
 | `node-version-mismatch` | warning | instance authored against another definition version |
 | `missing-workflow-input` | error (run time) | no value and no default |
+| `invalid-value` | error (run time) | a node output or supplied workflow input does not have the shape of its resolved type (wrong variant, element or field) |
 | `internal` | error | engine invariant violated (a bug) |
 
 Each diagnostic carries a location (node, port and/or interface id).
+
+Nodes are processed in dependency order, so that the types of a generic
+node's inputs are known when its parameters are resolved
+([type-system.md](type-system.md#generic-nodes-and-inference)). The result
+also reports the concrete types of every node (`CompileResult::node_types`),
+even when the workflow has errors elsewhere.
 
 The resulting `Plan` lists steps in topological order. Ties are broken by node
 id, so the order is a pure function of the workflow. Values are stored in

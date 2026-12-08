@@ -2,6 +2,8 @@
 import type { Binding } from "./Binding";
 import type { NodeTypeId } from "./NodeTypeId";
 import type { PortId } from "./PortId";
+import type { Type } from "./Type";
+import type { TypeVarId } from "./TypeVarId";
 
 export type NodeInstance = { 
 /**
@@ -12,6 +14,11 @@ type: NodeTypeId,
  * Version of the definition the instance was authored against.
  */
 type_version: number, 
+/**
+ * Explicit choices for type parameters of a generic node type. Needed
+ * only where the compiler cannot infer a parameter from the inputs.
+ */
+type_args?: { [key in TypeVarId]: Type }, 
 /**
  * Where each input port gets its value. Unbound ports use the
  * definition's default.

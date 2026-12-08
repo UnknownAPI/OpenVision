@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.1.0). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.2.0). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -59,7 +59,7 @@ library `crates/ov-std` is a larger one.
 
 | Item | API | Status |
 | --- | --- | --- |
-| Data types | `register_type` | implemented |
+| Data types: enums, structures, opaque types | `register_type` | implemented |
 | Conversions (implicit or explicit) | `register_conversion` | implemented |
 | Nodes | `register_node` | implemented |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
@@ -96,9 +96,49 @@ Changing ports or behaviour incompatibly requires bumping the definition's
 
 ## Custom types
 
-Implement `CustomValue` for your struct, register a `TypeDefinition` with the
-same `TypeId`, and wrap instances with `Value::custom(..)`. See the `Token`
-type in `crates/ov-engine/tests/engine.rs` for a tested example.
+See [type-system.md](type-system.md) for the model. An extension can register
+three kinds of types; none needs a change in the engine or in a frontend.
+
+**Enum** — a closed set of variants with stable identifiers and labels:
+
+```rust
+registrar.register_type(
+    TypeDefinition::enumeration(
+        TypeId::from_static("acme.flip_axis"),
+        "Flip Axis",
+        "The direction in which an image is mirrored.",
+        vec![
+            EnumVariant::new(VariantId::from_static("horizontal"), "Horizontal"),
+            EnumVariant::new(VariantId::from_static("vertical"), "Vertical"),
+        ],
+    )
+    .with_default_variant(VariantId::from_static("horizontal")),
+);
+// A port of that type, with a default:
+InputDefinition::new(PortId::from_static("axis"), "Axis", TypeId::from_static("acme.flip_axis"))
+    .with_default(Literal::String("horizontal".into()));
+// In the node:
+match ctx.input_variant("axis")? { "horizontal" => …, "vertical" => …, _ => … }
+```
+
+The engine guarantees that only a declared variant reaches the node. The
+desktop inspector shows a selector with the labels. Variant identifiers are
+stored in workflows: never rename one. `examples/extensions/ov-ext-example`
+(`example.flip_axis`, node `example.image.flip`) is the tested example.
+
+**Structure** — named, typed fields (`TypeDefinition::structure` with
+`FieldDefinition`s). Values are built with `Value::structure` and read with
+`Value::as_struct`. Tested in `crates/ov-engine/tests/types.rs`.
+
+**Opaque** — any Rust type: implement `CustomValue` for it, register a
+`TypeDefinition` with the same `TypeId`, and wrap instances with
+`Value::custom(..)`. Override `inspect` to expose named parts to inspectors,
+and `equals`/`compare` (together with the declared capabilities) to take part
+in generic equality and ordering. See the `Token` type in
+`crates/ov-engine/tests/engine.rs`.
+
+Ports can use parameterized types (`Type::list(..)`, `Type::optional(..)`)
+and nodes can be generic (`NodeDefinition::with_type_param`).
 
 ## Stability
 

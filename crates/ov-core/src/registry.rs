@@ -11,10 +11,13 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::core_types::CoreExtension;
-use crate::id::{ExtensionId, NodeTypeId, TypeId};
+use crate::core_types::{self, CoreExtension};
+use crate::id::{ExtensionId, FieldId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
-use crate::value::Value;
+use crate::types::{
+    Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
+};
+use crate::value::{Literal, Value};
 
 /// A semantic version.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -54,7 +57,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 1, 0);
+pub const SDK_VERSION: Version = Version::new(0, 2, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -74,29 +77,6 @@ pub struct ExtensionManifest {
 pub trait Extension {
     fn manifest(&self) -> ExtensionManifest;
     fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError>;
-}
-
-/// Static description of a data type.
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct TypeDefinition {
-    pub id: TypeId,
-    pub display_name: String,
-    pub description: String,
-}
-
-impl TypeDefinition {
-    pub fn new(
-        id: TypeId,
-        display_name: impl Into<String>,
-        description: impl Into<String>,
-    ) -> Self {
-        Self {
-            id,
-            display_name: display_name.into(),
-            description: description.into(),
-        }
-    }
 }
 
 type ConvertFn = dyn Fn(&Value) -> Result<Value, NodeError> + Send + Sync;
@@ -190,6 +170,8 @@ pub enum RegistryError {
     UnknownType { ty: TypeId, context: String },
     #[error("invalid definition of node `{node}`: {reason}")]
     InvalidNode { node: NodeTypeId, reason: String },
+    #[error("invalid definition of type `{ty}`: {reason}")]
+    InvalidType { ty: TypeId, reason: String },
     #[error("extension `{extension}` failed to register: {message}")]
     Extension {
         extension: ExtensionId,
@@ -201,13 +183,134 @@ pub enum RegistryError {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CoerceError {
     #[error("a value of type `{from}` cannot be used as `{to}`")]
-    Incompatible { from: TypeId, to: TypeId },
+    Incompatible { from: Type, to: Type },
     #[error("converting `{from}` to `{to}` failed: {message}")]
     Failed {
-        from: TypeId,
-        to: TypeId,
+        from: Type,
+        to: Type,
         message: String,
     },
+}
+
+/// Why a type expression is not usable.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TypeError {
+    #[error("type `{0}` is not registered")]
+    Unknown(TypeId),
+    #[error("`{ty}` takes {expected} type argument(s) but {found} were given")]
+    Arity {
+        ty: TypeId,
+        expected: usize,
+        found: usize,
+    },
+    #[error("type argument `{argument}` of `{ty}` is not {capability}")]
+    Constraint {
+        ty: TypeId,
+        argument: Type,
+        capability: Capability,
+    },
+    #[error("type variable `{0}` is not allowed here")]
+    Variable(crate::id::TypeVarId),
+    #[error("the type is nested more than {MAX_TYPE_DEPTH} levels deep")]
+    TooDeep,
+}
+
+/// Why a constant does not fit the type expected at its place.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{}{message}", if path.is_empty() { String::new() } else { format!("at `{path}`: ") })]
+pub struct LiteralError {
+    /// Where inside a composite constant, e.g. `limits[2].upper`.
+    pub path: String,
+    pub message: String,
+}
+
+impl LiteralError {
+    fn new(message: impl Into<String>) -> Self {
+        Self {
+            path: String::new(),
+            message: message.into(),
+        }
+    }
+
+    fn inside(mut self, segment: &str) -> Self {
+        self.path = if self.path.is_empty() || self.path.starts_with('[') {
+            format!("{segment}{}", self.path)
+        } else {
+            format!("{segment}.{}", self.path)
+        };
+        self
+    }
+}
+
+/// A check, compiled once from the registry, that a runtime value really is
+/// a well-formed value of a type. The value's own type tag is always
+/// compared; enum variants and struct fields are verified against the
+/// definitions the check was compiled from.
+#[derive(Clone, Debug)]
+pub enum ValueCheck {
+    /// The value's type tag is sufficient proof.
+    TypeOnly,
+    Enum(Arc<[VariantId]>),
+    Struct(Arc<[(FieldId, Type, ValueCheck)]>),
+    List(Box<ValueCheck>),
+    Optional(Box<ValueCheck>),
+}
+
+impl ValueCheck {
+    /// Verifies that `value` is a well-formed value of `expected`.
+    pub fn check(&self, value: &Value, expected: &Type) -> Result<(), String> {
+        if !value.has_type(expected) {
+            return Err(format!(
+                "expected `{expected}` but the value is `{}`",
+                value.value_type()
+            ));
+        }
+        match (self, value) {
+            (ValueCheck::TypeOnly, _) => Ok(()),
+            (ValueCheck::Enum(variants), Value::Enum(value)) => {
+                if variants.contains(value.variant()) {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "`{}` is not a variant of `{expected}`",
+                        value.variant()
+                    ))
+                }
+            }
+            (ValueCheck::Struct(fields), Value::Struct(value)) => {
+                if value.fields().len() != fields.len() {
+                    return Err(format!(
+                        "`{expected}` has {} field(s) but the value has {}",
+                        fields.len(),
+                        value.fields().len()
+                    ));
+                }
+                for ((id, ty, check), (found, field)) in fields.iter().zip(value.fields()) {
+                    if id != found {
+                        return Err(format!("expected field `{id}` but found `{found}`"));
+                    }
+                    check
+                        .check(field, ty)
+                        .map_err(|e| format!("field `{id}`: {e}"))?;
+                }
+                Ok(())
+            }
+            (ValueCheck::List(element), Value::List(list)) => {
+                let ty = list.element_type();
+                for (index, item) in list.items().iter().enumerate() {
+                    element
+                        .check(item, ty)
+                        .map_err(|e| format!("element {index}: {e}"))?;
+                }
+                Ok(())
+            }
+            (ValueCheck::Optional(inner), Value::Optional(optional)) => match optional.value() {
+                Some(value) => inner.check(value, optional.inner_type()),
+                None => Ok(()),
+            },
+            _ => Err(format!("the value does not have the shape of `{expected}`")),
+        }
+    }
 }
 
 /// A node definition together with its implementation and origin.
@@ -264,6 +367,7 @@ impl Registry {
             if staged.types.contains_key(&definition.id) {
                 return Err(RegistryError::DuplicateType(definition.id));
             }
+            let definition = staged.validate_type(definition)?;
             staged.types.insert(definition.id.clone(), definition);
         }
         for conversion in registrar.conversions {
@@ -315,21 +419,159 @@ impl Registry {
         }
     }
 
+    /// Checks a type definition against the types registered so far and
+    /// fills in its derived capabilities.
+    fn validate_type(
+        &self,
+        mut definition: TypeDefinition,
+    ) -> Result<TypeDefinition, RegistryError> {
+        let invalid = |reason: String| RegistryError::InvalidType {
+            ty: definition.id.clone(),
+            reason,
+        };
+        let mut seen = BTreeSet::new();
+        for param in &definition.params {
+            if !seen.insert(&param.id) {
+                return Err(invalid(format!("duplicate type parameter `{}`", param.id)));
+            }
+        }
+        let reserved = |core: &TypeId, what: &str| {
+            if &definition.id == core && definition.params.len() == usize::from(what != "scalar") {
+                Ok(())
+            } else {
+                Err(invalid(format!(
+                    "the {what} value shape is reserved for the core types"
+                )))
+            }
+        };
+        let capabilities = match &definition.kind {
+            TypeKind::Scalar { repr } => {
+                let core = match repr {
+                    ScalarRepr::Bool => &core_types::BOOL,
+                    ScalarRepr::Int => &core_types::INT,
+                    ScalarRepr::Float => &core_types::FLOAT,
+                    ScalarRepr::String => &core_types::STRING,
+                };
+                reserved(core, "scalar")?;
+                definition.capabilities
+            }
+            TypeKind::List => {
+                reserved(&core_types::LIST, "list")?;
+                TypeCapabilities::NONE
+            }
+            TypeKind::Optional => {
+                reserved(&core_types::OPTIONAL, "optional")?;
+                TypeCapabilities::NONE
+            }
+            TypeKind::Opaque => {
+                if definition.capabilities.serializable {
+                    return Err(invalid(
+                        "an opaque type has no constant representation and cannot be serializable"
+                            .into(),
+                    ));
+                }
+                if definition.capabilities.numeric {
+                    return Err(invalid("only the core numbers are numeric".into()));
+                }
+                definition.capabilities
+            }
+            TypeKind::Enum { variants, default } => {
+                if !definition.params.is_empty() {
+                    return Err(invalid("an enum cannot have type parameters".into()));
+                }
+                if variants.is_empty() {
+                    return Err(invalid("an enum needs at least one variant".into()));
+                }
+                let mut seen = BTreeSet::new();
+                for variant in variants {
+                    if !seen.insert(&variant.id) {
+                        return Err(invalid(format!("duplicate variant `{}`", variant.id)));
+                    }
+                }
+                if !seen.contains(default) {
+                    return Err(invalid(format!(
+                        "the default `{default}` is not one of the variants"
+                    )));
+                }
+                TypeCapabilities {
+                    equatable: true,
+                    hashable: true,
+                    serializable: true,
+                    comparable: false,
+                    numeric: false,
+                }
+            }
+            TypeKind::Struct { fields } => {
+                if !definition.params.is_empty() {
+                    return Err(invalid("a structure cannot have type parameters".into()));
+                }
+                let mut seen = BTreeSet::new();
+                let mut capabilities = TypeCapabilities {
+                    equatable: true,
+                    hashable: true,
+                    serializable: true,
+                    comparable: false,
+                    numeric: false,
+                };
+                for field in fields {
+                    if !seen.insert(&field.id) {
+                        return Err(invalid(format!("duplicate field `{}`", field.id)));
+                    }
+                    self.check_type(&field.ty)
+                        .map_err(|e| invalid(format!("field `{}`: {e}", field.id)))?;
+                    if let Some(default) = &field.default {
+                        self.value_from_literal(default, &field.ty).map_err(|e| {
+                            invalid(format!("default of field `{}`: {e}", field.id))
+                        })?;
+                    }
+                    capabilities = capabilities.intersect(self.capabilities(&field.ty));
+                }
+                capabilities
+            }
+        };
+        definition.capabilities = capabilities;
+        Ok(definition)
+    }
+
     fn validate_node(&self, definition: &NodeDefinition) -> Result<(), RegistryError> {
         let invalid = |reason: String| RegistryError::InvalidNode {
             node: definition.id.clone(),
             reason,
+        };
+        let mut params = BTreeSet::new();
+        for param in &definition.type_params {
+            if !params.insert(&param.id) {
+                return Err(invalid(format!("duplicate type parameter `{}`", param.id)));
+            }
+        }
+        let check_port = |kind: &str, id: &crate::id::PortId, ty: &Type| {
+            let mut used = Vec::new();
+            ty.variables(&mut used);
+            for var in used {
+                if !params.contains(var) {
+                    return Err(invalid(format!(
+                        "{kind} `{id}` uses the undeclared type parameter `{var}`"
+                    )));
+                }
+            }
+            self.check_signature_type(ty).map_err(|e| match e {
+                TypeError::Unknown(ty) => RegistryError::UnknownType {
+                    ty,
+                    context: format!("{kind} `{id}` of node `{}`", definition.id),
+                },
+                other => invalid(format!("{kind} `{id}`: {other}")),
+            })
         };
         let mut seen = BTreeSet::new();
         for input in &definition.inputs {
             if !seen.insert(&input.id) {
                 return Err(invalid(format!("duplicate input port `{}`", input.id)));
             }
-            self.require_type(&input.ty, || {
-                format!("input `{}` of node `{}`", input.id, definition.id)
-            })?;
-            if let Some(default) = &input.default {
-                self.coerce(Value::from(default.clone()), &input.ty)
+            check_port("input", &input.id, &input.ty)?;
+            // A default on a generic port can only be checked once the node
+            // is instantiated; the compiler does that.
+            if let (Some(default), true) = (&input.default, input.ty.is_concrete()) {
+                self.value_from_literal(default, &input.ty)
                     .map_err(|e| invalid(format!("default of input `{}`: {e}", input.id)))?;
             }
         }
@@ -338,9 +580,7 @@ impl Registry {
             if !seen.insert(&output.id) {
                 return Err(invalid(format!("duplicate output port `{}`", output.id)));
             }
-            self.require_type(&output.ty, || {
-                format!("output `{}` of node `{}`", output.id, definition.id)
-            })?;
+            check_port("output", &output.id, &output.ty)?;
         }
         Ok(())
     }
@@ -372,19 +612,93 @@ impl Registry {
         self.conversions.get(&(from.clone(), to.clone()))
     }
 
-    /// Whether a value of type `from` may be bound where `to` is expected.
-    pub fn compatibility(&self, from: &TypeId, to: &TypeId) -> Compatibility {
-        if from == to {
-            return Compatibility::Identical;
+    /// Checks that a concrete type refers to registered definitions with
+    /// the right number of arguments, and that the arguments satisfy the
+    /// constraints of the parameters.
+    pub fn check_type(&self, ty: &Type) -> Result<(), TypeError> {
+        self.check_type_inner(ty, false)
+    }
+
+    /// Like [`Registry::check_type`], but type variables are allowed (their
+    /// constraints are checked when a node is instantiated).
+    pub fn check_signature_type(&self, ty: &Type) -> Result<(), TypeError> {
+        self.check_type_inner(ty, true)
+    }
+
+    fn check_type_inner(&self, ty: &Type, allow_variables: bool) -> Result<(), TypeError> {
+        if ty.depth() > MAX_TYPE_DEPTH {
+            return Err(TypeError::TooDeep);
         }
-        match self.conversion(from, to) {
-            Some(conversion) if conversion.implicit => Compatibility::Implicit(conversion.clone()),
-            _ => Compatibility::Incompatible,
+        match ty {
+            Type::Var { var } if allow_variables => Ok(()),
+            Type::Var { var } => Err(TypeError::Variable(var.clone())),
+            Type::Named(id) | Type::Applied { ctor: id, .. } => {
+                let definition = self
+                    .types
+                    .get(id)
+                    .ok_or_else(|| TypeError::Unknown(id.clone()))?;
+                let args = ty.args();
+                if definition.params.len() != args.len() {
+                    return Err(TypeError::Arity {
+                        ty: id.clone(),
+                        expected: definition.params.len(),
+                        found: args.len(),
+                    });
+                }
+                for (param, arg) in definition.params.iter().zip(args) {
+                    self.check_type_inner(arg, allow_variables)?;
+                    if arg.is_concrete() {
+                        let capabilities = self.capabilities(arg);
+                        for capability in &param.constraints {
+                            if !capabilities.has(*capability) {
+                                return Err(TypeError::Constraint {
+                                    ty: id.clone(),
+                                    argument: arg.clone(),
+                                    capability: *capability,
+                                });
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            }
         }
     }
 
+    /// The capabilities of a type; none for unknown types and variables.
+    pub fn capabilities(&self, ty: &Type) -> TypeCapabilities {
+        let Some(definition) = ty.id().and_then(|id| self.types.get(id)) else {
+            return TypeCapabilities::NONE;
+        };
+        match definition.kind {
+            TypeKind::List | TypeKind::Optional => ty
+                .args()
+                .first()
+                .map(|arg| self.capabilities(arg).structural())
+                .unwrap_or(TypeCapabilities::NONE),
+            _ => definition.capabilities,
+        }
+    }
+
+    /// Whether a value of type `from` may be bound where `to` is expected.
+    /// Implicit conversions apply between plain types only: there is no
+    /// conversion inside a constructor (`List<Int>` is not a `List<Float>`).
+    pub fn compatibility(&self, from: &Type, to: &Type) -> Compatibility {
+        if from == to {
+            return Compatibility::Identical;
+        }
+        if let (Type::Named(from), Type::Named(to)) = (from, to) {
+            if let Some(conversion) = self.conversion(from, to) {
+                if conversion.implicit {
+                    return Compatibility::Implicit(conversion.clone());
+                }
+            }
+        }
+        Compatibility::Incompatible
+    }
+
     /// Adapts `value` to `target`, applying an implicit conversion if needed.
-    pub fn coerce(&self, value: Value, target: &TypeId) -> Result<Value, CoerceError> {
+    pub fn coerce(&self, value: Value, target: &Type) -> Result<Value, CoerceError> {
         let from = value.value_type();
         match self.compatibility(&from, target) {
             Compatibility::Identical => Ok(value),
@@ -401,14 +715,195 @@ impl Registry {
             }),
         }
     }
+
+    /// Decodes a constant against the type expected at its place.
+    ///
+    /// Integers are accepted where a float is expected. Nothing else is
+    /// converted: a number is not a string, a string is an enum variant only
+    /// if the enum declares it, and unknown or missing structure fields are
+    /// errors. `null`, or an absent value, is the empty optional.
+    pub fn value_from_literal(&self, literal: &Literal, ty: &Type) -> Result<Value, LiteralError> {
+        let mismatch = || {
+            LiteralError::new(format!(
+                "expected `{ty}` but the constant is {}",
+                literal.describe()
+            ))
+        };
+        let Some(definition) = ty.id().and_then(|id| self.types.get(id)) else {
+            return Err(LiteralError::new(format!("`{ty}` is not a known type")));
+        };
+        match (&definition.kind, literal) {
+            (
+                TypeKind::Scalar {
+                    repr: ScalarRepr::Bool,
+                },
+                Literal::Bool(v),
+            ) => Ok(Value::Bool(*v)),
+            (
+                TypeKind::Scalar {
+                    repr: ScalarRepr::Int,
+                },
+                Literal::Int(v),
+            ) => Ok(Value::Int(*v)),
+            (
+                TypeKind::Scalar {
+                    repr: ScalarRepr::Float,
+                },
+                Literal::Float(v),
+            ) => Ok(Value::Float(*v)),
+            // i64 -> f64 rounds for magnitudes above 2^53; accepted for a
+            // constant written without a fraction.
+            (
+                TypeKind::Scalar {
+                    repr: ScalarRepr::Float,
+                },
+                Literal::Int(v),
+            ) => Ok(Value::Float(*v as f64)),
+            (
+                TypeKind::Scalar {
+                    repr: ScalarRepr::String,
+                },
+                Literal::String(v),
+            ) => Ok(Value::from(v.as_str())),
+            (TypeKind::Enum { variants, .. }, Literal::String(name)) => variants
+                .iter()
+                .find(|variant| variant.id.as_str() == name)
+                .map(|variant| Value::enumeration(definition.id.clone(), variant.id.clone()))
+                .ok_or_else(|| {
+                    let known: Vec<&str> = variants.iter().map(|v| v.id.as_str()).collect();
+                    LiteralError::new(format!(
+                        "`{name}` is not a variant of `{ty}` (expected one of: {})",
+                        known.join(", ")
+                    ))
+                }),
+            (TypeKind::List, Literal::List(items)) => {
+                let element = ty.args().first().ok_or_else(mismatch)?;
+                let mut values = Vec::with_capacity(items.len());
+                for (index, item) in items.iter().enumerate() {
+                    values.push(
+                        self.value_from_literal(item, element)
+                            .map_err(|e| e.inside(&format!("[{index}]")))?,
+                    );
+                }
+                Value::list(element.clone(), values).map_err(|e| LiteralError::new(e.to_string()))
+            }
+            (TypeKind::Optional, literal) => {
+                let inner = ty.args().first().ok_or_else(mismatch)?;
+                match literal {
+                    Literal::Null => Ok(Value::none(inner.clone())),
+                    present => self.value_from_literal(present, inner).map(Value::some),
+                }
+            }
+            (TypeKind::Struct { fields }, Literal::Map(map)) => {
+                for key in map.keys() {
+                    if !fields.iter().any(|field| field.id.as_str() == key) {
+                        return Err(LiteralError::new(format!("`{ty}` has no field `{key}`")));
+                    }
+                }
+                let mut values = Vec::with_capacity(fields.len());
+                for field in fields {
+                    let value = match map.get(field.id.as_str()).or(field.default.as_ref()) {
+                        Some(literal) => self.value_from_literal(literal, &field.ty),
+                        None => self.default_value(&field.ty).ok_or_else(|| {
+                            LiteralError::new("the field is required and has no default")
+                        }),
+                    }
+                    .map_err(|e| e.inside(field.id.as_str()))?;
+                    values.push((field.id.clone(), value));
+                }
+                Ok(Value::structure(definition.id.clone(), values))
+            }
+            (TypeKind::Opaque, _) => Err(LiteralError::new(format!(
+                "`{ty}` values cannot be written as constants"
+            ))),
+            _ => Err(mismatch()),
+        }
+    }
+
+    /// The value a place of optional type has when nothing is supplied.
+    pub fn default_value(&self, ty: &Type) -> Option<Value> {
+        ty.argument_of(&core_types::OPTIONAL)
+            .map(|inner| Value::none(inner.clone()))
+    }
+
+    /// The constant that decodes to `value`; `None` if the value contains
+    /// anything without a constant representation (images, opaque values).
+    pub fn literal_from_value(&self, value: &Value) -> Option<Literal> {
+        Some(match value {
+            Value::Bool(v) => Literal::Bool(*v),
+            Value::Int(v) => Literal::Int(*v),
+            Value::Float(v) => Literal::Float(*v),
+            Value::String(v) => Literal::String(v.to_string()),
+            Value::Enum(value) => Literal::String(value.variant().to_string()),
+            Value::List(list) => Literal::List(
+                list.items()
+                    .iter()
+                    .map(|item| self.literal_from_value(item))
+                    .collect::<Option<Vec<_>>>()?,
+            ),
+            Value::Optional(optional) => match optional.value() {
+                Some(inner) => self.literal_from_value(inner)?,
+                None => Literal::Null,
+            },
+            Value::Struct(value) => Literal::Map(
+                value
+                    .fields()
+                    .iter()
+                    .map(|(id, field)| Some((id.to_string(), self.literal_from_value(field)?)))
+                    .collect::<Option<_>>()?,
+            ),
+            Value::Image(_) | Value::Custom(_) => return None,
+        })
+    }
+
+    /// Compiles the check that a runtime value is a well-formed value of the
+    /// concrete, registered type `ty`.
+    pub fn value_check(&self, ty: &Type) -> ValueCheck {
+        let Some(definition) = ty.id().and_then(|id| self.types.get(id)) else {
+            return ValueCheck::TypeOnly;
+        };
+        match &definition.kind {
+            TypeKind::Scalar { .. } | TypeKind::Opaque => ValueCheck::TypeOnly,
+            TypeKind::Enum { variants, .. } => {
+                ValueCheck::Enum(variants.iter().map(|v| v.id.clone()).collect())
+            }
+            TypeKind::Struct { fields } => ValueCheck::Struct(
+                fields
+                    .iter()
+                    .map(|field| {
+                        (
+                            field.id.clone(),
+                            field.ty.clone(),
+                            self.value_check(&field.ty),
+                        )
+                    })
+                    .collect(),
+            ),
+            TypeKind::List | TypeKind::Optional => {
+                let inner = ty
+                    .args()
+                    .first()
+                    .map(|arg| self.value_check(arg))
+                    .unwrap_or(ValueCheck::TypeOnly);
+                match (inner, &definition.kind) {
+                    // Lists and optionals verify their element type on
+                    // construction, so nothing deeper needs checking.
+                    (ValueCheck::TypeOnly, _) => ValueCheck::TypeOnly,
+                    (inner, TypeKind::List) => ValueCheck::List(Box::new(inner)),
+                    (inner, _) => ValueCheck::Optional(Box::new(inner)),
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::core_types;
-    use crate::id::PortId;
+    use crate::id::{PortId, TypeVarId};
     use crate::node::{InputDefinition, OutputDefinition, stateless};
+    use crate::types::{EnumVariant, FieldDefinition, TypeParameter};
     use crate::value::Literal;
 
     struct TestExtension {
@@ -439,7 +934,7 @@ mod tests {
         }
     }
 
-    fn node(input_type: TypeId, default: Option<Literal>) -> NodeDefinition {
+    fn node(input_type: impl Into<Type>, default: Option<Literal>) -> NodeDefinition {
         let mut input = InputDefinition::new(PortId::from_static("in"), "In", input_type);
         input.default = default;
         NodeDefinition::new(NodeTypeId::from_static("test.node"), "Node")
@@ -525,12 +1020,380 @@ mod tests {
     #[test]
     fn int_coerces_to_float_but_not_the_reverse() {
         let registry = Registry::with_core().unwrap();
-        let coerced = registry.coerce(Value::Int(3), &core_types::FLOAT).unwrap();
+        let coerced = registry
+            .coerce(Value::Int(3), &core_types::FLOAT.into())
+            .unwrap();
         assert!(matches!(coerced, Value::Float(v) if v == 3.0));
         assert!(
             registry
-                .coerce(Value::Float(3.0), &core_types::INT)
+                .coerce(Value::Float(3.0), &core_types::INT.into())
                 .is_err()
         );
+    }
+
+    struct TypesExtension(Vec<TypeDefinition>);
+
+    impl Extension for TypesExtension {
+        fn manifest(&self) -> ExtensionManifest {
+            ExtensionManifest {
+                id: ExtensionId::from_static("test.types"),
+                name: "Types".into(),
+                version: Version::new(1, 0, 0),
+                sdk_version: SDK_VERSION,
+                license: "Apache-2.0".into(),
+                description: String::new(),
+            }
+        }
+
+        fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+            for definition in &self.0 {
+                registrar.register_type(definition.clone());
+            }
+            Ok(())
+        }
+    }
+
+    fn polarity() -> TypeDefinition {
+        TypeDefinition::enumeration(
+            TypeId::from_static("test.polarity"),
+            "Polarity",
+            "",
+            vec![
+                EnumVariant::new(VariantId::from_static("any"), "Any"),
+                EnumVariant::new(VariantId::from_static("dark_to_light"), "Dark to Light"),
+            ],
+        )
+    }
+
+    fn limit() -> TypeDefinition {
+        TypeDefinition::structure(
+            TypeId::from_static("test.limit"),
+            "Limit",
+            "",
+            vec![
+                FieldDefinition::new(FieldId::from_static("name"), "Name", core_types::STRING),
+                FieldDefinition::new(FieldId::from_static("upper"), "Upper", core_types::FLOAT)
+                    .with_default(Literal::Float(1.0)),
+                FieldDefinition::new(
+                    FieldId::from_static("lower"),
+                    "Lower",
+                    Type::optional(core_types::FLOAT.into()),
+                ),
+                FieldDefinition::new(
+                    FieldId::from_static("polarity"),
+                    "Polarity",
+                    TypeId::from_static("test.polarity"),
+                )
+                .with_default(Literal::String("any".into())),
+            ],
+        )
+    }
+
+    fn with_types(types: Vec<TypeDefinition>) -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&TypesExtension(types)).unwrap();
+        registry
+    }
+
+    fn literal(json: &str) -> Literal {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn enums_are_registered_with_derived_capabilities() {
+        let registry = with_types(vec![polarity()]);
+        let ty = Type::from(TypeId::from_static("test.polarity"));
+        let capabilities = registry.capabilities(&ty);
+        assert!(capabilities.equatable && capabilities.hashable && capabilities.serializable);
+        assert!(!capabilities.comparable && !capabilities.numeric);
+        let value = registry
+            .value_from_literal(&Literal::String("dark_to_light".into()), &ty)
+            .unwrap();
+        assert_eq!(value.as_enum().unwrap().variant().as_str(), "dark_to_light");
+        assert_eq!(
+            registry.literal_from_value(&value),
+            Some(Literal::String("dark_to_light".into()))
+        );
+    }
+
+    #[test]
+    fn unknown_enum_variants_and_wrong_shapes_are_rejected() {
+        let registry = with_types(vec![polarity()]);
+        let ty = Type::from(TypeId::from_static("test.polarity"));
+        let error = registry
+            .value_from_literal(&Literal::String("sideways".into()), &ty)
+            .unwrap_err();
+        assert!(error.message.contains("any, dark_to_light"), "{error}");
+        assert!(registry.value_from_literal(&Literal::Int(0), &ty).is_err());
+        // A string is not an enum variant where a string is expected, and
+        // the other way round.
+        assert!(
+            registry
+                .value_from_literal(&Literal::String("any".into()), &core_types::INT.into())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn invalid_enum_definitions_are_rejected() {
+        let mut registry = Registry::with_core().unwrap();
+        let empty = TypeDefinition::enumeration(TypeId::from_static("test.e"), "E", "", vec![]);
+        assert!(matches!(
+            registry.load(&TypesExtension(vec![empty])).unwrap_err(),
+            RegistryError::InvalidType { .. }
+        ));
+        let duplicate = TypeDefinition::enumeration(
+            TypeId::from_static("test.e"),
+            "E",
+            "",
+            vec![
+                EnumVariant::new(VariantId::from_static("a"), "A"),
+                EnumVariant::new(VariantId::from_static("a"), "Also A"),
+            ],
+        );
+        assert!(registry.load(&TypesExtension(vec![duplicate])).is_err());
+        let bad_default = polarity().with_default_variant(VariantId::from_static("missing"));
+        assert!(registry.load(&TypesExtension(vec![bad_default])).is_err());
+    }
+
+    #[test]
+    fn the_core_value_shapes_are_reserved() {
+        let mut registry = Registry::with_core().unwrap();
+        let fake = TypeDefinition::new(TypeId::from_static("test.list"), "My List", "")
+            .with_kind(TypeKind::List)
+            .with_param(TypeParameter::new(TypeVarId::from_static("t"), "T"));
+        assert!(matches!(
+            registry.load(&TypesExtension(vec![fake])).unwrap_err(),
+            RegistryError::InvalidType { .. }
+        ));
+    }
+
+    #[test]
+    fn type_expressions_are_checked_for_existence_and_arity() {
+        let registry = Registry::with_core().unwrap();
+        let nested = Type::list(Type::optional(Type::list(core_types::INT.into())));
+        assert_eq!(registry.check_type(&nested), Ok(()));
+        assert!(matches!(
+            registry.check_type(&Type::from(core_types::LIST)),
+            Err(TypeError::Arity {
+                expected: 1,
+                found: 0,
+                ..
+            })
+        ));
+        assert!(matches!(
+            registry.check_type(&Type::apply(core_types::INT, vec![core_types::INT.into()])),
+            Err(TypeError::Arity {
+                expected: 0,
+                found: 1,
+                ..
+            })
+        ));
+        assert!(matches!(
+            registry.check_type(&Type::list(TypeId::from_static("missing.type").into())),
+            Err(TypeError::Unknown(_))
+        ));
+        let var = Type::list(Type::var(TypeVarId::from_static("t")));
+        assert!(matches!(
+            registry.check_type(&var),
+            Err(TypeError::Variable(_))
+        ));
+        assert_eq!(registry.check_signature_type(&var), Ok(()));
+        let mut deep = Type::from(core_types::INT);
+        for _ in 0..MAX_TYPE_DEPTH {
+            deep = Type::list(deep);
+        }
+        assert_eq!(registry.check_type(&deep), Err(TypeError::TooDeep));
+    }
+
+    #[test]
+    fn capabilities_follow_the_structure_of_a_type() {
+        let registry = with_types(vec![polarity(), limit()]);
+        let floats = Type::list(core_types::FLOAT.into());
+        let caps = registry.capabilities(&floats);
+        assert!(caps.equatable && caps.serializable);
+        assert!(!caps.comparable && !caps.numeric && !caps.hashable);
+        let images = Type::optional(Type::list(core_types::IMAGE.into()));
+        assert_eq!(registry.capabilities(&images), TypeCapabilities::NONE);
+        // The structure has a float field, so it is not hashable.
+        let limit = registry.capabilities(&TypeId::from_static("test.limit").into());
+        assert!(limit.equatable && limit.serializable && !limit.hashable);
+    }
+
+    #[test]
+    fn nested_constants_decode_against_the_expected_type() {
+        let registry = with_types(vec![polarity(), limit()]);
+        let ty = Type::list(Type::optional(core_types::FLOAT.into()));
+        let value = registry
+            .value_from_literal(&literal("[1, null, 2.5]"), &ty)
+            .unwrap();
+        assert!(value.has_type(&ty));
+        let items = value.as_list().unwrap().items();
+        assert!(matches!(
+            items[0].as_optional().unwrap().value(),
+            Some(Value::Float(v)) if *v == 1.0
+        ));
+        assert!(items[1].as_optional().unwrap().value().is_none());
+        assert_eq!(
+            registry.literal_from_value(&value),
+            Some(literal("[1.0, null, 2.5]"))
+        );
+
+        let error = registry
+            .value_from_literal(&literal(r#"[1, "two"]"#), &ty)
+            .unwrap_err();
+        assert_eq!(error.path, "[1]");
+        assert!(
+            registry
+                .value_from_literal(&literal("[1.5]"), &Type::list(core_types::INT.into()))
+                .is_err(),
+            "a float constant must not be truncated to an integer"
+        );
+    }
+
+    #[test]
+    fn structures_fill_defaults_and_reject_unknown_or_missing_fields() {
+        let registry = with_types(vec![polarity(), limit()]);
+        let ty = Type::from(TypeId::from_static("test.limit"));
+        let value = registry
+            .value_from_literal(&literal(r#"{"name": "width"}"#), &ty)
+            .unwrap();
+        let fields = value.as_struct().unwrap();
+        assert!(matches!(fields.field("upper"), Some(Value::Float(v)) if *v == 1.0));
+        assert!(
+            fields
+                .field("lower")
+                .and_then(Value::as_optional)
+                .is_some_and(|lower| lower.value().is_none())
+        );
+        assert_eq!(
+            fields
+                .field("polarity")
+                .unwrap()
+                .as_enum()
+                .unwrap()
+                .variant()
+                .as_str(),
+            "any"
+        );
+        assert_eq!(registry.value_check(&ty).check(&value, &ty), Ok(()));
+
+        let missing = registry
+            .value_from_literal(&literal("{}"), &ty)
+            .unwrap_err();
+        assert_eq!(missing.path, "name");
+        let unknown = registry
+            .value_from_literal(&literal(r#"{"name": "a", "extra": 1}"#), &ty)
+            .unwrap_err();
+        assert!(unknown.message.contains("no field `extra`"));
+        let nested = registry
+            .value_from_literal(
+                &literal(r#"[{"name": "a", "polarity": "nope"}]"#),
+                &Type::list(ty),
+            )
+            .unwrap_err();
+        assert_eq!(nested.path, "[0].polarity");
+    }
+
+    #[test]
+    fn structure_definitions_are_validated() {
+        let mut registry = Registry::with_core().unwrap();
+        let unknown_field_type = TypeDefinition::structure(
+            TypeId::from_static("test.s"),
+            "S",
+            "",
+            vec![FieldDefinition::new(
+                FieldId::from_static("a"),
+                "A",
+                TypeId::from_static("test.s"),
+            )],
+        );
+        // Also covers self-reference: the type is not registered yet.
+        assert!(
+            registry
+                .load(&TypesExtension(vec![unknown_field_type]))
+                .is_err()
+        );
+        let bad_default = TypeDefinition::structure(
+            TypeId::from_static("test.s"),
+            "S",
+            "",
+            vec![
+                FieldDefinition::new(FieldId::from_static("a"), "A", core_types::INT)
+                    .with_default(Literal::String("x".into())),
+            ],
+        );
+        assert!(registry.load(&TypesExtension(vec![bad_default])).is_err());
+    }
+
+    #[test]
+    fn value_checks_catch_malformed_values_from_extensions() {
+        let registry = with_types(vec![polarity(), limit()]);
+        let polarity_id = TypeId::from_static("test.polarity");
+        let ty = Type::from(polarity_id.clone());
+        let check = registry.value_check(&ty);
+        let bogus = Value::enumeration(polarity_id.clone(), VariantId::from_static("bogus"));
+        assert!(
+            check
+                .check(&bogus, &ty)
+                .unwrap_err()
+                .contains("not a variant")
+        );
+        assert!(check.check(&Value::Int(1), &ty).is_err());
+
+        let limit_id = TypeId::from_static("test.limit");
+        let limit_ty = Type::from(limit_id.clone());
+        let short = Value::structure(
+            limit_id.clone(),
+            vec![(FieldId::from_static("name"), Value::from("a"))],
+        );
+        assert!(
+            registry
+                .value_check(&limit_ty)
+                .check(&short, &limit_ty)
+                .is_err()
+        );
+
+        // A list of enums is checked element by element; a list of floats
+        // needs no deeper check than its type tag.
+        let list_ty = Type::list(ty.clone());
+        let list = Value::list(ty, vec![bogus]).unwrap();
+        let error = registry
+            .value_check(&list_ty)
+            .check(&list, &list_ty)
+            .unwrap_err();
+        assert!(error.starts_with("element 0"), "{error}");
+        assert!(matches!(
+            registry.value_check(&Type::list(core_types::FLOAT.into())),
+            ValueCheck::TypeOnly
+        ));
+    }
+
+    #[test]
+    fn generic_node_signatures_must_declare_their_type_parameters() {
+        let t = TypeVarId::from_static("t");
+        let generic = |declare: bool| {
+            let mut definition = NodeDefinition::new(NodeTypeId::from_static("test.node"), "Node")
+                .with_input(InputDefinition::new(
+                    PortId::from_static("in"),
+                    "In",
+                    Type::list(Type::var(t.clone())),
+                ))
+                .with_output(OutputDefinition::new(
+                    PortId::from_static("out"),
+                    "Out",
+                    Type::var(t.clone()),
+                ));
+            if declare {
+                definition = definition.with_type_param(TypeParameter::new(t.clone(), "T"));
+            }
+            definition
+        };
+        let mut registry = Registry::with_core().unwrap();
+        assert!(matches!(
+            registry.load(&ext(generic(false))).unwrap_err(),
+            RegistryError::InvalidNode { .. }
+        ));
+        registry.load(&ext(generic(true))).unwrap();
     }
 }

@@ -7,7 +7,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 1,
+        "minor": 2,
         "patch": 0
       },
       "version": {
@@ -23,12 +23,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 1,
+        "minor": 2,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 1,
+        "minor": 2,
         "patch": 0
       }
     },
@@ -39,7 +39,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 1,
+        "minor": 2,
         "patch": 0
       },
       "version": {
@@ -50,6 +50,46 @@
     }
   ],
   "nodes": [
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Example",
+        "description": "Mirrors an image along the chosen axis.",
+        "display_name": "Flip",
+        "id": "example.image.flip",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": "horizontal",
+            "description": "",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "example.flip_axis"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
     {
       "definition": {
         "capabilities": {
@@ -78,6 +118,7 @@
             "type": "core.image"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "example.imaging"
@@ -116,6 +157,7 @@
             "type": "core.int"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -148,6 +190,7 @@
             "type": "core.image"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -160,7 +203,7 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Binarizes a grayscale image: pixels above the threshold become 255, all others 0.",
+        "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0.",
         "display_name": "Threshold",
         "id": "std.image.threshold",
         "inputs": [
@@ -177,6 +220,13 @@
             "display_name": "Threshold",
             "id": "threshold",
             "type": "core.int"
+          },
+          {
+            "default": "binary",
+            "description": "How pixels on either side of the level are mapped.",
+            "display_name": "Mode",
+            "id": "mode",
+            "type": "std.image.threshold_mode"
           }
         ],
         "outputs": [
@@ -187,6 +237,7 @@
             "type": "core.image"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -219,6 +270,7 @@
             "type": "core.image"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -258,6 +310,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -290,6 +343,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -329,6 +383,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -368,6 +423,7 @@
             "type": "core.float"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -407,6 +463,7 @@
             "type": "core.float"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -446,6 +503,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -485,6 +543,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -524,6 +583,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -563,6 +623,7 @@
             "type": "core.bool"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -602,6 +663,7 @@
             "type": "core.float"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -641,6 +703,7 @@
             "type": "core.float"
           }
         ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -648,29 +711,189 @@
   ],
   "types": [
     {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "serializable": true
+      },
       "description": "True or false.",
       "display_name": "Boolean",
-      "id": "core.bool"
+      "id": "core.bool",
+      "kind": "scalar",
+      "params": [],
+      "repr": "bool"
     },
     {
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": true,
+        "serializable": true
+      },
       "description": "64-bit floating-point number.",
       "display_name": "Float",
-      "id": "core.float"
+      "id": "core.float",
+      "kind": "scalar",
+      "params": [],
+      "repr": "float"
     },
     {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "serializable": false
+      },
       "description": "Immutable, reference-counted 8-bit image buffer.",
       "display_name": "Image",
-      "id": "core.image"
+      "id": "core.image",
+      "kind": "opaque",
+      "params": []
     },
     {
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": true,
+        "serializable": true
+      },
       "description": "64-bit signed integer.",
       "display_name": "Integer",
-      "id": "core.int"
+      "id": "core.int",
+      "kind": "scalar",
+      "params": [],
+      "repr": "int"
     },
     {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "serializable": false
+      },
+      "description": "An ordered sequence of values of one type. Elements are shared, not copied.",
+      "display_name": "List",
+      "id": "core.list",
+      "kind": "list",
+      "params": [
+        {
+          "constraints": [],
+          "description": "",
+          "display_name": "Element",
+          "id": "t"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "serializable": false
+      },
+      "description": "A value that may be absent.",
+      "display_name": "Optional",
+      "id": "core.optional",
+      "kind": "optional",
+      "params": [
+        {
+          "constraints": [],
+          "description": "",
+          "display_name": "Value",
+          "id": "t"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "serializable": true
+      },
       "description": "UTF-8 text.",
       "display_name": "String",
-      "id": "core.string"
+      "id": "core.string",
+      "kind": "scalar",
+      "params": [],
+      "repr": "string"
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "serializable": true
+      },
+      "default": "horizontal",
+      "description": "The direction in which an image is mirrored.",
+      "display_name": "Flip Axis",
+      "id": "example.flip_axis",
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Swap left and right.",
+          "display_name": "Horizontal",
+          "id": "horizontal"
+        },
+        {
+          "description": "Swap top and bottom.",
+          "display_name": "Vertical",
+          "id": "vertical"
+        },
+        {
+          "description": "Rotate by 180 degrees.",
+          "display_name": "Both",
+          "id": "both"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "serializable": true
+      },
+      "default": "binary",
+      "description": "What a threshold does with the pixels above and below the level.",
+      "display_name": "Threshold Mode",
+      "id": "std.image.threshold_mode",
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Above the level 255, otherwise 0.",
+          "display_name": "Binary",
+          "id": "binary"
+        },
+        {
+          "description": "Above the level 0, otherwise 255.",
+          "display_name": "Binary Inverse",
+          "id": "binary_inverse"
+        },
+        {
+          "description": "Above the level the level itself, otherwise unchanged.",
+          "display_name": "Truncate",
+          "id": "truncate"
+        },
+        {
+          "description": "Above the level unchanged, otherwise 0.",
+          "display_name": "To Zero",
+          "id": "to_zero"
+        }
+      ]
     }
   ]
 }

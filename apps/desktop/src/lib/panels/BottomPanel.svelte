@@ -4,7 +4,8 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { Diagnostic } from '$lib/bindings/Diagnostic';
   import { panels } from '$lib/extensibility/registry';
-  import { formatDuration, formatValue } from '$lib/format';
+  import { formatDuration } from '$lib/format';
+  import ValueView from '$lib/inspectors/ValueView.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -142,7 +143,9 @@
             {#if published}
               <tr class="cursor-pointer border-b hover:bg-accent" data-testid="result-{id}" onclick={() => showOutput(id)}>
                 <td class="px-2 py-1 font-mono">{id}</td>
-                <td class="px-2 py-1 font-mono">{formatValue(published.value)}</td>
+                <td class="px-2 py-1 font-mono">
+                  {#if published.value === null}—{:else}<ValueView value={published.value} types={model.types} />{/if}
+                </td>
                 <td class="px-2 py-1 text-muted-foreground">{published.unit ?? ''}</td>
                 <td class="px-2 py-1">
                   {#if published.validity.state === 'valid'}

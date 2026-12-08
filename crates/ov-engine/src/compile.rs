@@ -3,22 +3,28 @@
 //! `compile` never stops at the first problem: it reports every diagnostic it
 //! can find so an editor can show them all at once. A plan is produced only
 //! when there are no errors.
+//!
+//! Generic nodes are specialised here, once per compilation: the type
+//! parameters of every node instance are inferred from the types of its
+//! sources (see [`infer`]) and the plan records concrete types only.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ov_core::{
-    Compatibility, Conversion, Diagnostic, InterfaceId, NodeFactory, NodeId, NodeTypeId, PortId,
-    RegisteredNode, Registry, TypeId, Value,
+    Compatibility, Conversion, Diagnostic, InputDefinition, InterfaceId, Literal, NodeFactory,
+    NodeId, NodeTypeId, PortId, RegisteredNode, Registry, Type, TypeVarId, Value, ValueCheck,
 };
+use serde::Serialize;
 
-use crate::workflow::{Binding, Workflow};
+use crate::workflow::{Binding, NodeInstance, Workflow};
 
 /// A validated workflow lowered to a linear, dependency-ordered list of
 /// steps. Values travel through numbered slots instead of named connections.
 ///
 /// The plan owns everything execution needs (node factories, conversions,
-/// constants), so an executor does not need the registry or the workflow.
+/// constants, value checks), so an executor does not need the registry or
+/// the workflow. It contains no type variables.
 pub struct Plan {
     pub(crate) steps: Vec<Step>,
     pub(crate) slot_count: usize,
@@ -39,6 +45,8 @@ pub(crate) struct Step {
     pub factory: Arc<dyn NodeFactory>,
     pub inputs: Vec<StepInput>,
     pub outputs: Vec<StepOutput>,
+    /// The resolved type of every output port, handed to the node.
+    pub output_types: Vec<(PortId, Type)>,
     /// Indices of the steps this step reads from.
     pub deps: Vec<usize>,
 }
@@ -50,7 +58,7 @@ pub(crate) struct StepInput {
 }
 
 pub(crate) enum Source {
-    /// A constant, already converted to the port's type.
+    /// A constant, already decoded as the port's type.
     Const(Value),
     Slot(usize),
     WorkflowInput(usize),
@@ -58,13 +66,15 @@ pub(crate) enum Source {
 
 pub(crate) struct StepOutput {
     pub port: PortId,
-    pub ty: TypeId,
+    pub ty: Type,
+    pub check: ValueCheck,
     pub slot: usize,
 }
 
 pub(crate) struct PlanInput {
     pub id: InterfaceId,
-    pub ty: TypeId,
+    pub ty: Type,
+    pub check: ValueCheck,
     pub default: Option<Value>,
 }
 
@@ -77,11 +87,25 @@ pub(crate) struct PlanOutput {
     pub conversion: Option<Conversion>,
 }
 
+/// The concrete types one node instance has in its workflow. Ports whose
+/// type could not be resolved are absent.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct NodeTypes {
+    /// The inferred or chosen argument of every resolved type parameter.
+    pub type_args: BTreeMap<TypeVarId, Type>,
+    pub inputs: BTreeMap<PortId, Type>,
+    pub outputs: BTreeMap<PortId, Type>,
+}
+
 /// Outcome of [`compile`].
 pub struct CompileResult {
     /// Present only if `diagnostics` contains no errors.
     pub plan: Option<Plan>,
     pub diagnostics: Vec<Diagnostic>,
+    /// Resolved types per node instance, available even when the workflow
+    /// has errors. Nodes of unregistered types are absent.
+    pub node_types: BTreeMap<NodeId, NodeTypes>,
 }
 
 impl CompileResult {
@@ -102,16 +126,152 @@ struct ResolvedInput {
     conversion: Option<Conversion>,
 }
 
-fn convertible(
-    registry: &Registry,
-    from: &TypeId,
-    to: &TypeId,
-) -> Result<Option<Conversion>, String> {
+fn convertible(registry: &Registry, from: &Type, to: &Type) -> Result<Option<Conversion>, String> {
     match registry.compatibility(from, to) {
         Compatibility::Identical => Ok(None),
         Compatibility::Implicit(conversion) => Ok(Some(conversion)),
         Compatibility::Incompatible => Err(format!("expected `{to}` but the source is `{from}`")),
     }
+}
+
+/// Where an input port gets its value, with the type the source provides.
+enum Sourced {
+    /// A constant or the definition's default: typed by the port.
+    Literal(Literal),
+    /// Nothing is bound and there is no default.
+    Missing,
+    /// A typed source.
+    Typed(Resolved, Type),
+    /// The binding is wrong; the diagnostic says why.
+    Invalid(Diagnostic),
+    /// The source cannot be typed because of a problem reported elsewhere.
+    Unknown,
+}
+
+/// Type-parameter inference for one node instance.
+///
+/// Rules, in order:
+/// 1. An explicit `type_args` entry fixes its parameter.
+/// 2. Each input, in declaration order, is matched structurally against the
+///    type of its source. A parameter met for the first time is bound to
+///    the type found at its position.
+/// 3. A parameter bound at the top level of a port (`t`, not `list<t>`) may
+///    be widened by a later source if the earlier type converts implicitly
+///    to the later one (an `int` source followed by a `float` source gives
+///    `float`). A later source that converts implicitly to the bound type is
+///    accepted as it is. Anything else is a conflict.
+/// 4. A parameter still unbound takes the natural type of a scalar constant
+///    bound to a port whose type is exactly that parameter.
+///
+/// Inference never looks at what a node's outputs are connected to.
+mod infer {
+    use super::*;
+
+    pub struct Bound {
+        pub ty: Type,
+        /// Human-readable origin, for conflict messages.
+        pub origin: String,
+        pub widenable: bool,
+    }
+
+    #[derive(Default)]
+    pub struct Inference {
+        pub bindings: BTreeMap<TypeVarId, Bound>,
+        pub conflicts: Vec<(PortId, String)>,
+    }
+
+    impl Inference {
+        pub fn substitution(&self) -> BTreeMap<TypeVarId, Type> {
+            self.bindings
+                .iter()
+                .map(|(var, bound)| (var.clone(), bound.ty.clone()))
+                .collect()
+        }
+
+        pub fn unify(
+            &mut self,
+            registry: &Registry,
+            port: &PortId,
+            pattern: &Type,
+            actual: &Type,
+            top_level: bool,
+        ) {
+            match pattern {
+                Type::Named(_) => {}
+                Type::Applied { ctor, args } => {
+                    if let Type::Applied {
+                        ctor: actual_ctor,
+                        args: actual_args,
+                    } = actual
+                    {
+                        if ctor == actual_ctor && args.len() == actual_args.len() {
+                            for (pattern, actual) in args.iter().zip(actual_args) {
+                                self.unify(registry, port, pattern, actual, false);
+                            }
+                        }
+                    }
+                    // A shape mismatch is reported as a type mismatch on
+                    // the port once the parameters are known.
+                }
+                Type::Var { var } => {
+                    let origin = format!("input `{port}`");
+                    let Some(existing) = self.bindings.get_mut(var) else {
+                        self.bindings.insert(
+                            var.clone(),
+                            Bound {
+                                ty: actual.clone(),
+                                origin,
+                                widenable: top_level,
+                            },
+                        );
+                        return;
+                    };
+                    if &existing.ty == actual {
+                        return;
+                    }
+                    let implicit = |from: &Type, to: &Type| {
+                        matches!(registry.compatibility(from, to), Compatibility::Implicit(_))
+                    };
+                    if top_level && implicit(actual, &existing.ty) {
+                        return;
+                    }
+                    if existing.widenable && implicit(&existing.ty, actual) {
+                        existing.ty = actual.clone();
+                        existing.origin = origin;
+                        return;
+                    }
+                    self.conflicts.push((
+                        port.clone(),
+                        format!(
+                            "type parameter `{var}` is `{}` ({}) but this input supplies `{actual}`",
+                            existing.ty, existing.origin
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+
+    /// The type a scalar constant has when nothing else says what it is.
+    pub fn natural_type(literal: &Literal) -> Option<Type> {
+        use ov_core::core_types;
+        Some(match literal {
+            Literal::Bool(_) => core_types::BOOL.into(),
+            Literal::Int(_) => core_types::INT.into(),
+            Literal::Float(_) => core_types::FLOAT.into(),
+            Literal::String(_) => core_types::STRING.into(),
+            Literal::Null | Literal::List(_) | Literal::Map(_) => return None,
+        })
+    }
+}
+
+fn type_problem(registry: &Registry, ty: &Type) -> Option<Diagnostic> {
+    registry.check_type(ty).err().map(|error| match error {
+        ov_core::TypeError::Unknown(id) => {
+            Diagnostic::error("unknown-type", format!("type `{id}` is not registered"))
+        }
+        other => Diagnostic::error("invalid-type", other.to_string()),
+    })
 }
 
 /// Validates `workflow` against `registry` and builds an execution plan.
@@ -123,27 +283,24 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     let mut input_index: BTreeMap<&InterfaceId, usize> = BTreeMap::new();
     for (id, decl) in &workflow.inputs {
         let mut default = None;
-        if registry.type_def(&decl.ty).is_none() {
-            diags.push(
-                Diagnostic::error(
-                    "unknown-type",
-                    format!("type `{}` is not registered", decl.ty),
-                )
-                .at_interface(id),
-            );
+        if let Some(problem) = type_problem(registry, &decl.ty) {
+            diags.push(problem.at_interface(id));
         } else if let Some(literal) = &decl.default {
-            match registry.coerce(Value::from(literal.clone()), &decl.ty) {
+            match registry.value_from_literal(literal, &decl.ty) {
                 Ok(value) => default = Some(value),
                 Err(e) => diags.push(
                     Diagnostic::error("type-mismatch", format!("default value: {e}"))
                         .at_interface(id),
                 ),
             }
+        } else {
+            default = registry.default_value(&decl.ty);
         }
         input_index.insert(id, plan_inputs.len());
         plan_inputs.push(PlanInput {
             id: id.clone(),
             ty: decl.ty.clone(),
+            check: registry.value_check(&decl.ty),
             default,
         });
     }
@@ -178,9 +335,9 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         }
     }
 
-    // Input bindings and dependency edges.
+    // Dependency edges and a deterministic topological order (Kahn's
+    // algorithm, ties broken by id).
     let mut deps: BTreeMap<&NodeId, BTreeSet<&NodeId>> = BTreeMap::new();
-    let mut resolved: BTreeMap<&NodeId, Vec<ResolvedInput>> = BTreeMap::new();
     for (id, instance) in &workflow.nodes {
         let node_deps = deps.entry(id).or_default();
         for binding in instance.inputs.values() {
@@ -190,99 +347,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
                 }
             }
         }
-        let Some(registered) = defs.get(id) else {
-            continue;
-        };
-        let definition = &registered.definition;
-        for port in instance.inputs.keys() {
-            if definition.input(port.as_str()).is_none() {
-                diags.push(
-                    Diagnostic::error(
-                        "unknown-input-port",
-                        format!("node type `{}` has no input port `{port}`", instance.ty),
-                    )
-                    .at_node(id)
-                    .at_port(port),
-                );
-            }
-        }
-
-        let mut node_inputs = Vec::new();
-        for input in &definition.inputs {
-            let located = |d: Diagnostic| d.at_node(id).at_port(&input.id);
-            let outcome: Result<(Resolved, Option<Conversion>), Option<Diagnostic>> =
-                match instance.inputs.get(&input.id) {
-                    None => match &input.default {
-                        Some(literal) => registry
-                            .coerce(Value::from(literal.clone()), &input.ty)
-                            .map(|value| (Resolved::Const(value), None))
-                            .map_err(|e| {
-                                Some(Diagnostic::error(
-                                    "type-mismatch",
-                                    format!("default value: {e}"),
-                                ))
-                            }),
-                        None => Err(Some(Diagnostic::error(
-                            "missing-input",
-                            format!(
-                                "input `{}` has no default and must be bound",
-                                input.display_name
-                            ),
-                        ))),
-                    },
-                    Some(Binding::Const(literal)) => registry
-                        .coerce(Value::from(literal.clone()), &input.ty)
-                        .map(|value| (Resolved::Const(value), None))
-                        .map_err(|e| {
-                            Some(Diagnostic::error("type-mismatch", format!("constant: {e}")))
-                        }),
-                    Some(Binding::Connection { node, port }) => {
-                        if !workflow.nodes.contains_key(node) {
-                            Err(Some(Diagnostic::error(
-                                "unknown-source-node",
-                                format!("connected to node `{node}`, which does not exist"),
-                            )))
-                        } else if let Some(source) = defs.get(node) {
-                            match source.definition.output(port.as_str()) {
-                                Some(output) => convertible(registry, &output.ty, &input.ty)
-                                    .map(|conversion| {
-                                        (Resolved::Node(node.clone(), port.clone()), conversion)
-                                    })
-                                    .map_err(|e| Some(Diagnostic::error("type-mismatch", e))),
-                                None => Err(Some(Diagnostic::error(
-                                    "unknown-output-port",
-                                    format!("node `{node}` has no output port `{port}`"),
-                                ))),
-                            }
-                        } else {
-                            // The source node's type is unknown; already reported.
-                            Err(None)
-                        }
-                    }
-                    Some(Binding::Input(interface)) => match input_index.get(interface) {
-                        Some(&index) => convertible(registry, &plan_inputs[index].ty, &input.ty)
-                            .map(|conversion| (Resolved::Input(index), conversion))
-                            .map_err(|e| Some(Diagnostic::error("type-mismatch", e))),
-                        None => Err(Some(Diagnostic::error(
-                            "unknown-workflow-input",
-                            format!("workflow input `{interface}` is not declared"),
-                        ))),
-                    },
-                };
-            match outcome {
-                Ok((source, conversion)) => node_inputs.push(ResolvedInput {
-                    port: input.id.clone(),
-                    source,
-                    conversion,
-                }),
-                Err(Some(diagnostic)) => diags.push(located(diagnostic)),
-                Err(None) => {}
-            }
-        }
-        resolved.insert(id, node_inputs);
     }
-
-    // Deterministic topological order (Kahn's algorithm, ties broken by id).
     let order = topological_order(&deps);
     if order.len() < workflow.nodes.len() {
         let cyclic = cycle_members(&deps, &order);
@@ -300,15 +365,40 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         diags.push(diagnostic);
     }
 
+    // Types and bindings, sources before their consumers. Nodes on or
+    // behind a cycle come last and are checked as far as their sources
+    // are typed.
+    let mut node_types: BTreeMap<NodeId, NodeTypes> = BTreeMap::new();
+    let mut resolved: BTreeMap<&NodeId, Vec<ResolvedInput>> = BTreeMap::new();
+    let ordered: BTreeSet<&NodeId> = order.iter().copied().collect();
+    let sequence: Vec<&NodeId> = order
+        .iter()
+        .copied()
+        .chain(workflow.nodes.keys().filter(|id| !ordered.contains(id)))
+        .collect();
+    for id in sequence {
+        let (Some(registered), Some(instance)) = (defs.get(id), workflow.nodes.get(id)) else {
+            continue;
+        };
+        let context = NodeContext {
+            workflow,
+            registry,
+            defs: &defs,
+            input_index: &input_index,
+            plan_inputs: &plan_inputs,
+            node_types: &node_types,
+        };
+        let (types, inputs) = context.resolve(id, instance, registered, &mut diags);
+        node_types.insert(id.clone(), types);
+        resolved.insert(id, inputs);
+    }
+
     // Published outputs.
     let mut output_bindings: Vec<(&InterfaceId, Option<Conversion>)> = Vec::new();
     for (id, decl) in &workflow.outputs {
         let located = |d: Diagnostic| d.at_interface(id);
-        if registry.type_def(&decl.ty).is_none() {
-            diags.push(located(Diagnostic::error(
-                "unknown-type",
-                format!("type `{}` is not registered", decl.ty),
-            )));
+        if let Some(problem) = type_problem(registry, &decl.ty) {
+            diags.push(located(problem));
             continue;
         }
         let source = &decl.source;
@@ -325,18 +415,26 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         let Some(registered) = defs.get(&source.node) else {
             continue;
         };
-        match registered.definition.output(source.port.as_str()) {
-            Some(output) => match convertible(registry, &output.ty, &decl.ty) {
-                Ok(conversion) => output_bindings.push((id, conversion)),
-                Err(e) => diags.push(located(Diagnostic::error("type-mismatch", e))),
-            },
-            None => diags.push(located(Diagnostic::error(
+        if registered.definition.output(source.port.as_str()).is_none() {
+            diags.push(located(Diagnostic::error(
                 "unknown-output-port",
                 format!(
                     "node `{}` has no output port `{}`",
                     source.node, source.port
                 ),
-            ))),
+            )));
+            continue;
+        }
+        // An unresolved output type has been reported at its node.
+        let Some(ty) = node_types
+            .get(&source.node)
+            .and_then(|types| types.outputs.get(&source.port))
+        else {
+            continue;
+        };
+        match convertible(registry, ty, &decl.ty) {
+            Ok(conversion) => output_bindings.push((id, conversion)),
+            Err(e) => diags.push(located(Diagnostic::error("type-mismatch", e))),
         }
     }
 
@@ -344,6 +442,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         return CompileResult {
             plan: None,
             diagnostics: diags,
+            node_types,
         };
     }
 
@@ -361,7 +460,9 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
     let mut slot_count = 0usize;
     let mut steps = Vec::with_capacity(order.len());
     for id in &order {
-        let (Some(registered), Some(node_inputs)) = (defs.get(id), resolved.remove(id)) else {
+        let (Some(registered), Some(node_inputs), Some(types)) =
+            (defs.get(id), resolved.remove(id), node_types.get(*id))
+        else {
             internal("node without definition in plan order");
             continue;
         };
@@ -391,13 +492,20 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             });
         }
         let mut outputs = Vec::with_capacity(registered.definition.outputs.len());
+        let mut output_types = Vec::with_capacity(registered.definition.outputs.len());
         for output in &registered.definition.outputs {
+            let Some(ty) = types.outputs.get(&output.id) else {
+                internal("output port without a resolved type");
+                continue;
+            };
             slots.insert((id, &output.id), slot_count);
             outputs.push(StepOutput {
                 port: output.id.clone(),
-                ty: output.ty.clone(),
+                ty: ty.clone(),
+                check: registry.value_check(ty),
                 slot: slot_count,
             });
+            output_types.push((output.id.clone(), ty.clone()));
             slot_count += 1;
         }
         steps.push(Step {
@@ -406,6 +514,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             factory: Arc::clone(&registered.factory),
             inputs,
             outputs,
+            output_types,
             deps: step_deps.into_iter().collect(),
         });
     }
@@ -434,6 +543,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         return CompileResult {
             plan: None,
             diagnostics: diags,
+            node_types,
         };
     }
     CompileResult {
@@ -444,6 +554,271 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
             outputs,
         }),
         diagnostics: diags,
+        node_types,
+    }
+}
+
+struct NodeContext<'a> {
+    workflow: &'a Workflow,
+    registry: &'a Registry,
+    defs: &'a BTreeMap<&'a NodeId, &'a RegisteredNode>,
+    input_index: &'a BTreeMap<&'a InterfaceId, usize>,
+    plan_inputs: &'a [PlanInput],
+    node_types: &'a BTreeMap<NodeId, NodeTypes>,
+}
+
+impl NodeContext<'_> {
+    /// Finds where an input gets its value and what type that source has.
+    fn source(&self, instance: &NodeInstance, input: &InputDefinition) -> Sourced {
+        match instance.inputs.get(&input.id) {
+            None => match &input.default {
+                Some(literal) => Sourced::Literal(literal.clone()),
+                None => Sourced::Missing,
+            },
+            Some(Binding::Const(literal)) => Sourced::Literal(literal.clone()),
+            Some(Binding::Connection { node, port }) => {
+                if !self.workflow.nodes.contains_key(node) {
+                    return Sourced::Invalid(Diagnostic::error(
+                        "unknown-source-node",
+                        format!("connected to node `{node}`, which does not exist"),
+                    ));
+                }
+                // The source node's type is unknown; already reported.
+                let Some(source) = self.defs.get(node) else {
+                    return Sourced::Unknown;
+                };
+                if source.definition.output(port.as_str()).is_none() {
+                    return Sourced::Invalid(Diagnostic::error(
+                        "unknown-output-port",
+                        format!("node `{node}` has no output port `{port}`"),
+                    ));
+                }
+                match self
+                    .node_types
+                    .get(node)
+                    .and_then(|types| types.outputs.get(port))
+                {
+                    Some(ty) => {
+                        Sourced::Typed(Resolved::Node(node.clone(), port.clone()), ty.clone())
+                    }
+                    // Unresolved at the source, or the source is on a cycle.
+                    None => Sourced::Unknown,
+                }
+            }
+            Some(Binding::Input(interface)) => match self.input_index.get(interface) {
+                Some(&index) => {
+                    Sourced::Typed(Resolved::Input(index), self.plan_inputs[index].ty.clone())
+                }
+                None => Sourced::Invalid(Diagnostic::error(
+                    "unknown-workflow-input",
+                    format!("workflow input `{interface}` is not declared"),
+                )),
+            },
+        }
+    }
+
+    /// Resolves the type parameters of one node instance, then checks every
+    /// input binding against the resolved port types.
+    fn resolve(
+        &self,
+        id: &NodeId,
+        instance: &NodeInstance,
+        registered: &RegisteredNode,
+        diags: &mut Vec<Diagnostic>,
+    ) -> (NodeTypes, Vec<ResolvedInput>) {
+        let definition = &registered.definition;
+        let registry = self.registry;
+        for port in instance.inputs.keys() {
+            if definition.input(port.as_str()).is_none() {
+                diags.push(
+                    Diagnostic::error(
+                        "unknown-input-port",
+                        format!("node type `{}` has no input port `{port}`", instance.ty),
+                    )
+                    .at_node(id)
+                    .at_port(port),
+                );
+            }
+        }
+
+        // Explicit type arguments.
+        let mut inference = infer::Inference::default();
+        for (var, ty) in &instance.type_args {
+            if !definition.type_params.iter().any(|param| &param.id == var) {
+                diags.push(
+                    Diagnostic::error(
+                        "unknown-type-parameter",
+                        format!("node type `{}` has no type parameter `{var}`", instance.ty),
+                    )
+                    .at_node(id),
+                );
+            } else if let Some(problem) = type_problem(registry, ty) {
+                diags.push(problem.at_node(id));
+            } else {
+                inference.bindings.insert(
+                    var.clone(),
+                    infer::Bound {
+                        ty: ty.clone(),
+                        origin: "chosen explicitly".into(),
+                        widenable: false,
+                    },
+                );
+            }
+        }
+
+        let sources: Vec<(&InputDefinition, Sourced)> = definition
+            .inputs
+            .iter()
+            .map(|input| (input, self.source(instance, input)))
+            .collect();
+
+        // A source that cannot be typed because of a problem elsewhere must
+        // not be blamed on this node as well.
+        let blocked = sources
+            .iter()
+            .any(|(_, source)| matches!(source, Sourced::Unknown));
+        let mut conflicting: BTreeSet<PortId> = BTreeSet::new();
+        if definition.is_generic() {
+            for (input, source) in &sources {
+                if let Sourced::Typed(_, ty) = source {
+                    inference.unify(registry, &input.id, &input.ty, ty, true);
+                }
+            }
+            for (input, source) in &sources {
+                if let (Type::Var { var }, Sourced::Literal(literal)) = (&input.ty, source) {
+                    if !inference.bindings.contains_key(var) {
+                        if let Some(ty) = infer::natural_type(literal) {
+                            inference.bindings.insert(
+                                var.clone(),
+                                infer::Bound {
+                                    ty,
+                                    origin: format!("the constant on input `{}`", input.id),
+                                    widenable: false,
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+            for (port, message) in std::mem::take(&mut inference.conflicts) {
+                conflicting.insert(port.clone());
+                diags.push(
+                    Diagnostic::error("type-conflict", message)
+                        .at_node(id)
+                        .at_port(&port),
+                );
+            }
+            for param in &definition.type_params {
+                match inference.bindings.get(&param.id) {
+                    None if blocked => {}
+                    None => diags.push(
+                        Diagnostic::error(
+                            "unresolved-type-parameter",
+                            format!(
+                                "cannot infer type parameter `{}` ({}); connect an input that determines it or choose the type explicitly",
+                                param.id, param.display_name
+                            ),
+                        )
+                        .at_node(id),
+                    ),
+                    Some(bound) => {
+                        let capabilities = registry.capabilities(&bound.ty);
+                        for capability in &param.constraints {
+                            if !capabilities.has(*capability) {
+                                diags.push(
+                                    Diagnostic::error(
+                                        "constraint-not-satisfied",
+                                        format!(
+                                            "type parameter `{}` must be {capability}, but `{}` ({}) is not",
+                                            param.id, bound.ty, bound.origin
+                                        ),
+                                    )
+                                    .at_node(id),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let substitution = inference.substitution();
+
+        let mut types = NodeTypes {
+            type_args: substitution.clone(),
+            ..NodeTypes::default()
+        };
+        for output in &definition.outputs {
+            let ty = output.ty.substitute(&substitution);
+            if !ty.is_concrete() {
+                continue;
+            }
+            match type_problem(registry, &ty) {
+                Some(problem) => diags.push(problem.at_node(id).at_port(&output.id)),
+                None => {
+                    types.outputs.insert(output.id.clone(), ty);
+                }
+            }
+        }
+
+        let mut inputs = Vec::new();
+        for (input, source) in sources {
+            let located = |d: Diagnostic| d.at_node(id).at_port(&input.id);
+            let expected = input.ty.substitute(&substitution);
+            if !expected.is_concrete() {
+                // The unresolved parameter has been reported at the node.
+                if let Sourced::Invalid(diagnostic) = source {
+                    diags.push(located(diagnostic));
+                }
+                continue;
+            }
+            if let Some(problem) = type_problem(registry, &expected) {
+                diags.push(located(problem));
+                continue;
+            }
+            types.inputs.insert(input.id.clone(), expected.clone());
+            let outcome = match source {
+                Sourced::Literal(literal) => {
+                    let what = if instance.inputs.contains_key(&input.id) {
+                        "constant"
+                    } else {
+                        "default value"
+                    };
+                    registry
+                        .value_from_literal(&literal, &expected)
+                        .map(|value| (Resolved::Const(value), None))
+                        .map_err(|e| {
+                            Some(Diagnostic::error("type-mismatch", format!("{what}: {e}")))
+                        })
+                }
+                Sourced::Missing => match registry.default_value(&expected) {
+                    Some(value) => Ok((Resolved::Const(value), None)),
+                    None => Err(Some(Diagnostic::error(
+                        "missing-input",
+                        format!(
+                            "input `{}` has no default and must be bound",
+                            input.display_name
+                        ),
+                    ))),
+                },
+                // The conflict on this port already says what is wrong.
+                Sourced::Typed(..) if conflicting.contains(&input.id) => Err(None),
+                Sourced::Typed(resolved, ty) => convertible(registry, &ty, &expected)
+                    .map(|conversion| (resolved, conversion))
+                    .map_err(|e| Some(Diagnostic::error("type-mismatch", e))),
+                Sourced::Invalid(diagnostic) => Err(Some(diagnostic)),
+                Sourced::Unknown => Err(None),
+            };
+            match outcome {
+                Ok((source, conversion)) => inputs.push(ResolvedInput {
+                    port: input.id.clone(),
+                    source,
+                    conversion,
+                }),
+                Err(Some(diagnostic)) => diags.push(located(diagnostic)),
+                Err(None) => {}
+            }
+        }
+        (types, inputs)
     }
 }
 

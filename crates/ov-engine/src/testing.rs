@@ -167,16 +167,17 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
         let mut failures = Vec::new();
         let mut inputs = BTreeMap::new();
         for (id, literal) in &case.inputs {
-            let value = Value::from(literal.clone());
-            // Adapt literals to the declared input type (e.g. `1` for a float).
-            let value = match workflow.inputs.get(id) {
-                Some(decl) => registry.coerce(value, &decl.ty).unwrap_or_else(|e| {
-                    failures.push(format!("input `{id}`: {e}"));
-                    Value::from(literal.clone())
-                }),
-                None => value,
-            };
-            inputs.insert(id.clone(), value);
+            // Inputs are decoded against the declared input type, exactly
+            // like constants in the workflow.
+            match workflow.inputs.get(id) {
+                Some(decl) => match registry.value_from_literal(literal, &decl.ty) {
+                    Ok(value) => {
+                        inputs.insert(id.clone(), value);
+                    }
+                    Err(e) => failures.push(format!("input `{id}`: {e}")),
+                },
+                None => failures.push(format!("the workflow declares no input `{id}`")),
+            }
         }
         let report = executor.run(&inputs, &options);
         if report.status != case.status {
@@ -201,7 +202,7 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
         for (id, expectation) in &case.expect {
             match report.outputs.get(id) {
                 Some(published) => {
-                    if let Err(message) = check(expectation, published) {
+                    if let Err(message) = check(registry, expectation, published) {
                         failures.push(format!("output `{id}`: {message}"));
                     }
                 }
@@ -221,7 +222,11 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
     })
 }
 
-fn check(expectation: &Expectation, published: &PublishedValue) -> Result<(), String> {
+fn check(
+    registry: &Registry,
+    expectation: &Expectation,
+    published: &PublishedValue,
+) -> Result<(), String> {
     let valid_value = || match (&published.validity, &published.value) {
         (Validity::Valid, Some(value)) => Ok(value),
         (Validity::Invalid { reason }, _) => Err(format!(
@@ -236,18 +241,17 @@ fn check(expectation: &Expectation, published: &PublishedValue) -> Result<(), St
         },
         Expectation::Equals(literal) => {
             let value = valid_value()?;
-            let equal = match (value, literal) {
-                (Value::Bool(a), Literal::Bool(b)) => a == b,
-                (Value::Int(a), Literal::Int(b)) => a == b,
-                (Value::Float(a), Literal::Float(b)) => a == b,
-                (Value::Float(a), Literal::Int(b)) => *a == *b as f64,
-                (Value::String(a), Literal::String(b)) => a.as_ref() == b.as_str(),
-                _ => false,
-            };
-            if equal {
-                Ok(())
-            } else {
-                Err(format!("expected {literal:?} but got {value}"))
+            // The expectation is a constant of the output's own type.
+            let expected = registry
+                .value_from_literal(literal, &value.value_type())
+                .map_err(|e| format!("the expected value does not fit the output: {e}"))?;
+            match value.try_eq(&expected) {
+                Some(true) => Ok(()),
+                Some(false) => Err(format!("expected {expected} but got {value}")),
+                None => Err(format!(
+                    "values of type `{}` cannot be compared for equality",
+                    value.value_type()
+                )),
             }
         }
         Expectation::Approx {

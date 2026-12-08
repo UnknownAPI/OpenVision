@@ -17,6 +17,15 @@
       <span class:text-destructive={model.errorCount > 0}>{model.errorCount} errors</span>,
       <span class:text-warning={model.warningCount > 0}>{model.warningCount} warnings</span>
     </button>
+    {#if doc.migrated_from !== null}
+      <span
+        class="text-warning"
+        data-testid="migration-notice"
+        title="The file on disk is unchanged. Saving writes the current format and keeps the original next to it as a .v{doc.migrated_from}.bak file."
+      >
+        Upgraded from format v{doc.migrated_from} (not yet saved)
+      </span>
+    {/if}
     {#if doc.layout_warning}
       <span class="truncate text-warning" title={doc.layout_warning}>Layout: {doc.layout_warning}</span>
     {/if}

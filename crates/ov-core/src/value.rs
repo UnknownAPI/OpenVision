@@ -1,33 +1,160 @@
 //! Runtime values.
 //!
-//! [`Value`] is what flows along graph connections at run time. Built-in kinds
-//! are native enum variants; extensions add their own kinds through
-//! [`CustomValue`]. [`Literal`] is the small serializable subset that may be
-//! written into a workflow file as a constant.
+//! [`Value`] is what flows along graph connections at run time. The set of
+//! value *shapes* is closed — scalars, enum variants, lists, optionals,
+//! structures, images and opaque extension values ([`CustomValue`]) — while
+//! the set of types is open. Every value knows its own [`Type`].
+//!
+//! [`Literal`] is the JSON-shaped form a constant takes in a workflow file.
+//! It carries no type: the registry decodes it against the type expected at
+//! the place it is used (`Registry::value_from_literal`).
 
 use std::any::Any;
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use crate::core_types;
-use crate::id::TypeId;
+use crate::id::{FieldId, TypeId, VariantId};
 use crate::image::{Image, PixelFormat};
+use crate::types::Type;
+
+/// Lists longer than this are truncated in a [`ValueSummary`].
+pub const SUMMARY_LIST_LIMIT: usize = 64;
 
 /// A value defined by an extension. Shared immutably between nodes.
 pub trait CustomValue: Any + Send + Sync + fmt::Debug {
     /// The registered type of this value.
-    fn value_type(&self) -> TypeId;
+    fn value_type(&self) -> Type;
     /// Access for downcasting to the concrete type.
     fn as_any(&self) -> &dyn Any;
     /// Short human-readable rendering for inspectors and logs.
     fn display(&self) -> String {
         format!("{self:?}")
     }
+    /// Named parts for generic inspectors. Purely informational.
+    fn inspect(&self) -> Vec<(String, Value)> {
+        Vec::new()
+    }
+    /// Equality with another value of the same type. Must be implemented by
+    /// types that declare the `equatable` capability.
+    fn equals(&self, _other: &dyn CustomValue) -> Option<bool> {
+        None
+    }
+    /// Ordering relative to another value of the same type. Must be
+    /// implemented by types that declare the `comparable` capability.
+    fn compare(&self, _other: &dyn CustomValue) -> Option<Ordering> {
+        None
+    }
 }
 
-/// A strongly typed runtime value. Cloning is cheap (large payloads are shared).
+/// A variant of a registered enum type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnumValue {
+    ty: Type,
+    variant: VariantId,
+}
+
+impl EnumValue {
+    pub fn enum_type(&self) -> &Type {
+        &self.ty
+    }
+    pub fn variant(&self) -> &VariantId {
+        &self.variant
+    }
+}
+
+/// A homogeneous list. Elements are shared, never copied, when the list is
+/// cloned.
+#[derive(Clone, Debug)]
+pub struct ListValue {
+    /// `core.list<element>`.
+    ty: Type,
+    items: Arc<[Value]>,
+}
+
+impl ListValue {
+    pub fn element_type(&self) -> &Type {
+        // Constructed with exactly one argument.
+        self.ty.args().first().unwrap_or(&self.ty)
+    }
+    pub fn items(&self) -> &[Value] {
+        &self.items
+    }
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+}
+
+/// A value or nothing.
+#[derive(Clone, Debug)]
+pub struct OptionalValue {
+    /// `core.optional<inner>`.
+    ty: Type,
+    value: Option<Value>,
+}
+
+impl OptionalValue {
+    pub fn inner_type(&self) -> &Type {
+        self.ty.args().first().unwrap_or(&self.ty)
+    }
+    pub fn value(&self) -> Option<&Value> {
+        self.value.as_ref()
+    }
+}
+
+/// An instance of a registered structure type: its fields in definition
+/// order.
+#[derive(Clone, Debug)]
+pub struct StructValue {
+    ty: Type,
+    fields: Arc<[(FieldId, Value)]>,
+}
+
+impl StructValue {
+    pub fn struct_type(&self) -> &Type {
+        &self.ty
+    }
+    pub fn fields(&self) -> &[(FieldId, Value)] {
+        &self.fields
+    }
+    pub fn field(&self, id: &str) -> Option<&Value> {
+        self.fields
+            .iter()
+            .find(|(field, _)| field.as_str() == id)
+            .map(|(_, value)| value)
+    }
+    /// A copy with one field replaced; `None` if there is no such field.
+    /// The other fields are shared with `self`.
+    pub fn with_field(&self, id: &str, value: Value) -> Option<StructValue> {
+        let mut fields: Vec<(FieldId, Value)> = self.fields.to_vec();
+        let slot = fields.iter_mut().find(|(field, _)| field.as_str() == id)?;
+        slot.1 = value;
+        Some(StructValue {
+            ty: self.ty.clone(),
+            fields: Arc::from(fields),
+        })
+    }
+}
+
+/// Why a composite value could not be constructed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ValueError {
+    #[error("element {index} is `{found}` but the list holds `{expected}`")]
+    ElementType {
+        index: usize,
+        expected: Type,
+        found: Type,
+    },
+}
+
+/// A strongly typed runtime value. Cloning is cheap (payloads are shared).
 #[derive(Clone, Debug)]
 pub enum Value {
     Bool(bool),
@@ -35,20 +162,95 @@ pub enum Value {
     Float(f64),
     String(Arc<str>),
     Image(Image),
+    Enum(Arc<EnumValue>),
+    List(Arc<ListValue>),
+    Optional(Arc<OptionalValue>),
+    Struct(Arc<StructValue>),
     Custom(Arc<dyn CustomValue>),
 }
 
 impl Value {
-    /// The registered type identifier of this value.
-    pub fn value_type(&self) -> TypeId {
+    /// The type of this value.
+    pub fn value_type(&self) -> Type {
         match self {
-            Value::Bool(_) => core_types::BOOL,
-            Value::Int(_) => core_types::INT,
-            Value::Float(_) => core_types::FLOAT,
-            Value::String(_) => core_types::STRING,
-            Value::Image(_) => core_types::IMAGE,
+            Value::Bool(_) => core_types::BOOL.into(),
+            Value::Int(_) => core_types::INT.into(),
+            Value::Float(_) => core_types::FLOAT.into(),
+            Value::String(_) => core_types::STRING.into(),
+            Value::Image(_) => core_types::IMAGE.into(),
+            Value::Enum(value) => value.ty.clone(),
+            Value::List(value) => value.ty.clone(),
+            Value::Optional(value) => value.ty.clone(),
+            Value::Struct(value) => value.ty.clone(),
             Value::Custom(custom) => custom.value_type(),
         }
+    }
+
+    /// Whether the value's type is `ty`, without building a type.
+    pub fn has_type(&self, ty: &Type) -> bool {
+        match self {
+            Value::Bool(_) => ty.is(&core_types::BOOL),
+            Value::Int(_) => ty.is(&core_types::INT),
+            Value::Float(_) => ty.is(&core_types::FLOAT),
+            Value::String(_) => ty.is(&core_types::STRING),
+            Value::Image(_) => ty.is(&core_types::IMAGE),
+            Value::Enum(value) => &value.ty == ty,
+            Value::List(value) => &value.ty == ty,
+            Value::Optional(value) => &value.ty == ty,
+            Value::Struct(value) => &value.ty == ty,
+            Value::Custom(custom) => &custom.value_type() == ty,
+        }
+    }
+
+    /// A variant of the enum type `ty`. Whether the variant exists is
+    /// checked by the registry or the engine, which know the definition.
+    pub fn enumeration(ty: TypeId, variant: VariantId) -> Self {
+        Value::Enum(Arc::new(EnumValue {
+            ty: ty.into(),
+            variant,
+        }))
+    }
+
+    /// A list of `element` values. Every item must have exactly that type.
+    pub fn list(element: Type, items: Vec<Value>) -> Result<Self, ValueError> {
+        for (index, item) in items.iter().enumerate() {
+            if !item.has_type(&element) {
+                return Err(ValueError::ElementType {
+                    index,
+                    expected: element,
+                    found: item.value_type(),
+                });
+            }
+        }
+        Ok(Value::List(Arc::new(ListValue {
+            ty: Type::list(element),
+            items: Arc::from(items),
+        })))
+    }
+
+    /// A present optional value.
+    pub fn some(value: Value) -> Self {
+        Value::Optional(Arc::new(OptionalValue {
+            ty: Type::optional(value.value_type()),
+            value: Some(value),
+        }))
+    }
+
+    /// An absent optional value of type `core.optional<inner>`.
+    pub fn none(inner: Type) -> Self {
+        Value::Optional(Arc::new(OptionalValue {
+            ty: Type::optional(inner),
+            value: None,
+        }))
+    }
+
+    /// An instance of the structure type `ty`. Field names and types are
+    /// checked by the registry or the engine, which know the definition.
+    pub fn structure(ty: TypeId, fields: Vec<(FieldId, Value)>) -> Self {
+        Value::Struct(Arc::new(StructValue {
+            ty: ty.into(),
+            fields: Arc::from(fields),
+        }))
     }
 
     /// Wraps an extension-defined value.
@@ -64,24 +266,144 @@ impl Value {
         }
     }
 
+    pub fn as_enum(&self) -> Option<&EnumValue> {
+        match self {
+            Value::Enum(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    pub fn as_list(&self) -> Option<&ListValue> {
+        match self {
+            Value::List(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    pub fn as_optional(&self) -> Option<&OptionalValue> {
+        match self {
+            Value::Optional(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    pub fn as_struct(&self) -> Option<&StructValue> {
+        match self {
+            Value::Struct(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// Equality, where the value's type defines it. `None` for images and
+    /// for values of different types. Floats compare by IEEE-754 (`NaN` is
+    /// not equal to itself).
+    pub fn try_eq(&self, other: &Value) -> Option<bool> {
+        match (self, other) {
+            (Value::Bool(a), Value::Bool(b)) => Some(a == b),
+            (Value::Int(a), Value::Int(b)) => Some(a == b),
+            (Value::Float(a), Value::Float(b)) => Some(a == b),
+            (Value::String(a), Value::String(b)) => Some(a == b),
+            (Value::Enum(a), Value::Enum(b)) if a.ty == b.ty => Some(a.variant == b.variant),
+            (Value::List(a), Value::List(b)) if a.ty == b.ty => {
+                if a.len() != b.len() {
+                    return Some(false);
+                }
+                let mut equal = true;
+                for (x, y) in a.items.iter().zip(b.items.iter()) {
+                    equal &= x.try_eq(y)?;
+                }
+                Some(equal)
+            }
+            (Value::Optional(a), Value::Optional(b)) if a.ty == b.ty => {
+                match (&a.value, &b.value) {
+                    (None, None) => Some(true),
+                    (Some(x), Some(y)) => x.try_eq(y),
+                    _ => Some(false),
+                }
+            }
+            (Value::Struct(a), Value::Struct(b)) if a.ty == b.ty => {
+                let mut equal = a.fields.len() == b.fields.len();
+                for ((_, x), (_, y)) in a.fields.iter().zip(b.fields.iter()) {
+                    equal &= x.try_eq(y)?;
+                }
+                Some(equal)
+            }
+            (Value::Custom(a), Value::Custom(b)) if a.value_type() == b.value_type() => {
+                a.equals(b.as_ref())
+            }
+            _ => None,
+        }
+    }
+
+    /// Ordering, where the value's type defines one. Floats use the IEEE-754
+    /// total order, so sorting is deterministic even with `NaN`.
+    pub fn try_cmp(&self, other: &Value) -> Option<Ordering> {
+        match (self, other) {
+            (Value::Int(a), Value::Int(b)) => Some(a.cmp(b)),
+            (Value::Float(a), Value::Float(b)) => Some(a.total_cmp(b)),
+            (Value::String(a), Value::String(b)) => Some(a.cmp(b)),
+            (Value::Custom(a), Value::Custom(b)) if a.value_type() == b.value_type() => {
+                a.compare(b.as_ref())
+            }
+            _ => None,
+        }
+    }
+
     /// A serializable description of the value. Scalars are reported exactly;
     /// images and custom values are reported as metadata only — pixel data is
-    /// never serialized through this path.
+    /// never serialized through this path. Long lists are truncated.
     pub fn summary(&self) -> ValueSummary {
         match self {
-            Value::Bool(v) => ValueSummary::Literal(Literal::Bool(*v)),
-            Value::Int(v) => ValueSummary::Literal(Literal::Int(*v)),
-            Value::Float(v) => ValueSummary::Literal(Literal::Float(*v)),
-            Value::String(v) => ValueSummary::Literal(Literal::String(v.to_string())),
+            Value::Bool(v) => ValueSummary::Scalar(Scalar::Bool(*v)),
+            Value::Int(v) => ValueSummary::Scalar(Scalar::Int(*v)),
+            Value::Float(v) => ValueSummary::Scalar(Scalar::Float(*v)),
+            Value::String(v) => ValueSummary::Scalar(Scalar::String(v.to_string())),
             Value::Image(image) => ValueSummary::Image {
                 ty: core_types::IMAGE,
                 width: image.width(),
                 height: image.height(),
                 format: image.format(),
             },
+            Value::Enum(value) => ValueSummary::Composite(CompositeSummary::Enum {
+                ty: value.ty.clone(),
+                variant: value.variant.clone(),
+            }),
+            Value::List(value) => ValueSummary::Composite(CompositeSummary::List {
+                ty: value.ty.clone(),
+                len: value.len(),
+                items: value
+                    .items
+                    .iter()
+                    .take(SUMMARY_LIST_LIMIT)
+                    .map(Value::summary)
+                    .collect(),
+            }),
+            Value::Optional(value) => ValueSummary::Composite(CompositeSummary::Optional {
+                ty: value.ty.clone(),
+                value: value.value.as_ref().map(|inner| Box::new(inner.summary())),
+            }),
+            Value::Struct(value) => ValueSummary::Composite(CompositeSummary::Struct {
+                ty: value.ty.clone(),
+                fields: value
+                    .fields
+                    .iter()
+                    .map(|(id, field)| SummaryField {
+                        name: id.to_string(),
+                        value: field.summary(),
+                    })
+                    .collect(),
+            }),
             Value::Custom(custom) => ValueSummary::Opaque {
                 ty: custom.value_type(),
                 display: custom.display(),
+                fields: custom
+                    .inspect()
+                    .into_iter()
+                    .map(|(name, value)| SummaryField {
+                        name,
+                        value: value.summary(),
+                    })
+                    .collect(),
             },
         }
     }
@@ -95,6 +417,35 @@ impl fmt::Display for Value {
             Value::Float(v) => write!(f, "{v}"),
             Value::String(v) => write!(f, "{v:?}"),
             Value::Image(image) => write!(f, "{image:?}"),
+            Value::Enum(value) => write!(f, "{}", value.variant),
+            Value::List(value) => {
+                f.write_str("[")?;
+                for (index, item) in value.items.iter().enumerate() {
+                    if index == 8 {
+                        write!(f, ", … ({} items)", value.len())?;
+                        break;
+                    }
+                    if index > 0 {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{item}")?;
+                }
+                f.write_str("]")
+            }
+            Value::Optional(value) => match &value.value {
+                Some(inner) => write!(f, "{inner}"),
+                None => f.write_str("none"),
+            },
+            Value::Struct(value) => {
+                f.write_str("{")?;
+                for (index, (id, field)) in value.fields.iter().enumerate() {
+                    if index > 0 {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{id}: {field}")?;
+                }
+                f.write_str("}")
+            }
             Value::Custom(custom) => f.write_str(&custom.display()),
         }
     }
@@ -107,12 +458,61 @@ impl Serialize for Value {
     }
 }
 
+/// A scalar in a [`ValueSummary`].
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Scalar {
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    String(String),
+}
+
+/// A named part of a structured [`ValueSummary`].
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SummaryField {
+    pub name: String,
+    pub value: ValueSummary,
+}
+
+/// Summary of a value with declarative structure, tagged by `kind`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CompositeSummary {
+    Enum {
+        #[serde(rename = "type")]
+        ty: Type,
+        variant: VariantId,
+    },
+    List {
+        #[serde(rename = "type")]
+        ty: Type,
+        /// Number of elements in the value; `items` may hold fewer.
+        len: usize,
+        items: Vec<ValueSummary>,
+    },
+    Optional {
+        #[serde(rename = "type")]
+        ty: Type,
+        value: Option<Box<ValueSummary>>,
+    },
+    Struct {
+        #[serde(rename = "type")]
+        ty: Type,
+        fields: Vec<SummaryField>,
+    },
+}
+
 /// Serializable description of a [`Value`].
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum ValueSummary {
-    Literal(Literal),
+    Scalar(Scalar),
+    Composite(CompositeSummary),
     Image {
         #[serde(rename = "type")]
         ty: TypeId,
@@ -122,32 +522,46 @@ pub enum ValueSummary {
     },
     Opaque {
         #[serde(rename = "type")]
-        ty: TypeId,
+        ty: Type,
         display: String,
+        /// Named parts exposed by the value for generic inspection.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        fields: Vec<SummaryField>,
     },
 }
 
-/// A constant that can be stored in a workflow file.
+/// A constant as it is stored in a workflow file: a JSON value.
 ///
-/// JSON numbers without a fraction are `Int`, others `Float`; the registry's
-/// implicit conversions adapt a literal to the port it is bound to.
+/// A literal has no type of its own. `"binary"` is an enum variant where an
+/// enum is expected and text where a string is expected; `1` is accepted
+/// where a float is expected. `Registry::value_from_literal` performs that
+/// decoding and rejects everything that does not fit.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Literal {
+    /// An absent optional value.
+    Null,
     Bool(bool),
     Int(i64),
     Float(f64),
     String(String),
+    List(Vec<Literal>),
+    /// A structure, keyed by field identifier.
+    Map(BTreeMap<String, Literal>),
 }
 
-impl From<Literal> for Value {
-    fn from(literal: Literal) -> Self {
-        match literal {
-            Literal::Bool(v) => Value::Bool(v),
-            Literal::Int(v) => Value::Int(v),
-            Literal::Float(v) => Value::Float(v),
-            Literal::String(v) => Value::String(Arc::from(v)),
+impl Literal {
+    /// What kind of JSON value this is, for messages.
+    pub fn describe(&self) -> &'static str {
+        match self {
+            Literal::Null => "null",
+            Literal::Bool(_) => "a boolean",
+            Literal::Int(_) => "an integer",
+            Literal::Float(_) => "a number",
+            Literal::String(_) => "a string",
+            Literal::List(_) => "a list",
+            Literal::Map(_) => "an object",
         }
     }
 }
@@ -258,6 +672,23 @@ mod tests {
     }
 
     #[test]
+    fn composite_literals_are_plain_json() {
+        let literal: Literal =
+            serde_json::from_str(r#"{"limits":[1,2.5,null],"name":"a"}"#).unwrap();
+        let Literal::Map(map) = &literal else {
+            panic!("expected an object");
+        };
+        assert_eq!(
+            map["limits"],
+            Literal::List(vec![Literal::Int(1), Literal::Float(2.5), Literal::Null])
+        );
+        assert_eq!(
+            serde_json::to_string(&literal).unwrap(),
+            r#"{"limits":[1,2.5,null],"name":"a"}"#
+        );
+    }
+
+    #[test]
     fn image_values_serialize_as_metadata_only() {
         let image = Image::from_vec(2, 1, PixelFormat::Gray8, vec![1, 2]).unwrap();
         let json = serde_json::to_string(&Value::Image(image)).unwrap();
@@ -265,5 +696,115 @@ mod tests {
             json,
             r#"{"type":"core.image","width":2,"height":1,"format":"gray8"}"#
         );
+    }
+
+    #[test]
+    fn lists_reject_elements_of_another_type() {
+        let error = Value::list(
+            core_types::INT.into(),
+            vec![Value::Int(1), Value::Float(2.0)],
+        )
+        .unwrap_err();
+        assert!(matches!(error, ValueError::ElementType { index: 1, .. }));
+        let list = Value::list(core_types::INT.into(), vec![Value::Int(1)]).unwrap();
+        assert_eq!(list.value_type(), Type::list(core_types::INT.into()));
+        assert!(list.has_type(&Type::list(core_types::INT.into())));
+        assert!(!list.has_type(&Type::list(core_types::FLOAT.into())));
+    }
+
+    #[test]
+    fn an_empty_list_and_an_absent_optional_keep_their_type() {
+        let empty = Value::list(core_types::IMAGE.into(), Vec::new()).unwrap();
+        assert_eq!(empty.value_type(), Type::list(core_types::IMAGE.into()));
+        let none = Value::none(core_types::FLOAT.into());
+        assert_eq!(none.value_type(), Type::optional(core_types::FLOAT.into()));
+        assert_eq!(
+            Value::some(Value::Float(1.0)).value_type(),
+            none.value_type()
+        );
+    }
+
+    #[test]
+    fn images_inside_composites_share_their_pixels() {
+        let image = Image::from_vec(2, 1, PixelFormat::Gray8, vec![1, 2]).unwrap();
+        let list = Value::list(
+            core_types::IMAGE.into(),
+            vec![Value::Image(image.clone()), Value::Image(image.clone())],
+        )
+        .unwrap();
+        let wrapped = Value::some(list.clone());
+        let copy = wrapped.clone();
+        let inner = copy.as_optional().unwrap().value().unwrap();
+        for item in inner.as_list().unwrap().items() {
+            let Value::Image(item) = item else {
+                panic!("expected an image");
+            };
+            assert!(item.shares_buffer_with(&image));
+        }
+    }
+
+    #[test]
+    fn equality_is_structural_and_undefined_for_images() {
+        let a = Value::list(core_types::INT.into(), vec![Value::Int(1), Value::Int(2)]).unwrap();
+        let b = Value::list(core_types::INT.into(), vec![Value::Int(1), Value::Int(2)]).unwrap();
+        let c = Value::list(core_types::INT.into(), vec![Value::Int(1)]).unwrap();
+        assert_eq!(a.try_eq(&b), Some(true));
+        assert_eq!(a.try_eq(&c), Some(false));
+        assert_eq!(Value::Int(1).try_eq(&Value::Float(1.0)), None);
+        let image = Image::from_vec(1, 1, PixelFormat::Gray8, vec![1]).unwrap();
+        assert_eq!(
+            Value::Image(image.clone()).try_eq(&Value::Image(image)),
+            None
+        );
+        assert_eq!(
+            Value::none(core_types::INT.into()).try_eq(&Value::some(Value::Int(1))),
+            Some(false)
+        );
+        assert_eq!(
+            Value::Float(1.0).try_cmp(&Value::Float(2.0)),
+            Some(Ordering::Less)
+        );
+        assert_eq!(Value::Bool(true).try_cmp(&Value::Bool(false)), None);
+    }
+
+    #[test]
+    fn composite_summaries_are_tagged_and_truncated() {
+        let list = Value::list(
+            core_types::INT.into(),
+            (0..100).map(Value::Int).collect::<Vec<_>>(),
+        )
+        .unwrap();
+        let ValueSummary::Composite(CompositeSummary::List { len, items, .. }) = list.summary()
+        else {
+            panic!("expected a list summary");
+        };
+        assert_eq!(len, 100);
+        assert_eq!(items.len(), SUMMARY_LIST_LIMIT);
+        let json = serde_json::to_string(&Value::some(Value::Int(3))).unwrap();
+        assert_eq!(
+            json,
+            r#"{"kind":"optional","type":{"type":"core.optional","args":["core.int"]},"value":3}"#
+        );
+    }
+
+    #[test]
+    fn updating_a_struct_field_shares_the_other_fields() {
+        let image = Image::from_vec(1, 1, PixelFormat::Gray8, vec![9]).unwrap();
+        let value = Value::structure(
+            TypeId::from_static("test.sample"),
+            vec![
+                (FieldId::from_static("image"), Value::Image(image.clone())),
+                (FieldId::from_static("score"), Value::Float(0.5)),
+            ],
+        );
+        let original = value.as_struct().unwrap();
+        let updated = original.with_field("score", Value::Float(0.9)).unwrap();
+        assert!(matches!(original.field("score"), Some(Value::Float(v)) if *v == 0.5));
+        assert!(matches!(updated.field("score"), Some(Value::Float(v)) if *v == 0.9));
+        let Some(Value::Image(kept)) = updated.field("image") else {
+            panic!("expected an image");
+        };
+        assert!(kept.shares_buffer_with(&image));
+        assert!(original.with_field("missing", Value::Int(1)).is_none());
     }
 }

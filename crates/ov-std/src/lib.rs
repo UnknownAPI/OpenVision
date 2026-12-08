@@ -37,26 +37,62 @@ impl Extension for StdExtension {
 pub(crate) mod test_support {
     use std::path::Path;
 
-    use ov_core::{CancellationToken, ExecContext, NodeError, NodeTypeId, PortId, Registry, Value};
+    use ov_core::{
+        CancellationToken, ExecContext, NodeError, NodeTypeId, PortId, Registry, Type, Value,
+    };
 
     use crate::StdExtension;
 
     /// Executes one registered node in isolation and returns its outputs.
+    /// Inputs that are not given take the definition's default, as they do
+    /// in a workflow.
     pub fn run_node(
         node_type: &'static str,
         inputs: &[(&'static str, Value)],
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        run_node_typed(node_type, inputs, &[])
+    }
+
+    /// Like [`run_node`], for a generic node whose output types the engine
+    /// would have resolved.
+    pub fn run_node_typed(
+        node_type: &'static str,
+        inputs: &[(&'static str, Value)],
+        output_types: &[(&'static str, Type)],
     ) -> Result<Vec<(PortId, Value)>, NodeError> {
         let mut registry = Registry::with_core().unwrap();
         registry.load(&StdExtension).unwrap();
         let registered = registry.node(&NodeTypeId::from_static(node_type)).unwrap();
         let mut node = registered.factory.create()?;
-        let inputs: Vec<(PortId, Value)> = inputs
+        let mut values: Vec<(PortId, Value)> = inputs
             .iter()
             .map(|(port, value)| (PortId::from_static(port), value.clone()))
             .collect();
+        for input in &registered.definition.inputs {
+            if values.iter().any(|(port, _)| port == &input.id) {
+                continue;
+            }
+            if let Some(default) = &input.default {
+                let value = registry.value_from_literal(default, &input.ty).unwrap();
+                values.push((input.id.clone(), value));
+            }
+        }
+        let mut types: Vec<(PortId, Type)> = registered
+            .definition
+            .outputs
+            .iter()
+            .filter(|output| output.ty.is_concrete())
+            .map(|output| (output.id.clone(), output.ty.clone()))
+            .collect();
+        types.extend(
+            output_types
+                .iter()
+                .map(|(port, ty)| (PortId::from_static(port), ty.clone())),
+        );
         let mut outputs = Vec::new();
         let cancel = CancellationToken::new();
-        let mut ctx = ExecContext::new(&inputs, &mut outputs, &cancel, Path::new("."));
+        let mut ctx = ExecContext::new(&values, &mut outputs, &cancel, Path::new("."))
+            .with_output_types(&types);
         node.execute(&mut ctx)?;
         Ok(outputs)
     }

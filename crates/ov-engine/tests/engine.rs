@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use ov_core::{
     Capabilities, CustomValue, Diagnostic, ExecContext, Extension, ExtensionId, ExtensionManifest,
     InputDefinition, InterfaceId, Literal, Node, NodeDefinition, NodeError, NodeId, NodeTypeId,
-    OutputDefinition, PortId, Registrar, Registry, RegistryError, SDK_VERSION, TypeDefinition,
-    TypeId, Value, Version, core_types, stateless,
+    OutputDefinition, PortId, Registrar, Registry, RegistryError, SDK_VERSION, Type,
+    TypeDefinition, TypeId, Value, Version, core_types, stateless,
 };
 use ov_engine::{
     BenchOptions, Binding, Executor, NodeInstance, NodeStatus, OutputSource, RunOptions, RunStatus,
@@ -23,8 +23,8 @@ const TOKEN: TypeId = TypeId::from_static("test.token");
 struct Token(String);
 
 impl CustomValue for Token {
-    fn value_type(&self) -> TypeId {
-        TOKEN
+    fn value_type(&self) -> Type {
+        TOKEN.into()
     }
     fn as_any(&self) -> &dyn Any {
         self
@@ -167,6 +167,7 @@ fn node(ty: &'static str, inputs: Vec<(&'static str, Binding)>) -> NodeInstance 
     NodeInstance {
         ty: NodeTypeId::from_static(ty),
         type_version: 1,
+        type_args: BTreeMap::new(),
         inputs: inputs.into_iter().map(|(p, b)| (port(p), b)).collect(),
     }
 }
@@ -200,7 +201,7 @@ fn publish(
     workflow.outputs.insert(
         InterfaceId::from_static(id),
         WorkflowOutput {
-            ty,
+            ty: ty.into(),
             description: String::new(),
             unit: None,
             source: OutputSource {
@@ -395,7 +396,7 @@ fn workflow_inputs_use_defaults_and_are_type_checked() {
         ),
     )]);
     let input = |default| WorkflowInput {
-        ty: core_types::INT,
+        ty: core_types::INT.into(),
         description: String::new(),
         default,
     };
@@ -641,5 +642,73 @@ fn observer_sees_intermediate_values_of_executed_nodes_only() {
             ("boom".to_owned(), vec![]),
             ("sum".to_owned(), vec![("sum".to_owned(), "5".to_owned())]),
         ]
+    );
+}
+
+// ------------------------------------------------------------- migration
+
+/// The workflow file exactly as Milestone 1 committed it (format version 1).
+const MILESTONE_1_WORKFLOW: &str = include_str!("data/milestone-1/foreground_ratio.ovflow.json");
+
+#[test]
+fn a_milestone_1_file_is_migrated_without_losing_anything() {
+    let (workflow, migration) = Workflow::from_json_migrating(MILESTONE_1_WORKFLOW).unwrap();
+    assert_eq!(
+        migration,
+        Some(ov_engine::Migration {
+            from: 1,
+            to: ov_engine::WORKFLOW_FORMAT_VERSION
+        })
+    );
+
+    // Every node, binding, input and output of the original is still there:
+    // apart from the version number the migrated document is the original.
+    let original: serde_json::Value = serde_json::from_str(MILESTONE_1_WORKFLOW).unwrap();
+    let mut migrated: serde_json::Value =
+        serde_json::from_str(&workflow.to_json().unwrap()).unwrap();
+    assert_eq!(
+        migrated["format_version"],
+        ov_engine::WORKFLOW_FORMAT_VERSION
+    );
+    migrated["format_version"] = original["format_version"].clone();
+    assert_eq!(migrated, original);
+
+    // The example committed in the current format is that migration.
+    let current = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/foreground-ratio/foreground_ratio.ovflow.json"),
+    )
+    .unwrap();
+    assert_eq!(workflow.to_json().unwrap(), current.replace("\r\n", "\n"));
+
+    // A current file is not reported as migrated.
+    let (_, none) = Workflow::from_json_migrating(&current).unwrap();
+    assert_eq!(none, None);
+}
+
+#[test]
+fn files_outside_the_supported_version_range_are_refused_with_a_reason() {
+    let newer = MILESTONE_1_WORKFLOW.replacen(
+        "\"format_version\": 1",
+        &format!(
+            "\"format_version\": {}",
+            ov_engine::WORKFLOW_FORMAT_VERSION + 1
+        ),
+        1,
+    );
+    let error = Workflow::from_json(&newer).unwrap_err().to_string();
+    assert!(error.contains("is not supported"), "{error}");
+
+    let ancient =
+        MILESTONE_1_WORKFLOW.replacen("\"format_version\": 1", "\"format_version\": 0", 1);
+    assert!(Workflow::from_json(&ancient).is_err());
+}
+
+#[test]
+fn the_backup_of_a_migrated_file_is_named_after_its_version() {
+    let path = std::path::Path::new("project").join("part.ovflow.json");
+    assert_eq!(
+        ov_engine::backup_path(&path, 1),
+        std::path::Path::new("project").join("part.ovflow.json.v1.bak")
     );
 }

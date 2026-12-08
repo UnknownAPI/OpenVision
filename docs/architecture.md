@@ -120,7 +120,7 @@ All of them are adapters that produce what the registry already consumes —
 | Risk | Mitigation / status |
 | --- | --- |
 | `Value` enum growth vs. extensibility | `Custom` variant proven by test; geometry will show whether more built-ins are needed. |
-| Port types are plain ids — no generics yet | Needed for lists/optionals and generic nodes; design in milestone 2. **Open.** |
+| Structure types can only be defined by extensions | Users will want to define record types in a project without writing Rust. **Open.** |
 | Sequential executor only | Plan records explicit dependencies; parallel scheduling can be added without changing node contracts (`Node: Send`). |
 | A panicking node takes down the host | Not caught today. Isolation modes are the real answer; whether to add in-process `catch_unwind` is **open**. |
 | JSON vs. TOML for project files | JSON for workflows (ADR 0004); project manifest format **open**. |

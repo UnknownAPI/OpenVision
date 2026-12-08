@@ -46,12 +46,13 @@ reset between cases. The library entry point is `ov_engine::run_suite`.
 | --- | --- | --- |
 | Contracts | unit tests in `ov-core` | ids, images, values, registry atomicity |
 | Nodes | unit tests in `ov-std` and the example extension | each node in isolation via `ExecContext::new` |
-| Engine | `crates/ov-engine/tests/engine.rs` | compile diagnostics, ordering, execution, failure propagation, state, custom types — using a test-defined extension and public APIs only |
+| Engine | `crates/ov-engine/tests/engine.rs` | compile diagnostics, ordering, execution, failure propagation, state, custom types, migration of the Milestone-1 file — using a test-defined extension and public APIs only |
+| Type system | `crates/ov-engine/tests/types.rs` | enums, lists, optionals, structures, generic nodes, inference, constraints, run-time value checks — through a test extension that depends on `ov-core` only |
 | End to end | `crates/ov-cli/tests/cli.rs` | the `ov` binary against `examples/foreground-ratio`; a workflow edited and saved by the session gives the same results in the CLI |
 | Editing session | `crates/ov-session` unit tests and `tests/session.rs` | commands, rejection without side effects, revisions, undo/redo, dirtiness, layout persistence and recovery, runs, supersession, image handle lifecycle, preview encoding |
 | Desktop adapter | `apps/desktop/src-tauri/src/lib.rs` | the image channel: binary response, size limit, stale/unknown/malformed handles; structured errors |
 | Frontend logic | `apps/desktop/src/**/*.test.ts` (Vitest) | preview decoding, literal parsing, viewer geometry, graph projection, the state model |
-| Frontend components | `apps/desktop/src/lib/panels/panels.test.ts` | node library, inspector editing, problems, results, timings, image viewer, toolbar |
+| Frontend components | `apps/desktop/src/lib/panels/panels.test.ts`, `lib/editors/editors.test.ts` | node library, inspector editing, problems, results, timings, image viewer, toolbar; editors and inspectors generated from type definitions |
 | Application | `apps/desktop/e2e/foreground-ratio.mjs` | the built binary, driven through its web view |
 
 ### Frontend tests run on real backend output
@@ -75,11 +76,12 @@ tests. One test also renders a node type that exists only in the test.
 `pnpm e2e` (from `apps/desktop`) starts the built `openvision-studio` binary
 on a copy of the example and drives the window through the web view's
 debugging protocol — real mouse and keyboard events, real Tauri commands,
-the real engine. 44 checks: loading, dynamic nodes, library search, editing
+the real engine. 53 checks: opening a file in the previous format, loading, dynamic nodes, library search, editing
 a constant, rejected input, undo/redo, validation and problem navigation,
 deleting, connecting by dragging, moving a node, running, results, timings,
-selecting and inspecting images, the binary image channel, themes, saving,
-LF line endings, layout in the sidecar only, and finally `ov run` on the
+selecting and inspecting images, the binary image channel, themes, choosing
+an enum variant from a selector built from backend metadata and re-running,
+saving (with the backup of the upgraded file), LF line endings, layout in the sidecar only, and finally `ov run` on the
 saved file with equal results.
 
 It needs WebView2's remote-debugging switch and therefore runs on Windows

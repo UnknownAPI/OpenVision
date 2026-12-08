@@ -14,16 +14,28 @@ import type { NodeStatus } from '$lib/bindings/NodeStatus';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
-import type { TypeId } from '$lib/bindings/TypeId';
+import type { Capability } from '$lib/bindings/Capability';
+import type { Type } from '$lib/bindings/Type';
+import type { TypeVarId } from '$lib/bindings/TypeVarId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
-import { formatLiteral, formatValue } from '$lib/format';
+import { formatConstant, formatValue } from '$lib/format';
+import { formatType, type TypeMap } from '$lib/types';
 
 export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input';
 
 export interface InputRow {
   id: PortId;
   name: string;
-  type: TypeId | null;
+  /**
+   * The port's type in this workflow as the backend resolved it; the
+   * declared (possibly generic) type while unresolved; null when the node
+   * type is not registered.
+   */
+  type: Type | null;
+  /** Readable name of `type`. */
+  typeText: string;
+  /** False while a generic port's type is not determined yet. */
+  resolved: boolean;
   description: string;
   kind: BindingKind;
   /** Text shown next to the port: the constant, the default, the input id. */
@@ -34,13 +46,28 @@ export interface InputRow {
 export interface OutputRow {
   id: PortId;
   name: string;
-  type: TypeId | null;
+  type: Type | null;
+  typeText: string;
+  resolved: boolean;
   description: string;
   /** Value from the last run, if the node executed. */
   value: ValueSummary | null;
   valueText: string;
   hasImage: boolean;
   published: boolean;
+}
+
+/** A type parameter of a generic node and what it stands for here. */
+export interface TypeParamRow {
+  id: TypeVarId;
+  name: string;
+  description: string;
+  constraints: Capability[];
+  /** Chosen explicitly in the workflow; null when left to inference. */
+  explicit: Type | null;
+  /** What the backend resolved it to; null while undetermined. */
+  resolved: Type | null;
+  resolvedText: string;
 }
 
 export interface NodeView extends Record<string, unknown> {
@@ -53,6 +80,7 @@ export interface NodeView extends Record<string, unknown> {
   /** False when the node's type is not registered in the backend. */
   known: boolean;
   collapsed: boolean;
+  typeParams: TypeParamRow[];
   inputs: InputRow[];
   outputs: OutputRow[];
   errors: Diagnostic[];
@@ -101,6 +129,7 @@ export function projectGraph(
   doc: DocumentState,
   definitions: ReadonlyMap<NodeTypeId, CatalogNode>,
   run: RunView | null,
+  types: TypeMap = new Map(),
 ): Graph {
   const stale = run !== null && run.revision !== doc.revision;
   const reports = new Map((run?.report.nodes ?? []).map((report) => [report.node, report]));
@@ -118,11 +147,12 @@ export function projectGraph(
     const portHasError = (port: PortId) =>
       diagnostics.some((d) => d.severity === 'error' && d.location.port === port);
     const bindings = instance.inputs ?? {};
+    const resolved = doc.node_types[nodeId];
 
     // Ports come from the definition. For an unregistered type the only
     // thing known is which ports the workflow binds.
     const inputPorts = definition
-      ? definition.inputs.map((p) => ({ ...p, type: p.type as TypeId | null }))
+      ? definition.inputs.map((p) => ({ ...p, type: p.type as Type | null }))
       : Object.keys(bindings).map((id) => ({
           id,
           display_name: id,
@@ -133,14 +163,15 @@ export function projectGraph(
 
     const inputs: InputRow[] = inputPorts.map((port) => {
       const binding = bindings[port.id];
+      const type = resolved?.inputs[port.id] ?? port.type;
       let kind: BindingKind;
       let detail: string;
       if (!binding) {
         kind = port.default === null ? 'unbound' : 'default';
-        detail = port.default === null ? '' : formatLiteral(port.default);
+        detail = port.default === null ? '' : formatConstant(port.default, type, types);
       } else if ('const' in binding) {
         kind = 'const';
-        detail = formatLiteral(binding.const);
+        detail = formatConstant(binding.const, type, types);
       } else if ('input' in binding) {
         kind = 'input';
         detail = binding.input;
@@ -159,7 +190,9 @@ export function projectGraph(
       return {
         id: port.id,
         name: port.display_name,
-        type: port.type,
+        type,
+        typeText: formatType(type, types),
+        resolved: resolved?.inputs[port.id] !== undefined,
         description: port.description,
         kind,
         detail,
@@ -170,13 +203,16 @@ export function projectGraph(
     const results = run?.node_outputs[nodeId] ?? [];
     const outputs: OutputRow[] = (definition?.outputs ?? []).map((port) => {
       const result = results.find((r) => r.port === port.id);
+      const type = resolved?.outputs[port.id] ?? port.type;
       return {
         id: port.id,
         name: port.display_name,
-        type: port.type,
+        type,
+        typeText: formatType(type, types),
+        resolved: resolved?.outputs[port.id] !== undefined,
         description: port.description,
         value: result?.value ?? null,
-        valueText: result ? formatValue(result.value) : '',
+        valueText: result ? formatValue(result.value, types) : '',
         hasImage: Boolean(result?.image),
         published: published.has(edgeId(nodeId, port.id)),
       };
@@ -197,6 +233,18 @@ export function projectGraph(
         extension: entry?.extension ?? null,
         known: definition !== undefined,
         collapsed: layout?.collapsed ?? false,
+        typeParams: (definition?.type_params ?? []).map((param) => {
+          const value = resolved?.type_args[param.id] ?? null;
+          return {
+            id: param.id,
+            name: param.display_name,
+            description: param.description,
+            constraints: param.constraints,
+            explicit: instance.type_args?.[param.id] ?? null,
+            resolved: value,
+            resolvedText: value === null ? 'undetermined' : formatType(value, types),
+          };
+        }),
         inputs,
         outputs,
         errors: diagnostics.filter((d) => d.severity === 'error'),

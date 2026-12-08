@@ -4,11 +4,14 @@ use std::sync::Arc;
 
 use image::DynamicImage;
 use ov_core::{
-    Capabilities, ExecContext, Image, InputDefinition, Literal, NodeDefinition, NodeError,
-    NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar, core_types, stateless,
+    Capabilities, EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition,
+    NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar, TypeDefinition,
+    TypeId, VariantId, core_types, stateless,
 };
 
 const IMAGE: PortId = PortId::from_static("image");
+/// How `std.image.threshold` maps pixels on either side of the level.
+pub const THRESHOLD_MODE: TypeId = TypeId::from_static("std.image.threshold_mode");
 const CATEGORY: &str = "Image";
 
 fn image_error(error: ov_core::ImageError) -> NodeError {
@@ -73,9 +76,20 @@ fn threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let level = u8::try_from(level).map_err(|_| {
         NodeError::invalid_input(format!("threshold must be within 0..=255 but is {level}"))
     })?;
+    let map: fn(u8, u8) -> u8 = match ctx.input_variant("mode")? {
+        "binary" => |p, level| if p > level { 255 } else { 0 },
+        "binary_inverse" => |p, level| if p > level { 0 } else { 255 },
+        "truncate" => |p, level| p.min(level),
+        "to_zero" => |p, level| if p > level { p } else { 0 },
+        other => {
+            return Err(NodeError::internal(format!(
+                "unknown threshold mode `{other}`"
+            )));
+        }
+    };
     let mut data = Vec::with_capacity(input.pixel_count());
     for row in input.rows() {
-        data.extend(row.iter().map(|&p| if p > level { 255u8 } else { 0 }));
+        data.extend(row.iter().map(|&p| map(p, level)));
     }
     let output = Image::from_vec(input.width(), input.height(), PixelFormat::Gray8, data)
         .map_err(image_error)?;
@@ -97,6 +111,32 @@ fn count_nonzero(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
 }
 
 pub fn register(registrar: &mut Registrar) {
+    let variant = |id: &'static str, name: &str, description: &str| {
+        EnumVariant::new(VariantId::from_static(id), name).with_description(description)
+    };
+    registrar.register_type(TypeDefinition::enumeration(
+        THRESHOLD_MODE,
+        "Threshold Mode",
+        "What a threshold does with the pixels above and below the level.",
+        vec![
+            variant("binary", "Binary", "Above the level 255, otherwise 0."),
+            variant(
+                "binary_inverse",
+                "Binary Inverse",
+                "Above the level 0, otherwise 255.",
+            ),
+            variant(
+                "truncate",
+                "Truncate",
+                "Above the level the level itself, otherwise unchanged.",
+            ),
+            variant(
+                "to_zero",
+                "To Zero",
+                "Above the level unchanged, otherwise 0.",
+            ),
+        ],
+    ));
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.load"), "Load Image")
             .with_description(
@@ -132,7 +172,7 @@ pub fn register(registrar: &mut Registrar) {
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.threshold"), "Threshold")
             .with_description(
-                "Binarizes a grayscale image: pixels above the threshold become 255, all others 0.",
+                "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0.",
             )
             .with_category(CATEGORY)
             .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
@@ -144,6 +184,11 @@ pub fn register(registrar: &mut Registrar) {
                 )
                 .with_default(Literal::Int(128))
                 .with_description("Gray level, 0 to 255."),
+            )
+            .with_input(
+                InputDefinition::new(PortId::from_static("mode"), "Mode", THRESHOLD_MODE)
+                    .with_default(Literal::String("binary".into()))
+                    .with_description("How pixels on either side of the level are mapped."),
             )
             .with_output(OutputDefinition::new(IMAGE, "Mask", core_types::IMAGE)),
         stateless(threshold),
@@ -220,6 +265,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(as_image(output(&outputs, "image")).data(), &[0, 0, 255]);
+    }
+
+    #[test]
+    fn threshold_modes_map_pixels_as_documented() {
+        let run = |mode: &'static str| {
+            let gray = image(PixelFormat::Gray8, 3, 1, vec![100, 128, 200]);
+            let outputs = run_node(
+                "std.image.threshold",
+                &[
+                    ("image", gray),
+                    ("threshold", Value::Int(128)),
+                    (
+                        "mode",
+                        Value::enumeration(THRESHOLD_MODE, VariantId::from_static(mode)),
+                    ),
+                ],
+            )
+            .unwrap();
+            as_image(output(&outputs, "image")).data().to_vec()
+        };
+        assert_eq!(run("binary"), [0, 0, 255]);
+        assert_eq!(run("binary_inverse"), [255, 255, 0]);
+        assert_eq!(run("truncate"), [100, 128, 128]);
+        assert_eq!(run("to_zero"), [0, 0, 200]);
     }
 
     #[test]

@@ -9,13 +9,13 @@
   import ImageIcon from '@lucide/svelte/icons/image';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { NodeView } from '$lib/graph/projection';
-  import { formatDuration, shortType, typeColor } from '$lib/format';
+  import type { Type } from '$lib/bindings/Type';
+  import { formatDuration, typeColor } from '$lib/format';
 
   let { data, selected }: { data: NodeView; selected: boolean } = $props();
 
   const invalid = $derived(data.errors.length > 0 || !data.known);
-  const handleStyle = (type: string | null) =>
-    `background:${type ? typeColor(type) : 'var(--destructive)'};width:9px;height:9px;`;
+  const handleStyle = (type: Type | null) => `background:${typeColor(type)};width:9px;height:9px;`;
 </script>
 
 <div
@@ -69,7 +69,7 @@
       {#each data.inputs as port (port.id)}
         <div
           class="relative flex h-5 items-center gap-1.5 px-2.5"
-          title="{port.name}: {port.type ?? 'unknown type'}{port.description ? ' — ' + port.description : ''}"
+          title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="input-{port.id}"
         >
           <Handle type="target" position={Position.Left} id={port.id} style={handleStyle(port.type)} />
@@ -82,7 +82,7 @@
             {:else if port.kind === 'unbound'}
               <span class="text-destructive">unbound</span>
             {:else if port.type}
-              {shortType(port.type)}
+              {port.typeText}
             {/if}
           </span>
         </div>
@@ -90,7 +90,7 @@
       {#each data.outputs as port (port.id)}
         <div
           class="relative flex h-5 items-center justify-end gap-1.5 px-2.5"
-          title="{port.name}: {port.type ?? 'unknown type'}{port.description ? ' — ' + port.description : ''}"
+          title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="output-{port.id}"
         >
           <span class="mr-auto max-w-28 truncate font-mono text-[10px] text-muted-foreground">
