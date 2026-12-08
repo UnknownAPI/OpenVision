@@ -1,0 +1,14 @@
+[package]
+name = "ov-std"
+description = "OpenVision standard node library (math, logic, basic image processing), built on the public SDK."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+image.workspace = true
+
+[lints]
+workspace = true

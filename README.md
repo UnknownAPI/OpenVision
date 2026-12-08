@@ -1,0 +1,56 @@
+# OpenVision
+
+An open-source, cross-platform industrial machine vision platform: a visual
+programming IDE, a headless execution engine and an extension SDK. The goal is
+a tool comparable in purpose to commercial vision suites, in which users are
+never limited to the functionality the original developers shipped.
+
+**Status: early foundation.** The headless backend of the first vertical slice
+works end to end. There is no desktop application yet. See
+[docs/roadmap.md](docs/roadmap.md) for exactly what is and is not implemented.
+
+## What works today
+
+- Strongly typed, versioned workflow files (`*.ovflow.json`) with declared
+  inputs and published outputs.
+- An extension SDK (`ov-core`) through which *all* types and nodes are
+  registered — including the built-in ones.
+- Validation with structured diagnostics, cycle detection and a
+  dependency-ordered execution plan.
+- An executor with per-node timing, failure propagation, cancellation and
+  output validity states.
+- A small standard library (arithmetic, logic, image load / grayscale /
+  threshold / pixel count) and an independent example extension.
+- A CLI: `ov nodes | validate | run | test | bench`.
+
+## Try it
+
+Requires stable Rust (1.85 or newer).
+
+```sh
+cargo run -p ov-cli -- run examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
+cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
+cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
+cargo run -p ov-cli -- nodes
+```
+
+## Documentation
+
+| Topic | Document |
+| --- | --- |
+| Goals and principles | [docs/product-vision.md](docs/product-vision.md) |
+| Crates and dependency rules | [docs/architecture.md](docs/architecture.md) |
+| Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
+| Building, testing, conventions | [docs/development.md](docs/development.md) |
+| Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
+| Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |
+| Types, values, images | [docs/type-system.md](docs/type-system.md) |
+| File formats | [docs/project-format.md](docs/project-format.md) |
+| Workflow tests | [docs/testing.md](docs/testing.md) |
+| Benchmarks | [docs/benchmarking.md](docs/benchmarking.md) |
+| Decisions | [docs/adr/](docs/adr/) |
+
+## License
+
+Apache-2.0 (see [LICENSE](LICENSE) and
+[ADR 0007](docs/adr/0007-apache-2-license.md)).

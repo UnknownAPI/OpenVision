@@ -1,0 +1,16 @@
+[package]
+name = "ov-engine"
+description = "OpenVision headless engine: workflow format, compiler, executor, test and benchmark harness."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

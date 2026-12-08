@@ -1,0 +1,611 @@
+//! Engine behaviour verified through public APIs only, using a test
+//! extension that is defined here — outside the engine — against `ov-core`.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::any::Any;
+use std::collections::BTreeMap;
+
+use ov_core::{
+    Capabilities, CustomValue, Diagnostic, ExecContext, Extension, ExtensionId, ExtensionManifest,
+    InputDefinition, InterfaceId, Literal, Node, NodeDefinition, NodeError, NodeId, NodeTypeId,
+    OutputDefinition, PortId, Registrar, Registry, RegistryError, SDK_VERSION, TypeDefinition,
+    TypeId, Value, Version, core_types, stateless,
+};
+use ov_engine::{
+    BenchOptions, Binding, Executor, NodeInstance, NodeStatus, OutputSource, RunOptions, RunStatus,
+    Validity, Workflow, WorkflowInput, WorkflowOutput, compile, run_benchmark,
+};
+
+const TOKEN: TypeId = TypeId::from_static("test.token");
+
+#[derive(Debug)]
+struct Token(String);
+
+impl CustomValue for Token {
+    fn value_type(&self) -> TypeId {
+        TOKEN
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+struct Counter(i64);
+
+impl Node for Counter {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        self.0 += 1;
+        ctx.set_output("count", self.0)
+    }
+    fn reset(&mut self) {
+        self.0 = 0;
+    }
+}
+
+struct TestExtension;
+
+fn port(id: &'static str) -> PortId {
+    PortId::from_static(id)
+}
+
+fn def(id: &'static str) -> NodeDefinition {
+    NodeDefinition::new(NodeTypeId::from_static(id), id)
+}
+
+impl Extension for TestExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.engine"),
+            name: "Engine test nodes".into(),
+            version: Version::new(0, 1, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, r: &mut Registrar) -> Result<(), RegistryError> {
+        r.register_type(TypeDefinition::new(TOKEN, "Token", "Opaque test value."));
+        r.register_node(
+            def("test.add")
+                .with_input(InputDefinition::new(port("a"), "A", core_types::INT))
+                .with_input(
+                    InputDefinition::new(port("b"), "B", core_types::INT)
+                        .with_default(Literal::Int(1)),
+                )
+                .with_output(OutputDefinition::new(port("sum"), "Sum", core_types::INT)),
+            stateless(|ctx| {
+                let sum = ctx.input::<i64>("a")? + ctx.input::<i64>("b")?;
+                ctx.set_output("sum", sum)
+            }),
+        );
+        r.register_node(
+            def("test.half")
+                .with_input(InputDefinition::new(port("x"), "X", core_types::FLOAT))
+                .with_output(OutputDefinition::new(port("y"), "Y", core_types::FLOAT)),
+            stateless(|ctx| {
+                let x: f64 = ctx.input("x")?;
+                ctx.set_output("y", x / 2.0)
+            }),
+        );
+        r.register_node(
+            def("test.fail").with_output(OutputDefinition::new(
+                port("out"),
+                "Out",
+                core_types::INT,
+            )),
+            stateless(|_| Err(NodeError::processing("deliberate failure"))),
+        );
+        r.register_node(
+            def("test.lazy").with_output(OutputDefinition::new(
+                port("out"),
+                "Out",
+                core_types::INT,
+            )),
+            stateless(|_| Ok(())),
+        );
+        r.register_node(
+            def("test.liar").with_output(OutputDefinition::new(
+                port("out"),
+                "Out",
+                core_types::INT,
+            )),
+            stateless(|ctx| ctx.set_output("out", "not an int")),
+        );
+        r.register_node(
+            def("test.counter")
+                .with_output(OutputDefinition::new(
+                    port("count"),
+                    "Count",
+                    core_types::INT,
+                ))
+                .with_capabilities(Capabilities {
+                    stateful: true,
+                    deterministic: true,
+                    side_effects: false,
+                }),
+            std::sync::Arc::new(|| Ok(Box::new(Counter(0)) as Box<dyn Node>)),
+        );
+        r.register_node(
+            def("test.make_token")
+                .with_input(InputDefinition::new(
+                    port("text"),
+                    "Text",
+                    core_types::STRING,
+                ))
+                .with_output(OutputDefinition::new(port("token"), "Token", TOKEN)),
+            stateless(|ctx| {
+                let text: std::sync::Arc<str> = ctx.input("text")?;
+                ctx.set_output("token", Value::custom(Token(text.to_string())))
+            }),
+        );
+        r.register_node(
+            def("test.token_len")
+                .with_input(InputDefinition::new(port("token"), "Token", TOKEN))
+                .with_output(OutputDefinition::new(port("len"), "Len", core_types::INT)),
+            stateless(|ctx| {
+                let token = ctx
+                    .input_value("token")?
+                    .downcast_ref::<Token>()
+                    .ok_or_else(|| NodeError::internal("not a token"))?;
+                let len = token.0.len() as i64;
+                ctx.set_output("len", len)
+            }),
+        );
+        Ok(())
+    }
+}
+
+fn registry() -> Registry {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&TestExtension).unwrap();
+    registry
+}
+
+fn node(ty: &'static str, inputs: Vec<(&'static str, Binding)>) -> NodeInstance {
+    NodeInstance {
+        ty: NodeTypeId::from_static(ty),
+        type_version: 1,
+        inputs: inputs.into_iter().map(|(p, b)| (port(p), b)).collect(),
+    }
+}
+
+fn constant(value: i64) -> Binding {
+    Binding::Const(Literal::Int(value))
+}
+
+fn connect(node: &'static str, output: &'static str) -> Binding {
+    Binding::Connection {
+        node: NodeId::from_static(node),
+        port: port(output),
+    }
+}
+
+fn workflow(nodes: Vec<(&'static str, NodeInstance)>) -> Workflow {
+    let mut workflow = Workflow::new("test");
+    for (id, instance) in nodes {
+        workflow.nodes.insert(NodeId::from_static(id), instance);
+    }
+    workflow
+}
+
+fn publish(
+    workflow: &mut Workflow,
+    id: &'static str,
+    ty: TypeId,
+    node: &'static str,
+    out: &'static str,
+) {
+    workflow.outputs.insert(
+        InterfaceId::from_static(id),
+        WorkflowOutput {
+            ty,
+            description: String::new(),
+            unit: None,
+            source: OutputSource {
+                node: NodeId::from_static(node),
+                port: port(out),
+            },
+        },
+    );
+}
+
+fn codes(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
+    diagnostics.iter().map(|d| d.code).collect()
+}
+
+fn executor(workflow: &Workflow) -> Executor {
+    let result = compile(workflow, &registry());
+    assert!(
+        result.plan.is_some(),
+        "unexpected diagnostics: {:?}",
+        result.diagnostics
+    );
+    Executor::new(result.plan.unwrap()).unwrap()
+}
+
+fn no_inputs() -> BTreeMap<InterfaceId, Value> {
+    BTreeMap::new()
+}
+
+fn output(report: &ov_engine::ExecutionReport, id: &str) -> Value {
+    let published = &report.outputs[&InterfaceId::new(id).unwrap()];
+    assert_eq!(published.validity, Validity::Valid, "{id}");
+    published.value.clone().unwrap()
+}
+
+// ---------------------------------------------------------------- compile
+
+#[test]
+fn orders_nodes_by_dependency_then_identifier() {
+    // Declared so that identifier order contradicts dependency order.
+    let workflow = workflow(vec![
+        (
+            "a_last",
+            node("test.add", vec![("a", connect("m_mid", "sum"))]),
+        ),
+        (
+            "m_mid",
+            node("test.add", vec![("a", connect("z_first", "sum"))]),
+        ),
+        ("z_first", node("test.add", vec![("a", constant(1))])),
+        ("b_free", node("test.add", vec![("a", constant(1))])),
+    ]);
+    let result = compile(&workflow, &registry());
+    let order: Vec<&str> = result
+        .plan
+        .as_ref()
+        .unwrap()
+        .order()
+        .map(|n| n.as_str())
+        .collect();
+    assert_eq!(order, ["b_free", "z_first", "m_mid", "a_last"]);
+}
+
+#[test]
+fn reports_all_binding_errors_at_once() {
+    let mut wf = workflow(vec![
+        ("unknown", node("test.does_not_exist", vec![])),
+        ("unbound", node("test.add", vec![])),
+        (
+            "wrong_const",
+            node("test.add", vec![("a", Binding::Const(Literal::Bool(true)))]),
+        ),
+        (
+            "extra_port",
+            node("test.add", vec![("a", constant(1)), ("nope", constant(1))]),
+        ),
+        (
+            "ghost_source",
+            node("test.add", vec![("a", connect("nobody", "sum"))]),
+        ),
+        (
+            "ghost_port",
+            node("test.add", vec![("a", connect("unbound", "nope"))]),
+        ),
+        (
+            "ghost_input",
+            node(
+                "test.add",
+                vec![("a", Binding::Input(InterfaceId::from_static("missing")))],
+            ),
+        ),
+        // float output into an int input: no implicit narrowing exists.
+        ("half", node("test.half", vec![("x", constant(4))])),
+        (
+            "narrowing",
+            node("test.add", vec![("a", connect("half", "y"))]),
+        ),
+    ]);
+    publish(&mut wf, "bad_type", core_types::BOOL, "half", "y");
+    let result = compile(&wf, &registry());
+    assert!(result.plan.is_none());
+    let mut found = codes(&result.diagnostics);
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            "missing-input",
+            "type-mismatch",
+            "type-mismatch",
+            "type-mismatch",
+            "unknown-input-port",
+            "unknown-node-type",
+            "unknown-output-port",
+            "unknown-source-node",
+            "unknown-workflow-input",
+        ]
+    );
+    let missing = result
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "missing-input")
+        .unwrap();
+    assert_eq!(missing.location.node.as_ref().unwrap().as_str(), "unbound");
+    assert_eq!(missing.location.port.as_ref().unwrap().as_str(), "a");
+}
+
+#[test]
+fn detects_cycles_and_names_only_their_members() {
+    let workflow = workflow(vec![
+        ("a", node("test.add", vec![("a", connect("b", "sum"))])),
+        ("b", node("test.add", vec![("a", connect("a", "sum"))])),
+        (
+            "downstream",
+            node("test.add", vec![("a", connect("b", "sum"))]),
+        ),
+        (
+            "selfish",
+            node("test.add", vec![("a", connect("selfish", "sum"))]),
+        ),
+        ("fine", node("test.add", vec![("a", constant(1))])),
+    ]);
+    let result = compile(&workflow, &registry());
+    assert!(result.plan.is_none());
+    assert_eq!(codes(&result.diagnostics), ["cycle"]);
+    let message = &result.diagnostics[0].message;
+    assert!(message.contains("`a`, `b`, `selfish`"), "{message}");
+    assert!(!message.contains("downstream"), "{message}");
+}
+
+#[test]
+fn version_mismatch_is_a_warning_not_an_error() {
+    let mut instance = node("test.add", vec![("a", constant(1))]);
+    instance.type_version = 7;
+    let result = compile(&workflow(vec![("n", instance)]), &registry());
+    assert!(result.plan.is_some());
+    assert_eq!(codes(&result.diagnostics), ["node-version-mismatch"]);
+}
+
+// ---------------------------------------------------------------- execute
+
+#[test]
+fn executes_with_defaults_constants_and_implicit_conversion() {
+    // (5 + default 1) = 6 as int -> implicit int->float -> half = 3.0
+    let mut wf = workflow(vec![
+        ("sum", node("test.add", vec![("a", constant(5))])),
+        (
+            "half",
+            node("test.half", vec![("x", connect("sum", "sum"))]),
+        ),
+    ]);
+    publish(&mut wf, "result", core_types::FLOAT, "half", "y");
+    // Publishing an int output as float also converts.
+    publish(&mut wf, "sum_as_float", core_types::FLOAT, "sum", "sum");
+    let report = executor(&wf).run(&no_inputs(), &RunOptions::default());
+    assert_eq!(report.status, RunStatus::Completed);
+    assert!(matches!(output(&report, "result"), Value::Float(v) if v == 3.0));
+    assert!(matches!(output(&report, "sum_as_float"), Value::Float(v) if v == 6.0));
+    assert_eq!(report.nodes.len(), 2);
+    assert!(report.nodes.iter().all(|n| n.status == NodeStatus::Ok));
+    assert!(report.total_duration >= report.node_duration());
+}
+
+#[test]
+fn workflow_inputs_use_defaults_and_are_type_checked() {
+    let mut wf = workflow(vec![(
+        "sum",
+        node(
+            "test.add",
+            vec![
+                ("a", Binding::Input(InterfaceId::from_static("x"))),
+                ("b", Binding::Input(InterfaceId::from_static("y"))),
+            ],
+        ),
+    )]);
+    let input = |default| WorkflowInput {
+        ty: core_types::INT,
+        description: String::new(),
+        default,
+    };
+    wf.inputs.insert(InterfaceId::from_static("x"), input(None));
+    wf.inputs
+        .insert(InterfaceId::from_static("y"), input(Some(Literal::Int(10))));
+    publish(&mut wf, "sum", core_types::INT, "sum", "sum");
+    let mut executor = executor(&wf);
+    let x = InterfaceId::from_static("x");
+
+    let mut inputs = BTreeMap::new();
+    inputs.insert(x.clone(), Value::Int(5));
+    let report = executor.run(&inputs, &RunOptions::default());
+    assert!(matches!(output(&report, "sum"), Value::Int(15)));
+
+    // Missing required input: nothing runs, outputs are invalid.
+    let report = executor.run(&no_inputs(), &RunOptions::default());
+    assert_eq!(report.status, RunStatus::Failed);
+    assert_eq!(codes(&report.diagnostics), ["missing-workflow-input"]);
+    assert_eq!(report.nodes[0].status, NodeStatus::Skipped);
+    assert!(matches!(
+        report.outputs[&InterfaceId::from_static("sum")].validity,
+        Validity::Invalid { .. }
+    ));
+
+    // Wrong type and undeclared input are both reported.
+    inputs.insert(x, Value::from("five"));
+    inputs.insert(InterfaceId::from_static("bogus"), Value::Int(1));
+    let report = executor.run(&inputs, &RunOptions::default());
+    let mut found = codes(&report.diagnostics);
+    found.sort_unstable();
+    assert_eq!(found, ["type-mismatch", "unknown-workflow-input"]);
+}
+
+#[test]
+fn failure_skips_dependents_but_not_independent_nodes() {
+    let mut wf = workflow(vec![
+        ("boom", node("test.fail", vec![])),
+        (
+            "after",
+            node("test.add", vec![("a", connect("boom", "out"))]),
+        ),
+        (
+            "later",
+            node("test.add", vec![("a", connect("after", "sum"))]),
+        ),
+        ("separate", node("test.add", vec![("a", constant(2))])),
+    ]);
+    publish(&mut wf, "broken", core_types::INT, "later", "sum");
+    publish(&mut wf, "intact", core_types::INT, "separate", "sum");
+    let report = executor(&wf).run(&no_inputs(), &RunOptions::default());
+    assert_eq!(report.status, RunStatus::Failed);
+    let status = |id: &str| {
+        report
+            .nodes
+            .iter()
+            .find(|n| n.node.as_str() == id)
+            .unwrap()
+            .status
+    };
+    assert_eq!(status("boom"), NodeStatus::Failed);
+    assert_eq!(status("after"), NodeStatus::Skipped);
+    assert_eq!(status("later"), NodeStatus::Skipped);
+    assert_eq!(status("separate"), NodeStatus::Ok);
+    let boom = report
+        .nodes
+        .iter()
+        .find(|n| n.node.as_str() == "boom")
+        .unwrap();
+    assert_eq!(boom.error.as_ref().unwrap().message, "deliberate failure");
+    assert!(matches!(output(&report, "intact"), Value::Int(3)));
+    assert!(matches!(
+        report.outputs[&InterfaceId::from_static("broken")].validity,
+        Validity::Invalid { .. }
+    ));
+}
+
+#[test]
+fn nodes_violating_their_output_contract_fail() {
+    for ty in ["test.lazy", "test.liar"] {
+        let report = executor(&workflow(vec![("n", node(ty, vec![]))]))
+            .run(&no_inputs(), &RunOptions::default());
+        assert_eq!(report.status, RunStatus::Failed, "{ty}");
+        assert_eq!(
+            report.nodes[0].error.as_ref().unwrap().kind,
+            ov_core::NodeErrorKind::Internal,
+            "{ty}"
+        );
+    }
+}
+
+#[test]
+fn cancellation_skips_remaining_nodes() {
+    let mut wf = workflow(vec![("n", node("test.add", vec![("a", constant(1))]))]);
+    publish(&mut wf, "sum", core_types::INT, "n", "sum");
+    let options = RunOptions::default();
+    options.cancel.cancel();
+    let report = executor(&wf).run(&no_inputs(), &options);
+    assert_eq!(report.status, RunStatus::Cancelled);
+    assert_eq!(report.nodes[0].status, NodeStatus::Skipped);
+}
+
+#[test]
+fn stateful_nodes_keep_state_between_runs_until_reset() {
+    let mut wf = workflow(vec![("c", node("test.counter", vec![]))]);
+    publish(&mut wf, "count", core_types::INT, "c", "count");
+    let mut executor = executor(&wf);
+    let run = |executor: &mut Executor| match output(
+        &executor.run(&no_inputs(), &RunOptions::default()),
+        "count",
+    ) {
+        Value::Int(v) => v,
+        other => panic!("unexpected {other:?}"),
+    };
+    assert_eq!(run(&mut executor), 1);
+    assert_eq!(run(&mut executor), 2);
+    executor.reset();
+    assert_eq!(run(&mut executor), 1);
+}
+
+#[test]
+fn extension_defined_types_flow_between_nodes_and_are_type_checked() {
+    let mut wf = workflow(vec![
+        (
+            "make",
+            node(
+                "test.make_token",
+                vec![("text", Binding::Const(Literal::String("hello".into())))],
+            ),
+        ),
+        (
+            "len",
+            node("test.token_len", vec![("token", connect("make", "token"))]),
+        ),
+    ]);
+    publish(&mut wf, "len", core_types::INT, "len", "len");
+    publish(&mut wf, "token", TOKEN, "make", "token");
+    let report = executor(&wf).run(&no_inputs(), &RunOptions::default());
+    assert!(matches!(output(&report, "len"), Value::Int(5)));
+    assert_eq!(output(&report, "token").value_type(), TOKEN);
+
+    // A token cannot be connected to an int input.
+    let bad = workflow(vec![
+        (
+            "make",
+            node(
+                "test.make_token",
+                vec![("text", Binding::Const(Literal::String("x".into())))],
+            ),
+        ),
+        (
+            "sum",
+            node("test.add", vec![("a", connect("make", "token"))]),
+        ),
+    ]);
+    assert_eq!(
+        codes(&compile(&bad, &registry()).diagnostics),
+        ["type-mismatch"]
+    );
+}
+
+#[test]
+fn a_saved_workflow_reloads_and_executes_identically() {
+    let mut wf = workflow(vec![("sum", node("test.add", vec![("a", constant(41))]))]);
+    publish(&mut wf, "sum", core_types::INT, "sum", "sum");
+    let dir = std::env::temp_dir().join(format!("ov-engine-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("roundtrip.ovflow.json");
+    wf.save(&path).unwrap();
+    let reloaded = Workflow::load(&path).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(reloaded, wf);
+    let report = executor(&reloaded).run(&no_inputs(), &RunOptions::default());
+    assert!(matches!(output(&report, "sum"), Value::Int(42)));
+}
+
+// ------------------------------------------------------------------ bench
+
+#[test]
+fn benchmark_measures_every_node_and_refuses_failing_workflows() {
+    let mut wf = workflow(vec![
+        ("a", node("test.add", vec![("a", constant(1))])),
+        ("b", node("test.add", vec![("a", connect("a", "sum"))])),
+    ]);
+    publish(&mut wf, "sum", core_types::INT, "b", "sum");
+    let options = BenchOptions {
+        warmup: 2,
+        iterations: 25,
+    };
+    let report = run_benchmark(
+        &mut executor(&wf),
+        &no_inputs(),
+        &RunOptions::default(),
+        options,
+    )
+    .unwrap();
+    assert_eq!(report.total.samples, 25);
+    assert_eq!(report.nodes.len(), 2);
+    assert!(report.nodes.iter().all(|n| n.stats.samples == 25));
+    assert!(report.total.min_ns <= report.total.median_ns);
+    assert!(report.total.median_ns <= report.total.max_ns);
+
+    let failing = workflow(vec![("boom", node("test.fail", vec![]))]);
+    assert!(
+        run_benchmark(
+            &mut executor(&failing),
+            &no_inputs(),
+            &RunOptions::default(),
+            options
+        )
+        .is_err()
+    );
+}

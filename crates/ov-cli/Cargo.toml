@@ -1,0 +1,23 @@
+[package]
+name = "ov-cli"
+description = "OpenVision headless command-line interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ov"
+path = "src/main.rs"
+
+[dependencies]
+ov-core.workspace = true
+ov-engine.workspace = true
+ov-std.workspace = true
+ov-ext-example.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

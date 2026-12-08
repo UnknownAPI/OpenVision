@@ -1,0 +1,276 @@
+//! Headless workflow tests: run a workflow with known inputs and assert its
+//! published outputs.
+//!
+//! A test suite is a JSON document next to the workflow it exercises:
+//!
+//! ```json
+//! {
+//!   "format": "openvision.test",
+//!   "format_version": 1,
+//!   "workflow": "inspect.ovflow.json",
+//!   "cases": [
+//!     { "name": "good part",
+//!       "inputs": { "image_path": "good.png" },
+//!       "expect": { "pass": { "equals": true },
+//!                   "ratio": { "approx": { "value": 0.25, "tolerance": 0.001 } } } }
+//!   ]
+//! }
+//! ```
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use ov_core::{Diagnostic, InterfaceId, Literal, Registry, Value};
+use serde::{Deserialize, Serialize, Serializer};
+
+use crate::compile::compile;
+use crate::execute::{
+    Executor, InstantiateError, PublishedValue, RunOptions, RunStatus, Validity, nanos,
+};
+use crate::workflow::{Workflow, WorkflowFileError};
+
+pub const TEST_FORMAT: &str = "openvision.test";
+pub const TEST_FORMAT_VERSION: u32 = 1;
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestSuite {
+    pub format: String,
+    pub format_version: u32,
+    /// Path of the workflow, relative to the suite file.
+    pub workflow: String,
+    pub cases: Vec<TestCase>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestCase {
+    pub name: String,
+    #[serde(default)]
+    pub inputs: BTreeMap<InterfaceId, Literal>,
+    /// Expected run status; `completed` unless stated.
+    #[serde(default = "completed")]
+    pub status: RunStatus,
+    /// Expectations on published outputs. Outputs not listed are not checked.
+    #[serde(default)]
+    pub expect: BTreeMap<InterfaceId, Expectation>,
+}
+
+fn completed() -> RunStatus {
+    RunStatus::Completed
+}
+
+/// An assertion on one published output.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Expectation {
+    /// The output is valid and equals the literal exactly.
+    Equals(Literal),
+    /// The output is a valid number within `tolerance` of `value`.
+    Approx { value: f64, tolerance: f64 },
+    /// The output is invalid (its source failed or did not run).
+    Invalid,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CaseReport {
+    pub name: String,
+    pub passed: bool,
+    /// One human-readable message per failed assertion.
+    pub failures: Vec<String>,
+    #[serde(rename = "duration_ns", serialize_with = "as_nanos")]
+    pub duration: Duration,
+}
+
+fn as_nanos<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_u64(nanos(*duration))
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SuiteReport {
+    pub workflow: PathBuf,
+    pub cases: Vec<CaseReport>,
+}
+
+impl SuiteReport {
+    pub fn passed(&self) -> bool {
+        self.cases.iter().all(|case| case.passed)
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum TestError {
+    #[error("cannot read test suite `{path}`: {source}")]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("invalid test suite `{path}`: {message}")]
+    Invalid { path: PathBuf, message: String },
+    #[error("workflow `{path}`: {source}")]
+    Workflow {
+        path: PathBuf,
+        source: WorkflowFileError,
+    },
+    #[error("workflow `{path}` does not compile ({} diagnostics)", .diagnostics.len())]
+    Compile {
+        path: PathBuf,
+        diagnostics: Vec<Diagnostic>,
+    },
+    #[error(transparent)]
+    Instantiate(#[from] InstantiateError),
+}
+
+/// Loads a suite file, compiles its workflow and runs every case with a
+/// freshly reset executor. Relative paths in the workflow resolve against the
+/// suite file's directory.
+pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, TestError> {
+    let text = std::fs::read_to_string(suite_path).map_err(|source| TestError::Read {
+        path: suite_path.to_path_buf(),
+        source,
+    })?;
+    let invalid = |message: String| TestError::Invalid {
+        path: suite_path.to_path_buf(),
+        message,
+    };
+    let suite: TestSuite = serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
+    if suite.format != TEST_FORMAT || suite.format_version != TEST_FORMAT_VERSION {
+        return Err(invalid(format!(
+            "expected format `{TEST_FORMAT}` version {TEST_FORMAT_VERSION}, found `{}` version {}",
+            suite.format, suite.format_version
+        )));
+    }
+
+    let base_dir = suite_path.parent().unwrap_or(Path::new("")).to_path_buf();
+    let workflow_path = base_dir.join(&suite.workflow);
+    let workflow = Workflow::load(&workflow_path).map_err(|source| TestError::Workflow {
+        path: workflow_path.clone(),
+        source,
+    })?;
+    let compiled = compile(&workflow, registry);
+    let Some(plan) = compiled.plan else {
+        return Err(TestError::Compile {
+            path: workflow_path,
+            diagnostics: compiled.diagnostics,
+        });
+    };
+    let mut executor = Executor::new(plan)?;
+    let options = RunOptions {
+        base_dir,
+        ..RunOptions::default()
+    };
+
+    let mut cases = Vec::with_capacity(suite.cases.len());
+    for case in &suite.cases {
+        executor.reset();
+        let mut failures = Vec::new();
+        let mut inputs = BTreeMap::new();
+        for (id, literal) in &case.inputs {
+            let value = Value::from(literal.clone());
+            // Adapt literals to the declared input type (e.g. `1` for a float).
+            let value = match workflow.inputs.get(id) {
+                Some(decl) => registry.coerce(value, &decl.ty).unwrap_or_else(|e| {
+                    failures.push(format!("input `{id}`: {e}"));
+                    Value::from(literal.clone())
+                }),
+                None => value,
+            };
+            inputs.insert(id.clone(), value);
+        }
+        let report = executor.run(&inputs, &options);
+        if report.status != case.status {
+            let detail: Vec<String> = report
+                .diagnostics
+                .iter()
+                .map(ToString::to_string)
+                .chain(report.nodes.iter().filter_map(|node| {
+                    node.error
+                        .as_ref()
+                        .map(|error| format!("node `{}`: {error}", node.node))
+                }))
+                .collect();
+            failures.push(format!(
+                "expected run status {:?} but it was {:?}{}{}",
+                case.status,
+                report.status,
+                if detail.is_empty() { "" } else { ": " },
+                detail.join("; ")
+            ));
+        }
+        for (id, expectation) in &case.expect {
+            match report.outputs.get(id) {
+                Some(published) => {
+                    if let Err(message) = check(expectation, published) {
+                        failures.push(format!("output `{id}`: {message}"));
+                    }
+                }
+                None => failures.push(format!("output `{id}` is not published by the workflow")),
+            }
+        }
+        cases.push(CaseReport {
+            name: case.name.clone(),
+            passed: failures.is_empty(),
+            failures,
+            duration: report.total_duration,
+        });
+    }
+    Ok(SuiteReport {
+        workflow: workflow_path,
+        cases,
+    })
+}
+
+fn check(expectation: &Expectation, published: &PublishedValue) -> Result<(), String> {
+    let valid_value = || match (&published.validity, &published.value) {
+        (Validity::Valid, Some(value)) => Ok(value),
+        (Validity::Invalid { reason }, _) => Err(format!(
+            "expected a valid value but it is invalid ({reason})"
+        )),
+        (Validity::Valid, None) => Err("valid output without a value".to_owned()),
+    };
+    match expectation {
+        Expectation::Invalid => match &published.validity {
+            Validity::Invalid { .. } => Ok(()),
+            Validity::Valid => Err("expected an invalid output but it is valid".to_owned()),
+        },
+        Expectation::Equals(literal) => {
+            let value = valid_value()?;
+            let equal = match (value, literal) {
+                (Value::Bool(a), Literal::Bool(b)) => a == b,
+                (Value::Int(a), Literal::Int(b)) => a == b,
+                (Value::Float(a), Literal::Float(b)) => a == b,
+                (Value::Float(a), Literal::Int(b)) => *a == *b as f64,
+                (Value::String(a), Literal::String(b)) => a.as_ref() == b.as_str(),
+                _ => false,
+            };
+            if equal {
+                Ok(())
+            } else {
+                Err(format!("expected {literal:?} but got {value}"))
+            }
+        }
+        Expectation::Approx {
+            value: expected,
+            tolerance,
+        } => {
+            let actual = match valid_value()? {
+                Value::Float(v) => *v,
+                Value::Int(v) => *v as f64,
+                other => {
+                    return Err(format!(
+                        "expected a number but got `{}`",
+                        other.value_type()
+                    ));
+                }
+            };
+            if (actual - expected).abs() <= *tolerance {
+                Ok(())
+            } else {
+                Err(format!(
+                    "expected {expected} ± {tolerance} but got {actual}"
+                ))
+            }
+        }
+    }
+}

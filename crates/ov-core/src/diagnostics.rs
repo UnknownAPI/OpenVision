@@ -1,0 +1,93 @@
+//! Structured diagnostics produced by validation and execution.
+
+use std::fmt;
+
+use serde::Serialize;
+
+use crate::id::{InterfaceId, NodeId, PortId};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+/// Where in a workflow a diagnostic applies. All parts are optional.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Location {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<PortId>,
+    /// A declared workflow input or published output.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interface: Option<InterfaceId>,
+}
+
+/// A problem report with a stable machine-readable `code`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Diagnostic {
+    pub severity: Severity,
+    pub code: &'static str,
+    pub message: String,
+    pub location: Location,
+}
+
+impl Diagnostic {
+    pub fn error(code: &'static str, message: impl Into<String>) -> Self {
+        Self::new(Severity::Error, code, message)
+    }
+
+    pub fn warning(code: &'static str, message: impl Into<String>) -> Self {
+        Self::new(Severity::Warning, code, message)
+    }
+
+    fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            severity,
+            code,
+            message: message.into(),
+            location: Location::default(),
+        }
+    }
+
+    pub fn at_node(mut self, node: &NodeId) -> Self {
+        self.location.node = Some(node.clone());
+        self
+    }
+
+    pub fn at_port(mut self, port: &PortId) -> Self {
+        self.location.port = Some(port.clone());
+        self
+    }
+
+    pub fn at_interface(mut self, interface: &InterfaceId) -> Self {
+        self.location.interface = Some(interface.clone());
+        self
+    }
+
+    pub fn is_error(&self) -> bool {
+        self.severity == Severity::Error
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let severity = match self.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        write!(f, "{severity}[{}]", self.code)?;
+        if let Some(node) = &self.location.node {
+            write!(f, " node `{node}`")?;
+        }
+        if let Some(port) = &self.location.port {
+            write!(f, " port `{port}`")?;
+        }
+        if let Some(interface) = &self.location.interface {
+            write!(f, " interface `{interface}`")?;
+        }
+        write!(f, ": {}", self.message)
+    }
+}

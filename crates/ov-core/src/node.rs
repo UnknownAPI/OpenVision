@@ -1,0 +1,350 @@
+//! Node contracts: definitions (static metadata), factories and the execution
+//! interface a node implementation sees.
+//!
+//! A [`NodeDefinition`] describes a *kind* of node. A workflow contains node
+//! *instances* that reference a definition by [`NodeTypeId`]. For every
+//! instance the executor asks the registered [`NodeFactory`] for one [`Node`]
+//! object, which lives as long as the executor and may therefore hold state.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde::Serialize;
+
+use crate::cancel::CancellationToken;
+use crate::id::{NodeTypeId, PortId, TypeId};
+use crate::value::{FromValue, Literal, Value};
+
+/// An input port. An input without a default must be bound in the workflow.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct InputDefinition {
+    pub id: PortId,
+    pub display_name: String,
+    pub description: String,
+    #[serde(rename = "type")]
+    pub ty: TypeId,
+    pub default: Option<Literal>,
+}
+
+impl InputDefinition {
+    pub fn new(id: PortId, display_name: impl Into<String>, ty: TypeId) -> Self {
+        Self {
+            id,
+            display_name: display_name.into(),
+            description: String::new(),
+            ty,
+            default: None,
+        }
+    }
+
+    pub fn with_default(mut self, default: Literal) -> Self {
+        self.default = Some(default);
+        self
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
+        self
+    }
+}
+
+/// An output port.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct OutputDefinition {
+    pub id: PortId,
+    pub display_name: String,
+    pub description: String,
+    #[serde(rename = "type")]
+    pub ty: TypeId,
+}
+
+impl OutputDefinition {
+    pub fn new(id: PortId, display_name: impl Into<String>, ty: TypeId) -> Self {
+        Self {
+            id,
+            display_name: display_name.into(),
+            description: String::new(),
+            ty,
+        }
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
+        self
+    }
+}
+
+/// Declared execution properties of a node kind. The compiler and executor
+/// must respect these; in particular a node with `side_effects` may never be
+/// removed or reordered relative to other side-effecting nodes by an
+/// optimisation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Capabilities {
+    /// Keeps state between executions of the same instance.
+    pub stateful: bool,
+    /// Same inputs (and state) always produce the same outputs.
+    pub deterministic: bool,
+    /// Observable effects beyond its outputs (I/O, hardware, communication).
+    pub side_effects: bool,
+}
+
+impl Capabilities {
+    /// Stateless, deterministic and free of side effects.
+    pub const PURE: Capabilities = Capabilities {
+        stateful: false,
+        deterministic: true,
+        side_effects: false,
+    };
+}
+
+/// Static description of a kind of node.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NodeDefinition {
+    pub id: NodeTypeId,
+    /// Incremented when ports or behaviour change incompatibly. Saved in each
+    /// node instance so workflows can be migrated.
+    pub version: u32,
+    pub display_name: String,
+    pub description: String,
+    /// Library grouping shown by editors, `/`-separated (e.g. `Image/Filter`).
+    pub category: String,
+    pub inputs: Vec<InputDefinition>,
+    pub outputs: Vec<OutputDefinition>,
+    pub capabilities: Capabilities,
+}
+
+impl NodeDefinition {
+    pub fn new(id: NodeTypeId, display_name: impl Into<String>) -> Self {
+        Self {
+            id,
+            version: 1,
+            display_name: display_name.into(),
+            description: String::new(),
+            category: String::new(),
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+            capabilities: Capabilities::PURE,
+        }
+    }
+
+    pub fn with_version(mut self, version: u32) -> Self {
+        self.version = version;
+        self
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
+        self
+    }
+
+    pub fn with_category(mut self, category: impl Into<String>) -> Self {
+        self.category = category.into();
+        self
+    }
+
+    pub fn with_input(mut self, input: InputDefinition) -> Self {
+        self.inputs.push(input);
+        self
+    }
+
+    pub fn with_output(mut self, output: OutputDefinition) -> Self {
+        self.outputs.push(output);
+        self
+    }
+
+    pub fn with_capabilities(mut self, capabilities: Capabilities) -> Self {
+        self.capabilities = capabilities;
+        self
+    }
+
+    pub fn input(&self, id: &str) -> Option<&InputDefinition> {
+        self.inputs.iter().find(|input| input.id.as_str() == id)
+    }
+
+    pub fn output(&self, id: &str) -> Option<&OutputDefinition> {
+        self.outputs.iter().find(|output| output.id.as_str() == id)
+    }
+}
+
+/// Category of a node failure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeErrorKind {
+    /// An input value was outside what the node accepts.
+    InvalidInput,
+    /// File, device or communication failure.
+    Io,
+    /// The algorithm could not produce a result.
+    Processing,
+    /// The node observed a cancellation request and stopped.
+    Cancelled,
+    /// A contract violation by the node or the engine (a bug).
+    Internal,
+}
+
+/// A structured node failure.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, thiserror::Error)]
+#[error("{message}")]
+pub struct NodeError {
+    pub kind: NodeErrorKind,
+    pub message: String,
+}
+
+impl NodeError {
+    pub fn new(kind: NodeErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+    pub fn invalid_input(message: impl Into<String>) -> Self {
+        Self::new(NodeErrorKind::InvalidInput, message)
+    }
+    pub fn io(message: impl Into<String>) -> Self {
+        Self::new(NodeErrorKind::Io, message)
+    }
+    pub fn processing(message: impl Into<String>) -> Self {
+        Self::new(NodeErrorKind::Processing, message)
+    }
+    pub fn cancelled() -> Self {
+        Self::new(NodeErrorKind::Cancelled, "execution was cancelled")
+    }
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self::new(NodeErrorKind::Internal, message)
+    }
+}
+
+/// Everything a node may access during one execution.
+///
+/// The context deliberately exposes a narrow, id-based accessor API (rather
+/// than Rust generics over node types) so that the same contract can later be
+/// offered across a C ABI, WebAssembly or IPC boundary.
+pub struct ExecContext<'a> {
+    inputs: &'a [(PortId, Value)],
+    outputs: &'a mut Vec<(PortId, Value)>,
+    cancel: &'a CancellationToken,
+    base_dir: &'a Path,
+}
+
+impl<'a> ExecContext<'a> {
+    /// Creates a context. Called by executors, and by tests that exercise a
+    /// node in isolation.
+    pub fn new(
+        inputs: &'a [(PortId, Value)],
+        outputs: &'a mut Vec<(PortId, Value)>,
+        cancel: &'a CancellationToken,
+        base_dir: &'a Path,
+    ) -> Self {
+        Self {
+            inputs,
+            outputs,
+            cancel,
+            base_dir,
+        }
+    }
+
+    /// The value bound to an input port.
+    pub fn input_value(&self, port: &str) -> Result<&Value, NodeError> {
+        self.inputs
+            .iter()
+            .find(|(id, _)| id.as_str() == port)
+            .map(|(_, value)| value)
+            .ok_or_else(|| NodeError::internal(format!("no value for input port `{port}`")))
+    }
+
+    /// The value bound to an input port, extracted as a built-in kind.
+    pub fn input<T: FromValue>(&self, port: &str) -> Result<T, NodeError> {
+        let value = self.input_value(port)?;
+        T::from_value(value).ok_or_else(|| {
+            NodeError::internal(format!(
+                "input port `{port}` holds `{}` but the node read it as `{}`",
+                value.value_type(),
+                T::EXPECTED
+            ))
+        })
+    }
+
+    /// Sets an output port. Setting a port twice replaces the earlier value.
+    pub fn set_output(&mut self, port: &str, value: impl Into<Value>) -> Result<(), NodeError> {
+        let id = PortId::new(port).map_err(|e| NodeError::internal(e.to_string()))?;
+        let value = value.into();
+        match self
+            .outputs
+            .iter_mut()
+            .find(|(existing, _)| *existing == id)
+        {
+            Some(slot) => slot.1 = value,
+            None => self.outputs.push((id, value)),
+        }
+        Ok(())
+    }
+
+    /// Long-running nodes should poll this and return [`NodeError::cancelled`].
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.is_cancelled()
+    }
+
+    /// Resolves a path from a workflow relative to the run's base directory.
+    /// Absolute paths are returned unchanged.
+    pub fn resolve_path(&self, path: &str) -> PathBuf {
+        let path = Path::new(path);
+        if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            self.base_dir.join(path)
+        }
+    }
+}
+
+/// The executable behaviour of one node instance.
+pub trait Node: Send {
+    /// Reads inputs from and writes every declared output to `ctx`.
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError>;
+
+    /// Returns the instance to its freshly created state.
+    fn reset(&mut self) {}
+}
+
+/// Creates [`Node`] objects for a registered definition.
+pub trait NodeFactory: Send + Sync {
+    fn create(&self) -> Result<Box<dyn Node>, NodeError>;
+}
+
+impl<F> NodeFactory for F
+where
+    F: Fn() -> Result<Box<dyn Node>, NodeError> + Send + Sync,
+{
+    fn create(&self) -> Result<Box<dyn Node>, NodeError> {
+        self()
+    }
+}
+
+struct FnNode<F>(Arc<F>);
+
+impl<F> Node for FnNode<F>
+where
+    F: Fn(&mut ExecContext<'_>) -> Result<(), NodeError> + Send + Sync,
+{
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        (self.0)(ctx)
+    }
+}
+
+struct FnFactory<F>(Arc<F>);
+
+impl<F> NodeFactory for FnFactory<F>
+where
+    F: Fn(&mut ExecContext<'_>) -> Result<(), NodeError> + Send + Sync + 'static,
+{
+    fn create(&self) -> Result<Box<dyn Node>, NodeError> {
+        Ok(Box::new(FnNode(Arc::clone(&self.0))))
+    }
+}
+
+/// Builds a factory for a stateless node implemented by a plain function.
+pub fn stateless<F>(function: F) -> Arc<dyn NodeFactory>
+where
+    F: Fn(&mut ExecContext<'_>) -> Result<(), NodeError> + Send + Sync + 'static,
+{
+    Arc::new(FnFactory(Arc::new(function)))
+}

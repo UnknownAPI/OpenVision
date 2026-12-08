@@ -1,0 +1,375 @@
+//! Sequential execution of a [`Plan`] with per-node instrumentation.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use ov_core::{
+    CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
+    NodeId, NodeTypeId, PortId, Value,
+};
+use serde::{Serialize, Serializer};
+
+use crate::compile::{Plan, Source, Step};
+
+/// Per-run settings.
+#[derive(Clone, Debug, Default)]
+pub struct RunOptions {
+    /// Directory against which nodes resolve relative paths.
+    pub base_dir: PathBuf,
+    pub cancel: CancellationToken,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunStatus {
+    /// Every node executed successfully.
+    Completed,
+    /// At least one node failed or the supplied inputs were unusable.
+    Failed,
+    /// Cancellation was requested before the run finished.
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeStatus {
+    Ok,
+    Failed,
+    /// Not executed because a dependency did not succeed or the run stopped.
+    Skipped,
+}
+
+/// Whether a published output carries a trustworthy value.
+///
+/// This separates a *rejected part* (a valid `false` result) from an *invalid
+/// inspection* (no result because processing failed).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Validity {
+    Valid,
+    Invalid { reason: String },
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PublishedValue {
+    pub value: Option<Value>,
+    pub validity: Validity,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NodeReport {
+    pub node: NodeId,
+    pub node_type: NodeTypeId,
+    pub status: NodeStatus,
+    /// Time spent inside the node's `execute`, measured with a monotonic
+    /// clock. Zero for skipped nodes.
+    #[serde(rename = "duration_ns", serialize_with = "as_nanos")]
+    pub duration: Duration,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<NodeError>,
+}
+
+/// The structured result of one run.
+#[derive(Clone, Debug, Serialize)]
+pub struct ExecutionReport {
+    pub status: RunStatus,
+    pub outputs: BTreeMap<InterfaceId, PublishedValue>,
+    /// One entry per node, in execution order.
+    pub nodes: Vec<NodeReport>,
+    /// Wall time of the whole run, including engine overhead.
+    #[serde(rename = "total_duration_ns", serialize_with = "as_nanos")]
+    pub total_duration: Duration,
+    /// Problems with the run as a whole (e.g. missing workflow inputs).
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl ExecutionReport {
+    /// Sum of node execution times; `total_duration` minus this is engine
+    /// overhead (input gathering, conversions, bookkeeping).
+    pub fn node_duration(&self) -> Duration {
+        self.nodes.iter().map(|node| node.duration).sum()
+    }
+}
+
+pub(crate) fn nanos(duration: Duration) -> u64 {
+    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
+}
+
+fn as_nanos<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_u64(nanos(*duration))
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("cannot create node `{node}` of type `{node_type}`: {error}")]
+pub struct InstantiateError {
+    pub node: NodeId,
+    pub node_type: NodeTypeId,
+    pub error: NodeError,
+}
+
+/// Owns the node objects of one plan and runs it repeatedly. Node state
+/// persists between runs until [`Executor::reset`].
+pub struct Executor {
+    plan: Plan,
+    nodes: Vec<Box<dyn Node>>,
+}
+
+impl Executor {
+    /// Creates one node object per plan step.
+    pub fn new(plan: Plan) -> Result<Self, InstantiateError> {
+        let mut nodes = Vec::with_capacity(plan.steps.len());
+        for step in &plan.steps {
+            let node = step.factory.create().map_err(|error| InstantiateError {
+                node: step.node.clone(),
+                node_type: step.node_type.clone(),
+                error,
+            })?;
+            nodes.push(node);
+        }
+        Ok(Self { plan, nodes })
+    }
+
+    pub fn plan(&self) -> &Plan {
+        &self.plan
+    }
+
+    /// Resets every node to its freshly created state.
+    pub fn reset(&mut self) {
+        for node in &mut self.nodes {
+            node.reset();
+        }
+    }
+
+    /// Executes the plan once.
+    ///
+    /// Nodes run in plan order on the calling thread. A failed node does not
+    /// abort the run: nodes that depend on it are skipped, independent nodes
+    /// still execute, and published outputs fed by a failed or skipped node
+    /// are reported as invalid.
+    pub fn run(
+        &mut self,
+        inputs: &BTreeMap<InterfaceId, Value>,
+        options: &RunOptions,
+    ) -> ExecutionReport {
+        let started = Instant::now();
+        let mut diagnostics = Vec::new();
+
+        let mut input_values: Vec<Option<Value>> = Vec::with_capacity(self.plan.inputs.len());
+        for decl in &self.plan.inputs {
+            let value = match inputs.get(&decl.id) {
+                Some(value) if value.value_type() == decl.ty => Some(value.clone()),
+                Some(value) => {
+                    diagnostics.push(
+                        Diagnostic::error(
+                            "type-mismatch",
+                            format!(
+                                "workflow input expects `{}` but received `{}`",
+                                decl.ty,
+                                value.value_type()
+                            ),
+                        )
+                        .at_interface(&decl.id),
+                    );
+                    None
+                }
+                None => match &decl.default {
+                    Some(default) => Some(default.clone()),
+                    None => {
+                        diagnostics.push(
+                            Diagnostic::error(
+                                "missing-workflow-input",
+                                "no value supplied and the input has no default",
+                            )
+                            .at_interface(&decl.id),
+                        );
+                        None
+                    }
+                },
+            };
+            input_values.push(value);
+        }
+        for id in inputs.keys() {
+            if !self.plan.inputs.iter().any(|decl| &decl.id == id) {
+                diagnostics.push(
+                    Diagnostic::error(
+                        "unknown-workflow-input",
+                        "the workflow declares no such input",
+                    )
+                    .at_interface(id),
+                );
+            }
+        }
+        let inputs_ok = diagnostics.is_empty();
+
+        let mut slots: Vec<Option<Value>> = vec![None; self.plan.slot_count];
+        let mut reports: Vec<NodeReport> = Vec::with_capacity(self.plan.steps.len());
+        let mut cancelled = false;
+
+        for (index, step) in self.plan.steps.iter().enumerate() {
+            cancelled = cancelled || options.cancel.is_cancelled();
+            let blocked = !inputs_ok
+                || cancelled
+                || step
+                    .deps
+                    .iter()
+                    .any(|dep| reports[*dep].status != NodeStatus::Ok);
+            if blocked {
+                reports.push(NodeReport {
+                    node: step.node.clone(),
+                    node_type: step.node_type.clone(),
+                    status: NodeStatus::Skipped,
+                    duration: Duration::ZERO,
+                    error: None,
+                });
+                continue;
+            }
+
+            let gathered = gather_inputs(step, &slots, &input_values);
+            let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
+            let node = &mut self.nodes[index];
+            let node_started = Instant::now();
+            let result = gathered.and_then(|values| {
+                let mut ctx =
+                    ExecContext::new(&values, &mut produced, &options.cancel, &options.base_dir);
+                node.execute(&mut ctx)
+            });
+            let duration = node_started.elapsed();
+            let result = result.and_then(|()| store_outputs(step, produced, &mut slots));
+
+            let (status, error) = match result {
+                Ok(()) => (NodeStatus::Ok, None),
+                Err(error) => {
+                    if error.kind == NodeErrorKind::Cancelled {
+                        cancelled = true;
+                    }
+                    (NodeStatus::Failed, Some(error))
+                }
+            };
+            reports.push(NodeReport {
+                node: step.node.clone(),
+                node_type: step.node_type.clone(),
+                status,
+                duration,
+                error,
+            });
+        }
+
+        let mut outputs = BTreeMap::new();
+        for output in &self.plan.outputs {
+            let producer = &reports[output.step];
+            let published = match (producer.status, slots[output.slot].as_ref()) {
+                (NodeStatus::Ok, Some(value)) => {
+                    let converted = match &output.conversion {
+                        Some(conversion) => conversion.apply(value),
+                        None => Ok(value.clone()),
+                    };
+                    match converted {
+                        Ok(value) => PublishedValue {
+                            value: Some(value),
+                            validity: Validity::Valid,
+                            unit: output.unit.clone(),
+                        },
+                        Err(error) => invalid(output.unit.clone(), error.message),
+                    }
+                }
+                (NodeStatus::Failed, _) => invalid(
+                    output.unit.clone(),
+                    format!("source node `{}` failed", producer.node),
+                ),
+                _ => invalid(
+                    output.unit.clone(),
+                    format!("source node `{}` did not run", producer.node),
+                ),
+            };
+            outputs.insert(output.id.clone(), published);
+        }
+
+        let status = if cancelled {
+            RunStatus::Cancelled
+        } else if !inputs_ok || reports.iter().any(|r| r.status == NodeStatus::Failed) {
+            RunStatus::Failed
+        } else {
+            RunStatus::Completed
+        };
+
+        ExecutionReport {
+            status,
+            outputs,
+            nodes: reports,
+            total_duration: started.elapsed(),
+            diagnostics,
+        }
+    }
+}
+
+fn invalid(unit: Option<String>, reason: String) -> PublishedValue {
+    PublishedValue {
+        value: None,
+        validity: Validity::Invalid { reason },
+        unit,
+    }
+}
+
+fn gather_inputs(
+    step: &Step,
+    slots: &[Option<Value>],
+    input_values: &[Option<Value>],
+) -> Result<Vec<(PortId, Value)>, NodeError> {
+    let mut values = Vec::with_capacity(step.inputs.len());
+    for input in &step.inputs {
+        let value = match &input.source {
+            Source::Const(value) => Some(value.clone()),
+            Source::Slot(slot) => slots.get(*slot).cloned().flatten(),
+            Source::WorkflowInput(index) => input_values.get(*index).cloned().flatten(),
+        }
+        .ok_or_else(|| {
+            NodeError::internal(format!("no value available for input `{}`", input.port))
+        })?;
+        let value = match &input.conversion {
+            Some(conversion) => conversion.apply(&value)?,
+            None => value,
+        };
+        values.push((input.port.clone(), value));
+    }
+    Ok(values)
+}
+
+/// Checks the node honoured its declared outputs and moves them into slots.
+fn store_outputs(
+    step: &Step,
+    produced: Vec<(PortId, Value)>,
+    slots: &mut [Option<Value>],
+) -> Result<(), NodeError> {
+    for (port, _) in &produced {
+        if !step.outputs.iter().any(|output| &output.port == port) {
+            return Err(NodeError::internal(format!(
+                "node type `{}` set undeclared output `{port}`",
+                step.node_type
+            )));
+        }
+    }
+    let mut produced = produced;
+    for output in &step.outputs {
+        let Some(position) = produced.iter().position(|(port, _)| port == &output.port) else {
+            return Err(NodeError::internal(format!(
+                "node type `{}` did not set output `{}`",
+                step.node_type, output.port
+            )));
+        };
+        let (_, value) = produced.swap_remove(position);
+        if value.value_type() != output.ty {
+            return Err(NodeError::internal(format!(
+                "node type `{}` set output `{}` to `{}` but declares `{}`",
+                step.node_type,
+                output.port,
+                value.value_type(),
+                output.ty
+            )));
+        }
+        slots[output.slot] = Some(value);
+    }
+    Ok(())
+}

@@ -1,0 +1,102 @@
+# Execution model
+
+## Implemented
+
+### Graph
+
+A workflow is a set of **node instances**. Each instance references a **node
+definition** by `NodeTypeId` and binds each of the definition's input ports to
+exactly one source ([ADR 0003](adr/0003-input-bindings.md)):
+
+| Binding | JSON | Meaning |
+| --- | --- | --- |
+| constant | `{"const": 128}` | literal stored in the workflow |
+| connection | `{"connection": {"node": "a", "port": "out"}}` | another node's output |
+| workflow input | `{"input": "threshold"}` | declared public input |
+| *(absent)* | | the definition's default; an error if there is none |
+
+Connections must form a DAG. Loops and feedback will be explicit constructs,
+never arbitrary cycles.
+
+A workflow declares **inputs** (id, type, optional default) and **published
+outputs** (id, type, optional unit, source port). Everything else is private.
+
+### Compilation
+
+`compile(&Workflow, &Registry)` validates and lowers in one pass and reports
+*all* problems it finds:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `unknown-node-type` | error | instance references an unregistered definition |
+| `unknown-type` | error | workflow input/output uses an unregistered type |
+| `unknown-input-port` | error | binding for a port the definition lacks |
+| `missing-input` | error | required input left unbound |
+| `unknown-source-node` | error | connection/output from a nonexistent node |
+| `unknown-output-port` | error | connection/output from a nonexistent port |
+| `unknown-workflow-input` | error | binding to an undeclared input (also: undeclared input supplied at run time) |
+| `type-mismatch` | error | source type is not the target type and no implicit conversion exists |
+| `cycle` | error | dependency cycle; names the nodes on it |
+| `node-version-mismatch` | warning | instance authored against another definition version |
+| `missing-workflow-input` | error (run time) | no value and no default |
+| `internal` | error | engine invariant violated (a bug) |
+
+Each diagnostic carries a location (node, port and/or interface id).
+
+The resulting `Plan` lists steps in topological order. Ties are broken by node
+id, so the order is a pure function of the workflow. Values are stored in
+numbered slots; implicit conversions are recorded per input; constants are
+converted once at compile time.
+
+### Execution
+
+`Executor::new(plan)` creates one `Node` object per step; they live as long as
+the executor, so stateful nodes keep state across runs until
+`Executor::reset()`.
+
+`Executor::run(inputs, options)`:
+
+1. Resolves workflow inputs (exact type required; defaults applied). Any
+   problem → nothing executes, status `failed`.
+2. Runs steps in plan order on the calling thread.
+3. A node that returns an error is `failed`; every node depending on it is
+   `skipped`; unrelated nodes still run.
+4. After `execute`, the engine checks that the node set exactly its declared
+   outputs with the declared types; violations fail the node (`internal`).
+5. Cancellation is checked before each node; long-running nodes may poll
+   `ctx.is_cancelled()`.
+
+Run status: `completed`, `failed`, `cancelled`. Each published output is
+`valid` with a value, or `invalid` with a reason. A part that fails its
+criteria is a **completed** run with a valid `false`; a run that could not
+measure is **failed** with invalid outputs. The two never collapse into one
+another.
+
+### Determinism and observability
+
+Given the same workflow, registry and inputs, execution order is identical.
+Every run returns per-node status, error and duration (monotonic clock), plus
+total wall time; total minus node time is engine overhead.
+
+### Capabilities
+
+Definitions declare `stateful`, `deterministic`, `side_effects`. The current
+engine performs **no** optimisation (it executes every node, in order), which
+trivially respects them. They exist now so that extensions carry the
+information before optimisations arrive.
+
+## Planned
+
+- Dead-node elimination, constant folding, caching — gated by capabilities;
+  side-effecting nodes are roots that are never removed.
+- Parallel scheduling of independent steps (the plan already has explicit
+  dependencies; side-effecting nodes keep their relative order).
+- Control flow as explicit constructs: conditional regions, bounded loops,
+  collection iteration, subgraph calls — each a node owning nested plans.
+- Variables with explicit scope and lifetime, distinct from dataflow values.
+- Event-driven and streaming execution on top of the same plan/executor.
+- Async and hardware nodes (Tokio introduced when the first one is built).
+- Breakpoints and intermediate-value inspection through executor hooks.
+- Node lifecycle beyond `execute`/`reset`: prepare, shutdown, state
+  serialization, training.
+- A serializable plan as the basis of the exported runtime.

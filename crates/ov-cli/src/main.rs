@@ -1,0 +1,454 @@
+//! `ov` — the OpenVision headless command-line interface.
+//!
+//! Exit codes: 0 success; 1 the workflow ran but did not complete, or a test
+//! failed; 2 the command could not be carried out (bad arguments, unreadable
+//! or invalid files, validation errors).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+use ov_core::{Diagnostic, InterfaceId, Registry, Value, core_types};
+use ov_engine::{
+    BenchOptions, ExecutionReport, Executor, NodeStatus, RunOptions, RunStatus, Stats, Validity,
+    Workflow, compile, run_benchmark, run_suite,
+};
+use serde::Serialize;
+
+#[derive(Parser)]
+#[command(name = "ov", version, about = "OpenVision headless workflow tools")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// List loaded extensions, types and node definitions.
+    Nodes {
+        /// Print machine-readable JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Validate a workflow and print its diagnostics.
+    Validate {
+        workflow: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Execute a workflow once and print its published outputs and timings.
+    Run {
+        workflow: PathBuf,
+        #[command(flatten)]
+        run: RunArgs,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a workflow test suite (`*.ovtest.json`).
+    Test {
+        suite: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Execute a workflow repeatedly and report timing statistics.
+    Bench {
+        workflow: PathBuf,
+        #[command(flatten)]
+        run: RunArgs,
+        /// Measured runs.
+        #[arg(long, default_value_t = 100)]
+        iterations: u32,
+        /// Unmeasured runs executed first.
+        #[arg(long, default_value_t = 10)]
+        warmup: u32,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(clap::Args)]
+struct RunArgs {
+    /// Workflow input, parsed according to its declared type. Repeatable.
+    #[arg(long = "input", short = 'i', value_name = "ID=VALUE")]
+    inputs: Vec<String>,
+    /// Directory for resolving relative paths [default: the workflow's directory].
+    #[arg(long)]
+    base_dir: Option<PathBuf>,
+}
+
+/// A failure that prevents the command from being carried out (exit code 2).
+struct Failure(String);
+
+impl<E: std::error::Error> From<E> for Failure {
+    fn from(error: E) -> Self {
+        Failure(error.to_string())
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match dispatch(cli.command) {
+        Ok(code) => code,
+        Err(Failure(message)) => {
+            eprintln!("error: {message}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Builds the registry of statically linked extensions. This composition is
+/// the only place that names concrete extensions.
+fn build_registry() -> Result<Registry, Failure> {
+    let mut registry = Registry::with_core()?;
+    registry.load(&ov_std::StdExtension)?;
+    registry.load(&ov_ext_example::ExampleExtension)?;
+    Ok(registry)
+}
+
+fn dispatch(command: Command) -> Result<ExitCode, Failure> {
+    let registry = build_registry()?;
+    match command {
+        Command::Nodes { json } => nodes(&registry, json),
+        Command::Validate { workflow, json } => validate(&registry, &workflow, json),
+        Command::Run {
+            workflow,
+            run,
+            json,
+        } => run_once(&registry, &workflow, &run, json),
+        Command::Test { suite, json } => test(&registry, &suite, json),
+        Command::Bench {
+            workflow,
+            run,
+            iterations,
+            warmup,
+            json,
+        } => bench(&registry, &workflow, &run, iterations, warmup, json),
+    }
+}
+
+fn print_json<T: Serialize>(value: &T) -> Result<(), Failure> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
+    if json {
+        #[derive(Serialize)]
+        struct NodeEntry<'a> {
+            #[serde(flatten)]
+            definition: &'a ov_core::NodeDefinition,
+            extension: &'a ov_core::ExtensionId,
+        }
+        #[derive(Serialize)]
+        struct Catalog<'a> {
+            extensions: Vec<&'a ov_core::ExtensionManifest>,
+            types: Vec<&'a ov_core::TypeDefinition>,
+            nodes: Vec<NodeEntry<'a>>,
+        }
+        print_json(&Catalog {
+            extensions: registry.extensions().collect(),
+            types: registry.types().collect(),
+            nodes: registry
+                .nodes()
+                .map(|node| NodeEntry {
+                    definition: &node.definition,
+                    extension: &node.extension,
+                })
+                .collect(),
+        })?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!("Extensions:");
+    for extension in registry.extensions() {
+        println!(
+            "  {} {} — {}",
+            extension.id, extension.version, extension.name
+        );
+    }
+    println!("Types:");
+    for ty in registry.types() {
+        println!("  {} — {}", ty.id, ty.display_name);
+    }
+    println!("Nodes:");
+    for node in registry.nodes() {
+        let definition = &node.definition;
+        let ports = |items: Vec<String>| items.join(", ");
+        println!(
+            "  {} v{} — {} [{}]",
+            definition.id, definition.version, definition.display_name, node.extension
+        );
+        println!(
+            "      in:  {}",
+            ports(
+                definition
+                    .inputs
+                    .iter()
+                    .map(|p| format!("{}: {}", p.id, p.ty))
+                    .collect()
+            )
+        );
+        println!(
+            "      out: {}",
+            ports(
+                definition
+                    .outputs
+                    .iter()
+                    .map(|p| format!("{}: {}", p.id, p.ty))
+                    .collect()
+            )
+        );
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn validate(registry: &Registry, path: &Path, json: bool) -> Result<ExitCode, Failure> {
+    let workflow = Workflow::load(path)?;
+    let result = compile(&workflow, registry);
+    if json {
+        #[derive(Serialize)]
+        struct Output<'a> {
+            valid: bool,
+            diagnostics: &'a [Diagnostic],
+        }
+        print_json(&Output {
+            valid: result.plan.is_some(),
+            diagnostics: &result.diagnostics,
+        })?;
+    } else {
+        for diagnostic in &result.diagnostics {
+            println!("{diagnostic}");
+        }
+        match &result.plan {
+            Some(plan) => {
+                let order: Vec<&str> = plan.order().map(|id| id.as_str()).collect();
+                println!("valid — execution order: {}", order.join(" → "));
+            }
+            None => println!("invalid"),
+        }
+    }
+    Ok(if result.plan.is_some() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
+}
+
+/// Loads and compiles a workflow and prepares everything needed to run it.
+fn prepare(
+    registry: &Registry,
+    path: &Path,
+    args: &RunArgs,
+) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), Failure> {
+    let workflow = Workflow::load(path)?;
+    let result = compile(&workflow, registry);
+    for diagnostic in &result.diagnostics {
+        eprintln!("{diagnostic}");
+    }
+    let Some(plan) = result.plan else {
+        return Err(Failure(format!("workflow `{}` is invalid", path.display())));
+    };
+
+    let mut inputs = BTreeMap::new();
+    for argument in &args.inputs {
+        let Some((id, text)) = argument.split_once('=') else {
+            return Err(Failure(format!(
+                "input `{argument}` must have the form ID=VALUE"
+            )));
+        };
+        let id = InterfaceId::new(id)?;
+        let Some(decl) = workflow.inputs.get(&id) else {
+            return Err(Failure(format!("the workflow declares no input `{id}`")));
+        };
+        let bad = |expected: &str| Failure(format!("input `{id}`: `{text}` is not {expected}"));
+        let value = if decl.ty == core_types::STRING {
+            Value::from(text)
+        } else if decl.ty == core_types::BOOL {
+            Value::Bool(text.parse().map_err(|_| bad("`true` or `false`"))?)
+        } else if decl.ty == core_types::INT {
+            Value::Int(text.parse().map_err(|_| bad("an integer"))?)
+        } else if decl.ty == core_types::FLOAT {
+            Value::Float(text.parse().map_err(|_| bad("a number"))?)
+        } else {
+            return Err(Failure(format!(
+                "input `{id}` has type `{}`, which cannot be given on the command line",
+                decl.ty
+            )));
+        };
+        inputs.insert(id, value);
+    }
+
+    let base_dir = match &args.base_dir {
+        Some(dir) => dir.clone(),
+        None => path.parent().unwrap_or(Path::new("")).to_path_buf(),
+    };
+    let options = RunOptions {
+        base_dir,
+        ..RunOptions::default()
+    };
+    Ok((Executor::new(plan)?, inputs, options))
+}
+
+fn millis(nanoseconds: f64) -> String {
+    format!("{:.4} ms", nanoseconds / 1e6)
+}
+
+fn print_report(report: &ExecutionReport) {
+    println!("status: {:?}", report.status);
+    for diagnostic in &report.diagnostics {
+        println!("  {diagnostic}");
+    }
+    println!("outputs:");
+    for (id, published) in &report.outputs {
+        let unit = published
+            .unit
+            .as_ref()
+            .map(|unit| format!(" {unit}"))
+            .unwrap_or_default();
+        match (&published.validity, &published.value) {
+            (Validity::Valid, Some(value)) => println!("  {id} = {value}{unit}"),
+            (Validity::Invalid { reason }, _) => println!("  {id} = <invalid: {reason}>"),
+            (Validity::Valid, None) => println!("  {id} = <missing>"),
+        }
+    }
+    println!("nodes:");
+    for node in &report.nodes {
+        let status = match node.status {
+            NodeStatus::Ok => "ok",
+            NodeStatus::Failed => "FAILED",
+            NodeStatus::Skipped => "skipped",
+        };
+        let duration = millis(node.duration.as_nanos() as f64);
+        print!(
+            "  {:<16} {:<28} {:<8} {:>12}",
+            node.node.as_str(),
+            node.node_type.as_str(),
+            status,
+            duration
+        );
+        match &node.error {
+            Some(error) => println!("  {error}"),
+            None => println!(),
+        }
+    }
+    println!(
+        "total: {} (nodes {}, engine overhead {})",
+        millis(report.total_duration.as_nanos() as f64),
+        millis(report.node_duration().as_nanos() as f64),
+        millis(
+            report
+                .total_duration
+                .saturating_sub(report.node_duration())
+                .as_nanos() as f64
+        ),
+    );
+}
+
+fn run_once(
+    registry: &Registry,
+    path: &Path,
+    args: &RunArgs,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let (mut executor, inputs, options) = prepare(registry, path, args)?;
+    let report = executor.run(&inputs, &options);
+    if json {
+        print_json(&report)?;
+    } else {
+        print_report(&report);
+    }
+    Ok(if report.status == RunStatus::Completed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn test(registry: &Registry, suite: &Path, json: bool) -> Result<ExitCode, Failure> {
+    let report = match run_suite(suite, registry) {
+        Ok(report) => report,
+        Err(ov_engine::TestError::Compile { path, diagnostics }) => {
+            for diagnostic in &diagnostics {
+                eprintln!("{diagnostic}");
+            }
+            return Err(Failure(format!("workflow `{}` is invalid", path.display())));
+        }
+        Err(error) => return Err(error.into()),
+    };
+    if json {
+        print_json(&report)?;
+    } else {
+        for case in &report.cases {
+            println!(
+                "{} {}",
+                if case.passed { "PASS" } else { "FAIL" },
+                case.name
+            );
+            for failure in &case.failures {
+                println!("     {failure}");
+            }
+        }
+        let passed = report.cases.iter().filter(|case| case.passed).count();
+        println!("{passed} of {} cases passed", report.cases.len());
+    }
+    Ok(if report.passed() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
+}
+
+fn bench(
+    registry: &Registry,
+    path: &Path,
+    args: &RunArgs,
+    iterations: u32,
+    warmup: u32,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let (mut executor, inputs, options) = prepare(registry, path, args)?;
+    let report = match run_benchmark(
+        &mut executor,
+        &inputs,
+        &options,
+        BenchOptions { warmup, iterations },
+    ) {
+        Ok(report) => report,
+        Err(ov_engine::BenchError::RunFailed { run, report }) => {
+            print_report(&report);
+            eprintln!("error: run {run} did not complete; nothing was measured");
+            return Ok(ExitCode::from(1));
+        }
+        Err(error) => return Err(error.into()),
+    };
+    if json {
+        print_json(&report)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!(
+        "{} measured runs after {} warm-up runs",
+        report.iterations, report.warmup
+    );
+    println!(
+        "{:<28} {:>12} {:>12} {:>12} {:>12} {:>12} {:>12}",
+        "", "min", "mean", "median", "p95", "p99", "max"
+    );
+    let row = |label: &str, stats: &Stats| {
+        println!(
+            "{:<28} {:>12} {:>12} {:>12} {:>12} {:>12} {:>12}",
+            label,
+            millis(stats.min_ns as f64),
+            millis(stats.mean_ns),
+            millis(stats.median_ns as f64),
+            millis(stats.p95_ns as f64),
+            millis(stats.p99_ns as f64),
+            millis(stats.max_ns as f64),
+        );
+    };
+    for node in &report.nodes {
+        row(node.node.as_str(), &node.stats);
+    }
+    row("(engine overhead)", &report.overhead);
+    row("total", &report.total);
+    Ok(ExitCode::SUCCESS)
+}
