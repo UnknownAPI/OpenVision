@@ -1,0 +1,7 @@
+# Keep LF line endings on every platform: workflow files are written
+# deterministically with LF and must not show up as modified after a save.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bmp binary
