@@ -13,7 +13,7 @@
   import ValueField from '$lib/editors/ValueField.svelte';
   import { formatDuration, typeColor } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
-  import { initialLiteral, isConcrete, isSerializable, typeIdText, typesEqual } from '$lib/types';
+  import { initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -130,7 +130,7 @@
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="inspector">
   <div class="ov-section">Inspector</div>
-  <div class="selectable min-h-0 flex-1 overflow-y-auto">
+  <div class="ov-text min-h-0 flex-1 overflow-y-auto">
     {#if view}
       <div class="border-b p-2">
         <div class="text-sm font-semibold">{view.title}</div>
@@ -221,7 +221,7 @@
                 value={mode}
                 onchange={(event) => setMode(row, event.currentTarget.value)}
               >
-                <option value="default">{defaultOf(row.id) === null ? 'Unbound' : 'Default'}</option>
+                <option value="default">{defaultOf(row.id) === null && shapeOf(row.type, model.types) !== 'optional' ? 'Unbound' : 'Default'}</option>
                 {#if canEdit || mode === 'const'}<option value="const">Constant</option>{/if}
                 <option value="input">Workflow input</option>
                 {#if mode === 'connection'}<option value="connection">Connection</option>{/if}

@@ -73,6 +73,23 @@ pub struct DocumentState {
     pub layout_warning: Option<String>,
 }
 
+/// One port of one node.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct PortRef {
+    pub node: NodeId,
+    pub port: PortId,
+}
+
+/// Which side of a node a port is on.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PortDirection {
+    Input,
+    Output,
+}
+
 /// A change to editor-only state. Never affects the workflow, its revision
 /// or the undo history.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -326,6 +343,85 @@ impl Session {
     /// Validates the current workflow.
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
         compile(&self.workflow, &self.registry).diagnostics
+    }
+
+    /// The ports a connection starting at the given port could end at
+    /// without making the node at its receiving end invalid.
+    ///
+    /// Each candidate is tried on a copy of the workflow with the real
+    /// compiler, so the answer accounts for implicit conversions, generic
+    /// inference, capability constraints and cycles exactly as validation
+    /// will. Frontends use it for feedback while a connection is dragged;
+    /// they do not judge compatibility themselves.
+    pub fn connection_candidates(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        direction: PortDirection,
+    ) -> Vec<PortRef> {
+        let baseline = compile(&self.workflow, &self.registry).diagnostics;
+        let mut pairs: Vec<(PortRef, PortRef)> = Vec::new();
+        for (other, instance) in &self.workflow.nodes {
+            if other == node {
+                continue;
+            }
+            let Some(registered) = self.registry.node(&instance.ty) else {
+                continue;
+            };
+            let here = PortRef {
+                node: node.clone(),
+                port: port.clone(),
+            };
+            match direction {
+                PortDirection::Output => {
+                    for input in &registered.definition.inputs {
+                        let there = PortRef {
+                            node: other.clone(),
+                            port: input.id.clone(),
+                        };
+                        pairs.push((here.clone(), there));
+                    }
+                }
+                PortDirection::Input => {
+                    for output in &registered.definition.outputs {
+                        let there = PortRef {
+                            node: other.clone(),
+                            port: output.id.clone(),
+                        };
+                        pairs.push((there, here.clone()));
+                    }
+                }
+            }
+        }
+
+        let mut candidates = Vec::new();
+        for (from, to) in pairs {
+            let mut trial = self.workflow.clone();
+            let command = EditCommand::Connect {
+                from_node: from.node.clone(),
+                from_port: from.port.clone(),
+                to_node: to.node.clone(),
+                to_port: to.port.clone(),
+            };
+            if edit::apply(&mut trial, &self.registry, command).is_err() {
+                continue;
+            }
+            let introduced_problem = compile(&trial, &self.registry)
+                .diagnostics
+                .iter()
+                .filter(|diagnostic| diagnostic.is_error() && !baseline.contains(diagnostic))
+                .any(|diagnostic| {
+                    diagnostic.code == "cycle"
+                        || diagnostic.location.node.as_ref() == Some(&to.node)
+                });
+            if !introduced_problem {
+                candidates.push(match direction {
+                    PortDirection::Output => to,
+                    PortDirection::Input => from,
+                });
+            }
+        }
+        candidates
     }
 
     /// A full snapshot for a frontend.

@@ -33,7 +33,7 @@
       }
     },
     {
-      "description": "Arithmetic, logic and basic image-processing nodes.",
+      "description": "Arithmetic, logic, collection and basic image-processing nodes.",
       "id": "openvision.std",
       "license": "Apache-2.0",
       "name": "OpenVision Standard Library",
@@ -44,7 +44,7 @@
       },
       "version": {
         "major": 0,
-        "minor": 1,
+        "minor": 2,
         "patch": 0
       }
     }
@@ -282,6 +282,900 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Collections/List",
+        "description": "True when every item is true (also for an empty list).",
+        "display_name": "All",
+        "id": "std.list.all",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "True when at least one item is true.",
+        "display_name": "Any",
+        "id": "std.list.any",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The list with one more item at its end.",
+        "display_name": "Append",
+        "id": "std.list.append",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The items of A followed by those of B.",
+        "display_name": "Concatenate",
+        "id": "std.list.concat",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "True when an item of the list equals Item.",
+        "display_name": "Contains",
+        "id": "std.list.contains",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "equatable"
+            ],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "A list without elements. Choose the element type in the inspector.",
+        "display_name": "Empty List",
+        "id": "std.list.empty",
+        "inputs": [],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The first item, or none for an empty list.",
+        "display_name": "First",
+        "id": "std.list.first",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The item at a zero-based index, or none when the index is outside the list.",
+        "display_name": "Get Item",
+        "id": "std.list.get",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": 0,
+            "description": "",
+            "display_name": "Index",
+            "id": "index",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The last item, or none for an empty list.",
+        "display_name": "Last",
+        "id": "std.list.last",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The number of items in a list.",
+        "display_name": "Length",
+        "id": "std.list.length",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Length",
+            "id": "result",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The largest item, or none for an empty list.",
+        "display_name": "Maximum",
+        "id": "std.list.max",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The smallest item, or none for an empty list.",
+        "display_name": "Minimum",
+        "id": "std.list.min",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The integers Start, Start + 1, … — Count of them.",
+        "display_name": "Range",
+        "id": "std.list.range",
+        "inputs": [
+          {
+            "default": 0,
+            "description": "",
+            "display_name": "Start",
+            "id": "start",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The items in the opposite order.",
+        "display_name": "Reverse",
+        "id": "std.list.reverse",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "A list holding one item.",
+        "display_name": "List Of One",
+        "id": "std.list.single",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Item",
+            "id": "item",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The items in ascending order (descending on request). Equal items keep their relative order. Floats are ordered totally: NaN sorts after every number.",
+        "display_name": "Sort",
+        "id": "std.list.sort",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": false,
+            "description": "",
+            "display_name": "Descending",
+            "id": "descending",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "comparable"
+            ],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/List",
+        "description": "The sum of the items; zero for an empty list. Fails when an integer sum overflows or a float sum is not finite.",
+        "display_name": "Sum",
+        "id": "std.list.sum",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Sum",
+            "id": "result",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "numeric"
+            ],
+            "description": "The type of the elements.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Logic",
         "description": "True when both inputs are true.",
         "display_name": "And",
@@ -311,6 +1205,59 @@
           }
         ],
         "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
+        "description": "True when A and B are the same value. Works for every type that can be compared for equality; an integer and a float are compared as floats.",
+        "display_name": "Equal",
+        "id": "std.logic.equal",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "equatable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
         "version": 1
       },
       "extension": "openvision.std"
@@ -356,6 +1303,59 @@
           "stateful": false
         },
         "category": "Logic",
+        "description": "True when A and B differ.",
+        "display_name": "Not Equal",
+        "id": "std.logic.not_equal",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "equatable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
         "description": "True when at least one input is true.",
         "display_name": "Or",
         "id": "std.logic.or",
@@ -381,6 +1381,139 @@
             "display_name": "Result",
             "id": "result",
             "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
+        "description": "If True when the condition holds, otherwise If False. Both inputs are always computed: this chooses between two values, it does not skip work.",
+        "display_name": "Select",
+        "id": "std.logic.select",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Condition",
+            "id": "condition",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "If True",
+            "id": "if_true",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "If False",
+            "id": "if_false",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
+        "description": "True when exactly one input is true.",
+        "display_name": "Exclusive Or",
+        "id": "std.logic.xor",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "The magnitude of the value.",
+        "display_name": "Absolute Value",
+        "id": "std.math.abs",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
           }
         ],
         "type_params": [],
@@ -436,6 +1569,86 @@
           "stateful": false
         },
         "category": "Math",
+        "description": "The smallest integer not below the value.",
+        "display_name": "Ceiling",
+        "id": "std.math.ceil",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "The value limited to the range from Low to High. Fails when Low is greater than High or a bound is not a number.",
+        "display_name": "Clamp",
+        "id": "std.math.clamp",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Low",
+            "id": "low",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "High",
+            "id": "high",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
         "description": "A ÷ B. Fails when B is zero.",
         "display_name": "Divide",
         "id": "std.math.divide",
@@ -461,6 +1674,39 @@
             "display_name": "Result",
             "id": "result",
             "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "The largest integer not above the value.",
+        "display_name": "Floor",
+        "id": "std.math.floor",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.int"
           }
         ],
         "type_params": [],
@@ -636,6 +1882,86 @@
           "stateful": false
         },
         "category": "Math",
+        "description": "The larger of A and B.",
+        "display_name": "Maximum",
+        "id": "std.math.max",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "The smaller of A and B.",
+        "display_name": "Minimum",
+        "id": "std.math.min",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
         "description": "A × B.",
         "display_name": "Multiply",
         "id": "std.math.multiply",
@@ -661,6 +1987,39 @@
             "display_name": "Result",
             "id": "result",
             "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "The nearest integer; halves round away from zero. Fails when the value is not finite or outside the integer range.",
+        "display_name": "Round",
+        "id": "std.math.round",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.int"
           }
         ],
         "type_params": [],
@@ -704,6 +2063,248 @@
           }
         ],
         "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/Optional",
+        "description": "True when the optional holds a value.",
+        "display_name": "Is Present",
+        "id": "std.optional.is_present",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Optional",
+            "id": "optional",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/Optional",
+        "description": "An optional that holds nothing. Choose the value type in the inspector.",
+        "display_name": "None",
+        "id": "std.optional.none",
+        "inputs": [],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Optional",
+            "id": "optional",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/Optional",
+        "description": "The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected.",
+        "display_name": "Require",
+        "id": "std.optional.require",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Optional",
+            "id": "optional",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/Optional",
+        "description": "An optional that holds the value.",
+        "display_name": "Some",
+        "id": "std.optional.some",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Optional",
+            "id": "optional",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/Optional",
+        "description": "The held value, or Fallback when there is none.",
+        "display_name": "Value Or",
+        "id": "std.optional.unwrap_or",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Optional",
+            "id": "optional",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fallback",
+            "id": "fallback",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
         "version": 1
       },
       "extension": "openvision.std"

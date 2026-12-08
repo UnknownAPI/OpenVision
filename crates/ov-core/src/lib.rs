@@ -12,6 +12,7 @@ pub mod id;
 pub mod image;
 pub mod node;
 pub mod registry;
+pub mod structs;
 pub mod types;
 pub mod value;
 
@@ -31,6 +32,7 @@ pub use registry::{
     RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION, TypeError, ValueCheck,
     Version,
 };
+pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
 pub use types::{
     Capability, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities,
     TypeDefinition, TypeKind, TypeParameter,

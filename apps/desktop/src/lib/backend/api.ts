@@ -11,6 +11,10 @@ import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
+import type { NodeId } from '$lib/bindings/NodeId';
+import type { PortDirection } from '$lib/bindings/PortDirection';
+import type { PortId } from '$lib/bindings/PortId';
+import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
 import type { Preview } from './preview';
 
@@ -22,6 +26,8 @@ export interface Backend {
   /** `null` saves to the document's current path. */
   saveDocument(path: string | null): Promise<DocumentState>;
   applyEdit(command: EditCommand): Promise<DocumentState>;
+  /** The ports a connection starting at this port could end at, judged by the compiler. */
+  connectionCandidates(node: NodeId, port: PortId, direction: PortDirection): Promise<PortRef[]>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;

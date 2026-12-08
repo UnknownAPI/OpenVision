@@ -129,6 +129,9 @@ stored in workflows: never rename one. `examples/extensions/ov-ext-example`
 **Structure** — named, typed fields (`TypeDefinition::structure` with
 `FieldDefinition`s). Values are built with `Value::structure` and read with
 `Value::as_struct`. Tested in `crates/ov-engine/tests/types.rs`.
+`registrar.register_struct_nodes(&definition, "Category")` generates the two
+nodes users need to work with it: `<type id>.make` (one input per field) and
+`<type id>.fields` (one output per field).
 
 **Opaque** — any Rust type: implement `CustomValue` for it, register a
 `TypeDefinition` with the same `TypeId`, and wrap instances with

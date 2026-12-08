@@ -3,6 +3,7 @@
 //! A regular extension: it depends only on `ov-core` and registers its nodes
 //! through the same [`Extension`] contract available to third parties.
 
+mod collections;
 mod image;
 mod logic;
 mod math;
@@ -18,10 +19,10 @@ impl Extension for StdExtension {
         ExtensionManifest {
             id: ExtensionId::from_static("openvision.std"),
             name: "OpenVision Standard Library".into(),
-            version: Version::new(0, 1, 0),
+            version: Version::new(0, 2, 0),
             sdk_version: SDK_VERSION,
             license: "Apache-2.0".into(),
-            description: "Arithmetic, logic and basic image-processing nodes.".into(),
+            description: "Arithmetic, logic, collection and basic image-processing nodes.".into(),
         }
     }
 
@@ -29,6 +30,7 @@ impl Extension for StdExtension {
         math::register(registrar);
         logic::register(registrar);
         image::register(registrar);
+        collections::register(registrar);
         Ok(())
     }
 }

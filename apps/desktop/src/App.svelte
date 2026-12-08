@@ -66,7 +66,7 @@
   <Toolbar {model} />
   {#if model.error}
     <div
-      class="selectable flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
+      class="ov-text flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
       role="alert"
       data-testid="error-banner"
     >

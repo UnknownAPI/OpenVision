@@ -15,6 +15,7 @@
     type Viewport,
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
+  import { connection, mayConnect } from '$lib/graph/connection.svelte';
   import { NODE_MIME } from '$lib/graph/dnd';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -135,6 +136,18 @@
     maxZoom={3}
     deleteKey={['Delete', 'Backspace']}
     onbeforeconnect={connect}
+    onconnectstart={(_event, { nodeId, handleId, handleType }) => {
+      if (nodeId && handleId) void model.beginConnection(nodeId, handleId, handleType === 'source' ? 'output' : 'input');
+    }}
+    onconnectend={() => model.endConnection()}
+    isValidConnection={(candidate) => {
+      // Whichever end is not where the drag started must be a candidate.
+      const pending = connection.pending;
+      if (!pending || !candidate.sourceHandle || !candidate.targetHandle) return true;
+      return pending.direction === 'output'
+        ? mayConnect(candidate.target, candidate.targetHandle)
+        : mayConnect(candidate.source, candidate.sourceHandle);
+    }}
     onbeforedelete={remove}
     onnodedragstop={({ nodes: dragged }) => moved(dragged)}
     onselectionchange={({ nodes: selected }) => selectionChanged(selected)}

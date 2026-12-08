@@ -19,7 +19,7 @@ import type { Type } from '$lib/bindings/Type';
 import type { TypeVarId } from '$lib/bindings/TypeVarId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import { formatConstant, formatValue } from '$lib/format';
-import { formatType, type TypeMap } from '$lib/types';
+import { formatType, shapeOf, type TypeMap } from '$lib/types';
 
 export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input';
 
@@ -167,8 +167,10 @@ export function projectGraph(
       let kind: BindingKind;
       let detail: string;
       if (!binding) {
-        kind = port.default === null ? 'unbound' : 'default';
-        detail = port.default === null ? '' : formatConstant(port.default, type, types);
+        // An optional input left unbound is absent, not missing.
+        const absent = port.default === null && type !== null && shapeOf(type, types) === 'optional';
+        kind = port.default === null && !absent ? 'unbound' : 'default';
+        detail = absent ? 'none' : port.default === null ? '' : formatConstant(port.default, type, types);
       } else if ('const' in binding) {
         kind = 'const';
         detail = formatConstant(binding.const, type, types);

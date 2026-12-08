@@ -13,7 +13,9 @@ import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
+import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
 import { projectGraph, type Graph } from '$lib/graph/projection';
+import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
 import type { TypeId } from '$lib/bindings/TypeId';
 import type { TypeMap } from '$lib/types';
@@ -115,6 +117,23 @@ export class AppModel {
   async #confirmDiscard(): Promise<boolean> {
     if (!this.doc?.dirty) return true;
     return this.#backend.confirm('The workflow has unsaved changes. Discard them?');
+  }
+
+  /**
+   * A connection drag started: ask the backend where it may end. A failure
+   * only means no feedback; the connection itself is validated when made.
+   */
+  async beginConnection(node: NodeId, port: PortId, direction: PortDirection): Promise<void> {
+    beginConnection(node, port, direction);
+    try {
+      setCandidates(node, port, await this.#backend.connectionCandidates(node, port, direction));
+    } catch {
+      // Leave every port available.
+    }
+  }
+
+  endConnection(): void {
+    endConnection();
   }
 
   async newDocument(): Promise<void> {

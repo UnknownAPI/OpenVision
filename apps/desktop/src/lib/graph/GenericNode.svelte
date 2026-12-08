@@ -8,6 +8,7 @@
   import CircleX from '@lucide/svelte/icons/circle-x';
   import ImageIcon from '@lucide/svelte/icons/image';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import { portFeedback } from '$lib/graph/connection.svelte';
   import type { NodeView } from '$lib/graph/projection';
   import type { Type } from '$lib/bindings/Type';
   import { formatDuration, typeColor } from '$lib/format';
@@ -56,10 +57,22 @@
     {/if}
     {#if data.collapsed}
       {#each data.inputs as port (port.id)}
-        <Handle type="target" position={Position.Left} id={port.id} style={handleStyle(port.type)} />
+        <Handle
+            type="target"
+            position={Position.Left}
+            id={port.id}
+            style={handleStyle(port.type)}
+            class="ov-port-{portFeedback(data.nodeId, port.id, 'input')}"
+          />
       {/each}
       {#each data.outputs as port (port.id)}
-        <Handle type="source" position={Position.Right} id={port.id} style={handleStyle(port.type)} />
+        <Handle
+            type="source"
+            position={Position.Right}
+            id={port.id}
+            style={handleStyle(port.type)}
+            class="ov-port-{portFeedback(data.nodeId, port.id, 'output')}"
+          />
       {/each}
     {/if}
   </div>
@@ -72,7 +85,13 @@
           title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="input-{port.id}"
         >
-          <Handle type="target" position={Position.Left} id={port.id} style={handleStyle(port.type)} />
+          <Handle
+            type="target"
+            position={Position.Left}
+            id={port.id}
+            style={handleStyle(port.type)}
+            class="ov-port-{portFeedback(data.nodeId, port.id, 'input')}"
+          />
           <span class="truncate" class:text-destructive={port.hasError}>{port.name}</span>
           <span class="ml-auto max-w-28 truncate font-mono text-[10px] text-muted-foreground">
             {#if port.kind === 'const' || port.kind === 'default'}
@@ -98,12 +117,18 @@
           </span>
           {#if port.published}<span class="text-[10px] text-primary" title="Published workflow output">⇢</span>{/if}
           <span class="truncate">{port.name}</span>
-          <Handle type="source" position={Position.Right} id={port.id} style={handleStyle(port.type)} />
+          <Handle
+            type="source"
+            position={Position.Right}
+            id={port.id}
+            style={handleStyle(port.type)}
+            class="ov-port-{portFeedback(data.nodeId, port.id, 'output')}"
+          />
         </div>
       {/each}
     </div>
     {#if data.runError}
-      <div class="selectable border-t border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">
+      <div class="ov-text border-t border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">
         {data.runError.message}
       </div>
     {/if}

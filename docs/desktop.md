@@ -143,6 +143,17 @@ compiler resolved for every port (`DocumentState.node_types`). From those:
 `editors.test.ts` renders all of these for the standard library's enum, the
 example extension's enum and for definitions invented inside the test.
 
+### Feedback while connecting
+
+When a connection is dragged from a port, the editor asks the backend which
+ports it may end at (`connection_candidates`). The backend tries each one
+with the compiler on a copy of the workflow, so implicit conversions, generic
+inference, capability constraints and cycles are judged exactly as validation
+judges them. Candidates are outlined, the others are dimmed and refuse the
+drop. Until the answer arrives nothing is ruled out; a port whose source type
+is still unknown (an unresolved generic node) is not ruled out either. The
+connection is validated again when it is made.
+
 ### Extension points
 
 `lib/extensibility/registry.ts` defines four registries, keyed by the same
@@ -232,9 +243,6 @@ Stated so that nothing here is mistaken for more than it is.
   extension values must be connected or bound to a workflow input.
 - **Structure types come from extensions.** They cannot be defined in the
   editor yet.
-- **Connections are not validated while dragging.** Any two ports can be
-  joined; an incompatible connection is then reported by validation and
-  drawn dashed in red.
 - **No progress during a run**, and results appear only when it finishes. A
   run can be cancelled; nodes observe cancellation between steps.
 - **Image viewer:** nearest-neighbour previews, 8-bit formats, no overlays,

@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ov_core::{
-    InterfaceId, Literal, NodeId, NodeTypeId, PixelFormat, PortId, Registry, Scalar, ValueSummary,
-    core_types,
+    InterfaceId, Literal, NodeId, NodeTypeId, PixelFormat, PortId, Registry, Scalar, Type, TypeId,
+    TypeVarId, ValueSummary, core_types,
 };
 use ov_engine::{
     Binding, NodeStatus, OutputSource, RunStatus, Validity, WorkflowInput, WorkflowOutput,
@@ -227,6 +227,307 @@ fn builds_validates_and_runs_a_workflow_from_scratch() {
         published(&run, "small"),
         ValueSummary::Scalar(Scalar::Bool(false))
     );
+}
+
+fn connect(s: &mut Session, from: (&str, &str), to: (&str, &str)) {
+    s.apply(EditCommand::Connect {
+        from_node: node(from.0),
+        from_port: port(from.1),
+        to_node: node(to.0),
+        to_port: port(to.1),
+    })
+    .unwrap();
+}
+
+fn publish(s: &mut Session, id: &str, ty: Type, source: (&str, &str)) {
+    s.apply(EditCommand::SetWorkflowOutput {
+        id: interface(id),
+        output: WorkflowOutput {
+            ty,
+            description: String::new(),
+            unit: None,
+            source: OutputSource {
+                node: node(source.0),
+                port: port(source.1),
+            },
+        },
+    })
+    .unwrap();
+}
+
+fn list_of(inner: Type) -> Type {
+    Type::list(inner)
+}
+
+#[test]
+fn generic_collection_nodes_resolve_and_execute_in_a_workflow() {
+    let mut s = session();
+    // measurements: List<Float> input → sort → first/last/length/sum.
+    s.apply(EditCommand::SetWorkflowInput {
+        id: interface("measurements"),
+        input: WorkflowInput {
+            ty: list_of(core_types::FLOAT.into()),
+            description: String::new(),
+            default: Some(Literal::List(vec![
+                Literal::Float(10.2),
+                Literal::Int(9),
+                Literal::Float(10.05),
+            ])),
+        },
+    })
+    .unwrap();
+    for ty in [
+        "std.list.sort",
+        "std.list.first",
+        "std.list.last",
+        "std.list.length",
+        "std.list.sum",
+        "std.list.append",
+        "std.optional.unwrap_or",
+    ] {
+        add(&mut s, ty);
+    }
+    s.apply(EditCommand::SetBinding {
+        node: node("sort"),
+        port: port("list"),
+        binding: Some(Binding::Input(interface("measurements"))),
+    })
+    .unwrap();
+    for consumer in ["first", "last", "length", "sum", "append"] {
+        connect(&mut s, ("sort", "result"), (consumer, "list"));
+    }
+    // An integer constant appended to a list of floats is decoded as a float.
+    set_const(&mut s, "append", "item", Literal::Int(11));
+    connect(&mut s, ("first", "item"), ("unwrap_or", "optional"));
+    set_const(&mut s, "unwrap_or", "fallback", Literal::Float(-1.0));
+
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    // The backend reports what every generic port resolved to.
+    let float: Type = core_types::FLOAT.into();
+    let t = TypeVarId::new("t").unwrap();
+    let sort = &state.node_types[&node("sort")];
+    assert_eq!(sort.type_args[&t], float);
+    assert_eq!(sort.outputs[&port("result")], list_of(float.clone()));
+    assert_eq!(
+        state.node_types[&node("first")].outputs[&port("item")],
+        Type::optional(float.clone())
+    );
+    assert_eq!(
+        state.node_types[&node("sum")].outputs[&port("result")],
+        float
+    );
+    assert_eq!(
+        state.node_types[&node("unwrap_or")].outputs[&port("value")],
+        float
+    );
+
+    publish(&mut s, "smallest", float.clone(), ("unwrap_or", "value"));
+    publish(
+        &mut s,
+        "largest",
+        Type::optional(float.clone()),
+        ("last", "item"),
+    );
+    publish(
+        &mut s,
+        "count",
+        core_types::INT.into(),
+        ("length", "result"),
+    );
+    publish(&mut s, "total", float.clone(), ("sum", "result"));
+    publish(
+        &mut s,
+        "extended",
+        list_of(float.clone()),
+        ("append", "result"),
+    );
+
+    let run = s.run().unwrap();
+    assert_eq!(run.report.status, RunStatus::Completed, "{:?}", run.report);
+    assert_eq!(
+        published(&run, "smallest"),
+        ValueSummary::Scalar(Scalar::Float(9.0))
+    );
+    assert_eq!(
+        published(&run, "count"),
+        ValueSummary::Scalar(Scalar::Int(3))
+    );
+    assert_eq!(
+        published(&run, "total"),
+        ValueSummary::Scalar(Scalar::Float(29.25))
+    );
+    let json = |id: &str| serde_json::to_value(published(&run, id)).unwrap();
+    assert_eq!(
+        json("largest"),
+        serde_json::json!({
+            "kind": "optional",
+            "type": {"type": "core.optional", "args": ["core.float"]},
+            "value": 10.2
+        })
+    );
+    assert_eq!(
+        json("extended")["items"],
+        serde_json::json!([9.0, 10.05, 10.2, 11.0])
+    );
+
+    // An empty list: nothing breaks, the optional results are simply absent.
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: interface("measurements"),
+        value: Some(Literal::List(Vec::new())),
+    });
+    let run = s.run().unwrap();
+    assert_eq!(run.report.status, RunStatus::Completed);
+    assert_eq!(
+        published(&run, "smallest"),
+        ValueSummary::Scalar(Scalar::Float(-1.0))
+    );
+    assert_eq!(
+        serde_json::to_value(published(&run, "largest")).unwrap()["value"],
+        serde_json::Value::Null
+    );
+
+    // Re-wiring changes what a generic node resolves to: the sum of a list
+    // of integers is an integer (and still fits the published float).
+    add(&mut s, "std.list.range");
+    set_const(&mut s, "range", "count", Literal::Int(4));
+    connect(&mut s, ("range", "list"), ("sum", "list"));
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    assert_eq!(
+        state.node_types[&node("sum")].outputs[&port("result")],
+        Type::from(core_types::INT)
+    );
+    assert_eq!(
+        published(&s.run().unwrap(), "total"),
+        ValueSummary::Scalar(Scalar::Float(6.0))
+    );
+
+    // A list where an optional is expected is refused by the compiler, and
+    // the workflow can no longer run.
+    connect(&mut s, ("range", "list"), ("unwrap_or", "optional"));
+    let state = s.state();
+    assert!(!state.valid);
+    assert!(
+        state
+            .diagnostics
+            .iter()
+            .any(|d| d.is_error() && d.location.node == Some(node("unwrap_or"))),
+        "{:?}",
+        state.diagnostics
+    );
+    assert!(matches!(s.begin_run(), Err(SessionError::Invalid { .. })));
+}
+
+#[test]
+fn connection_candidates_come_from_the_compiler() {
+    use ov_session::{PortDirection, PortRef};
+    let mut s = session();
+    for ty in [
+        "std.list.range",  // range: List<Int>
+        "std.list.sum",    // sum: List<T: Numeric> -> T
+        "std.list.all",    // all: List<Bool> -> Bool
+        "std.math.add",    // add: Float, Float -> Float
+        "std.logic.not",   // not: Bool -> Bool
+        "std.list.length", // length: List<T> -> Int
+    ] {
+        add(&mut s, ty);
+    }
+    let at = |n: &str, p: &str| PortRef {
+        node: node(n),
+        port: port(p),
+    };
+    let from_output = |s: &Session, n: &str, p: &str| {
+        s.connection_candidates(&node(n), &port(p), PortDirection::Output)
+    };
+
+    // A List<Int> fits the generic list inputs, not List<Bool> or scalars.
+    let targets = from_output(&s, "range", "list");
+    assert_eq!(targets, [at("length", "list"), at("sum", "list")]);
+
+    // An Int output fits Float inputs through the implicit conversion, and
+    // Int inputs; never a Bool input.
+    let targets = from_output(&s, "length", "result");
+    assert_eq!(
+        targets,
+        [
+            at("add", "a"),
+            at("add", "b"),
+            at("range", "start"),
+            at("range", "count")
+        ]
+    );
+
+    // Dragging backwards from an input lists the outputs that may feed it.
+    let sources = s.connection_candidates(&node("not"), &port("value"), PortDirection::Input);
+    // `sum` has no source yet, so its output type is unknown: it is not
+    // ruled out. Outputs of a known, incompatible type are.
+    assert_eq!(sources, [at("all", "result"), at("sum", "result")]);
+
+    // A connection that would close a cycle is not offered.
+    connect(&mut s, ("length", "result"), ("range", "count"));
+    let targets = from_output(&s, "range", "list");
+    assert_eq!(targets, [at("sum", "list")]);
+
+    // Asking changes nothing.
+    assert_eq!(s.revision(), 7);
+    assert!(s.workflow().nodes[&node("sum")].inputs.is_empty());
+}
+
+#[test]
+fn a_type_argument_can_be_chosen_cleared_undone_and_redone() {
+    let mut s = session();
+    add(&mut s, "std.list.empty");
+    add(&mut s, "std.list.length");
+    connect(&mut s, ("empty", "list"), ("length", "list"));
+    let t = TypeVarId::new("t").unwrap();
+
+    // Nothing determines the element type of an empty list.
+    let state = s.state();
+    assert!(
+        state.diagnostics.iter().any(
+            |d| d.code == "unresolved-type-parameter" && d.location.node == Some(node("empty"))
+        ),
+        "{:?}",
+        state.diagnostics
+    );
+    assert!(!state.node_types[&node("empty")].type_args.contains_key(&t));
+
+    let choose = |ty: Option<Type>| EditCommand::SetTypeArgument {
+        node: node("empty"),
+        param: t.clone(),
+        ty,
+    };
+    s.apply(choose(Some(core_types::STRING.into()))).unwrap();
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    let string: Type = core_types::STRING.into();
+    assert_eq!(state.node_types[&node("empty")].type_args[&t], string);
+    // The consumer's parameter follows from the connection.
+    assert_eq!(state.node_types[&node("length")].type_args[&t], string);
+    assert_eq!(
+        state.workflow.nodes[&node("empty")].type_args.get(&t),
+        Some(&string)
+    );
+
+    s.undo().unwrap();
+    assert!(!s.state().valid);
+    s.redo().unwrap();
+    assert!(s.state().valid);
+
+    // An unregistered type is stored (the extension may be missing) but reported.
+    s.apply(choose(Some(TypeId::new("vendor.missing").unwrap().into())))
+        .unwrap();
+    assert!(
+        s.state()
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "unknown-type")
+    );
+
+    s.apply(choose(None)).unwrap();
+    assert!(s.workflow().nodes[&node("empty")].type_args.is_empty());
+    assert!(!s.state().valid);
 }
 
 #[test]
@@ -476,7 +777,7 @@ fn a_type_argument_is_only_accepted_for_a_declared_parameter() {
     let error = s
         .apply(EditCommand::SetTypeArgument {
             node: id,
-            param: ov_core::TypeVarId::new("t").unwrap(),
+            param: TypeVarId::new("t").unwrap(),
             ty: Some(core_types::INT.into()),
         })
         .unwrap_err();

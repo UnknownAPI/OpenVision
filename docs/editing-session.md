@@ -36,6 +36,7 @@ session.save(None)?;
 | `new_document()`, `open(path)`, `close_document()` | Replace the document. History, run results and images are dropped. |
 | `save(path)` | Writes the workflow and the layout; `None` saves in place. |
 | `apply(command)` | One semantic edit. All-or-nothing. |
+| `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
 | `undo()`, `redo()` | Step through semantic edits. |
 | `update_layout(update)` | Editor-only state. Never touches the workflow. |
 | `run()` / `begin_run()` + `finish_run()` | Execute the current workflow. |
@@ -47,7 +48,10 @@ session.save(None)?;
 
 `path`, `revision`, `dirty`, `layout_dirty`, `can_undo`, `can_redo`, the
 whole `workflow`, the whole `layout`, the `diagnostics` of validating the
-current workflow, `valid` (no error diagnostics) and `layout_warning`.
+current workflow, `valid` (no error diagnostics), `layout_warning`,
+`node_types` (the concrete types the compiler resolved for every node's ports
+and type parameters) and `migrated_from` (set while a file upgraded from an
+older format has not been saved).
 
 A snapshot of a typical workflow is a few kilobytes. Sending all of it after
 every operation is a deliberate trade of bytes for the absence of a
@@ -64,6 +68,7 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_binding` | `node`, `port`, `binding` (`null` restores the default) |
 | `connect` | `from_node`, `from_port`, `to_node`, `to_port` |
 | `disconnect` | `node`, `port` |
+| `set_type_argument` | `node`, `param`, `type` (`null` leaves the parameter to inference) |
 | `set_workflow_input` / `remove_workflow_input` | `id`, `input` |
 | `set_workflow_output` / `remove_workflow_output` | `id`, `output` |
 | `set_metadata` | `name`, `description` |

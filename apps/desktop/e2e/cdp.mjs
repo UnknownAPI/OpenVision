@@ -93,8 +93,11 @@ export async function connect(port, { timeoutMs = 20_000 } = {}) {
     await mouse('mouseReleased', x, y);
   }
 
-  /** Presses and releases from one point to another in small steps. */
-  async function drag(from, to, steps = 8) {
+  /**
+   * Presses and releases from one point to another in small steps.
+   * `whileHeld`, if given, runs before the button is released.
+   */
+  async function drag(from, to, steps = 8, whileHeld = null) {
     // Arrive like a real pointer would: scripted input otherwise jumps here
     // from wherever the last click was, and the canvas takes a press that
     // follows such a jump for a drag at its edge and starts auto-panning.
@@ -111,6 +114,8 @@ export async function connect(port, { timeoutMs = 20_000 } = {}) {
     // Let the page process the last move (drop-target detection) before releasing.
     await mouse('mouseMoved', to.x, to.y);
     await pause(50);
+    // Lets a scenario look at the page while the button is still down.
+    if (whileHeld) await whileHeld();
     await mouse('mouseReleased', to.x, to.y);
     // The graph library swallows clicks until a zero-delay timer set on mouse
     // release has fired (so that a drag does not end in a click). Scripted

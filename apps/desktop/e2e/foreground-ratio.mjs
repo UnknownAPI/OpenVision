@@ -165,8 +165,19 @@ async function main() {
   // Measure the ports only after the node has been redrawn without its connection.
   await page.waitFor(`${text(`${tid('node-invert')} ${tid('input-image')}`)}.includes('unbound')`, 'the port to be shown as unbound');
   const from = await page.centre('.svelte-flow__handle.source[data-nodeid="gray"][data-handleid="image"]');
-  const to = await page.centre('.svelte-flow__handle.target[data-nodeid="invert"][data-handleid="image"]');
-  await page.drag(from, to);
+  // While a connection is dragged the backend says where it may end.
+  const wrong = await page.centre('.svelte-flow__handle.target[data-nodeid="threshold"][data-handleid="threshold"]');
+  const handleClass = (node, port) => `${q(`.svelte-flow__handle.target[data-nodeid="${node}"][data-handleid="${port}"]`)}.className`;
+  await page.drag(from, wrong, 8, async () => {
+    await page.waitFor(`${handleClass('invert', 'image')}.includes('ov-port-candidate')`, 'the compatible input to be highlighted');
+    check((await page.evaluate(handleClass('threshold', 'threshold'))).includes('ov-port-incompatible'), 'an input of another type is dimmed while dragging an image connection');
+    check((await page.evaluate(handleClass('threshold', 'image'))).includes('ov-port-candidate'), 'every input the image fits is offered, as judged by the backend');
+  });
+  await page.waitFor(`!${handleClass('invert', 'image')}.includes('ov-port-')|| ${handleClass('invert', 'image')}.includes('ov-port-idle')`, 'the feedback to end with the drag');
+  check((await page.evaluate(count('.svelte-flow__edge'))) === 6, 'releasing on an incompatible port makes no connection');
+
+  check((await page.evaluate('String(getSelection())')) === '', 'dragging a connection across nodes selects no text');
+  await page.drag(from, await page.centre('.svelte-flow__handle.target[data-nodeid="invert"][data-handleid="image"]'));
   await page.waitFor(`${count('.svelte-flow__edge')} === 7`, 'the dragged connection');
   check((await status()).includes('0 errors'), 'dragging between two ports connects them');
 

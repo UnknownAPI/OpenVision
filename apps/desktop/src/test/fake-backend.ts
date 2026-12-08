@@ -8,6 +8,7 @@ import type { Backend } from '$lib/backend/api';
 import { decodePreview, type Preview } from '$lib/backend/preview';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
 import brokenDocumentJson from './fixtures/broken-document.json';
 import catalogJson from './fixtures/catalog.json';
@@ -80,6 +81,10 @@ export class FakeBackend implements Backend {
       this.onEdit?.(next, command);
       return (this.doc = next);
     });
+  /** What `connectionCandidates` answers. Tests may replace it. */
+  candidates: PortRef[] = [];
+  connectionCandidates = (node: string, port: string, direction: string) =>
+    this.#answer('connectionCandidates', [node, port, direction], () => this.candidates);
   undo = () => this.#answer('undo', [], () => this.doc);
   redo = () => this.#answer('redo', [], () => this.doc);
   updateLayout = (update: unknown) => this.#answer('updateLayout', [update], () => (this.doc = { ...this.doc, layout_dirty: true }));

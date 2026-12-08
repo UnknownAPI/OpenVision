@@ -1,0 +1,91 @@
+# Standard library (`ov-std`)
+
+The standard library is an ordinary extension (`openvision.std`): it depends
+on `ov-core` only and registers everything through the public `Registrar`.
+The table lists every node it registers; `crates/ov-cli/tests/cli.rs`
+(`every_standard_node_is_documented`) fails when a node is missing here.
+`ov nodes` prints the same information from the running registry.
+
+Signatures read `input: Type = default → output: Type`. `T` is a type
+parameter resolved per node instance
+([type-system.md](type-system.md#generic-nodes-and-inference)).
+
+| Node | Inputs | Outputs | Behaviour |
+| --- | --- | --- | --- |
+| `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
+| `std.image.load` | path: String | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
+| `std.image.threshold` | image: Image, threshold: Int = 128, mode: std.image.threshold_mode = "binary" | image: Image | Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. |
+| `std.image.to_grayscale` | image: Image | image: Image | Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. |
+| `std.list.all` | list: List<Bool> | result: Bool | True when every item is true (also for an empty list). |
+| `std.list.any` | list: List<Bool> | result: Bool | True when at least one item is true. |
+| `std.list.append` | list: List<T>, item: T | result: List<T> | The list with one more item at its end. |
+| `std.list.concat` | a: List<T>, b: List<T> | result: List<T> | The items of A followed by those of B. |
+| `std.list.contains` | list: List<T>, item: T | result: Bool where T: equatable | True when an item of the list equals Item. |
+| `std.list.empty` |  | list: List<T> | A list without elements. Choose the element type in the inspector. |
+| `std.list.first` | list: List<T> | item: Optional<T> | The first item, or none for an empty list. |
+| `std.list.get` | list: List<T>, index: Int = 0 | item: Optional<T> | The item at a zero-based index, or none when the index is outside the list. |
+| `std.list.last` | list: List<T> | item: Optional<T> | The last item, or none for an empty list. |
+| `std.list.length` | list: List<T> | result: Int | The number of items in a list. |
+| `std.list.max` | list: List<T> | item: Optional<T> where T: comparable | The largest item, or none for an empty list. |
+| `std.list.min` | list: List<T> | item: Optional<T> where T: comparable | The smallest item, or none for an empty list. |
+| `std.list.range` | start: Int = 0, count: Int | list: List<Int> | The integers Start, Start + 1, … — Count of them. |
+| `std.list.reverse` | list: List<T> | result: List<T> | The items in the opposite order. |
+| `std.list.single` | item: T | list: List<T> | A list holding one item. |
+| `std.list.sort` | list: List<T>, descending: Bool = false | result: List<T> where T: comparable | The items in ascending order (descending on request). Equal items keep their relative order. Floats are ordered totally: NaN sorts after every number. |
+| `std.list.sum` | list: List<T> | result: T where T: numeric | The sum of the items; zero for an empty list. Fails when an integer sum overflows or a float sum is not finite. |
+| `std.logic.and` | a: Bool, b: Bool | result: Bool | True when both inputs are true. |
+| `std.logic.equal` | a: T, b: T | result: Bool where T: equatable | True when A and B are the same value. Works for every type that can be compared for equality; an integer and a float are compared as floats. |
+| `std.logic.not` | value: Bool | result: Bool | Inverts a boolean. |
+| `std.logic.not_equal` | a: T, b: T | result: Bool where T: equatable | True when A and B differ. |
+| `std.logic.or` | a: Bool, b: Bool | result: Bool | True when at least one input is true. |
+| `std.logic.select` | condition: Bool, if_true: T, if_false: T | result: T | If True when the condition holds, otherwise If False. Both inputs are always computed: this chooses between two values, it does not skip work. |
+| `std.logic.xor` | a: Bool, b: Bool | result: Bool | True when exactly one input is true. |
+| `std.math.abs` | value: Float | result: Float | The magnitude of the value. |
+| `std.math.add` | a: Float, b: Float | result: Float | A + B. |
+| `std.math.ceil` | value: Float | result: Int | The smallest integer not below the value. |
+| `std.math.clamp` | value: Float, low: Float, high: Float | result: Float | The value limited to the range from Low to High. Fails when Low is greater than High or a bound is not a number. |
+| `std.math.divide` | a: Float, b: Float | result: Float | A ÷ B. Fails when B is zero. |
+| `std.math.floor` | value: Float | result: Int | The largest integer not above the value. |
+| `std.math.greater_or_equal` | a: Float, b: Float | result: Bool | A ≥ B. |
+| `std.math.greater_than` | a: Float, b: Float | result: Bool | A > B. |
+| `std.math.less_or_equal` | a: Float, b: Float | result: Bool | A ≤ B. |
+| `std.math.less_than` | a: Float, b: Float | result: Bool | A < B. |
+| `std.math.max` | a: Float, b: Float | result: Float | The larger of A and B. |
+| `std.math.min` | a: Float, b: Float | result: Float | The smaller of A and B. |
+| `std.math.multiply` | a: Float, b: Float | result: Float | A × B. |
+| `std.math.round` | value: Float | result: Int | The nearest integer; halves round away from zero. Fails when the value is not finite or outside the integer range. |
+| `std.math.subtract` | a: Float, b: Float | result: Float | A − B. |
+| `std.optional.is_present` | optional: Optional<T> | result: Bool | True when the optional holds a value. |
+| `std.optional.none` |  | optional: Optional<T> | An optional that holds nothing. Choose the value type in the inspector. |
+| `std.optional.require` | optional: Optional<T> | value: T | The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected. |
+| `std.optional.some` | value: T | optional: Optional<T> | An optional that holds the value. |
+| `std.optional.unwrap_or` | optional: Optional<T>, fallback: T | value: T | The held value, or Fallback when there is none. |
+
+## Semantics worth knowing
+
+- **These are data operations, not control flow.** Every input of a node is
+  computed before the node runs. `std.logic.select` chooses between two
+  values that both exist; it does not skip the work of the branch not taken.
+  Lazy branching and loops are outside this milestone.
+- **Lists and optionals are immutable.** `append`, `concat`, `reverse` and
+  `sort` return new lists that share their elements (images are not copied).
+- **Absence is a value.** `get`, `first`, `last`, `min` and `max` return an
+  optional and yield none instead of failing. `std.optional.require` turns
+  none into a failed node, which makes dependent outputs *invalid*
+  (the inspection failed), not *rejected*.
+- **Ordering is total.** Sorting, `min` and `max` order floats by IEEE total
+  order: NaN is greater than every number and equal to itself. Sorting is
+  stable.
+- **Arithmetic.** The `std.math` nodes work on floats with IEEE 754
+  semantics, except that `divide` fails on a zero divisor. `round`, `floor`
+  and `ceil` produce integers and fail for non-finite values or values
+  outside the 64-bit range instead of saturating. `std.list.sum` keeps the
+  element type; an integer sum fails on overflow, a float sum fails when it
+  is not finite. `std.list.range` creates at most 1 000 000 items.
+- **Equality** (`std.logic.equal`, `std.list.contains`) is structural and
+  available for every type with the `equatable` capability. An integer and a
+  float are compared as floats (the integer is converted on the way in).
+- **Structures.** Field access and construction nodes are generated per
+  structure type by the extension that owns the type
+  (`Registrar::register_struct_nodes`: `<type id>.make`, `<type id>.fields`).
+  The standard library defines no structure types itself.

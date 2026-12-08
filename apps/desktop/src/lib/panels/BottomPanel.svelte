@@ -94,7 +94,7 @@
   </div>
 
   {#if model.bottomTab === 'problems'}
-  <div class="selectable min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="problems">
+  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="problems">
     {#each problems as problem, index (index)}
       {@const d = problem.diagnostic}
       <button
@@ -120,7 +120,7 @@
   </div>
 
   {:else if model.bottomTab === 'results'}
-  <div class="selectable min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="results">
+  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="results">
     {#if report}
       <div class="flex items-center gap-2 border-b px-2 py-1 text-xs">
         <span>Run</span>
@@ -169,7 +169,7 @@
   </div>
 
   {:else if model.bottomTab === 'timings'}
-  <div class="selectable min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="timings">
+  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="timings">
     {#if report}
       <table class="w-full text-xs">
         <thead class="text-left text-[10px] text-muted-foreground">

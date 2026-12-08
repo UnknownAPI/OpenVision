@@ -99,9 +99,11 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  /* Text the user may select and copy. Not called `selectable`: the graph
+     library puts that class on every node. */
   input,
   textarea,
-  .selectable {
+  .ov-text {
     user-select: text;
     -webkit-user-select: text;
   }
@@ -161,6 +163,13 @@
 
 /* Ports stay easy to grab when the graph is zoomed out: the hit area is
    larger than the visible dot. */
+.svelte-flow .svelte-flow__handle.ov-port-incompatible {
+  opacity: 0.2;
+}
+.svelte-flow .svelte-flow__handle.ov-port-candidate {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
 .svelte-flow .svelte-flow__handle::after {
   content: "";
   position: absolute;

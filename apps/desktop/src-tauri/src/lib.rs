@@ -9,10 +9,10 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::Registry;
+use ov_core::{NodeId, PortId, Registry};
 use ov_session::{
-    Catalog, DocumentState, EditCommand, ErrorView, LayoutUpdate, RunView, Session, SessionError,
-    encode_preview, parse_preview_request,
+    Catalog, DocumentState, EditCommand, ErrorView, LayoutUpdate, PortDirection, PortRef, RunView,
+    Session, SessionError, encode_preview, parse_preview_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -77,6 +77,18 @@ fn apply_edit(state: State<'_, AppState>, command: EditCommand) -> CommandResult
     let mut session = state.session();
     session.apply(command).map_err(view)?;
     Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn connection_candidates(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    direction: PortDirection,
+) -> Vec<PortRef> {
+    state
+        .session()
+        .connection_candidates(&node, &port, direction)
 }
 
 #[tauri::command(async)]
@@ -201,6 +213,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             open_document,
             save_document,
             apply_edit,
+            connection_candidates,
             undo,
             redo,
             update_layout,

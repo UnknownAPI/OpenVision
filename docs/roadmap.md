@@ -16,15 +16,15 @@ command that proves the item.
 | 3 | Stable node and port identifiers | done | `id::tests::*` |
 | 4 | Extensible type registry | done | `registry::tests::*`, `extension_defined_types_flow_…` |
 | 5 | Public node registration interface | done | `ov-std`, `ov-ext-example`, test extension in `engine.rs` |
-| 6 | Graph validation and type checking | done | `reports_all_binding_errors_at_once` |
-| 7 | Dependency ordering and cycle detection | done | `orders_nodes_…`, `detects_cycles_…` |
-| 8 | Execution plan | done | `Plan`; `ov validate` prints the order |
-| 9 | Real execution of registered nodes | done | `executes_with_defaults_…`, CLI tests |
+| 6 | Nested composite types are supported | done | `nested_composite_inputs_are_decoded_checked_and_published`, `nested_constants_decode_against_the_expected_type`; `generic_collection_nodes_resolve_and_execute_in_a_workflow` (list of floats → optional of float through standard nodes); nested editors and inspectors in `editors.test.ts` |
+| 7 | Lists preserve type safety | done | `lists_reject_elements_of_another_type`, `a_list_is_not_implicitly_converted_element_by_element`, `value_checks_catch_malformed_values_from_extensions`, `a_source_of_the_wrong_shape_is_a_mismatch_on_its_port`; `ov-std` `collections::tests::*` |
+| 8 | Optional values have explicit semantics | done | `optional_inputs_are_absent_unless_supplied`, `an_empty_list_and_an_absent_optional_keep_their_type`, `optionals_are_explicit_about_absence`, `access_outside_a_list_is_none_not_an_error` |
+| 9 | Structures can be defined and inspected | partial | extension-defined structures: `structures_fill_defaults_and_reject_unknown_or_missing_fields`, `a_malformed_structure_from_a_node_is_rejected`; generated make/fields nodes: `structs::tests::*`; `ValueView` shows them (`editors.test.ts`). Missing: a structure in a shipped extension and workflow (M2.6); structures defined by the user in a workflow |
 | 10 | Structured results and errors | done | `failure_skips_dependents_…`, `a_failed_inspection_exits_1_…` |
-| 11 | Per-node timing | done | `run_produces_published_outputs_and_node_timings` |
+| 11 | Generic nodes can resolve concrete types | done | engine: `generic_nodes_resolve_from_their_sources_and_the_plan_is_concrete`, `the_same_generic_definition_is_instantiated_at_different_types`, `an_integer_source_widens_to_float_in_either_order`; standard nodes through the session: `generic_collection_nodes_resolve_and_execute_in_a_workflow`, `a_type_argument_can_be_chosen_cleared_undone_and_redone` |
 | 12 | Image ownership and metadata | done | `image::tests::*`, `grayscale_of_gray_shares_the_buffer` |
-| 13 | Standard library: logic, arithmetic, image | done | 10 unit tests in `ov-std` |
-| 14 | Independent example extension | done | `ov-ext-example` tests; used by the demo workflow |
+| 13 | Invalid connections cannot enter executable plans | done | a plan exists only without errors (`reports_all_binding_errors_at_once`, the tests of 12, `a_source_of_the_wrong_shape_is_a_mismatch_on_its_port`); the executor re-checks values (`invalid-value`); the editor refuses incompatible drops (`connection_candidates_come_from_the_compiler`, e2e) |
+| 14 | Generic collection nodes execute correctly | done | 20 list and optional nodes in `ov-std` (`collections::tests::*`, 9 tests), generic `equal`/`not_equal`/`select` (`logic::tests::*`); in a workflow: `generic_collection_nodes_resolve_and_execute_in_a_workflow` |
 | 15 | Graph saving and loading | done | `a_saved_workflow_reloads_and_executes_identically` |
 | 16 | Declared inputs and published outputs | done | `workflow_inputs_use_defaults_…`, CLI tests |
 | 17 | Headless CLI executing workflows | done | `crates/ov-cli/tests/cli.rs` |
@@ -111,8 +111,8 @@ Status values: **done** (implemented and verified by the named evidence),
 | 29 | The independent example extension proves the new SDK contracts | partial | custom enum and a node using it. Missing: custom structure, generic node, expression function, capability, inspectable value (M2.6) |
 | 30 | The new demonstration workflow has passing, rejected and invalid test cases | open | M2.6 |
 | 31 | Existing regression tests remain passing | done | every Milestone-1 test still exists and passes; one assertion text changed (`expected 3 but got 12` instead of the debug form) |
-| 32 | New frontend and backend tests pass | done (so far) | 143 Rust tests, 92 frontend tests at the end of M2.1 |
-| 33 | Desktop end-to-end verification passes on the available platform | done (so far) | `pnpm e2e`: 53 checks on Windows 11 at the end of M2.1 |
+| 32 | New frontend and backend tests pass | done (so far) | see the commit of each increment |
+| 33 | Desktop end-to-end verification passes on the available platform | done (so far) | `pnpm e2e` on Windows 11; 57 checks at the end of M2.3 |
 | 34 | Relevant benchmark results are documented | partial | Milestone-1 baseline in [benchmark-results.md](benchmark-results.md). Missing: measurements after the changes (M2.7) |
 | 35 | Documentation reflects the actual implementation | done (so far) | updated with each increment |
 
@@ -125,6 +125,7 @@ Additional criteria adopted for this milestone:
 | 38 | A node output that does not match its resolved type cannot propagate | done | `a_node_that_produces_an_undeclared_variant_fails_…`, `a_malformed_structure_from_a_node_is_rejected` |
 | 39 | Arithmetic and expression failures (division by zero, overflow, non-finite results) are defined and tested | open | M2.5 |
 | 40 | Panic containment is reviewed and its limits documented | open | M2.7 |
+| 41 | Type compatibility is shown while a connection is dragged, judged by the backend | done | `connection_candidates_come_from_the_compiler`, `connection.test.ts`, e2e (candidate outlined, other type dimmed, drop refused) |
 
 Explicitly outside this milestone: control-flow graphs, loops, recursive
 subgraphs, state machines, streaming, GPU, cameras, PLC communication,

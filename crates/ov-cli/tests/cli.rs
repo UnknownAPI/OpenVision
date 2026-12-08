@@ -335,3 +335,26 @@ fn migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// --------------------------------------------------------- documentation
+
+#[test]
+fn every_standard_node_is_documented() {
+    let catalog = stdout_json(&ov(&["nodes", "--json"]));
+    let doc = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/standard-library.md"),
+    )
+    .unwrap();
+    let missing: Vec<&str> = catalog["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|node| node["extension"] == "openvision.std")
+        .map(|node| node["id"].as_str().unwrap())
+        .filter(|id| !doc.contains(&format!("| `{id}` |")))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "docs/standard-library.md does not list {missing:?}"
+    );
+}

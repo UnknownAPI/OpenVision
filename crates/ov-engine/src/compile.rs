@@ -178,6 +178,9 @@ mod infer {
     pub struct Inference {
         pub bindings: BTreeMap<TypeVarId, Bound>,
         pub conflicts: Vec<(PortId, String)>,
+        /// Sources whose type does not have the shape the port requires
+        /// (an `int` where a `list<t>` is expected).
+        pub mismatches: Vec<(PortId, String)>,
     }
 
     impl Inference {
@@ -199,19 +202,24 @@ mod infer {
             match pattern {
                 Type::Named(_) => {}
                 Type::Applied { ctor, args } => {
-                    if let Type::Applied {
-                        ctor: actual_ctor,
-                        args: actual_args,
-                    } = actual
-                    {
-                        if ctor == actual_ctor && args.len() == actual_args.len() {
+                    match actual {
+                        Type::Applied {
+                            ctor: actual_ctor,
+                            args: actual_args,
+                        } if ctor == actual_ctor && args.len() == actual_args.len() => {
                             for (pattern, actual) in args.iter().zip(actual_args) {
                                 self.unify(registry, port, pattern, actual, false);
                             }
                         }
+                        // Only a pattern that still contains parameters
+                        // needs reporting here; a concrete one is checked
+                        // against its source like any other port.
+                        _ if !pattern.is_concrete() => self.mismatches.push((
+                            port.clone(),
+                            format!("expected `{pattern}` but the source supplies `{actual}`"),
+                        )),
+                        _ => {}
                     }
-                    // A shape mismatch is reported as a type mismatch on
-                    // the port once the parameters are known.
                 }
                 Type::Var { var } => {
                     let origin = format!("input `{port}`");
@@ -708,9 +716,20 @@ impl NodeContext<'_> {
                         .at_port(&port),
                 );
             }
+            // A source of the wrong shape says nothing about the parameters:
+            // report it on its port and do not also call them uninferable.
+            let misshapen = !inference.mismatches.is_empty();
+            for (port, message) in std::mem::take(&mut inference.mismatches) {
+                conflicting.insert(port.clone());
+                diags.push(
+                    Diagnostic::error("type-mismatch", message)
+                        .at_node(id)
+                        .at_port(&port),
+                );
+            }
             for param in &definition.type_params {
                 match inference.bindings.get(&param.id) {
-                    None if blocked => {}
+                    None if blocked || misshapen => {}
                     None => diags.push(
                         Diagnostic::error(
                             "unresolved-type-parameter",

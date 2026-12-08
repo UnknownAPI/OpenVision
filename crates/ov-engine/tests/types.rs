@@ -836,6 +836,24 @@ fn an_uninferable_parameter_needs_an_explicit_argument() {
 }
 
 #[test]
+fn a_source_of_the_wrong_shape_is_a_mismatch_on_its_port() {
+    // A float where `list<t>` is expected: the port is wrong; `t` is not
+    // additionally reported as uninferable.
+    let mut wf = workflow(vec![("len", node("test.len", vec![("list", input("x"))]))]);
+    declare(&mut wf, "x", float(), Some("1.5"));
+    let result = compile(&wf, &registry());
+    assert!(result.plan.is_none());
+    assert_eq!(codes(&result.diagnostics), ["type-mismatch"]);
+    let diagnostic = &result.diagnostics[0];
+    assert_eq!(diagnostic.location.port, Some(port("list")));
+    assert!(
+        diagnostic.message.contains("core.list<t>") && diagnostic.message.contains("core.float"),
+        "{}",
+        diagnostic.message
+    );
+}
+
+#[test]
 fn explicit_arguments_are_validated() {
     let mut wf = workflow(vec![("empty", node("test.empty", vec![]))]);
     let args = &mut wf

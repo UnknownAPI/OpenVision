@@ -35,7 +35,7 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `unknown-source-node` | error | connection/output from a nonexistent node |
 | `unknown-output-port` | error | connection/output from a nonexistent port |
 | `unknown-workflow-input` | error | binding to an undeclared input (also: undeclared input supplied at run time) |
-| `type-mismatch` | error | source type is not the target type and no implicit conversion exists; also a constant that is not a literal of the port's type |
+| `type-mismatch` | error | source type is not the target type and no implicit conversion exists; a constant that is not a literal of the port's type; a source whose shape cannot match a generic port (a float where `list<T>` is expected) |
 | `invalid-type` | error | a type expression is malformed: wrong number of arguments, nested too deeply, a type variable outside a node definition |
 | `type-conflict` | error | two inputs of a generic node require different types for the same parameter |
 | `unresolved-type-parameter` | error | nothing determines a generic node's type parameter (not reported when the cause is an upstream error) |
