@@ -118,9 +118,20 @@ and the run completes; a branch is opened from the node; an `if` is added
 from the library with its two subgraphs and removed again by one undo; the
 saved file and `ov run --json` agree with the application.
 
+`loops.mjs`, 18 checks, opens `examples/width-tolerances`: the `for_each`
+is drawn with the ports derived from its body; a run shows the verdict and
+the number of iterations; a changed run value changes the result; the body
+is opened from the node; a loop is added from the library with its body and
+removed again by one undo; the saved file and `ov run --json` agree with
+the application.
+
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.
+Every scenario starts the application with its own WebView2 profile
+(`WEBVIEW2_USER_DATA_FOLDER`), so a copy of the application that is already
+running does not interfere, and waits until the nodes have been laid out
+before it reads text from them.
 
 ## Planned
 

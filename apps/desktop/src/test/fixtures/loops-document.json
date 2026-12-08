@@ -1,0 +1,435 @@
+{
+  "bodies": {
+    "each": [
+      {
+        "role": "body",
+        "subgraph": "check_width"
+      }
+    ]
+  },
+  "can_redo": false,
+  "can_undo": false,
+  "definitions": {
+    "each": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs a subgraph once for every item of a list, in order, and collects what it produces.",
+      "display_name": "For Each",
+      "id": "core.for_each",
+      "inputs": [
+        {
+          "default": null,
+          "description": "The list the loop goes through, in order.",
+          "display_name": "Items",
+          "id": "items",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "nominal",
+          "id": "nominal",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "tolerance",
+          "id": "tolerance",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "",
+          "display_name": "worst",
+          "id": "worst",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "deviation",
+          "id": "deviation",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "",
+          "display_name": "ok",
+          "id": "ok",
+          "type": {
+            "args": [
+              "core.bool"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "",
+          "display_name": "worst",
+          "id": "worst",
+          "type": "core.float"
+        },
+        {
+          "description": "The items for which the body said to keep them, in order.",
+          "display_name": "Kept",
+          "id": "kept",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    }
+  },
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "all": {
+        "x": 280,
+        "y": 0
+      },
+      "each": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "subgraphs": {
+      "check_width": {
+        "nodes": {
+          "deviation": {
+            "x": 0,
+            "y": 0
+          },
+          "max": {
+            "x": 280,
+            "y": 0
+          },
+          "ok": {
+            "x": 280,
+            "y": 160
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "all": {
+      "expressions": {
+        "a": "core.bool"
+      },
+      "inputs": {
+        "a": "core.bool",
+        "b": "core.bool"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {}
+    },
+    "each": {
+      "expressions": {},
+      "inputs": {
+        "items": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "nominal": "core.float",
+        "tolerance": "core.float",
+        "worst": "core.float"
+      },
+      "outputs": {
+        "deviation": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "kept": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "ok": {
+          "args": [
+            "core.bool"
+          ],
+          "type": "core.list"
+        },
+        "worst": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "width_tolerances.ovflow.json",
+  "revision": 1,
+  "subgraphs": {
+    "check_width": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "deviation": {
+          "expressions": {
+            "value": "core.float"
+          },
+          "inputs": {
+            "value": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        },
+        "max": {
+          "expressions": {},
+          "inputs": {
+            "a": "core.float",
+            "b": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        },
+        "ok": {
+          "expressions": {
+            "a": "core.bool"
+          },
+          "inputs": {
+            "a": "core.bool",
+            "b": "core.bool"
+          },
+          "outputs": {
+            "result": "core.bool"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    }
+  },
+  "valid": true,
+  "variable_expressions": {},
+  "workflow": {
+    "description": "Checks every measured width against a nominal value: a loop over a list that maps (deviations), filters (the widths within tolerance) and reduces (the worst deviation).",
+    "format": "openvision.workflow",
+    "format_version": 3,
+    "inputs": {
+      "nominal": {
+        "default": 10.0,
+        "type": "core.float"
+      },
+      "tolerance": {
+        "default": 0.5,
+        "type": "core.float"
+      },
+      "widths": {
+        "default": [
+          10.0,
+          10.25,
+          9.0
+        ],
+        "description": "The measured widths.",
+        "type": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      }
+    },
+    "name": "Width tolerances",
+    "nodes": {
+      "all": {
+        "inputs": {
+          "a": {
+            "expression": "length($each.kept) == length(@widths)"
+          },
+          "b": {
+            "const": true
+          }
+        },
+        "type": "std.logic.and",
+        "type_version": 1
+      },
+      "each": {
+        "for_each": {
+          "body": "check_width",
+          "carry": [
+            "worst"
+          ],
+          "item": "width",
+          "keep": "ok",
+          "max_iterations": 100
+        },
+        "inputs": {
+          "items": {
+            "input": "widths"
+          },
+          "nominal": {
+            "input": "nominal"
+          },
+          "tolerance": {
+            "input": "tolerance"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "all_ok": {
+        "source": {
+          "node": "all",
+          "port": "result"
+        },
+        "type": "core.bool"
+      },
+      "deviations": {
+        "source": {
+          "node": "each",
+          "port": "deviation"
+        },
+        "type": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      },
+      "good": {
+        "source": {
+          "node": "each",
+          "port": "kept"
+        },
+        "type": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      },
+      "worst": {
+        "source": {
+          "node": "each",
+          "port": "worst"
+        },
+        "type": "core.float"
+      }
+    },
+    "subgraphs": {
+      "check_width": {
+        "description": "One width: its deviation, whether it is within tolerance, and the worst deviation so far.",
+        "inputs": {
+          "nominal": {
+            "type": "core.float"
+          },
+          "tolerance": {
+            "type": "core.float"
+          },
+          "width": {
+            "type": "core.float"
+          },
+          "worst": {
+            "default": 0.0,
+            "type": "core.float"
+          }
+        },
+        "nodes": {
+          "deviation": {
+            "inputs": {
+              "value": {
+                "expression": "@width - @nominal"
+              }
+            },
+            "type": "std.math.abs",
+            "type_version": 1
+          },
+          "max": {
+            "inputs": {
+              "a": {
+                "input": "worst"
+              },
+              "b": {
+                "connection": {
+                  "node": "deviation",
+                  "port": "result"
+                }
+              }
+            },
+            "type": "std.math.max",
+            "type_version": 1
+          },
+          "ok": {
+            "inputs": {
+              "a": {
+                "expression": "$deviation.result <= @tolerance"
+              },
+              "b": {
+                "const": true
+              }
+            },
+            "type": "std.logic.and",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "deviation": {
+            "source": {
+              "node": "deviation",
+              "port": "result"
+            },
+            "type": "core.float"
+          },
+          "ok": {
+            "source": {
+              "node": "ok",
+              "port": "result"
+            },
+            "type": "core.bool"
+          },
+          "worst": {
+            "source": {
+              "node": "max",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      }
+    }
+  }
+}

@@ -3671,6 +3671,18 @@
       "display_name": "Match",
       "id": "match",
       "scaffold": true
+    },
+    {
+      "description": "Runs a subgraph once for every item of the input `items`, in order. Outputs of the subgraph are collected into lists (map); `carry` hands values from one iteration to the next (reduce); `keep` names a boolean output that selects the items of the output `kept` (filter). An empty list runs nothing. `max_iterations` is required and bounds the length of the list.",
+      "display_name": "For Each",
+      "id": "for_each",
+      "scaffold": true
+    },
+    {
+      "description": "Runs a subgraph `count` times, or with `stop` until a boolean output of the subgraph is true. `carry` hands values from one iteration to the next; other outputs are collected into lists. `max_iterations` is required; reaching it without stopping fails the node.",
+      "display_name": "Repeat",
+      "id": "repeat",
+      "scaffold": true
     }
   ],
   "types": [

@@ -267,3 +267,43 @@ describe('nodes that choose between subgraphs', () => {
     expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ op: 'add_operation', operation: 'match', within: 'scale' });
   });
 });
+
+describe('nodes that repeat a subgraph', () => {
+  it('draws a loop from its derived definition and counts the iterations of a run', () => {
+    const doc = fixtures.loopsDocument();
+    const before = projectGraph(doc, definitions(), null);
+    const each = before.nodes.find((n) => n.id === 'each')!.data;
+    expect(each.typeId).toBe('core.for_each');
+    expect(each.title).toBe('For Each');
+    // The item is supplied by the loop: it is not a port of the node.
+    expect(each.inputs.map((p) => p.id)).toEqual(['items', 'nominal', 'tolerance', 'worst']);
+    expect(each.inputs[0]!.typeText).toBe('core.list<core.float>');
+    expect(each.outputs.map((p) => p.id)).toEqual(['deviation', 'ok', 'worst', 'kept']);
+    expect(each.bodies).toEqual([{ role: 'body', subgraph: 'check_width' }]);
+    expect(each.iterations).toBeNull();
+
+    const after = projectGraph(doc, definitions(), fixtures.loopsRun());
+    expect(after.nodes.find((n) => n.id === 'each')!.data.iterations).toBe(3);
+    expect(after.nodes.find((n) => n.id === 'all')!.data.iterations).toBeNull();
+  });
+
+  it('counts iterations the report does not list', () => {
+    const run = fixtures.loopsRun();
+    const report = run.report.nodes.find((n) => n.node === 'each')!;
+    report.nested = report.nested!.slice(0, 1);
+    report.nested_omitted = 41;
+    const graph = projectGraph(fixtures.loopsDocument(), definitions(), run);
+    expect(graph.nodes.find((n) => n.id === 'each')!.data.iterations).toBe(42);
+  });
+
+  it('offers loops in the library', async () => {
+    const { model, backend } = await ready();
+    render(NodeLibrary, { model });
+    await fireEvent.click(screen.getByLabelText('Add For Each'));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toMatchObject({
+      op: 'add_operation',
+      operation: 'for_each',
+    });
+    expect(screen.getByTestId('library-operation-repeat')).toBeTruthy();
+  });
+});

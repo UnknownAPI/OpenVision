@@ -133,6 +133,8 @@ by nodes.
 | `max_call_depth` | 64 | how deep calls may nest at run time |
 | `max_operations` | none | how many nodes may execute in one run, nested ones included |
 | `max_duration` | none | wall time after which no further node starts |
+| `max_loop_iterations` | none | how many iterations all loops of the run may execute together ([control-flow.md](control-flow.md#loops)) |
+| `max_collection_size` | none | the longest list a loop may go through and a node may produce |
 
 Exceeding one fails the node that was about to execute with kind `budget`.
 The run ends `failed` and its outputs are invalid: a run stopped by a budget
@@ -140,7 +142,8 @@ is an invalid inspection, never a rejected part. `budget` and `cancelled`
 are not recoverable (`NodeErrorKind::is_recoverable`); later error-handling
 constructs will not be able to catch them.
 
-`ov run --max-operations N --max-duration-ms MS` sets the limits from the
+`ov run --max-operations N --max-duration-ms MS --max-loop-iterations N
+--max-collection-size N` sets the limits from the
 command line.
 
 ### What a run reports

@@ -153,6 +153,38 @@ impl Extension for TestExtension {
                 ctx.set_output("x", x)
             }),
         );
+        // Records the integer `n` and passes `x` on.
+        let log = Arc::clone(&self.log);
+        r.register_node(
+            def("test.record")
+                .with_input(InputDefinition::new(port("n"), "N", core_types::INT))
+                .with_input(
+                    InputDefinition::new(port("x"), "X", core_types::INT)
+                        .with_default(Literal::Int(0)),
+                )
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities {
+                    stateful: false,
+                    deterministic: true,
+                    side_effects: true,
+                }),
+            stateless(move |ctx| {
+                let n: i64 = ctx.input("n")?;
+                log.lock().unwrap().push(n.to_string());
+                let x: i64 = ctx.input("x")?;
+                ctx.set_output("x", x)
+            }),
+        );
+        r.register_node(
+            def("test.at_least")
+                .with_input(InputDefinition::new(port("a"), "A", core_types::INT))
+                .with_input(InputDefinition::new(port("b"), "B", core_types::INT))
+                .with_output(OutputDefinition::new(port("yes"), "Yes", core_types::BOOL)),
+            stateless(|ctx| {
+                let yes = ctx.input::<i64>("a")? >= ctx.input::<i64>("b")?;
+                ctx.set_output("yes", yes)
+            }),
+        );
         r.register_type(TypeDefinition::enumeration(
             TypeId::from_static("test.size"),
             "Size",
@@ -260,4 +292,27 @@ pub fn add_two() -> serde_json::Value {
         "nodes": {"sum": {"type": "test.add", "type_version": 1,
             "inputs": {"a": {"input": "x"}, "b": {"input": "extra"}}}}
     })
+}
+
+pub fn ints(values: &[i64]) -> Value {
+    Value::list(
+        ov_core::Type::from(core_types::INT),
+        values.iter().map(|value| Value::Int(*value)).collect(),
+    )
+    .unwrap()
+}
+
+/// The integers of a published list.
+pub fn int_list(report: &ExecutionReport, id: &'static str) -> Vec<i64> {
+    match output(report, id) {
+        Value::List(list) => list
+            .items()
+            .iter()
+            .map(|item| match item {
+                Value::Int(value) => *value,
+                other => panic!("an item of `{id}` is {other:?}"),
+            })
+            .collect(),
+        other => panic!("output `{id}` is {other:?}"),
+    }
 }

@@ -373,6 +373,18 @@ fn frontend_fixtures_match_the_backend() {
         &mut stale,
     );
 
+    // A loop: its ports, its body and a run with one nested run per item.
+    let mut loops = self::session();
+    loops
+        .open(&repo(
+            "examples/width-tolerances/width_tolerances.ovflow.json",
+        ))
+        .unwrap();
+    let mut document = serde_json::to_value(loops.state()).unwrap();
+    document["path"] = Value::from("width_tolerances.ovflow.json");
+    check("loops-document.json", &json(&document), &mut stale);
+    check("loops-run.json", &json(&loops.run().unwrap()), &mut stale);
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();

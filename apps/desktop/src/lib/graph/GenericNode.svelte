@@ -53,6 +53,9 @@
     {:else if data.warnings.length > 0}
       <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
     {/if}
+    {#if data.iterations !== null}
+      <span class="font-mono text-[10px] text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
+    {/if}
     {#if data.status === 'ok'}
       <span class="flex items-center gap-1 font-mono text-[10px] text-success" title="Executed successfully">
         <CircleCheck class="size-3.5" />{data.durationNs === null ? '' : formatDuration(data.durationNs)}

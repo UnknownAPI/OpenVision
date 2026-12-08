@@ -39,6 +39,7 @@ Requires stable Rust (1.85 or newer).
 cargo run -p ov-cli -- run examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
 cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
 cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- nodes
 ```
@@ -70,7 +71,7 @@ by the example extension ([examples/dimensional-inspection/README.md](examples/d
 | Operating OpenVision by AI agents: principles, current state, plan | [docs/ai-native-architecture.md](docs/ai-native-architecture.md) |
 | Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
 | Subgraphs, nested execution, budgets | [docs/subgraphs.md](docs/subgraphs.md) |
-| Lazy branches: `if` and `match` | [docs/control-flow.md](docs/control-flow.md) |
+| Branches and bounded loops: `if`, `match`, `for_each`, `repeat` | [docs/control-flow.md](docs/control-flow.md) |
 | Building, testing, conventions | [docs/development.md](docs/development.md) |
 | Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
 | Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |

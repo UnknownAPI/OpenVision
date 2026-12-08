@@ -168,7 +168,7 @@ and budgets · M3.5 transactions, patches and extract-subgraph ·
 M3.6 machine-readable CLI and compact projection · M3.7 traces, desktop
 debugging and the multi-component demonstration · M3.8 hardening.
 
-**Done so far: M3.0, M3.1 and M3.2.** Everything else is open; nothing below is
+**Done so far: M3.0 to M3.3.** Everything else is open; nothing below is
 claimed beyond the named evidence. Verified on Windows only.
 
 Baseline before M3 (commit `e519bea`): all commands of `CLAUDE.md` passed,
@@ -194,17 +194,17 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 | 11 | Inactive branches cannot perform side effects | done | `the_branch_that_is_not_chosen_can_neither_fail_nor_count` (a panicking node and a counter in the branch not taken: no failure, no count), `only_the_chosen_branch_runs` (the probe of the other branch never logs); capabilities of the node are those of all branches (`a_branch_may_read_the_condition_and_capabilities_are_those_of_all_branches`) |
 | 12 | Branch output types are validated | done | `branches_must_agree_on_inputs_and_outputs` (`branch-input-mismatch`, `branch-output-mismatch`, `if` without `else` and outputs), `the_ports_of_an_if_are_the_condition_and_what_the_branches_declare` |
 | 13 | Switch or match operations execute correctly | done | `a_match_on_an_enum_runs_the_case_of_the_variant`, `a_match_must_cover_its_type_or_have_a_default`, `cases_are_checked_against_the_matched_type` (`match-not-exhaustive`, `duplicate-case`, `unknown-case`), `integers_and_strings_are_matched_and_a_case_receives_the_value`; session `a_match_is_added_then_changed_by_replacing_the_node`. Matched types: boolean, integer, string, enumeration. Not included: optionals, floats, ranges or patterns |
-| 14 | Bounded loops execute correctly | open | M3.3 |
-| 15 | Collection iteration works with reusable functions | open | M3.3 |
-| 16 | Map, filter and reduce are available | open | M3.3 |
-| 17 | Iteration limits are enforced | open | M3.3 |
+| 14 | Bounded loops execute correctly | done | `repeat_runs_a_given_number_of_times`, `repeat_until_stops_or_fails_at_its_limit`, `loops_nest_and_node_state_in_a_body_lasts_across_iterations`, `a_loop_must_use_the_interface_of_its_body_consistently` (`invalid-loop`), `a_loop_cannot_run_the_subgraph_it_is_in`; session `a_repeat_is_added_and_runs_its_body_a_number_of_times`. Sequential only; no `while` over outer state (there is no mutable state yet, M3.4) |
+| 15 | Collection iteration works with reusable functions | done | `for_each` runs a subgraph per item: `for_each_maps_reduces_and_passes_the_index`, `an_empty_list_runs_nothing_and_gives_empty_lists_and_initial_values`, `a_failing_iteration_fails_the_loop_and_names_itself`; session `a_for_each_is_added_filled_extended_and_run`; example `examples/width-tolerances` (3 cases); e2e `loops.mjs` (18 checks) |
+| 16 | Map, filter and reduce are available | done | as uses of `for_each`: collected outputs (map), `keep` (filter: `keep_filters_the_items`), `carry` (reduce). All three in one loop in `examples/width-tolerances`. They are not separate operations |
+| 17 | Iteration limits are enforced | done | `max_iterations` is required by the format (`loops_round_trip_and_a_loop_without_a_bound_is_not_a_workflow`); `every_loop_is_bounded_by_its_own_limit_and_by_the_run` (own bound, `max_loop_iterations`, `max_collection_size`, `max_operations`); CLI `loops_run_from_the_command_line_within_their_bounds` |
 | 18 | Mutable variables have explicit ordering and scope | open | M3.4 |
 | 19 | Ambiguous state access is rejected or explicitly resolved | open | M3.4 |
 | 20 | Side effects preserve defined execution order | partial | explicit ordering between nodes exists (`after`: `after_orders_nodes_that_exchange_no_data`, `a_node_does_not_run_after_a_node_that_failed`, `ordering_is_validated_like_a_connection`). Missing: requiring an order between side-effecting nodes (M3.4) |
-| 21 | Errors contain meaningful nested execution context | partial | `NodeError::path`: `subgraphs_nest_and_a_failure_names_the_path_to_its_origin`; CLI `budgets_are_set_from_the_command_line_and_stop_a_run_as_invalid`. Missing: iterations (M3.3), structured error handling (M3.4) |
-| 22 | Cancellation propagates through supported execution operations | partial | calls: `cancellation_inside_a_subgraph_cancels_the_run`; branches: `branches_nest_and_cancellation_and_budgets_reach_into_them`. Missing: loops |
-| 23 | Execution budgets prevent uncontrolled loops | partial | call depth, operation count, duration: `the_operation_budget_counts_nodes_in_subgraphs`, `the_call_depth_is_limited`, `a_duration_budget_of_zero_stops_before_the_first_node`. Missing: loop iteration and collection size limits (M3.3/M3.4) |
-| 24 | Execution traces distinguish nested calls and iterations | partial | `NodeReport::nested` per call; the branch that ran is labelled (`then`, `case binary`), printed by `ov run`. Missing: iterations, trace levels and bounds (M3.7) |
+| 21 | Errors contain meaningful nested execution context | partial | `NodeError::path`: `subgraphs_nest_and_a_failure_names_the_path_to_its_origin`; CLI `budgets_are_set_from_the_command_line_and_stop_a_run_as_invalid`. Iterations: `a_failing_iteration_fails_the_loop_and_names_itself`, `loops_nest_and_node_state_in_a_body_lasts_across_iterations` (`row[1]/cells/step[1]/check`). Missing: structured error handling (M3.4) |
+| 22 | Cancellation propagates through supported execution operations | partial | calls: `cancellation_inside_a_subgraph_cancels_the_run`; branches: `branches_nest_and_cancellation_and_budgets_reach_into_them`; loops: `cancellation_ends_a_loop_between_iterations`. Missing: error-handling operations (M3.4) |
+| 23 | Execution budgets prevent uncontrolled loops | done | call depth, operation count, duration: `the_operation_budget_counts_nodes_in_subgraphs`, `the_call_depth_is_limited`, `a_duration_budget_of_zero_stops_before_the_first_node`. Loop iterations and collection size: `every_loop_is_bounded_by_its_own_limit_and_by_the_run`, `repeat_until_stops_or_fails_at_its_limit` |
+| 24 | Execution traces distinguish nested calls and iterations | partial | `NodeReport::nested` per call; the branch that ran is labelled (`then`, `case binary`), printed by `ov run`. Iterations are numbered and a report keeps a bounded number per loop (`a_report_keeps_a_bounded_number_of_iterations`). Missing: trace levels, inclusive/exclusive timing (M3.7) |
 | 25 | Resource ownership remains correct | partial | one node instance per call site, reset recursively (`every_place_a_subgraph_is_used_has_its_own_node_state`); a panicking nested node is replaced (`a_panic_inside_a_subgraph_fails_the_call_and_nothing_else`). Missing: resources of side-effecting nodes (M3.4) |
 | 26 | Semantic editing operations are programmatically accessible | partial | subgraph commands (`insert_node`, `set_order`, `set_subgraph`, `remove_subgraph`, `within`): `crates/ov-session/tests/subgraphs.rs`; `replace_node`, `add_operation`: `crates/ov-session/tests/branches.rs`. Missing: commands for later constructs, extraction |
 | 27 | Multi-operation graph transactions are atomic | partial | `Session::transact` from Milestone 2 (`a_batch_of_commands_is_one_revision_and_one_undo_step`). Missing: transaction-local references, validation policies (M3.5) |
@@ -220,10 +220,10 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 | 37 | The independent extension demonstrates the new execution contracts | open | M3.4 |
 | 38 | The multi-component example executes successfully | open | M3.7 |
 | 39 | Passing, rejected and invalid inspection cases are tested | open | for the new example: M3.7 |
-| 40 | CLI and desktop results are semantically equivalent | partial | subgraphs: e2e `subgraphs.mjs` compares the application with `ov run` on the saved file |
+| 40 | CLI and desktop results are semantically equivalent | partial | subgraphs: e2e `subgraphs.mjs` compares the application with `ov run` on the saved file; likewise `branches.mjs` and `loops.mjs` |
 | 41 | New frontend features use actual backend services | done (so far) | call nodes are drawn from `DocumentState::definitions`; fixtures `subgraphs-*.json` are generated by the backend (`frontend_fixtures.rs`); no frontend code names an operation or a node type |
-| 42 | All existing and new automated tests pass | done (so far) | at the M3.1 commit: `cargo test --workspace`, `pnpm test` (141 at M3.2), both example suites |
-| 43 | Desktop end-to-end verification passes on available platforms | done (so far) | Windows: `pnpm e2e`, four scenarios |
+| 42 | All existing and new automated tests pass | done (so far) | at the M3.1 commit: `cargo test --workspace`, `pnpm test` (144 at M3.3), three example suites |
+| 43 | Desktop end-to-end verification passes on available platforms | done (so far) | Windows: `pnpm e2e`, five scenarios |
 | 44 | Relevant performance measurements are documented | open | M3.8 |
 | 45 | AI-native architecture requirements remain satisfied | done (so far) | every M3.1 operation is an `EditCommand` with a headless test; new diagnostics have stable codes listed in [execution-model.md](execution-model.md) |
 | 46 | Documentation accurately reflects implementation and limitations | done (so far) | [subgraphs.md](subgraphs.md) with its "Not implemented" list; this table |

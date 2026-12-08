@@ -27,6 +27,26 @@ pub struct RunOptions {
     pub variables: BTreeMap<VariableId, Value>,
     /// Limits the run must stay within.
     pub budget: Budget,
+    /// How much of what happened inside loops the report keeps.
+    pub trace: TraceOptions,
+}
+
+/// What a run records beyond the result of every node.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TraceOptions {
+    /// How many iterations of one loop node are reported in
+    /// [`NodeReport::nested`]. Further iterations run but only count in
+    /// [`NodeReport::nested_omitted`]; an iteration that fails is always
+    /// reported. This bounds the size of a report, not the run.
+    pub max_iterations_per_node: usize,
+}
+
+impl Default for TraceOptions {
+    fn default() -> Self {
+        Self {
+            max_iterations_per_node: 32,
+        }
+    }
 }
 
 /// Limits of one run. Exceeding one fails the node that would have gone
@@ -41,6 +61,13 @@ pub struct Budget {
     /// How long the run may take. Checked before every node; a node that
     /// is running is not interrupted. Unlimited if absent.
     pub max_duration: Option<Duration>,
+    /// How many loop iterations all loops of one run may execute together,
+    /// in addition to the bound every loop states itself. Unlimited if
+    /// absent.
+    pub max_loop_iterations: Option<u64>,
+    /// The longest list a node may produce and a loop may iterate over.
+    /// Unlimited if absent.
+    pub max_collection_size: Option<usize>,
 }
 
 impl Default for Budget {
@@ -49,6 +76,8 @@ impl Default for Budget {
             max_call_depth: 64,
             max_operations: None,
             max_duration: None,
+            max_loop_iterations: None,
+            max_collection_size: None,
         }
     }
 }
@@ -56,8 +85,10 @@ impl Default for Budget {
 /// What all graphs of one run share.
 pub(crate) struct Shared {
     pub budget: Budget,
+    pub trace: TraceOptions,
     started: Instant,
     operations: Cell<u64>,
+    iterations: Cell<u64>,
 }
 
 impl Shared {
@@ -82,6 +113,28 @@ impl Shared {
         }
         Ok(())
     }
+
+    /// Accounts for one loop iteration about to start.
+    pub fn charge_iteration(&self) -> Result<(), NodeError> {
+        let iterations = self.iterations.get().saturating_add(1);
+        self.iterations.set(iterations);
+        match self.budget.max_loop_iterations {
+            Some(limit) if iterations > limit => Err(NodeError::budget(format!(
+                "the run is limited to {limit} loop iterations"
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// A list of `length` items is about to be iterated over or produced.
+    pub fn check_collection(&self, length: usize, what: &str) -> Result<(), NodeError> {
+        match self.budget.max_collection_size {
+            Some(limit) if length > limit => Err(NodeError::budget(format!(
+                "{what} has {length} items; the run is limited to lists of {limit}"
+            ))),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// The engine's side of a node execution, handed to nodes as their host.
@@ -92,6 +145,23 @@ pub(crate) struct Host {
     pub depth: usize,
     /// The subgraph runs of the node that is executing.
     pub nested: RefCell<Vec<NestedRun>>,
+    /// Iterations of the node that is executing which ran but are not in
+    /// `nested`.
+    pub omitted: Cell<u64>,
+}
+
+impl Host {
+    /// Keeps the report of one subgraph run, unless it is one more
+    /// successful iteration than a report holds.
+    pub fn record(&self, run: NestedRun) {
+        let mut nested = self.nested.borrow_mut();
+        let full = nested.len() >= self.shared.trace.max_iterations_per_node;
+        if run.iteration.is_some() && full && run.status == RunStatus::Completed {
+            self.omitted.set(self.omitted.get().saturating_add(1));
+        } else {
+            nested.push(run);
+        }
+    }
 }
 
 /// One run of a subgraph by a structured operation.
@@ -177,6 +247,16 @@ pub struct NodeReport {
     /// happened. Empty for every other node.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub nested: Vec<NestedRun>,
+    /// Loop iterations that ran successfully but are not in `nested`
+    /// because the report keeps only so many
+    /// ([`TraceOptions::max_iterations_per_node`]).
+    #[serde(skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
+    pub nested_omitted: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 /// The structured result of one run.
@@ -443,11 +523,14 @@ impl Executor {
         let host = Host {
             shared: Rc::new(Shared {
                 budget: options.budget.clone(),
+                trace: options.trace.clone(),
                 started,
                 operations: Cell::new(0),
+                iterations: Cell::new(0),
             }),
             depth: 0,
             nested: RefCell::new(Vec::new()),
+            omitted: Cell::new(0),
         };
         self.run_steps(
             Prepared {
@@ -490,6 +573,7 @@ impl Executor {
             shared: Rc::clone(&parent.shared),
             depth: parent.depth + 1,
             nested: RefCell::new(Vec::new()),
+            omitted: Cell::new(0),
         };
         let prepared = Prepared {
             inputs: input_values,
@@ -540,6 +624,7 @@ impl Executor {
                     duration: Duration::ZERO,
                     error: None,
                     nested: Vec::new(),
+                    nested_omitted: 0,
                 });
                 continue;
             }
@@ -569,7 +654,16 @@ impl Executor {
                 }
             });
             let duration = node_started.elapsed();
-            let result = result.and_then(|()| store_outputs(step, produced, &mut values.slots));
+            let result = result
+                .and_then(|()| {
+                    produced.iter().try_for_each(|(port, value)| match value {
+                        Value::List(list) => host
+                            .shared
+                            .check_collection(list.len(), &format!("output `{port}`")),
+                        _ => Ok(()),
+                    })
+                })
+                .and_then(|()| store_outputs(step, produced, &mut values.slots));
 
             let (status, error) = match result {
                 Ok(()) => (NodeStatus::Ok, None),
@@ -587,6 +681,7 @@ impl Executor {
                 duration,
                 error,
                 nested: host.nested.take(),
+                nested_omitted: host.omitted.take(),
             };
             let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {
                 step.outputs

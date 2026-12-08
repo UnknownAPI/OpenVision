@@ -753,7 +753,204 @@ fn operation_type(kind: &NodeKind) -> NodeTypeId {
         NodeKind::Call { .. } => NodeTypeId::from_static("core.call"),
         NodeKind::If(_) => NodeTypeId::from_static("core.if"),
         NodeKind::Match(_) => NodeTypeId::from_static("core.match"),
+        NodeKind::ForEach(_) => NodeTypeId::from_static("core.for_each"),
+        NodeKind::Repeat(_) => NodeTypeId::from_static("core.repeat"),
     }
+}
+
+/// How a loop uses the interface of its body.
+struct LoopShape<'a> {
+    /// `for_each`: the body input that receives the item.
+    item: Option<&'a InterfaceId>,
+    index: Option<&'a InterfaceId>,
+    carry: &'a BTreeSet<InterfaceId>,
+    keep: Option<&'a InterfaceId>,
+    stop: Option<&'a InterfaceId>,
+    max_iterations: u64,
+}
+
+/// Derives the ports of a loop from the interface of its body and checks
+/// that the loop uses that interface consistently. Returns what the node
+/// needs at run time if it does.
+fn loop_ports(
+    id: &NodeId,
+    definition: &mut NodeDefinition,
+    body: &SubgraphId,
+    compiled: &CompiledSubgraph,
+    shape: &LoopShape<'_>,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<ops::LoopSpec> {
+    let mut ok = true;
+    let mut bad = |message: String| {
+        ok = false;
+        diags.push(Diagnostic::error("invalid-loop", message).at_node(id));
+    };
+    let input = |name: &InterfaceId| {
+        compiled
+            .inputs
+            .iter()
+            .find(|i| i.id.as_str() == name.as_str())
+    };
+    let output = |name: &InterfaceId| {
+        compiled
+            .outputs
+            .iter()
+            .find(|o| o.id.as_str() == name.as_str())
+    };
+    let int = Type::from(core_types::INT);
+    let boolean = Type::from(core_types::BOOL);
+
+    if shape.max_iterations == 0 {
+        bad("`max_iterations` must be at least 1".to_owned());
+    }
+    let item = shape.item.and_then(|name| {
+        let found = input(name);
+        if found.is_none() {
+            bad(format!(
+                "subgraph `{body}` has no input `{name}` to receive the item"
+            ));
+        }
+        found
+    });
+    if let Some(name) = shape.index {
+        match input(name) {
+            Some(found) if found.ty != int => bad(format!(
+                "the index is an integer, but input `{name}` of subgraph `{body}` is `{}`",
+                found.ty
+            )),
+            Some(_) if shape.item == Some(name) => bad(format!(
+                "input `{name}` of subgraph `{body}` cannot receive both the item and the index"
+            )),
+            Some(_) => {}
+            None => bad(format!(
+                "subgraph `{body}` has no input `{name}` to receive the index"
+            )),
+        }
+    }
+    for name in shape.carry {
+        match (input(name), output(name)) {
+            _ if shape.item == Some(name) || shape.index == Some(name) => bad(format!(
+                "`{name}` receives the item or the index and cannot be carried as well"
+            )),
+            (Some(taken), Some(given)) if taken.ty != given.ty => bad(format!(
+                "carried value `{name}` enters subgraph `{body}` as `{}` but leaves it as `{}`",
+                taken.ty, given.ty
+            )),
+            (Some(_), Some(_)) => {}
+            _ => bad(format!(
+                "a carried value is an input and an output of the body with the same name; subgraph `{body}` lacks one of them for `{name}`"
+            )),
+        }
+    }
+    for (role, name) in [("keep", shape.keep), ("stop", shape.stop)] {
+        let Some(name) = name else { continue };
+        match output(name) {
+            Some(_) if shape.carry.contains(name) => bad(format!(
+                "`{name}` is carried and cannot also be the `{role}` output"
+            )),
+            Some(found) if found.ty != boolean => bad(format!(
+                "`{role}` names a boolean output, but output `{name}` of subgraph `{body}` is `{}`",
+                found.ty
+            )),
+            Some(_) => {}
+            None => bad(format!(
+                "subgraph `{body}` has no output `{name}` for `{role}`"
+            )),
+        }
+    }
+
+    // The node's own ports, which the body must not also claim.
+    let source = if shape.item.is_some() {
+        Some(("items", item.map(|item| Type::list(item.ty.clone()))))
+    } else if shape.stop.is_none() {
+        Some(("count", Some(int.clone())))
+    } else {
+        None
+    };
+    let fixed = |name: &InterfaceId| shape.item == Some(name) || shape.index == Some(name);
+    let mut inputs = Vec::new();
+    if let Some((name, Some(ty))) = &source {
+        let described = if *name == "items" {
+            InputDefinition::new(PortId::from_static("items"), "Items", ty.clone())
+                .with_description("The list the loop goes through, in order.")
+        } else {
+            InputDefinition::new(PortId::from_static("count"), "Count", ty.clone())
+                .with_description("How many times the body runs.")
+        };
+        inputs.push(described);
+    }
+    for taken in &compiled.inputs {
+        let Ok(name) = InterfaceId::new(taken.id.as_str()) else {
+            continue;
+        };
+        if fixed(&name) {
+            continue;
+        }
+        if source
+            .as_ref()
+            .is_some_and(|(reserved, _)| taken.id.as_str() == *reserved)
+        {
+            bad(format!(
+                "input `{}` of subgraph `{body}` has the name of the loop's own input",
+                taken.id
+            ));
+            continue;
+        }
+        inputs.push(taken.clone());
+    }
+    let mut outputs = Vec::new();
+    let mut collected = Vec::new();
+    for given in &compiled.outputs {
+        let Ok(name) = InterfaceId::new(given.id.as_str()) else {
+            continue;
+        };
+        if shape.carry.contains(&name) {
+            outputs.push(given.clone());
+            continue;
+        }
+        if shape.keep.is_some() && given.id.as_str() == "kept" {
+            bad(format!(
+                "output `kept` of subgraph `{body}` has the name of the loop's own output"
+            ));
+            continue;
+        }
+        let mut list = given.clone();
+        list.ty = Type::list(given.ty.clone());
+        outputs.push(list);
+        collected.push((name, given.ty.clone()));
+    }
+    if let (Some(_), Some(item)) = (shape.keep, item) {
+        outputs.push(
+            OutputDefinition::new(
+                PortId::from_static("kept"),
+                "Kept",
+                Type::list(item.ty.clone()),
+            )
+            .with_description("The items for which the body said to keep them, in order."),
+        );
+    }
+    definition.inputs = inputs;
+    definition.outputs = outputs;
+    definition.capabilities = compiled.capabilities;
+    let port = |name: &InterfaceId| port_of(name);
+    if !ok {
+        return None;
+    }
+    Some(ops::LoopSpec {
+        item: match (shape.item, item) {
+            (Some(name), Some(item)) => Some((port(name)?, item.ty.clone())),
+            _ => None,
+        },
+        index: match shape.index {
+            Some(name) => Some(port(name)?),
+            None => None,
+        },
+        carry: shape.carry.iter().cloned().collect(),
+        keep: shape.keep.cloned(),
+        stop: shape.stop.cloned(),
+        collected,
+        max_iterations: shape.max_iterations,
+    })
 }
 
 fn union(all: Capabilities, one: Capabilities) -> Capabilities {
@@ -905,8 +1102,55 @@ fn operation(
             })
             .collect::<Option<Vec<_>>>()
     };
+    let looped = |definition: NodeDefinition,
+                  body: &SubgraphId,
+                  shape: LoopShape<'_>,
+                  diags: &mut Vec<Diagnostic>| {
+        let mut definition = definition.with_category("Control flow");
+        let compiled = subgraphs.get(body)?;
+        let spec = loop_ports(id, &mut definition, body, compiled, &shape, diags);
+        let factory = spec
+            .zip(compiled.plan.as_ref())
+            .map(|(spec, plan)| ops::looped(spec, body.clone(), Arc::clone(plan)));
+        Some(Operation {
+            definition,
+            factory,
+        })
+    };
     match kind {
         NodeKind::Node { .. } => None,
+        NodeKind::ForEach(operation) => looped(
+            NodeDefinition::new(operation_type(kind), "For Each").with_description(
+                "Runs a subgraph once for every item of a list, in order, and collects \
+                 what it produces.",
+            ),
+            &operation.body,
+            LoopShape {
+                item: Some(&operation.item),
+                index: operation.index.as_ref(),
+                carry: &operation.carry,
+                keep: operation.keep.as_ref(),
+                stop: None,
+                max_iterations: operation.max_iterations,
+            },
+            diags,
+        ),
+        NodeKind::Repeat(operation) => looped(
+            NodeDefinition::new(operation_type(kind), "Repeat").with_description(
+                "Runs a subgraph a number of times, or until it says to stop, handing \
+                 values from one iteration to the next.",
+            ),
+            &operation.body,
+            LoopShape {
+                item: None,
+                index: operation.index.as_ref(),
+                carry: &operation.carry,
+                keep: None,
+                stop: operation.stop.as_ref(),
+                max_iterations: operation.max_iterations,
+            },
+            diags,
+        ),
         NodeKind::If(operation) => {
             let condition = PortId::from_static("condition");
             let mut definition = NodeDefinition::new(operation_type(kind), "If")

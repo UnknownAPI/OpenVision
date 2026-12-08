@@ -12,6 +12,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
 cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a
@@ -110,6 +111,10 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `if`/`match`/`call` out of a node.
 - A graph command applies to a subgraph through `EditCommand::Within`; never
   add a second variant of a command for subgraphs.
+- Every loop is bounded: a new repeating operation requires its bound in the
+  file format, charges `Shared::charge_iteration` per iteration, checks
+  cancellation per iteration and records runs through `Host::record` so
+  that reports stay bounded.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
 - Do not install system packages, push, or publish without being asked.
@@ -127,6 +132,6 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs four scenarios. The connection-drag step of the first has
+- `pnpm e2e` runs five scenarios. The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

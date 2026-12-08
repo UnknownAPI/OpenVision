@@ -22,7 +22,8 @@ A node may instead **call a subgraph** — a named graph with a typed
 interface stored in the same workflow — and may name nodes it must run
 `after`. See [subgraphs.md](subgraphs.md) for both, for nested execution,
 error paths and execution budgets. Nodes that choose which subgraph runs
-(`if`, `match`) are described in [control-flow.md](control-flow.md).
+(`if`, `match`) or runs one repeatedly (`for_each`, `repeat`) are described
+in [control-flow.md](control-flow.md).
 
 A workflow declares **inputs** (id, type, optional default) and **published
 outputs** (id, type, optional unit, source port). Everything else is private.
@@ -61,6 +62,7 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `recursive-subgraph` | error | a subgraph runs itself, directly or through others; reported at every subgraph on the cycle |
 | `branch-input-mismatch` | error | the branches of an `if` or `match` declare the same input (or the selector) with different types |
 | `branch-output-mismatch` | error | the branches do not declare the same outputs, or an `if` without `else` runs a subgraph that has outputs |
+| `invalid-loop` | error | a `for_each` or `repeat` uses the interface of its body inconsistently, or has a bound of 0 |
 | `match-not-exhaustive` | error | a `match` without `default` does not cover every value of its type |
 | `duplicate-case` | error | two cases of a `match` have the same value |
 | `unknown-case` | error | a case of a `match` is not a value of the matched type |

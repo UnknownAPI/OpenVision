@@ -1,0 +1,227 @@
+{
+  "node_outputs": {
+    "all": [
+      {
+        "image": null,
+        "port": "result",
+        "value": false
+      }
+    ],
+    "each": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": {
+          "items": [
+            0.0,
+            0.25,
+            1.0
+          ],
+          "kind": "list",
+          "len": 3,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": {
+          "items": [
+            true,
+            true,
+            false
+          ],
+          "kind": "list",
+          "len": 3,
+          "type": {
+            "args": [
+              "core.bool"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "image": null,
+        "port": "worst",
+        "value": 1.0
+      },
+      {
+        "image": null,
+        "port": "kept",
+        "value": {
+          "items": [
+            10.0,
+            10.25
+          ],
+          "kind": "list",
+          "len": 2,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "iteration": 0,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "deviation",
+                "node_type": "std.math.abs",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "max",
+                "node_type": "std.math.max",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "ok",
+                "node_type": "std.logic.and",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "check_width"
+          },
+          {
+            "duration_ns": 0,
+            "iteration": 1,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "deviation",
+                "node_type": "std.math.abs",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "max",
+                "node_type": "std.math.max",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "ok",
+                "node_type": "std.logic.and",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "check_width"
+          },
+          {
+            "duration_ns": 0,
+            "iteration": 2,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "deviation",
+                "node_type": "std.math.abs",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "max",
+                "node_type": "std.math.max",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "ok",
+                "node_type": "std.logic.and",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "check_width"
+          }
+        ],
+        "node": "each",
+        "node_type": "core.for_each",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "all",
+        "node_type": "std.logic.and",
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "all_ok": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": false
+      },
+      "deviations": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": {
+          "items": [
+            0.0,
+            0.25,
+            1.0
+          ],
+          "kind": "list",
+          "len": 3,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      "good": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": {
+          "items": [
+            10.0,
+            10.25
+          ],
+          "kind": "list",
+          "len": 2,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      "worst": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 1.0
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

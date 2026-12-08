@@ -54,7 +54,9 @@ const layoutPath = join(work, 'foreground_ratio.ovflow.layout.json');
 mkdirSync(output, { recursive: true });
 
 const app = spawn(APP, [workflowPath], {
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  // Its own WebView2 profile: with a shared one, a running instance of the
+  // application would make WebView2 ignore the debugging port.
+  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
   stdio: 'ignore',
 });
 
@@ -87,7 +89,11 @@ async function main() {
 
   console.log('open the example');
   await page.waitFor(`${count('.ov-node')} === 7`, 'the seven nodes of the example');
-  check((await page.evaluate(count('.svelte-flow__edge'))) === 7, 'seven connections are drawn');
+  // Svelte Flow hides nodes until it has measured them; text is read after that.
+  await page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
+  // Edges are drawn once the nodes have been measured, a frame or more later.
+  await page.waitFor(`${count('.svelte-flow__edge')} === 7`, 'the seven connections of the example');
+  check(true, 'seven connections are drawn');
   check((await status()).includes('Saved') && (await status()).includes('0 errors'), 'the document is saved and valid');
   check(await page.evaluate(`${q(tid('node-load'))}.style !== null && ${text(tid('node-load'))}.includes('image_path')`), 'a workflow-input binding is shown on its port');
 
@@ -424,7 +430,11 @@ try {
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));
-rmSync(work, { recursive: true, force: true });
+try {
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+} catch {
+  // The profile can stay locked for a moment after the application exits.
+}
 if (failure) {
   console.error(`\n${failure.message}\n(${passed} checks passed before the failure)`);
   process.exit(1);

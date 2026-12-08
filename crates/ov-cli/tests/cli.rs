@@ -93,7 +93,7 @@ fn everything_in_the_catalog_is_described() {
     assert!(missing.is_empty(), "without a description: {missing:#?}");
 
     let operations = catalog["operations"].as_array().unwrap();
-    assert_eq!(operations.len(), 3);
+    assert_eq!(operations.len(), 5);
     for operation in operations {
         if blank(&operation["description"]) || blank(&operation["display_name"]) {
             missing.push(format!("operation {}", operation["id"]));
@@ -1040,4 +1040,62 @@ fn branches_run_lazily_from_the_command_line_and_say_which_one_ran() {
         text.contains("unknown-subgraph") && text.contains("nowhere"),
         "{text}"
     );
+}
+
+#[test]
+fn loops_run_from_the_command_line_within_their_bounds() {
+    let workflow = example("../width-tolerances/width_tolerances.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let ran = ov(&["run", path, "--json"]);
+    let empty = ov(&["run", path, "--input", "widths=[]", "--json"]);
+    let limited = ov(&["run", path, "--max-loop-iterations", "2", "--json"]);
+    let too_long = ov(&["run", path, "--max-collection-size", "2", "--json"]);
+    let text = ov(&["run", path]);
+    let suite = ov(&[
+        "test",
+        example("../width-tolerances/width_tolerances.ovtest.json")
+            .to_str()
+            .unwrap(),
+    ]);
+
+    assert!(ran.status.success());
+    let report = stdout_json(&ran);
+    assert_eq!(
+        report["outputs"]["deviations"]["value"]["items"],
+        serde_json::json!([0.0, 0.25, 1.0])
+    );
+    assert_eq!(
+        report["outputs"]["good"]["value"]["items"],
+        serde_json::json!([10.0, 10.25])
+    );
+    assert_eq!(report["outputs"]["worst"]["value"], 1.0);
+    assert_eq!(report["outputs"]["all_ok"]["value"], false);
+    let each = &report["nodes"][0];
+    assert_eq!(each["node_type"], "core.for_each");
+    assert_eq!(each["nested"].as_array().unwrap().len(), 3);
+    assert_eq!(each["nested"][2]["iteration"], 2);
+
+    assert!(empty.status.success());
+    let report = stdout_json(&empty);
+    assert_eq!(
+        report["outputs"]["good"]["value"]["items"],
+        serde_json::json!([])
+    );
+    assert_eq!(report["outputs"]["all_ok"]["value"], true);
+    assert!(report["nodes"][0].get("nested").is_none());
+
+    // A run stopped by a budget is invalid: exit code 1 and no values.
+    for (output, expected) in [(&limited, "2 loop iterations"), (&too_long, "lists of 2")] {
+        assert_eq!(output.status.code(), Some(1));
+        let report = stdout_json(output);
+        assert_eq!(report["status"], "failed");
+        assert_eq!(report["nodes"][0]["error"]["kind"], "budget");
+        let message = report["nodes"][0]["error"]["message"].as_str().unwrap();
+        assert!(message.contains(expected), "{message}");
+        assert_eq!(report["outputs"]["all_ok"]["validity"]["state"], "invalid");
+    }
+
+    let text = String::from_utf8_lossy(&text.stdout).into_owned();
+    assert!(text.contains("[check_width #2]"), "{text}");
+    assert!(suite.status.success());
 }

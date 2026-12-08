@@ -348,7 +348,7 @@ fn commands_about_operations_are_checked_referentially() {
 fn the_catalog_lists_the_structured_operations() {
     let catalog = session().catalog();
     let ids: Vec<&str> = catalog.operations.iter().map(|o| o.operation.id).collect();
-    assert_eq!(ids, ["call", "if", "match"]);
+    assert_eq!(ids, ["call", "if", "match", "for_each", "repeat"]);
     for operation in &catalog.operations {
         let described = &operation.operation;
         assert!(!described.display_name.is_empty() && described.description.len() > 20);

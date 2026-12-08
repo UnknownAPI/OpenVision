@@ -15,4 +15,10 @@ duration_ns: number, error: NodeError | null,
  * The subgraph runs of a structured operation, in the order they
  * happened. Empty for every other node.
  */
-nested: Array<NestedRun>, };
+nested: Array<NestedRun>, 
+/**
+ * Loop iterations that ran successfully but are not in `nested`
+ * because the report keeps only so many
+ * ([`TraceOptions::max_iterations_per_node`]).
+ */
+nested_omitted?: number, };

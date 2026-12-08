@@ -6,15 +6,19 @@ often. There are no arbitrary cycles and no jumps; the graph of every
 workflow and of every subgraph stays a DAG
 ([ADR 0019](adr/0019-structured-execution-model.md)).
 
-Implemented: `if` and `match`. Loops, iteration over collections, state and
-error handling are planned ([roadmap.md](roadmap.md)) and not described here
-as if they existed.
+Implemented: `if`, `match`, `for_each` and `repeat`. Mutable state and error
+handling are planned ([roadmap.md](roadmap.md)) and not described here as if
+they existed.
 
 Tests: `crates/ov-engine/tests/branches.rs`,
 `crates/ov-session/tests/branches.rs`,
 `branches_run_lazily_from_the_command_line_and_say_which_one_ran` (CLI),
 `apps/desktop/src/lib/panels/subgraphs.test.ts`,
-`apps/desktop/e2e/branches.mjs`.
+`apps/desktop/e2e/branches.mjs`; for loops `crates/ov-engine/tests/loops.rs`,
+`crates/ov-session/tests/loops.rs`,
+`loops_run_from_the_command_line_within_their_bounds` (CLI),
+`apps/desktop/e2e/loops.mjs` and the example
+`examples/width-tolerances`.
 
 ## What "lazy" means
 
@@ -117,13 +121,123 @@ effects has effects.
   a branch persists across runs like any other state.
 - Recursion through a branch is rejected like recursion through a call.
 
+## Loops
+
+A loop runs one subgraph, its **body**, several times in order on the
+calling thread. There is no parallel iteration. Every loop states its bound
+(`max_iterations`, required by the file format and at least 1): a loop
+without one is not a workflow.
+
+### `for_each`
+
+```json
+"each": {
+  "for_each": { "body": "check_width", "item": "width",
+                "carry": ["worst"], "keep": "ok", "max_iterations": 100 },
+  "inputs": { "items": { "input": "widths" },
+              "tolerance": { "input": "tolerance" } }
+}
+```
+
+Runs the body once for every item of the input `items`.
+
+| Field | Meaning |
+| --- | --- |
+| `body` | the subgraph |
+| `item` | the input of the body that receives the item; `items` has the type `list` of its type |
+| `index` | optional: an integer input of the body that receives the position, from 0 |
+| `carry` | optional: values handed from one iteration to the next (below) |
+| `keep` | optional: a boolean output of the body; the node gets an output `kept`, the items for which it was true |
+| `max_iterations` | the longest list the loop accepts; a longer one fails the node with kind `budget` before anything runs |
+
+### `repeat`
+
+```json
+"grow": {
+  "repeat": { "body": "double", "carry": ["x"], "stop": "done", "max_iterations": 10 },
+  "inputs": { "x": { "const": 1 } }
+}
+```
+
+- Without `stop` the node has an integer input `count` and the body runs
+  that many times. A negative count is `invalid_input`; one above
+  `max_iterations` is `budget`.
+- With `stop` (a boolean output of the body) there is no `count`: the body
+  runs at least once, and again until that output is true. If it is still
+  false after `max_iterations` runs, the node fails with kind `budget` — the
+  loop did not converge, which is an invalid run and not a result.
+- `index` and `carry` as for `for_each`.
+
+### Ports of a loop
+
+**Inputs**: `items` (or `count`), then the inputs of the body except the
+ones the loop supplies itself (`item`, `index`). They are evaluated once,
+before the first iteration, and every iteration receives the same values —
+except carried ones.
+
+**Outputs**, from the outputs of the body:
+
+- a **carried** output keeps its type: the node publishes the value of the
+  last iteration;
+- every other output is **collected**: the node's output is a list with one
+  element per iteration, in order (including the outputs named by `keep`
+  and `stop`);
+- `kept`, if `keep` is given.
+
+A **carried** value is an input and an output of the body with the same id
+and the same type. The first iteration reads the node's input of that name
+(or the default the body declares), every later iteration reads what the
+iteration before produced.
+
+Map, filter and reduce are the three uses of these ports: collected outputs
+map, `keep` filters, `carry` reduces. One loop may do all three, as
+`examples/width-tolerances` does.
+
+A loop that uses its body inconsistently is rejected with `invalid-loop` at
+the node: `item`, `index`, `keep` or `stop` naming nothing or something of
+the wrong type, a carried value without both sides or with different types,
+`max_iterations` of 0, or a body that declares a port the loop needs for
+itself (`items`, `count`, `kept`).
+
+### Empty collections and zero iterations
+
+Defined, not an error: nothing runs, the node succeeds, collected outputs
+and `kept` are empty lists of their element type, and carried outputs are
+their initial values (`an_empty_list_runs_nothing_and_gives_empty_lists_and_initial_values`).
+Whether no items is acceptable is for the workflow to decide, for example by
+comparing a count.
+
+### Failure, cancellation and limits
+
+- An iteration that fails fails the node; no later iteration runs and the
+  node publishes nothing, not even the lists collected so far. The error
+  path names the iteration: `row[1]/cells/step[1]/check`.
+- Cancellation is checked before every iteration and before every node in
+  the body.
+- Besides its own bound a loop is subject to the budgets of the run
+  ([subgraphs.md](subgraphs.md#budgets)): `max_loop_iterations` counts the
+  iterations of all loops together, `max_collection_size` limits the list a
+  loop accepts and every list a node produces, and `max_operations` counts
+  the nodes of every iteration.
+- The body has one set of node instances per loop node: a stateful node in
+  the body keeps its state from one iteration to the next and across runs,
+  until the executor is reset.
+
+### Reports
+
+`NodeReport::nested` has one run per iteration, numbered by `iteration`. A
+report keeps at most `TraceOptions::max_iterations_per_node` of them per
+loop node (default 32); the rest still run and are counted in
+`nested_omitted`. An iteration that fails is always reported. `ov run`
+prints `[check_width #2]` per iteration and a line for the omitted ones.
+
 ## Editing
 
 | `op` | Fields |
 | --- | --- |
 | `insert_node` | `node` may be `{"if": …}` or `{"match": …}` as in the file |
 | `replace_node` | `node`, `with` — replaces what the node is and its bindings; id, position and references by other nodes stay. This is how branches, cases and the matched type are changed |
-| `add_operation` | `operation` (`if` or `match`), `within` (subgraph or `null`), optional `id`, optional `position` — adds the node together with new empty subgraphs named after it (`<node>_then`, `<node>_else`; for `match`, a boolean with `<node>_true` and `<node>_false`). One undo step |
+| `add_operation` | `operation` (`if`, `match`, `for_each` or `repeat`), `within` (subgraph or `null`), optional `id`, optional `position` — adds the node together with new subgraphs named after it (`<node>_then`, `<node>_else`; for `match`, a boolean with `<node>_true` and `<node>_false`; for loops `<node>_body`, for `for_each` with a float input `item`, and bounds of 1000 and 100). One undo step |
 
 `Catalog::operations` (and `ov nodes --json`, key `operations`) lists the
 kinds of structured operation with descriptions; `scaffold` says which ones
@@ -141,7 +255,11 @@ kinds.
 - A branching node is drawn by the generic renderer from its derived
   definition and lists its subgraphs by role. A click on a row opens the
   subgraph. After a run the row that ran is marked.
+- A loop shows how many iterations its last run ran (`×3`), including the
+  ones the report does not list.
 - Not available in the editor yet: changing which subgraphs a node runs,
-  adding or removing cases of a `match`, changing the matched type. These
-  need `replace_node`, which programs and tests use; the editor has no form
-  for it.
+  adding or removing cases of a `match`, changing the matched type, and the
+  fields of a loop (`item`, `index`, `carry`, `keep`, `stop`,
+  `max_iterations`). These need `replace_node`, which programs and tests
+  use; the editor has no form for it. The results of single iterations are
+  not shown either (M3.7).

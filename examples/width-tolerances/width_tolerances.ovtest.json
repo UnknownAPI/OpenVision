@@ -1,0 +1,35 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "width_tolerances.ovflow.json",
+  "cases": [
+    {
+      "name": "maps, filters and reduces over the widths (one out of tolerance: a rejected part)",
+      "expect": {
+        "deviations": { "equals": [0.0, 0.25, 1.0] },
+        "good": { "equals": [10.0, 10.25] },
+        "worst": { "equals": 1.0 },
+        "all_ok": { "equals": false }
+      }
+    },
+    {
+      "name": "all widths within a wider tolerance",
+      "inputs": { "tolerance": 1.0 },
+      "expect": {
+        "good": { "equals": [10.0, 10.25, 9.0] },
+        "all_ok": { "equals": true }
+      }
+    },
+    {
+      "name": "no widths: nothing runs, lists are empty, the carried value is its initial value",
+      "inputs": { "widths": [] },
+      "status": "completed",
+      "expect": {
+        "deviations": { "equals": [] },
+        "good": { "equals": [] },
+        "worst": { "equals": 0.0 },
+        "all_ok": { "equals": true }
+      }
+    }
+  ]
+}

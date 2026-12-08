@@ -12,8 +12,9 @@ use ov_core::{
 };
 use ov_engine::{
     Binding, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
-    OperationBody, RunObserver, RunOptions, VariableScope, Workflow, WorkflowFileError,
-    backup_path, binding_dependencies, compile, expression_language, expression_position,
+    OperationBody, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
+    WorkflowFileError, backup_path, binding_dependencies, compile, expression_language,
+    expression_position,
 };
 use serde::{Deserialize, Serialize};
 
@@ -1037,6 +1038,7 @@ impl Session {
                 cancel,
                 variables,
                 budget: Budget::default(),
+                trace: TraceOptions::default(),
             },
         })
     }

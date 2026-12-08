@@ -47,7 +47,9 @@ const workflowPath = join(work, files[0]);
 mkdirSync(output, { recursive: true });
 
 const app = spawn(APP, [workflowPath], {
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  // Its own WebView2 profile: with a shared one, a running instance of the
+  // application would make WebView2 ignore the debugging port.
+  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
   stdio: 'ignore',
 });
 
@@ -82,6 +84,8 @@ async function main() {
 
   console.log('open the example');
   await page.waitFor(`${count('.ov-node')} === 9`, 'the nine nodes of the example');
+  // Svelte Flow hides nodes until it has measured them; text is read after that.
+  await page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
   check((await status()).includes('Saved') && (await status()).includes('0 errors'), 'the document is saved and valid');
   check(
     await page.evaluate(`${q(tid('library-example.list.distinct'))} !== null && ${q(tid('library-example.tolerance.make'))} !== null`),
@@ -167,7 +171,11 @@ try {
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));
-rmSync(work, { recursive: true, force: true });
+try {
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+} catch {
+  // The profile can stay locked for a moment after the application exits.
+}
 if (failure) {
   console.error(`\n${failure.message}\n(${passed} checks passed before the failure)`);
   process.exit(1);

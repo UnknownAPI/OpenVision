@@ -1,0 +1,90 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 3,
+  "name": "Width tolerances",
+  "description": "Checks every measured width against a nominal value: a loop over a list that maps (deviations), filters (the widths within tolerance) and reduces (the worst deviation).",
+  "inputs": {
+    "widths": {
+      "type": { "type": "core.list", "args": ["core.float"] },
+      "description": "The measured widths.",
+      "default": [10.0, 10.25, 9.0]
+    },
+    "nominal": { "type": "core.float", "default": 10.0 },
+    "tolerance": { "type": "core.float", "default": 0.5 }
+  },
+  "outputs": {
+    "deviations": {
+      "type": { "type": "core.list", "args": ["core.float"] },
+      "source": { "node": "each", "port": "deviation" }
+    },
+    "good": {
+      "type": { "type": "core.list", "args": ["core.float"] },
+      "source": { "node": "each", "port": "kept" }
+    },
+    "worst": { "type": "core.float", "source": { "node": "each", "port": "worst" } },
+    "all_ok": { "type": "core.bool", "source": { "node": "all", "port": "result" } }
+  },
+  "subgraphs": {
+    "check_width": {
+      "description": "One width: its deviation, whether it is within tolerance, and the worst deviation so far.",
+      "inputs": {
+        "width": { "type": "core.float" },
+        "nominal": { "type": "core.float" },
+        "tolerance": { "type": "core.float" },
+        "worst": { "type": "core.float", "default": 0.0 }
+      },
+      "outputs": {
+        "deviation": { "type": "core.float", "source": { "node": "deviation", "port": "result" } },
+        "ok": { "type": "core.bool", "source": { "node": "ok", "port": "result" } },
+        "worst": { "type": "core.float", "source": { "node": "max", "port": "result" } }
+      },
+      "nodes": {
+        "deviation": {
+          "type": "std.math.abs",
+          "type_version": 1,
+          "inputs": { "value": { "expression": "@width - @nominal" } }
+        },
+        "ok": {
+          "type": "std.logic.and",
+          "type_version": 1,
+          "inputs": {
+            "a": { "expression": "$deviation.result <= @tolerance" },
+            "b": { "const": true }
+          }
+        },
+        "max": {
+          "type": "std.math.max",
+          "type_version": 1,
+          "inputs": {
+            "a": { "input": "worst" },
+            "b": { "connection": { "node": "deviation", "port": "result" } }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "each": {
+      "for_each": {
+        "body": "check_width",
+        "item": "width",
+        "carry": ["worst"],
+        "keep": "ok",
+        "max_iterations": 100
+      },
+      "inputs": {
+        "items": { "input": "widths" },
+        "nominal": { "input": "nominal" },
+        "tolerance": { "input": "tolerance" }
+      }
+    },
+    "all": {
+      "type": "std.logic.and",
+      "type_version": 1,
+      "inputs": {
+        "a": { "expression": "length($each.kept) == length(@widths)" },
+        "b": { "const": true }
+      }
+    }
+  }
+}

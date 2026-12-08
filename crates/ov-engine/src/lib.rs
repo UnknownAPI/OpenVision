@@ -22,7 +22,7 @@ pub use compile::{
 };
 pub use execute::{
     Budget, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport, NodeStatus,
-    PublishedValue, RunObserver, RunOptions, RunStatus, Validity,
+    PublishedValue, RunObserver, RunOptions, RunStatus, TraceOptions, Validity,
 };
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
@@ -36,8 +36,9 @@ pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
 pub use workflow::{
-    Binding, Graph, GraphMut, IfOperation, MatchCase, MatchOperation, Migration, NodeDocument,
-    NodeInstance, NodeKind, OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription, OutputSource,
-    Subgraph, Variable, VariableScope, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow,
-    WorkflowFileError, WorkflowInput, WorkflowOutput, backup_path, operations,
+    Binding, ForEachOperation, Graph, GraphMut, IfOperation, MatchCase, MatchOperation, Migration,
+    NodeDocument, NodeInstance, NodeKind, OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription,
+    OutputSource, RepeatOperation, Subgraph, Variable, VariableScope, WORKFLOW_FORMAT,
+    WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput, WorkflowOutput,
+    backup_path, operations,
 };

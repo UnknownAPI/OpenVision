@@ -12,6 +12,7 @@ import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
 import type { NodeInstance } from '$lib/bindings/NodeInstance';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
+import type { NodeReport } from '$lib/bindings/NodeReport';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
 import type { OperationBody } from '$lib/bindings/OperationBody';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
@@ -97,6 +98,11 @@ export interface NodeView extends Record<string, unknown> {
   bodies: OperationBody[];
   /** The roles of the bodies the last run ran, in order (`then`, `case 1`, …). */
   ran: string[];
+  /**
+   * How many iterations the last run ran in this node, including those the
+   * report does not list. Null when the node did not iterate.
+   */
+  iterations: number | null;
   title: string;
   category: string;
   description: string;
@@ -337,6 +343,7 @@ export function projectGraph(
         typeId,
         bodies: content.bodies[nodeId] ?? [],
         ran: (report?.nested ?? []).map((nested) => nested.label ?? 'body'),
+        iterations: iterationsOf(report),
         title: definition?.display_name ?? typeId,
         category: definition?.category ?? '',
         description: definition?.description ?? '',
@@ -396,4 +403,12 @@ export function groupLibrary(nodes: readonly CatalogNode[], search: string): Lib
       category,
       nodes: members.sort((a, b) => a.definition.display_name.localeCompare(b.definition.display_name)),
     }));
+}
+
+/** Iterations a node ran: the nested runs that are numbered, and those omitted. */
+export function iterationsOf(report: NodeReport | undefined): number | null {
+  if (!report) return null;
+  const listed = (report.nested ?? []).filter((nested) => nested.iteration != null).length;
+  const omitted = report.nested_omitted ?? 0;
+  return listed + omitted > 0 ? listed + omitted : null;
 }

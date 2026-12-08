@@ -297,6 +297,72 @@ pub enum NodeKind {
     /// Runs the subgraph of the case that equals the input `value`. The
     /// others do not run.
     Match(MatchOperation),
+    /// Runs a subgraph once for every item of the input `items`, in order.
+    ForEach(ForEachOperation),
+    /// Runs a subgraph a given number of times, or until it says to stop.
+    Repeat(RepeatOperation),
+}
+
+/// `for_each`: one run of `body` per item of a list.
+///
+/// Every output of the body that is not carried is collected into a list
+/// with one element per iteration. An empty list runs nothing: collected
+/// outputs are empty lists and carried values keep their initial value.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForEachOperation {
+    pub body: SubgraphId,
+    /// The input of the body that receives the item. Its type is the
+    /// element type of the node's input `items`.
+    pub item: InterfaceId,
+    /// An integer input of the body that receives the position of the
+    /// item, counted from zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub index: Option<InterfaceId>,
+    /// Values handed from one iteration to the next. Each names an input
+    /// and an output of the body with the same type: the first iteration
+    /// reads the node's input of that name, every later one the output of
+    /// the iteration before, and the node's output is the last value.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub carry: BTreeSet<InterfaceId>,
+    /// A boolean output of the body. The node then has an output `kept`:
+    /// the items for which it was true, in order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub keep: Option<InterfaceId>,
+    /// The most items the loop accepts. A longer list fails the node
+    /// before anything runs. Required: a loop always states its bound.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub max_iterations: u64,
+}
+
+/// `repeat`: runs `body` a number of times.
+///
+/// Without `stop` the input `count` says how often. With `stop` the body
+/// runs at least once and until its output of that name is true; reaching
+/// `max_iterations` first fails the node.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepeatOperation {
+    pub body: SubgraphId,
+    /// An integer input of the body that receives the number of the
+    /// iteration, counted from zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub index: Option<InterfaceId>,
+    /// Values handed from one iteration to the next, as in `for_each`.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub carry: BTreeSet<InterfaceId>,
+    /// A boolean output of the body that ends the loop when true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub stop: Option<InterfaceId>,
+    /// The most iterations the loop may run. Required.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub max_iterations: u64,
 }
 
 /// `if`: the subgraph to run when the condition is true and, optionally,
@@ -349,6 +415,8 @@ impl NodeKind {
         match self {
             NodeKind::Node { .. } => Vec::new(),
             NodeKind::Call { subgraph } => vec![("body".to_owned(), subgraph)],
+            NodeKind::ForEach(operation) => vec![("body".to_owned(), &operation.body)],
+            NodeKind::Repeat(operation) => vec![("body".to_owned(), &operation.body)],
             NodeKind::If(operation) => std::iter::once(("then".to_owned(), &operation.then))
                 .chain(
                     operation
@@ -395,6 +463,8 @@ impl NodeKind {
             NodeKind::Call { .. } => "call",
             NodeKind::If(_) => "if",
             NodeKind::Match(_) => "match",
+            NodeKind::ForEach(_) => "for_each",
+            NodeKind::Repeat(_) => "repeat",
         }
     }
 }
@@ -492,14 +562,21 @@ pub struct NodeDocument {
     #[serde(rename = "match", default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub select: Option<MatchOperation>,
+    /// Structured operation: run a subgraph for every item of a list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub for_each: Option<ForEachOperation>,
+    /// Structured operation: run a subgraph a number of times.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub repeat: Option<RepeatOperation>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inputs: BTreeMap<PortId, Binding>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub after: BTreeSet<NodeId>,
 }
 
-const ONE_KIND: &str =
-    "a node has either a registered `type` or exactly one operation (`call`, `if`, `match`)";
+const ONE_KIND: &str = "a node has either a registered `type` or exactly one operation (`call`, `if`, `match`, `for_each`, `repeat`)";
 
 impl TryFrom<NodeDocument> for NodeInstance {
     type Error = String;
@@ -512,16 +589,23 @@ impl TryFrom<NodeDocument> for NodeInstance {
             call,
             branch,
             select,
+            for_each,
+            repeat,
             inputs,
             after,
         } = document;
-        let operation = match (call, branch, select) {
-            (None, None, None) => None,
-            (Some(subgraph), None, None) => Some(NodeKind::Call { subgraph }),
-            (None, Some(operation), None) => Some(NodeKind::If(operation)),
-            (None, None, Some(operation)) => Some(NodeKind::Match(operation)),
-            _ => return Err(ONE_KIND.into()),
-        };
+        let mut operations: Vec<NodeKind> = call
+            .map(|subgraph| NodeKind::Call { subgraph })
+            .into_iter()
+            .chain(branch.map(NodeKind::If))
+            .chain(select.map(NodeKind::Match))
+            .chain(for_each.map(NodeKind::ForEach))
+            .chain(repeat.map(NodeKind::Repeat))
+            .collect();
+        if operations.len() > 1 {
+            return Err(ONE_KIND.into());
+        }
+        let operation = operations.pop();
         let kind = match (ty, operation) {
             (Some(ty), None) => NodeKind::Node {
                 ty,
@@ -557,6 +641,8 @@ impl From<NodeInstance> for NodeDocument {
             call: None,
             branch: None,
             select: None,
+            for_each: None,
+            repeat: None,
             inputs: instance.inputs,
             after: instance.after,
         };
@@ -573,6 +659,8 @@ impl From<NodeInstance> for NodeDocument {
             NodeKind::Call { subgraph } => document.call = Some(subgraph),
             NodeKind::If(operation) => document.branch = Some(operation),
             NodeKind::Match(operation) => document.select = Some(operation),
+            NodeKind::ForEach(operation) => document.for_each = Some(operation),
+            NodeKind::Repeat(operation) => document.repeat = Some(operation),
         }
         document
     }
@@ -991,6 +1079,25 @@ pub fn operations() -> Vec<OperationDescription> {
                           `value` (a boolean, integer, string or enumeration), or the \
                           `default`. The other subgraphs do not run. Without a default the \
                           cases must cover every value of the type.",
+        },
+        OperationDescription {
+            id: "for_each",
+            display_name: "For Each",
+            description: "Runs a subgraph once for every item of the input `items`, in \
+                          order. Outputs of the subgraph are collected into lists (map); \
+                          `carry` hands values from one iteration to the next (reduce); \
+                          `keep` names a boolean output that selects the items of the \
+                          output `kept` (filter). An empty list runs nothing. \
+                          `max_iterations` is required and bounds the length of the list.",
+        },
+        OperationDescription {
+            id: "repeat",
+            display_name: "Repeat",
+            description: "Runs a subgraph `count` times, or with `stop` until a boolean \
+                          output of the subgraph is true. `carry` hands values from one \
+                          iteration to the next; other outputs are collected into lists. \
+                          `max_iterations` is required; reaching it without stopping fails \
+                          the node.",
         },
     ]
 }

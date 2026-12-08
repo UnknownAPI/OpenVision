@@ -9,7 +9,8 @@
 use std::sync::Arc;
 
 use ov_core::{
-    ErrorFrame, ExecContext, InterfaceId, Node, NodeError, NodeFactory, PortId, SubgraphId, Value,
+    ErrorFrame, ExecContext, InterfaceId, Node, NodeError, NodeFactory, PortId, SubgraphId, Type,
+    Value,
 };
 
 use crate::compile::Plan;
@@ -98,7 +99,7 @@ impl Body {
                 }
             }
         }
-        host.nested.borrow_mut().push(NestedRun {
+        host.record(NestedRun {
             subgraph: self.subgraph.clone(),
             label: label.map(str::to_owned),
             iteration,
@@ -246,4 +247,208 @@ pub(crate) fn show(value: &Value) -> String {
         Value::Enum(value) => value.variant().to_string(),
         other => format!("a value of `{}`", other.value_type()),
     }
+}
+
+/// What a loop node needs to know about its body at run time.
+pub(crate) struct LoopSpec {
+    /// `for_each`: the body input that receives the item, and its type.
+    pub item: Option<(PortId, Type)>,
+    /// The body input that receives the number of the iteration.
+    pub index: Option<PortId>,
+    /// Outputs of the body that become its inputs of the same name in the
+    /// next iteration.
+    pub carry: Vec<InterfaceId>,
+    /// `for_each`: the boolean output that selects the items of `kept`.
+    pub keep: Option<InterfaceId>,
+    /// `repeat`: the boolean output that ends the loop.
+    pub stop: Option<InterfaceId>,
+    /// Outputs gathered into one list per run, with their element types.
+    pub collected: Vec<(InterfaceId, Type)>,
+    pub max_iterations: u64,
+}
+
+/// `for_each` and `repeat`: runs the body once per iteration, in order, on
+/// the calling thread. Every iteration is charged to the run's budget and
+/// checks for cancellation, so a loop over an empty body is bounded too.
+struct Loop {
+    spec: Arc<LoopSpec>,
+    body: Body,
+}
+
+fn flag(outputs: &[(InterfaceId, Value)], name: &InterfaceId) -> Result<bool, NodeError> {
+    match outputs.iter().find(|(id, _)| id == name) {
+        Some((_, Value::Bool(value))) => Ok(*value),
+        _ => Err(NodeError::internal(format!(
+            "the body did not produce the boolean `{name}`"
+        ))),
+    }
+}
+
+impl Node for Loop {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let spec = Arc::clone(&self.spec);
+        let host = ctx.host::<Host>().ok_or_else(|| {
+            NodeError::internal("a structured operation can only run inside the engine")
+        })?;
+        let limit = spec.max_iterations;
+
+        // What the loop goes through: the items of a list, or a count.
+        let items: Option<Vec<Value>> = match &spec.item {
+            Some(_) => match ctx.input_value("items")? {
+                Value::List(list) => {
+                    host.shared.check_collection(list.len(), "input `items`")?;
+                    Some(list.items().to_vec())
+                }
+                other => {
+                    return Err(NodeError::internal(format!(
+                        "`items` is `{}`, not a list",
+                        other.value_type()
+                    )));
+                }
+            },
+            None => None,
+        };
+        let planned: u64 = match (&items, &spec.stop) {
+            (Some(items), _) => items.len() as u64,
+            (None, Some(_)) => limit,
+            (None, None) => {
+                let count: i64 = ctx.input("count")?;
+                u64::try_from(count).map_err(|_| {
+                    NodeError::invalid_input(format!("`count` is {count}; it cannot be negative"))
+                })?
+            }
+        };
+        if planned > limit {
+            let what = if items.is_some() {
+                "items"
+            } else {
+                "iterations"
+            };
+            return Err(NodeError::budget(format!(
+                "{planned} {what} were asked for; this loop is limited to {limit}"
+            )));
+        }
+
+        // Everything the body reads that is not the item or the index.
+        // Carried values are replaced after every iteration.
+        let own = match (&spec.item, &spec.stop) {
+            (Some(_), _) => "items",
+            (None, None) => "count",
+            // A loop that runs until the body stops it has no input of its own.
+            (None, Some(_)) => "",
+        };
+        let mut passed: Vec<(PortId, Value)> = ctx
+            .inputs()
+            .iter()
+            .filter(|(port, _)| port.as_str() != own)
+            .cloned()
+            .collect();
+        let mut collected: Vec<Vec<Value>> = spec.collected.iter().map(|_| Vec::new()).collect();
+        let mut kept: Vec<Value> = Vec::new();
+        let mut stopped = spec.stop.is_none();
+
+        for iteration in 0..planned {
+            if ctx.is_cancelled() {
+                return Err(NodeError::cancelled());
+            }
+            host.shared.charge_iteration()?;
+            let mut inputs = passed.clone();
+            let item = items
+                .as_ref()
+                .and_then(|items| items.get(usize::try_from(iteration).ok()?));
+            if let (Some((port, _)), Some(item)) = (&spec.item, item) {
+                inputs.push((port.clone(), item.clone()));
+            }
+            if let Some(port) = &spec.index {
+                let index = i64::try_from(iteration).unwrap_or(i64::MAX);
+                inputs.push((port.clone(), Value::Int(index)));
+            }
+            let outputs = self.body.run(&inputs, None, Some(iteration), ctx)?;
+            if let (Some(name), Some(item)) = (&spec.keep, item) {
+                if flag(&outputs, name)? {
+                    kept.push(item.clone());
+                }
+            }
+            let stop = match &spec.stop {
+                Some(name) => flag(&outputs, name)?,
+                None => false,
+            };
+            for (id, value) in outputs {
+                if spec.carry.contains(&id) {
+                    if let Some(entry) = passed
+                        .iter_mut()
+                        .find(|(port, _)| port.as_str() == id.as_str())
+                    {
+                        entry.1 = value;
+                    }
+                } else if let Some(position) =
+                    spec.collected.iter().position(|(name, _)| *name == id)
+                {
+                    collected[position].push(value);
+                }
+            }
+            if stop {
+                stopped = true;
+                break;
+            }
+        }
+        if !stopped {
+            return Err(NodeError::budget(format!(
+                "the loop did not stop within {limit} iterations"
+            )));
+        }
+
+        let list = |element: &Type, values: Vec<Value>| {
+            Value::list(element.clone(), values)
+                .map_err(|error| NodeError::internal(format!("collected values: {error}")))
+        };
+        for name in &spec.carry {
+            let value = passed
+                .iter()
+                .find(|(port, _)| port.as_str() == name.as_str())
+                .map(|(_, value)| value.clone())
+                .ok_or_else(|| {
+                    NodeError::internal(format!("carried value `{name}` has no initial value"))
+                })?;
+            ctx.set_output(name.as_str(), value)?;
+        }
+        for ((name, element), values) in spec.collected.iter().zip(collected) {
+            ctx.set_output(name.as_str(), list(element, values)?)?;
+        }
+        if let (Some(_), Some((_, element))) = (&spec.keep, &spec.item) {
+            ctx.set_output("kept", list(element, kept)?)?;
+        }
+        Ok(())
+    }
+
+    fn reset(&mut self) {
+        self.body.reset();
+    }
+}
+
+struct LoopFactory {
+    spec: Arc<LoopSpec>,
+    subgraph: SubgraphId,
+    plan: Arc<Plan>,
+}
+
+impl NodeFactory for LoopFactory {
+    fn create(&self) -> Result<Box<dyn Node>, NodeError> {
+        Ok(Box::new(Loop {
+            spec: Arc::clone(&self.spec),
+            body: Body::new(&self.subgraph, &self.plan)?,
+        }))
+    }
+}
+
+pub(crate) fn looped(
+    spec: LoopSpec,
+    subgraph: SubgraphId,
+    plan: Arc<Plan>,
+) -> Arc<dyn NodeFactory> {
+    Arc::new(LoopFactory {
+        spec: Arc::new(spec),
+        subgraph,
+        plan,
+    })
 }

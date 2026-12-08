@@ -99,6 +99,12 @@ struct RunArgs {
     /// Fail the run when it has taken longer than this.
     #[arg(long, value_name = "MS")]
     max_duration_ms: Option<u64>,
+    /// Fail the run when all loops together have run more iterations.
+    #[arg(long, value_name = "N")]
+    max_loop_iterations: Option<u64>,
+    /// Fail the run when a list is longer than this.
+    #[arg(long, value_name = "N")]
+    max_collection_size: Option<usize>,
 }
 
 /// A failure that prevents the command from being carried out (exit code 2).
@@ -398,6 +404,8 @@ fn prepare(
         budget: Budget {
             max_operations: args.max_operations,
             max_duration: args.max_duration_ms.map(Duration::from_millis),
+            max_loop_iterations: args.max_loop_iterations,
+            max_collection_size: args.max_collection_size,
             ..Budget::default()
         },
         ..RunOptions::default()
@@ -491,6 +499,12 @@ fn print_nodes(nodes: &[NodeReport], depth: usize) {
                 None => println!("{indent}  [{label}{}]", run.subgraph),
             }
             print_nodes(&run.nodes, depth + 2);
+        }
+        if node.nested_omitted > 0 {
+            println!(
+                "{indent}  … {} more iterations ran and are not listed",
+                node.nested_omitted
+            );
         }
     }
 }

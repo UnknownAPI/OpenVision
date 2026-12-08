@@ -18,8 +18,9 @@ use ov_core::{
     SubgraphId, Type, TypeVarId, VariableId, core_types,
 };
 use ov_engine::{
-    Binding, GraphMut, IfOperation, MatchCase, MatchOperation, NodeInstance, NodeKind, Subgraph,
-    Variable, Workflow, WorkflowInput, WorkflowOutput, operation_definition,
+    Binding, ForEachOperation, GraphMut, IfOperation, MatchCase, MatchOperation, NodeInstance,
+    NodeKind, RepeatOperation, Subgraph, Variable, Workflow, WorkflowInput, WorkflowOutput,
+    operation_definition,
 };
 use serde::{Deserialize, Serialize};
 
@@ -64,8 +65,10 @@ pub enum EditCommand {
     },
     /// Adds a structured operation together with new, empty subgraphs for
     /// it to run: `if` with a `then` and an `else`, `match` on a boolean
-    /// with a case for each value. `within` is the subgraph whose graph
-    /// gets the node (`null`: the workflow's own).
+    /// with a case for each value, `for_each` with a body that takes a
+    /// float `item` (bound of 1000 items), `repeat` with an empty body
+    /// (bound of 100 iterations). `within` is the subgraph whose graph gets
+    /// the node (`null`: the workflow's own).
     AddOperation {
         operation: String,
         within: Option<SubgraphId>,
@@ -321,6 +324,35 @@ pub(crate) fn apply(
                         },
                     ],
                     default: None,
+                }),
+                "for_each" => {
+                    let body = fresh("body")?;
+                    let item = InterfaceId::from_static("item");
+                    if let Some(subgraph) = workflow.subgraphs.get_mut(&body) {
+                        subgraph.inputs.insert(
+                            item.clone(),
+                            WorkflowInput {
+                                ty: core_types::FLOAT.into(),
+                                description: "The item of this iteration.".to_owned(),
+                                default: None,
+                            },
+                        );
+                    }
+                    NodeKind::ForEach(ForEachOperation {
+                        body,
+                        item,
+                        index: None,
+                        carry: BTreeSet::new(),
+                        keep: None,
+                        max_iterations: 1000,
+                    })
+                }
+                "repeat" => NodeKind::Repeat(RepeatOperation {
+                    body: fresh("body")?,
+                    index: None,
+                    carry: BTreeSet::new(),
+                    stop: None,
+                    max_iterations: 100,
                 }),
                 _ => return Err(EditError::UnknownOperation(operation)),
             };
@@ -597,7 +629,7 @@ pub(crate) fn operations() -> Vec<crate::session::CatalogOperation> {
     ov_engine::operations()
         .into_iter()
         .map(|operation| crate::session::CatalogOperation {
-            scaffold: matches!(operation.id, "if" | "match"),
+            scaffold: matches!(operation.id, "if" | "match" | "for_each" | "repeat"),
             operation,
         })
         .collect()
