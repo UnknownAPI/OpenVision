@@ -8,7 +8,7 @@ rust-version.workspace = true
 
 [features]
 # Derives TypeScript bindings (used by frontends; off by default).
-ts = ["dep:ts-rs", "ov-core/ts"]
+ts = ["dep:ts-rs", "ov-core/ts", "ov-expr/ts"]
 
 [dependencies]
 ts-rs = { workspace = true, optional = true }

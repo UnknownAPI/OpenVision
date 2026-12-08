@@ -2210,7 +2210,9 @@ name = "ov-expr"
 version = "0.1.0"
 dependencies = [
  "ov-core",
+ "serde",
  "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]

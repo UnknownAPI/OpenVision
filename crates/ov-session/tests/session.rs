@@ -585,6 +585,130 @@ fn rejected_commands_change_nothing() {
     assert_eq!(s.state(), before);
 }
 
+// ----------------------------------------------------------- transactions
+
+fn command(json: &str) -> EditCommand {
+    serde_json::from_str(json).unwrap()
+}
+
+/// What a client without a screen needs to build a workflow in one step:
+/// several commands, each seeing the result of the one before, applied
+/// together or not at all.
+#[test]
+fn a_batch_of_commands_is_one_revision_and_one_undo_step() {
+    let mut s = session();
+    let before = s.revision();
+    s.transact(
+        Some(before),
+        vec![
+            command(r#"{"op": "add_node", "node_type": "std.value.identity", "id": "a", "position": null}"#),
+            command(r#"{"op": "add_node", "node_type": "std.value.identity", "id": "b", "position": null}"#),
+            command(r#"{"op": "set_binding", "node": "a", "port": "value", "binding": {"const": 2.5}}"#),
+            command(r#"{"op": "connect", "from_node": "a", "from_port": "result", "to_node": "b", "to_port": "value"}"#),
+            command(r#"{"op": "set_workflow_output", "id": "out", "output": {"type": "core.float", "source": {"node": "b", "port": "result"}}}"#),
+        ],
+    )
+    .unwrap();
+    assert_eq!(s.revision(), before + 1);
+    let state = s.state();
+    assert!(state.valid, "{:?}", state.diagnostics);
+    assert_eq!(state.workflow.nodes.len(), 2);
+    // Nodes added without a position do not land on top of each other.
+    assert_ne!(
+        state.layout.nodes[&node("a")],
+        state.layout.nodes[&node("b")]
+    );
+    let run = s.run().unwrap();
+    assert_eq!(
+        published(&run, "out"),
+        ValueSummary::Scalar(Scalar::Float(2.5))
+    );
+
+    s.undo().unwrap();
+    assert!(s.workflow().nodes.is_empty());
+    assert!(!s.state().can_undo);
+    s.redo().unwrap();
+    assert_eq!(s.workflow().nodes.len(), 2);
+}
+
+#[test]
+fn a_batch_with_a_rejected_command_changes_nothing() {
+    let mut s = session();
+    let before = s.state();
+    let error = s
+        .transact(
+            None,
+            vec![
+                command(r#"{"op": "add_node", "node_type": "std.value.identity", "id": "a", "position": null}"#),
+                command(r#"{"op": "connect", "from_node": "a", "from_port": "result", "to_node": "missing", "to_port": "value"}"#),
+            ],
+        )
+        .unwrap_err();
+    assert_eq!(ErrorView::from(&error).kind, "edit");
+    assert_eq!(s.state(), before);
+}
+
+/// A client that edits from a state it read earlier says which revision
+/// that was; if the document has moved on, nothing is changed.
+#[test]
+fn an_edit_based_on_an_outdated_revision_is_refused() {
+    let mut s = session();
+    let seen = s.revision();
+    add(&mut s, "std.value.identity");
+    let before = s.state();
+    let error = s
+        .transact(
+            Some(seen),
+            vec![command(r#"{"op": "remove_nodes", "nodes": ["identity"]}"#)],
+        )
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        SessionError::StaleRevision { expected, actual } if expected == seen && actual == seen + 1
+    ));
+    assert_eq!(ErrorView::from(&error).kind, "stale_revision");
+    assert_eq!(s.state(), before);
+    // With the current revision the same edit is accepted.
+    s.transact(
+        Some(s.revision()),
+        vec![command(r#"{"op": "remove_nodes", "nodes": ["identity"]}"#)],
+    )
+    .unwrap();
+    assert!(s.workflow().nodes.is_empty());
+}
+
+/// Everything a tool needs to write an expression is in the catalog: the
+/// functions and the language itself.
+#[test]
+fn the_catalog_describes_the_expression_language() {
+    let catalog = serde_json::to_value(session().catalog()).unwrap();
+    let language = &catalog["expression_language"];
+    let operators = language["operators"].as_array().unwrap();
+    let divide = operators.iter().find(|o| o["syntax"] == "a / b").unwrap();
+    assert!(
+        divide["description"]
+            .as_str()
+            .unwrap()
+            .contains("always a float")
+    );
+    assert!(divide["precedence"].as_u64() > operators[0]["precedence"].as_u64());
+    assert_eq!(language["limits"]["max_source_bytes"], 4096);
+    assert!(
+        language["keywords"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k == "none")
+    );
+    assert!(
+        language["references"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["syntax"] == "$node.port")
+    );
+}
+
 #[test]
 fn revisions_undo_and_redo() {
     let mut s = session();

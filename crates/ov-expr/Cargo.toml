@@ -6,8 +6,14 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# Derives TypeScript bindings (used by frontends; off by default).
+ts = ["dep:ts-rs", "ov-core/ts"]
+
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 ov-core.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [lints]

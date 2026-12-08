@@ -80,12 +80,12 @@ files opt out with a crate-level `allow`).
 
 | Crate | Used by | Why | Licence |
 | --- | --- | --- | --- |
-| serde | core, engine, cli | serialization | MIT OR Apache-2.0 |
+| serde | core, expr, engine, session, cli | serialization | MIT OR Apache-2.0 |
 | serde_json | engine, cli | workflow/test files, reports | MIT OR Apache-2.0 |
 | thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
-| ts-rs (optional `ts` feature) | core, engine, session | generates TypeScript types | MIT |
+| ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |
 | tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
 

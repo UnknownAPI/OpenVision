@@ -19,6 +19,7 @@
 
 mod check;
 mod eval;
+mod language;
 mod lexer;
 mod parser;
 
@@ -28,6 +29,7 @@ use ov_core::TextSpan;
 
 pub use check::{Checked, Missing, Scope, check};
 pub use eval::{Compiled, EvalError};
+pub use language::{FormInfo, LanguageInfo, LanguageLimits, OperatorInfo, language};
 pub use parser::{Expr, References, parse};
 
 /// Longest accepted expression text, in bytes.

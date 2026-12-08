@@ -26,6 +26,11 @@ pub use execute::{
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
 pub use ov_expr::position as expression_position;
+pub use ov_expr::{
+    FormInfo as ExpressionForm, LanguageInfo as ExpressionLanguage,
+    LanguageLimits as ExpressionLimits, OperatorInfo as ExpressionOperator,
+    language as expression_language,
+};
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };

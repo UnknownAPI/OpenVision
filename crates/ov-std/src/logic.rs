@@ -78,7 +78,9 @@ pub fn register(registrar: &mut Registrar) {
                 .with_description(description)
                 .with_category("Logic")
                 .with_type_param(
-                    TypeParameter::new(T, "Value").with_constraint(Capability::Equatable),
+                    TypeParameter::new(T, "Value")
+                        .with_description("The type of the two values.")
+                        .with_constraint(Capability::Equatable),
                 )
                 .with_input(InputDefinition::new(A, "A", Type::var(T)))
                 .with_input(InputDefinition::new(B, "B", Type::var(T)))
@@ -99,7 +101,9 @@ pub fn register(registrar: &mut Registrar) {
                  always computed: this chooses between two values, it does not skip work.",
             )
             .with_category("Logic")
-            .with_type_param(TypeParameter::new(T, "Value"))
+            .with_type_param(
+                TypeParameter::new(T, "Value").with_description("The type of the value."),
+            )
             .with_input(InputDefinition::new(
                 CONDITION,
                 "Condition",
@@ -122,7 +126,9 @@ pub fn register(registrar: &mut Registrar) {
                  expression an output port, so that it can be inspected or published.",
             )
             .with_category("Value")
-            .with_type_param(TypeParameter::new(T, "Value"))
+            .with_type_param(
+                TypeParameter::new(T, "Value").with_description("The type of the value."),
+            )
             .with_input(InputDefinition::new(VALUE, "Value", Type::var(T)))
             .with_output(OutputDefinition::new(RESULT, "Result", Type::var(T))),
         stateless(|ctx| {

@@ -13,7 +13,7 @@ use ov_core::{
 use ov_engine::{
     Binding, ExecutionReport, Executor, NodeReport, NodeTypes, RunObserver, RunOptions,
     VariableScope, Workflow, WorkflowFileError, backup_path, binding_dependencies, compile,
-    expression_position,
+    expression_language, expression_position,
 };
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +33,9 @@ pub struct Catalog {
     pub nodes: Vec<CatalogNode>,
     /// Functions that expressions can call, one entry per signature.
     pub functions: Vec<CatalogFunction>,
+    /// The operators, literal and reference forms, keywords and limits of
+    /// the expression language. Functions are in `functions`.
+    pub expression_language: ov_engine::ExpressionLanguage,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -222,6 +225,8 @@ pub enum SessionError {
     NoPath,
     #[error("cannot write layout `{path}`: {message}")]
     LayoutWrite { path: PathBuf, message: String },
+    #[error("the document is at revision {actual}, not {expected}: it changed since it was read")]
+    StaleRevision { expected: u64, actual: u64 },
     #[error("nothing to undo")]
     NothingToUndo,
     #[error("nothing to redo")]
@@ -253,6 +258,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Instantiate(_) => "instantiate",
             SessionError::NoPath => "no_path",
             SessionError::LayoutWrite { .. } => "layout_write",
+            SessionError::StaleRevision { .. } => "stale_revision",
             SessionError::NothingToUndo => "nothing_to_undo",
             SessionError::NothingToRedo => "nothing_to_redo",
             SessionError::StaleImage(_) => "stale_image",
@@ -392,6 +398,7 @@ impl Session {
                     extension: function.extension.clone(),
                 })
                 .collect(),
+            expression_language: expression_language(),
         }
     }
 
@@ -717,12 +724,48 @@ impl Session {
     /// previous workflow becomes an undo step; a command that changes nothing
     /// leaves revision and history alone. On error nothing changes.
     pub fn apply(&mut self, command: EditCommand) -> Result<(), SessionError> {
+        self.transact(None, vec![command])
+    }
+
+    /// Applies several edit commands as one change: either all of them take
+    /// effect, as a single revision and a single undo step, or — if any is
+    /// rejected — none does. Each command sees the result of those before
+    /// it, so a batch can add a node and then connect it.
+    ///
+    /// With `expected_revision`, the batch is refused (`StaleRevision`)
+    /// unless the document is still at that revision. A client that works
+    /// from a state it read earlier, such as an automated agent editing
+    /// alongside a person, passes the revision of that state so that it
+    /// never edits a document it has not seen.
+    pub fn transact(
+        &mut self,
+        expected_revision: Option<u64>,
+        commands: Vec<EditCommand>,
+    ) -> Result<(), SessionError> {
+        if let Some(expected) = expected_revision {
+            if expected != self.revision {
+                return Err(SessionError::StaleRevision {
+                    expected,
+                    actual: self.revision,
+                });
+            }
+        }
         let mut edited = self.workflow.clone();
-        let effect = edit::apply(&mut edited, &self.registry, command)?;
-        if let Some((node, position)) = effect.added {
+        let mut added = Vec::new();
+        for command in commands {
+            let effect = edit::apply(&mut edited, &self.registry, command)?;
+            added.extend(effect.added);
+        }
+        // Nothing was rejected: from here on the change takes effect.
+        // Nodes added without a position go below everything placed so far,
+        // including the nodes this batch has just placed.
+        for (node, position) in added {
+            if !edited.nodes.contains_key(&node) {
+                continue;
+            }
             let placed = match position {
                 Some(position) => to_node_layout(position),
-                None => self.free_position(),
+                None => self.free_position(&edited),
             };
             self.layout.nodes.insert(node, placed);
         }
@@ -739,12 +782,12 @@ impl Session {
     }
 
     /// A position below everything already placed.
-    fn free_position(&self) -> NodeLayout {
+    fn free_position(&self, workflow: &Workflow) -> NodeLayout {
         let lowest = self
             .layout
             .nodes
             .iter()
-            .filter(|(id, _)| self.workflow.nodes.contains_key(*id))
+            .filter(|(id, _)| workflow.nodes.contains_key(*id))
             .map(|(_, node)| node.y)
             .max();
         NodeLayout {

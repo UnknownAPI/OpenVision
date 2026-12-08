@@ -88,6 +88,15 @@ are not in the manifest yet because nothing would enforce them.
 - Declare capabilities truthfully. A node that reads a file or device is not
   `deterministic`; one that writes anything has `side_effects`.
 
+### Descriptions
+
+Give every node, type, enum variant, structure field, type parameter and
+function a description that says what it does, not what it is called. The
+catalog is what people see in the editor and what automated agents read to
+decide which node to use. For the extensions the applications load, a test
+(`everything_in_the_catalog_is_described`) fails if one is missing. Port
+descriptions are optional for now.
+
 ### Panics
 
 Return errors; do not panic. If `execute` or an expression function panics

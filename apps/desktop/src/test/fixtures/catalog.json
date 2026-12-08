@@ -1,4 +1,208 @@
 {
+  "expression_language": {
+    "keywords": [
+      "true",
+      "false",
+      "none",
+      "if",
+      "then",
+      "else",
+      "and",
+      "or",
+      "not"
+    ],
+    "limits": {
+      "max_nesting": 32,
+      "max_source_bytes": 4096,
+      "max_tree_height": 128
+    },
+    "literals": [
+      {
+        "description": "A boolean.",
+        "example": "true",
+        "syntax": "true, false"
+      },
+      {
+        "description": "A 64-bit signed integer.",
+        "example": "42",
+        "syntax": "42"
+      },
+      {
+        "description": "A float.",
+        "example": "1.5",
+        "syntax": "1.5, 1e-3"
+      },
+      {
+        "description": "A string; escapes are \\\" \\\\ \\n \\t.",
+        "example": "\"ok\"",
+        "syntax": "\"text\""
+      },
+      {
+        "description": "A list; the element type is the common type of the elements. An empty list takes its type from where it stands.",
+        "example": "[1, 2, 3]",
+        "syntax": "[a, b, c]"
+      },
+      {
+        "description": "The absent value of an optional type; takes its type from where it stands.",
+        "example": "x ?? none",
+        "syntax": "none"
+      },
+      {
+        "description": "A variant of an enum, by identifier; the enum is taken from where it stands.",
+        "example": "mode == #strict",
+        "syntax": "#variant"
+      },
+      {
+        "description": "A structure; its type is taken from where it stands. Fields with a default and optional fields may be left out.",
+        "example": "{nominal: 10.0}",
+        "syntax": "{field: a, other: b}"
+      }
+    ],
+    "operators": [
+      {
+        "description": "a when the boolean c is true, else b; only the chosen branch is evaluated. Both branches must have a common type.",
+        "example": "if x > 0 then x else 0",
+        "precedence": 1,
+        "syntax": "if c then a else b"
+      },
+      {
+        "description": "The value held by the optional a, or b when a is absent; b is evaluated only then. Right-associative.",
+        "example": "x ?? 0",
+        "precedence": 2,
+        "syntax": "a ?? b"
+      },
+      {
+        "description": "Boolean or; b is evaluated only if a is false.",
+        "example": "x or y",
+        "precedence": 3,
+        "syntax": "a or b"
+      },
+      {
+        "description": "Boolean and; b is evaluated only if a is true.",
+        "example": "x and y",
+        "precedence": 4,
+        "syntax": "a and b"
+      },
+      {
+        "description": "Boolean negation.",
+        "example": "not x",
+        "precedence": 5,
+        "syntax": "not a"
+      },
+      {
+        "description": "Equality of two values of one equatable type; an integer and a float are compared as floats. Comparisons do not chain.",
+        "example": "x == 1",
+        "precedence": 6,
+        "syntax": "a == b"
+      },
+      {
+        "description": "Inequality; see ==.",
+        "example": "x != 1",
+        "precedence": 6,
+        "syntax": "a != b"
+      },
+      {
+        "description": "Less than, for two numbers or two values of one comparable type.",
+        "example": "x < 1",
+        "precedence": 6,
+        "syntax": "a < b"
+      },
+      {
+        "description": "Less than or equal; see <.",
+        "example": "x <= 1",
+        "precedence": 6,
+        "syntax": "a <= b"
+      },
+      {
+        "description": "Greater than; see <.",
+        "example": "x > 1",
+        "precedence": 6,
+        "syntax": "a > b"
+      },
+      {
+        "description": "Greater than or equal; see <.",
+        "example": "x >= 1",
+        "precedence": 6,
+        "syntax": "a >= b"
+      },
+      {
+        "description": "Sum of two numbers, or concatenation of two strings. Integer overflow is an error.",
+        "example": "x + 1",
+        "precedence": 7,
+        "syntax": "a + b"
+      },
+      {
+        "description": "Difference of two numbers. Integer overflow is an error.",
+        "example": "x - 1",
+        "precedence": 7,
+        "syntax": "a - b"
+      },
+      {
+        "description": "Product of two numbers. Integer overflow is an error.",
+        "example": "x * 2",
+        "precedence": 8,
+        "syntax": "a * b"
+      },
+      {
+        "description": "Quotient of two numbers, always a float (7 / 2 is 3.5). Division by zero is an error.",
+        "example": "x / 2",
+        "precedence": 8,
+        "syntax": "a / b"
+      },
+      {
+        "description": "Remainder of two numbers. Division by zero is an error.",
+        "example": "x % 2",
+        "precedence": 8,
+        "syntax": "a % b"
+      },
+      {
+        "description": "Negation of a number. Integer overflow is an error.",
+        "example": "-x",
+        "precedence": 9,
+        "syntax": "-a"
+      },
+      {
+        "description": "The field of a structure.",
+        "example": "spec.nominal",
+        "precedence": 10,
+        "syntax": "a.field"
+      },
+      {
+        "description": "The element of a list at a zero-based integer index. An index outside the list is an error.",
+        "example": "items[0]",
+        "precedence": 10,
+        "syntax": "a[i]"
+      },
+      {
+        "description": "A call of a registered function. Names are dot-separated words; arguments are positional.",
+        "example": "max(x, 1)",
+        "precedence": 10,
+        "syntax": "f(a, b)"
+      }
+    ],
+    "references": [
+      {
+        "description": "The variable with this identifier.",
+        "example": "tolerance",
+        "syntax": "name"
+      },
+      {
+        "description": "The workflow input with this identifier.",
+        "example": "@raw",
+        "syntax": "@name"
+      },
+      {
+        "description": "The output port of a node; the node then runs before the reader.",
+        "example": "$measure.width",
+        "syntax": "$node.port"
+      },
+      {
+        "description": "Backquotes around an identifier that is not a plain word or is a keyword; usable in each of the forms above.",
+        "example": "$`stage-1`.result",
+        "syntax": "`any identifier`"
+      }
+    ]
+  },
   "extensions": [
     {
       "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
@@ -2348,7 +2552,7 @@
             "constraints": [
               "equatable"
             ],
-            "description": "",
+            "description": "The type of the two values.",
             "display_name": "Value",
             "id": "t"
           }
@@ -2434,7 +2638,7 @@
             "constraints": [
               "equatable"
             ],
-            "description": "",
+            "description": "The type of the two values.",
             "display_name": "Value",
             "id": "t"
           }
@@ -2534,7 +2738,7 @@
         "type_params": [
           {
             "constraints": [],
-            "description": "",
+            "description": "The type of the value.",
             "display_name": "Value",
             "id": "t"
           }
@@ -3439,7 +3643,7 @@
         "type_params": [
           {
             "constraints": [],
-            "description": "",
+            "description": "The type of the value.",
             "display_name": "Value",
             "id": "t"
           }

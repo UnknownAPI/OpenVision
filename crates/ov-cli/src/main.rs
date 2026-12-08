@@ -166,6 +166,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             types: Vec<&'a ov_core::TypeDefinition>,
             nodes: Vec<NodeEntry<'a>>,
             functions: Vec<FunctionEntry<'a>>,
+            expression_language: ov_engine::ExpressionLanguage,
         }
         print_json(&Catalog {
             extensions: registry.extensions().collect(),
@@ -185,6 +186,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                     extension: &function.extension,
                 })
                 .collect(),
+            expression_language: ov_engine::expression_language(),
         })?;
         return Ok(ExitCode::SUCCESS);
     }

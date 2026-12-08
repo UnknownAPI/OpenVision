@@ -64,6 +64,14 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
    reorders side-effecting nodes.
 9. A rejected part (valid `false`) and an invalid inspection (failed run,
    `Validity::Invalid`) must stay distinguishable.
+10. AI-readiness: people, programs and AI agents use the same backend. Every
+    operation exists in `ov-engine` or `ov-session` with a headless test
+    before (or without) a UI for it; changes are `EditCommand`s; whatever is
+    registered is described in the catalog (a missing description fails
+    `everything_in_the_catalog_is_described`); diagnostics and errors have
+    stable codes. The canonical workflow format stays the source of truth:
+    model-oriented views are derived from it. No model provider in the core,
+    and nothing may require one. See `docs/ai-native-architecture.md`.
 
 ## Conventions
 

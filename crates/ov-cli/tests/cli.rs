@@ -48,6 +48,55 @@ fn nodes_lists_definitions_from_every_extension() {
     assert_eq!(threshold["inputs"][1]["default"], 128);
 }
 
+/// Discovery is useless to a tool if an entry does not say what it is. Every
+/// node, type, enum variant, structure field and function of every loaded
+/// extension has a description, and the catalog describes the expression
+/// language next to the functions.
+#[test]
+fn everything_in_the_catalog_is_described() {
+    let catalog = stdout_json(&ov(&["nodes", "--json"]));
+    let blank =
+        |value: &serde_json::Value| value.as_str().is_none_or(|text| text.trim().is_empty());
+    let mut missing = Vec::new();
+    for node in catalog["nodes"].as_array().unwrap() {
+        if blank(&node["description"]) {
+            missing.push(format!("node {}", node["id"]));
+        }
+        for param in node["type_params"].as_array().unwrap() {
+            if blank(&param["description"]) {
+                missing.push(format!("type parameter {} of {}", param["id"], node["id"]));
+            }
+        }
+    }
+    for ty in catalog["types"].as_array().unwrap() {
+        if blank(&ty["description"]) {
+            missing.push(format!("type {}", ty["id"]));
+        }
+        for part in ["variants", "fields"] {
+            for item in ty[part].as_array().into_iter().flatten() {
+                if blank(&item["description"]) {
+                    missing.push(format!("{part} {} of {}", item["id"], ty["id"]));
+                }
+            }
+        }
+    }
+    for function in catalog["functions"].as_array().unwrap() {
+        if blank(&function["description"]) {
+            missing.push(format!("function {}", function["signature"]));
+        }
+    }
+    for extension in catalog["extensions"].as_array().unwrap() {
+        if blank(&extension["description"]) {
+            missing.push(format!("extension {}", extension["id"]));
+        }
+    }
+    assert!(missing.is_empty(), "without a description: {missing:#?}");
+
+    let language = &catalog["expression_language"];
+    assert!(language["operators"].as_array().unwrap().len() >= 20);
+    assert_eq!(language["limits"]["max_nesting"], 32);
+}
+
 #[test]
 fn validate_reports_execution_order() {
     let workflow = example(WORKFLOW);

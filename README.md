@@ -67,6 +67,7 @@ by the example extension ([examples/dimensional-inspection/README.md](examples/d
 | --- | --- |
 | Goals and principles | [docs/product-vision.md](docs/product-vision.md) |
 | Crates and dependency rules | [docs/architecture.md](docs/architecture.md) |
+| Operating OpenVision by AI agents: principles, current state, plan | [docs/ai-native-architecture.md](docs/ai-native-architecture.md) |
 | Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
 | Building, testing, conventions | [docs/development.md](docs/development.md) |
 | Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |

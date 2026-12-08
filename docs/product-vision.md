@@ -12,6 +12,8 @@ layer and a software engineering environment for vision applications.
   devices and protocols.
 - Teams that treat vision applications as software: version control, review,
   automated tests, CI and reproducible deployment.
+- AI agents acting for any of the above, through structured tools rather
+  than the graphical interface.
 
 ## Principles
 
@@ -31,6 +33,12 @@ layer and a software engineering environment for vision applications.
    files. No opaque binary project formats. Fully offline.
 8. **Verified, not theoretical, extensibility.** Every extension contract is
    proven by a working example and automated tests.
+9. **AI-native by architecture, independent of AI.** Engineers, developers
+   and AI agents operate the platform through the same backend services,
+   with the same validation and the same engine. An agent can eventually do
+   what an engineer can, without a screen; it is given no shortcut around
+   validation, permissions or release gates; and the platform works fully
+   without any model ([ai-native-architecture.md](ai-native-architecture.md)).
 
 ## Long-term scope
 
@@ -38,7 +46,9 @@ Classical image processing, metrology, pattern matching, code reading, OCR,
 AI inference and 3D; control flow, variables, state machines and events;
 spatial fixtures and calibration; dataset management and validation reports;
 debugging and profiling; standalone runtime export; cameras, PLCs, robots and
-fieldbuses.
+fieldbuses; an MCP server and an embedded engineering assistant that build,
+explain, test and tune workflows through the same tools, with permissions,
+approval and audit.
 
 None of this beyond the first backend slice exists yet. The
 [roadmap](roadmap.md) is the authoritative statement of status.

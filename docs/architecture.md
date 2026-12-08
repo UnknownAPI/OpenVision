@@ -106,6 +106,20 @@ generated from the Rust definitions.
 Details: [editing-session.md](editing-session.md), [desktop.md](desktop.md),
 ADRs [0008](adr/0008-editing-session.md)–[0012](adr/0012-frontend-architecture.md).
 
+## Clients: people, programs and agents
+
+The session is the application service layer for every client. The desktop
+shell is one adapter; the CLI uses the engine and the session directly; an
+MCP server and an embedded agent are planned as further adapters and may not
+implement workflow operations of their own. What makes that possible is
+already in place: every change is a serializable command applied atomically
+against a revision, everything registered is discoverable as data (including
+the expression language), and diagnostics and errors carry stable codes.
+What is missing — element-level queries, richer metadata, schemas,
+permissions, audit — is listed in
+[ai-native-architecture.md](ai-native-architecture.md)
+([ADR 0018](adr/0018-ai-native-architecture.md)).
+
 ## How future extension modes fit (planned)
 
 All of them are adapters that produce what the registry already consumes —

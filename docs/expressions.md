@@ -209,6 +209,16 @@ frontend does not parse or type expressions.
 Removing or renaming (re-identifying) something an expression names does not
 rewrite the expression; it becomes an `unknown-…` diagnostic.
 
+## The language as data
+
+`ov nodes --json` and the session's catalog contain `expression_language`:
+the operators with their binding strength, a description and an example
+each, the literal and reference forms, the keywords and the limits. It is
+meant for tools that write expressions — editors and automated agents — and
+is checked against the parser by the tests of `ov-expr` (`language.rs`):
+every example parses and the listed binding order is the parser's. Functions
+are listed separately because they are registered, not built in.
+
 ## Not implemented
 
 - Lambdas and higher-order functions (`map`, `filter`, `all(items, x => …)`).

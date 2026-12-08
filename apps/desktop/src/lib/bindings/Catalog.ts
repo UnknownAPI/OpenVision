@@ -2,6 +2,7 @@
 import type { CatalogFunction } from "./CatalogFunction";
 import type { CatalogNode } from "./CatalogNode";
 import type { ExtensionManifest } from "./ExtensionManifest";
+import type { LanguageInfo } from "./LanguageInfo";
 import type { TypeDefinition } from "./TypeDefinition";
 
 /**
@@ -11,4 +12,9 @@ export type Catalog = { extensions: Array<ExtensionManifest>, types: Array<TypeD
 /**
  * Functions that expressions can call, one entry per signature.
  */
-functions: Array<CatalogFunction>, };
+functions: Array<CatalogFunction>, 
+/**
+ * The operators, literal and reference forms, keywords and limits of
+ * the expression language. Functions are in `functions`.
+ */
+expression_language: LanguageInfo, };

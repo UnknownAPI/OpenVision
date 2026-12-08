@@ -31,11 +31,12 @@ session.save(None)?;
 
 | Operation | Effect |
 | --- | --- |
-| `catalog()` | Extensions, types, node definitions and expression functions registered in the backend. |
+| `catalog()` | Extensions, types, node definitions and expression functions registered in the backend, and a description of the expression language (operators with precedence, literal and reference forms, keywords, limits). |
 | `state()` | A `DocumentState` snapshot (see below). Validates the workflow. |
 | `new_document()`, `open(path)`, `close_document()` | Replace the document. History, run results and images are dropped. |
 | `save(path)` | Writes the workflow and the layout; `None` saves in place. |
 | `apply(command)` | One semantic edit. All-or-nothing. |
+| `transact(expected_revision, commands)` | Several edits as one change: one revision and one undo step, or — if any command is rejected — no change at all. Each command sees the result of those before it. With `Some(revision)` the batch is refused (`stale_revision`) unless the document is still at that revision; a client that edits from a state it read earlier passes it. The desktop application does not use this yet. |
 | `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
 | `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
 | `undo()`, `redo()` | Step through semantic edits. |

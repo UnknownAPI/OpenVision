@@ -135,6 +135,24 @@ metrology, AI inference, HMI, runtime export. Tuples, maps and result types
 are deferred. Variables are immutable within an execution: assignment
 needs ordered side effects, which belong to the control-flow milestone.
 
+## AI-native track
+
+Beside the numbered milestones; architecture and the limitations found in
+the review of Milestone 2 are in
+[ai-native-architecture.md](ai-native-architecture.md) (ADR 0018). When each
+step starts is not decided; the order is.
+
+| Step | Content | Status |
+| --- | --- | --- |
+| A0 | Commands, revisions, atomic batches (`Session::transact`), catalog with functions and the expression language, structured diagnostics, description guard, architecture document | done with Milestone 2: `a_batch_of_commands_is_one_revision_and_one_undo_step`, `a_batch_with_a_rejected_command_changes_nothing`, `an_edit_based_on_an_outdated_revision_is_refused`, `the_catalog_describes_the_expression_language`, `everything_in_the_catalog_is_described`, `language::tests::*` |
+| A1 — agent-ready services | Element queries, summary, dependency and subgraph extraction; data fields on diagnostics; examples, constraints and port documentation in metadata; JSON Schemas; execution trace and durable image references; test-suite commands; completion as a backend query; driving a session from outside a Rust process | open |
+| A2 — MCP server and safety | Thin MCP adapter over the session and engine; permission classes, approval, isolated workspaces, previews, budgets, audit trail; compact graph form; the desktop sends revisions with its edits | open |
+| A3 — embedded assistant | Provider-neutral model interface with providers as extensions; proposal workflow in the desktop; agent tool, context and knowledge contributions from extensions | open |
+| A4 — agent evaluation | Task format, harness scored by the engine, scripted baseline agent, reference tasks | open; dataset measures need Milestone 4 |
+
+Not planned until something concrete needs it: a textual workflow DSL,
+one tool per node type, agents with access to hardware or deployment.
+
 ## Later: space and geometry
 
 Geometry types; coordinate frames and transforms; fixtures; units;
