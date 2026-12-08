@@ -202,14 +202,14 @@ describe('AppModel', () => {
     expect(model.doc?.dirty).toBe(false);
   });
 
-  it('places a node added without a position clear of the existing ones', async () => {
+  it('leaves the placement of a node added without a position to the backend', async () => {
     const { model, backend } = await ready();
     await model.addNode('example.image.invert');
     await model.addNode('example.image.invert', { x: 5, y: 6 });
-    const [first, second] = backend.callsTo('applyEdit').map(([command]) => command as { position: { x: number; y: number } });
-    const lowest = Math.max(...Object.values(fixtures.document().layout.nodes).map((n) => n?.y ?? 0));
-    expect(first?.position.y).toBeGreaterThan(lowest);
-    expect(second?.position).toEqual({ x: 5, y: 6 });
+    expect(backend.callsTo('applyEdit').map(([command]) => command)).toEqual([
+      { op: 'add_node', node_type: 'example.image.invert', id: null, position: null },
+      { op: 'add_node', node_type: 'example.image.invert', id: null, position: { x: 5, y: 6 } },
+    ]);
   });
 
   it('distinguishes a selection made elsewhere from one made on the canvas', async () => {

@@ -207,18 +207,9 @@ export class AppModel {
     this.selectionEpoch += 1;
   }
 
-  /** Adds a node; without a position it is placed below the existing ones. */
+  /** Adds a node. Without a position the backend chooses a free place. */
   addNode(nodeType: NodeTypeId, position: { x: number; y: number } | null = null): Promise<boolean> {
-    const placed = position ?? this.#freePosition();
-    return this.edit({ op: 'add_node', node_type: nodeType, id: null, position: placed });
-  }
-
-  #freePosition(): { x: number; y: number } {
-    const nodes = this.graph.nodes;
-    if (nodes.length === 0) return { x: 40, y: 40 };
-    const x = Math.min(...nodes.map((node) => node.position.x));
-    const y = Math.max(...nodes.map((node) => node.position.y));
-    return { x, y: y + 180 };
+    return this.edit({ op: 'add_node', node_type: nodeType, id: null, position });
   }
 
   dismissError(): void {

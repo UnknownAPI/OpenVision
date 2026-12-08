@@ -158,6 +158,8 @@ async function main() {
   await page.click('[aria-label="Disconnect Image"]');
   await page.waitFor(`${count('.svelte-flow__edge')} === 6`, 'the connection to be removed');
   check((await status()).includes('1 errors'), 'a disconnected required input is an error');
+  // Measure the ports only after the node has been redrawn without its connection.
+  await page.waitFor(`${text(`${tid('node-invert')} ${tid('input-image')}`)}.includes('unbound')`, 'the port to be shown as unbound');
   const from = await page.centre('.svelte-flow__handle.source[data-nodeid="gray"][data-handleid="image"]');
   const to = await page.centre('.svelte-flow__handle.target[data-nodeid="invert"][data-handleid="image"]');
   await page.drag(from, to);
@@ -165,7 +167,10 @@ async function main() {
   check((await status()).includes('0 errors'), 'dragging between two ports connects them');
 
   console.log('layout');
-  const header = await page.centre(`${tid('node-compare')} .truncate`);
+  // A node in the middle of the canvas: a press next to the canvas edge can
+  // start the graph library's edge auto-pan, which moves the node by an
+  // amount that depends on frame timing.
+  const header = await page.centre(`${tid('node-threshold')} .truncate`);
   await page.drag(header, { x: header.x - 30, y: header.y + 90 });
   await page.click('[title="Validate the workflow (F7)"]');
   await page.waitFor(`${text(tid('problems'))}.includes('No problems')`, 'the validation result');
@@ -248,7 +253,7 @@ async function main() {
   const layout = JSON.parse(readFileSync(layoutPath, 'utf8'));
   const original = JSON.parse(readFileSync(join(example, 'foreground_ratio.ovflow.layout.json'), 'utf8'));
   check(
-    layout.nodes.compare.y > original.nodes.compare.y && layout.nodes.compare.x < original.nodes.compare.x,
+    layout.nodes.threshold.y > original.nodes.threshold.y && layout.nodes.threshold.x < original.nodes.threshold.x,
     'the dragged node position is stored in the layout file',
   );
   const cli = JSON.parse(execFileSync(CLI, ['run', workflowPath, '-i', 'image_path=sample.ppm', '--json'], { encoding: 'utf8' }));
@@ -259,6 +264,12 @@ async function main() {
       String(cli.outputs.ratio.value) === results.ratio[1],
     `the CLI results equal those shown in the application (${results.foreground_pixels[1]} px, ratio ${results.ratio[1]}, pass ${results.pass[1]})`,
   );
+
+  console.log('new document');
+  await page.click('[aria-label="New workflow"]');
+  await page.waitFor(`${count('.ov-node')} === 0`, 'an empty canvas');
+  check((await status()).includes('Untitled') && (await status()).includes('Not run yet'), 'New starts an empty, unsaved document without results');
+  check((await page.evaluate(count('[data-testid^="library-"]'))) >= 16, 'the node library is still available');
   page.close();
 }
 

@@ -98,6 +98,8 @@ export async function connect(port, { timeoutMs = 20_000 } = {}) {
     // Arrive like a real pointer would: scripted input otherwise jumps here
     // from wherever the last click was, and the canvas takes a press that
     // follows such a jump for a drag at its edge and starts auto-panning.
+    // Also give the canvas time to re-measure nodes that have just changed.
+    await pause(150);
     await mouse('mouseMoved', from.x - 6, from.y - 6, { buttons: 0 });
     await mouse('mouseMoved', from.x, from.y, { buttons: 0 });
     await pause(50);

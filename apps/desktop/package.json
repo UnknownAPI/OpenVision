@@ -35,5 +35,9 @@
     "@tauri-apps/plugin-dialog": "~2.7.3",
     "@xyflow/svelte": "^2.0.3",
     "cn": "^0.5.2"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22"
   }
 }
