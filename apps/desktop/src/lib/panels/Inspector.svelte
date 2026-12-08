@@ -1,0 +1,314 @@
+<script lang="ts">
+  // Inspector for the selected node. Every field is derived from the node's
+  // definition in the backend catalog: there is no per-node-type code.
+  import Eye from '@lucide/svelte/icons/eye';
+  import Unlink from '@lucide/svelte/icons/unlink';
+  import type { Binding } from '$lib/bindings/Binding';
+  import type { InterfaceId } from '$lib/bindings/InterfaceId';
+  import type { Literal } from '$lib/bindings/Literal';
+  import type { PortId } from '$lib/bindings/PortId';
+  import type { TypeId } from '$lib/bindings/TypeId';
+  import { Button } from '$lib/components/ui/button';
+  import ValueField from '$lib/editors/ValueField.svelte';
+  import { typeInspectors, valueEditors } from '$lib/extensibility/registry';
+  import { formatDuration, formatValue, typeColor } from '$lib/format';
+  import type { InputRow, OutputRow } from '$lib/graph/projection';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+
+  const view = $derived(model.graph.nodes.find((node) => node.id === model.selectedNode)?.data ?? null);
+  const definition = $derived(view ? (model.definitions.get(view.typeId)?.definition ?? null) : null);
+  const instance = $derived(view ? (model.doc?.workflow.nodes[view.nodeId] ?? null) : null);
+  const workflowInputs = $derived(Object.entries(model.doc?.workflow.inputs ?? {}));
+  const workflowOutputs = $derived(Object.entries(model.doc?.workflow.outputs ?? {}));
+  const results = $derived(view ? (model.run?.node_outputs[view.nodeId] ?? []) : []);
+
+  type Mode = 'default' | 'const' | 'input' | 'connection';
+
+  function modeOf(row: InputRow): Mode {
+    return row.kind === 'unbound' ? 'default' : row.kind;
+  }
+
+  function binding(port: PortId): Binding | undefined {
+    return instance?.inputs?.[port];
+  }
+
+  function constValue(port: PortId): Literal | null {
+    const current = binding(port);
+    return current && 'const' in current ? current.const : null;
+  }
+
+  function defaultOf(port: PortId): Literal | null {
+    return definition?.inputs.find((input) => input.id === port)?.default ?? null;
+  }
+
+  function zero(type: TypeId): Literal | null {
+    switch (type) {
+      case 'core.bool':
+        return false;
+      case 'core.int':
+      case 'core.float':
+        return 0;
+      case 'core.string':
+        return '';
+      default:
+        return null;
+    }
+  }
+
+  function compatibleInputs(type: TypeId | null): InterfaceId[] {
+    return workflowInputs.filter(([, input]) => input?.type === type).map(([id]) => id);
+  }
+
+  function setBinding(port: PortId, next: Binding | null) {
+    if (!view) return;
+    void model.edit({ op: 'set_binding', node: view.nodeId, port, binding: next });
+  }
+
+  function freshInterfaceId(base: string, taken: string[]): string {
+    if (!taken.includes(base)) return base;
+    let n = 2;
+    while (taken.includes(`${base}_${n}`)) n += 1;
+    return `${base}_${n}`;
+  }
+
+  async function setMode(row: InputRow, mode: string) {
+    if (!view || !row.type) return;
+    if (mode === 'default') {
+      setBinding(row.id, null);
+    } else if (mode === 'const') {
+      const value = constValue(row.id) ?? defaultOf(row.id) ?? zero(row.type);
+      if (value !== null) setBinding(row.id, { const: value });
+    } else if (mode === 'input') {
+      const existing = compatibleInputs(row.type)[0];
+      if (existing) {
+        setBinding(row.id, { input: existing });
+        return;
+      }
+      // No workflow input of this type yet: declare one, then bind to it.
+      const id = freshInterfaceId(
+        row.id,
+        workflowInputs.map(([key]) => key),
+      );
+      const declared = await model.edit({
+        op: 'set_workflow_input',
+        id,
+        input: { type: row.type, default: constValue(row.id) ?? defaultOf(row.id) },
+      });
+      if (declared) setBinding(row.id, { input: id });
+    }
+  }
+
+  function publishedAs(port: PortId): InterfaceId | null {
+    if (!view) return null;
+    const found = workflowOutputs.find(
+      ([, output]) => output?.source.node === view.nodeId && output.source.port === port,
+    );
+    return found ? found[0] : null;
+  }
+
+  function togglePublish(row: OutputRow) {
+    if (!view || !row.type) return;
+    const current = publishedAs(row.id);
+    if (current) {
+      void model.edit({ op: 'remove_workflow_output', id: current });
+      return;
+    }
+    const id = freshInterfaceId(
+      `${view.nodeId}_${row.id}`,
+      workflowOutputs.map(([key]) => key),
+    );
+    void model.edit({
+      op: 'set_workflow_output',
+      id,
+      output: { type: row.type, source: { node: view.nodeId, port: row.id } },
+    });
+  }
+
+  function imageOf(port: PortId) {
+    return results.find((result) => result.port === port)?.image ?? null;
+  }
+</script>
+
+<section class="flex h-full min-h-0 flex-col bg-panel" data-testid="inspector">
+  <div class="ov-section">Inspector</div>
+  <div class="selectable min-h-0 flex-1 overflow-y-auto">
+    {#if view}
+      <div class="border-b p-2">
+        <div class="text-sm font-semibold">{view.title}</div>
+        <div class="font-mono text-[10px] text-muted-foreground">
+          {view.nodeId} · {view.typeId}{definition ? ` v${definition.version}` : ''}
+        </div>
+        {#if !view.known}
+          <div class="mt-1 text-xs text-destructive">
+            This node type is not registered. Install the extension that provides it, or remove the node.
+          </div>
+        {:else}
+          <div class="mt-1 text-xs text-muted-foreground">{view.description}</div>
+          <div class="mt-1 flex flex-wrap gap-1 text-[10px] text-muted-foreground">
+            <span class="border px-1">{view.category}</span>
+            <span class="border px-1" title="Extension that registered this node">{view.extension}</span>
+            {#if definition?.capabilities.stateful}<span class="border px-1">stateful</span>{/if}
+            {#if definition && !definition.capabilities.deterministic}<span class="border px-1">non-deterministic</span>{/if}
+            {#if definition?.capabilities.side_effects}<span class="border border-warning px-1 text-warning">side effects</span>{/if}
+          </div>
+        {/if}
+        <label class="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">
+          <input
+            type="checkbox"
+            class="size-3.5 accent-primary"
+            checked={view.collapsed}
+            onchange={(event) =>
+              model.updateLayout({ op: 'set_collapsed', node: view.nodeId, collapsed: event.currentTarget.checked })}
+          />
+          Collapsed on canvas
+        </label>
+      </div>
+
+      {#if view.errors.length + view.warnings.length > 0}
+        <div class="border-b p-2" data-testid="inspector-diagnostics">
+          {#each [...view.errors, ...view.warnings] as diagnostic, index (index)}
+            <div class="text-xs" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'}>
+              {diagnostic.message} <span class="font-mono text-[10px] opacity-70">[{diagnostic.code}]</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      {#if view.inputs.length > 0}
+        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>
+      {/if}
+      {#each view.inputs as row (row.id)}
+        {@const mode = modeOf(row)}
+        {@const editable = row.type !== null && valueEditors.get(row.type) !== undefined}
+        <div class="border-b px-2 py-1.5" data-testid="inspector-input-{row.id}">
+          <div class="flex items-center gap-1.5">
+            <span class="size-2 shrink-0 rounded-full" style="background:{row.type ? typeColor(row.type) : 'var(--destructive)'}"></span>
+            <span class="truncate text-xs font-medium" class:text-destructive={row.hasError}>{row.name}</span>
+            <span class="ml-auto font-mono text-[10px] text-muted-foreground">{row.type ?? 'unknown'}</span>
+          </div>
+          {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
+          {#if row.type}
+            <div class="mt-1 flex items-center gap-1.5">
+              <select
+                class="ov-select w-28 shrink-0"
+                aria-label="Source of {row.name}"
+                value={mode}
+                onchange={(event) => setMode(row, event.currentTarget.value)}
+              >
+                <option value="default">{defaultOf(row.id) === null ? 'Unbound' : 'Default'}</option>
+                {#if editable}<option value="const">Constant</option>{/if}
+                <option value="input">Workflow input</option>
+                {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
+              </select>
+              <div class="min-w-0 flex-1">
+                {#if mode === 'const'}
+                  <ValueField value={constValue(row.id)} type={row.type} onchange={(value) => setBinding(row.id, { const: value })} />
+                {:else if mode === 'input'}
+                  <select
+                    class="ov-select w-full font-mono"
+                    aria-label="Workflow input for {row.name}"
+                    value={row.detail}
+                    onchange={(event) => setBinding(row.id, { input: event.currentTarget.value })}
+                  >
+                    {#each compatibleInputs(row.type) as id (id)}
+                      <option value={id}>{id}</option>
+                    {/each}
+                    {#if !compatibleInputs(row.type).includes(row.detail)}
+                      <option value={row.detail}>{row.detail} (incompatible)</option>
+                    {/if}
+                  </select>
+                {:else if mode === 'connection'}
+                  <div class="flex items-center gap-1">
+                    <button
+                      class="truncate font-mono text-xs text-primary hover:underline"
+                      title="Select the source node"
+                      onclick={() => model.focusNode(row.detail.slice(0, row.detail.lastIndexOf('.')))}
+                    >
+                      {row.detail}
+                    </button>
+                    <button
+                      class="ml-auto p-0.5 text-muted-foreground hover:text-destructive"
+                      title="Disconnect"
+                      aria-label="Disconnect {row.name}"
+                      onclick={() => model.edit({ op: 'disconnect', node: view.nodeId, port: row.id })}
+                    >
+                      <Unlink class="size-3" />
+                    </button>
+                  </div>
+                {:else if row.kind === 'default'}
+                  <span class="font-mono text-xs text-muted-foreground italic">{row.detail}</span>
+                {:else}
+                  <span class="text-xs text-destructive">required — connect it or choose a source</span>
+                {/if}
+              </div>
+            </div>
+          {:else}
+            <div class="mt-1 flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+              {row.kind}: {row.detail}
+              <Button class="ml-auto" variant="outline" size="xs" onclick={() => setBinding(row.id, null)}>Clear</Button>
+            </div>
+          {/if}
+        </div>
+      {/each}
+
+      {#if view.outputs.length > 0}
+        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Outputs</div>
+      {/if}
+      {#each view.outputs as row (row.id)}
+        {@const image = imageOf(row.id)}
+        {@const published = publishedAs(row.id)}
+        {@const Detail = row.type ? typeInspectors.get(row.type) : undefined}
+        <div class="border-b px-2 py-1.5" data-testid="inspector-output-{row.id}">
+          <div class="flex items-center gap-1.5">
+            <span class="size-2 shrink-0 rounded-full" style="background:{row.type ? typeColor(row.type) : 'var(--destructive)'}"></span>
+            <span class="truncate text-xs font-medium">{row.name}</span>
+            <span class="ml-auto font-mono text-[10px] text-muted-foreground">{row.type ?? 'unknown'}</span>
+          </div>
+          {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
+          <div class="mt-1 flex items-center gap-1.5">
+            <span class="min-w-0 flex-1 truncate font-mono text-xs" class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : ''}>
+              {#if row.value === null}
+                <span class="text-muted-foreground">no value yet</span>
+              {:else if Detail}
+                <Detail value={row.value} {image} />
+              {:else}
+                {formatValue(row.value)}
+              {/if}
+            </span>
+            {#if image}
+              <Button variant="outline" size="xs" title="Show in the image viewer" onclick={() => (model.imageSelection = { node: view.nodeId, port: row.id })}>
+                <Eye />View
+              </Button>
+            {/if}
+            <Button
+              variant={published ? 'secondary' : 'outline'}
+              size="xs"
+              title={published ? `Published as ${published}` : 'Publish as a workflow output'}
+              onclick={() => togglePublish(row)}
+            >
+              {published ? 'Unpublish' : 'Publish'}
+            </Button>
+          </div>
+          {#if published}<div class="mt-0.5 font-mono text-[10px] text-primary">⇢ {published}</div>{/if}
+        </div>
+      {/each}
+
+      {#if view.status}
+        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Last run{view.stale ? ' (out of date)' : ''}</div>
+        <div class="px-2 pb-2 text-xs" data-testid="inspector-run">
+          <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
+          {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}
+          {#if view.runError}
+            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[10px] opacity-70">[{view.runError.kind}]</span></div>
+          {/if}
+        </div>
+      {/if}
+    {:else if model.selection.length > 1}
+      <div class="p-3 text-xs text-muted-foreground">{model.selection.length} nodes selected. Press Delete to remove them.</div>
+    {:else}
+      <div class="p-3 text-xs text-muted-foreground">Select a node to see its inputs, outputs, documentation and results.</div>
+    {/if}
+  </div>
+</section>

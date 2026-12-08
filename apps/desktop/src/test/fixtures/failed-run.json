@@ -1,0 +1,81 @@
+{
+  "node_outputs": {},
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "error": {
+          "kind": "io",
+          "message": "cannot load image `does-not-exist.ppm`: file not found"
+        },
+        "node": "load",
+        "node_type": "std.image.load",
+        "status": "failed"
+      },
+      {
+        "duration_ns": 0,
+        "node": "gray",
+        "node_type": "std.image.to_grayscale",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "node": "invert",
+        "node_type": "example.image.invert",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "node": "threshold",
+        "node_type": "std.image.threshold",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "node": "count",
+        "node_type": "std.image.count_nonzero",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "node": "ratio",
+        "node_type": "std.math.divide",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "node": "compare",
+        "node_type": "std.math.less_or_equal",
+        "status": "skipped"
+      }
+    ],
+    "outputs": {
+      "foreground_pixels": {
+        "unit": "px",
+        "validity": {
+          "reason": "source node `count` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      },
+      "pass": {
+        "validity": {
+          "reason": "source node `compare` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      },
+      "ratio": {
+        "validity": {
+          "reason": "source node `ratio` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      }
+    },
+    "status": "failed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

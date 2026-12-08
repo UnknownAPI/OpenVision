@@ -1,0 +1,38 @@
+<script lang="ts">
+  import { formatDuration } from '$lib/format';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+  const doc = $derived(model.doc);
+  const report = $derived(model.run?.report ?? null);
+</script>
+
+<footer class="flex h-6 shrink-0 items-center gap-3 border-t bg-panel px-2 text-[11px] text-muted-foreground" data-testid="status-bar">
+  <span class="max-w-[40%] truncate" title={doc?.path ?? ''}>{doc?.path ?? 'Untitled (not saved)'}</span>
+  {#if doc}
+    <span>{doc.dirty ? 'Modified' : 'Saved'}{doc.layout_dirty && !doc.dirty ? ' (layout changed)' : ''}</span>
+    <span>Revision {doc.revision}</span>
+    <span>{Object.keys(doc.workflow.nodes).length} nodes</span>
+    <button class="hover:text-foreground" onclick={() => (model.bottomTab = 'problems')}>
+      <span class:text-destructive={model.errorCount > 0}>{model.errorCount} errors</span>,
+      <span class:text-warning={model.warningCount > 0}>{model.warningCount} warnings</span>
+    </button>
+    {#if doc.layout_warning}
+      <span class="truncate text-warning" title={doc.layout_warning}>Layout: {doc.layout_warning}</span>
+    {/if}
+  {/if}
+  <span class="ml-auto">
+    {#if model.running}
+      Running…
+    {:else if report}
+      Last run: {report.status}, {formatDuration(report.total_duration_ns)}{model.runIsStale ? ' (out of date)' : ''}
+    {:else}
+      Not run yet
+    {/if}
+  </span>
+  {#if model.catalog}
+    <span title={model.catalog.extensions.map((e) => `${e.name} ${e.version.major}.${e.version.minor}.${e.version.patch} (${e.license})`).join('\n')}>
+      {model.catalog.nodes.length} node types · {model.catalog.extensions.length} extensions
+    </span>
+  {/if}
+</footer>

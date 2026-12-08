@@ -1,0 +1,676 @@
+{
+  "extensions": [
+    {
+      "description": "Demonstrates contributing a node through the public SDK.",
+      "id": "example.imaging",
+      "license": "Apache-2.0",
+      "name": "Example Imaging Extension",
+      "sdk_version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      },
+      "version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      }
+    },
+    {
+      "description": "Built-in scalar and image types.",
+      "id": "openvision.core",
+      "license": "Apache-2.0",
+      "name": "OpenVision Core Types",
+      "sdk_version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      },
+      "version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      }
+    },
+    {
+      "description": "Arithmetic, logic and basic image-processing nodes.",
+      "id": "openvision.std",
+      "license": "Apache-2.0",
+      "name": "OpenVision Standard Library",
+      "sdk_version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      },
+      "version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Example",
+        "description": "Inverts every colour channel (255 − value). Alpha is preserved.",
+        "display_name": "Invert",
+        "id": "example.image.invert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Counts the non-zero pixels of a grayscale image.",
+        "display_name": "Count Foreground Pixels",
+        "id": "std.image.count_nonzero",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Number of non-zero pixels.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "Number of pixels in the image.",
+            "display_name": "Total",
+            "id": "total",
+            "type": "core.int"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory.",
+        "display_name": "Load Image",
+        "id": "std.image.load",
+        "inputs": [
+          {
+            "default": null,
+            "description": "File to load.",
+            "display_name": "Path",
+            "id": "path",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Binarizes a grayscale image: pixels above the threshold become 255, all others 0.",
+        "display_name": "Threshold",
+        "id": "std.image.threshold",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": 128,
+            "description": "Gray level, 0 to 255.",
+            "display_name": "Threshold",
+            "id": "threshold",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored.",
+        "display_name": "Convert to Grayscale",
+        "id": "std.image.to_grayscale",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
+        "description": "True when both inputs are true.",
+        "display_name": "And",
+        "id": "std.logic.and",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
+        "description": "Inverts a boolean.",
+        "display_name": "Not",
+        "id": "std.logic.not",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Logic",
+        "description": "True when at least one input is true.",
+        "display_name": "Or",
+        "id": "std.logic.or",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A + B.",
+        "display_name": "Add",
+        "id": "std.math.add",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A ÷ B. Fails when B is zero.",
+        "display_name": "Divide",
+        "id": "std.math.divide",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A ≥ B.",
+        "display_name": "Greater or Equal",
+        "id": "std.math.greater_or_equal",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A > B.",
+        "display_name": "Greater Than",
+        "id": "std.math.greater_than",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A ≤ B.",
+        "display_name": "Less or Equal",
+        "id": "std.math.less_or_equal",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A < B.",
+        "display_name": "Less Than",
+        "id": "std.math.less_than",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.bool"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A × B.",
+        "display_name": "Multiply",
+        "id": "std.math.multiply",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Math",
+        "description": "A − B.",
+        "display_name": "Subtract",
+        "id": "std.math.subtract",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    }
+  ],
+  "types": [
+    {
+      "description": "True or false.",
+      "display_name": "Boolean",
+      "id": "core.bool"
+    },
+    {
+      "description": "64-bit floating-point number.",
+      "display_name": "Float",
+      "id": "core.float"
+    },
+    {
+      "description": "Immutable, reference-counted 8-bit image buffer.",
+      "display_name": "Image",
+      "id": "core.image"
+    },
+    {
+      "description": "64-bit signed integer.",
+      "display_name": "Integer",
+      "id": "core.int"
+    },
+    {
+      "description": "UTF-8 text.",
+      "display_name": "String",
+      "id": "core.string"
+    }
+  ]
+}

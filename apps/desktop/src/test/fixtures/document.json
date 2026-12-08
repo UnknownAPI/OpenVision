@@ -1,0 +1,195 @@
+{
+  "can_redo": false,
+  "can_undo": false,
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "compare": {
+        "x": 1680,
+        "y": 40
+      },
+      "count": {
+        "x": 1120,
+        "y": 0
+      },
+      "gray": {
+        "x": 280,
+        "y": 0
+      },
+      "invert": {
+        "x": 560,
+        "y": 0
+      },
+      "load": {
+        "x": 0,
+        "y": 0
+      },
+      "ratio": {
+        "x": 1400,
+        "y": 0
+      },
+      "threshold": {
+        "x": 840,
+        "y": 0
+      }
+    },
+    "run_inputs": {
+      "image_path": "sample.ppm"
+    },
+    "viewport": {
+      "x": 40.0,
+      "y": 120.0,
+      "zoom": 0.5
+    }
+  },
+  "layout_dirty": false,
+  "layout_warning": null,
+  "path": "foreground_ratio.ovflow.json",
+  "revision": 1,
+  "valid": true,
+  "workflow": {
+    "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
+    "format": "openvision.workflow",
+    "format_version": 1,
+    "inputs": {
+      "image_path": {
+        "description": "Image to inspect.",
+        "type": "core.string"
+      },
+      "max_ratio": {
+        "default": 0.8,
+        "description": "Largest acceptable dark-pixel ratio.",
+        "type": "core.float"
+      },
+      "threshold": {
+        "default": 128,
+        "description": "Gray level separating dark from bright, applied after inversion.",
+        "type": "core.int"
+      }
+    },
+    "name": "Dark Area Ratio",
+    "nodes": {
+      "compare": {
+        "inputs": {
+          "a": {
+            "connection": {
+              "node": "ratio",
+              "port": "result"
+            }
+          },
+          "b": {
+            "input": "max_ratio"
+          }
+        },
+        "type": "std.math.less_or_equal",
+        "type_version": 1
+      },
+      "count": {
+        "inputs": {
+          "image": {
+            "connection": {
+              "node": "threshold",
+              "port": "image"
+            }
+          }
+        },
+        "type": "std.image.count_nonzero",
+        "type_version": 1
+      },
+      "gray": {
+        "inputs": {
+          "image": {
+            "connection": {
+              "node": "load",
+              "port": "image"
+            }
+          }
+        },
+        "type": "std.image.to_grayscale",
+        "type_version": 1
+      },
+      "invert": {
+        "inputs": {
+          "image": {
+            "connection": {
+              "node": "gray",
+              "port": "image"
+            }
+          }
+        },
+        "type": "example.image.invert",
+        "type_version": 1
+      },
+      "load": {
+        "inputs": {
+          "path": {
+            "input": "image_path"
+          }
+        },
+        "type": "std.image.load",
+        "type_version": 1
+      },
+      "ratio": {
+        "inputs": {
+          "a": {
+            "connection": {
+              "node": "count",
+              "port": "count"
+            }
+          },
+          "b": {
+            "connection": {
+              "node": "count",
+              "port": "total"
+            }
+          }
+        },
+        "type": "std.math.divide",
+        "type_version": 1
+      },
+      "threshold": {
+        "inputs": {
+          "image": {
+            "connection": {
+              "node": "invert",
+              "port": "image"
+            }
+          },
+          "threshold": {
+            "input": "threshold"
+          }
+        },
+        "type": "std.image.threshold",
+        "type_version": 1
+      }
+    },
+    "outputs": {
+      "foreground_pixels": {
+        "description": "Number of dark pixels.",
+        "source": {
+          "node": "count",
+          "port": "count"
+        },
+        "type": "core.int",
+        "unit": "px"
+      },
+      "pass": {
+        "description": "True when the dark-pixel ratio is within the limit.",
+        "source": {
+          "node": "compare",
+          "port": "result"
+        },
+        "type": "core.bool"
+      },
+      "ratio": {
+        "description": "Dark pixels divided by all pixels.",
+        "source": {
+          "node": "ratio",
+          "port": "result"
+        },
+        "type": "core.float"
+      }
+    }
+  }
+}

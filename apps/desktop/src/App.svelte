@@ -1,0 +1,108 @@
+<script lang="ts">
+  import X from '@lucide/svelte/icons/x';
+  import * as Resizable from '$lib/components/ui/resizable';
+  import GraphEditor from '$lib/graph/GraphEditor.svelte';
+  import BottomPanel from '$lib/panels/BottomPanel.svelte';
+  import ImageViewer from '$lib/panels/ImageViewer.svelte';
+  import Inspector from '$lib/panels/Inspector.svelte';
+  import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
+  import StatusBar from '$lib/panels/StatusBar.svelte';
+  import Toolbar from '$lib/panels/Toolbar.svelte';
+  import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+
+  $effect(() => {
+    document.documentElement.classList.toggle('dark', model.theme === 'dark');
+  });
+
+  function isTextField(target: EventTarget | null): boolean {
+    return (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    );
+  }
+
+  function keydown(event: KeyboardEvent) {
+    if (event.key === 'F5') {
+      event.preventDefault();
+      void model.runWorkflow();
+      return;
+    }
+    if (event.key === 'F7') {
+      event.preventDefault();
+      void model.validate();
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === 's') {
+      event.preventDefault();
+      void (event.shiftKey ? model.saveAs() : model.save());
+    } else if (key === 'o') {
+      event.preventDefault();
+      void model.open();
+    } else if (key === 'n') {
+      event.preventDefault();
+      void model.newDocument();
+    } else if (!isTextField(event.target)) {
+      // Inside a text field these keys keep their native text-editing meaning.
+      if (key === 'z') {
+        event.preventDefault();
+        void (event.shiftKey ? model.redo() : model.undo());
+      } else if (key === 'y') {
+        event.preventDefault();
+        void model.redo();
+      }
+    }
+  }
+</script>
+
+<svelte:window onkeydown={keydown} />
+
+<div class="flex h-full flex-col">
+  <Toolbar {model} />
+  {#if model.error}
+    <div
+      class="selectable flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
+      role="alert"
+      data-testid="error-banner"
+    >
+      <div class="min-w-0 flex-1">
+        <span class="font-semibold">{model.error.message}</span>
+        {#each model.error.diagnostics as diagnostic, index (index)}
+          <div>{diagnostic.message} <span class="font-mono text-[10px] opacity-70">[{diagnostic.code}]</span></div>
+        {/each}
+      </div>
+      <button title="Dismiss" aria-label="Dismiss" onclick={() => model.dismissError()}><X class="size-3.5" /></button>
+    </div>
+  {/if}
+  <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
+    <Resizable.Pane defaultSize={17} minSize={10}>
+      <Resizable.PaneGroup direction="vertical">
+        <Resizable.Pane defaultSize={55} minSize={15}><NodeLibrary {model} /></Resizable.Pane>
+        <Resizable.Handle />
+        <Resizable.Pane defaultSize={45} minSize={15}><WorkflowPanel {model} /></Resizable.Pane>
+      </Resizable.PaneGroup>
+    </Resizable.Pane>
+    <Resizable.Handle />
+    <Resizable.Pane defaultSize={58} minSize={25}>
+      <Resizable.PaneGroup direction="vertical">
+        <Resizable.Pane defaultSize={72} minSize={20}><GraphEditor {model} /></Resizable.Pane>
+        <Resizable.Handle />
+        <Resizable.Pane defaultSize={28} minSize={8}><BottomPanel {model} /></Resizable.Pane>
+      </Resizable.PaneGroup>
+    </Resizable.Pane>
+    <Resizable.Handle />
+    <Resizable.Pane defaultSize={25} minSize={12}>
+      <Resizable.PaneGroup direction="vertical">
+        <Resizable.Pane defaultSize={58} minSize={15}><Inspector {model} /></Resizable.Pane>
+        <Resizable.Handle />
+        <Resizable.Pane defaultSize={42} minSize={15}><ImageViewer {model} /></Resizable.Pane>
+      </Resizable.PaneGroup>
+    </Resizable.Pane>
+  </Resizable.PaneGroup>
+  <StatusBar {model} />
+</div>

@@ -1,0 +1,31 @@
+[package]
+name = "ov-desktop"
+description = "OpenVision Studio: Tauri shell over the headless editing session."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "ov_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "openvision-studio"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ov-core.workspace = true
+ov-session.workspace = true
+ov-std.workspace = true
+ov-ext-example.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+
+[lints]
+workspace = true

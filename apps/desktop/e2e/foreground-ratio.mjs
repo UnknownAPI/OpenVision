@@ -1,0 +1,280 @@
+// End-to-end test of the built desktop application.
+//
+// Launches the real `openvision-studio` binary on a copy of the
+// foreground-ratio example and drives its window through the web view's
+// debugging protocol: real mouse and keyboard input, the real Tauri commands
+// and the real engine. Finally the saved workflow is run with the `ov` CLI
+// and both results are compared.
+//
+// Windows only: it relies on WebView2's remote-debugging switch.
+//
+//   pnpm tauri build --debug --no-bundle
+//   cargo build -p ov-cli
+//   node e2e/foreground-ratio.mjs
+//
+// Screenshots are written to e2e/output/.
+
+import { spawn, execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { connect } from './cdp.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '../../..');
+const exe = (name) => join(root, 'target', 'debug', process.platform === 'win32' ? `${name}.exe` : name);
+const APP = process.env.OV_STUDIO ?? exe('openvision-studio');
+const CLI = process.env.OV_CLI ?? exe('ov');
+const PORT = Number(process.env.OV_E2E_PORT ?? 9347);
+const output = join(here, 'output');
+
+if (process.platform !== 'win32') {
+  console.log('skipped: this end-to-end test needs WebView2 (Windows)');
+  process.exit(0);
+}
+for (const file of [APP, CLI]) {
+  if (!existsSync(file)) {
+    console.error(`missing ${file} — build it first (see the header of this file)`);
+    process.exit(2);
+  }
+}
+
+const work = mkdtempSync(join(tmpdir(), 'ov-e2e-'));
+const example = join(root, 'examples', 'foreground-ratio');
+for (const file of ['foreground_ratio.ovflow.json', 'foreground_ratio.ovflow.layout.json', 'sample.ppm']) {
+  cpSync(join(example, file), join(work, file));
+}
+const workflowPath = join(work, 'foreground_ratio.ovflow.json');
+const layoutPath = join(work, 'foreground_ratio.ovflow.layout.json');
+mkdirSync(output, { recursive: true });
+
+const app = spawn(APP, [workflowPath], {
+  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  stdio: 'ignore',
+});
+
+let passed = 0;
+function check(condition, description) {
+  if (!condition) throw new Error(`FAILED: ${description}`);
+  passed += 1;
+  console.log(`  ok  ${description}`);
+}
+
+const q = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
+const text = (selector) => `(${q(selector)}?.innerText ?? '')`;
+const count = (selector) => `document.querySelectorAll(${JSON.stringify(selector)}).length`;
+const tid = (id) => `[data-testid="${id}"]`;
+const CTRL = 2;
+
+let page = null;
+
+async function main() {
+  page = await connect(PORT);
+  const shot = async (name) => writeFileSync(join(output, `${name}.png`), await page.screenshot());
+  /** Chooses an option of a native <select>, as picking it in the popup would. */
+  const choose = (selector, value) =>
+    page.evaluate(`(() => {
+      const select = ${q(selector)};
+      select.value = ${JSON.stringify(value)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+  const status = () => page.evaluate(text(tid('status-bar')));
+
+  console.log('open the example');
+  await page.waitFor(`${count('.ov-node')} === 7`, 'the seven nodes of the example');
+  check((await page.evaluate(count('.svelte-flow__edge'))) === 7, 'seven connections are drawn');
+  check((await status()).includes('Saved') && (await status()).includes('0 errors'), 'the document is saved and valid');
+  check(await page.evaluate(`${q(tid('node-load'))}.style !== null && ${text(tid('node-load'))}.includes('image_path')`), 'a workflow-input binding is shown on its port');
+
+  await page.click('.svelte-flow__controls-fitview');
+  await page.waitFor(`(() => { const b = ${q(tid('node-compare'))}.getBoundingClientRect(), c = ${q('.svelte-flow')}.getBoundingClientRect(); return b.right < c.right && b.left > c.left; })()`, 'fit view to show every node');
+  check(true, 'the fit-view control brings the whole graph into view');
+
+  console.log('dynamic nodes from the backend registry');
+  check((await page.evaluate(count('[data-testid^="library-"]'))) >= 16, 'the library lists every registered node type');
+  check(await page.evaluate(`${q(tid('library-example.image.invert'))} !== null`), 'the example extension\'s Invert node is in the library');
+  check(
+    await page.evaluate(`${q(`${tid('node-invert')} ${tid('input-image')}`)} !== null && ${q(`${tid('node-invert')} ${tid('output-image')}`)} !== null`),
+    'the Invert node is drawn with its typed ports',
+  );
+  await page.click('[aria-label="Search nodes"]');
+  await page.send('Input.insertText', { text: 'example.image' });
+  await page.waitFor(`${count('[data-testid^="library-"]')} === 1`, 'the search to filter the library');
+  check(true, 'searching the library filters it');
+  await page.evaluate(`(() => { const i = ${q('[aria-label="Search nodes"]')}; i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await page.waitFor(`${count('[data-testid^="library-"]')} >= 16`, 'the full library');
+
+  console.log('edit the threshold');
+  await page.click(`${tid('node-threshold')} .truncate`);
+  await page.waitFor(`${q(tid('inspector-input-threshold'))} !== null`, 'the inspector to show the threshold node');
+  check((await page.evaluate(text(tid('inspector')))).includes('std.image.threshold'), 'the inspector shows the node type and documentation');
+  await choose(`${tid('inspector-input-threshold')} select`, 'const');
+  await page.waitFor(`${q(`${tid('inspector-input-threshold')} input`)} !== null`, 'a constant editor');
+  check((await page.evaluate(`${q(`${tid('inspector-input-threshold')} input`)}.value`)) === '128', 'the constant starts from the previous default');
+  await page.fill(`${tid('inspector-input-threshold')} input`, 'abc');
+  check(
+    (await page.evaluate(`${q(`${tid('inspector-input-threshold')} input`)}.getAttribute('aria-invalid')`)) === 'true',
+    'text that is not an integer is rejected by the editor',
+  );
+  const before = await status();
+  await page.fill(`${tid('inspector-input-threshold')} input`, '200');
+  await page.waitFor(`${text(`${tid('node-threshold')} ${tid('input-threshold')}`)}.includes('200')`, 'the node to show the new constant');
+  check((await status()) !== before && (await status()).includes('Modified'), 'the edit made the document modified with a new revision');
+
+  console.log('undo and redo');
+  await page.click(tid('bottom-panel'));
+  await page.key('z', { code: 'KeyZ', keyCode: 90, modifiers: CTRL });
+  await page.waitFor(`${text(`${tid('node-threshold')} ${tid('input-threshold')}`)}.includes('128')`, 'undo to restore the previous constant');
+  check(true, 'Ctrl+Z undoes the edit');
+  await page.key('y', { code: 'KeyY', keyCode: 89, modifiers: CTRL });
+  await page.waitFor(`${text(`${tid('node-threshold')} ${tid('input-threshold')}`)}.includes('200')`, 'redo to apply it again');
+  check(true, 'Ctrl+Y redoes it');
+
+  console.log('validation');
+  await page.evaluate(`${q(tid('library-example.image.invert'))}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+  await page.waitFor(`${count('.ov-node')} === 8`, 'the added node');
+  await page.waitFor(`${count(tid('problem'))} >= 1`, 'a validation problem');
+  check((await page.evaluate(text(tid('problems')))).includes('missing-input'), 'the unbound input is reported with its diagnostic code');
+  check((await page.evaluate(count('.ov-node[data-invalid="true"]'))) === 1, 'the invalid node is marked on the canvas');
+  check((await page.evaluate(text(tid('toolbar-status')))).includes('1 error'), 'the toolbar shows the error count');
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${q(tid('error-banner'))} !== null`, 'the run to be refused');
+  check(true, 'an invalid workflow is not executed');
+  await shot('1-invalid');
+  await page.click(tid('problem'));
+  await page.waitFor(`${text(tid('inspector'))}.includes('example.image.invert')`, 'the node of the problem in the inspector');
+  const added = `${q('.svelte-flow__node.selected')}?.dataset.id.startsWith('invert_')`;
+  await page.waitFor(`${count('.svelte-flow__node.selected')} === 1 && ${added}`, 'the node to be selected on the canvas');
+  check(true, 'clicking a problem selects its node');
+  await page.evaluate(`${q('.svelte-flow__node.selected')}.focus()`);
+  await page.key('Delete', { keyCode: 46 });
+  await page.waitFor(`${count('.ov-node')} === 7`, 'the node to be deleted');
+  check((await status()).includes('0 errors'), 'deleting the node makes the workflow valid again');
+
+  console.log('connections');
+  await page.click(`${tid('node-invert')} .truncate`);
+  await page.waitFor(`${q('[aria-label="Disconnect Image"]')} !== null`, 'the inspector to show the connection');
+  await page.click('[aria-label="Disconnect Image"]');
+  await page.waitFor(`${count('.svelte-flow__edge')} === 6`, 'the connection to be removed');
+  check((await status()).includes('1 errors'), 'a disconnected required input is an error');
+  const from = await page.centre('.svelte-flow__handle.source[data-nodeid="gray"][data-handleid="image"]');
+  const to = await page.centre('.svelte-flow__handle.target[data-nodeid="invert"][data-handleid="image"]');
+  await page.drag(from, to);
+  await page.waitFor(`${count('.svelte-flow__edge')} === 7`, 'the dragged connection');
+  check((await status()).includes('0 errors'), 'dragging between two ports connects them');
+
+  console.log('layout');
+  const header = await page.centre(`${tid('node-compare')} .truncate`);
+  await page.drag(header, { x: header.x - 30, y: header.y + 90 });
+  await page.click('[title="Validate the workflow (F7)"]');
+  await page.waitFor(`${text(tid('problems'))}.includes('No problems')`, 'the validation result');
+  check(true, 'Validate reports no problems');
+
+  console.log('run');
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(`${q(tid('result-foreground_pixels'))} !== null`, 'the published results', 30_000);
+  const results = await page.evaluate(`Object.fromEntries([...document.querySelectorAll('[data-testid^="result-"]')].map((row) => [row.dataset.testid.slice(7), [...row.cells].map((cell) => cell.innerText.trim())]))`);
+  check(results.foreground_pixels[1] === '11' && results.foreground_pixels[2] === 'px', 'foreground_pixels is 11 px with the threshold at 200');
+  check(results.pass[3] === 'valid' && results.ratio[3] === 'valid', 'the published outputs are valid');
+  check((await page.evaluate(count('.ov-node[data-status="ok"]'))) === 7, 'every node shows that it executed');
+  check((await page.evaluate(text(tid('toolbar-status')))).includes('Run completed'), 'the toolbar shows the run status');
+  await page.click(tid('tab-timings'));
+  await page.waitFor(`${count('[data-testid^="timing-"]')} === 7`, 'per-node timings');
+  check(/\d (ns|µs|ms)/.test(await page.evaluate(text(tid('timing-threshold')))), 'each node has a measured execution time');
+
+  console.log('images');
+  await page.waitFor(`${text(tid('image-info'))}.includes('4×4')`, 'the image viewer to load an image');
+  const options = await page.evaluate(`[...${q('[aria-label="Image output"]')}.options].map((o) => o.value)`);
+  check(options.length === 4 && options.includes('invert:image'), 'intermediate images of all four image nodes can be selected');
+  const painted = `(() => {
+    const canvas = ${q(`${tid('image-viewer')} canvas`)};
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const seen = new Set();
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) seen.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2]);
+    return [...seen];
+  })()`;
+  await choose('[aria-label="Image output"]', 'threshold:image');
+  await page.waitFor(`${text(tid('image-info'))}.includes('gray8')`, 'the thresholded image');
+  // The previous image stays on screen until the new pixels have arrived.
+  await page.waitFor(
+    `(() => { const c = ${painted}; return c.length === 2 && c.every((v) => v === 0 || v === 0xffffff); })()`,
+    'the thresholded image, in pure black and white, on the canvas',
+  );
+  check(true, 'the thresholded image is drawn in pure black and white');
+  const viewer = await page.centre(`${tid('image-viewer')} [role="img"]`);
+  await page.mouse('mouseMoved', viewer.x + 3, viewer.y + 3, { buttons: 0 });
+  await page.waitFor(`${q(tid('pixel'))} !== null`, 'the pixel readout');
+  check(/x \d y \d/.test(await page.evaluate(text(tid('image-info')))), 'hovering the image reports the pixel under the cursor');
+  const zoomBefore = await page.evaluate(text(tid('image-info')));
+  await page.click('[aria-label="Zoom in"]');
+  check((await page.evaluate(text(tid('image-info')))) !== zoomBefore, 'zooming changes the displayed scale');
+  await page.click('[aria-label="Fit"]');
+
+  console.log('image transport');
+  const transport = await page.evaluate(`(async () => {
+    const entries = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('ovimage'));
+    const response = await fetch(entries[entries.length - 1], { cache: 'no-store' });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const stale = await fetch(entries[0].replace(/\\/\\d+(\\?.*)?$/, '/999999'), { cache: 'no-store' });
+    return {
+      requests: entries.length,
+      type: response.headers.get('content-type'),
+      magic: String.fromCharCode(...bytes.slice(0, 4)),
+      length: bytes.length,
+      stale: stale.status,
+    };
+  })()`);
+  check(transport.requests >= 2 && transport.type === 'application/octet-stream', 'pixels were fetched as binary data over the image channel');
+  check(transport.magic === 'OVIM' && transport.length === 24 + 4 * 4 * 4, 'a preview is a 24-byte header plus raw RGBA, nothing else');
+  check(transport.stale === 404, 'an unknown image handle is refused');
+  await shot('2-run-dark');
+
+  console.log('themes');
+  await page.click('[aria-label="Toggle theme"]');
+  await page.waitFor(`!document.documentElement.classList.contains('dark')`, 'the light theme');
+  check(true, 'the theme switches to light');
+  await shot('3-run-light');
+  await page.click('[aria-label="Toggle theme"]');
+
+  console.log('save, then run the saved file with the CLI');
+  await page.click('[aria-label="Save"]');
+  await page.waitFor(`${text(tid('status-bar'))}.includes('Saved')`, 'the save to finish');
+  const savedText = readFileSync(workflowPath, 'utf8');
+  const saved = JSON.parse(savedText);
+  check(saved.nodes.threshold.inputs.threshold.const === 200, 'the saved workflow contains the edited constant');
+  check(!savedText.includes('\r') && savedText.endsWith('\n'), 'the workflow file is written with LF line endings');
+  check(!('layout' in saved) && !savedText.includes('viewport'), 'the workflow file contains no editor layout');
+  const layout = JSON.parse(readFileSync(layoutPath, 'utf8'));
+  const original = JSON.parse(readFileSync(join(example, 'foreground_ratio.ovflow.layout.json'), 'utf8'));
+  check(
+    layout.nodes.compare.y > original.nodes.compare.y && layout.nodes.compare.x < original.nodes.compare.x,
+    'the dragged node position is stored in the layout file',
+  );
+  const cli = JSON.parse(execFileSync(CLI, ['run', workflowPath, '-i', 'image_path=sample.ppm', '--json'], { encoding: 'utf8' }));
+  check(cli.status === 'completed', 'the CLI runs the saved workflow');
+  check(
+    String(cli.outputs.foreground_pixels.value) === results.foreground_pixels[1] &&
+      String(cli.outputs.pass.value) === results.pass[1] &&
+      String(cli.outputs.ratio.value) === results.ratio[1],
+    `the CLI results equal those shown in the application (${results.foreground_pixels[1]} px, ratio ${results.ratio[1]}, pass ${results.pass[1]})`,
+  );
+  page.close();
+}
+
+let failure = null;
+try {
+  await main();
+} catch (error) {
+  failure = error;
+  // What the window looked like when the check failed.
+  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+}
+app.kill();
+await new Promise((resolve) => setTimeout(resolve, 300));
+rmSync(work, { recursive: true, force: true });
+if (failure) {
+  console.error(`\n${failure.message}\n(${passed} checks passed before the failure)`);
+  process.exit(1);
+}
+console.log(`\n${passed} checks passed`);

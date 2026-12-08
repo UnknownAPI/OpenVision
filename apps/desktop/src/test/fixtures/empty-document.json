@@ -1,0 +1,27 @@
+{
+  "can_redo": false,
+  "can_undo": false,
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {},
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": false,
+  "layout_warning": null,
+  "path": null,
+  "revision": 0,
+  "valid": true,
+  "workflow": {
+    "format": "openvision.workflow",
+    "format_version": 1,
+    "inputs": {},
+    "name": "Untitled",
+    "nodes": {},
+    "outputs": {}
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "node_outputs": {
+    "compare": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "count": [
+      {
+        "image": null,
+        "port": "count",
+        "value": 12
+      },
+      {
+        "image": null,
+        "port": "total",
+        "value": 16
+      }
+    ],
+    "gray": [
+      {
+        "image": {
+          "format": "gray8",
+          "handle": 2,
+          "height": 4,
+          "width": 4
+        },
+        "port": "image",
+        "value": {
+          "format": "gray8",
+          "height": 4,
+          "type": "core.image",
+          "width": 4
+        }
+      }
+    ],
+    "invert": [
+      {
+        "image": {
+          "format": "gray8",
+          "handle": 3,
+          "height": 4,
+          "width": 4
+        },
+        "port": "image",
+        "value": {
+          "format": "gray8",
+          "height": 4,
+          "type": "core.image",
+          "width": 4
+        }
+      }
+    ],
+    "load": [
+      {
+        "image": {
+          "format": "rgb8",
+          "handle": 1,
+          "height": 4,
+          "width": 4
+        },
+        "port": "image",
+        "value": {
+          "format": "rgb8",
+          "height": 4,
+          "type": "core.image",
+          "width": 4
+        }
+      }
+    ],
+    "ratio": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.75
+      }
+    ],
+    "threshold": [
+      {
+        "image": {
+          "format": "gray8",
+          "handle": 4,
+          "height": 4,
+          "width": 4
+        },
+        "port": "image",
+        "value": {
+          "format": "gray8",
+          "height": 4,
+          "type": "core.image",
+          "width": 4
+        }
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "node": "load",
+        "node_type": "std.image.load",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "gray",
+        "node_type": "std.image.to_grayscale",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "invert",
+        "node_type": "example.image.invert",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "threshold",
+        "node_type": "std.image.threshold",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "count",
+        "node_type": "std.image.count_nonzero",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "ratio",
+        "node_type": "std.math.divide",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "compare",
+        "node_type": "std.math.less_or_equal",
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "foreground_pixels": {
+        "unit": "px",
+        "validity": {
+          "state": "valid"
+        },
+        "value": 12
+      },
+      "pass": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": true
+      },
+      "ratio": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 0.75
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

@@ -1,0 +1,59 @@
+// The real backend: Tauri commands, the native dialog plugin and the
+// `ovimage` URI scheme for binary image previews.
+
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import type { Catalog } from '$lib/bindings/Catalog';
+import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { RunView } from '$lib/bindings/RunView';
+import { toBackendError, type Backend } from './api';
+import { decodePreview } from './preview';
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw toBackendError(error);
+  }
+}
+
+const WORKFLOW_FILTER = [{ name: 'OpenVision workflow', extensions: ['json'] }];
+
+export const tauriBackend: Backend = {
+  getCatalog: () => call<Catalog>('get_catalog'),
+  getDocument: () => call<DocumentState>('get_document'),
+  newDocument: () => call<DocumentState>('new_document'),
+  openDocument: (path) => call<DocumentState>('open_document', { path }),
+  saveDocument: (path) => call<DocumentState>('save_document', { path }),
+  applyEdit: (command) => call<DocumentState>('apply_edit', { command }),
+  undo: () => call<DocumentState>('undo'),
+  redo: () => call<DocumentState>('redo'),
+  updateLayout: (update) => call<DocumentState>('update_layout', { update }),
+  runWorkflow: () => call<RunView>('run_workflow'),
+  cancelRun: () => call<void>('cancel_run'),
+  getLastRun: () => call<RunView | null>('get_last_run'),
+
+  async fetchPreview(handle, maxDimension) {
+    // `convertFileSrc` yields the platform's form of a custom-scheme URL
+    // (http://ovimage.localhost/… on Windows, ovimage://localhost/… elsewhere).
+    const base = convertFileSrc(String(handle), 'ovimage');
+    const url = maxDimension ? `${base}?max=${maxDimension}` : base;
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) {
+      throw toBackendError({
+        kind: response.status === 404 ? 'stale_image' : 'image_request',
+        message: (await response.text()) || `image request failed (${response.status})`,
+        diagnostics: [],
+      });
+    }
+    return decodePreview(await response.arrayBuffer());
+  },
+
+  async pickOpenPath() {
+    const selected = await open({ multiple: false, directory: false, filters: WORKFLOW_FILTER });
+    return typeof selected === 'string' ? selected : null;
+  },
+  pickSavePath: (suggested) =>
+    save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' }),
+  confirm: (message) => ask(message, { title: 'OpenVision Studio', kind: 'warning' }),
+};

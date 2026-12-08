@@ -1,0 +1,332 @@
+//! OpenVision Studio — the Tauri shell.
+//!
+//! This crate is an adapter and nothing more: every command locks the
+//! [`Session`], forwards to it and returns what it returns. Validation,
+//! editing rules and execution live in `ov-session` and `ov-engine`, where
+//! they are tested without a window.
+
+use std::borrow::Cow;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use ov_core::Registry;
+use ov_session::{
+    Catalog, DocumentState, EditCommand, ErrorView, LayoutUpdate, RunView, Session, SessionError,
+    encode_preview, parse_preview_request,
+};
+use tauri::http::{Response, StatusCode, header};
+use tauri::{Manager, State};
+
+/// Name of the URI scheme that serves image previews as binary data.
+const IMAGE_SCHEME: &str = "ovimage";
+
+struct AppState {
+    session: Mutex<Session>,
+}
+
+impl AppState {
+    /// A panic while the lock was held must not make the application
+    /// unusable; the session's own operations are all-or-nothing.
+    fn session(&self) -> MutexGuard<'_, Session> {
+        self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+type CommandResult<T> = Result<T, ErrorView>;
+
+fn view(error: SessionError) -> ErrorView {
+    ErrorView::from(&error)
+}
+
+// Every command is `async` in Tauri's sense — it runs on a worker thread —
+// so that file access and workflow execution never block the UI thread.
+
+#[tauri::command(async)]
+fn get_catalog(state: State<'_, AppState>) -> Catalog {
+    state.session().catalog()
+}
+
+#[tauri::command(async)]
+fn get_document(state: State<'_, AppState>) -> DocumentState {
+    state.session().state()
+}
+
+#[tauri::command(async)]
+fn new_document(state: State<'_, AppState>) -> DocumentState {
+    let mut session = state.session();
+    session.new_document();
+    session.state()
+}
+
+#[tauri::command(async)]
+fn open_document(state: State<'_, AppState>, path: String) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session.open(Path::new(&path)).map_err(view)?;
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn save_document(state: State<'_, AppState>, path: Option<String>) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session.save(path.as_deref().map(Path::new)).map_err(view)?;
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn apply_edit(state: State<'_, AppState>, command: EditCommand) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session.apply(command).map_err(view)?;
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn undo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session.undo().map_err(view)?;
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn redo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session.redo().map_err(view)?;
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn update_layout(state: State<'_, AppState>, update: LayoutUpdate) -> DocumentState {
+    let mut session = state.session();
+    session.update_layout(update);
+    session.state()
+}
+
+/// Runs the workflow with the engine. The session is locked only to prepare
+/// the run and to store its result, not while nodes execute, so the UI can
+/// keep editing, and can cancel.
+#[tauri::command(async)]
+fn run_workflow(state: State<'_, AppState>) -> CommandResult<RunView> {
+    let job = state.session().begin_run().map_err(view)?;
+    let outcome = job.execute();
+    state.session().finish_run(outcome).map_err(view)
+}
+
+#[tauri::command(async)]
+fn cancel_run(state: State<'_, AppState>) {
+    state.session().cancel_run();
+}
+
+#[tauri::command(async)]
+fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
+    state.session().last_run().cloned()
+}
+
+/// Answers `ovimage://localhost/<handle>?max=<pixels>` with the binary
+/// preview described in `ov_session::encode_preview`.
+fn image_response(
+    state: &AppState,
+    path: &str,
+    query: Option<&str>,
+) -> Response<Cow<'static, [u8]>> {
+    let respond = |status: StatusCode, content_type: &str, body: Vec<u8>| {
+        Response::builder()
+            .status(status)
+            .header(header::CONTENT_TYPE, content_type)
+            // The web view's origin differs from the scheme's; previews are
+            // not secret from our own frontend.
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            // Handles are scoped to one run: never serve a cached image.
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Cow::Owned(body))
+            .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[][..])))
+    };
+    let (handle, max_dimension) = match parse_preview_request(path, query) {
+        Ok(request) => request,
+        Err(message) => {
+            return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
+        }
+    };
+    // Hold the lock only to take a reference-counted clone of the image.
+    let image = state.session().image(handle);
+    match image {
+        Ok(image) => respond(
+            StatusCode::OK,
+            "application/octet-stream",
+            encode_preview(&image, max_dimension),
+        ),
+        Err(error) => respond(
+            StatusCode::NOT_FOUND,
+            "text/plain",
+            error.to_string().into_bytes(),
+        ),
+    }
+}
+
+/// The registry of statically linked extensions. Like the CLI's, this is a
+/// composition root: the only place in the application naming extensions.
+fn build_registry() -> Result<Registry, ov_core::RegistryError> {
+    let mut registry = Registry::with_core()?;
+    registry.load(&ov_std::StdExtension)?;
+    registry.load(&ov_ext_example::ExampleExtension)?;
+    Ok(registry)
+}
+
+/// Starts the application. A workflow path given as the first command-line
+/// argument is opened at start-up.
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let mut session = Session::new(Arc::new(build_registry()?));
+    if let Some(path) = std::env::args_os().nth(1).map(PathBuf::from) {
+        if let Err(error) = session.open(&path) {
+            eprintln!("warning: cannot open `{}`: {error}", path.display());
+        }
+    }
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState {
+            session: Mutex::new(session),
+        })
+        .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
+            let app = context.app_handle().clone();
+            // Converting pixels is CPU work: keep it off the UI thread.
+            std::thread::spawn(move || {
+                let state = app.state::<AppState>();
+                let uri = request.uri();
+                responder.respond(image_response(&state, uri.path(), uri.query()));
+            });
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_catalog,
+            get_document,
+            new_document,
+            open_document,
+            save_document,
+            apply_edit,
+            undo,
+            redo,
+            update_layout,
+            run_workflow,
+            cancel_run,
+            get_last_run,
+        ])
+        .run(tauri::generate_context!())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use ov_session::{PREVIEW_HEADER_LEN, PREVIEW_MAGIC};
+
+    /// A state whose session has run the example workflow once.
+    fn state_after_run() -> (AppState, RunView) {
+        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../examples/foreground-ratio/foreground_ratio.ovflow.json");
+        let mut session = Session::new(Arc::new(build_registry().unwrap()));
+        session.open(&example).unwrap();
+        let run = session.run().unwrap();
+        let state = AppState {
+            session: Mutex::new(session),
+        };
+        (state, run)
+    }
+
+    fn first_image(run: &RunView) -> ov_session::ImageInfo {
+        run.node_outputs
+            .values()
+            .flatten()
+            .find_map(|output| output.image)
+            .expect("the example produces images")
+    }
+
+    #[test]
+    fn the_registry_contains_the_standard_library_and_the_example_extension() {
+        let registry = build_registry().unwrap();
+        assert!(
+            registry
+                .node(&ov_core::NodeTypeId::new("std.image.threshold").unwrap())
+                .is_some()
+        );
+        assert!(
+            registry
+                .node(&ov_core::NodeTypeId::new("example.image.invert").unwrap())
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn an_image_is_served_as_raw_binary_with_its_header() {
+        let (state, run) = state_after_run();
+        let info = first_image(&run);
+        let response = image_response(&state, &format!("/{}", info.handle.0), None);
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "application/octet-stream"
+        );
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let body = response.body();
+        assert_eq!(&body[..4], &PREVIEW_MAGIC);
+        // Header plus four bytes per pixel: no text encoding of any kind.
+        assert_eq!(
+            body.len(),
+            PREVIEW_HEADER_LEN + info.width as usize * info.height as usize * 4
+        );
+    }
+
+    #[test]
+    fn a_preview_can_be_requested_smaller_than_the_image() {
+        let (state, run) = state_after_run();
+        let info = first_image(&run);
+        let response = image_response(&state, &format!("/{}", info.handle.0), Some("max=2"));
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.body();
+        let field =
+            |index: usize| u32::from_le_bytes(body[index * 4..index * 4 + 4].try_into().unwrap());
+        assert!(
+            field(2) <= 2 && field(3) <= 2,
+            "preview is at most 2 pixels wide and high"
+        );
+        assert_eq!((field(4), field(5)), (info.width, info.height));
+        assert_eq!(
+            body.len(),
+            PREVIEW_HEADER_LEN + (field(2) * field(3) * 4) as usize
+        );
+    }
+
+    #[test]
+    fn unknown_stale_and_malformed_handles_are_refused() {
+        let (state, run) = state_after_run();
+        let info = first_image(&run);
+
+        let unknown = image_response(&state, "/987654321", None);
+        assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+
+        let malformed = image_response(&state, "/not-a-handle", None);
+        assert_eq!(malformed.status(), StatusCode::BAD_REQUEST);
+
+        // A new run releases the previous run's images: the old handle must
+        // not resolve to anything, least of all to a different image.
+        let again = state.session().run().unwrap();
+        assert_ne!(first_image(&again).handle, info.handle);
+        let stale = image_response(&state, &format!("/{}", info.handle.0), None);
+        assert_eq!(stale.status(), StatusCode::NOT_FOUND);
+        assert_eq!(state.session().retained_images(), 4);
+    }
+
+    #[test]
+    fn errors_cross_the_boundary_as_structured_data() {
+        let (state, _) = state_after_run();
+        let error = state
+            .session()
+            .apply(serde_json::from_str(r#"{"op": "remove_nodes", "nodes": ["nope"]}"#).unwrap())
+            .map_err(view)
+            .unwrap_err();
+        let json = serde_json::to_value(&error).unwrap();
+        assert_eq!(json["kind"], "edit");
+        assert!(json["message"].as_str().unwrap().contains("nope"));
+        assert!(json["diagnostics"].is_array());
+    }
+}

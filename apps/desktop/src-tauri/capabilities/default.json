@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The only capability of the main window: core window/event plumbing and native open/save/confirmation dialogs. No file-system, shell or network permissions are granted to the web view; files are read and written by the Rust side through explicit commands.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save", "dialog:allow-ask"]
+}

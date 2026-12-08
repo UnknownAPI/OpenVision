@@ -1,0 +1,197 @@
+//! Keeps the desktop frontend's test fixtures identical to what the real
+//! backend produces.
+//!
+//! The frontend unit tests render nodes, results and images from the files in
+//! `apps/desktop/src/test/fixtures`. Those files are generated here from the
+//! real registry (standard library plus the independent example extension)
+//! and the real example workflow, so the frontend is tested against genuine
+//! backend output rather than hand-written approximations.
+//!
+//! The test fails when a fixture is out of date. Regenerate with:
+//!
+//! ```sh
+//! OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures
+//! ```
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use ov_session::{
+    DEFAULT_MAX_PREVIEW_DIMENSION, EditCommand, LayoutUpdate, Session, encode_preview,
+};
+use serde_json::Value;
+
+fn repo(path: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path)
+}
+
+fn session() -> Session {
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    Session::new(Arc::new(registry))
+}
+
+/// Timings differ on every run; fixtures store zero instead.
+fn zero_durations(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map.iter_mut() {
+                if key.ends_with("duration_ns") {
+                    *child = Value::from(0);
+                } else {
+                    zero_durations(child);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(zero_durations),
+        _ => {}
+    }
+}
+
+fn json(value: &impl serde::Serialize) -> Vec<u8> {
+    let mut value = serde_json::to_value(value).unwrap();
+    zero_durations(&mut value);
+    let mut text = serde_json::to_string_pretty(&value).unwrap();
+    text.push('\n');
+    text.into_bytes()
+}
+
+fn check(name: &str, expected: &[u8], stale: &mut Vec<String>) {
+    let path = repo("apps/desktop/src/test/fixtures").join(name);
+    if std::env::var_os("OV_UPDATE_FIXTURES").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, expected).unwrap();
+        return;
+    }
+    if std::fs::read(&path).ok().as_deref() != Some(expected) {
+        stale.push(name.to_owned());
+    }
+}
+
+#[test]
+fn frontend_fixtures_match_the_backend() {
+    let dir = std::env::temp_dir().join(format!("ov-fixtures-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for file in [
+        "foreground_ratio.ovflow.json",
+        "foreground_ratio.ovflow.layout.json",
+        "sample.ppm",
+    ] {
+        std::fs::copy(repo("examples/foreground-ratio").join(file), dir.join(file)).unwrap();
+    }
+    let mut stale = Vec::new();
+    let mut session = session();
+
+    check("catalog.json", &json(&session.catalog()), &mut stale);
+    check("empty-document.json", &json(&session.state()), &mut stale);
+
+    session
+        .open(&dir.join("foreground_ratio.ovflow.json"))
+        .unwrap();
+    session.update_layout(LayoutUpdate::SetRunInput {
+        id: ov_core::InterfaceId::new("image_path").unwrap(),
+        value: Some(ov_core::Literal::String("sample.ppm".into())),
+    });
+    let mut document = serde_json::to_value(session.state()).unwrap();
+    // The temporary directory is not part of the fixture.
+    document["path"] = Value::from("foreground_ratio.ovflow.json");
+    check("document.json", &json(&document), &mut stale);
+
+    let run = session.run().unwrap();
+    check("run.json", &json(&run), &mut stale);
+
+    // The pixels of the first image of the run, exactly as the desktop
+    // application's preview channel serves them.
+    let first = run
+        .node_outputs
+        .values()
+        .flatten()
+        .filter_map(|output| output.image.as_ref())
+        .min_by_key(|info| info.handle.0)
+        .unwrap();
+    let image = session.image(first.handle).unwrap();
+    check(
+        "preview.bin",
+        &encode_preview(&image, DEFAULT_MAX_PREVIEW_DIMENSION),
+        &mut stale,
+    );
+
+    // A document with problems: an unbound required input, a connection
+    // between incompatible types and a node whose type is not registered.
+    let mut broken = self::session();
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 1, "name": "Broken",
+      "inputs": {}, "outputs": {},
+      "nodes": {
+        "gray": {"type": "std.image.to_grayscale", "type_version": 1},
+        "ghost": {"type": "missing.vendor.node", "type_version": 1,
+                  "inputs": {"x": {"const": 1}}},
+        "compare": {"type": "std.math.less_or_equal", "type_version": 1,
+                    "inputs": {"a": {"connection": {"node": "gray", "port": "image"}},
+                               "b": {"const": 1.0}}}
+      }
+    }"#;
+    let broken_path = dir.join("broken.ovflow.json");
+    std::fs::write(&broken_path, workflow).unwrap();
+    broken.open(&broken_path).unwrap();
+    let mut document = serde_json::to_value(broken.state()).unwrap();
+    document["path"] = Value::from("broken.ovflow.json");
+    check("broken-document.json", &json(&document), &mut stale);
+
+    // A run in which a node fails: later nodes are skipped and the published
+    // outputs are invalid, which is not the same as a rejected part.
+    let mut failing = self::session();
+    failing
+        .open(&dir.join("foreground_ratio.ovflow.json"))
+        .unwrap();
+    failing.update_layout(LayoutUpdate::SetRunInput {
+        id: ov_core::InterfaceId::new("image_path").unwrap(),
+        value: Some(ov_core::Literal::String("does-not-exist.ppm".into())),
+    });
+    let mut failed = serde_json::to_value(failing.run().unwrap()).unwrap();
+    // The real message names the temporary directory and ends with the
+    // operating system's localised error text; neither belongs in a fixture.
+    for node in failed["report"]["nodes"].as_array_mut().unwrap() {
+        if let Some(message) = node["error"]["message"].as_str() {
+            assert!(message.contains("does-not-exist.ppm"), "{message}");
+            node["error"]["message"] =
+                Value::from("cannot load image `does-not-exist.ppm`: file not found");
+        }
+    }
+    check("failed-run.json", &json(&failed), &mut stale);
+
+    // One of every edit command, as the frontend sends them.
+    let commands: Vec<EditCommand> = serde_json::from_str(
+        &std::fs::read_to_string(repo("apps/desktop/src/test/fixtures/edit-commands.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(commands.len() >= 10, "every command kind should be covered");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        stale.is_empty(),
+        "frontend fixtures are out of date: {stale:?}. Regenerate them with \
+         `OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures`.",
+    );
+}
+
+/// The frontend decoder is tested against these same bytes
+/// (`apps/desktop/src/lib/backend/preview.test.ts`).
+#[test]
+fn preview_encoding_matches_the_documented_bytes() {
+    let image = ov_core::Image::from_vec(2, 1, ov_core::PixelFormat::Gray8, vec![7, 200]).unwrap();
+    let hex: String = encode_preview(&image, DEFAULT_MAX_PREVIEW_DIMENSION)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(
+        hex,
+        "4f56494d0100000002000000010000000200000001000000070707ffc8c8c8ff"
+    );
+}

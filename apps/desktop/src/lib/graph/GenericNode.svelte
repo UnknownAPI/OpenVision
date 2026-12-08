@@ -1,0 +1,111 @@
+<script lang="ts">
+  // The default node renderer. Draws any node purely from its NodeView,
+  // which the projection derives from the backend's node definition.
+  import { Handle, Position } from '@xyflow/svelte';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import CircleMinus from '@lucide/svelte/icons/circle-minus';
+  import CircleX from '@lucide/svelte/icons/circle-x';
+  import ImageIcon from '@lucide/svelte/icons/image';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import type { NodeView } from '$lib/graph/projection';
+  import { formatDuration, shortType, typeColor } from '$lib/format';
+
+  let { data, selected }: { data: NodeView; selected: boolean } = $props();
+
+  const invalid = $derived(data.errors.length > 0 || !data.known);
+  const handleStyle = (type: string | null) =>
+    `background:${type ? typeColor(type) : 'var(--destructive)'};width:9px;height:9px;`;
+</script>
+
+<div
+  class="ov-node w-56 border bg-card text-card-foreground shadow-sm"
+  class:border-primary={selected && !invalid}
+  class:border-destructive={invalid}
+  class:ring-1={selected}
+  class:ring-primary={selected}
+  class:opacity-80={data.stale}
+  data-testid="node-{data.nodeId}"
+  data-status={data.status ?? 'none'}
+  data-invalid={invalid}
+>
+  <div class="relative flex items-center gap-1.5 border-b bg-muted px-2 py-1">
+    <div class="min-w-0 flex-1">
+      <div class="truncate text-xs font-semibold" title={data.description}>{data.title}</div>
+      <div class="truncate font-mono text-[10px] text-muted-foreground">{data.nodeId}</div>
+    </div>
+    {#if !data.known}
+      <span title="Node type {data.typeId} is not registered"><CircleAlert class="size-3.5 text-destructive" /></span>
+    {:else if data.errors.length > 0}
+      <span title={data.errors.map((d) => d.message).join('\n')}><CircleAlert class="size-3.5 text-destructive" /></span>
+    {:else if data.warnings.length > 0}
+      <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
+    {/if}
+    {#if data.status === 'ok'}
+      <span class="flex items-center gap-1 font-mono text-[10px] text-success" title="Executed successfully">
+        <CircleCheck class="size-3.5" />{data.durationNs === null ? '' : formatDuration(data.durationNs)}
+      </span>
+    {:else if data.status === 'failed'}
+      <span class="flex items-center gap-1 font-mono text-[10px] text-destructive" title={data.runError?.message ?? 'Failed'}>
+        <CircleX class="size-3.5" />failed
+      </span>
+    {:else if data.status === 'skipped'}
+      <span class="flex items-center gap-1 font-mono text-[10px] text-muted-foreground" title="Not executed: a dependency did not succeed">
+        <CircleMinus class="size-3.5" />skipped
+      </span>
+    {/if}
+    {#if data.collapsed}
+      {#each data.inputs as port (port.id)}
+        <Handle type="target" position={Position.Left} id={port.id} style={handleStyle(port.type)} />
+      {/each}
+      {#each data.outputs as port (port.id)}
+        <Handle type="source" position={Position.Right} id={port.id} style={handleStyle(port.type)} />
+      {/each}
+    {/if}
+  </div>
+
+  {#if !data.collapsed}
+    <div class="py-1">
+      {#each data.inputs as port (port.id)}
+        <div
+          class="relative flex h-5 items-center gap-1.5 px-2.5"
+          title="{port.name}: {port.type ?? 'unknown type'}{port.description ? ' — ' + port.description : ''}"
+          data-testid="input-{port.id}"
+        >
+          <Handle type="target" position={Position.Left} id={port.id} style={handleStyle(port.type)} />
+          <span class="truncate" class:text-destructive={port.hasError}>{port.name}</span>
+          <span class="ml-auto max-w-28 truncate font-mono text-[10px] text-muted-foreground">
+            {#if port.kind === 'const' || port.kind === 'default'}
+              <span class:italic={port.kind === 'default'}>{port.detail}</span>
+            {:else if port.kind === 'input'}
+              <span class="text-primary">⇠ {port.detail}</span>
+            {:else if port.kind === 'unbound'}
+              <span class="text-destructive">unbound</span>
+            {:else if port.type}
+              {shortType(port.type)}
+            {/if}
+          </span>
+        </div>
+      {/each}
+      {#each data.outputs as port (port.id)}
+        <div
+          class="relative flex h-5 items-center justify-end gap-1.5 px-2.5"
+          title="{port.name}: {port.type ?? 'unknown type'}{port.description ? ' — ' + port.description : ''}"
+          data-testid="output-{port.id}"
+        >
+          <span class="mr-auto max-w-28 truncate font-mono text-[10px] text-muted-foreground">
+            {#if port.hasImage}<ImageIcon class="inline size-3" />{:else}{port.valueText}{/if}
+          </span>
+          {#if port.published}<span class="text-[10px] text-primary" title="Published workflow output">⇢</span>{/if}
+          <span class="truncate">{port.name}</span>
+          <Handle type="source" position={Position.Right} id={port.id} style={handleStyle(port.type)} />
+        </div>
+      {/each}
+    </div>
+    {#if data.runError}
+      <div class="selectable border-t border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">
+        {data.runError.message}
+      </div>
+    {/if}
+  {/if}
+</div>

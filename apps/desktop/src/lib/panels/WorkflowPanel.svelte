@@ -1,0 +1,156 @@
+<script lang="ts">
+  // Workflow explorer: metadata, public inputs and outputs, and the nodes.
+  import Plus from '@lucide/svelte/icons/plus';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import type { InterfaceId } from '$lib/bindings/InterfaceId';
+  import type { Literal } from '$lib/bindings/Literal';
+  import type { WorkflowInput } from '$lib/bindings/WorkflowInput';
+  import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
+  import ValueField from '$lib/editors/ValueField.svelte';
+  import { formatLiteral, shortType } from '$lib/format';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+
+  const workflow = $derived(model.doc?.workflow ?? null);
+  const inputs = $derived(Object.entries(workflow?.inputs ?? {}) as [InterfaceId, WorkflowInput][]);
+  const outputs = $derived(Object.entries(workflow?.outputs ?? {}));
+  const runInputs = $derived(model.doc?.layout.run_inputs ?? {});
+  const types = $derived(model.catalog?.types ?? []);
+
+  let name = $state('');
+  let newId = $state('');
+  let newType = $state('core.float');
+
+  $effect(() => {
+    name = workflow?.name ?? '';
+  });
+
+  function rename() {
+    if (!workflow || name === workflow.name) return;
+    void model.edit({ op: 'set_metadata', name, description: workflow.description ?? '' });
+  }
+
+  async function addInput() {
+    const id = newId.trim();
+    if (!id) return;
+    const ok = await model.edit({ op: 'set_workflow_input', id, input: { type: newType } });
+    if (ok) newId = '';
+  }
+
+  function setRunInput(id: InterfaceId, value: Literal | null) {
+    void model.updateLayout({ op: 'set_run_input', id, value });
+  }
+</script>
+
+<section class="flex h-full min-h-0 flex-col bg-panel" data-testid="workflow-panel">
+  <div class="ov-section">Workflow</div>
+  {#if workflow}
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <div class="flex items-center gap-1.5 border-b p-1.5">
+        <span class="text-[10px] text-muted-foreground">Name</span>
+        <Input
+          class="h-6 px-1.5 text-xs"
+          aria-label="Workflow name"
+          bind:value={name}
+          onblur={rename}
+          onkeydown={(event) => {
+            if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
+          }}
+        />
+      </div>
+
+      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>
+      {#each inputs as [id, input] (id)}
+        <div class="border-b px-2 py-1" data-testid="workflow-input-{id}">
+          <div class="flex items-center gap-1.5">
+            <span class="truncate font-mono text-xs">{id}</span>
+            <span class="text-[10px] text-muted-foreground">{shortType(input.type)}</span>
+            <button
+              class="ml-auto p-0.5 text-muted-foreground hover:text-destructive"
+              title="Remove this workflow input"
+              aria-label="Remove input {id}"
+              onclick={() => model.edit({ op: 'remove_workflow_input', id })}
+            >
+              <Trash2 class="size-3" />
+            </button>
+          </div>
+          <div class="mt-1 flex items-center gap-1.5" title="Value the editor supplies when running. Stored in the layout file, not in the workflow.">
+            <span class="w-12 shrink-0 text-[10px] text-muted-foreground">Run with</span>
+            <div class="min-w-0 flex-1">
+              <ValueField
+                value={runInputs[id] ?? null}
+                type={input.type}
+                placeholder={input.default == null ? 'required' : `default ${formatLiteral(input.default)}`}
+                onchange={(value) => setRunInput(id, value)}
+              />
+            </div>
+            {#if runInputs[id] !== undefined}
+              <button class="text-[10px] text-muted-foreground hover:text-foreground" title="Use the default again" onclick={() => setRunInput(id, null)}>
+                reset
+              </button>
+            {/if}
+          </div>
+        </div>
+      {:else}
+        <div class="px-2 py-1 text-[10px] text-muted-foreground">No workflow inputs.</div>
+      {/each}
+      <form
+        class="flex items-center gap-1 border-b p-1.5"
+        onsubmit={(event) => {
+          event.preventDefault();
+          void addInput();
+        }}
+      >
+        <Input class="h-6 min-w-0 flex-1 px-1.5 font-mono text-xs" placeholder="new_input_id" aria-label="New input id" bind:value={newId} spellcheck={false} />
+        <select class="ov-select w-20" aria-label="New input type" bind:value={newType}>
+          {#each types as type (type.id)}
+            <option value={type.id} title={type.description}>{shortType(type.id)}</option>
+          {/each}
+        </select>
+        <Button type="submit" variant="outline" size="icon-xs" title="Add workflow input" aria-label="Add workflow input" disabled={!newId.trim()}>
+          <Plus />
+        </Button>
+      </form>
+
+      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Published outputs</div>
+      {#each outputs as [id, output] (id)}
+        {#if output}
+          <div class="flex items-center gap-1.5 border-b px-2 py-1" data-testid="workflow-output-{id}">
+            <button class="min-w-0 flex-1 text-left" title="Select the source node" onclick={() => model.focusNode(output.source.node)}>
+              <div class="truncate font-mono text-xs">{id}</div>
+              <div class="truncate text-[10px] text-muted-foreground">
+                {output.source.node}.{output.source.port} · {shortType(output.type)}{output.unit ? ` · ${output.unit}` : ''}
+              </div>
+            </button>
+            <button
+              class="p-0.5 text-muted-foreground hover:text-destructive"
+              title="Stop publishing this output"
+              aria-label="Remove output {id}"
+              onclick={() => model.edit({ op: 'remove_workflow_output', id })}
+            >
+              <Trash2 class="size-3" />
+            </button>
+          </div>
+        {/if}
+      {:else}
+        <div class="px-2 py-1 text-[10px] text-muted-foreground">Nothing published. Publish a node output from the inspector.</div>
+      {/each}
+
+      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Nodes</div>
+      {#each model.graph.nodes as node (node.id)}
+        <button
+          class="flex w-full items-center gap-1.5 px-2 py-0.5 text-left hover:bg-accent"
+          class:bg-accent={model.selection.includes(node.id)}
+          onclick={() => model.focusNode(node.id)}
+        >
+          <span class="truncate font-mono text-xs" class:text-destructive={node.data.errors.length > 0 || !node.data.known}>{node.id}</span>
+          <span class="ml-auto truncate text-[10px] text-muted-foreground">{node.data.title}</span>
+        </button>
+      {:else}
+        <div class="px-2 py-1 text-[10px] text-muted-foreground">Drag a node from the library onto the canvas.</div>
+      {/each}
+    </div>
+  {/if}
+</section>

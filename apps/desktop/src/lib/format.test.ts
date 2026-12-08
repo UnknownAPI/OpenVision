@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { fileName, formatDuration, formatLiteral, formatValue, isLiteralType, parseLiteral, shortType, typeColor } from './format';
+import { centered, fit, samplePixel, toImage, zoomAt, MAX_SCALE } from './viewer/transform';
+
+describe('parseLiteral', () => {
+  it('parses integers strictly', () => {
+    expect(parseLiteral('200', 'core.int')).toBe(200);
+    expect(parseLiteral('-3', 'core.int')).toBe(-3);
+    expect(parseLiteral('1.5', 'core.int')).toBeUndefined();
+    expect(parseLiteral('abc', 'core.int')).toBeUndefined();
+    expect(parseLiteral('', 'core.int')).toBeUndefined();
+    expect(parseLiteral('99999999999999999999', 'core.int')).toBeUndefined();
+  });
+
+  it('parses floats and rejects non-numbers', () => {
+    expect(parseLiteral('0.25', 'core.float')).toBe(0.25);
+    expect(parseLiteral('1e-3', 'core.float')).toBe(0.001);
+    expect(parseLiteral('', 'core.float')).toBeUndefined();
+    expect(parseLiteral('NaN', 'core.float')).toBeUndefined();
+    expect(parseLiteral('Infinity', 'core.float')).toBeUndefined();
+  });
+
+  it('parses booleans and keeps strings verbatim', () => {
+    expect(parseLiteral('true', 'core.bool')).toBe(true);
+    expect(parseLiteral('yes', 'core.bool')).toBeUndefined();
+    expect(parseLiteral(' a b ', 'core.string')).toBe(' a b ');
+  });
+
+  it('cannot produce a value of a type without a literal form', () => {
+    expect(parseLiteral('x', 'core.image')).toBeUndefined();
+    expect(isLiteralType('core.image')).toBe(false);
+    expect(isLiteralType('core.int')).toBe(true);
+  });
+});
+
+describe('formatting', () => {
+  it('chooses a duration unit by magnitude', () => {
+    expect(formatDuration(500)).toBe('500 ns');
+    expect(formatDuration(10_400)).toBe('10.4 µs');
+    expect(formatDuration(1_090_000)).toBe('1.09 ms');
+    expect(formatDuration(2_500_000_000)).toBe('2.50 s');
+  });
+
+  it('formats literals and run-time values', () => {
+    expect(formatLiteral('a')).toBe('"a"');
+    expect(formatLiteral(false)).toBe('false');
+    expect(formatValue(0.6875)).toBe('0.6875');
+    expect(formatValue(1 / 3)).toBe('0.33333333');
+    expect(formatValue({ type: 'core.image', width: 4, height: 4, format: 'gray8' })).toBe('image 4×4 gray8');
+    expect(formatValue({ type: 'vendor.blob', display: 'blob#1' })).toBe('blob#1');
+    expect(formatValue(null)).toBe('—');
+  });
+
+  it('derives names and colours from identifiers', () => {
+    expect(shortType('core.float')).toBe('float');
+    expect(shortType('plain')).toBe('plain');
+    expect(typeColor('vendor.new_type')).toBe(typeColor('vendor.new_type'));
+    expect(typeColor('core.image')).not.toBe(typeColor('core.float'));
+    expect(fileName('C:\\work\\a.ovflow.json')).toBe('a.ovflow.json');
+    expect(fileName('/work/a.ovflow.json')).toBe('a.ovflow.json');
+    expect(fileName(null)).toBe('Untitled');
+  });
+});
+
+describe('image viewer geometry', () => {
+  const container = { width: 200, height: 100 };
+  const image = { width: 40, height: 40 };
+
+  it('fits the whole image, centred', () => {
+    const view = fit(container, image, 10);
+    expect(view.scale).toBe(2);
+    expect(view.x).toBe(60);
+    expect(view.y).toBe(10);
+  });
+
+  it('limits magnification of tiny images', () => {
+    expect(fit({ width: 4000, height: 4000 }, { width: 1, height: 1 }).scale).toBe(MAX_SCALE);
+  });
+
+  it('centres at a given scale', () => {
+    expect(centered(container, image, 1)).toEqual({ scale: 1, x: 80, y: 30 });
+  });
+
+  it('keeps the point under the cursor fixed while zooming', () => {
+    const before = fit(container, image, 10);
+    const cursor = { x: 90, y: 40 };
+    const pixelBefore = { x: (cursor.x - before.x) / before.scale, y: (cursor.y - before.y) / before.scale };
+    const after = zoomAt(before, cursor.x, cursor.y, 1.5);
+    expect(after.scale).toBe(3);
+    expect((cursor.x - after.x) / after.scale).toBeCloseTo(pixelBefore.x);
+    expect((cursor.y - after.y) / after.scale).toBeCloseTo(pixelBefore.y);
+  });
+
+  it('maps screen points to pixels and rejects points outside', () => {
+    const view = { scale: 2, x: 60, y: 10 };
+    expect(toImage(view, image, 60, 10)).toEqual({ x: 0, y: 0 });
+    expect(toImage(view, image, 139.9, 89.9)).toEqual({ x: 39, y: 39 });
+    expect(toImage(view, image, 59, 10)).toBeNull();
+    expect(toImage(view, image, 140, 10)).toBeNull();
+  });
+
+  it('samples pixels and reports source coordinates of subsampled previews', () => {
+    const preview = {
+      width: 2,
+      height: 1,
+      sourceWidth: 8,
+      sourceHeight: 4,
+      pixels: new Uint8ClampedArray([1, 2, 3, 255, 9, 8, 7, 255]),
+    };
+    expect(samplePixel(preview, 1, 0)).toEqual({ x: 4, y: 0, rgba: [9, 8, 7, 255] });
+    expect(samplePixel(preview, 2, 0)).toBeNull();
+  });
+});

@@ -1,0 +1,94 @@
+// A test double for the backend boundary. It answers with the fixtures in
+// ./fixtures, which are generated from the real backend
+// (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { Backend } from '$lib/backend/api';
+import { decodePreview, type Preview } from '$lib/backend/preview';
+import type { Catalog } from '$lib/bindings/Catalog';
+import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { RunView } from '$lib/bindings/RunView';
+import brokenDocumentJson from './fixtures/broken-document.json';
+import catalogJson from './fixtures/catalog.json';
+import documentJson from './fixtures/document.json';
+import emptyDocumentJson from './fixtures/empty-document.json';
+import failedRunJson from './fixtures/failed-run.json';
+import runJson from './fixtures/run.json';
+
+const clone = <T>(value: unknown): T => structuredClone(value) as T;
+
+export const fixtures = {
+  catalog: () => clone<Catalog>(catalogJson),
+  document: () => clone<DocumentState>(documentJson),
+  emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
+  brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
+  run: () => clone<RunView>(runJson),
+  failedRun: () => clone<RunView>(failedRunJson),
+  /** The encoded preview of the first image of `run`, as served by the app. */
+  previewBytes: (): ArrayBuffer => {
+    // Vitest runs with the package directory as the working directory.
+    const bytes = readFileSync(resolve(process.cwd(), 'src/test/fixtures/preview.bin'));
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  },
+};
+
+export type Call = [method: string, ...args: unknown[]];
+
+export class FakeBackend implements Backend {
+  calls: Call[] = [];
+  catalog = fixtures.catalog();
+  /** Returned by every operation that yields a document. Tests may replace it. */
+  doc: DocumentState = fixtures.document();
+  run: RunView | null = null;
+  /** The run produced by `runWorkflow`. */
+  nextRun: RunView = fixtures.run();
+  /** When set, the named method rejects with this value once. */
+  failures = new Map<string, unknown>();
+  openPath: string | null = 'picked.ovflow.json';
+  savePath: string | null = 'saved.ovflow.json';
+  confirmAnswer = true;
+  /** Lets a test change the document in response to an edit. */
+  onEdit: ((doc: DocumentState, command: unknown) => void) | null = null;
+
+  #answer<T>(method: string, args: unknown[], value: () => T): Promise<T> {
+    this.calls.push([method, ...args]);
+    if (this.failures.has(method)) {
+      const failure = this.failures.get(method);
+      this.failures.delete(method);
+      return Promise.reject(failure);
+    }
+    return Promise.resolve(value());
+  }
+
+  callsTo(method: string): unknown[][] {
+    return this.calls.filter(([name]) => name === method).map(([, ...args]) => args);
+  }
+
+  getCatalog = () => this.#answer('getCatalog', [], () => this.catalog);
+  getDocument = () => this.#answer('getDocument', [], () => this.doc);
+  newDocument = () => this.#answer('newDocument', [], () => (this.doc = fixtures.emptyDocument()));
+  openDocument = (path: string) => this.#answer('openDocument', [path], () => this.doc);
+  saveDocument = (path: string | null) =>
+    this.#answer('saveDocument', [path], () => (this.doc = { ...this.doc, path: path ?? this.doc.path, dirty: false, layout_dirty: false }));
+  applyEdit = (command: unknown) =>
+    this.#answer('applyEdit', [command], () => {
+      const next = structuredClone(this.doc);
+      next.revision += 1;
+      next.dirty = true;
+      next.can_undo = true;
+      this.onEdit?.(next, command);
+      return (this.doc = next);
+    });
+  undo = () => this.#answer('undo', [], () => this.doc);
+  redo = () => this.#answer('redo', [], () => this.doc);
+  updateLayout = (update: unknown) => this.#answer('updateLayout', [update], () => (this.doc = { ...this.doc, layout_dirty: true }));
+  runWorkflow = () => this.#answer('runWorkflow', [], () => (this.run = { ...this.nextRun, revision: this.doc.revision }));
+  cancelRun = () => this.#answer('cancelRun', [], () => undefined);
+  getLastRun = () => this.#answer('getLastRun', [], () => this.run);
+  fetchPreview = (handle: number, maxDimension?: number): Promise<Preview> =>
+    this.#answer('fetchPreview', [handle, maxDimension], () => decodePreview(fixtures.previewBytes()));
+  pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
+  pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
+  confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
+}

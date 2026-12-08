@@ -1,0 +1,21 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+// Tauri serves the dev build from a fixed port and expects a relative base.
+export default defineConfig({
+  plugins: [tailwindcss(), svelte()],
+  resolve: {
+    alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) },
+    conditions: process.env.VITEST ? ['browser'] : undefined,
+  },
+  clearScreen: false,
+  server: { port: 1420, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
+  build: { target: 'es2022', outDir: 'dist' },
+  test: {
+    environment: 'happy-dom',
+    include: ['src/**/*.test.ts'],
+    setupFiles: ['./src/test-setup.ts'],
+  },
+});

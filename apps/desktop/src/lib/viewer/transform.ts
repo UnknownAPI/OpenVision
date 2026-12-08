@@ -1,0 +1,71 @@
+// View geometry of the image viewer. `screen = image * scale + offset`.
+
+import type { Preview } from '$lib/backend/preview';
+
+export interface ViewTransform {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export const MIN_SCALE = 0.02;
+export const MAX_SCALE = 64;
+
+/** Centres an image of `scale` in the container. */
+export function centered(container: Size, image: Size, scale: number): ViewTransform {
+  return {
+    scale,
+    x: (container.width - image.width * scale) / 2,
+    y: (container.height - image.height * scale) / 2,
+  };
+}
+
+/** The largest scale at which the whole image is visible, centred. */
+export function fit(container: Size, image: Size, margin = 8): ViewTransform {
+  if (image.width <= 0 || image.height <= 0) return { scale: 1, x: 0, y: 0 };
+  const available = {
+    width: Math.max(1, container.width - 2 * margin),
+    height: Math.max(1, container.height - 2 * margin),
+  };
+  const scale = Math.min(available.width / image.width, available.height / image.height);
+  return centered(container, image, Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)));
+}
+
+/** Zooms by `factor`, keeping the image point under (px, py) in place. */
+export function zoomAt(view: ViewTransform, px: number, py: number, factor: number): ViewTransform {
+  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor));
+  const ratio = scale / view.scale;
+  return { scale, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio };
+}
+
+/** The image pixel under a screen point, or null outside the image. */
+export function toImage(view: ViewTransform, image: Size, px: number, py: number): { x: number; y: number } | null {
+  const x = Math.floor((px - view.x) / view.scale);
+  const y = Math.floor((py - view.y) / view.scale);
+  if (x < 0 || y < 0 || x >= image.width || y >= image.height) return null;
+  return { x, y };
+}
+
+export interface PixelSample {
+  /** Coordinates in the source image (differs from the preview if subsampled). */
+  x: number;
+  y: number;
+  rgba: [number, number, number, number];
+}
+
+/** Reads the preview pixel (x, y) and reports it in source coordinates. */
+export function samplePixel(preview: Preview, x: number, y: number): PixelSample | null {
+  if (x < 0 || y < 0 || x >= preview.width || y >= preview.height) return null;
+  const i = (y * preview.width + x) * 4;
+  const p = preview.pixels;
+  return {
+    x: Math.floor((x * preview.sourceWidth) / preview.width),
+    y: Math.floor((y * preview.sourceHeight) / preview.height),
+    rgba: [p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0, p[i + 3] ?? 0],
+  };
+}

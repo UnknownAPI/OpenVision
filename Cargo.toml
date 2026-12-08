@@ -7,6 +7,18 @@ members = [
     "crates/ov-session",
     "crates/ov-cli",
     "examples/extensions/ov-ext-example",
+    "apps/desktop/src-tauri",
+]
+# The desktop shell needs platform GUI libraries (WebView2, WebKitGTK and others).
+# Plain `cargo build` / `cargo test` therefore cover the headless crates
+# only; pass `--workspace` or `-p ov-desktop` to include the shell.
+default-members = [
+    "crates/ov-core",
+    "crates/ov-engine",
+    "crates/ov-std",
+    "crates/ov-session",
+    "crates/ov-cli",
+    "examples/extensions/ov-ext-example",
 ]
 
 [workspace.package]

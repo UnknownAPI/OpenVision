@@ -15,7 +15,7 @@ pub mod session;
 pub use edit::{EditCommand, EditError, Position};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageStore, PREVIEW_HEADER_LEN,
-    PREVIEW_MAGIC, PREVIEW_VERSION, encode_preview,
+    PREVIEW_MAGIC, PREVIEW_VERSION, encode_preview, parse_preview_request,
 };
 pub use layout::{
     LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,

@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Theme tokens (shadcn-svelte, zinc base). Corners are square throughout. */
+:root {
+  --radius: 0rem;
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.21 0.006 285.885);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 285.885);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 285.885);
+  --primary: oklch(0.47 0.13 250);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.95 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.955 0.001 286.375);
+  --muted-foreground: oklch(0.47 0.016 285.938);
+  --accent: oklch(0.93 0.004 286.32);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.55 0.22 27);
+  --border: oklch(0.88 0.004 286.32);
+  --input: oklch(0.88 0.004 286.32);
+  --ring: oklch(0.55 0.13 250);
+  --success: oklch(0.5 0.14 150);
+  --warning: oklch(0.6 0.15 70);
+  --panel: oklch(0.965 0.001 286);
+}
+
+.dark {
+  --background: oklch(0.2 0.004 286);
+  --foreground: oklch(0.92 0 0);
+  --card: oklch(0.235 0.005 286);
+  --card-foreground: oklch(0.92 0 0);
+  --popover: oklch(0.235 0.005 286);
+  --popover-foreground: oklch(0.92 0 0);
+  --primary: oklch(0.68 0.13 245);
+  --primary-foreground: oklch(0.16 0.005 286);
+  --secondary: oklch(0.29 0.006 286);
+  --secondary-foreground: oklch(0.92 0 0);
+  --muted: oklch(0.27 0.006 286);
+  --muted-foreground: oklch(0.7 0.015 286);
+  --accent: oklch(0.31 0.008 286);
+  --accent-foreground: oklch(0.96 0 0);
+  --destructive: oklch(0.68 0.19 25);
+  --border: oklch(0.33 0.006 286);
+  --input: oklch(0.36 0.006 286);
+  --ring: oklch(0.62 0.13 245);
+  --success: oklch(0.72 0.16 150);
+  --warning: oklch(0.78 0.15 80);
+  --panel: oklch(0.225 0.004 286);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-panel: var(--panel);
+  --radius-sm: 0rem;
+  --radius-md: 0rem;
+  --radius-lg: 0rem;
+  --radius-xl: 0rem;
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #app {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 12px;
+    line-height: 1.35;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  input,
+  textarea,
+  .selectable {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Svelte Flow, themed from the same tokens. */
+.svelte-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-dots-color-default: var(--border);
+  --xy-edge-stroke-default: var(--muted-foreground);
+  --xy-edge-stroke-selected-default: var(--primary);
+  --xy-connectionline-stroke-default: var(--primary);
+  --xy-handle-background-color-default: var(--muted-foreground);
+  --xy-handle-border-color-default: var(--card);
+  --xy-minimap-background-color-default: var(--panel);
+  --xy-minimap-mask-background-color-default: color-mix(in oklch, var(--background) 70%, transparent);
+  --xy-minimap-node-background-color-default: var(--border);
+  --xy-controls-button-background-color-default: var(--card);
+  --xy-controls-button-background-color-hover-default: var(--accent);
+  --xy-controls-button-color-default: var(--foreground);
+  --xy-controls-button-border-color-default: var(--border);
+  --xy-selection-background-color-default: color-mix(in oklch, var(--primary) 12%, transparent);
+  --xy-selection-border-default: 1px solid var(--primary);
+  --xy-attribution-background-color-default: transparent;
+}
+.svelte-flow .svelte-flow__edge.ov-edge-error .svelte-flow__edge-path {
+  stroke: var(--destructive);
+  stroke-dasharray: 5 4;
+}
+
+/* Native controls used where a full component would add nothing. */
+.ov-select {
+  height: 1.5rem;
+  min-width: 0;
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0 0.25rem;
+  font-size: 12px;
+}
+.ov-select:focus-visible {
+  outline: 1px solid var(--ring);
+}
+.ov-section {
+  @apply border-b bg-muted px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase;
+}
+
+/* Ports stay easy to grab when the graph is zoomed out: the hit area is
+   larger than the visible dot. */
+.svelte-flow .svelte-flow__handle::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}

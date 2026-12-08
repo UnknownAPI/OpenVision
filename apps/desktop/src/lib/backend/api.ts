@@ -1,0 +1,68 @@
+// The boundary between the frontend and the Rust backend.
+//
+// All data types are generated from the Rust definitions (src/lib/bindings).
+// The frontend holds no workflow model of its own: every mutation is sent as
+// a command and answered with a complete `DocumentState` snapshot.
+
+import type { Catalog } from '$lib/bindings/Catalog';
+import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { DocumentState } from '$lib/bindings/DocumentState';
+import type { EditCommand } from '$lib/bindings/EditCommand';
+import type { ErrorView } from '$lib/bindings/ErrorView';
+import type { ImageHandle } from '$lib/bindings/ImageHandle';
+import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
+import type { RunView } from '$lib/bindings/RunView';
+import type { Preview } from './preview';
+
+export interface Backend {
+  getCatalog(): Promise<Catalog>;
+  getDocument(): Promise<DocumentState>;
+  newDocument(): Promise<DocumentState>;
+  openDocument(path: string): Promise<DocumentState>;
+  /** `null` saves to the document's current path. */
+  saveDocument(path: string | null): Promise<DocumentState>;
+  applyEdit(command: EditCommand): Promise<DocumentState>;
+  undo(): Promise<DocumentState>;
+  redo(): Promise<DocumentState>;
+  updateLayout(update: LayoutUpdate): Promise<DocumentState>;
+  runWorkflow(): Promise<RunView>;
+  cancelRun(): Promise<void>;
+  getLastRun(): Promise<RunView | null>;
+  /** Fetches pixels for an image handle over the binary preview channel. */
+  fetchPreview(handle: ImageHandle, maxDimension?: number): Promise<Preview>;
+  pickOpenPath(): Promise<string | null>;
+  pickSavePath(suggested: string | null): Promise<string | null>;
+  confirm(message: string): Promise<boolean>;
+}
+
+/** A structured failure reported by the backend. */
+export class BackendError extends Error {
+  readonly kind: string;
+  readonly diagnostics: Diagnostic[];
+
+  constructor(view: ErrorView) {
+    super(view.message);
+    this.name = 'BackendError';
+    this.kind = view.kind;
+    this.diagnostics = view.diagnostics;
+  }
+}
+
+function isErrorView(value: unknown): value is ErrorView {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as ErrorView).kind === 'string' &&
+    typeof (value as ErrorView).message === 'string'
+  );
+}
+
+/** Normalises anything thrown across the boundary into a `BackendError`. */
+export function toBackendError(error: unknown): BackendError {
+  if (error instanceof BackendError) return error;
+  if (isErrorView(error)) {
+    return new BackendError({ ...error, diagnostics: error.diagnostics ?? [] });
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return new BackendError({ kind: 'internal', message, diagnostics: [] });
+}

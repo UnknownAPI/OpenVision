@@ -1,0 +1,97 @@
+[
+  {
+    "op": "add_node",
+    "node_type": "example.image.invert",
+    "id": null,
+    "position": {
+      "x": 10,
+      "y": 20
+    }
+  },
+  {
+    "op": "add_node",
+    "node_type": "std.image.threshold",
+    "id": "t2",
+    "position": null
+  },
+  {
+    "op": "remove_nodes",
+    "nodes": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "op": "set_binding",
+    "node": "threshold",
+    "port": "threshold",
+    "binding": {
+      "const": 200
+    }
+  },
+  {
+    "op": "set_binding",
+    "node": "threshold",
+    "port": "threshold",
+    "binding": {
+      "input": "threshold"
+    }
+  },
+  {
+    "op": "set_binding",
+    "node": "threshold",
+    "port": "threshold",
+    "binding": null
+  },
+  {
+    "op": "connect",
+    "from_node": "gray",
+    "from_port": "image",
+    "to_node": "invert",
+    "to_port": "image"
+  },
+  {
+    "op": "disconnect",
+    "node": "invert",
+    "port": "image"
+  },
+  {
+    "op": "set_workflow_input",
+    "id": "limit",
+    "input": {
+      "type": "core.float",
+      "default": 0.5
+    }
+  },
+  {
+    "op": "set_workflow_input",
+    "id": "path",
+    "input": {
+      "type": "core.string"
+    }
+  },
+  {
+    "op": "remove_workflow_input",
+    "id": "limit"
+  },
+  {
+    "op": "set_workflow_output",
+    "id": "ok",
+    "output": {
+      "type": "core.bool",
+      "source": {
+        "node": "compare",
+        "port": "result"
+      }
+    }
+  },
+  {
+    "op": "remove_workflow_output",
+    "id": "ok"
+  },
+  {
+    "op": "set_metadata",
+    "name": "Name",
+    "description": "Text"
+  }
+]

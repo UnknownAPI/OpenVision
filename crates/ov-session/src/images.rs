@@ -122,6 +122,35 @@ pub fn encode_preview(image: &Image, max_dimension: u32) -> Vec<u8> {
     out
 }
 
+/// Parses the path and query of a preview request, `/<handle>` and
+/// `max=<pixels>`, as used by frontends that fetch previews over a URL.
+/// Without `max`, [`DEFAULT_MAX_PREVIEW_DIMENSION`] applies.
+pub fn parse_preview_request(
+    path: &str,
+    query: Option<&str>,
+) -> Result<(ImageHandle, u32), String> {
+    let id = path.trim_start_matches('/');
+    let handle = id
+        .parse::<u64>()
+        .map(ImageHandle)
+        .map_err(|_| format!("`{id}` is not an image handle"))?;
+    let mut max_dimension = DEFAULT_MAX_PREVIEW_DIMENSION;
+    for pair in query
+        .unwrap_or_default()
+        .split('&')
+        .filter(|p| !p.is_empty())
+    {
+        if let Some(value) = pair.strip_prefix("max=") {
+            max_dimension = value
+                .parse::<u32>()
+                .ok()
+                .filter(|max| *max > 0)
+                .ok_or_else(|| format!("`{value}` is not a valid maximum dimension"))?;
+        }
+    }
+    Ok((handle, max_dimension))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,5 +231,29 @@ mod tests {
             .collect();
         assert_eq!(pixels, [0, 3]);
         assert_eq!(bytes.len(), PREVIEW_HEADER_LEN + 2 * 4);
+    }
+
+    #[test]
+    fn parses_preview_requests_and_rejects_malformed_ones() {
+        assert_eq!(
+            parse_preview_request("/42", None),
+            Ok((ImageHandle(42), DEFAULT_MAX_PREVIEW_DIMENSION))
+        );
+        assert_eq!(
+            parse_preview_request("/7", Some("max=512&x=1")),
+            Ok((ImageHandle(7), 512))
+        );
+        for (path, query) in [
+            ("/abc", None),
+            ("/", None),
+            ("/-1", None),
+            ("/1", Some("max=0")),
+            ("/1", Some("max=big")),
+        ] {
+            assert!(
+                parse_preview_request(path, query).is_err(),
+                "{path} {query:?}"
+            );
+        }
     }
 }
