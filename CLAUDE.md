@@ -1,7 +1,7 @@
 # OpenVision — instructions for Claude Code sessions
 
-Open-source industrial machine vision platform (Rust engine, future Tauri +
-Svelte 5 desktop editor). Read `docs/architecture.md` and `docs/roadmap.md`
+Open-source industrial machine vision platform (Rust engine and editing
+session, Tauri 2 + Svelte 5 desktop editor in `apps/desktop`). Read `docs/architecture.md` and `docs/roadmap.md`
 before starting work; the roadmap says what is implemented and what is next.
 
 ## Commands (run from the repository root)
@@ -16,16 +16,40 @@ cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.js
 All four must pass before a change is reported as done. Never report a
 command as passing without having run it.
 
+`--workspace` includes the Tauri shell, which embeds the built frontend: run
+`pnpm build` in `apps/desktop` first. Without `--workspace` the same commands
+act on the headless crates only (the default members).
+
+When anything under `apps/desktop` or a type crossing the frontend boundary
+changes, also run from `apps/desktop`:
+
+```sh
+pnpm check
+pnpm test
+pnpm build
+pnpm tauri build --debug --no-bundle && pnpm e2e   # Windows; needs `cargo build -p ov-cli`
+```
+
+Generated files are never edited by hand:
+
+```sh
+cargo test -p ov-session --features ts export_bindings               # src/lib/bindings
+OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
+```
+
 ## Architectural invariants
 
-1. Dependency direction: `ov-core` ← `ov-engine` ← applications (`ov-cli`,
-   future desktop app). Extensions (`ov-std`, anything under
+1. Dependency direction: `ov-core` ← `ov-engine` ← `ov-session` ←
+   applications (`ov-cli`, `ov-desktop`). `ov-session` must not depend on
+   Tauri or on any extension. Extensions (`ov-std`, anything under
    `examples/extensions/`) depend on `ov-core` **only**. `ov-engine` must not
    depend on any extension, on Tauri, or on a GUI.
 2. No node or type is special-cased in `ov-core` or `ov-engine`. Built-ins
    register through `Extension`/`Registrar` like third-party code. If the
    engine needs to know a node type id, the design is wrong.
-3. The engine owns workflow semantics; frontends only edit and display.
+3. The engine owns workflow semantics; frontends only edit and display. The
+   frontend keeps no workflow model: it sends `EditCommand`s and replaces its
+   state with the returned `DocumentState`. No per-node-type frontend code.
 4. Identifiers (`TypeId`, `NodeTypeId`, `PortId`, `NodeId`, `InterfaceId`) are
    stable and never derived from display names. Renaming one is a breaking
    change that needs a migration.
@@ -60,5 +84,13 @@ command as passing without having run it.
 ## Environment notes
 
 - Developed on Windows; build paths in tests with `Path::join`.
-- `pnpm` was not installed on the development machine as of 2026-12-08 —
-  check before starting the desktop increment and ask before installing it globally.
+- pnpm 12 and Node 24 are installed on the development machine (pnpm was
+  installed for the desktop increment, with the user's authorisation). Ask
+  before installing anything else globally.
+- `@tauri-apps/*` npm packages must stay on the same minor version as the
+  Rust `tauri` crates, or `tauri build` refuses to run.
+- shadcn-svelte's generated `tabs`, `switch` and `select` did not work with
+  the installed primitives; native controls are used instead. Check a
+  generated component in the running app before relying on it.
+- Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
+  model access in `untrack` there (see `GraphCanvas.svelte`).

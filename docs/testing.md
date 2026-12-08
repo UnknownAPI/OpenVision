@@ -47,7 +47,44 @@ reset between cases. The library entry point is `ov_engine::run_suite`.
 | Contracts | unit tests in `ov-core` | ids, images, values, registry atomicity |
 | Nodes | unit tests in `ov-std` and the example extension | each node in isolation via `ExecContext::new` |
 | Engine | `crates/ov-engine/tests/engine.rs` | compile diagnostics, ordering, execution, failure propagation, state, custom types — using a test-defined extension and public APIs only |
-| End to end | `crates/ov-cli/tests/cli.rs` | the `ov` binary against `examples/foreground-ratio` |
+| End to end | `crates/ov-cli/tests/cli.rs` | the `ov` binary against `examples/foreground-ratio`; a workflow edited and saved by the session gives the same results in the CLI |
+| Editing session | `crates/ov-session` unit tests and `tests/session.rs` | commands, rejection without side effects, revisions, undo/redo, dirtiness, layout persistence and recovery, runs, supersession, image handle lifecycle, preview encoding |
+| Desktop adapter | `apps/desktop/src-tauri/src/lib.rs` | the image channel: binary response, size limit, stale/unknown/malformed handles; structured errors |
+| Frontend logic | `apps/desktop/src/**/*.test.ts` (Vitest) | preview decoding, literal parsing, viewer geometry, graph projection, the state model |
+| Frontend components | `apps/desktop/src/lib/panels/panels.test.ts` | node library, inspector editing, problems, results, timings, image viewer, toolbar |
+| Application | `apps/desktop/e2e/foreground-ratio.mjs` | the built binary, driven through its web view |
+
+### Frontend tests run on real backend output
+
+The frontend tests never invent backend data. `apps/desktop/src/test/fixtures`
+holds the catalog, documents, run results and an encoded image preview,
+produced by the real registry and engine in
+`crates/ov-cli/tests/frontend_fixtures.rs`. That test fails when a fixture no
+longer matches what the backend produces, so the two sides cannot drift
+apart unnoticed. `edit-commands.json` goes the other way: the Rust test
+deserializes it into `EditCommand`s and frontend tests compare the commands
+the components emit with its entries.
+
+Because nodes are rendered from definitions, "the example extension's node
+works without frontend changes" is tested directly: the catalog fixture
+contains `example.image.invert`, and no frontend source mentions it outside
+tests. One test also renders a node type that exists only in the test.
+
+### End-to-end test of the application
+
+`pnpm e2e` (from `apps/desktop`) starts the built `openvision-studio` binary
+on a copy of the example and drives the window through the web view's
+debugging protocol — real mouse and keyboard events, real Tauri commands,
+the real engine. 44 checks: loading, dynamic nodes, library search, editing
+a constant, rejected input, undo/redo, validation and problem navigation,
+deleting, connecting by dragging, moving a node, running, results, timings,
+selecting and inspecting images, the binary image channel, themes, saving,
+LF line endings, layout in the sidecar only, and finally `ov run` on the
+saved file with equal results.
+
+It needs WebView2's remote-debugging switch and therefore runs on Windows
+only. Native file dialogs cannot be driven this way and are not covered.
+Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.
 
 ## Planned
 

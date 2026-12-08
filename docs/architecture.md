@@ -6,23 +6,26 @@ for, not built), **open** (undecided).
 ## Crates
 
 ```
-                 ┌──────────────┐
-                 │   ov-core    │  SDK: ids, types, values, images,
-                 │              │  node contracts, registry, diagnostics
-                 └──────▲───────┘
-        ┌───────────────┼────────────────────┐
-┌───────┴──────┐ ┌──────┴───────┐ ┌──────────┴─────────┐
-│  ov-engine   │ │    ov-std    │ │   ov-ext-example   │
-│ workflow,    │ │ standard     │ │ third-party-style  │
-│ compile,     │ │ node library │ │ extension          │
-│ execute,     │ │ (extension)  │ │ (examples/)        │
-│ test, bench  │ └──────▲───────┘ └──────────▲─────────┘
-└───────▲──────┘        │                    │
-        └───────────────┼────────────────────┘
-                 ┌──────┴───────┐
-                 │    ov-cli    │  composition root: builds the registry,
-                 │  (`ov` bin)  │  drives the engine
-                 └──────────────┘
+                      ┌──────────────┐
+                      │   ov-core    │  SDK: ids, types, values, images,
+                      │              │  node contracts, registry, diagnostics
+                      └──────▲───────┘
+          ┌──────────────────┼─────────────────────┐
+  ┌───────┴──────┐    ┌──────┴───────┐   ┌─────────┴──────────┐
+  │  ov-engine   │    │    ov-std    │   │   ov-ext-example   │
+  │ workflow,    │    │ standard     │   │ third-party-style  │
+  │ compile,     │    │ node library │   │ extension          │
+  │ execute,     │    │ (extension)  │   │ (examples/)        │
+  │ test, bench  │    └──────▲───────┘   └─────────▲──────────┘
+  └──▲────────▲──┘           │                     │
+     │   ┌────┴─────────┐    │                     │
+     │   │  ov-session  │    │   editing session: commands, undo,
+     │   │              │    │   layout, runs, image handles
+     │   └────▲─────────┘    │                     │
+  ┌──┴────────┼──────────────┴─────────────────────┴──┐
+  │   ov-cli  │            ov-desktop                  │  composition roots:
+  │ (`ov`)    │  (Tauri shell + Svelte frontend)       │  build the registry
+  └───────────┴────────────────────────────────────────┘
 ```
 
 | Crate | Responsibility | May depend on |
@@ -31,11 +34,17 @@ for, not built), **open** (undecided).
 | `ov-engine` | Workflow document, compiler, executor, test and bench harness. | `ov-core` |
 | `ov-std` | Standard nodes, as an ordinary extension. | `ov-core` |
 | `examples/extensions/*` | Example third-party extensions. | `ov-core` |
-| `ov-cli` | Headless CLI. | everything above |
-| desktop app (planned) | Tauri shell + Svelte UI. Same role as the CLI. | everything above |
+| `ov-session` | Editing session for interactive frontends: one open workflow, edit commands, undo, layout sidecar, runs, image handles. No GUI or Tauri types. | `ov-core`, `ov-engine` |
+| `ov-cli` | Headless CLI. | everything above except `ov-session` (tests only) |
+| `ov-desktop` (`apps/desktop/src-tauri`) | Tauri shell: one thin command per session operation, binary image channel. | `ov-core`, `ov-session`, extensions, Tauri |
 
 The engine never depends on an extension; an extension never depends on the
 engine. Only *applications* (composition roots) name concrete extensions.
+
+`ov-desktop` is a workspace member but not a *default* member: plain
+`cargo build`, `cargo test` and `cargo clippy` act on the headless crates and
+need no GUI libraries. `--workspace` (or `-p ov-desktop`) includes the shell,
+which also needs the built frontend (`pnpm build` in `apps/desktop`).
 
 The conceptual subsystems from the product brief (Graph, Compiler, Executor,
 Testing, Benchmarking, …) are modules of `ov-engine` today. They become crates
@@ -73,14 +82,25 @@ never saved (yet), and owns everything needed to execute, so an executor
 needs neither the registry nor the workflow. This is the seam where future
 optimisation passes and the exported production runtime attach.
 
-## How the frontend will fit (planned)
+## How the frontend fits (implemented)
 
-The Tauri backend will hold the `Registry` and the authoritative `Workflow`.
-The UI fetches node definitions (the same data as `ov nodes --json`), renders
-nodes generically from them, sends edit commands, and receives diagnostics and
-`ExecutionReport`s. Image previews use a dedicated binary channel keyed by
-handle, never JSON. Editor layout is stored in a sidecar file, not in the
-workflow ([project-format.md](project-format.md)).
+```
+Svelte frontend ──invoke(command)──▶ ov-desktop ──▶ Session ──▶ ov-engine
+   AppModel     ◀──DocumentState───              (ov-session)
+   projectGraph ◀──RunView─────────
+   ImageViewer  ──GET ovimage://localhost/<handle>──▶ binary preview
+```
+
+The session holds the `Registry` and the authoritative `Workflow`. The
+frontend fetches the catalog (the same data as `ov nodes --json`), renders
+nodes generically from it, sends edit commands and replaces its state with
+the snapshot each one returns. Image previews use a dedicated binary channel
+keyed by handle, never JSON. Editor layout is stored in a sidecar file, not
+in the workflow. TypeScript types for everything crossing the boundary are
+generated from the Rust definitions.
+
+Details: [editing-session.md](editing-session.md), [desktop.md](desktop.md),
+ADRs [0008](adr/0008-editing-session.md)–[0012](adr/0012-frontend-architecture.md).
 
 ## How future extension modes fit (planned)
 
@@ -104,5 +124,7 @@ All of them are adapters that produce what the registry already consumes —
 | Sequential executor only | Plan records explicit dependencies; parallel scheduling can be added without changing node contracts (`Node: Send`). |
 | A panicking node takes down the host | Not caught today. Isolation modes are the real answer; whether to add in-process `catch_unwind` is **open**. |
 | JSON vs. TOML for project files | JSON for workflows (ADR 0004); project manifest format **open**. |
-| Svelte Flow compatibility with Svelte 5 | Verify at the start of the desktop increment. |
-| Workflow-input type check is exact at run time | Callers must supply the declared type; the CLI and test harness coerce for them. Revisit with the Tauri API. |
+| Svelte Flow compatibility with Svelte 5 | Resolved: `@xyflow/svelte` 2 is built on Svelte 5 runes; used by the editor. |
+| Whole-document snapshots after every edit | Simple and drift-free; cost grows with workflow size. Patches can be added behind the same commands (ADR 0008). Not measured on large graphs. |
+| Frontend extension points are unproven | Registries exist; only value editors have a user. Run-time loading is **open** (ADR 0012). |
+| Workflow-input type check is exact at run time | Callers must supply the declared type; the CLI and test harness coerce for them. The session coerces editor-supplied run inputs the same way. |

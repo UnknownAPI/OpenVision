@@ -4,17 +4,55 @@
 
 - Rust stable ≥ 1.85 with `rustfmt` and `clippy`.
 - Nothing else for the backend: no industrial hardware, no system libraries.
-- (Desktop increment) Node.js and pnpm, plus the Tauri 2 platform prerequisites.
+- For the desktop application only: Node.js ≥ 22, pnpm (the version in
+  `apps/desktop/package.json`), and the Tauri 2 platform prerequisites
+  (Windows: WebView2 runtime; Linux: `libwebkit2gtk-4.1-dev` and the other
+  packages listed in `.github/workflows/ci.yml`).
 
 ## Commands
 
+Headless crates (the workspace's default members — no GUI libraries needed):
+
 ```sh
-cargo build --workspace
 cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --all-targets -- -D warnings
+cargo test
 cargo run -p ov-cli -- --help
 ```
+
+Desktop application, from `apps/desktop`:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check        # svelte-check: TypeScript and Svelte
+pnpm test         # Vitest unit and component tests
+pnpm build        # frontend bundle (required before compiling ov-desktop)
+pnpm tauri dev    # run with hot reload
+pnpm tauri build --debug --no-bundle
+pnpm e2e          # end-to-end test of the built binary (Windows)
+```
+
+Everything, including the Tauri shell (after `pnpm build`):
+
+```sh
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Generated files — regenerate, never edit:
+
+```sh
+# TypeScript types in apps/desktop/src/lib/bindings
+cargo test -p ov-session --features ts export_bindings
+# frontend test fixtures in apps/desktop/src/test/fixtures
+OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures
+```
+
+CI (`.github/workflows/ci.yml`) runs three independent jobs: `headless`
+(format, Clippy, tests, example suite, bindings up to date), `frontend`
+(check, test, build) and `desktop` (Clippy, adapter tests, application
+build, end-to-end on Windows). The workflow has not been executed yet:
+nothing has been pushed to a remote.
 
 ## Layout
 
@@ -22,7 +60,9 @@ cargo run -p ov-cli -- --help
 crates/ov-core              SDK contracts
 crates/ov-engine            workflow, compile, execute, testing, bench
 crates/ov-std               standard node library (an extension)
+crates/ov-session           editing session for frontends
 crates/ov-cli               `ov` binary
+apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)
 examples/foreground-ratio   demo workflow, test suite and image
 docs/                       documentation and ADRs
@@ -43,10 +83,46 @@ files opt out with a crate-level `allow`).
 | thiserror | core, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
+| ts-rs (optional `ts` feature) | core, engine, session | generates TypeScript types | MIT |
+| tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
+| tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
 
-Transitive dependencies were listed with `cargo tree --format "{p} {l}"` on
-2026-12-08: every one offers MIT, Apache-2.0, BSD-3-Clause, Zlib, 0BSD or
-Unlicense terms (plus Unicode-3.0 for the data in `unicode-ident`).
+Frontend packages (`apps/desktop/package.json`):
+
+| Package | Why | Licence |
+| --- | --- | --- |
+| svelte, vite, @sveltejs/vite-plugin-svelte | UI framework and build | MIT |
+| typescript, svelte-check | type checking | Apache-2.0, MIT |
+| tailwindcss, @tailwindcss/vite, tailwind-variants, cn | styling | MIT |
+| @xyflow/svelte | node graph canvas | MIT |
+| paneforge | resizable panels (shadcn-svelte `resizable`) | MIT |
+| @lucide/svelte | icons | ISC |
+| @tauri-apps/api, @tauri-apps/plugin-dialog, @tauri-apps/cli | Tauri bindings and tooling | Apache-2.0 OR MIT |
+| vitest, happy-dom, @testing-library/svelte, @testing-library/jest-dom | tests | MIT |
+
+shadcn-svelte is not a dependency: its `button`, `input` and `resizable`
+components are copied into `src/lib/components/ui` (MIT).
+
+The `@tauri-apps/*` packages are pinned to the minor versions of the Rust
+crates (`~2.11`, `~2.7`); Tauri refuses to build when they differ.
+
+Licence review, 2026-12-08, from the declared licence of every resolved
+package (`cargo metadata`, `pnpm licenses list`); no tool such as
+`cargo-deny` enforces it yet.
+
+- Headless crates: every transitive dependency offers MIT, Apache-2.0,
+  BSD-3-Clause, Zlib, 0BSD or Unlicense terms (plus Unicode-3.0 for the data
+  in `unicode-ident`).
+- With the desktop shell (463 crates): the same, plus Unicode-3.0 (ICU data)
+  and five crates under **MPL-2.0** pulled in by Tauri's web view stack
+  (`cssparser`, `cssparser-macros`, `selectors`, `dtoa-short`, `option-ext`).
+  MPL-2.0 is file-level copyleft: using these crates unmodified in an
+  Apache-2.0 application is permitted; changes to *their* files would have
+  to be published. They are not linked into the engine, SDK or CLI.
+- npm, shipped in the application: MIT, ISC, BSD-3-Clause, Apache-2.0.
+  Build and test tooling only: additionally BSD-2-Clause, BlueOak-1.0.0
+  (`graceful-fs`) and MPL-2.0 (`lightningcss`, used by Tailwind at build
+  time).
 
 Not yet adopted, deliberately: Tokio, Rayon, tracing, OpenCV, SQLite, ONNX
 Runtime, WebAssembly runtimes. Each is added with the first feature that

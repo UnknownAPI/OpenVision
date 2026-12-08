@@ -31,36 +31,46 @@ command that proves the item.
 | 18 | Headless workflow test with assertions | done | `test_command_runs_the_example_suite`, `…_fails_when_an_expectation_is_wrong` |
 | 19 | Repeatable benchmark command | done | `bench_reports_statistics_for_every_node` |
 
-### Desktop (increment 2) — not started
+### Desktop (increment 2) — done on Windows
 
-| # | Criterion | Status |
-| --- | --- | --- |
-| 20 | Tauri 2 application with Svelte 5 and shadcn-svelte | not started |
-| 21 | Node editor rendering backend-provided definitions | not started |
-| 22 | Property inspector | not started |
-| 23 | Validation diagnostics in the UI | not started |
-| 24 | Workflow execution from the UI | not started |
-| 25 | Display of node results and timings | not started |
-| 26 | Basic image viewer (binary transport, not JSON) | not started |
-| 27 | The same saved workflow runs through CLI and desktop | not started |
+"e2e" is `apps/desktop/e2e/foreground-ratio.mjs`, which drives the built
+application (44 checks). It runs on Windows only; the application has not
+been run on Linux or macOS, and the CI configuration has never been executed.
 
-Planned order for increment 2:
+| # | Criterion | Status | Verified by |
+| --- | --- | --- | --- |
+| 20 | Tauri 2 application with Svelte 5 and shadcn-svelte | done | `pnpm tauri build --debug --no-bundle`; e2e starts the binary |
+| 21 | Node editor rendering backend-provided definitions | done | `projection.test.ts`; e2e adds the example extension's Invert node, which has no frontend code |
+| 22 | Property inspector | done | `panels.test.ts`; e2e edits the threshold constant and bindings |
+| 23 | Validation diagnostics in the UI | done | `panels.test.ts`; e2e (Problems tab, status bar, focus on node) |
+| 24 | Workflow execution from the UI | done | `ov-session` run tests; e2e runs the example off the UI thread |
+| 25 | Display of node results and timings | done | e2e (Results and Timings tabs, node status) |
+| 26 | Basic image viewer (binary transport, not JSON) | done | `images::tests::*`, `ov-desktop` `image_response` tests, `preview.test.ts`; e2e fetches `OVIM` bytes and gets 404 for a stale handle |
+| 27 | The same saved workflow runs through CLI and desktop | done | e2e saves from the UI, runs `ov run` on the file and compares the outputs |
 
-1. Verify toolchain: pnpm, Tauri 2 prerequisites, `@xyflow/svelte` against
-   Svelte 5 (a throwaway spike before committing to it).
-2. `ov-app` crate: an editing session API over the engine (load, save, apply
-   edit command, compile, run, fetch output image) with no Tauri types, tested
-   headlessly. Tauri commands become thin wrappers.
-3. Layout sidecar file for node positions.
-4. Image preview transport (Tauri custom protocol or binary IPC channel).
-5. The UI: node library, graph editor, inspector, problems, results, viewer.
+Known gaps after increment 2:
 
-Known gaps in increment 1, to close during increment 2:
+- Verified on Windows only. Native dialogs (Open, Save As, unsaved-changes
+  confirmation) are not covered by automation; installers are not built or
+  tested.
+- One document at a time; no node grouping, comments or copy/paste.
+- Layout changes (positions, viewport) are not part of undo.
+- Only scalar constants (bool, int, float, string) can be edited in the
+  inspector. Connection compatibility is checked when the connection is made,
+  not while dragging.
+- Runs cannot be cancelled and report no progress. Previews are unscaled
+  RGBA with nearest-neighbour display; large images are not tiled.
+- The frontend registries for custom node renderers, value editors, type
+  inspectors and panels exist and are used by the built-ins, but no
+  third-party contribution has exercised them, and extensions cannot ship
+  frontend code yet.
+- Extensions are linked at build time. `ov-cli` and the desktop shell link
+  the example extension unconditionally, as a demonstration.
+- No structured logging/tracing. Node panics are not contained.
 
-- No structured logging/tracing yet (the report is the only observability).
-- Node panics are not contained.
-- `ov-cli` links the example extension unconditionally, as a demonstration.
-- No CI configuration.
+Next: milestone 2, starting with enum parameters and parameterised types
+(which the inspector and the ROI/overlay work both depend on), together with
+a first run of the CI on Linux and macOS.
 
 ## Milestone 2 — types and space
 

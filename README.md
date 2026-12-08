@@ -5,9 +5,11 @@ programming IDE, a headless execution engine and an extension SDK. The goal is
 a tool comparable in purpose to commercial vision suites, in which users are
 never limited to the functionality the original developers shipped.
 
-**Status: early foundation.** The headless backend of the first vertical slice
-works end to end. There is no desktop application yet. See
-[docs/roadmap.md](docs/roadmap.md) for exactly what is and is not implemented.
+**Status: first vertical slice.** A headless engine with a CLI, and a desktop
+editor that builds, validates and runs workflows on top of it. Both are
+small and real: see [docs/roadmap.md](docs/roadmap.md) for exactly what is
+and is not implemented, and [docs/desktop.md](docs/desktop.md#limitations)
+for the editor's limitations.
 
 ## What works today
 
@@ -22,6 +24,12 @@ works end to end. There is no desktop application yet. See
 - A small standard library (arithmetic, logic, image load / grayscale /
   threshold / pixel count) and an independent example extension.
 - A CLI: `ov nodes | validate | run | test | bench`.
+- A headless editing session (`ov-session`): edit commands, undo/redo,
+  validation, layout sidecar, runs with intermediate results.
+- OpenVision Studio, a desktop editor (Tauri 2, Svelte 5): node library,
+  graph editor, inspector, problems, results, timings and an image viewer.
+  Nodes are drawn from backend definitions — an extension's node needs no
+  frontend code.
 
 ## Try it
 
@@ -33,6 +41,18 @@ cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.js
 cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- nodes
 ```
+
+The desktop editor additionally needs Node.js ≥ 22, pnpm and the
+[Tauri prerequisites](https://tauri.app/start/prerequisites/):
+
+```sh
+cd apps/desktop
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
+
+Then open `examples/foreground-ratio/foreground_ratio.ovflow.json` and press
+Run. A workflow saved from the editor runs unchanged with `ov run`.
 
 ## Documentation
 
@@ -46,7 +66,9 @@ cargo run -p ov-cli -- nodes
 | Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |
 | Types, values, images | [docs/type-system.md](docs/type-system.md) |
 | File formats | [docs/project-format.md](docs/project-format.md) |
-| Workflow tests | [docs/testing.md](docs/testing.md) |
+| Editing API for frontends | [docs/editing-session.md](docs/editing-session.md) |
+| Desktop application | [docs/desktop.md](docs/desktop.md) |
+| Workflow tests, testing OpenVision | [docs/testing.md](docs/testing.md) |
 | Benchmarks | [docs/benchmarking.md](docs/benchmarking.md) |
 | Decisions | [docs/adr/](docs/adr/) |
 

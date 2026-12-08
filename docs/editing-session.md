@@ -1,0 +1,178 @@
+# Editing session
+
+Status: **implemented** in `crates/ov-session`. Tested headlessly in
+`crates/ov-session/tests/session.rs`; no test needs a window.
+
+`ov-session` is the layer between the engine and any interactive frontend. It
+owns one open workflow and everything about editing it: commands, undo,
+validation, layout, runs and image results. It depends on `ov-core` and
+`ov-engine` only — not on Tauri, not on any extension — so the same API can
+serve the desktop application, a future web service or a scripted test.
+
+```
+frontend ──commands──▶ Session ──▶ ov-engine (compile, execute)
+         ◀──snapshots──        ──▶ files (*.ovflow.json, *.ovflow.layout.json)
+```
+
+The rule that shapes the API: **the frontend never holds a workflow of its
+own.** It sends a command and receives a complete `DocumentState` snapshot.
+There is nothing to keep in sync and no way for the two sides to disagree.
+
+## The session
+
+```rust
+let mut session = Session::new(Arc::new(registry));
+session.open(path)?;
+session.apply(EditCommand::SetBinding { node, port, binding })?;
+let state = session.state();        // workflow + layout + diagnostics + flags
+let run = session.run()?;           // report + every node's outputs
+session.save(None)?;
+```
+
+| Operation | Effect |
+| --- | --- |
+| `catalog()` | Extensions, types and node definitions registered in the backend. |
+| `state()` | A `DocumentState` snapshot (see below). Validates the workflow. |
+| `new_document()`, `open(path)`, `close_document()` | Replace the document. History, run results and images are dropped. |
+| `save(path)` | Writes the workflow and the layout; `None` saves in place. |
+| `apply(command)` | One semantic edit. All-or-nothing. |
+| `undo()`, `redo()` | Step through semantic edits. |
+| `update_layout(update)` | Editor-only state. Never touches the workflow. |
+| `run()` / `begin_run()` + `finish_run()` | Execute the current workflow. |
+| `cancel_run()` | Requests cancellation of the run in progress. |
+| `last_run()` | The stored `RunView`, if any. |
+| `image(handle)` | The image behind a handle of the last run. |
+
+### DocumentState
+
+`path`, `revision`, `dirty`, `layout_dirty`, `can_undo`, `can_redo`, the
+whole `workflow`, the whole `layout`, the `diagnostics` of validating the
+current workflow, `valid` (no error diagnostics) and `layout_warning`.
+
+A snapshot of a typical workflow is a few kilobytes. Sending all of it after
+every operation is a deliberate trade of bytes for the absence of a
+synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
+
+## Edit commands
+
+`EditCommand` is a tagged enum (`"op"` in JSON):
+
+| `op` | Fields |
+| --- | --- |
+| `add_node` | `node_type`, optional `id`, optional `position` |
+| `remove_nodes` | `nodes` — also removes their connections and published outputs |
+| `set_binding` | `node`, `port`, `binding` (`null` restores the default) |
+| `connect` | `from_node`, `from_port`, `to_node`, `to_port` |
+| `disconnect` | `node`, `port` |
+| `set_workflow_input` / `remove_workflow_input` | `id`, `input` |
+| `set_workflow_output` / `remove_workflow_output` | `id`, `output` |
+| `set_metadata` | `name`, `description` |
+
+Commands are checked for *structural* sense — the node exists, the port
+exists on that node type, an identifier is well formed — and rejected with an
+`EditError` otherwise, leaving the document untouched. They are **not**
+required to leave the workflow valid: connecting incompatible ports succeeds
+and produces a `type-mismatch` diagnostic, exactly as it would in a file
+loaded from disk. An editor must be able to pass through invalid states.
+
+## Revisions, dirtiness and undo
+
+- `revision` increases by one on every semantic change, including undo and
+  redo. A command that changes nothing (binding a port to the value it
+  already has) changes neither the revision nor the history.
+- `dirty` means *the workflow differs from the file*. It is a comparison with
+  the last saved content, not a flag: undoing back to the saved state makes
+  the document clean again.
+- Undo is snapshot based: each step stores the previous workflow. History is
+  bounded (200 steps). Redo is cleared by a new edit.
+- Layout changes are not undoable and do not change the revision. Positions
+  of nodes deleted and restored by undo are kept.
+
+## Layout sidecar
+
+Editor state lives next to the workflow: `name.ovflow.json` →
+`name.ovflow.layout.json`. See [project-format.md](project-format.md) for the
+file. `LayoutUpdate` (`"op"`): `move_nodes`, `set_viewport`, `set_collapsed`,
+`set_run_input`.
+
+- Opening a workflow without a layout generates positions from the graph
+  (columns by dependency depth).
+- An unreadable layout, or one with a different `format_version`, is ignored
+  with a `layout_warning`; the workflow still opens. The file is overwritten
+  on the next save.
+- Entries for nodes that no longer exist are dropped when saving.
+- Saving writes each file only if its content changed, so moving a node never
+  modifies the workflow file.
+
+`run_inputs` in the layout are the values the editor supplies for workflow
+inputs when running. They are editor conveniences, not part of the workflow.
+
+## Running
+
+`run()` compiles, executes and stores the result. For frontends that must not
+block, the same thing is available in three steps:
+
+```rust
+let job = session.begin_run()?;     // under the session lock: compile, snapshot inputs
+let outcome = job.execute();        // no lock held: may take long
+let view = session.finish_run(outcome)?; // under the lock again
+```
+
+While a job executes, the session stays available for edits, layout changes
+and `cancel_run()`. A run records the `revision` it was computed from; if the
+workflow was edited meanwhile the result is still returned and the frontend
+shows it as out of date. If a *different document* was opened meanwhile,
+`finish_run` returns `Superseded` and the result is discarded.
+
+A workflow with validation errors is not executed: `begin_run` returns
+`Invalid` with the diagnostics.
+
+`RunView` contains the engine's `ExecutionReport` and, in addition,
+`node_outputs`: the value summary of **every** output of every executed node,
+published or not. This is what lets an editor show intermediate results. The
+engine reports them through its `RunObserver` hook.
+
+## Images
+
+Image values never enter a snapshot. A `RunView` carries, for each image
+output, an `ImageInfo { handle, width, height, format }`; the pixels stay in
+the session's `ImageStore` and are fetched separately by handle.
+
+- **Lifetime:** handles are valid from the end of the run that produced them
+  until the next run finishes, or the document is replaced.
+- **Staleness:** handle numbers are never reused within a session. A stale
+  handle resolves to an error, never to a different image.
+- **Memory:** the store holds only the images of the last run. They are
+  reference-counted views of the buffers the nodes produced — storing them
+  copies no pixels — and are all released when the next run completes.
+
+`encode_preview(image, max_dimension)` turns an image into the binary preview
+format a frontend draws; see [desktop.md](desktop.md#image-transport).
+
+## Errors
+
+Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
+is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
+`workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
+`nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`), a
+human-readable `message` and any `diagnostics`.
+
+## Generated TypeScript types
+
+With the `ts` feature, every type that crosses the boundary derives
+`ts_rs::TS`. The definitions in `apps/desktop/src/lib/bindings` are generated,
+checked in, and verified in CI:
+
+```sh
+cargo test -p ov-session --features ts export_bindings
+```
+
+## Not implemented
+
+- Several documents in one session (one `Session` per document is the
+  intended model).
+- Undo for layout changes; grouping of several commands into one undo step.
+- Copy and paste, node renaming, annotations and visual groups.
+- Progress events during a run (the `RunObserver` hook exists in the engine;
+  the session does not forward it yet).
+- File watching and merge of external changes.

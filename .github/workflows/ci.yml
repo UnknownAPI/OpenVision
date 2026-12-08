@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The engine, SDK, standard library, editing session and CLI. Needs no GUI
+  # libraries, Node or web view: plain `cargo` commands act on the workspace's
+  # default members, which exclude the desktop shell.
+  headless:
+    name: Headless (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Clippy (TypeScript binding derives)
+        run: cargo clippy -p ov-session --features ts --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test
+      - name: Example workflow test suite
+        run: cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
+      - name: Generated TypeScript bindings are up to date
+        shell: bash
+        run: |
+          cargo test -p ov-session --features ts export_bindings
+          git diff --exit-code -- apps/desktop/src/lib/bindings
+
+  # Type checking, unit and component tests and the production bundle of the
+  # frontend. Needs no Rust: the tests run on fixtures that the headless job
+  # proves identical to real backend output.
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: TypeScript and Svelte checks
+        run: pnpm check
+      - name: Unit and component tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  # The Tauri shell. Kept apart so that a missing system web view library can
+  # never break the headless job.
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system libraries for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps/desktop
+      # The shell embeds the built frontend, so it must exist before the
+      # crate compiles.
+      - name: Build the frontend
+        run: pnpm build
+        working-directory: apps/desktop
+      - name: Clippy
+        run: cargo clippy -p ov-desktop --all-targets -- -D warnings
+      - name: Adapter tests
+        run: cargo test -p ov-desktop
+      - name: Build the application
+        run: pnpm tauri build --debug --no-bundle
+        working-directory: apps/desktop
+      # Drives the built application through WebView2. Verified on a
+      # developer machine; not yet proven on a hosted runner, so a failure
+      # here does not fail the build until it has been.
+      - name: End-to-end test
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: |
+          cargo build -p ov-cli
+          node apps/desktop/e2e/foreground-ratio.mjs
+      - name: End-to-end screenshots
+        if: runner.os == 'Windows' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: apps/desktop/e2e/output
+          if-no-files-found: ignore

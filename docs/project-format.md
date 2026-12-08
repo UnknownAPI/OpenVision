@@ -29,8 +29,32 @@ Input bindings: `{"const": <literal>}`, `{"connection": {"node", "port"}}`,
 in `Workflow::from_json`.
 
 The file contains semantic data only. Node positions and other editor state
-will live in a sidecar file (planned: `*.ovflow.layout.json`) so that moving a
-node never changes the workflow's content.
+live in a sidecar file so that moving a node never changes the workflow's
+content.
+
+### Editor layout — `*.ovflow.layout.json`
+
+`name.ovflow.json` → `name.ovflow.layout.json`, written by the editing
+session ([editing-session.md](editing-session.md),
+[ADR 0009](adr/0009-layout-sidecar.md)). The CLI never reads it.
+
+```json
+{
+  "format": "openvision.layout",
+  "format_version": 1,
+  "viewport": { "x": 40.0, "y": 120.0, "zoom": 0.5 },
+  "nodes": { "<node id>": { "x": 280, "y": 0, "collapsed": true } },
+  "run_inputs": { "<input id>": "sample.ppm" }
+}
+```
+
+- `nodes`: canvas position in whole units; `collapsed` is omitted when false.
+- `run_inputs`: literals the editor supplies for workflow inputs when
+  running. Omitted when empty.
+- Keys are sorted, line endings are LF, the file ends with a newline.
+- The file is optional. Missing: positions are generated. Unreadable or of
+  another `format_version`: ignored with a warning and replaced on the next
+  save. Entries for nodes that are not in the workflow are dropped on save.
 
 ### Workflow test suite — `*.ovtest.json`
 
