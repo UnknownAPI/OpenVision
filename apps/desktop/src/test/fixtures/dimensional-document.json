@@ -1,0 +1,418 @@
+{
+  "can_redo": false,
+  "can_undo": false,
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "count": {
+        "x": 0,
+        "y": 0
+      },
+      "high": {
+        "x": 280,
+        "y": 0
+      },
+      "largest": {
+        "x": 0,
+        "y": 160
+      },
+      "limits": {
+        "x": 0,
+        "y": 320
+      },
+      "low": {
+        "x": 280,
+        "y": 160
+      },
+      "pass": {
+        "x": 840,
+        "y": 0
+      },
+      "reason": {
+        "x": 1120,
+        "y": 0
+      },
+      "report": {
+        "x": 560,
+        "y": 0
+      },
+      "smallest": {
+        "x": 0,
+        "y": 480
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": false,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "count": {
+      "expressions": {},
+      "inputs": {
+        "list": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      },
+      "outputs": {
+        "result": "core.int"
+      },
+      "type_args": {
+        "t": "core.float"
+      }
+    },
+    "high": {
+      "expressions": {},
+      "inputs": {
+        "optional": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.optional"
+        }
+      },
+      "outputs": {
+        "value": "core.float"
+      },
+      "type_args": {
+        "t": "core.float"
+      }
+    },
+    "largest": {
+      "expressions": {},
+      "inputs": {
+        "list": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      },
+      "outputs": {
+        "item": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.optional"
+        }
+      },
+      "type_args": {
+        "t": "core.float"
+      }
+    },
+    "limits": {
+      "expressions": {},
+      "inputs": {
+        "value": "example.limits"
+      },
+      "outputs": {
+        "result": "example.limits"
+      },
+      "type_args": {
+        "t": "example.limits"
+      }
+    },
+    "low": {
+      "expressions": {},
+      "inputs": {
+        "optional": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.optional"
+        }
+      },
+      "outputs": {
+        "value": "core.float"
+      },
+      "type_args": {
+        "t": "core.float"
+      }
+    },
+    "pass": {
+      "expressions": {
+        "value": "core.bool"
+      },
+      "inputs": {
+        "value": "core.bool"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {
+        "t": "core.bool"
+      }
+    },
+    "reason": {
+      "expressions": {
+        "value": "core.string"
+      },
+      "inputs": {
+        "value": "core.string"
+      },
+      "outputs": {
+        "result": "core.string"
+      },
+      "type_args": {
+        "t": "core.string"
+      }
+    },
+    "report": {
+      "expressions": {
+        "mean": "core.float",
+        "worst_deviation": "core.float"
+      },
+      "inputs": {
+        "count": "core.int",
+        "largest": "core.float",
+        "mean": "core.float",
+        "smallest": "core.float",
+        "worst_deviation": "core.float"
+      },
+      "outputs": {
+        "value": "example.dimension_report"
+      },
+      "type_args": {}
+    },
+    "smallest": {
+      "expressions": {},
+      "inputs": {
+        "list": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      },
+      "outputs": {
+        "item": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.optional"
+        }
+      },
+      "type_args": {
+        "t": "core.float"
+      }
+    }
+  },
+  "path": "dimensional_inspection.ovflow.json",
+  "revision": 1,
+  "valid": true,
+  "variable_expressions": {
+    "limits": "example.limits"
+  },
+  "workflow": {
+    "description": "Judges repeated measurements of one dimension against a tolerance.",
+    "format": "openvision.workflow",
+    "format_version": 2,
+    "inputs": {
+      "measurements": {
+        "default": [
+          10.0,
+          10.125,
+          9.75,
+          10.125
+        ],
+        "description": "Measurements of the dimension, in millimetres.",
+        "type": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      }
+    },
+    "name": "Dimensional Inspection",
+    "nodes": {
+      "count": {
+        "inputs": {
+          "list": {
+            "input": "measurements"
+          }
+        },
+        "type": "std.list.length",
+        "type_version": 1
+      },
+      "high": {
+        "inputs": {
+          "optional": {
+            "connection": {
+              "node": "largest",
+              "port": "item"
+            }
+          }
+        },
+        "type": "std.optional.require",
+        "type_version": 1
+      },
+      "largest": {
+        "inputs": {
+          "list": {
+            "input": "measurements"
+          }
+        },
+        "type": "std.list.max",
+        "type_version": 1
+      },
+      "limits": {
+        "inputs": {
+          "value": {
+            "variable": "limits"
+          }
+        },
+        "type": "std.value.identity",
+        "type_version": 1
+      },
+      "low": {
+        "inputs": {
+          "optional": {
+            "connection": {
+              "node": "smallest",
+              "port": "item"
+            }
+          }
+        },
+        "type": "std.optional.require",
+        "type_version": 1
+      },
+      "pass": {
+        "inputs": {
+          "value": {
+            "expression": "if mode == #every\n  then example.within($report.value.smallest, limits)\n    and example.within($report.value.largest, limits)\n  else example.within($report.value.mean, limits)"
+          }
+        },
+        "type": "std.value.identity",
+        "type_version": 1
+      },
+      "reason": {
+        "inputs": {
+          "value": {
+            "expression": "if $pass.result then \"within limits\"\nelse if mode == #mean then \"mean outside limits\"\nelse if example.within($report.value.smallest, limits) then \"above upper limit\"\nelse if example.within($report.value.largest, limits) then \"below lower limit\"\nelse \"below and above limits\""
+          }
+        },
+        "type": "std.value.identity",
+        "type_version": 1
+      },
+      "report": {
+        "inputs": {
+          "count": {
+            "connection": {
+              "node": "count",
+              "port": "result"
+            }
+          },
+          "largest": {
+            "connection": {
+              "node": "high",
+              "port": "value"
+            }
+          },
+          "mean": {
+            "expression": "mean(@measurements)"
+          },
+          "smallest": {
+            "connection": {
+              "node": "low",
+              "port": "value"
+            }
+          },
+          "worst_deviation": {
+            "expression": "// The signed deviation that is largest in magnitude.\nif abs(example.deviation($low.value, spec)) > abs(example.deviation($high.value, spec))\n  then example.deviation($low.value, spec)\n  else example.deviation($high.value, spec)"
+          }
+        },
+        "type": "example.dimension_report.make",
+        "type_version": 1
+      },
+      "smallest": {
+        "inputs": {
+          "list": {
+            "input": "measurements"
+          }
+        },
+        "type": "std.list.min",
+        "type_version": 1
+      }
+    },
+    "outputs": {
+      "limits": {
+        "description": "The acceptance interval that was applied.",
+        "source": {
+          "node": "limits",
+          "port": "result"
+        },
+        "type": "example.limits"
+      },
+      "pass": {
+        "description": "Whether the part is accepted.",
+        "source": {
+          "node": "pass",
+          "port": "result"
+        },
+        "type": "core.bool"
+      },
+      "reason": {
+        "description": "Why the part was accepted or rejected.",
+        "source": {
+          "node": "reason",
+          "port": "result"
+        },
+        "type": "core.string"
+      },
+      "report": {
+        "description": "Summary of the measurements.",
+        "source": {
+          "node": "report",
+          "port": "value"
+        },
+        "type": "example.dimension_report"
+      }
+    },
+    "variables": {
+      "guard_band": {
+        "description": "Narrows the limits on both sides to allow for measurement uncertainty.",
+        "name": "Guard Band",
+        "scope": "configuration",
+        "type": "core.float",
+        "unit": "mm",
+        "value": 0.0
+      },
+      "limits": {
+        "name": "Limits",
+        "scope": "execution",
+        "source": {
+          "expression": "example.limits(spec, guard_band)"
+        },
+        "type": "example.limits"
+      },
+      "mode": {
+        "description": "Whether every measurement or only their mean must be within the limits.",
+        "name": "Mode",
+        "scope": "configuration",
+        "type": "example.inspection_mode",
+        "value": "every"
+      },
+      "spec": {
+        "description": "The drawing dimension and its tolerance.",
+        "name": "Specification",
+        "scope": "constant",
+        "type": "example.tolerance",
+        "unit": "mm",
+        "value": {
+          "minus": 0.25,
+          "nominal": 10.0,
+          "plus": 0.25
+        }
+      }
+    }
+  }
+}

@@ -139,7 +139,30 @@ nodes users need to work with it: `<type id>.make` (one input per field) and
 `Value::custom(..)`. Override `inspect` to expose named parts to inspectors,
 and `equals`/`compare` (together with the declared capabilities) to take part
 in generic equality and ordering. See the `Token` type in
-`crates/ov-engine/tests/engine.rs`.
+`crates/ov-engine/tests/engine.rs` and `example.limits` in the example
+extension.
+
+A capability is a promise the registry cannot check: a type that declares
+`equatable` must implement `equals`, one that declares `comparable` must
+implement `compare`. Generic nodes and functions constrained by a capability
+rely on the answer.
+
+### A complete example
+
+`examples/extensions/ov-ext-example/src/dimensions.rs` registers one of each
+kind and is used by `examples/dimensional-inspection`:
+
+| Item | Identifier | Shows |
+| --- | --- | --- |
+| Structure | `example.tolerance`, `example.dimension_report` | fields with defaults; generated `.make` and `.fields` nodes |
+| Enum | `example.inspection_mode` | a strategy chosen by a variable and compared in an expression (`mode == #every`) |
+| Opaque type | `example.limits` | `CustomValue` with `display`, `inspect` and `equals`; the `equatable` capability; no constant form |
+| Node | `example.limits.bounds` | reading an opaque input with `Value::downcast_ref` |
+| Generic node | `example.list.distinct` | a type parameter constrained to `equatable`, working on lists of any such type, including `example.limits` |
+| Functions | `example.limits`, `example.within`, `example.deviation` | structure and opaque parameters and results; failing instead of returning a wrong value |
+
+A type and a function may share a name (`example.limits`): they are
+different kinds of identifier.
 
 Ports can use parameterized types (`Type::list(..)`, `Type::optional(..)`)
 and nodes can be generic (`NodeDefinition::with_type_param`).

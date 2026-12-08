@@ -258,6 +258,139 @@ fn a_workflow_edited_and_saved_by_the_session_runs_identically_in_the_cli() {
     assert_eq!(statuses(&cli_report), statuses(&session_report));
 }
 
+// -------------------------------------------------- dimensional inspection
+
+fn dimensional(file: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/dimensional-inspection")
+        .join(file)
+}
+
+const DIMENSIONAL: &str = "dimensional_inspection.ovflow.json";
+
+#[test]
+fn the_dimensional_inspection_suite_passes() {
+    let suite = dimensional("dimensional_inspection.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let report = stdout_json(&output);
+    let cases = report["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 6);
+    assert!(cases.iter().all(|case| case["passed"] == true), "{report}");
+}
+
+#[test]
+fn the_dimensional_inspection_publishes_structured_and_opaque_values() {
+    let workflow = dimensional(DIMENSIONAL);
+    let output = ov(&["run", workflow.to_str().unwrap(), "--json"]);
+    assert!(output.status.success());
+    let report = stdout_json(&output);
+    let outputs = &report["outputs"];
+    assert_eq!(outputs["pass"]["value"], true);
+    assert_eq!(outputs["reason"]["value"], "within limits");
+    let text = outputs.to_string();
+    for part in [
+        "worst_deviation",
+        "example.dimension_report",
+        "example.limits",
+        "[9.75, 10.25]",
+    ] {
+        assert!(text.contains(part), "missing {part}: {text}");
+    }
+}
+
+/// The demonstration workflow behaves the same in the editing session (what
+/// the desktop application drives) and in `ov`: accepted, rejected and
+/// invalid, each with the same published outputs.
+#[test]
+fn the_dimensional_inspection_agrees_between_the_session_and_the_cli() {
+    use ov_session::{EditCommand, LayoutUpdate, Session};
+    use std::sync::Arc;
+
+    let dir = std::env::temp_dir().join(format!("ov-cli-dimensional-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for file in [DIMENSIONAL, "dimensional_inspection.ovflow.layout.json"] {
+        std::fs::copy(dimensional(file), dir.join(file)).unwrap();
+    }
+    let path = dir.join(DIMENSIONAL);
+    let path_text = path.to_str().unwrap().to_owned();
+
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    let mut session = Session::new(Arc::new(registry));
+    session.open(&path).unwrap();
+    assert!(session.state().valid);
+
+    let layout = |session: &mut Session, json: &str| {
+        session.update_layout(serde_json::from_str::<LayoutUpdate>(json).unwrap());
+    };
+    let outputs = |session: &mut Session| {
+        let run = session.run().unwrap();
+        let report = serde_json::to_value(&run.report).unwrap();
+        (report["status"].clone(), report["outputs"].clone())
+    };
+    let cli = |extra: &[&str]| {
+        let mut args = vec!["run", path_text.as_str(), "--json"];
+        args.extend_from_slice(extra);
+        let report = stdout_json(&ov(&args));
+        (report["status"].clone(), report["outputs"].clone())
+    };
+
+    // Accepted, with the file as it is.
+    let accepted = outputs(&mut session);
+    assert_eq!(accepted, cli(&[]));
+    assert_eq!(accepted.1["pass"]["value"], true);
+
+    // Rejected: a guard band supplied for this run only.
+    layout(
+        &mut session,
+        r#"{"op": "set_run_variable", "id": "guard_band", "value": 0.125}"#,
+    );
+    let rejected = outputs(&mut session);
+    assert_eq!(rejected, cli(&["--set", "guard_band=0.125"]));
+    assert_eq!(rejected.0, "completed");
+    assert_eq!(rejected.1["pass"]["value"], false);
+    assert_eq!(rejected.1["reason"]["value"], "below lower limit");
+
+    // Invalid: nothing was measured.
+    layout(
+        &mut session,
+        r#"{"op": "set_run_input", "id": "measurements", "value": []}"#,
+    );
+    let invalid = outputs(&mut session);
+    assert_eq!(
+        invalid,
+        cli(&["--set", "guard_band=0.125", "-i", "measurements=[]"])
+    );
+    assert_eq!(invalid.0, "failed");
+    assert_eq!(invalid.1["pass"]["validity"]["state"], "invalid");
+
+    // An edit of the specification, saved by the session, is what `ov` runs.
+    layout(
+        &mut session,
+        r#"{"op": "set_run_input", "id": "measurements", "value": null}"#,
+    );
+    let command: EditCommand = serde_json::from_str(
+        r#"{"op": "set_variable", "id": "spec", "variable": {
+              "name": "Specification", "type": "example.tolerance", "scope": "constant",
+              "value": {"nominal": 10.0, "minus": 0.5, "plus": 0.5}, "unit": "mm"}}"#,
+    )
+    .unwrap();
+    session.apply(command).unwrap();
+    assert!(session.state().valid);
+    let widened = outputs(&mut session);
+    session.save(None).unwrap();
+    assert_eq!(widened, cli(&["--set", "guard_band=0.125"]));
+    assert_eq!(widened.1["pass"]["value"], true);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 // ------------------------------------------------------------- migration
 
 fn milestone_1_workflow() -> PathBuf {

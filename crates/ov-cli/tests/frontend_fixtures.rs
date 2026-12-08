@@ -244,6 +244,28 @@ fn frontend_fixtures_match_the_backend() {
         &mut stale,
     );
 
+    // The dimensional-inspection example: structures, an enum, a list and
+    // an opaque extension value, as the editor receives them.
+    let dimensional = repo("examples/dimensional-inspection");
+    for file in [
+        "dimensional_inspection.ovflow.json",
+        "dimensional_inspection.ovflow.layout.json",
+    ] {
+        std::fs::copy(dimensional.join(file), dir.join(file)).unwrap();
+    }
+    let mut inspection = self::session();
+    inspection
+        .open(&dir.join("dimensional_inspection.ovflow.json"))
+        .unwrap();
+    let mut document = serde_json::to_value(inspection.state()).unwrap();
+    document["path"] = Value::from("dimensional_inspection.ovflow.json");
+    check("dimensional-document.json", &json(&document), &mut stale);
+    check(
+        "dimensional-run.json",
+        &json(&inspection.run().unwrap()),
+        &mut stale,
+    );
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();

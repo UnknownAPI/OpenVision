@@ -1,0 +1,65 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "dimensional_inspection.ovflow.json",
+  "cases": [
+    {
+      "name": "accepts measurements within the limits, bounds included",
+      "expect": {
+        "pass": { "equals": true },
+        "reason": { "equals": "within limits" },
+        "report": {
+          "equals": { "count": 4, "mean": 10.0, "smallest": 9.75, "largest": 10.125, "worst_deviation": -0.25 }
+        }
+      }
+    },
+    {
+      "name": "rejects a part with one measurement above the upper limit (valid result, part rejected)",
+      "inputs": { "measurements": [10.0, 10.5, 9.75, 9.75] },
+      "status": "completed",
+      "expect": {
+        "pass": { "equals": false },
+        "reason": { "equals": "above upper limit" },
+        "report": {
+          "equals": { "count": 4, "mean": 10.0, "smallest": 9.75, "largest": 10.5, "worst_deviation": 0.5 }
+        }
+      }
+    },
+    {
+      "name": "the same part is accepted when only the mean is judged",
+      "inputs": { "measurements": [10.0, 10.5, 9.75, 9.75] },
+      "variables": { "mode": "mean" },
+      "expect": {
+        "pass": { "equals": true },
+        "reason": { "equals": "within limits" }
+      }
+    },
+    {
+      "name": "a guard band narrows the limits and rejects a borderline part",
+      "variables": { "guard_band": 0.125 },
+      "expect": {
+        "pass": { "equals": false },
+        "reason": { "equals": "below lower limit" }
+      }
+    },
+    {
+      "name": "no measurements is an invalid inspection, not a rejected part",
+      "inputs": { "measurements": [] },
+      "status": "failed",
+      "expect": {
+        "pass": "invalid",
+        "reason": "invalid",
+        "report": "invalid"
+      }
+    },
+    {
+      "name": "a guard band wider than the tolerance is an invalid inspection",
+      "variables": { "guard_band": 0.5 },
+      "status": "failed",
+      "expect": {
+        "pass": "invalid",
+        "limits": "invalid"
+      }
+    }
+  ]
+}

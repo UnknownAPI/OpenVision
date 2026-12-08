@@ -38,6 +38,7 @@ Requires stable Rust (1.85 or newer).
 ```sh
 cargo run -p ov-cli -- run examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
+cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
 cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- nodes
 ```
@@ -53,6 +54,12 @@ pnpm tauri dev
 
 Then open `examples/foreground-ratio/foreground_ratio.ovflow.json` and press
 Run. A workflow saved from the editor runs unchanged with `ov run`.
+
+`examples/dimensional-inspection` judges a list of measurements against a
+tolerance. It needs no image and shows the programming model: a structure
+constant, an enum that selects the strategy, configuration variables,
+expressions, generic collection nodes, and types and functions contributed
+by the example extension ([examples/dimensional-inspection/README.md](examples/dimensional-inspection/README.md)).
 
 ## Documentation
 

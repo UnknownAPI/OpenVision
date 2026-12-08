@@ -14,6 +14,8 @@ import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunView } from '$lib/bindings/RunView';
 import brokenDocumentJson from './fixtures/broken-document.json';
 import catalogJson from './fixtures/catalog.json';
+import dimensionalDocumentJson from './fixtures/dimensional-document.json';
+import dimensionalRunJson from './fixtures/dimensional-run.json';
 import documentJson from './fixtures/document.json';
 import expressionChecksJson from './fixtures/expression-checks.json';
 import expressionsDocumentJson from './fixtures/expressions-document.json';
@@ -35,6 +37,9 @@ export const fixtures = {
   /** What the backend answered for a few drafts in `expressionsDocument`. */
   expressionChecks: () =>
     clone<{ target: ExpressionTarget; text: string; result: ExpressionCheck }[]>(expressionChecksJson),
+  /** The dimensional-inspection example: structures, an enum, a list, an opaque value. */
+  dimensionalDocument: () => clone<DocumentState>(dimensionalDocumentJson),
+  dimensionalRun: () => clone<RunView>(dimensionalRunJson),
   run: () => clone<RunView>(runJson),
   failedRun: () => clone<RunView>(failedRunJson),
   /** The encoded preview of the first image of `run`, as served by the app. */

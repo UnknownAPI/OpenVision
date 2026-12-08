@@ -1,7 +1,7 @@
 {
   "extensions": [
     {
-      "description": "Demonstrates contributing a node through the public SDK.",
+      "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
       "id": "example.imaging",
       "license": "Apache-2.0",
       "name": "Example Imaging Extension",
@@ -232,6 +232,66 @@
       },
       "extension": "openvision.std",
       "signature": "cos(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The signed deviation of a value from the nominal of a tolerance.",
+        "id": "example.deviation",
+        "params": [
+          {
+            "name": "value",
+            "type": "core.float"
+          },
+          {
+            "name": "tolerance",
+            "type": "example.tolerance"
+          }
+        ],
+        "result": "core.float",
+        "type_params": []
+      },
+      "extension": "example.imaging",
+      "signature": "example.deviation(value: core.float, tolerance: example.tolerance) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "The acceptance interval of a tolerance, narrowed on both sides by a guard band.",
+        "id": "example.limits",
+        "params": [
+          {
+            "name": "tolerance",
+            "type": "example.tolerance"
+          },
+          {
+            "name": "guard_band",
+            "type": "core.float"
+          }
+        ],
+        "result": "example.limits",
+        "type_params": []
+      },
+      "extension": "example.imaging",
+      "signature": "example.limits(tolerance: example.tolerance, guard_band: core.float) -> example.limits"
+    },
+    {
+      "definition": {
+        "description": "Whether a value lies within the limits, bounds included.",
+        "id": "example.within",
+        "params": [
+          {
+            "name": "value",
+            "type": "core.float"
+          },
+          {
+            "name": "limits",
+            "type": "example.limits"
+          }
+        ],
+        "result": "core.bool",
+        "type_params": []
+      },
+      "extension": "example.imaging",
+      "signature": "example.within(value: core.float, limits: example.limits) -> core.bool"
     },
     {
       "definition": {
@@ -787,6 +847,124 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Dimensions/Example",
+        "description": "The fields of a Dimension Report.",
+        "display_name": "Dimension Report Fields",
+        "id": "example.dimension_report.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Dimension Report",
+            "id": "value",
+            "type": "example.dimension_report"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Number of measurements.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "Their arithmetic mean.",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "description": "The smallest measurement.",
+            "display_name": "Smallest",
+            "id": "smallest",
+            "type": "core.float"
+          },
+          {
+            "description": "The largest measurement.",
+            "display_name": "Largest",
+            "id": "largest",
+            "type": "core.float"
+          },
+          {
+            "description": "The signed deviation from the nominal that is largest in magnitude.",
+            "display_name": "Worst Deviation",
+            "id": "worst_deviation",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Dimensions/Example",
+        "description": "Builds a Dimension Report from its fields.",
+        "display_name": "Make Dimension Report",
+        "id": "example.dimension_report.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Number of measurements.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Their arithmetic mean.",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The smallest measurement.",
+            "display_name": "Smallest",
+            "id": "smallest",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The largest measurement.",
+            "display_name": "Largest",
+            "id": "largest",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The signed deviation from the nominal that is largest in magnitude.",
+            "display_name": "Worst Deviation",
+            "id": "worst_deviation",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Dimension Report",
+            "id": "value",
+            "type": "example.dimension_report"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image/Example",
         "description": "Mirrors an image along the chosen axis.",
         "display_name": "Flip",
@@ -846,6 +1024,193 @@
             "display_name": "Image",
             "id": "image",
             "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Dimensions/Example",
+        "description": "The lower and upper bound of an acceptance interval.",
+        "display_name": "Limit Bounds",
+        "id": "example.limits.bounds",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Limits",
+            "id": "limits",
+            "type": "example.limits"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Lower",
+            "id": "lower",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Upper",
+            "id": "upper",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Collections/Example",
+        "description": "The list without repeated items; the first occurrence is kept.",
+        "display_name": "Distinct",
+        "id": "example.list.distinct",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "List",
+            "id": "list",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "equatable"
+            ],
+            "description": "The type of the items.",
+            "display_name": "Element",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Dimensions/Example",
+        "description": "The fields of a Tolerance.",
+        "display_name": "Tolerance Fields",
+        "id": "example.tolerance.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Tolerance",
+            "id": "value",
+            "type": "example.tolerance"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The intended dimension.",
+            "display_name": "Nominal",
+            "id": "nominal",
+            "type": "core.float"
+          },
+          {
+            "description": "Permitted deviation below the nominal (not negative).",
+            "display_name": "Minus",
+            "id": "minus",
+            "type": "core.float"
+          },
+          {
+            "description": "Permitted deviation above the nominal (not negative).",
+            "display_name": "Plus",
+            "id": "plus",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Dimensions/Example",
+        "description": "Builds a Tolerance from its fields.",
+        "display_name": "Make Tolerance",
+        "id": "example.tolerance.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The intended dimension.",
+            "display_name": "Nominal",
+            "id": "nominal",
+            "type": "core.float"
+          },
+          {
+            "default": 0.1,
+            "description": "Permitted deviation below the nominal (not negative).",
+            "display_name": "Minus",
+            "id": "minus",
+            "type": "core.float"
+          },
+          {
+            "default": 0.1,
+            "description": "Permitted deviation above the nominal (not negative).",
+            "display_name": "Plus",
+            "id": "plus",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Tolerance",
+            "id": "value",
+            "type": "example.tolerance"
           }
         ],
         "type_params": [],
@@ -3205,6 +3570,52 @@
       "capabilities": {
         "comparable": false,
         "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "serializable": true
+      },
+      "description": "Summary of the measurements of one dimension.",
+      "display_name": "Dimension Report",
+      "fields": [
+        {
+          "description": "Number of measurements.",
+          "display_name": "Count",
+          "id": "count",
+          "type": "core.int"
+        },
+        {
+          "description": "Their arithmetic mean.",
+          "display_name": "Mean",
+          "id": "mean",
+          "type": "core.float"
+        },
+        {
+          "description": "The smallest measurement.",
+          "display_name": "Smallest",
+          "id": "smallest",
+          "type": "core.float"
+        },
+        {
+          "description": "The largest measurement.",
+          "display_name": "Largest",
+          "id": "largest",
+          "type": "core.float"
+        },
+        {
+          "description": "The signed deviation from the nominal that is largest in magnitude.",
+          "display_name": "Worst Deviation",
+          "id": "worst_deviation",
+          "type": "core.float"
+        }
+      ],
+      "id": "example.dimension_report",
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
         "hashable": true,
         "numeric": false,
         "serializable": true
@@ -3232,6 +3643,83 @@
           "id": "both"
         }
       ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "serializable": true
+      },
+      "default": "every",
+      "description": "How a set of measurements is judged against its limits.",
+      "display_name": "Inspection Mode",
+      "id": "example.inspection_mode",
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Each measurement must lie within the limits.",
+          "display_name": "Every Measurement",
+          "id": "every"
+        },
+        {
+          "description": "The mean of the measurements must lie within the limits.",
+          "display_name": "Mean",
+          "id": "mean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "serializable": false
+      },
+      "description": "The acceptance interval of a dimension, bounds included.",
+      "display_name": "Limits",
+      "id": "example.limits",
+      "kind": "opaque",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "serializable": true
+      },
+      "description": "A nominal dimension and how far a measurement may deviate from it.",
+      "display_name": "Tolerance",
+      "fields": [
+        {
+          "description": "The intended dimension.",
+          "display_name": "Nominal",
+          "id": "nominal",
+          "type": "core.float"
+        },
+        {
+          "default": 0.1,
+          "description": "Permitted deviation below the nominal (not negative).",
+          "display_name": "Minus",
+          "id": "minus",
+          "type": "core.float"
+        },
+        {
+          "default": 0.1,
+          "description": "Permitted deviation above the nominal (not negative).",
+          "display_name": "Plus",
+          "id": "plus",
+          "type": "core.float"
+        }
+      ],
+      "id": "example.tolerance",
+      "kind": "struct",
+      "params": []
     },
     {
       "capabilities": {

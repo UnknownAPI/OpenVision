@@ -1,0 +1,257 @@
+{
+  "node_outputs": {
+    "count": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 4
+      }
+    ],
+    "high": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 10.125
+      }
+    ],
+    "largest": [
+      {
+        "image": null,
+        "port": "item",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          },
+          "value": 10.125
+        }
+      }
+    ],
+    "limits": [
+      {
+        "image": null,
+        "port": "result",
+        "value": {
+          "display": "[9.75, 10.25]",
+          "fields": [
+            {
+              "name": "lower",
+              "value": 9.75
+            },
+            {
+              "name": "upper",
+              "value": 10.25
+            },
+            {
+              "name": "width",
+              "value": 0.5
+            }
+          ],
+          "type": "example.limits"
+        }
+      }
+    ],
+    "low": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 9.75
+      }
+    ],
+    "pass": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "reason": [
+      {
+        "image": null,
+        "port": "result",
+        "value": "within limits"
+      }
+    ],
+    "report": [
+      {
+        "image": null,
+        "port": "value",
+        "value": {
+          "fields": [
+            {
+              "name": "count",
+              "value": 4
+            },
+            {
+              "name": "mean",
+              "value": 10.0
+            },
+            {
+              "name": "smallest",
+              "value": 9.75
+            },
+            {
+              "name": "largest",
+              "value": 10.125
+            },
+            {
+              "name": "worst_deviation",
+              "value": -0.25
+            }
+          ],
+          "kind": "struct",
+          "type": "example.dimension_report"
+        }
+      }
+    ],
+    "smallest": [
+      {
+        "image": null,
+        "port": "item",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          },
+          "value": 9.75
+        }
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "node": "count",
+        "node_type": "std.list.length",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "largest",
+        "node_type": "std.list.max",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "high",
+        "node_type": "std.optional.require",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "limits",
+        "node_type": "std.value.identity",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "smallest",
+        "node_type": "std.list.min",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "low",
+        "node_type": "std.optional.require",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "report",
+        "node_type": "example.dimension_report.make",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "pass",
+        "node_type": "std.value.identity",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "reason",
+        "node_type": "std.value.identity",
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "limits": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": {
+          "display": "[9.75, 10.25]",
+          "fields": [
+            {
+              "name": "lower",
+              "value": 9.75
+            },
+            {
+              "name": "upper",
+              "value": 10.25
+            },
+            {
+              "name": "width",
+              "value": 0.5
+            }
+          ],
+          "type": "example.limits"
+        }
+      },
+      "pass": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": true
+      },
+      "reason": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": "within limits"
+      },
+      "report": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": {
+          "fields": [
+            {
+              "name": "count",
+              "value": 4
+            },
+            {
+              "name": "mean",
+              "value": 10.0
+            },
+            {
+              "name": "smallest",
+              "value": 9.75
+            },
+            {
+              "name": "largest",
+              "value": 10.125
+            },
+            {
+              "name": "worst_deviation",
+              "value": -0.25
+            }
+          ],
+          "kind": "struct",
+          "type": "example.dimension_report"
+        }
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

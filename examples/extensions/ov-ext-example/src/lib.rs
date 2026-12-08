@@ -4,6 +4,8 @@
 //! standard library or the CLI's command logic knows about the node defined
 //! here; the host application merely loads the extension into its registry.
 
+pub mod dimensions;
+
 use ov_core::{
     EnumVariant, ExecContext, Extension, ExtensionId, ExtensionManifest, Image, InputDefinition,
     Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId,
@@ -25,7 +27,9 @@ impl Extension for ExampleExtension {
             version: Version::new(0, 1, 0),
             sdk_version: SDK_VERSION,
             license: "Apache-2.0".into(),
-            description: "Demonstrates contributing a node through the public SDK.".into(),
+            description:
+                "Demonstrates contributing nodes, types and functions through the public SDK."
+                    .into(),
         }
     }
 
@@ -80,7 +84,7 @@ impl Extension for ExampleExtension {
                 )),
             stateless(flip),
         );
-        Ok(())
+        dimensions::register(registrar)
     }
 }
 
