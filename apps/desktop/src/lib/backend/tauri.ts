@@ -8,6 +8,7 @@ import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { Histogram } from '$lib/bindings/Histogram';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { Literal } from '$lib/bindings/Literal';
 import type { Overlay } from '$lib/bindings/Overlay';
 import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
@@ -47,6 +48,9 @@ export const tauriBackend: Backend = {
   placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
   imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
   imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
+  pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
+  unpinImage: (image) => call<void>('unpin_image', { image }),
+  pinnedImages: () => call<PinnedImage[]>('pinned_images'),
   undo: () => call<DocumentState>('undo'),
   redo: () => call<DocumentState>('redo'),
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),

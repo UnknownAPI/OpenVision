@@ -18,6 +18,7 @@ beforeAll(registerBuiltins);
 
 const blank = (id: string): ViewerSnapshot => ({
   id,
+  pane: 'primary',
   ready: false,
   drawn: false,
   paints: 0,

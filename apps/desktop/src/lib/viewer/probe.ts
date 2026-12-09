@@ -29,6 +29,8 @@ export interface ProbeHandle {
 export interface ViewerSnapshot {
   /** Which viewer: stable for the lifetime of the panel. */
   id: string;
+  /** The main viewer or the comparison pane. */
+  pane: 'primary' | 'compare';
   /**
    * True when the image has arrived and nothing the viewer asked the
    * backend for (an overlay, a moved handle, a finished drag) is
@@ -48,6 +50,9 @@ export interface ViewerSnapshot {
     height: number;
     origin_x: number;
     origin_y: number;
+    handle: number;
+    /** A pinned image, kept from an earlier run. */
+    pinned: boolean;
   } | null;
   /** The coordinate space of `view`: the image's source pixels. */
   raster: { width: number; height: number } | null;

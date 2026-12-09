@@ -216,9 +216,17 @@ the session's `ImageStore` and are fetched separately by handle.
   until the next run finishes, or the document is replaced.
 - **Staleness:** handle numbers are never reused within a session. A stale
   handle resolves to an error, never to a different image.
-- **Memory:** the store holds only the images of the last run. They are
+- **Memory:** the store holds the images of the last run. They are
   reference-counted views of the buffers the nodes produced — storing them
   copies no pixels — and are all released when the next run completes.
+- **Pinned images:** `pin_image(handle, label)` keeps an image of the last
+  run beyond later runs under a new handle of its own (`PinnedImage`, no
+  pixel copy); `unpin_image` releases it, `pinned_images` lists them. At
+  most `MAX_PINNED_IMAGES` (16) and `MAX_PINNED_BYTES` (1 GiB), otherwise
+  `pin_limit`. Pins are released when the document is replaced or closed.
+- **Analysis:** `image_histogram(handle, region)` and
+  `image_profile(handle, from, to)` compute histograms and intensity profiles
+  from the source pixels of a run or pinned image (`ov_session::analysis`).
 
 `encode_preview(image, max_dimension)` turns an image into the binary preview
 format a frontend draws; see [desktop.md](desktop.md#image-transport).
@@ -229,7 +237,7 @@ Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
 is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
 `workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
 `nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`,
-`overlay`, `placement`), a
+`overlay`, `placement`, `analysis`, `pin_limit`), a
 human-readable `message` and any `diagnostics`.
 
 ## Generated TypeScript types

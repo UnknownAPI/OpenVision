@@ -1169,8 +1169,59 @@ fn example_run_exposes_intermediate_images_through_handles() {
         Err(SessionError::StaleImage(_))
     ));
 
+    // A pinned image survives the next run under its own handle, without
+    // a copy of its pixels; unpinning releases it; pins are bounded.
+    let current = image_of(&second, "threshold");
+    let pin = s
+        .pin_image(current.handle, "threshold.image".into())
+        .unwrap();
+    assert_ne!(pin.info.handle, current.handle);
+    assert_eq!(
+        (pin.pinned_from, pin.label.as_str()),
+        (current.handle, "threshold.image")
+    );
+    assert_eq!(
+        (pin.info.width, pin.info.format),
+        (current.width, current.format)
+    );
+    let third = s.run().unwrap();
+    assert!(matches!(
+        s.image(current.handle),
+        Err(SessionError::StaleImage(_))
+    ));
+    let kept = s.image(pin.info.handle).unwrap();
+    assert_eq!(
+        kept.data(),
+        s.image(image_of(&third, "threshold").handle)
+            .unwrap()
+            .data()
+    );
+    assert_eq!(s.pinned_images(), vec![pin.clone()]);
+    assert_eq!(s.retained_images(), 5);
+    assert_eq!(s.image_histogram(pin.info.handle, None).unwrap().pixels, 16);
+    // A pin of a pin, or of a stale handle, is refused as stale.
+    assert!(matches!(
+        s.pin_image(pin.info.handle, "again".into()),
+        Err(SessionError::StaleImage(_))
+    ));
+    let mut pins = vec![pin.info.handle];
+    let fresh = image_of(&third, "threshold").handle;
+    while pins.len() < ov_session::MAX_PINNED_IMAGES {
+        pins.push(s.pin_image(fresh, "more".into()).unwrap().info.handle);
+    }
+    let error = ErrorView::from(&s.pin_image(fresh, "one too many".into()).unwrap_err());
+    assert_eq!(error.kind, "pin_limit");
+    s.unpin_image(pin.info.handle).unwrap();
+    assert!(matches!(
+        s.image(pin.info.handle),
+        Err(SessionError::StaleImage(_))
+    ));
+    assert!(s.unpin_image(pin.info.handle).is_err());
+    assert_eq!(s.pinned_images().len(), ov_session::MAX_PINNED_IMAGES - 1);
+
     s.close_document();
     assert_eq!(s.retained_images(), 0);
+    assert!(s.pinned_images().is_empty());
     assert!(s.last_run().is_none());
 }
 

@@ -409,6 +409,22 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "pin_image",
+            "Pin an image",
+            Permission::Read,
+            false,
+            "Keeps an image of the last run across later runs of the document, under a new handle (no copy of its pixels), so that it can be compared with later results; or, with `unpin`, releases a pinned image. At most 16 pinned images and 1 GiB. Returns the pinned images. Changes no file.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`, or with `unpin` a pinned handle."},
+                    "label": {"type": "string"},
+                    "unpin": {"type": "boolean"}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
             "placements_for_image",
             "Placements for an image",
             Permission::Read,

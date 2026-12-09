@@ -14,6 +14,7 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { Histogram } from '$lib/bindings/Histogram';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PixelRect } from '$lib/bindings/PixelRect';
 import type { Placement } from '$lib/bindings/Placement';
 import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
@@ -114,6 +115,10 @@ export interface Backend {
    * pixel of length (nearest pixel).
    */
   imageProfile(handle: ImageHandle, from: [number, number], to: [number, number]): Promise<Profile>;
+  /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
+  pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;
+  unpinImage(handle: ImageHandle): Promise<void>;
+  pinnedImages(): Promise<PinnedImage[]>;
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
   confirm(message: string): Promise<boolean>;

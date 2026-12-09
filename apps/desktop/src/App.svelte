@@ -121,7 +121,14 @@
       <Resizable.PaneGroup direction="vertical">
         <Resizable.Pane defaultSize={58} minSize={15}><Inspector {model} /></Resizable.Pane>
         <Resizable.Handle />
-        <Resizable.Pane defaultSize={42} minSize={15}><ImageViewer {model} /></Resizable.Pane>
+        <Resizable.Pane defaultSize={42} minSize={15}>
+          <div class="flex h-full min-h-0">
+            <div class="min-w-0 flex-1"><ImageViewer {model} /></div>
+            {#if model.comparing}
+              <div class="min-w-0 flex-1 border-l" data-testid="compare-pane"><ImageViewer {model} pane="compare" /></div>
+            {/if}
+          </div>
+        </Resizable.Pane>
       </Resizable.PaneGroup>
     </Resizable.Pane>
   </Resizable.PaneGroup>

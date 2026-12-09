@@ -42,20 +42,60 @@ pub struct ImageInfo {
     pub source: u64,
 }
 
-/// The images of the most recent run.
+/// Most images a session keeps pinned.
+pub const MAX_PINNED_IMAGES: usize = 16;
+/// Most pixel bytes a session keeps pinned (images shared by several pins
+/// count once per pin: the bound is conservative).
+pub const MAX_PINNED_BYTES: usize = 1 << 30;
+
+/// An image kept across runs at someone's request, under its own handle.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PinnedImage {
+    /// The pinned image; `info.handle` is the pin's own handle, distinct
+    /// from the run handle it was pinned from.
+    pub info: ImageInfo,
+    /// What the person called it (by default the output it came from).
+    pub label: String,
+    /// The run handle it was pinned from.
+    pub pinned_from: ImageHandle,
+}
+
+/// Why an image could not be pinned.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum PinError {
+    #[error("at most {MAX_PINNED_IMAGES} images can be pinned; unpin one first")]
+    TooMany,
+    #[error("pinning this image would keep more than {} MiB pinned; unpin one first", MAX_PINNED_BYTES >> 20)]
+    TooLarge,
+}
+
+/// The images of the most recent run, and the images pinned across runs.
+///
+/// Run images are released when the next run is stored; pinned ones only
+/// when they are unpinned or the document changes. Both are bounded: a run
+/// by what it produces, pins by [`MAX_PINNED_IMAGES`] and
+/// [`MAX_PINNED_BYTES`].
 #[derive(Default)]
 pub struct ImageStore {
     next: u64,
     images: BTreeMap<ImageHandle, Image>,
+    pinned: BTreeMap<ImageHandle, (Image, PinnedImage)>,
 }
 
 impl ImageStore {
     /// Keeps `image` alive and returns a new handle for it.
     pub fn insert(&mut self, image: Image) -> ImageInfo {
+        let info = self.describe(&image);
+        self.images.insert(info.handle, image);
+        info
+    }
+
+    /// Metadata of `image` under a new handle.
+    fn describe(&mut self, image: &Image) -> ImageInfo {
         self.next += 1;
-        let handle = ImageHandle(self.next);
-        let info = ImageInfo {
-            handle,
+        ImageInfo {
+            handle: ImageHandle(self.next),
             width: image.width(),
             height: image.height(),
             format: image.format(),
@@ -63,27 +103,73 @@ impl ImageStore {
             origin_x: image.spatial().origin_x,
             origin_y: image.spatial().origin_y,
             source: image.source(),
-        };
-        self.images.insert(handle, image);
-        info
+        }
     }
 
-    /// The image for a handle, or `None` if the handle is stale or unknown.
+    /// The image for a handle (of the last run or pinned), or `None` if the
+    /// handle is stale or unknown.
     pub fn get(&self, handle: ImageHandle) -> Option<&Image> {
-        self.images.get(&handle)
+        self.images
+            .get(&handle)
+            .or_else(|| self.pinned.get(&handle).map(|(image, _)| image))
     }
 
-    /// Releases every image. All outstanding handles become stale.
+    /// Releases the images of the last run; pinned images stay. Their
+    /// handles become stale.
     pub fn clear(&mut self) {
         self.images.clear();
     }
 
+    /// Releases every image, pinned ones included.
+    pub fn clear_all(&mut self) {
+        self.images.clear();
+        self.pinned.clear();
+    }
+
+    /// Keeps the run image `handle` beyond the next run, under a new handle.
+    /// No pixels are copied. `None` if the handle is not a run image.
+    pub fn pin(
+        &mut self,
+        handle: ImageHandle,
+        label: String,
+    ) -> Option<Result<PinnedImage, PinError>> {
+        let image = self.images.get(&handle)?.clone();
+        if self.pinned.len() >= MAX_PINNED_IMAGES {
+            return Some(Err(PinError::TooMany));
+        }
+        let held: usize = self.pinned.values().map(|(i, _)| i.data().len()).sum();
+        if held + image.data().len() > MAX_PINNED_BYTES {
+            return Some(Err(PinError::TooLarge));
+        }
+        // A pin is a handle of its own, never reused, so a pin and the run
+        // image it came from stay distinguishable.
+        let info = self.describe(&image);
+        let pin = PinnedImage {
+            info,
+            label,
+            pinned_from: handle,
+        };
+        self.pinned.insert(pin.info.handle, (image, pin.clone()));
+        Some(Ok(pin))
+    }
+
+    /// Releases a pinned image; `false` if `handle` is not pinned.
+    pub fn unpin(&mut self, handle: ImageHandle) -> bool {
+        self.pinned.remove(&handle).is_some()
+    }
+
+    /// The pinned images, oldest first.
+    pub fn pinned(&self) -> Vec<PinnedImage> {
+        self.pinned.values().map(|(_, pin)| pin.clone()).collect()
+    }
+
+    /// Images held: those of the last run and the pinned ones.
     pub fn len(&self) -> usize {
-        self.images.len()
+        self.images.len() + self.pinned.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.images.is_empty()
+        self.images.is_empty() && self.pinned.is_empty()
     }
 }
 

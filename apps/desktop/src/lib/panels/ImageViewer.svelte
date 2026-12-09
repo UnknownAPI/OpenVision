@@ -9,7 +9,12 @@
   // when the last run found one from its frame to the image's.
   import { untrack } from 'svelte';
   import ChartColumn from '@lucide/svelte/icons/chart-column';
+  import Columns2 from '@lucide/svelte/icons/columns-2';
+  import Link from '@lucide/svelte/icons/link';
   import Maximize from '@lucide/svelte/icons/maximize';
+  import Pin from '@lucide/svelte/icons/pin';
+  import PinOff from '@lucide/svelte/icons/pin-off';
+  import X from '@lucide/svelte/icons/x';
   import Spline from '@lucide/svelte/icons/spline';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -44,29 +49,50 @@
   import type { RegionRequest } from '$lib/backend/preview';
   import { centered, fit, toImage, zoomAt, type ViewTransform } from '$lib/viewer/transform';
 
-  let { model }: { model: AppModel } = $props();
+  // `pane`: the main viewer, or the second pane shown for comparison. Only
+  // the main pane edits values; each pane chooses its own image.
+  let { model, pane = 'primary' }: { model: AppModel; pane?: 'primary' | 'compare' } = $props();
 
   interface Entry {
     key: string;
     node: string;
     port: string;
     info: ImageInfo;
+    /** A pinned image (kept from an earlier run): `node` is its label. */
+    pinned: boolean;
   }
 
   /** Every image produced by the last run, in execution order, nested ones included. */
   const images = $derived.by<Entry[]>(() =>
-    runImages(model.run).map((value) => ({ key: value.key, node: value.path, port: value.port, info: value.info })),
+    runImages(model.run).map((value) => ({ key: value.key, node: value.path, port: value.port, info: value.info, pinned: false })),
+  );
+  /** The images pinned across runs. */
+  const pinnedEntries = $derived.by<Entry[]>(() =>
+    model.pins.map((pin) => ({ key: `pin:${pin.info.handle}`, node: pin.label, port: '', info: pin.info, pinned: true })),
   );
 
   const current = $derived.by<Entry | null>(() => {
+    if (pane === 'compare') {
+      const all = [...images, ...pinnedEntries];
+      return all.find((e) => e.key === model.compareKey) ?? pinnedEntries.at(-1) ?? images[0] ?? null;
+    }
+    const pin = model.pinSelection;
+    const pinned = pin === null ? null : pinnedEntries.find((e) => e.info.handle === pin);
+    if (pinned) return pinned;
     const selected = model.imageSelection;
     const match = selected && images.find((e) => e.node === selected.node && e.port === selected.port);
     return match ?? images[0] ?? null;
   });
+  /** Values are edited in the main pane, over an image of the last run only. */
+  const editable = $derived(pane === 'primary' && current !== null && !current.pinned);
+  const editTarget = $derived(editable ? model.editTarget : null);
+  const editedValue = $derived(editable ? model.editedValue : null);
   const handle = $derived(current?.info.handle);
 
   /** Overlays of run values: the selected node's outputs and those chosen in the inspector. */
   const runOverlays = $derived.by<Overlay[]>(() => {
+    // A pinned image is from an earlier run: this run's overlays are not its own.
+    if (current?.pinned) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
     const shown = new Set(model.shownOverlays);
     return runValues(model.run)
@@ -101,8 +127,8 @@
   const candidateKey = (candidate: PlacementCandidate) => `${candidate.node}.${candidate.port}`;
 
   $effect(() => {
-    const target = model.editTarget;
-    const constant = model.editedValue;
+    const target = editTarget;
+    const constant = editedValue;
     const info = current?.info ?? null;
     const chosen = placementKey;
     let cancelled = false;
@@ -397,7 +423,7 @@
 
   /** Asks the backend where the dragged handle puts the constant; one request at a time. */
   function requestMove(x: number, y: number) {
-    const target = model.editTarget;
+    const target = editTarget;
     const drag = dragged;
     if (!target || !drag) return;
     if (moving) {
@@ -431,7 +457,7 @@
   /** Applies the drag as one edit: one revision, one undo step. */
   async function finishDrag() {
     const drag = dragged;
-    const target = model.editTarget;
+    const target = editTarget;
     // Let the last requested position arrive.
     while (moving) await new Promise((resolve) => setTimeout(resolve, 5));
     const moved = drag?.moved;
@@ -588,6 +614,45 @@
     });
   });
 
+  /** Shows the image `key` chosen in the list. */
+  function choose(key: string) {
+    if (pane === 'compare') {
+      model.compareKey = key;
+      return;
+    }
+    const pin = pinnedEntries.find((e) => e.key === key);
+    if (pin) {
+      model.pinSelection = pin.info.handle;
+      return;
+    }
+    const entry = images.find((e) => e.key === key);
+    model.pinSelection = null;
+    if (entry) model.imageSelection = { node: entry.node, port: entry.port };
+  }
+
+  // Panes showing images of the same geometry (size, frame, origin) move
+  // together: a pane publishes the view it moved to, the others follow it.
+  const geometry = $derived(
+    current ? `${current.info.width}×${current.info.height} ${current.info.frame} (${current.info.origin_x}, ${current.info.origin_y})` : null,
+  );
+  $effect(() => {
+    const own = { scale: view.scale, x: view.x, y: view.y };
+    const shape = geometry;
+    if (!model.comparing || !model.syncViews || !shape || !preview) return;
+    untrack(() => {
+      const shared = model.sharedView;
+      if (shared && shared.geometry === shape && shared.scale === own.scale && shared.x === own.x && shared.y === own.y) return;
+      model.sharedView = { ...own, geometry: shape, from: probeId };
+    });
+  });
+  $effect(() => {
+    const shared = model.sharedView;
+    if (!shared || shared.from === probeId || !model.comparing || !model.syncViews || shared.geometry !== geometry) return;
+    untrack(() => {
+      if (view.scale !== shared.scale || view.x !== shared.x || view.y !== shared.y) view = { scale: shared.scale, x: shared.x, y: shared.y };
+    });
+  });
+
   // What the test interface reports about this viewer (`viewer/probe.ts`):
   // read-only copies of its state, the handles in window coordinates.
   const probeId = `image-viewer-${Math.random().toString(36).slice(2, 8)}`;
@@ -595,9 +660,10 @@
     const info = current?.info ?? null;
     const box = container?.getBoundingClientRect() ?? null;
     const raster = preview && source ? { ...source } : null;
-    const target = model.editTarget;
+    const target = editTarget;
     return {
       id: probeId,
+      pane,
       ready:
         preview !== null &&
         !moving &&
@@ -615,7 +681,17 @@
       paints,
       image:
         current && info
-          ? { node: current.node, port: current.port, frame: info.frame, width: info.width, height: info.height, origin_x: info.origin_x, origin_y: info.origin_y }
+          ? {
+              node: current.node,
+              port: current.port,
+              frame: info.frame,
+              width: info.width,
+              height: info.height,
+              origin_x: info.origin_x,
+              origin_y: info.origin_y,
+              handle: info.handle,
+              pinned: current.pinned,
+            }
           : null,
       raster,
       area: box ? { left: box.left, top: box.top, width: box.width, height: box.height } : null,
@@ -693,19 +769,68 @@
     <select
       class="ov-select ml-1 min-w-0 flex-1 font-mono font-normal normal-case"
       aria-label="Image output"
-      disabled={images.length === 0}
+      disabled={images.length + pinnedEntries.length === 0}
       value={current?.key ?? ''}
-      onchange={(event) => {
-        const entry = images.find((e) => e.key === event.currentTarget.value);
-        if (entry) model.imageSelection = { node: entry.node, port: entry.port };
-      }}
+      onchange={(event) => choose(event.currentTarget.value)}
     >
       {#each images as entry (entry.key)}
         <option value={entry.key}>{entry.node}.{entry.port}</option>
       {:else}
         <option value="">no images</option>
       {/each}
+      {#if pinnedEntries.length > 0}
+        <optgroup label="Pinned">
+          {#each pinnedEntries as entry (entry.key)}
+            <option value={entry.key}>📌 {entry.node}</option>
+          {/each}
+        </optgroup>
+      {/if}
     </select>
+    {#if current?.pinned}
+      <Button variant="ghost" size="icon-xs" title="Unpin this image" aria-label="Unpin" onclick={() => current && model.unpinImage(current.info.handle)}>
+        <PinOff />
+      </Button>
+    {:else}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        title="Pin this image: keep it after the next run, to compare with later results"
+        aria-label="Pin"
+        disabled={!current}
+        onclick={() => current && model.pinImage(current.info.handle, `${current.node}.${current.port} (revision ${model.run?.revision ?? '?'})`)}
+      >
+        <Pin />
+      </Button>
+    {/if}
+    {#if pane === 'primary'}
+      <Button
+        variant={model.comparing ? 'secondary' : 'ghost'}
+        size="icon-xs"
+        title="Compare: show a second image beside this one"
+        aria-label="Compare"
+        aria-pressed={model.comparing}
+        disabled={!preview}
+        onclick={() => (model.comparing = !model.comparing)}
+      >
+        <Columns2 />
+      </Button>
+      {#if model.comparing}
+        <Button
+          variant={model.syncViews ? 'secondary' : 'ghost'}
+          size="icon-xs"
+          title="Move both panes together when their images have the same size, frame and origin"
+          aria-label="Link views"
+          aria-pressed={model.syncViews}
+          onclick={() => (model.syncViews = !model.syncViews)}
+        >
+          <Link />
+        </Button>
+      {/if}
+    {:else}
+      <Button variant="ghost" size="icon-xs" title="Close the comparison" aria-label="Close comparison" onclick={() => (model.comparing = false)}>
+        <X />
+      </Button>
+    {/if}
     <Button
       variant={tool === 'profile' ? 'secondary' : 'ghost'}
       size="icon-xs"
@@ -758,7 +883,7 @@
       if (!preview) return;
       event.currentTarget.focus({ preventScroll: true });
       const point = local(event);
-      const base = model.editedValue;
+      const base = editedValue;
       const grabbed = current && source && base !== null ? hitHandle(handles, view, current.info, source, point.x, point.y) : null;
       if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null, before: edited };
       else if (tool === 'profile' && source) {
@@ -807,9 +932,9 @@
           >not drawn: frame {hiddenFrames.join(', ')} ≠ {current.info.frame}</span
         >
       {/if}
-      {#if model.editTarget}
+      {#if editTarget}
         <span class="text-primary" data-testid="overlay-editing"
-          >editing {editLabel(model.editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
+          >editing {editLabel(editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
         >
         <button class="underline" onclick={() => model.editInImage(null)}>done</button>
         {#if placed}

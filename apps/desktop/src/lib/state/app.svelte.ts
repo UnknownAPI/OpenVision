@@ -14,6 +14,7 @@ import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { OutputView } from '$lib/bindings/OutputView';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
@@ -79,6 +80,21 @@ export class AppModel {
   error = $state.raw<BackendError | null>(null);
   selection = $state.raw<NodeId[]>([]);
   imageSelection = $state.raw<ImageSelection | null>(null);
+  /** Images kept across runs (`pinImage`); released with the document. */
+  pins = $state.raw<PinnedImage[]>([]);
+  /** A pinned image shown instead of a run image, by its handle. */
+  pinSelection = $state<number | null>(null);
+  /** Whether the image viewer shows a second pane for comparison. */
+  comparing = $state(false);
+  /** What the comparison pane shows: a run image key (`valueKey`) or `pin:<handle>`. */
+  compareKey = $state<string | null>(null);
+  /** Whether panes showing images of the same geometry move together. */
+  syncViews = $state(true);
+  /**
+   * The last view a pane moved to, for panes of the same geometry
+   * (`geometry`: size, frame and origin) to follow; `from` names the pane.
+   */
+  sharedView = $state.raw<{ scale: number; x: number; y: number; geometry: string; from: string } | null>(null);
   /** Run values (`valueKey`) whose overlays the viewer draws besides the selected node's. */
   shownOverlays = $state.raw<string[]>([]);
   /** The constant edited in the image viewer, if any. */
@@ -194,6 +210,9 @@ export class AppModel {
     this.run = null;
     this.selection = [];
     this.imageSelection = null;
+    this.pins = [];
+    this.pinSelection = null;
+    this.compareKey = null;
     this.shownOverlays = [];
     this.editTarget = null;
     this.diskConflict = false;
@@ -557,6 +576,25 @@ export class AppModel {
     // A workflow that cannot run has problems to show; a finished run has results.
     this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
+  }
+
+  /** Pins an image of the last run so that it outlives the next run. */
+  async pinImage(handle: number, label: string): Promise<PinnedImage | null> {
+    let pinned: PinnedImage | null = null;
+    await this.#guard(async () => {
+      pinned = await this.#backend.pinImage(handle, label);
+      this.pins = [...this.pins, pinned];
+    });
+    return pinned;
+  }
+
+  async unpinImage(handle: number): Promise<void> {
+    await this.#guard(async () => {
+      await this.#backend.unpinImage(handle);
+      this.pins = this.pins.filter((pin) => pin.info.handle !== handle);
+      if (this.pinSelection === handle) this.pinSelection = null;
+      if (this.compareKey === `pin:${handle}`) this.compareKey = null;
+    });
   }
 
   async cancelRun(): Promise<void> {

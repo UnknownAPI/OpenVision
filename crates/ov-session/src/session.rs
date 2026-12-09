@@ -333,6 +333,9 @@ pub enum SessionError {
     /// A histogram or profile could not be computed.
     #[error(transparent)]
     Analysis(#[from] crate::analysis::AnalysisError),
+    /// An image could not be pinned (`pin-limit`).
+    #[error(transparent)]
+    Pin(#[from] crate::images::PinError),
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -366,6 +369,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Overlay(_) => "overlay",
             SessionError::Placement { .. } => "placement",
             SessionError::Analysis(_) => "analysis",
+            SessionError::Pin(_) => "pin_limit",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
@@ -901,7 +905,8 @@ impl Session {
         self.document += 1;
         self.undo.clear();
         self.redo.clear();
-        self.images.clear();
+        // Pinned images belong to the document's work: they go with it.
+        self.images.clear_all();
         self.last_run = None;
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
@@ -1695,6 +1700,34 @@ impl Session {
         to: [f64; 2],
     ) -> Result<crate::analysis::Profile, SessionError> {
         Ok(crate::analysis::profile(&self.image(handle)?, from, to)?)
+    }
+
+    /// Keeps an image of the last run across runs, under a new handle (no
+    /// pixels are copied). Bounded: see `MAX_PINNED_IMAGES` and
+    /// `MAX_PINNED_BYTES`. Pins are released with the document.
+    pub fn pin_image(
+        &mut self,
+        handle: ImageHandle,
+        label: String,
+    ) -> Result<crate::images::PinnedImage, SessionError> {
+        match self.images.pin(handle, label) {
+            Some(result) => Ok(result?),
+            None => Err(SessionError::StaleImage(handle)),
+        }
+    }
+
+    /// Releases a pinned image.
+    pub fn unpin_image(&mut self, handle: ImageHandle) -> Result<(), SessionError> {
+        if self.images.unpin(handle) {
+            Ok(())
+        } else {
+            Err(SessionError::StaleImage(handle))
+        }
+    }
+
+    /// The pinned images, oldest first.
+    pub fn pinned_images(&self) -> Vec<crate::images::PinnedImage> {
+        self.images.pinned()
     }
 
     /// Number of images currently kept alive for the frontend.

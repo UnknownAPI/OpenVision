@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    Histogram, ImageHandle, ImageRequest, LayoutUpdate, PixelRect, PlacementCandidate,
+    Histogram, ImageHandle, ImageRequest, LayoutUpdate, PinnedImage, PixelRect, PlacementCandidate,
     PortDirection, PortRef, Profile, RunProgressView, RunView, Session, SessionError,
     encode_preview, encode_region, parse_image_request,
 };
@@ -213,6 +213,25 @@ fn image_profile(
 }
 
 #[tauri::command(async)]
+fn pin_image(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    label: String,
+) -> CommandResult<PinnedImage> {
+    state.session().pin_image(image, label).map_err(view)
+}
+
+#[tauri::command(async)]
+fn unpin_image(state: State<'_, AppState>, image: ImageHandle) -> CommandResult<()> {
+    state.session().unpin_image(image).map_err(view)
+}
+
+#[tauri::command(async)]
+fn pinned_images(state: State<'_, AppState>) -> Vec<PinnedImage> {
+    state.session().pinned_images()
+}
+
+#[tauri::command(async)]
 fn undo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.undo().map_err(view)?;
@@ -401,6 +420,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             move_handle,
             image_histogram,
             image_profile,
+            pin_image,
+            unpin_image,
+            pinned_images,
             undo,
             redo,
             update_layout,

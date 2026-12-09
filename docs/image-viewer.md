@@ -40,12 +40,24 @@ application on Windows by the end-to-end scenarios named below:
   image's frame and the length in pixels. `Esc` clears the segment; the
   segment is cleared when another image is shown.
 
+- **Pinned images.** *Pin* keeps the shown run image after later runs
+  (backend `pin_image`: a new handle, no pixel copy, at most 16 images and
+  1 GiB); pinned images are listed under *Pinned* in the image list and
+  *Unpin* releases them. A pinned image is shown without the current run's
+  overlays and cannot be edited over: it belongs to an earlier run.
+- **Comparison.** *Compare* shows a second pane beside the viewer with its
+  own image choice (by default the latest pinned image). With *Link views*
+  on, panes whose images have the same size, frame and origin pan and zoom
+  together; images of another geometry keep their own view. Only the main
+  pane edits values.
+
 The same histograms and profiles are offered to agents as the MCP tools
 `image_histogram` and `image_profile` ([mcp.md](mcp.md)).
 
 Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
 frames other than the image's, display look-up tables and contrast,
-comparison and pinning of several images, the layer manager, measurements
+synchronisation of images of different geometry through their frames,
+more than two panes, the layer manager, measurements
 in calibrated units (the profile length is in pixels of the image's
 frame).
 
@@ -110,7 +122,8 @@ have it (`test_interface` command, `probe.test.ts`).
   and compares the histogram and a profile drawn with the mouse with the
   image's known pixel values.
 - Component tests: `analysis.test.ts` (histogram of the visible part,
-  profile tool, refusals).
+  profile tool, refusals), `compare.test.ts` (pin, a second run, show and
+  unpin a pinned image; a comparison pane linked and unlinked).
 - Measurements: [benchmark-results.md](benchmark-results.md#milestone-5-image-viewer).
 
 ### Looking at it yourself

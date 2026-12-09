@@ -526,6 +526,16 @@ fn a_run_reports_outputs_images_and_spatial_values() {
     );
     assert_eq!(long.code, "analysis-too-long", "{}", long.to_json());
 
+    // A pinned image outlives the run it came from.
+    let pinned = call(
+        &mut s,
+        "pin_image",
+        json!({"document": doc, "image": handle, "label": "before"}),
+    );
+    let pin = pinned["pinned"]["info"]["handle"].as_u64().unwrap();
+    assert_ne!(pin, handle);
+    assert_eq!(pinned["pins"].as_array().unwrap().len(), 1, "{pinned}");
+
     // A node's outputs.
     let node = run["images"][0]["node"].as_str().unwrap().to_owned();
     let outputs = call(&mut s, "get_output", json!({"document": doc, "node": node}));
@@ -555,6 +565,24 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         json!({"document": doc, "image": handle}),
     );
     assert_eq!(stale.code, "stale-image", "{}", stale.to_json());
+    let kept = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": pin}),
+    );
+    assert_eq!(kept["histogram"]["pixels"].as_u64(), Some(w * h));
+    let preview = s
+        .call("get_image", json!({"document": doc, "image": pin}), None)
+        .unwrap();
+    assert_eq!(preview.images.len(), 1, "a pinned image has a preview");
+    let released = call(
+        &mut s,
+        "pin_image",
+        json!({"document": doc, "image": pin, "unpin": true}),
+    );
+    assert!(released["pins"].as_array().unwrap().is_empty());
+    let gone = fail(&mut s, "get_image", json!({"document": doc, "image": pin}));
+    assert_eq!(gone.code, "stale-image");
 }
 
 #[test]

@@ -12,6 +12,8 @@ import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { Histogram } from '$lib/bindings/Histogram';
+import type { ImageInfo } from '$lib/bindings/ImageInfo';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PixelRect } from '$lib/bindings/PixelRect';
 import type { Profile } from '$lib/bindings/Profile';
 import type { Literal } from '$lib/bindings/Literal';
@@ -22,6 +24,7 @@ import type { Type } from '$lib/bindings/Type';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
+import { runImages } from '$lib/viewer/overlays';
 import branchesDocumentJson from './fixtures/branches-document.json';
 import branchesRunJson from './fixtures/branches-run.json';
 import componentsDocumentJson from './fixtures/components-document.json';
@@ -306,10 +309,30 @@ export class FakeBackend implements Backend {
       });
       return { from, to, length, channels: ['I'], samples };
     });
+  /** Pinned images, as the backend would keep them: new handles from 1000 on. */
+  pins: PinnedImage[] = [];
+  pinImage = (handle: number, label: string) =>
+    this.#answer('pinImage', [handle, label], () => {
+      const info = this.run && runImageInfo(this.run, handle);
+      if (!info) throw { kind: 'stale_image', message: `image handle ${handle} is stale or unknown`, diagnostics: [] };
+      const pin: PinnedImage = { info: { ...info, handle: 1000 + this.pins.length }, label, pinned_from: handle };
+      this.pins = [...this.pins, pin];
+      return pin;
+    });
+  unpinImage = (handle: number) =>
+    this.#answer('unpinImage', [handle], () => {
+      this.pins = this.pins.filter((pin) => pin.info.handle !== handle);
+    });
+  pinnedImages = () => this.#answer('pinnedImages', [], () => this.pins);
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
   /** What `testInterface` answers. */
   testInterfaceEnabled = false;
   testInterface = () => Promise.resolve(this.testInterfaceEnabled);
+}
+
+/** The metadata of image `handle` among the outputs of a run, nested runs included. */
+function runImageInfo(run: RunView, handle: number): ImageInfo | null {
+  return runImages(run).find((value) => value.info.handle === handle)?.info ?? null;
 }

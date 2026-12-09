@@ -298,6 +298,7 @@ impl AgentService {
             "placements_for_image" => json(self.placements_for_image(&args)?),
             "image_histogram" => json(self.image_histogram(&args)?),
             "image_profile" => json(self.image_profile(&args)?),
+            "pin_image" => json(self.pin_image(&args)?),
             _ => match tools::agent_tool_id(&self.registry, name) {
                 Some(id) => json(self.call_agent_tool(name, &id, args)?),
                 None => Err(ToolError::new(
@@ -1217,6 +1218,13 @@ impl AgentService {
         let info = session
             .last_run()
             .and_then(|run| images_in(run).into_iter().find(|i| i.handle == handle))
+            .or_else(|| {
+                session
+                    .pinned_images()
+                    .into_iter()
+                    .find(|pin| pin.info.handle == handle)
+                    .map(|pin| pin.info)
+            })
             .ok_or(ov_session::SessionError::StaleImage(handle))?;
         let bytes = encode_preview(&image, max_dimension);
         // The same reduction `encode_preview` applies.
@@ -1412,6 +1420,30 @@ impl AgentService {
         Ok(result(
             "image_profile",
             json!({"image": handle, "profile": profile}),
+        ))
+    }
+
+    fn pin_image(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let handle = ImageHandle(
+            optional_u64(args, "image")?
+                .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
+        );
+        let unpin = optional_bool(args, "unpin")?;
+        let label = match args.get("label") {
+            Some(Value::String(label)) => label.clone(),
+            Some(_) => return Err(ToolError::invalid_arguments("`label` must be a string")),
+            None => format!("image {}", handle.0),
+        };
+        let (_, session) = self.document(args)?;
+        let pinned = if unpin {
+            session.unpin_image(handle)?;
+            None
+        } else {
+            Some(session.pin_image(handle, label)?)
+        };
+        Ok(result(
+            "pin_image",
+            json!({"pinned": pinned, "pins": session.pinned_images()}),
         ))
     }
 
