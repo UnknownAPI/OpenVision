@@ -51,13 +51,31 @@ application on Windows by the end-to-end scenarios named below:
   together; images of another geometry keep their own view. Only the main
   pane edits values.
 
+- **Overlay layers.** The eye button of an output in the inspector adds
+  that run value as a layer; the *Overlay layers* button of the viewer
+  lists the layers top first. Each layer has visibility, colour, line width
+  (screen pixels, independent of zoom), opacity and an order (raise, lower);
+  *hide all* and a global opacity apply to every layer. The selected node's
+  outputs are drawn on top in the default style unless they are a layer.
+  Layers are presentation state of the window (`viewer/layers.ts`): they are
+  never saved and never sent to the backend, so they cannot change a
+  workflow. Component tests only (`layers.test.ts`); not yet driven in the
+  built application.
+- **Picking.** A click (a press and release without panning) on an overlay
+  picks the topmost layer with a shape within 5 screen pixels: its lines are
+  drawn thicker, its row is marked in the layer list, and the node that
+  produced it is selected when it is in the graph shown. Only overlays drawn
+  over the shown image can be picked.
+
 The same histograms and profiles are offered to agents as the MCP tools
 `image_histogram` and `image_profile` ([mcp.md](mcp.md)).
 
 Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
 frames other than the image's, display look-up tables and contrast,
 synchronisation of images of different geometry through their frames,
-more than two panes, the layer manager, measurements
+more than two panes; for layers: grouping, locking, purposes (debug,
+diagnostic, operator …), presets, filters, styles that come from the
+workflow, and drawing overlays of other frames through a placement; measurements
 in calibrated units (the profile length is in pixels of the image's
 frame).
 

@@ -77,6 +77,10 @@ export interface ViewerSnapshot {
   } | null;
   handles: ProbeHandle[];
   overlays: { run: number; edited: number; hiddenFrames: string[] };
+  /** The overlay layers drawn, bottom first (`viewer/layers.ts`). */
+  layers: { key: string; selection: boolean; style: { color: string; width: number; opacity: number }; overlays: number }[];
+  /** The layer whose overlay was last clicked. */
+  picked: string | null;
   /** The overview drawn first (at most `OVERVIEW_DIMENSION` on its longer edge). */
   overview: { width: number; height: number } | null;
   /**

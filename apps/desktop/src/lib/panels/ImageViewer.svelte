@@ -16,6 +16,8 @@
   import PinOff from '@lucide/svelte/icons/pin-off';
   import X from '@lucide/svelte/icons/x';
   import Spline from '@lucide/svelte/icons/spline';
+  import Layers from '@lucide/svelte/icons/layers';
+  import OverlayLayers from './OverlayLayers.svelte';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import { toBackendError } from '$lib/backend/api';
@@ -32,7 +34,8 @@
   import { Button } from '$lib/components/ui/button';
   import { editLabel, type AppModel } from '$lib/state/app.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
-  import { fromScreen, hitHandle, partition, runImages, runValues, toScreen, valueKey } from '$lib/viewer/overlays';
+  import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
+  import { hitScene, sceneOf, type SceneLayer } from '$lib/viewer/layers';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import {
     cachedPixel,
@@ -89,16 +92,22 @@
   const editedValue = $derived(editable ? model.editedValue : null);
   const handle = $derived(current?.info.handle);
 
-  /** Overlays of run values: the selected node's outputs and those chosen in the inspector. */
-  const runOverlays = $derived.by<Overlay[]>(() => {
+  /**
+   * Overlays of run values, by layer (`viewer/layers.ts`): the layers the
+   * person added, in their order and style, then the selected node's
+   * outputs.
+   */
+  const scene = $derived.by<SceneLayer[]>(() => {
     // A pinned image is from an earlier run: this run's overlays are not its own.
     if (current?.pinned) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    const shown = new Set(model.shownOverlays);
-    return runValues(model.run)
-      .filter((value) => value.path === selectedPath || shown.has(valueKey(value.path, value.port)))
-      .flatMap((value) => value.output.overlays ?? []);
+    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity });
   });
+  const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
+  /** The layer whose overlay was clicked, highlighted until another click. */
+  let pickedLayer = $state<string | null>(null);
+  let pressedAt: { x: number; y: number } | null = null;
+  let showLayers = $state(false);
 
   // The constant being edited: its overlay as the backend draws it, or
   // the preview of a drag in progress.
@@ -415,8 +424,12 @@
     const map = (x: number, y: number) => toScreen(view, info, source, x, y);
     const unit = view.scale;
     const extent = Math.hypot(size.width, size.height);
-    for (const overlay of shownRunOverlays.drawn) drawOverlay(context, overlay, map, unit, extent, overlayColor, false);
-    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, editColor, true);
+    for (const layer of scene) {
+      const picked = layer.key === pickedLayer;
+      const style = { ...layer.style, width: layer.style.width + (picked ? 2 : 0) };
+      for (const overlay of layer.overlays) if (overlay.frame === frame) drawOverlay(context, overlay, map, unit, extent, style, false);
+    }
+    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true);
     if (line) {
       context.save();
       context.strokeStyle = lineColor;
@@ -432,8 +445,25 @@
 
   const lineColor = '#e879f9';
 
-  const overlayColor = '#22d3ee';
   const editColor = '#facc15';
+
+  /**
+   * Picks the topmost overlay within a few pixels of a viewer point:
+   * highlights its layer and selects the node that produced it, if that
+   * node is in the graph that is shown.
+   */
+  function pick(point: { x: number; y: number }) {
+    if (!current || !source) return;
+    const info = current.info;
+    const raster = source;
+    const map = (x: number, y: number) => toScreen(view, info, raster, x, y);
+    const hit = hitScene(scene, (overlay) => overlay.frame === frame, map, view.scale, point.x, point.y);
+    pickedLayer = hit?.key ?? null;
+    if (hit && pane === 'primary') {
+      const node = model.graph.nodes.find((n) => model.pathOf(n.id) === hit.path);
+      if (node) model.focusNode(node.id);
+    }
+  }
 
   /** Asks the backend where the dragged handle puts the constant; one request at a time. */
   function requestMove(x: number, y: number) {
@@ -729,6 +759,8 @@
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
+      layers: scene.map((layer) => ({ key: layer.key, selection: layer.selection, style: { ...layer.style }, overlays: layer.overlays.length })),
+      picked: pickedLayer,
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
       sample: sample ? { ...sample, values: sample.values ? [...sample.values] : null } : null,
@@ -856,6 +888,18 @@
     >
       <Spline />
     </Button>
+    {#if pane === 'primary'}
+      <Button
+        variant={showLayers ? 'secondary' : 'ghost'}
+        size="icon-xs"
+        title="Overlay layers: visibility, order and style of the overlays drawn"
+        aria-label="Overlay layers"
+        aria-pressed={showLayers}
+        onclick={() => (showLayers = !showLayers)}
+      >
+        <Layers />
+      </Button>
+    {/if}
     <Button
       variant={showHistogram ? 'secondary' : 'ghost'}
       size="icon-xs"
@@ -880,6 +924,9 @@
       <Maximize />
     </Button>
   </div>
+  {#if showLayers && pane === 'primary'}
+    <OverlayLayers {model} picked={pickedLayer} />
+  {/if}
   <!-- The viewer is a focusable surface: the keyboard pans and zooms it
        (see `key`), the pointer drags handles and the view. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -904,11 +951,18 @@
         const at = sourcePoint(point);
         line = { from: at, to: at };
         drawingLine = true;
-      } else dragging = point;
+      } else {
+        dragging = point;
+        pressedAt = point;
+      }
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }}
     onpointermove={pointerMove}
-    onpointerup={() => {
+    onpointerup={(event) => {
+      // A click that did not pan picks the overlay under the pointer.
+      const point = local(event);
+      if (pressedAt && Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) < 3) pick(point);
+      pressedAt = null;
       dragging = null;
       drawingLine = false;
       if (dragged) void finishDrag();

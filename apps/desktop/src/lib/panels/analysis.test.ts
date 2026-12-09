@@ -39,7 +39,7 @@ async function shown() {
   await model.runWorkflow();
   const viewer = () => viewerSnapshots().find((s) => s.image !== null)!;
   await waitFor(() => expect(viewer()?.ready).toBe(true));
-  return { backend, viewer, ...view };
+  return { backend, model, viewer, ...view };
 }
 
 describe('exploratory analysis in the image viewer', () => {
@@ -102,6 +102,32 @@ describe('exploratory analysis in the image viewer', () => {
     await fireEvent.pointerUp(area, { clientX: 300, clientY: 300, pointerId: 1 });
     await waitFor(() => expect(viewer().analysis.error).toContain('too many samples'));
     expect(screen.getByTestId('analysis-error').textContent).toContain('too many samples');
+    unmount();
+  });
+});
+
+describe('picking overlays in the image viewer', () => {
+  it('a click on an overlay highlights its layer and selects the node that produced it', async () => {
+    const { viewer, model, unmount } = await shown();
+    model.toggleOverlay('ring', 'value');
+    await waitFor(() => expect(viewer().layers.map((l) => l.key)).toEqual(['ring:value']));
+    const { scale, x, y } = viewer().view;
+    const at = (sx: number, sy: number) => ({ clientX: sx * scale + x, clientY: sy * scale + y, pointerId: 1 });
+    const area = screen.getByRole('application');
+    // The ring is a circle of radius 2 about (3, 3): (5, 3) is on it.
+    await fireEvent.pointerDown(area, at(5, 3));
+    await fireEvent.pointerUp(area, at(5, 3));
+    await waitFor(() => expect(viewer().picked).toBe('ring:value'));
+    expect(model.selection).toEqual(['ring']);
+    // Inside the circle, away from its line, nothing is hit.
+    await fireEvent.pointerDown(area, at(3.2, 3.2));
+    await fireEvent.pointerUp(area, at(3.2, 3.2));
+    await waitFor(() => expect(viewer().picked).toBeNull());
+    // A drag pans and picks nothing.
+    await fireEvent.pointerDown(area, at(5, 3));
+    await fireEvent.pointerMove(area, at(1, 1));
+    await fireEvent.pointerUp(area, at(1, 1));
+    expect(viewer().picked).toBeNull();
     unmount();
   });
 });

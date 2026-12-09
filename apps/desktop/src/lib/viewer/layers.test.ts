@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import type { Overlay } from '$lib/bindings/Overlay';
+import type { OutputView } from '$lib/bindings/OutputView';
+import { PALETTE, SELECTION_STYLE, hitScene, moveLayer, newLayer, sceneOf, shapeDistance, type Layer } from './layers';
+import type { RunValue } from './overlays';
+
+const overlay = (shapes: Overlay['shapes']): Overlay => ({ frame: 'camera', shapes });
+const value = (path: string, port: string, overlays: Overlay[]): RunValue => ({
+  key: `${path}:${port}`,
+  path,
+  port,
+  output: { port, value: { type: 'x' }, image: null, overlays } as unknown as OutputView,
+});
+const identity = (x: number, y: number): [number, number] => [x, y];
+
+describe('overlay layers', () => {
+  const circle = value('find', 'circle', [overlay([{ kind: 'circle', x: 50, y: 50, radius: 10 }])]);
+  const box = value('roi', 'value', [overlay([{ kind: 'polyline', points: [[0, 0], [20, 0], [20, 20], [0, 20]], closed: true }])]);
+  const plain = value('count', 'value', []);
+
+  it('gives new layers distinct colours and keeps the order they are moved to', () => {
+    const a = newLayer('a', []);
+    const b = newLayer('b', [a]);
+    expect([a.style.color, b.style.color]).toEqual([PALETTE[0], PALETTE[1]]);
+    const c = newLayer('c', [a, b]);
+    expect(moveLayer([a, b, c], 'c', -2).map((l) => l.key)).toEqual(['c', 'a', 'b']);
+    expect(moveLayer([a, b, c], 'a', 5).map((l) => l.key)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('draws visible layers in their order, then the selected node’s other outputs', () => {
+    const layers: Layer[] = [
+      { key: box.key, visible: true, style: { color: '#f00', width: 3, opacity: 0.5 } },
+      { key: circle.key, visible: false, style: { color: '#0f0', width: 1, opacity: 1 } },
+    ];
+    const scene = sceneOf([circle, box, plain], layers, 'find', { hidden: false, opacity: 0.5 });
+    expect(scene.map((l) => [l.key, l.selection, l.style])).toEqual([
+      // Hidden layers stay hidden even when their node is selected.
+      [box.key, false, { color: '#f00', width: 3, opacity: 0.25 }],
+    ]);
+    const selected = sceneOf([circle, box, plain], [layers[0]!], 'find', { hidden: false, opacity: 1 });
+    expect(selected.map((l) => [l.key, l.selection, l.style.color])).toEqual([
+      [box.key, false, '#f00'],
+      [circle.key, true, SELECTION_STYLE.color],
+    ]);
+    expect(sceneOf([circle, box], layers, 'find', { hidden: true, opacity: 1 })).toEqual([]);
+  });
+
+  it('measures how far a point is from each kind of shape', () => {
+    expect(shapeDistance({ kind: 'point', x: 3, y: 4 }, identity, 1, 0, 0)).toBe(5);
+    expect(shapeDistance({ kind: 'circle', x: 0, y: 0, radius: 5 }, identity, 2, 13, 0)).toBe(3);
+    expect(shapeDistance({ kind: 'line', x: 0, y: 0, dx: 1, dy: 0 }, identity, 1, 500, 7)).toBe(7);
+    expect(shapeDistance({ kind: 'polyline', points: [[0, 0], [10, 0], [10, 10]], closed: true }, identity, 1, 4, 4)).toBeCloseTo(0, 9); // on the closing edge
+    expect(shapeDistance({ kind: 'polyline', points: [[0, 0], [10, 0], [10, 10]], closed: false }, identity, 1, 4, 4)).toBe(4);
+    expect(shapeDistance({ kind: 'axes', x: 0, y: 0, angle: 0, length: 10, name: 'part' }, identity, 1, 5, 2)).toBe(2);
+  });
+
+  it('finds the topmost layer with a shape under the pointer', () => {
+    const layers: Layer[] = [newLayer(box.key, []), newLayer(circle.key, [])];
+    const scene = sceneOf([circle, box], layers, null, { hidden: false, opacity: 1 });
+    expect(hitScene(scene, () => true, identity, 1, 60, 50)?.key).toBe(circle.key);
+    expect(hitScene(scene, () => true, identity, 1, 20, 10)?.key).toBe(box.key);
+    expect(hitScene(scene, () => true, identity, 1, 35, 35)).toBeNull();
+    // Overlays of another frame are not drawn and cannot be hit.
+    expect(hitScene(scene, () => false, identity, 1, 60, 50)).toBeNull();
+  });
+});

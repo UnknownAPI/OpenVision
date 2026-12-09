@@ -376,11 +376,11 @@ justification and a later roadmap entry).
 | 9 | Synchronised view navigation works where spatially compatible | partial | *Link views*: panes whose images have the same size, frame and origin pan and zoom together, others keep their view: `compare.test.ts` (linked and unlinked). Synchronisation through frames of different geometry: not implemented. Not yet exercised in the built application |
 | 10 | Intermediate images can be pinned | partial | `Session::pin_image`/`unpin_image`/`pinned_images` (new handle, no pixel copy, survives runs, released with the document): session `example_run_exposes_intermediate_images_through_handles`; MCP `pin_image` (service test); viewer *Pin*/*Unpin* and a *Pinned* group: `compare.test.ts`. Not yet exercised in the built application |
 | 11 | Image retention is bounded | done | Run images are released when the next run is stored (session tests); pins are bounded to 16 images and 1 GiB (`pin_limit`, session test); the viewer's tile cache is bounded by bytes with LRU eviction and drops tiles of images no longer shown (`raster.test.ts`); MCP previews are capped (`max_preview_dimension`) |
-| 12 | Overlay layers can be managed | open | |
-| 13 | Overlay visibility and ordering work | open | |
-| 14 | Overlay styling is configurable | open | |
+| 12 | Overlay layers can be managed | partial | Layer list in the viewer (`OverlayLayers.svelte`, `viewer/layers.ts`): add from the inspector, remove, hide all — `layers.test.ts` (Linux, component test). Not yet: grouping, locking, purposes, presets, filters |
+| 13 | Overlay visibility and ordering work | done | Per-layer visibility, raise/lower, hide all; drawing order bottom first — `layers.test.ts` (`sceneOf`, panel), presentation only (no edit or layout call). Linux component tests; not yet driven in the built app |
+| 14 | Overlay styling is configurable | partial | Per-layer colour, screen-pixel line width and opacity, global opacity — `layers.test.ts`. Not yet: fill, line style, styles carried by values from the workflow (rows 17–18) |
 | 15 | Overlays support appropriate fixture transformations | open | |
-| 16 | Overlay selection and hit testing work | open | |
+| 16 | Overlay selection and hit testing work | partial | `shapeDistance`/`hitScene` for every `Shape` kind, topmost layer first, only overlays drawn over the shown image; a click picks the layer and selects its node — `layers.test.ts`, `analysis.test.ts` (picking). Not yet: several selected objects, priority beyond layer order |
 | 17 | Programmable overlay construction nodes work | open | |
 | 18 | Conditional overlay styling is possible | open | |
 | 19 | Interactive geometry creation works | open | |

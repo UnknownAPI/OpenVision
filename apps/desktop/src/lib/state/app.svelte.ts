@@ -35,6 +35,7 @@ import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
 import { freshGroupId } from '$lib/graph/groups';
+import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
@@ -110,8 +111,19 @@ export class AppModel {
    * (`geometry`: size, frame and origin) to follow; `from` names the pane.
    */
   sharedView = $state.raw<{ scale: number; x: number; y: number; geometry: string; from: string } | null>(null);
-  /** Run values (`valueKey`) whose overlays the viewer draws besides the selected node's. */
-  shownOverlays = $state.raw<string[]>([]);
+  /**
+   * Overlay layers: run values (`valueKey`) whose overlays the viewer draws
+   * besides the selected node's, bottom first, each with its visibility
+   * and style. Presentation of this window only: never saved, never part
+   * of the workflow.
+   */
+  layers = $state.raw<Layer[]>([]);
+  /** The run values that have a layer. */
+  shownOverlays = $derived(this.layers.map((layer) => layer.key));
+  /** Hides every overlay at once; the layers keep their own visibility. */
+  overlaysHidden = $state(false);
+  /** Multiplies the opacity of every layer. */
+  overlayOpacity = $state(1);
   /** The constant edited in the image viewer, if any. */
   editTarget = $state.raw<EditTarget | null>(null);
   bottomTab = $state<BottomTab>('problems');
@@ -228,7 +240,7 @@ export class AppModel {
     this.pins = [];
     this.pinSelection = null;
     this.compareKey = null;
-    this.shownOverlays = [];
+    this.layers = [];
     this.editTarget = null;
     this.diskConflict = false;
     this.notice = null;
@@ -705,9 +717,25 @@ export class AppModel {
   /** Draws, or stops drawing, the overlays of one output over the image. */
   toggleOverlay(path: string, port: PortId): void {
     const key = valueKey(path, port);
-    this.shownOverlays = this.shownOverlays.includes(key)
-      ? this.shownOverlays.filter((shown) => shown !== key)
-      : [...this.shownOverlays, key];
+    this.layers = this.layers.some((layer) => layer.key === key)
+      ? this.layers.filter((layer) => layer.key !== key)
+      : [...this.layers, newLayer(key, this.layers)];
+  }
+
+  /** Changes the visibility or style of a layer. */
+  setLayer(key: string, change: { visible?: boolean; style?: Partial<LayerStyle> }): void {
+    this.layers = this.layers.map((layer) =>
+      layer.key === key ? { ...layer, visible: change.visible ?? layer.visible, style: { ...layer.style, ...change.style } } : layer,
+    );
+  }
+
+  /** Moves a layer up (positive) or down in the drawing order. */
+  moveLayer(key: string, delta: number): void {
+    this.layers = moveLayer(this.layers, key, delta);
+  }
+
+  removeLayer(key: string): void {
+    this.layers = this.layers.filter((layer) => layer.key !== key);
   }
 
   /** Shows the handles of a constant input in the image viewer; `null` stops. */

@@ -19,13 +19,14 @@ export function drawOverlay(
   map: ToScreen,
   unit: number,
   extent: number,
-  color: string,
+  style: { color: string; width: number; opacity: number },
   withHandles: boolean,
 ): void {
   context.save();
-  context.strokeStyle = color;
-  context.fillStyle = color;
-  context.lineWidth = 1.5;
+  context.strokeStyle = style.color;
+  context.fillStyle = style.color;
+  context.lineWidth = style.width;
+  context.globalAlpha = Math.max(0, Math.min(1, style.opacity));
   context.font = '11px ui-monospace, monospace';
   for (const shape of overlay.shapes) {
     context.beginPath();

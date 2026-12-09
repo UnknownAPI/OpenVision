@@ -1,0 +1,59 @@
+// The overlay layer manager in the image viewer: layers are added from the
+// inspector, reordered, restyled and hidden — presentation only, nothing is
+// sent to the backend as an edit.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { registerBuiltins } from '$lib/extensibility/builtins';
+import { AppModel } from '$lib/state/app.svelte';
+import { FakeBackend, fixtures } from '../../test/fake-backend';
+import ImageViewer from './ImageViewer.svelte';
+
+beforeAll(registerBuiltins);
+
+async function spatial() {
+  const backend = new FakeBackend();
+  backend.doc = fixtures.spatialDocument();
+  backend.nextRun = fixtures.spatialRun();
+  const model = new AppModel(backend);
+  await model.init();
+  return { model, backend };
+}
+
+describe('overlay layers', () => {
+  it('lists the layers top first and changes their order, style and visibility', async () => {
+    const { model, backend } = await spatial();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    await fireEvent.change(screen.getByLabelText('Image output'), { target: { value: 'load:image' } });
+    model.toggleOverlay('ring', 'value');
+    model.toggleOverlay('box', 'center');
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('2 overlays'));
+
+    await fireEvent.click(screen.getByLabelText('Overlay layers'));
+    const rows = () => [...screen.getByTestId('overlay-layers').querySelectorAll('[data-testid^="layer-"]')].map((row) => row.getAttribute('data-testid'));
+    expect(rows()).toEqual(['layer-box:center', 'layer-ring:value']);
+    expect(model.layers.map((l) => l.style.color)).toEqual(['#22d3ee', '#a3e635']);
+
+    await fireEvent.click(screen.getByLabelText('Raise ring:value'));
+    // Bottom first: the ring is now drawn over the point.
+    expect(model.shownOverlays).toEqual(['box:center', 'ring:value']);
+    expect(rows()).toEqual(['layer-ring:value', 'layer-box:center']);
+
+    await fireEvent.input(screen.getByLabelText('Colour of ring:value'), { target: { value: '#ff0000' } });
+    await fireEvent.input(screen.getByLabelText('Line width of ring:value'), { target: { value: '3' } });
+    expect(model.layers.find((l) => l.key === 'ring:value')?.style).toEqual({ color: '#ff0000', width: 3, opacity: 1 });
+
+    await fireEvent.click(screen.getByLabelText('Show box:center'));
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    await fireEvent.click(screen.getByTestId('layers-hide-all'));
+    await waitFor(() => expect(screen.queryByTestId('overlay-count')).toBeNull());
+    await fireEvent.click(screen.getByTestId('layers-hide-all'));
+    await fireEvent.click(screen.getByLabelText('Remove layer ring:value'));
+    expect(model.shownOverlays).toEqual(['box:center']);
+
+    // Presentation only: nothing was sent as an edit or a layout change.
+    expect(backend.callsTo('applyEdit')).toEqual([]);
+    expect(backend.callsTo('applyEdits')).toEqual([]);
+    expect(backend.callsTo('updateLayout')).toEqual([]);
+  });
+});
