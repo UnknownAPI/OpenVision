@@ -97,20 +97,30 @@ Last updated: 2026-12-09.
   built-app scenarios (`e2e/vision-studio.mjs`, thirteenth). The application
   opens a dataset given as second argument. `std.image.load` has error codes;
   `dataset_folder` is absolute. Shared-service table in mcp.md; compatibility
-  test over every example; MCP `functions` view.
+  test over every example; MCP `functions` view. `vision-studio.mjs`
+  passed with 27 checks in the Desktop (windows-latest) job of CI run
+  48321168194 on `692cb1c` and locally on Windows 11; rows 8, 34, 37, 38,
+  39 and 48 are done with that evidence.
+- **Fixes from the first local Windows session (2026-12-09).** A race in
+  the engine test `stepping_over_into_and_out_of_a_subgraph…` (a second
+  step could arrive after the run had paused again) failed CI run
+  48321168194; the "not paused" checks now run after the run ended. The
+  scenario saved before an undo had reached the document; `saved()` waits
+  for "Modified" first. The viewer centred at 100 % half a device pixel off
+  in a panel of odd size (`centered` snaps when given the ratio), and kept
+  a stale readout when the view changed by key or button under a still
+  pointer (it now re-reads the pixel under the pointer).
 
 ## Next task
 
-1. Read the CI result of the latest push: the first run of
-   `e2e/vision-studio.mjs`, written without running it (no Windows here).
-   Fix what fails, then record row 48's evidence.
-2. Continue M5: drawing with modifiers and numeric entry, the rest of the
-   debugger (run to node, paused images in the viewer without pinning),
-   function categories and templates, shared services and restrictions (45, 47),
-   the end-to-end demonstration (48), compatibility and test rows (49, 51).
-   A built-app scenario for the Dataset tab would need a way to open a
-   dataset without the native dialog. Rows still `open` in the roadmap are
-   not started.
+1. Confirm the CI run of the push that carries these fixes is green on
+   every job, and put its run id into rows 48 and 51.
+2. Continue M5 (partial rows: 9, 10, 12, 14, 16, 17, 24, 25, 26, 32, 35,
+   36, 40, 46, 53–56): drawing with modifiers and numeric entry, the rest of
+   the debugger (run to node, paused images in the viewer without pinning),
+   function categories and templates, layer grouping, built-app scenarios
+   for pins, linked views, dataset creation/classification and batch
+   cancel, macOS (document honestly). Rows still `open` are not started.
 
 ## Verification environment
 
@@ -120,6 +130,10 @@ check/test/build` run here. The Tauri shell does not build (GTK/WebKit
 libraries missing, not installed by policy), so `--workspace` commands and
 `pnpm e2e` run on Windows CI only. Rows verified only on Linux say so.
 
+Windows 11 development machine (2026-12-09): everything, including
+`--workspace`, the six example suites and all 13 e2e scenarios, passed
+locally at the commit that carries the fixes above.
+
 ## Unresolved issues
 
 - No person has reviewed the screenshots of the e2e scenarios (CI artifact
@@ -127,7 +141,13 @@ libraries missing, not installed by policy), so `--workspace` commands and
   network policy. image-viewer.md describes how to review the viewer by eye.
   Rendering checks so far are automatic (canvas pixels).
 - HiDPI is verified by component tests and an emulated ratio only; no real
-  HiDPI screen.
+  HiDPI screen. The scenarios force a device scale factor of 1
+  (`e2e/cdp.mjs`), so even the 200 % Windows machine ran them at ratio 1.
+- Screenshots 70–76 of `vision-studio.mjs` were looked at by Claude on
+  the Windows machine (not by a person). Seen: the Workflow panel on the
+  left scrolls sideways while a region variable is edited (its labels are
+  cut off on the left), and the viewer's status line wraps and is clipped
+  in a narrow pane (comparison, editing). Not fixed.
 - macOS is untested; the Tauri shell does not build in the Linux container.
 - Placing and converting regions costs 0.2–0.5 µs per vertex (structured
   values); compact storage deferred (benchmark-results.md).

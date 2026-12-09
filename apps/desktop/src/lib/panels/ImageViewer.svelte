@@ -274,6 +274,8 @@
   /** The pixel under the pointer, with its exact values once they have arrived. */
   let sample = $state.raw<{ x: number; y: number; values: number[] | null; channels: number } | null>(null);
   let dragging: { x: number; y: number } | null = null;
+  /** Where the pointer is over the panel, while it is. */
+  let pointer: { x: number; y: number } | null = null;
 
   // Exploratory analysis from source pixels (`ImageAnalysis.svelte`): the
   // profile tool draws a segment in source pixels, the histogram covers the
@@ -691,6 +693,7 @@
 
   function pointerMove(event: PointerEvent) {
     const point = local(event);
+    pointer = point;
     if (dragged && source && current) {
       const [x, y] = fromScreen(view, current.info, source, point.x, point.y);
       requestMove(x, y);
@@ -733,6 +736,17 @@
     requestTile(shown, { x, y, width: Math.min(TILE, source.width - x), height: Math.min(TILE, source.height - y), level: 0 });
     pumpTiles();
   }
+
+  // A view changed by the keyboard or a button moves the image under a
+  // pointer that stays still: the readout follows, or it would name the
+  // pixel that was under the pointer before.
+  $effect(() => {
+    const shown = view;
+    const space = source;
+    untrack(() => {
+      if (pointer && preview && space) readPixel(toImage(shown, space, pointer.x, pointer.y));
+    });
+  });
 
   // When a tile arrives, the pending readout is completed.
   $effect(() => {
@@ -972,7 +986,7 @@
     else if (event.key === '+' || event.key === '=') zoomCentre(1.2);
     else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
     else if (event.key === '0') view = fit(size, source);
-    else if (event.key === '1') view = centered(size, source, 1 / ratio);
+    else if (event.key === '1') view = centered(size, source, 1 / ratio, ratio);
     else if (event.key === 'Escape' && creating) cancelCreation();
     else if (event.key === 'Escape' && tool === 'draw') tool = 'navigate';
     else if (event.key === 'Enter' && creating && gesture?.kind === 'clicks') void commitCreation(creating.points);
@@ -1118,7 +1132,7 @@
     <Button variant="ghost" size="icon-xs" title="Zoom in" aria-label="Zoom in" disabled={!preview} onclick={() => zoomCentre(1.5)}>
       <ZoomIn />
     </Button>
-    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => source && (view = centered(size, source, 1 / ratio))}>
+    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => source && (view = centered(size, source, 1 / ratio, ratio))}>
       1:1
     </Button>
     <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && (view = fit(size, source))}>
@@ -1184,7 +1198,10 @@
         else cancelCreation();
       }
     }}
-    onpointerleave={() => (sample = null)}
+    onpointerleave={() => {
+      pointer = null;
+      sample = null;
+    }}
     ondblclick={() => {
       // A double-click finishes a shape clicked point by point.
       if (tool === 'draw' && creating && gesture?.kind === 'clicks') {

@@ -124,6 +124,10 @@ async function main() {
     await page.waitFor(`${q(tid('tab-dataset'))}?.getAttribute('aria-selected') === 'true'`, 'the dataset tab after the run');
   };
   const saved = async () => {
+    // An edit (a drag, an undo) reaches the backend asynchronously: save
+    // only once it shows as an unsaved change, or the save writes the
+    // document as it was before it.
+    await page.waitFor(`${text(tid('status-bar'))}.includes('Modified')`, 'the change to reach the document');
     await page.click('[aria-label="Save"]');
     // "Saved" may still be shown from an earlier save: wait for the change
     // to be written, i.e. for "Modified" to go.

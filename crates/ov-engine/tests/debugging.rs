@@ -149,9 +149,7 @@ fn stepping_over_into_and_out_of_a_subgraph_moves_forward_through_the_run() {
         (start.node.as_str(), start.reason),
         ("first", PauseReason::Pause)
     );
-    // A step or continue applies only while paused; pause always does.
     assert!(d.control.command(DebugCommand::StepOver));
-    assert!(!d.control.command(DebugCommand::StepOver));
 
     let over = paused(&d.control, 2);
     assert_eq!(
@@ -179,6 +177,12 @@ fn stepping_over_into_and_out_of_a_subgraph_moves_forward_through_the_run() {
     let report = d.run.join().unwrap();
     assert_eq!(report.status, RunStatus::Completed);
     assert_eq!(d.log.lock().unwrap().clone(), ["1", "2"]);
+    // A step or continue applies only while paused; pause always does.
+    // Checked once the run has ended: while it runs, it may already have
+    // reached its next pause.
+    assert!(!d.control.command(DebugCommand::StepOver));
+    assert!(!d.control.command(DebugCommand::Continue));
+    assert!(d.control.command(DebugCommand::Pause));
 }
 
 #[test]

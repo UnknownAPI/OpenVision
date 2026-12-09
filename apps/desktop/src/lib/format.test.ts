@@ -87,6 +87,16 @@ describe('image viewer geometry', () => {
     expect(centered(container, image, 1)).toEqual({ scale: 1, x: 80, y: 30 });
   });
 
+  it('centres on whole device pixels in a container of odd size', () => {
+    // 299 - 4000 = -3701: half of it would be -1850.5.
+    expect(centered({ width: 300, height: 299 }, { width: 6000, height: 4000 }, 1, 1).y).toBe(-1850);
+    // Without a ratio the image is centred exactly (as `fit` does).
+    expect(centered({ width: 300, height: 299 }, { width: 6000, height: 4000 }, 1).y).toBe(-1850.5);
+    // At two device pixels per CSS pixel, half a CSS pixel is a whole device pixel.
+    expect(centered({ width: 300, height: 299 }, { width: 6000, height: 4000 }, 0.5, 2).y).toBe(-850.5);
+    expect(centered({ width: 300, height: 299.25 }, { width: 6000, height: 4000 }, 0.5, 2).y).toBe(-850.5);
+  });
+
   it('keeps the point under the cursor fixed while zooming', () => {
     const before = fit(container, image, 10);
     const cursor = { x: 90, y: 40 };

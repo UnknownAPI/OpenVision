@@ -65,6 +65,23 @@ describe('exploratory analysis in the image viewer', () => {
     unmount();
   });
 
+  it('keeps the readout on the pixel under a still pointer when the view changes', async () => {
+    const { viewer, unmount } = await shown();
+    const { scale, x, y } = viewer().view;
+    const area = screen.getByRole('application');
+    await fireEvent.pointerMove(area, { clientX: 3.5 * scale + x, clientY: 1.5 * scale + y, pointerId: 1 });
+    await waitFor(() => expect(viewer().sample).toMatchObject({ x: 3, y: 1 }));
+    // At 100 % the 4 × 4 image is in the middle of the 400 × 400 panel,
+    // away from the pointer: no pixel is under it any more.
+    await fireEvent.keyDown(area, { key: '1' });
+    await waitFor(() => expect(viewer().view.scale).toBe(1));
+    expect(viewer().sample).toBeNull();
+    // Fitted again, the pointer is over the same pixel as before.
+    await fireEvent.keyDown(area, { key: '0' });
+    await waitFor(() => expect(viewer().sample).toMatchObject({ x: 3, y: 1 }));
+    unmount();
+  });
+
   it('draws a segment with the profile tool and shows the profile along it', async () => {
     const { backend, viewer, unmount } = await shown();
     await fireEvent.click(screen.getByRole('button', { name: 'Profile tool' }));
