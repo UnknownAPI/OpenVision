@@ -1,0 +1,320 @@
+{
+  "bodies": {
+    "call": [
+      {
+        "role": "body",
+        "subgraph": "inner"
+      }
+    ]
+  },
+  "body_choices": {
+    "call": {
+      "case_type": null,
+      "removable": [],
+      "unused": []
+    }
+  },
+  "can_redo": false,
+  "can_undo": false,
+  "definitions": {
+    "call": {
+      "capabilities": {
+        "deterministic": false,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Subgraphs",
+      "description": "",
+      "display_name": "inner",
+      "id": "core.call",
+      "inputs": [],
+      "outputs": [],
+      "type_params": [],
+      "version": 1
+    }
+  },
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "box": {
+        "x": 0,
+        "y": 0
+      },
+      "call": {
+        "x": 0,
+        "y": 160
+      },
+      "load": {
+        "x": 0,
+        "y": 320
+      },
+      "part": {
+        "x": 0,
+        "y": 480
+      },
+      "ring": {
+        "x": 0,
+        "y": 640
+      },
+      "zone": {
+        "x": 0,
+        "y": 800
+      }
+    },
+    "subgraphs": {
+      "inner": {
+        "nodes": {
+          "load": {
+            "x": 0,
+            "y": 0
+          },
+          "spot": {
+            "x": 0,
+            "y": 160
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "box": {
+      "expressions": {},
+      "inputs": {
+        "value": "std.rectangle"
+      },
+      "outputs": {
+        "center": "std.point2d",
+        "height": "core.float",
+        "width": "core.float"
+      },
+      "type_args": {}
+    },
+    "call": {
+      "expressions": {},
+      "inputs": {},
+      "outputs": {},
+      "type_args": {}
+    },
+    "load": {
+      "expressions": {},
+      "inputs": {
+        "frame": "core.string",
+        "path": "core.string"
+      },
+      "outputs": {
+        "image": "core.image"
+      },
+      "type_args": {}
+    },
+    "part": {
+      "expressions": {},
+      "inputs": {
+        "value": "std.rectangle"
+      },
+      "outputs": {
+        "center": "std.point2d",
+        "height": "core.float",
+        "width": "core.float"
+      },
+      "type_args": {}
+    },
+    "ring": {
+      "expressions": {},
+      "inputs": {
+        "center": "std.point2d",
+        "radius": "core.float"
+      },
+      "outputs": {
+        "value": "std.circle"
+      },
+      "type_args": {}
+    },
+    "zone": {
+      "expressions": {},
+      "inputs": {
+        "value": "std.rectangle"
+      },
+      "outputs": {
+        "center": "std.point2d",
+        "height": "core.float",
+        "width": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "spatial.ovflow.json",
+  "revision": 1,
+  "subgraphs": {
+    "inner": {
+      "bodies": {},
+      "body_choices": {},
+      "definitions": {},
+      "node_types": {
+        "load": {
+          "expressions": {},
+          "inputs": {
+            "frame": "core.string",
+            "path": "core.string"
+          },
+          "outputs": {
+            "image": "core.image"
+          },
+          "type_args": {}
+        },
+        "spot": {
+          "expressions": {},
+          "inputs": {
+            "center": "std.point2d",
+            "radius": "core.float"
+          },
+          "outputs": {
+            "value": "std.circle"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    }
+  },
+  "valid": true,
+  "variable_expressions": {},
+  "workflow": {
+    "format": "openvision.workflow",
+    "format_version": 3,
+    "inputs": {},
+    "name": "Spatial",
+    "nodes": {
+      "box": {
+        "inputs": {
+          "value": {
+            "const": {
+              "center": {
+                "x": 4,
+                "y": 3
+              },
+              "height": 2,
+              "width": 4
+            }
+          }
+        },
+        "type": "std.rectangle.fields",
+        "type_version": 1
+      },
+      "call": {
+        "call": "inner"
+      },
+      "load": {
+        "inputs": {
+          "path": {
+            "const": "sample.ppm"
+          }
+        },
+        "type": "std.image.load",
+        "type_version": 1
+      },
+      "part": {
+        "inputs": {
+          "value": {
+            "const": {
+              "center": {
+                "frame": "part",
+                "x": 0,
+                "y": 0
+              },
+              "height": 1,
+              "width": 1
+            }
+          }
+        },
+        "type": "std.rectangle.fields",
+        "type_version": 1
+      },
+      "ring": {
+        "inputs": {
+          "center": {
+            "const": {
+              "x": 3,
+              "y": 3
+            }
+          },
+          "radius": {
+            "const": 2
+          }
+        },
+        "type": "std.circle.make",
+        "type_version": 1
+      },
+      "zone": {
+        "inputs": {
+          "value": {
+            "variable": "roi"
+          }
+        },
+        "type": "std.rectangle.fields",
+        "type_version": 1
+      }
+    },
+    "outputs": {},
+    "subgraphs": {
+      "inner": {
+        "inputs": {},
+        "nodes": {
+          "load": {
+            "inputs": {
+              "path": {
+                "const": "sample.ppm"
+              }
+            },
+            "type": "std.image.load",
+            "type_version": 1
+          },
+          "spot": {
+            "inputs": {
+              "center": {
+                "const": {
+                  "x": 2,
+                  "y": 2
+                }
+              },
+              "radius": {
+                "const": 1
+              }
+            },
+            "type": "std.circle.make",
+            "type_version": 1
+          }
+        },
+        "outputs": {}
+      }
+    },
+    "variables": {
+      "roi": {
+        "name": "Region",
+        "scope": "configuration",
+        "type": "std.rectangle",
+        "value": {
+          "center": {
+            "x": 4,
+            "y": 3
+          },
+          "height": 2,
+          "width": 4
+        }
+      }
+    }
+  }
+}

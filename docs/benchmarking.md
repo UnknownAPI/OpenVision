@@ -26,6 +26,9 @@ of a trace level can be measured on any workflow.
 cannot express as a workflow file: the cost of a call, a branch and an
 iteration by comparison, validation, projections and patches
 ([results](benchmark-results.md)).
+`cargo run --release -p ov-cli --example m4_bench` measures the spatial
+nodes (rasterization, localization, transforms, placing regions) on
+generated images, and the fixtured-inspection example.
 
 Notes for meaningful numbers:
 

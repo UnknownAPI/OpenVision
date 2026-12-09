@@ -24,12 +24,18 @@ pub struct ImageHandle(pub u64);
 
 /// Metadata of an image result, sent alongside its handle.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ImageInfo {
     pub handle: ImageHandle,
     pub width: u32,
     pub height: u32,
     pub format: PixelFormat,
+    /// The coordinate frame of the pixel coordinates.
+    pub frame: String,
+    /// The position of pixel (0, 0) in `frame`: overlays in that frame are
+    /// drawn at their coordinates minus the origin.
+    pub origin_x: f64,
+    pub origin_y: f64,
 }
 
 /// The images of the most recent run.
@@ -49,6 +55,9 @@ impl ImageStore {
             width: image.width(),
             height: image.height(),
             format: image.format(),
+            frame: image.frame().to_owned(),
+            origin_x: image.spatial().origin_x,
+            origin_y: image.spatial().origin_y,
         };
         self.images.insert(handle, image);
         info

@@ -180,7 +180,20 @@ A workflow with validation errors is not executed: `begin_run` returns
 `RunView` contains the engine's `ExecutionReport` and, in addition,
 `node_outputs`: the value summary of **every** output of every executed node,
 published or not. This is what lets an editor show intermediate results. The
-engine reports them through its `RunObserver` hook.
+engine reports them through its `RunObserver` hook. `nested_outputs` holds
+the same for nodes inside the subgraph runs the report kept, keyed by the
+path through `NodeReport::nested`: node id and run index alternating, then
+the node id (`call/0/load`, `rows/2/cells/0/add`). Every output view also
+carries the value's `overlays` (how it is drawn over an image of its frame,
+from the type's registered overlay) or an `overlay_error`.
+
+### Overlays and handles
+
+`literal_overlays(type, literal)` draws a constant;
+`move_handle(type, literal, handle, x, y)` returns the constant with one
+handle moved, checked against the type's invariants. Neither changes the
+document: a frontend applies the result with `SetBinding`, so a drag is one
+revision and one undo step ([ADR 0025](adr/0025-overlays-and-handles.md)).
 
 ## Images
 
@@ -204,7 +217,8 @@ format a frontend draws; see [desktop.md](desktop.md#image-transport).
 Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
 is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
 `workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
-`nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`), a
+`nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`,
+`overlay`), a
 human-readable `message` and any `diagnostics`.
 
 ## Generated TypeScript types

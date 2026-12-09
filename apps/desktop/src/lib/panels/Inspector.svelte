@@ -2,6 +2,8 @@
   // Inspector for the selected node. Every field is derived from the node's
   // definition in the backend catalog: there is no per-node-type code.
   import Eye from '@lucide/svelte/icons/eye';
+  import Move from '@lucide/svelte/icons/move';
+  import Shapes from '@lucide/svelte/icons/shapes';
   import Unlink from '@lucide/svelte/icons/unlink';
   import type { Binding } from '$lib/bindings/Binding';
   import type { InterfaceId } from '$lib/bindings/InterfaceId';
@@ -35,7 +37,9 @@
   const workflowInputs = $derived(Object.entries(model.current?.inputs ?? {}));
   const workflowOutputs = $derived(Object.entries(model.current?.outputs ?? {}));
   const variables = $derived(Object.entries(model.current?.variables ?? {}));
-  const results = $derived(view ? (model.run?.node_outputs[view.nodeId] ?? []) : []);
+  // At the top level and inside the subgraph run the canvas shows.
+  const results = $derived(view ? model.outputsOf(view.nodeId) : []);
+  const resultsPath = $derived(view ? model.pathOf(view.nodeId) : null);
 
   type Mode = 'default' | 'const' | 'input' | 'connection' | 'variable' | 'expression';
 
@@ -162,6 +166,27 @@
 
   function imageOf(port: PortId) {
     return results.find((result) => result.port === port)?.image ?? null;
+  }
+
+  function overlaysOf(port: PortId) {
+    return results.find((result) => result.port === port)?.overlays ?? [];
+  }
+
+  /** Whether constants of the port's type are edited by dragging handles over an image. */
+  function handlesFor(type: Type | null): boolean {
+    return typeof type === 'string' && model.types.get(type)?.overlay === 'editable';
+  }
+
+  function editingInImage(port: PortId): boolean {
+    const target = model.editTarget;
+    return (
+      target !== null &&
+      target.kind === 'input' &&
+      view !== null &&
+      target.scope === model.scope &&
+      target.node === view.nodeId &&
+      target.port === port
+    );
   }
 </script>
 
@@ -291,6 +316,20 @@
                     label={row.name}
                     onchange={(value) => setBinding(row.id, { const: value })}
                   />
+                  {#if handlesFor(row.type)}
+                    {@const active = editingInImage(row.id)}
+                    <Button
+                      class="mt-1"
+                      variant={active ? 'secondary' : 'outline'}
+                      size="xs"
+                      aria-pressed={active}
+                      data-testid="edit-in-image-{row.id}"
+                      title="Drag its handles in the image viewer"
+                      onclick={() => (active ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type))}
+                    >
+                      <Move />{active ? 'Editing in image' : 'Edit in image'}
+                    </Button>
+                  {/if}
                 {:else if mode === 'input'}
                   <select
                     class="ov-select w-full font-mono"
@@ -397,9 +436,22 @@
                 <ValueView value={row.value} types={model.types} {image} />
               {/if}
             </div>
-            {#if image}
-              <Button variant="outline" size="xs" title="Show in the image viewer" onclick={() => (model.imageSelection = { node: view.nodeId, port: row.id })}>
+            {#if image && resultsPath !== null}
+              <Button variant="outline" size="xs" title="Show in the image viewer" onclick={() => (model.imageSelection = { node: resultsPath, port: row.id })}>
                 <Eye />View
+              </Button>
+            {/if}
+            {#if overlaysOf(row.id).length > 0 && resultsPath !== null}
+              {@const shown = model.shownOverlays.includes(`${resultsPath}:${row.id}`)}
+              <Button
+                variant={shown ? 'secondary' : 'outline'}
+                size="xs"
+                aria-pressed={shown}
+                data-testid="overlay-toggle-{row.id}"
+                title="Draw over the image also when the node is not selected"
+                onclick={() => model.toggleOverlay(resultsPath, row.id)}
+              >
+                <Shapes />Overlay
               </Button>
             {/if}
             <Button
@@ -421,7 +473,7 @@
           <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
           {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}
           {#if view.runError}
-            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[10px] opacity-70">[{view.runError.kind}]</span></div>
+            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[10px] opacity-70">[{view.runError.code ?? view.runError.kind}]</span></div>
           {/if}
         </div>
       {/if}

@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-09.
 
 ## Milestone 1 — first vertical slice
 
@@ -236,7 +236,8 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 
 ## Milestone 4 — spatial vision foundations
 
-In progress. Geometry, physical quantities, coordinate frames, fixtures,
+Implemented; acceptance in the desktop on Windows is open (rows 29–32,
+34–36, 48, 53 are `partial`). Geometry, physical quantities, coordinate frames, fixtures,
 regions of interest, transformations and overlays as platform concepts.
 Increments: M4.0 M3 closure and baseline · M4.1 quantities and geometry ·
 M4.2 frames and transformations · M4.3 fixtures and image spatial
@@ -245,64 +246,67 @@ to keep it apart from the agent-access milestone 4.5) overlays and the
 spatial desktop · M4.6 measurements and the extension proof · M4.7 the
 fixtured-inspection demonstration · M4.8 hardening and acceptance.
 
-Verified on Windows only. Status values: **done**, **partial**, **open**.
+Rows 1–3 were verified on Windows; rows 4 onwards (M4.1 and later) on
+Linux, by headless tests, example suites and frontend unit tests only (the
+desktop e2e suite needs Windows and was not run for them). Status values: **done**,
+**partial**, **open**.
 
 | # | Criterion | Status | Evidence / what is missing |
 | --- | --- | --- | --- |
 | 1 | The remaining M3 editor criterion is completed | done | M3 row 8 above |
 | 2 | External workflow changes cannot be silently overwritten by ordinary desktop saves | done | a save checks the hash of the file's bytes recorded at open/save/reload and refuses with `externally_modified`; overwrite is explicit; reload is one undoable change ([transactions.md](transactions.md#files-changed-by-other-programs)): session `a_file_changed_by_another_program_is_not_overwritten_by_an_ordinary_save`, `a_deleted_file_is_saved_again_and_save_as_is_not_a_conflict`; CLI `a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save` (real `ov patch`); `disk.test.ts`; e2e `cancel-and-conflict.mjs`. Not a lock: a write between check and rename is lost (documented) |
 | 3 | Desktop cancellation is verified | done | e2e `cancel-and-conflict.mjs`: a 50-million-iteration loop is cancelled from the toolbar after its counts grow, ends as `cancelled` with an invalid output, and the next run completes |
-| 4 | Previous workflows remain compatible | open | |
-| 5 | Physical quantities support explicit units | open | |
-| 6 | Compatible units convert correctly | open | |
-| 7 | Incompatible dimensions produce diagnostics | open | |
-| 8 | Geometry types participate in the existing type system | open | |
-| 9 | Geometry constructors enforce documented invariants | open | |
-| 10 | Foundational geometry operations execute correctly | open | |
-| 11 | Geometry has explicit coordinate-frame identity where required | open | |
-| 12 | Frame relationships are validated | open | |
-| 13 | Nested frames resolve correctly | open | |
-| 14 | Transform direction is unambiguous | open | |
-| 15 | Valid transformations compose correctly | open | |
-| 16 | Valid transformations invert correctly | open | |
-| 17 | Invalid transformations produce structured errors | open | |
-| 18 | Static fixtures work | open | |
-| 19 | Dynamic fixtures work | open | |
-| 20 | Nested fixtures work | open | |
-| 21 | Invalid fixtures cannot silently reuse stale poses | open | |
-| 22 | Spatial metadata propagates through supported image operations | open | |
-| 23 | ROI types can be registered and inspected | open | |
-| 24 | ROIs can bind to variables and upstream values | open | |
-| 25 | Fixture-relative ROIs follow component translation | open | |
-| 26 | Fixture-relative ROIs follow component rotation | open | |
-| 27 | ROI visibility and clipping behavior are explicit | open | |
-| 28 | ROI rasterization produces correct masks | open | |
-| 29 | Interactive rectangle editing works | open | |
-| 30 | Interactive rotated rectangle editing works | open | |
-| 31 | Interactive circle editing works | open | |
-| 32 | ROI editing supports undo and redo | open | |
-| 33 | Overlays remain separate from image pixels | open | |
-| 34 | Overlays render in the correct coordinate frame | open | |
-| 35 | Coordinate frames and fixtures can be inspected in the desktop | open | |
-| 36 | Nested execution image and spatial results can be inspected | open | |
-| 37 | Measurements carry appropriate quantity and unit information | open | |
-| 38 | Physical measurements require appropriate calibration | open | |
-| 39 | Tolerance checks distinguish rejected and invalid results | open | |
-| 40 | An independent extension demonstrates spatial extensibility | open | |
-| 41 | Spatial values work inside generic collections and subgraphs | open | |
-| 42 | Spatial values are accessible through machine-readable interfaces | open | |
-| 43 | Spatial edits can be applied through structured patches | open | |
-| 44 | Compact workflow representations support spatial information | open | |
-| 45 | The fixtured inspection example executes successfully | open | |
-| 46 | Translated and rotated component cases are tested | open | |
-| 47 | Missing localization and invalid ROI cases are tested | open | |
-| 48 | CLI and desktop produce equivalent semantic results | open | |
-| 49 | Image ownership remains correct | open | |
-| 50 | Relevant performance and memory measurements are documented | open | |
-| 51 | Previous automated tests remain passing | open | |
-| 52 | New backend and frontend tests pass | open | |
-| 53 | Desktop end-to-end scenarios pass on available platforms | open | |
-| 54 | Documentation reflects actual behavior and limitations | open | |
+| 4 | Previous workflows remain compatible | done | workflow format unchanged (v3); quantities and geometry are new types, nothing existing changed meaning. All earlier engine/session/CLI tests and the four example suites pass unchanged. The one tightened rule: `example.tolerance` now rejects negative or non-finite deviations at construction (`an_impossible_tolerance_is_an_error_not_an_empty_interval`) |
+| 5 | Physical quantities support explicit units | done | quantity kind with dimension and units ([type-system.md](type-system.md#quantities-and-units), [ADR 0021](adr/0021-quantities-and-geometry.md)); literals need a unit (`{"value": 2.5, "unit": "mm"}`) and keep it: ov-core `constants_need_an_explicit_unit_which_is_kept`; engine `a_quantity_constant_keeps_its_unit_through_a_run`, `a_bare_number_is_not_a_quantity`; desktop editor (number + unit selector) and display in `editors.test.ts`, `format.test.ts` |
+| 6 | Compatible units convert correctly | done | comparison in the base unit, generated `convert`/`to_number` nodes: ov-core `values_compare_across_units_and_convert`; std `common_conversions_are_correct` (in/mm, deg/rad, min/s, cm²/mm²); example `a_limit_is_compared_across_units` (kN vs lbf). Conversions are floating point; compare with a tolerance (documented) |
+| 7 | Incompatible dimensions produce diagnostics | done | `dimension-mismatch` on connections, generic inference and expressions: engine `connecting_a_quantity_of_another_dimension_is_a_dimension_mismatch`, `a_generic_quantity_node_rejects_mixed_dimensions`, `expressions_compute_with_quantities_and_keep_dimensions_apart`; ov-core `dimensions_of_quantity_types_are_compared` |
+| 8 | Geometry types participate in the existing type system | done | geometry types are ordinary struct types of ov-std (`std.point2d` … `std.polygon`) with generated `make`/`fields` nodes, constants, lists and the generic editor; angles are `std.angle` quantities: engine `quantities_and_invariant_types_work_inside_lists`; std geometry tests. Coordinates are floats in the units of the (future) frame; frame identity is row 11 |
+| 9 | Geometry constructors enforce documented invariants | done | type invariants (`register_invariant`) listed in the catalog and checked for constants, `make` nodes and node outputs ([type-system.md](type-system.md#invariants)): std `constructors_enforce_the_documented_invariants`; ov-core `invariants_are_documented_and_checked_wherever_a_value_is_made`, `a_panicking_invariant_is_a_violation_not_a_crash`, `invariants_belong_to_the_extension_that_registers_the_type`; engine `invariants_reject_constants_and_fail_constructors_as_input_errors` |
+| 10 | Foundational geometry operations execute correctly | done | `std.geometry.*` (distance, midpoint, translate, rotate, line/segment/circle/polygon properties, projection, intersection, angle between lines, circle through three points, line and circle fits) and `std.quantity.*`: std `points_distances_and_transformations`, `segments_and_lines`, `circles_polygons_and_rectangles`, `lines_and_circles_are_fitted_to_points`, `arithmetic_keeps_the_type_and_the_unit_of_the_first_operand` |
+| 11 | Geometry has explicit coordinate-frame identity where required | done | every `std.point2d` and `std.vector2d` names its frame (default `image`); composite shapes have the invariant "all its points are in one frame"; operations on several shapes fail with code `frame-mismatch` ([ADR 0022](adr/0022-frames-and-transforms.md)): std `geometry_names_its_frame_and_operations_keep_frames_apart` |
+| 12 | Frame relationships are validated | done | `std.frame_tree` invariant rejects a frame with two parents and cycles (constants are rejected at compile time): std `frame_trees_are_validated_and_resolve_nested_frames` |
+| 13 | Nested frames resolve correctly | done | `std.frames.resolve` composes through the nearest common ancestor, up, down and across branches: std `frame_trees_are_validated_and_resolve_nested_frames` |
+| 14 | Transform direction is unambiguous | done | `std.transform2d` names `from` and `to` and maps `p_to = scale·R(angle)·p_from + (x, y)`; applying it to a shape not in `from` fails with `frame-mismatch`: std `a_transform_maps_from_its_from_frame_into_its_to_frame` |
+| 15 | Valid transformations compose correctly | done | `std.transform.compose` equals stepwise application for several points; chaining in the wrong order fails: std `transforms_compose_in_order_and_invert` |
+| 16 | Valid transformations invert correctly | done | `std.transform.invert` reverses direction and maps points back; a round trip is exactly the identity: std `transforms_compose_in_order_and_invert` |
+| 17 | Invalid transformations produce structured errors | done | invariants reject zero/negative scale, non-identity self-transforms and invalid names; nodes fail with stable codes (`degenerate-transform`, `frame-unknown`, `frame-unreachable`, `inconsistent-frames`); `NodeError.code` survives subgraph calls and is checkable by test suites: std `invalid_transforms_are_rejected_with_reasons`; engine `a_node_error_code_survives_a_subgraph_call_and_can_be_expected_by_a_test` |
+| 18 | Static fixtures work | done | a constant `std.fixture` (no source) fits every image of its frame and is refused for another frame (`frame-mismatch`); invariant requires its own frame ([ADR 0023](adr/0023-fixtures-and-image-metadata.md)): std `a_static_fixture_fits_every_image_of_its_frame` |
+| 19 | Dynamic fixtures work | done | `std.fixture.locate` finds centroid and principal axis (direction from the third moment) on synthetic parts; a point fixed to the part follows a 35 px / 30° move within 0.5 px, and a half turn is told apart: std `a_dynamic_fixture_follows_the_part` |
+| 20 | Nested fixtures work | done | `std.fixture.nest` composes a child pose with a dynamic parent, keeps the parent's source, refuses a pose into another frame: std `a_nested_fixture_is_placed_relative_to_its_parent` |
+| 21 | Invalid fixtures cannot silently reuse stale poses | done | fixtures record the source (pixel hash) of their image; `pose_for` on another acquisition fails with `stale-fixture`, derived images of the same acquisition pass; no part fails with `localization-failed` instead of keeping a pose: std `a_fixture_cannot_be_reused_on_another_acquisition_or_without_a_part`. Repeated runs of one workflow are covered by the M4.7 example (row 47) |
+| 22 | Spatial metadata propagates through supported image operations | done | frame, origin and source in `ov-core` `Image`; load sets the frame, grayscale/threshold keep it, crop moves the origin so a fixture found in a crop equals the one in the full image; metadata changes share pixels: std `spatial_metadata_propagates_through_image_operations`; core `spatial_metadata_changes_without_copying_pixels`, `the_source_identifies_the_acquisition_and_survives_derivation`; image frame shown in the desktop viewer and inspector (`format.test.ts`) |
+| 23 | ROI types can be registered and inspected | done | `std.region` (frame + even-odd contours, invariant) with implicit conversions from the standard shapes; an extension registers its own ROI shape with a conversion (`example.annulus`, which `requires` `openvision.std`); `std.roi.properties` reports area, bounds and contours ([ADR 0024](adr/0024-regions-and-extension-dependencies.md)): std `regions_are_registered_and_shapes_convert_to_them`; example `an_annulus_becomes_a_region_with_a_hole`, `the_extension_requires_the_standard_library`; CLI `an_extension_shape_is_a_region_for_the_standard_nodes`. Desktop display is the generic structure view; drawing them is M4.V |
+| 24 | ROIs can bind to variables and upstream values | done | a rectangle variable (set per run with `--set`, invariant checked before the run) and a fitted circle from an upstream node both feed a region port: CLI `a_region_binds_to_a_variable_and_to_an_upstream_value`, `an_extension_shape_is_a_region_for_the_standard_nodes` |
+| 25 | Fixture-relative ROIs follow component translation | done | a region in the part frame, placed by a fixture found in each image, covers the same block of a translated part (95–105 px of a 100 px block, ≥ 95 % foreground): std `a_fixture_relative_region_follows_the_part`; a fixture of another acquisition is refused (`a_region_maps_with_a_transform_and_a_fixture_is_checked`) |
+| 26 | Fixture-relative ROIs follow component rotation | done | same test at 30°, −63° and 180°, and translated plus rotated: std `a_fixture_relative_region_follows_the_part` |
+| 27 | ROI visibility and clipping behavior are explicit | done | enum input `clipping` (`clip` reports the visible fraction, `require_inside` fails with `roi-outside-image`); a region off the image or without pixels fails (`roi-outside-image`, `roi-empty`), never an empty result; a region in another frame without a fixture is `frame-mismatch`: std `clipping_is_explicit` |
+| 28 | ROI rasterization produces correct masks | done | pixel-centre rule with half-open bounds: exact pixel set of a rectangle, two rectangles sharing an edge partition the image, circle and annulus (hole) pixel counts within 1 %, crops use the image origin, masks keep the image's source: std `masks_cover_the_pixels_whose_centres_are_inside`, `clipping_is_explicit` |
+| 29 | Interactive rectangle editing works | partial | `std.rectangle` overlay with `center`/`corner` handles; `Session::move_handle` + one `set_binding`: std `rectangles_circles_and_polygons_are_edited_with_handles`; session `rectangles_are_edited_by_handles_with_undo_and_redo`, `a_region_variable_is_edited_by_handles_with_undo` (a variable's value, one `set_variable`); desktop drag in the viewer sends one edit, for a constant input (inspector) and a variable (Variables panel): `spatial.test.ts` (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)). Open: verification in the running desktop (Windows) |
+| 30 | Interactive rotated rectangle editing works | partial | `rotate` and `corner` handles in the rectangle's own axes, frame kept: std `rectangles_circles_and_polygons_are_edited_with_handles`; session `rotated_rectangles_and_circles_are_edited_by_handles`. Same viewer path as row 29 (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)) |
+| 31 | Interactive circle editing works | partial | `center`/`radius` handles; a point input of `std.circle.make` edited by its `point` handle: session `rotated_rectangles_and_circles_are_edited_by_handles`. Same viewer path as row 29 (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)) |
+| 32 | ROI editing supports undo and redo | partial | a drag is one `set_binding`, one revision, one undo step: session `rectangles_are_edited_by_handles_with_undo_and_redo`; desktop `edits a rectangle by dragging a handle: one edit, undone as one`, `edits a rectangle variable by dragging a handle: one set_variable, undone as one` (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)) |
+| 33 | Overlays remain separate from image pixels | done | overlays are `OutputView.overlays` data from registered draw functions ([ADR 0025](adr/0025-overlays-and-handles.md)); the viewer draws them on the canvas after the bitmap, never into the preview; no image operation reads them: core `an_overlay_draws_values_and_values_inside_collections`; session `images_and_overlays_of_subgraph_runs_are_available` |
+| 34 | Overlays render in the correct coordinate frame | partial | every overlay names its frame; the viewer draws only those of the image's frame, through its pixel origin and preview scale, and names the others: `overlays.test.ts` (crop origin, subsampled preview, round trip), `spatial.test.ts` (`frame part ≠ image`); std `spatial_types_are_drawn_in_their_frame` (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)). Open: visual check in the running desktop |
+| 35 | Coordinate frames and fixtures can be inspected in the desktop | partial | transforms and fixtures are structures in the generic value view and are drawn as axes of their `from` frame (std `spatial_types_are_drawn_in_their_frame`); image frame and origin in the viewer status line (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)) |
+| 36 | Nested execution image and spatial results can be inspected | partial | `TraceOptions::keep_nested_values` → `RunView::nested_outputs` with image handles and overlays: engine `values_of_nested_runs_are_kept_on_request_and_bounded_like_the_report`; session `images_and_overlays_of_subgraph_runs_are_available`; viewer lists nested images, inspector shows the outputs of the shown subgraph run: `spatial.test.ts` (Linux: vitest against backend-generated fixtures; not run in the built app or e2e (Windows)) |
+| 37 | Measurements carry appropriate quantity and unit information | done | pixel measurements are `std.pixel_length` (px) / `std.pixel_area` (px2), physical ones `std.length` / `std.area` in the unit of the calibration; no conversion exists from pixel to physical units, so the types cannot be confused: std `measurements_carry_their_quantity_and_unit` |
+| 38 | Physical measurements require appropriate calibration | done | `std.calibration` (frame, positive finite `pixel_size`, invariant); physical nodes take one and fail with `calibration-mismatch` for another frame; `foreground_area` checks it against the image's frame: std `physical_measurements_need_a_calibration_of_their_frame`, `the_foreground_area_of_a_fixtured_region_is_measured_in_square_millimetres` |
+| 39 | Tolerance checks distinguish rejected and invalid results | done | `std.measure.within_tolerance` (generic over quantities, compared in the measurement's unit) returns `ok = false` outside the tolerance and fails only when it cannot decide (`invalid-tolerance`, failed inputs): std `a_tolerance_check_rejects_without_failing`. At workflow level: the fixtured-inspection suite tells a short block and debris (`pass` false, completed) from no part and a region off the image (failed with codes) |
+| 40 | An independent extension demonstrates spatial extensibility | done | `ov-ext-example` (depends on `ov-core` only, `requires` `openvision.std`) registers `example.annulus` with an invariant, struct nodes, a conversion to `std.region`, an overlay with `center`/`inner`/`outer` handles and `example.annulus.contains`: example `an_annulus_becomes_a_region_with_a_hole`, `an_annulus_is_drawn_and_edited_with_handles`; session `rotated_rectangles_and_circles_are_edited_by_handles` (annulus handle); CLI `an_extension_shape_is_a_region_for_the_standard_nodes`. The fixtured-inspection example measures an annulus ROI placed by a fixture |
+| 41 | Spatial values work inside generic collections and subgraphs | done | the example's subgraph `measure` takes `std.region`, `std.fixture`, `std.calibration` and `std.area` inputs and returns the placed region; a `List<std.rotated_rectangle>` variable in frame `part` is measured by a `for_each` body that receives the fixture: CLI `a_list_of_regions_is_measured_in_a_loop`; engine `quantities_and_invariant_types_work_inside_lists` |
+| 42 | Spatial values are accessible through machine-readable interfaces | done | `ov inspect --json` names the spatial types of variables and subgraph ports; `ov types --json` gives overlay support and invariants; `ov run --json` gives fixtures as structures with `from`/`to` and units: CLI `spatial_values_are_described_by_the_machine_interface` |
+| 43 | Spatial edits can be applied through structured patches | done | a `set_variable` patch moves the ring's inner edge onto the part (the part is then rejected); a ring with inner > outer radius is refused by the type's invariant and the file is unchanged: CLI `spatial_edits_are_applied_through_patches` |
+| 44 | Compact workflow representations support spatial information | done | the compact projection shows region and calibration variables with frames and units, region ports of the subgraph and the clipping mode: CLI `the_compact_projection_shows_spatial_values` |
+| 45 | The fixtured inspection example executes successfully | done | `examples/fixtured-inspection` (README, images from `make_images.py`): locate, two ROIs in frame `part` (a rotated rectangle and the extension's annulus) placed by the fixture in a subgraph called twice, foreground area in mm² through a calibration, tolerances. Its suite passes 10 of 10 (`ov test`, CLI `the_example_suite_passes`) |
+| 46 | Translated and rotated component cases are tested | done | suite cases `translated.pgm` (+40, +22 px) and `rotated.pgm` (+20, +10 px, 35°): block area 1.00 mm² ± 0.03, ring clear |
+| 47 | Missing localization and invalid ROI cases are tested | done | suite: no part → failed, `localization-failed`, every output invalid; a part at the edge → failed, `roi-outside-image` (`require_inside`), the block still valid; a calibration of another frame → `calibration-mismatch`; rejected parts (short block, debris) complete with `pass` false. Repeated runs: one session runs eight images in turn (including after failures) and each result equals that of a fresh `ov run`; no fixture of an earlier image is reused: CLI `one_session_inspects_image_after_image_like_the_cli` |
+| 48 | CLI and desktop produce equivalent semantic results | partial | the session (the desktop's backend) and `ov run` give identical status and outputs for every example image, and the session derives image-frame overlays of the placed regions: CLI `one_session_inspects_image_after_image_like_the_cli`. Open: the same run in the built desktop (Windows) |
+| 49 | Image ownership remains correct | done | every std node that takes an image leaves its pixels, frame, origin and source untouched; metadata-only outputs share the buffer; new pixels (mask, crop, threshold) keep the acquisition so the input's fixture still fits: std `spatial_nodes_never_change_their_input_images_and_share_pixels_where_they_can`; earlier: core `spatial_metadata_changes_without_copying_pixels`, std `spatial_metadata_propagates_through_image_operations`. Peak memory of a 4000 × 4000 inspection stays within 1 MiB of loading the image ([benchmark-results.md](benchmark-results.md#memory)) |
+| 50 | Relevant performance and memory measurements are documented | done | [benchmark-results.md](benchmark-results.md#milestone-4-spatial-operations), measured in the Linux container with `crates/ov-cli/examples/m4_bench.rs`: rasterization (0.15–2.6 ns per covered pixel), localization (about 2 ns per image pixel), transforms (under 1 µs per node), placing regions (about 0.42 µs per vertex: an open performance issue, most of the demonstration's 0.45 ms), peak RSS. Not measured: allocation counts, the Windows machine of the earlier figures |
+| 51 | Previous automated tests remain passing | done | at the M4.8 commit (Linux): `cargo test` (headless crates), the four earlier example suites, `pnpm test`; `cargo clippy --all-targets -- -D warnings`. `--workspace` (Tauri shell) not built here |
+| 52 | New backend and frontend tests pass | done | at the M4.8 commit (Linux): new tests of ov-core, ov-std, ov-engine, ov-session, ov-cli and the example extension in `cargo test`; the fixtured-inspection suite (10 of 10); `pnpm check`, `pnpm test` (183 tests), `pnpm build` |
+| 53 | Desktop end-to-end scenarios pass on available platforms | partial | the e2e suite needs WebView2 (Windows); not run for any M4.1+ change. `e2e/spatial.mjs` was written for the spatial features and has not been run (it skips on Linux). Open: `pnpm e2e` and `pnpm e2e:spatial` on Windows |
+| 54 | Documentation reflects actual behavior and limitations | done | README status and feature list, the example's README, standard-library (Measurements), execution-model codes, desktop (variable handles, what is not drawn), testing, benchmarking and benchmark results, ADR 0025 open questions, handoff; the desktop rows say which platform verified what |
 
 ## Later milestones
 

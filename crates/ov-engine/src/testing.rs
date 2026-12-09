@@ -67,6 +67,11 @@ pub struct TestCase {
     /// of the workflow's own graph must have failed with.
     #[serde(default)]
     pub error_kind: Option<String>,
+    /// The stable code (`frame-mismatch`, `localization-failed`, …) of the
+    /// error at least one node of the workflow's own graph must have failed
+    /// with.
+    #[serde(default)]
+    pub error_code: Option<String>,
 }
 
 /// The limits a test case can set ([`crate::Budget`]).
@@ -242,6 +247,19 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
                 failures.push(format!(
                     "expected a node to fail with an error of kind `{expected}` but the kinds were [{}]",
                     kinds.join(", ")
+                ));
+            }
+        }
+        if let Some(expected) = &case.error_code {
+            let codes: Vec<&str> = report
+                .nodes
+                .iter()
+                .filter_map(|node| node.error.as_ref()?.code.as_deref())
+                .collect();
+            if !codes.contains(&expected.as_str()) {
+                failures.push(format!(
+                    "expected a node to fail with the error code `{expected}` but the codes were [{}]",
+                    codes.join(", ")
                 ));
             }
         }

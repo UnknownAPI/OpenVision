@@ -561,11 +561,24 @@ struct ResolvedInput {
     conversion: Option<Conversion>,
 }
 
-fn convertible(registry: &Registry, from: &Type, to: &Type) -> Result<Option<Conversion>, String> {
+fn convertible(
+    registry: &Registry,
+    from: &Type,
+    to: &Type,
+) -> Result<Option<Conversion>, Box<Diagnostic>> {
     match registry.compatibility(from, to) {
         Compatibility::Identical => Ok(None),
         Compatibility::Implicit(conversion) => Ok(Some(conversion)),
-        Compatibility::Incompatible => Err(format!("expected `{to}` but the source is `{from}`")),
+        Compatibility::Incompatible => Err(Box::new(match registry.dimension_conflict(from, to) {
+            Some(conflict) => Diagnostic::error(
+                "dimension-mismatch",
+                format!("expected `{to}` but the source is `{from}`: {conflict}"),
+            ),
+            None => Diagnostic::error(
+                "type-mismatch",
+                format!("expected `{to}` but the source is `{from}`"),
+            ),
+        })),
     }
 }
 
@@ -614,7 +627,8 @@ mod infer {
     #[derive(Default)]
     pub struct Inference {
         pub bindings: BTreeMap<TypeVarId, Bound>,
-        pub conflicts: Vec<(PortId, String)>,
+        /// Port, diagnostic code and message.
+        pub conflicts: Vec<(PortId, &'static str, String)>,
         /// Sources whose type does not have the shape the port requires
         /// (an `int` where a `list<t>` is expected).
         pub mismatches: Vec<(PortId, String)>,
@@ -685,10 +699,15 @@ mod infer {
                         existing.origin = origin;
                         return;
                     }
+                    let (code, detail) = match registry.dimension_conflict(actual, &existing.ty) {
+                        Some(conflict) => ("dimension-mismatch", format!(": {conflict}")),
+                        None => ("type-conflict", String::new()),
+                    };
                     self.conflicts.push((
                         port.clone(),
+                        code,
                         format!(
-                            "type parameter `{var}` is `{}` ({}) but this input supplies `{actual}`",
+                            "type parameter `{var}` is `{}` ({}) but this input supplies `{actual}`{detail}",
                             existing.ty, existing.origin
                         ),
                     ));
@@ -1885,7 +1904,7 @@ fn compile_graph(
                     }),
                 Sourced::Typed(resolved, ty) => convertible(registry, &ty, expected)
                     .map(|conversion| (resolved, conversion))
-                    .map_err(|e| vec![Diagnostic::error("type-mismatch", e)]),
+                    .map_err(|diagnostic| vec![*diagnostic]),
                 Sourced::Invalid(diagnostic) => Err(vec![diagnostic]),
                 Sourced::Rejected(diagnostics) => Err(diagnostics),
                 Sourced::Missing | Sourced::Unknown => Err(Vec::new()),
@@ -1947,7 +1966,7 @@ fn compile_graph(
         };
         match convertible(registry, ty, &decl.ty) {
             Ok(conversion) => output_bindings.push((id, conversion)),
-            Err(e) => diags.push(located(Diagnostic::error("type-mismatch", e))),
+            Err(diagnostic) => diags.push(located(*diagnostic)),
         }
     }
 
@@ -2661,13 +2680,9 @@ impl NodeContext<'_> {
                     }
                 }
             }
-            for (port, message) in std::mem::take(&mut inference.conflicts) {
+            for (port, code, message) in std::mem::take(&mut inference.conflicts) {
                 conflicting.insert(port.clone());
-                diags.push(
-                    Diagnostic::error("type-conflict", message)
-                        .at_node(id)
-                        .at_port(&port),
-                );
+                diags.push(Diagnostic::error(code, message).at_node(id).at_port(&port));
             }
             // A source of the wrong shape says nothing about the parameters:
             // report it on its port and do not also call them uninferable.
@@ -2785,7 +2800,7 @@ impl NodeContext<'_> {
                 Sourced::Typed(..) if conflicting.contains(&input.id) => Err(Vec::new()),
                 Sourced::Typed(resolved, ty) => convertible(registry, &ty, &expected)
                     .map(|conversion| (resolved, conversion))
-                    .map_err(|e| vec![Diagnostic::error("type-mismatch", e)]),
+                    .map_err(|diagnostic| vec![*diagnostic]),
                 Sourced::Invalid(diagnostic) => Err(vec![diagnostic]),
                 Sourced::Rejected(diagnostics) => Err(diagnostics),
                 Sourced::Unknown => Err(Vec::new()),

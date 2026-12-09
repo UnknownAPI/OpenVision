@@ -2,7 +2,7 @@
   // Edits a constant of any type from the type's backend definition.
   //
   // The editor is chosen by the *shape* the definition declares — scalar,
-  // enum, list, optional, structure — never by a hard-coded type list, so a
+  // enum, quantity, list, optional, structure — never by a hard-coded type list, so a
   // type contributed by an extension gets an editor without frontend code.
   // A specialised editor registered for the type's identifier takes
   // precedence. Types without constants are shown read-only.
@@ -11,7 +11,7 @@
   import type { Literal } from '$lib/bindings/Literal';
   import type { Type } from '$lib/bindings/Type';
   import { valueEditors } from '$lib/extensibility/registry';
-  import { formatLiteral } from '$lib/format';
+  import { formatLiteral, quantityLiteral } from '$lib/format';
   import { definitionOf, formatType, initialLiteral, typeArgs, typeHead, type TypeMap } from '$lib/types';
   import BoolEditor from './BoolEditor.svelte';
   import ScalarEditor from './ScalarEditor.svelte';
@@ -45,6 +45,13 @@
   const items = $derived(Array.isArray(value) ? value : []);
   const record = $derived(
     value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {},
+  );
+
+  // A quantity constant always names its unit; a missing or malformed one
+  // starts from the base unit.
+  const quantity = $derived(quantityLiteral(value));
+  const unitId = $derived(
+    quantity?.unit ?? (definition?.kind === 'quantity' ? definition.base_unit : ''),
   );
 
   function setItem(index: number, item: Literal) {
@@ -84,6 +91,35 @@
       <option value={variant.id} title={variant.description}>{variant.display_name}</option>
     {/each}
   </select>
+{:else if definition?.kind === 'quantity'}
+  <div class="flex items-start gap-1" data-testid="quantity-editor">
+    <div class="min-w-0 flex-1">
+      <ScalarEditor
+        value={quantity?.value ?? null}
+        type="core.float"
+        onchange={(magnitude) => onchange({ value: magnitude, unit: unitId })}
+        {disabled}
+        {placeholder}
+        label={label || definition.display_name}
+      />
+    </div>
+    <select
+      class="ov-select w-auto shrink-0"
+      aria-label="{label || definition.display_name} unit"
+      title="The unit of the number. Changing it keeps the number and changes what it means."
+      data-testid="unit-editor"
+      value={unitId}
+      onchange={(event) => onchange({ value: quantity?.value ?? 0, unit: event.currentTarget.value })}
+      {disabled}
+    >
+      {#if !definition.units.some((unit) => unit.id === unitId)}
+        <option value={unitId}>{unitId} (not a unit)</option>
+      {/if}
+      {#each definition.units as unit (unit.id)}
+        <option value={unit.id} title={unit.display_name}>{unit.symbol}</option>
+      {/each}
+    </select>
+  </div>
 {:else if definition?.kind === 'optional' && inner !== null}
   <div class="flex items-start gap-1.5" data-testid="optional-editor">
     <input

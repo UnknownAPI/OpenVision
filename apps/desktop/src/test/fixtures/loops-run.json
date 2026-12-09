@@ -1,4 +1,69 @@
 {
+  "nested_outputs": {
+    "each/0/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ],
+    "each/0/max": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ],
+    "each/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/1/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.25
+      }
+    ],
+    "each/1/max": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.25
+      }
+    ],
+    "each/1/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/2/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 1.0
+      }
+    ],
+    "each/2/max": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 1.0
+      }
+    ],
+    "each/2/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": false
+      }
+    ]
+  },
   "node_outputs": {
     "all": [
       {

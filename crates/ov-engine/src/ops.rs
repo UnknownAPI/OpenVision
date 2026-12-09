@@ -44,10 +44,14 @@ impl Body {
     /// first failure is reported with the node it came from.
     pub fn finish(&mut self) -> Result<(), NodeError> {
         match self.executor.finish().into_iter().next() {
-            Some((node, error)) => Err(NodeError::new(
-                error.kind,
-                format!("{}/{node}: {}", self.subgraph, error.message),
-            )),
+            Some((node, error)) => {
+                let mut wrapped = NodeError::new(
+                    error.kind,
+                    format!("{}/{node}: {}", self.subgraph, error.message),
+                );
+                wrapped.code = error.code;
+                Err(wrapped)
+            }
             None => Ok(()),
         }
     }

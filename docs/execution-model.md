@@ -46,6 +46,7 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `unknown-output-port` | error | connection/output from a nonexistent port |
 | `unknown-workflow-input` | error | binding to an undeclared input (also: undeclared input supplied at run time) |
 | `type-mismatch` | error | source type is not the target type and no implicit conversion exists; a constant that is not a literal of the port's type; a source whose shape cannot match a generic port (a float where `list<T>` is expected) |
+| `dimension-mismatch` | error | a quantity is connected to, inferred with or compared against a quantity of another dimension (a length where an angle is expected); also in expressions |
 | `invalid-type` | error | a type expression is malformed: wrong number of arguments, nested too deeply, a type variable outside a node definition |
 | `type-conflict` | error | two inputs of a generic node require different types for the same parameter |
 | `unresolved-type-parameter` | error | nothing determines a generic node's type parameter (not reported when the cause is an upstream error) |
@@ -133,6 +134,31 @@ the executor, so stateful nodes keep state across runs until
 Node error kinds: `invalid_input`, `io`, `processing`, `cancelled`,
 `budget`, `internal`. An error raised inside a subgraph carries the path of
 calls that led to it.
+
+### Node error codes
+
+The kind says how a failure is handled; a node may add a stable `code` that
+says what it was (`NodeError::with_code`). Codes are kept through subgraph
+calls, shown by the desktop and the CLI, and can be expected by a test case
+(`error_code`). Codes in use:
+
+| Code | Kind | Raised by | Meaning |
+| --- | --- | --- | --- |
+| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain |
+| `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
+| `frame-unreachable` | invalid_input | `std.frames.resolve` | the two frames have no common ancestor |
+| `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
+| `degenerate-transform` | invalid_input | `std.transform.from_points` | the points define no direction |
+| `invalid-transform` | processing | transform nodes | a result is not finite |
+| `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
+| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes | a dynamic fixture is applied to an image of another acquisition |
+| `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
+| `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
+| `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
+| `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
+| `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
+| `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area` | the calibration is for another frame than the points, region or image measured |
+| `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

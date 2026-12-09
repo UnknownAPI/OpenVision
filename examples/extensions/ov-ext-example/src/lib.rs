@@ -4,9 +4,12 @@
 //! standard library or the CLI's command logic knows about the node defined
 //! here; the host application merely loads the extension into its registry.
 
+pub mod annulus;
 pub mod dimensions;
+pub mod force;
 pub mod journal;
 
+pub use annulus::ExampleSpatialExtension;
 pub use journal::Journal;
 
 use ov_core::{
@@ -88,6 +91,7 @@ impl Extension for ExampleExtension {
             stateless(flip),
         );
         journal::register(registrar);
+        force::register(registrar)?;
         dimensions::register(registrar)
     }
 }
@@ -105,8 +109,11 @@ fn invert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             }
         }
     }
+    // Every pixel stays where it was: the result keeps the input's frame,
+    // origin and source, so fixtures found in it fit the input.
     let output = Image::from_vec(input.width(), input.height(), input.format(), data)
-        .map_err(|e| NodeError::internal(e.to_string()))?;
+        .map_err(|e| NodeError::internal(e.to_string()))?
+        .derived_from(&input);
     ctx.set_output("image", output)
 }
 
@@ -218,6 +225,16 @@ mod tests {
     fn inverts_gray() {
         let input = Image::from_vec(3, 1, PixelFormat::Gray8, vec![0, 100, 255]).unwrap();
         assert_eq!(run(input).data(), &[255, 155, 0]);
+    }
+
+    #[test]
+    fn inverting_keeps_the_spatial_metadata() {
+        let input = Image::from_vec(2, 1, PixelFormat::Gray8, vec![0, 9])
+            .unwrap()
+            .with_frame("camera");
+        let output = run(input.clone());
+        assert_eq!(output.frame(), "camera");
+        assert_eq!(output.source(), input.source());
     }
 
     #[test]

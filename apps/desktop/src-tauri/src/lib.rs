@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::{NodeId, PortId, Registry, SubgraphId};
+use ov_core::{Literal, NodeId, Overlay, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
     LayoutUpdate, PortDirection, PortRef, RunProgressView, RunView, Session, SessionError,
@@ -155,6 +155,33 @@ fn check_expression(
 }
 
 #[tauri::command(async)]
+fn literal_overlays(
+    state: State<'_, AppState>,
+    ty: Type,
+    literal: Literal,
+) -> CommandResult<Vec<Overlay>> {
+    state
+        .session()
+        .literal_overlays(&ty, &literal)
+        .map_err(view)
+}
+
+#[tauri::command(async)]
+fn move_handle(
+    state: State<'_, AppState>,
+    ty: Type,
+    literal: Literal,
+    handle: String,
+    x: f64,
+    y: f64,
+) -> CommandResult<Literal> {
+    state
+        .session()
+        .move_handle(&ty, &literal, &handle, x, y)
+        .map_err(view)
+}
+
+#[tauri::command(async)]
 fn undo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.undo().map_err(view)?;
@@ -248,6 +275,7 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
     let mut registry = Registry::with_core()?;
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
+    registry.load(&ov_ext_example::ExampleSpatialExtension)?;
     Ok(registry)
 }
 
@@ -290,6 +318,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             reload_document,
             connection_candidates,
             check_expression,
+            literal_overlays,
+            move_handle,
             undo,
             redo,
             update_layout,
@@ -326,7 +356,7 @@ mod tests {
         run.node_outputs
             .values()
             .flatten()
-            .find_map(|output| output.image)
+            .find_map(|output| output.image.clone())
             .expect("the example produces images")
     }
 

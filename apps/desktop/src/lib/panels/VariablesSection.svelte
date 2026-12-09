@@ -5,6 +5,7 @@
   // Everything shown is the backend's declaration; every change is one
   // `set_variable` command. Bindings name a variable by its identifier, so
   // the display name is edited freely here.
+  import Move from '@lucide/svelte/icons/move';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { Binding } from '$lib/bindings/Binding';
@@ -120,6 +121,16 @@
     if (found) void declare(id, { ...variable, source: found.binding });
   }
 
+  /** Whether values of the type are edited by dragging handles over an image. */
+  function handlesFor(type: Type): boolean {
+    return typeof type === 'string' && types.get(type)?.overlay === 'editable';
+  }
+
+  function editingInImage(id: VariableId): boolean {
+    const target = model.editTarget;
+    return target !== null && target.kind === 'variable' && target.scope === model.scope && target.id === id;
+  }
+
   function problems(id: VariableId) {
     return model.scopeDiagnostics.filter((d) => d.location.variable === id);
   }
@@ -213,6 +224,21 @@
           />
         </div>
       </div>
+      {#if handlesFor(variable.type) && variable.value != null}
+        {@const active = editingInImage(id)}
+        <div class="mt-1 flex justify-end">
+          <Button
+            variant={active ? 'secondary' : 'outline'}
+            size="xs"
+            aria-pressed={active}
+            data-testid="edit-variable-in-image-{id}"
+            title="Drag the handles of its {valueLabel(variable.scope).toLowerCase()} value in the image viewer"
+            onclick={() => (active ? model.editInImage(null) : model.editVariableInImage(id, variable.type))}
+          >
+            <Move />{active ? 'Editing in image' : 'Edit in image'}
+          </Button>
+        </div>
+      {/if}
       {#if variable.scope === 'configuration'}
         <div class="mt-1 flex items-center gap-1.5" title="Value the editor supplies when running. Stored in the layout file; the workflow keeps its default.">
           <span class="w-12 shrink-0 text-[10px] text-muted-foreground">Run with</span>

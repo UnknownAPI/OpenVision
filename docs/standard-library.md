@@ -12,13 +12,58 @@ parameter resolved per node instance
 
 | Node | Inputs | Outputs | Behaviour |
 | --- | --- | --- | --- |
+| `std.angle.convert` | value: std.angle, unit: std.angle.unit = "rad" | value: std.angle | The same Angle expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.angle.from_number` | number: Float, unit: std.angle.unit = "rad" | value: std.angle | Attaches a unit to a number, giving a Angle. |
+| `std.angle.to_number` | value: std.angle, unit: std.angle.unit = "rad" | number: Float | The magnitude of a Angle in the chosen unit, as a plain number. |
+| `std.area.convert` | value: std.area, unit: std.area.unit = "m2" | value: std.area | The same Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.area.from_number` | number: Float, unit: std.area.unit = "m2" | value: std.area | Attaches a unit to a number, giving a Area. |
+| `std.area.to_number` | value: std.area, unit: std.area.unit = "m2" | number: Float | The magnitude of a Area in the chosen unit, as a plain number. |
+| `std.calibration.fields` | value: std.calibration | frame: String, pixel_size: std.length | The fields of a Calibration. |
+| `std.calibration.make` | frame: String = "image", pixel_size: std.length | value: std.calibration | Builds a Calibration from its fields. |
+| `std.circle.fields` | value: std.circle | center: std.point2d, radius: Float | The fields of a Circle. |
+| `std.circle.make` | center: std.point2d, radius: Float | value: std.circle | Builds a Circle from its fields. |
 | `std.control.assert` | condition: Bool, message: String = "the assertion does not hold" | passed: Bool | Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition. |
 | `std.control.fail` | message: String = "this must not be reached", like: T | value: T | Always fails with the message (a processing failure) and never produces its output. For the branch of an If or Match that must not be reached: the output has the type the branch has to produce. |
 | `std.control.require` | condition: Bool, value: T, message: String = "the requirement is not met" | value: T | Passes the value on when the condition is true and fails with the message when it is false (an invalid-input failure). |
+| `std.fixture.fields` | value: std.fixture | pose: std.transform2d, source: Optional<Int> | The fields of a Fixture. |
+| `std.fixture.found_in` | pose: std.transform2d, image: Image | fixture: std.fixture | A dynamic fixture from a pose found in an image (for example built from features with `std.transform.from_points`): the pose must map into the image's frame, and the fixture fits only images of the same acquisition. |
+| `std.fixture.locate` | mask: Image, frame: String = "part", min_area: Int = 1, orient: Bool = true | fixture: std.fixture, area: Int | A dynamic fixture from the foreground (non-zero) pixels of a mask: the origin of the fixture frame is their centroid, its x axis their principal axis, pointing towards the longer tail of the part. Fails with `localization-failed` when there are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` when Orient is set and the region has no distinct axis (a disc). There is no fallback to an earlier pose. |
+| `std.fixture.make` | pose: std.transform2d, source: Optional<Int> | value: std.fixture | Builds a Fixture from its fields. |
+| `std.fixture.nest` | parent: std.fixture, pose: std.transform2d | fixture: std.fixture | A fixture placed relative to another: Pose maps the child frame into the parent fixture's frame. The result maps the child frame into the image and keeps the parent's source, so it is as static or dynamic as the parent. Fails with `frame-mismatch` unless Pose maps into the parent's fixture frame. |
+| `std.fixture.pose_for` | fixture: std.fixture, image: Image | transform: std.transform2d | The transform from the fixture frame into the frame of the image, after checking that the fixture belongs to the image: the image must be in the fixture's image frame (`frame-mismatch`) and, for a dynamic fixture, of the same acquisition (`stale-fixture`). |
+| `std.frame_tree.fields` | value: std.frame_tree | transforms: List<std.transform2d> | The fields of a Frame Tree. |
+| `std.frame_tree.make` | transforms: List<std.transform2d> | value: std.frame_tree | Builds a Frame Tree from its fields. |
+| `std.frames.resolve` | tree: std.frame_tree, from: String, to: String | transform: std.transform2d | The transform from frame From to frame To through their nearest common ancestor in the tree (the identity when they are the same frame). Fails with `frame-unknown` for a frame the tree does not have and `frame-unreachable` when the two frames have no common ancestor. |
+| `std.geometry.angle_between_lines` | a: std.line2d, b: std.line2d | angle: std.angle | The angle from the direction of A to the direction of B, in [0°, 180°]. For undirected lines, the acute angle is the smaller of it and 180° minus it. |
+| `std.geometry.circle_properties` | circle: std.circle | diameter: Float, circumference: Float, area: Float | The diameter, circumference and area of a circle. |
+| `std.geometry.circle_through_points` | a: std.point2d, b: std.point2d, c: std.point2d | circle: std.circle | The circle through three points. Fails when they are collinear. |
+| `std.geometry.distance` | a: std.point2d, b: std.point2d | distance: Float | The distance between two points. |
+| `std.geometry.fit_circle` | points: List<std.point2d> | circle: std.circle, rms: Float | The circle that best fits the points (algebraic least squares) and the root mean square of the radial distances. Needs at least three points that are not collinear. |
+| `std.geometry.fit_line` | points: List<std.point2d> | line: std.line2d, rms: Float | The line that best fits the points, minimising the squared perpendicular distances, and the root mean square of those distances. Needs at least two distinct points. |
+| `std.geometry.intersect_lines` | a: std.line2d, b: std.line2d | point: Optional<std.point2d> | The point where two lines cross; none when they are parallel. |
+| `std.geometry.line_through` | a: std.point2d, b: std.point2d | line: std.line2d | The line through A towards B. Fails when the points coincide. |
+| `std.geometry.midpoint` | a: std.point2d, b: std.point2d | point: std.point2d | The point halfway between A and B. |
+| `std.geometry.point_line_distance` | point: std.point2d, line: std.line2d | distance: Float | The signed distance of a point from a line: positive on the left of its direction (counter-clockwise side), negative on the right. |
+| `std.geometry.polygon_properties` | polygon: std.polygon | area: Float, perimeter: Float, centroid: std.point2d | The area, perimeter and centroid of a polygon. The area is positive whatever the orientation of the vertices. For a polygon without area the centroid is the mean of its vertices. |
+| `std.geometry.project_point` | point: std.point2d, line: std.line2d | point: std.point2d | The point of the line closest to the given point. |
+| `std.geometry.rectangle_corners` | rectangle: std.rectangle | polygon: std.polygon | The rectangle as a polygon of its four corners, counter-clockwise. |
+| `std.geometry.rotate` | point: std.point2d, center: std.point2d, angle: std.angle | point: std.point2d | The point rotated about a center by an angle, counter-clockwise. |
+| `std.geometry.rotated_rectangle_corners` | rectangle: std.rotated_rectangle | polygon: std.polygon | The rotated rectangle as a polygon of its four corners, counter-clockwise. |
+| `std.geometry.segment_properties` | segment: std.segment2d | length: Float, angle: std.angle, midpoint: std.point2d | The length of a segment, the angle of its direction from start to end (in (−180°, 180°]) and its midpoint. |
+| `std.geometry.translate` | point: std.point2d, offset: std.vector2d | point: std.point2d | The point moved by a vector. |
+| `std.geometry.vector_between` | from: std.point2d, to: std.point2d | vector: std.vector2d | The displacement from one point to another. |
 | `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
-| `std.image.load` | path: String | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
+| `std.image.crop` | image: Image, rectangle: std.rectangle | image: Image | The pixels whose centres lie inside an axis-aligned rectangle given in the image's frame, clipped to the image. The crop keeps the frame and source and records its offset as its origin, so positions found in it are in the frame's coordinates. Fails with `roi-outside-image` when no pixel is covered and `frame-mismatch` when the rectangle is in another frame. |
+| `std.image.load` | path: String, frame: String = "image" | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
+| `std.image.placement` | image: Image | frame: String, origin: std.point2d, source: Int | Where an image is: the frame of its pixel coordinates, the position of the corner of pixel (0, 0) in it, and the source (the identity of the acquisition the pixels came from, shared by images derived from it). |
+| `std.image.set_frame` | image: Image, frame: String | image: Image | The same pixels (shared, not copied) declared to be in another coordinate frame, for example the name of the camera that took them. Origin and source are kept. |
 | `std.image.threshold` | image: Image, threshold: Int = 128, mode: std.image.threshold_mode = "binary" | image: Image | Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. |
 | `std.image.to_grayscale` | image: Image | image: Image | Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. |
+| `std.length.convert` | value: std.length, unit: std.length.unit = "m" | value: std.length | The same Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.length.from_number` | number: Float, unit: std.length.unit = "m" | value: std.length | Attaches a unit to a number, giving a Length. |
+| `std.length.to_number` | value: std.length, unit: std.length.unit = "m" | number: Float | The magnitude of a Length in the chosen unit, as a plain number. |
+| `std.line2d.fields` | value: std.line2d | origin: std.point2d, direction: std.vector2d | The fields of a Line. |
+| `std.line2d.make` | origin: std.point2d, direction: std.vector2d | value: std.line2d | Builds a Line from its fields. |
 | `std.list.all` | list: List<Bool> | result: Bool | True when every item is true (also for an empty list). |
 | `std.list.any` | list: List<Bool> | result: Bool | True when at least one item is true. |
 | `std.list.append` | list: List<T>, item: T | result: List<T> | The list with one more item at its end. |
@@ -58,12 +103,64 @@ parameter resolved per node instance
 | `std.math.multiply` | a: Float, b: Float | result: Float | A × B. |
 | `std.math.round` | value: Float | result: Int | The nearest integer; halves round away from zero. Fails when the value is not finite or outside the integer range. |
 | `std.math.subtract` | a: Float, b: Float | result: Float | A − B. |
+| `std.measure.area` | roi: std.region, calibration: std.calibration | area: std.area | The physical area of a region through the calibration of its frame, in the square of the pixel size's unit (square metres where there is none). Fails with `calibration-mismatch` when the calibration is for another frame. |
+| `std.measure.distance` | a: std.point2d, b: std.point2d, calibration: std.calibration | distance: std.length | The physical distance between two points of one frame, through the calibration of that frame, in the unit of its pixel size. Fails with `calibration-mismatch` when the calibration is for another frame. |
+| `std.measure.foreground_area` | image: Image, roi: std.region, fixture: Optional<std.fixture>, clipping: std.roi.clipping = "clip", calibration: std.calibration | area: std.area, pixels: std.pixel_area | The area of the foreground (non-zero pixels) of a gray8 mask inside a region, through the calibration of the image's frame: the pixel count times the square of the pixel size. The region is placed through the fixture if one is given. Fails with `calibration-mismatch` when the calibration is for another frame than the image's. |
+| `std.measure.pixel_area` | roi: std.region | area: std.pixel_area | The area of a region (even-odd rule) in square units of its frame (square pixels for an image frame). Geometric, not a pixel count: see `std.roi.statistics`. |
+| `std.measure.pixel_distance` | a: std.point2d, b: std.point2d | distance: std.pixel_length | The distance between two points of one frame, in units of that frame (pixels for an image frame). Fails with `frame-mismatch` for points in different frames. |
+| `std.measure.within_tolerance` | value: Q, nominal: Q, below: Q, above: Q | ok: Bool, deviation: Q where Q: quantity | Whether a measured quantity lies in [nominal − below, nominal + above], and its deviation from the nominal value in the unit of the measurement. Outside is `false`, a rejected part; a measurement that failed makes this node fail, an invalid inspection. Negative tolerances fail with `invalid-tolerance`. |
 | `std.optional.is_present` | optional: Optional<T> | result: Bool | True when the optional holds a value. |
 | `std.optional.none` |  | optional: Optional<T> | An optional that holds nothing. Choose the value type in the inspector. |
 | `std.optional.require` | optional: Optional<T> | value: T | The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected. |
 | `std.optional.some` | value: T | optional: Optional<T> | An optional that holds the value. |
 | `std.optional.unwrap_or` | optional: Optional<T>, fallback: T | value: T | The held value, or Fallback when there is none. |
+| `std.pixel_area.convert` | value: std.pixel_area, unit: std.pixel_area.unit = "px2" | value: std.pixel_area | The same Pixel Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.pixel_area.from_number` | number: Float, unit: std.pixel_area.unit = "px2" | value: std.pixel_area | Attaches a unit to a number, giving a Pixel Area. |
+| `std.pixel_area.to_number` | value: std.pixel_area, unit: std.pixel_area.unit = "px2" | number: Float | The magnitude of a Pixel Area in the chosen unit, as a plain number. |
+| `std.pixel_length.convert` | value: std.pixel_length, unit: std.pixel_length.unit = "px" | value: std.pixel_length | The same Pixel Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.pixel_length.from_number` | number: Float, unit: std.pixel_length.unit = "px" | value: std.pixel_length | Attaches a unit to a number, giving a Pixel Length. |
+| `std.pixel_length.to_number` | value: std.pixel_length, unit: std.pixel_length.unit = "px" | number: Float | The magnitude of a Pixel Length in the chosen unit, as a plain number. |
+| `std.point2d.fields` | value: std.point2d | x: Float, y: Float, frame: String | The fields of a Point. |
+| `std.point2d.make` | x: Float, y: Float, frame: String = "image" | value: std.point2d | Builds a Point from its fields. |
+| `std.polygon.fields` | value: std.polygon | vertices: List<std.point2d> | The fields of a Polygon. |
+| `std.polygon.make` | vertices: List<std.point2d> | value: std.polygon | Builds a Polygon from its fields. |
+| `std.quantity.abs` | value: Q | result: Q where Q: quantity | The magnitude of the quantity without its sign, in the same unit. |
+| `std.quantity.add` | a: Q, b: Q | result: Q where Q: quantity | A + B, in the unit of A. Both have the same quantity type. |
+| `std.quantity.divide` | value: Q, divisor: Float | result: Q where Q: quantity | The quantity divided by a plain number, in the same unit. Fails when the divisor is zero. |
+| `std.quantity.ratio` | a: Q, b: Q | result: Float where Q: quantity | A ÷ B as a plain number; both have the same quantity type, so the units cancel. Fails when B is zero. |
+| `std.quantity.scale` | value: Q, factor: Float | result: Q where Q: quantity | The quantity multiplied by a plain number, in the same unit. |
+| `std.quantity.subtract` | a: Q, b: Q | result: Q where Q: quantity | A − B, in the unit of A. Both have the same quantity type. |
+| `std.rectangle.fields` | value: std.rectangle | center: std.point2d, width: Float, height: Float | The fields of a Rectangle. |
+| `std.rectangle.make` | center: std.point2d, width: Float, height: Float | value: std.rectangle | Builds a Rectangle from its fields. |
+| `std.region.fields` | value: std.region | frame: String, contours: List<std.polygon> | The fields of a Region. |
+| `std.region.make` | frame: String = "image", contours: List<std.polygon> | value: std.region | Builds a Region from its fields. |
+| `std.roi.mask` | image: Image, roi: std.region, fixture: Optional<std.fixture>, clipping: std.roi.clipping = "clip" | mask: Image, pixels: Int, visible: Float | A gray8 mask of the image: 255 where a pixel's centre is inside the region, 0 elsewhere. The region is placed through the fixture if one is given. Outputs the number of pixels and the visible fraction of the region. |
+| `std.roi.place` | roi: std.region, fixture: std.fixture, image: Image | roi: std.region | The region in the frame of the image, placed through the fixture, which is checked against the image (`frame-mismatch`, `stale-fixture`). |
+| `std.roi.properties` | roi: std.region | area: Float, bounds: std.rectangle, contours: Int | The area of a region (even-odd rule, in square units of its frame), its axis-aligned bounding rectangle and its number of contours. A region without vertices has area 0 and a zero-size bounding rectangle at the origin. |
+| `std.roi.statistics` | image: Image, roi: std.region, fixture: Optional<std.fixture>, clipping: std.roi.clipping = "clip" | pixels: Int, nonzero: Int, mean: Float, visible: Float | Gray-level statistics of a gray8 image inside a region: the number of pixels, how many are not zero (foreground of a mask) and their mean. The region is placed through the fixture if one is given. |
+| `std.rotated_rectangle.fields` | value: std.rotated_rectangle | center: std.point2d, width: Float, height: Float, angle: std.angle | The fields of a Rotated Rectangle. |
+| `std.rotated_rectangle.make` | center: std.point2d, width: Float, height: Float, angle: std.angle = {"unit": "deg", "value": 0.0} | value: std.rotated_rectangle | Builds a Rotated Rectangle from its fields. |
+| `std.segment2d.fields` | value: std.segment2d | start: std.point2d, end: std.point2d | The fields of a Segment. |
+| `std.segment2d.make` | start: std.point2d, end: std.point2d | value: std.segment2d | Builds a Segment from its fields. |
+| `std.time.convert` | value: std.time, unit: std.time.unit = "s" | value: std.time | The same Time expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.time.from_number` | number: Float, unit: std.time.unit = "s" | value: std.time | Attaches a unit to a number, giving a Time. |
+| `std.time.to_number` | value: std.time, unit: std.time.unit = "s" | number: Float | The magnitude of a Time in the chosen unit, as a plain number. |
+| `std.transform.apply_circle` | transform: std.transform2d, circle: std.circle | circle: std.circle | The circle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the circle is not in the `from` frame. |
+| `std.transform.apply_line` | transform: std.transform2d, line: std.line2d | line: std.line2d | The line mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the line is not in the `from` frame. |
+| `std.transform.apply_point` | transform: std.transform2d, point: std.point2d | point: std.point2d | The point mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the point is not in the `from` frame. |
+| `std.transform.apply_polygon` | transform: std.transform2d, polygon: std.polygon | polygon: std.polygon | The polygon mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the polygon is not in the `from` frame. |
+| `std.transform.apply_region` | transform: std.transform2d, region: std.region | region: std.region | The region mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the region is not in the `from` frame. |
+| `std.transform.apply_rotated_rectangle` | transform: std.transform2d, rectangle: std.rotated_rectangle | rectangle: std.rotated_rectangle | The rotated rectangle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the rotated rectangle is not in the `from` frame. |
+| `std.transform.apply_segment` | transform: std.transform2d, segment: std.segment2d | segment: std.segment2d | The segment mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the segment is not in the `from` frame. |
+| `std.transform.apply_vector` | transform: std.transform2d, vector: std.vector2d | vector: std.vector2d | The vector mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the vector is not in the `from` frame. |
+| `std.transform.compose` | first: std.transform2d, second: std.transform2d | transform: std.transform2d | The transform that applies First, then Second: from the `from` frame of First to the `to` frame of Second. Fails with `frame-mismatch` unless First ends in the frame where Second starts. |
+| `std.transform.from_points` | origin: std.point2d, x_axis: std.point2d, frame: String | transform: std.transform2d | The pose of a new frame whose origin is Origin and whose x axis points towards X Axis Point, as the transform from the new frame to the frame of the points (scale 1). Fails when the points coincide. |
+| `std.transform.invert` | transform: std.transform2d | inverse: std.transform2d | The transform in the opposite direction: from `to` back to `from`. |
+| `std.transform2d.fields` | value: std.transform2d | from: String, to: String, x: Float, y: Float, angle: std.angle, scale: Float | The fields of a Transform. |
+| `std.transform2d.make` | from: String, to: String, x: Float = 0.0, y: Float = 0.0, angle: std.angle = {"unit": "deg", "value": 0.0}, scale: Float = 1.0 | value: std.transform2d | Builds a Transform from its fields. |
 | `std.value.identity` | value: T | result: T | Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published. |
+| `std.vector2d.fields` | value: std.vector2d | x: Float, y: Float, frame: String | The fields of a Vector. |
+| `std.vector2d.make` | x: Float, y: Float, frame: String = "image" | value: std.vector2d | Builds a Vector from its fields. |
 
 ## Expression functions
 
@@ -142,4 +239,95 @@ fails when a signature is missing from this table.
 - **Structures.** Field access and construction nodes are generated per
   structure type by the extension that owns the type
   (`Registrar::register_struct_nodes`: `<type id>.make`, `<type id>.fields`).
-  The standard library defines no structure types itself.
+  `<type id>.make` checks the invariants of the type and fails with an
+  invalid-input error when the fields violate one.
+- **Quantities** ([ADR 0021](adr/0021-quantities-and-geometry.md),
+  [type-system.md](type-system.md#quantities-and-units)). The library
+  registers `std.length` (m, cm, mm, µm, nm, in), `std.area` (m², cm², mm²,
+  µm²), `std.angle` (rad, °, mrad), `std.time` (s, ms, µs, min),
+  `std.pixel_length` (px) and `std.pixel_area` (px²). Each has a unit
+  enumeration `<type id>.unit` and the generated nodes `from_number`,
+  `to_number` and `convert`. The `std.quantity` nodes work on any quantity
+  type, including those of other extensions, and keep the unit of their
+  first operand. Products of different quantities (length × length) are not
+  provided yet. A pixel length is a different dimension from a length:
+  converting between them needs a calibration, which is a later milestone.
+- **Geometry.** `std.point2d`, `std.vector2d`, `std.segment2d`, `std.line2d`,
+  `std.circle`, `std.rectangle` (axis-aligned), `std.rotated_rectangle` and
+  `std.polygon` are structure types with invariants (finite coordinates, a
+  non-zero line direction, no negative radius or size, at least three
+  polygon vertices), listed in the catalog with each type. Coordinates and
+  lengths are floats in the units of the coordinate frame they are given
+  in. Every point and vector names that frame (`frame`, default `image`, the
+  pixel frame of the inspected image); a composite shape is in the frame of
+  its points, which must agree. Operations on several shapes require one
+  frame and fail with the error code `frame-mismatch` otherwise. Angles are
+  `std.angle` quantities, counter-clockwise from the x axis for a y axis
+  pointing up (clockwise on screen in image coordinates, where y points
+  down). `fit_line` minimises perpendicular distances;
+  `fit_circle` is the algebraic (Kåsa) fit, which is unbiased for points
+  spread around the whole circle and biased towards smaller radii for short
+  arcs.
+- **Frames and transforms** ([ADR 0022](adr/0022-frames-and-transforms.md)).
+  `std.transform2d` maps coordinates expressed in its `from` frame to
+  coordinates expressed in its `to` frame:
+  `p_to = scale · R(angle) · p_from + (x, y)`; read the other way it is the
+  pose of `from` in `to`. `compose(first, second)` applies First then
+  Second and requires First to end where Second starts; `invert` reverses
+  the direction; `apply_*` maps a shape that is in the `from` frame (an
+  axis-aligned rectangle converts implicitly to a rotated one, since a
+  rotation does not keep it axis-aligned). `std.frame_tree` lists
+  child→parent transforms; its invariant rejects a frame with two parents
+  and cycles, and `std.frames.resolve` gives the transform between any two
+  frames through their nearest common ancestor. Failures carry the codes
+  `frame-mismatch`, `frame-unknown`, `frame-unreachable`,
+  `degenerate-transform`, `inconsistent-frames` and `invalid-transform`.
+- **Image metadata and fixtures** ([ADR 0023](adr/0023-fixtures-and-image-metadata.md)).
+  Every image carries the frame of its pixel coordinates (default `image`),
+  the position of the corner of pixel (0, 0) in it (non-zero for a crop) and
+  a source identifying the acquisition (a hash of its pixels). Grayscale and
+  threshold keep all three; crop keeps frame and source and moves the
+  origin, so positions found in a crop are in the full image's coordinates;
+  an image made by an operation that does not pass them on is a new source.
+  `std.fixture` is the pose of a part frame in an image frame plus the
+  source it was found in (none for a static fixture). `locate` takes the
+  centroid and principal axis of a mask's foreground, pointing towards the
+  heavier tail; `nest` places a frame relative to a fixture;
+  `pose_for(fixture, image)` is the checked way to a transform and fails
+  with `stale-fixture` for another acquisition.
+- **Regions of interest** ([ADR 0024](adr/0024-regions-and-extension-dependencies.md)).
+  `std.region` is a frame and a list of polygon contours filled by the
+  even-odd rule, so a contour inside another is a hole. Rectangles, rotated
+  rectangles, circles (256 vertices) and polygons convert to it implicitly,
+  so any of them, or an extension's shape with a conversion, can be bound
+  to a region port from a constant, a variable or an upstream node. A
+  region in the image's frame is used as it is; one in another frame needs
+  a fixture, which places it (`frame-mismatch` without one, `stale-fixture`
+  for another acquisition). Rasterization takes a pixel when its centre is
+  inside: pixel (i, j) has its centre at (origin + i + ½, origin + j + ½),
+  boundaries are half-open, so regions sharing an edge share no pixel.
+  Clipping is a parameter: `clip` (default) keeps the visible part and
+  reports the visible fraction; `require_inside` fails with
+  `roi-outside-image` unless every pixel is in the image. A region with no
+  pixel at all is `roi-empty`; a region off the image is always
+  `roi-outside-image`, never an empty result.
+- **Overlays** ([ADR 0025](adr/0025-overlays-and-handles.md)). Points,
+  segments, lines, circles, rectangles, rotated rectangles, polygons and
+  regions are drawn in their own frame; a transform or fixture is drawn as
+  the axes of its `from` frame in its `to` frame. Handles: `point`;
+  `start`/`end`; `center`/`radius`; `center`/`corner` (the corner keeps the
+  centre and sets width and height in the rectangle's own axes); a rotated
+  rectangle adds `rotate` (turns its x axis towards the handle and sets the
+  width; the angle is written in degrees); polygons `v0`, `v1`, ….
+- **Measurements.** Measurements say what they are: a distance or area in
+  the units of a frame is a pixel quantity (`std.pixel_length` in `px`,
+  `std.pixel_area` in `px2`), a physical one a `std.length` or `std.area`.
+  There is deliberately no conversion between the two: the only way from
+  pixels to millimetres is a `std.calibration` (`frame`, `pixel_size`, a
+  positive length), and the physical nodes fail with `calibration-mismatch`
+  when its frame is not the frame of the points, region or image measured.
+  A calibration is square pixels of one size, without lens distortion or
+  perspective; the result is in the unit of `pixel_size` (its square for
+  areas). `std.measure.within_tolerance` returns `ok = false` for a value
+  outside its tolerance, a rejected part, and fails only when it cannot
+  decide (a failed input, `invalid-tolerance`), an invalid inspection.

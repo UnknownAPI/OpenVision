@@ -1,4 +1,20 @@
 {
+  "nested_outputs": {
+    "again/0/times": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 30.0
+      }
+    ],
+    "first/0/times": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 3.0
+      }
+    ]
+  },
   "node_outputs": {
     "again": [
       {

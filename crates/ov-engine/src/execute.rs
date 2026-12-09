@@ -92,6 +92,11 @@ pub struct TraceOptions {
     /// [`NodeReport::nested_omitted`]; an iteration that fails is always
     /// reported. This bounds the size of a report, not the run.
     pub max_iterations_per_node: usize,
+    /// Keep the output values of nodes inside subgraphs in
+    /// [`NodeReport::values`], for tools that inspect them (images,
+    /// overlays). Bounded like the report: only runs that are kept carry
+    /// values. Values are shared, never copied.
+    pub keep_nested_values: bool,
 }
 
 impl Default for TraceOptions {
@@ -101,6 +106,7 @@ impl Default for TraceOptions {
             max_entries: 20_000,
             max_value_chars: 120,
             max_iterations_per_node: 32,
+            keep_nested_values: false,
         }
     }
 }
@@ -363,6 +369,13 @@ pub struct NodeReport {
     #[serde(skip_serializing_if = "is_zero")]
     #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub nested_omitted: u64,
+    /// With [`TraceOptions::keep_nested_values`]: the output values of a
+    /// node inside a subgraph, in port order. Never serialized (images
+    /// do not pass through JSON); empty for top-level nodes, whose values
+    /// go to the [`RunObserver`].
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub values: Vec<(PortId, Value)>,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -414,7 +427,7 @@ fn as_nanos<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, 
 pub struct InstantiateError {
     pub node: NodeId,
     pub node_type: NodeTypeId,
-    pub error: NodeError,
+    pub error: Box<NodeError>,
 }
 
 /// Receives nodes as they finish during [`Executor::run_observed`].
@@ -485,7 +498,7 @@ impl Executor {
             let node = step.factory.create().map_err(|error| InstantiateError {
                 node: step.node.clone(),
                 node_type: step.node_type.clone(),
-                error,
+                error: Box::new(error),
             })?;
             nodes.push(node);
         }
@@ -792,6 +805,7 @@ impl Executor {
                     outputs: BTreeMap::new(),
                     nested: Vec::new(),
                     nested_omitted: 0,
+                    values: Vec::new(),
                 });
                 continue;
             }
@@ -867,6 +881,7 @@ impl Executor {
                 outputs: BTreeMap::new(),
                 nested: host.nested.take(),
                 nested_omitted: host.omitted.take(),
+                values: Vec::new(),
             };
             let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {
                 step.outputs
@@ -888,6 +903,12 @@ impl Executor {
                 }
             }
             observer.node_finished(&report, &outputs);
+            if host.depth > 0 && host.shared.trace.keep_nested_values {
+                report.values = outputs
+                    .iter()
+                    .map(|(port, value)| ((*port).clone(), (*value).clone()))
+                    .collect();
+            }
             reports.push(report);
         }
 

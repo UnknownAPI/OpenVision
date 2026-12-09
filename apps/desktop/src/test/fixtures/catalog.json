@@ -211,7 +211,23 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 2,
+        "minor": 3,
+        "patch": 0
+      },
+      "version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      }
+    },
+    {
+      "description": "Demonstrates a region-of-interest shape contributed through the SDK: an annulus that every region node of the standard library accepts.",
+      "id": "example.spatial",
+      "license": "Apache-2.0",
+      "name": "Example Spatial Extension",
+      "sdk_version": {
+        "major": 0,
+        "minor": 3,
         "patch": 0
       },
       "version": {
@@ -227,28 +243,28 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 2,
+        "minor": 3,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 2,
+        "minor": 3,
         "patch": 0
       }
     },
     {
-      "description": "Arithmetic, logic, collection and basic image-processing nodes.",
+      "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
       "id": "openvision.std",
       "license": "Apache-2.0",
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 2,
+        "minor": 3,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 2,
+        "minor": 3,
         "patch": 0
       }
     }
@@ -1051,6 +1067,138 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Regions/Example",
+        "description": "Whether a point lies in the ring (on or between the circles). Fails with `frame-mismatch` when the point and the ring are in different frames.",
+        "display_name": "Point in Annulus",
+        "id": "example.annulus.contains",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Annulus",
+            "id": "annulus",
+            "type": "example.annulus"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Inside",
+            "id": "inside",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions/Example",
+        "description": "The fields of a Annulus.",
+        "display_name": "Annulus Fields",
+        "id": "example.annulus.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Annulus",
+            "id": "value",
+            "type": "example.annulus"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The common centre; its frame is the ring's frame.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The radius of the hole; 0 for a full disc.",
+            "display_name": "Inner Radius",
+            "id": "inner_radius",
+            "type": "core.float"
+          },
+          {
+            "description": "The radius of the outer edge.",
+            "display_name": "Outer Radius",
+            "id": "outer_radius",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions/Example",
+        "description": "Builds a Annulus from its fields.",
+        "display_name": "Make Annulus",
+        "id": "example.annulus.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The common centre; its frame is the ring's frame.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The radius of the hole; 0 for a full disc.",
+            "display_name": "Inner Radius",
+            "id": "inner_radius",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The radius of the outer edge.",
+            "display_name": "Outer Radius",
+            "id": "outer_radius",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Annulus",
+            "id": "value",
+            "type": "example.annulus"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Dimensions/Example",
         "description": "The fields of a Dimension Report.",
         "display_name": "Dimension Report Fields",
@@ -1155,6 +1303,166 @@
             "display_name": "Dimension Report",
             "id": "value",
             "type": "example.dimension_report"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities/Example",
+        "description": "The same Force expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Force",
+        "id": "example.force.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Force",
+            "id": "value",
+            "type": "example.force"
+          },
+          {
+            "default": "n",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "example.force.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Force",
+            "id": "value",
+            "type": "example.force"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities/Example",
+        "description": "Attaches a unit to a number, giving a Force.",
+        "display_name": "Force from Number",
+        "id": "example.force.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "n",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "example.force.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Force",
+            "id": "value",
+            "type": "example.force"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities/Example",
+        "description": "The magnitude of a Force in the chosen unit, as a plain number.",
+        "display_name": "Force to Number",
+        "id": "example.force.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Force",
+            "id": "value",
+            "type": "example.force"
+          },
+          {
+            "default": "n",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "example.force.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities/Example",
+        "description": "Whether a measured force does not exceed the permitted maximum, whatever units either is given in.",
+        "display_name": "Force Within Limit",
+        "id": "example.force.within_limit",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Force",
+            "id": "force",
+            "type": "example.force"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Limit",
+            "id": "limit",
+            "type": "example.force"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Within Limit",
+            "id": "ok",
+            "type": "core.bool"
           }
         ],
         "type_params": [],
@@ -1462,6 +1770,404 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Quantities",
+        "description": "The same Angle expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Angle",
+        "id": "std.angle.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Angle",
+            "id": "value",
+            "type": "std.angle"
+          },
+          {
+            "default": "rad",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.angle.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Angle",
+            "id": "value",
+            "type": "std.angle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "Attaches a unit to a number, giving a Angle.",
+        "display_name": "Angle from Number",
+        "id": "std.angle.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "rad",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.angle.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Angle",
+            "id": "value",
+            "type": "std.angle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of a Angle in the chosen unit, as a plain number.",
+        "display_name": "Angle to Number",
+        "id": "std.angle.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Angle",
+            "id": "value",
+            "type": "std.angle"
+          },
+          {
+            "default": "rad",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.angle.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The same Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Area",
+        "id": "std.area.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Area",
+            "id": "value",
+            "type": "std.area"
+          },
+          {
+            "default": "m2",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.area.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "value",
+            "type": "std.area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "Attaches a unit to a number, giving a Area.",
+        "display_name": "Area from Number",
+        "id": "std.area.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "m2",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.area.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "value",
+            "type": "std.area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of a Area in the chosen unit, as a plain number.",
+        "display_name": "Area to Number",
+        "id": "std.area.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Area",
+            "id": "value",
+            "type": "std.area"
+          },
+          {
+            "default": "m2",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.area.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The fields of a Calibration.",
+        "display_name": "Calibration Fields",
+        "id": "std.calibration.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "value",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame whose units it calibrates.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "The length of one unit of the frame.",
+            "display_name": "Pixel Size",
+            "id": "pixel_size",
+            "type": "std.length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "Builds a Calibration from its fields.",
+        "display_name": "Make Calibration",
+        "id": "std.calibration.make",
+        "inputs": [
+          {
+            "default": "image",
+            "description": "The frame whose units it calibrates.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The length of one unit of the frame.",
+            "display_name": "Pixel Size",
+            "id": "pixel_size",
+            "type": "std.length"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Calibration",
+            "id": "value",
+            "type": "std.calibration"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Circle.",
+        "display_name": "Circle Fields",
+        "id": "std.circle.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Circle",
+            "id": "value",
+            "type": "std.circle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The center.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The radius.",
+            "display_name": "Radius",
+            "id": "radius",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Circle from its fields.",
+        "display_name": "Make Circle",
+        "id": "std.circle.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The center.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The radius.",
+            "display_name": "Radius",
+            "id": "radius",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "value",
+            "type": "std.circle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Control flow",
         "description": "Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition.",
         "display_name": "Assert",
@@ -1611,6 +2317,1146 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Fixtures",
+        "description": "The fields of a Fixture.",
+        "display_name": "Fixture Fields",
+        "id": "std.fixture.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fixture",
+            "id": "value",
+            "type": "std.fixture"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "From the fixture frame to the image frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "description": "The acquisition the pose was found in; none for a static fixture.",
+            "display_name": "Source",
+            "id": "source",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "A dynamic fixture from a pose found in an image (for example built from features with `std.transform.from_points`): the pose must map into the image's frame, and the fixture fits only images of the same acquisition.",
+        "display_name": "Fixture from Pose",
+        "id": "std.fixture.found_in",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "A dynamic fixture from the foreground (non-zero) pixels of a mask: the origin of the fixture frame is their centroid, its x axis their principal axis, pointing towards the longer tail of the part. Fails with `localization-failed` when there are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` when Orient is set and the region has no distinct axis (a disc). There is no fallback to an earlier pose.",
+        "display_name": "Locate Part",
+        "id": "std.fixture.locate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "default": "part",
+            "description": "The name of the frame the fixture defines.",
+            "display_name": "Fixture Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": 1,
+            "description": "The fewest foreground pixels that count as a part.",
+            "display_name": "Minimum Area",
+            "id": "min_area",
+            "type": "core.int"
+          },
+          {
+            "default": true,
+            "description": "Take the orientation from the region; otherwise the fixture is only translated.",
+            "display_name": "Orient",
+            "id": "orient",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          },
+          {
+            "description": "The number of foreground pixels.",
+            "display_name": "Area",
+            "id": "area",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "Builds a Fixture from its fields.",
+        "display_name": "Make Fixture",
+        "id": "std.fixture.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "From the fixture frame to the image frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "The acquisition the pose was found in; none for a static fixture.",
+            "display_name": "Source",
+            "id": "source",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "value",
+            "type": "std.fixture"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "A fixture placed relative to another: Pose maps the child frame into the parent fixture's frame. The result maps the child frame into the image and keeps the parent's source, so it is as static or dynamic as the parent. Fails with `frame-mismatch` unless Pose maps into the parent's fixture frame.",
+        "display_name": "Nest Fixture",
+        "id": "std.fixture.nest",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Parent",
+            "id": "parent",
+            "type": "std.fixture"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "The transform from the fixture frame into the frame of the image, after checking that the fixture belongs to the image: the image must be in the fixture's image frame (`frame-mismatch`) and, for a dynamic fixture, of the same acquisition (`stale-fixture`).",
+        "display_name": "Fixture Pose in Image",
+        "id": "std.fixture.pose_for",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The fields of a Frame Tree.",
+        "display_name": "Frame Tree Fields",
+        "id": "std.frame_tree.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Frame Tree",
+            "id": "value",
+            "type": "std.frame_tree"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "One transform per child frame, from the child to its parent.",
+            "display_name": "Transforms",
+            "id": "transforms",
+            "type": {
+              "args": [
+                "std.transform2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "Builds a Frame Tree from its fields.",
+        "display_name": "Make Frame Tree",
+        "id": "std.frame_tree.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "One transform per child frame, from the child to its parent.",
+            "display_name": "Transforms",
+            "id": "transforms",
+            "type": {
+              "args": [
+                "std.transform2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Frame Tree",
+            "id": "value",
+            "type": "std.frame_tree"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The transform from frame From to frame To through their nearest common ancestor in the tree (the identity when they are the same frame). Fails with `frame-unknown` for a frame the tree does not have and `frame-unreachable` when the two frames have no common ancestor.",
+        "display_name": "Resolve Frames",
+        "id": "std.frames.resolve",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Frame Tree",
+            "id": "tree",
+            "type": "std.frame_tree"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The angle from the direction of A to the direction of B, in [0°, 180°]. For undirected lines, the acute angle is the smaller of it and 180° minus it.",
+        "display_name": "Angle Between Lines",
+        "id": "std.geometry.angle_between_lines",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.line2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The diameter, circumference and area of a circle.",
+        "display_name": "Circle Properties",
+        "id": "std.geometry.circle_properties",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Diameter",
+            "id": "diameter",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Circumference",
+            "id": "circumference",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The circle through three points. Fails when they are collinear.",
+        "display_name": "Circle Through Points",
+        "id": "std.geometry.circle_through_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "C",
+            "id": "c",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The distance between two points.",
+        "display_name": "Point Distance",
+        "id": "std.geometry.distance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The circle that best fits the points (algebraic least squares) and the root mean square of the radial distances. Needs at least three points that are not collinear.",
+        "display_name": "Fit Circle",
+        "id": "std.geometry.fit_circle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          },
+          {
+            "description": "",
+            "display_name": "RMS Distance",
+            "id": "rms",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The line that best fits the points, minimising the squared perpendicular distances, and the root mean square of those distances. Needs at least two distinct points.",
+        "display_name": "Fit Line",
+        "id": "std.geometry.fit_line",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          },
+          {
+            "description": "",
+            "display_name": "RMS Distance",
+            "id": "rms",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The point where two lines cross; none when they are parallel.",
+        "display_name": "Intersect Lines",
+        "id": "std.geometry.intersect_lines",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.line2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Intersection",
+            "id": "point",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The line through A towards B. Fails when the points coincide.",
+        "display_name": "Line Through Points",
+        "id": "std.geometry.line_through",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The point halfway between A and B.",
+        "display_name": "Midpoint",
+        "id": "std.geometry.midpoint",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Midpoint",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The signed distance of a point from a line: positive on the left of its direction (counter-clockwise side), negative on the right.",
+        "display_name": "Point–Line Distance",
+        "id": "std.geometry.point_line_distance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The area, perimeter and centroid of a polygon. The area is positive whatever the orientation of the vertices. For a polygon without area the centroid is the mean of its vertices.",
+        "display_name": "Polygon Properties",
+        "id": "std.geometry.polygon_properties",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Perimeter",
+            "id": "perimeter",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Centroid",
+            "id": "centroid",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The point of the line closest to the given point.",
+        "display_name": "Project Point onto Line",
+        "id": "std.geometry.project_point",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Projection",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The rectangle as a polygon of its four corners, counter-clockwise.",
+        "display_name": "Rectangle Corners",
+        "id": "std.geometry.rectangle_corners",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "rectangle",
+            "type": "std.rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The point rotated about a center by an angle, counter-clockwise.",
+        "display_name": "Rotate Point",
+        "id": "std.geometry.rotate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The rotated rectangle as a polygon of its four corners, counter-clockwise.",
+        "display_name": "Rotated Rectangle Corners",
+        "id": "std.geometry.rotated_rectangle_corners",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "rectangle",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The length of a segment, the angle of its direction from start to end (in (−180°, 180°]) and its midpoint.",
+        "display_name": "Segment Properties",
+        "id": "std.geometry.segment_properties",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Length",
+            "id": "length",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "description": "",
+            "display_name": "Midpoint",
+            "id": "midpoint",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The point moved by a vector.",
+        "display_name": "Translate Point",
+        "id": "std.geometry.translate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Offset",
+            "id": "offset",
+            "type": "std.vector2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The displacement from one point to another.",
+        "display_name": "Vector Between",
+        "id": "std.geometry.vector_between",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "From",
+            "id": "from",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "To",
+            "id": "to",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image",
         "description": "Counts the non-zero pixels of a grayscale image.",
         "display_name": "Count Foreground Pixels",
@@ -1646,6 +3492,46 @@
     {
       "definition": {
         "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "The pixels whose centres lie inside an axis-aligned rectangle given in the image's frame, clipped to the image. The crop keeps the frame and source and records its offset as its origin, so positions found in it are in the frame's coordinates. Fails with `roi-outside-image` when no pixel is covered and `frame-mismatch` when the rectangle is in another frame.",
+        "display_name": "Crop Image",
+        "id": "std.image.crop",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "rectangle",
+            "type": "std.rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
           "deterministic": false,
           "side_effects": false,
           "stateful": false
@@ -1660,6 +3546,13 @@
             "description": "File to load.",
             "display_name": "Path",
             "id": "path",
+            "type": "core.string"
+          },
+          {
+            "default": "image",
+            "description": "The coordinate frame of the pixel coordinates. Each loaded image is its own source for fixtures.",
+            "display_name": "Frame",
+            "id": "frame",
             "type": "core.string"
           }
         ],
@@ -1684,7 +3577,92 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0.",
+        "description": "Where an image is: the frame of its pixel coordinates, the position of the corner of pixel (0, 0) in it, and the source (the identity of the acquisition the pixels came from, shared by images derived from it).",
+        "display_name": "Image Placement",
+        "id": "std.image.placement",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "description": "",
+            "display_name": "Source",
+            "id": "source",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "The same pixels (shared, not copied) declared to be in another coordinate frame, for example the name of the camera that took them. Origin and source are kept.",
+        "display_name": "Set Image Frame",
+        "id": "std.image.set_frame",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
         "display_name": "Threshold",
         "id": "std.image.threshold",
         "inputs": [
@@ -1731,7 +3709,7 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored.",
+        "description": "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. Frame, origin and source are kept.",
         "display_name": "Convert to Grayscale",
         "id": "std.image.to_grayscale",
         "inputs": [
@@ -1749,6 +3727,205 @@
             "display_name": "Image",
             "id": "image",
             "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The same Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Length",
+        "id": "std.length.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Length",
+            "id": "value",
+            "type": "std.length"
+          },
+          {
+            "default": "m",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.length.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Length",
+            "id": "value",
+            "type": "std.length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "Attaches a unit to a number, giving a Length.",
+        "display_name": "Length from Number",
+        "id": "std.length.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "m",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.length.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Length",
+            "id": "value",
+            "type": "std.length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of a Length in the chosen unit, as a plain number.",
+        "display_name": "Length to Number",
+        "id": "std.length.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Length",
+            "id": "value",
+            "type": "std.length"
+          },
+          {
+            "default": "m",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.length.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Line.",
+        "display_name": "Line Fields",
+        "id": "std.line2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Line",
+            "id": "value",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "A point on the line.",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The direction of the line; its length does not matter.",
+            "display_name": "Direction",
+            "id": "direction",
+            "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Line from its fields.",
+        "display_name": "Make Line",
+        "id": "std.line2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A point on the line.",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The direction of the line; its length does not matter.",
+            "display_name": "Direction",
+            "id": "direction",
+            "type": "std.vector2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "value",
+            "type": "std.line2d"
           }
         ],
         "type_params": [],
@@ -3555,6 +5732,317 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Measurement",
+        "description": "The physical area of a region through the calibration of its frame, in the square of the pixel size's unit (square metres where there is none). Fails with `calibration-mismatch` when the calibration is for another frame.",
+        "display_name": "Area",
+        "id": "std.measure.area",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The physical distance between two points of one frame, through the calibration of that frame, in the unit of its pixel size. Fails with `calibration-mismatch` when the calibration is for another frame.",
+        "display_name": "Distance",
+        "id": "std.measure.distance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "std.length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The area of the foreground (non-zero pixels) of a gray8 mask inside a region, through the calibration of the image's frame: the pixel count times the square of the pixel size. The region is placed through the fixture if one is given. Fails with `calibration-mismatch` when the calibration is for another frame than the image's.",
+        "display_name": "Foreground Area",
+        "id": "std.measure.foreground_area",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "In the image's frame, or in the fixture's frame.",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "Places a region given in the fixture's frame; checked against the image.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "clip",
+            "description": "",
+            "display_name": "Clipping",
+            "id": "clipping",
+            "type": "std.roi.clipping"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.area"
+          },
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "std.pixel_area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The area of a region (even-odd rule) in square units of its frame (square pixels for an image frame). Geometric, not a pixel count: see `std.roi.statistics`.",
+        "display_name": "Area in Pixels",
+        "id": "std.measure.pixel_area",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.pixel_area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The distance between two points of one frame, in units of that frame (pixels for an image frame). Fails with `frame-mismatch` for points in different frames.",
+        "display_name": "Distance in Pixels",
+        "id": "std.measure.pixel_distance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "std.pixel_length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "Whether a measured quantity lies in [nominal − below, nominal + above], and its deviation from the nominal value in the unit of the measurement. Outside is `false`, a rejected part; a measurement that failed makes this node fail, an invalid inspection. Negative tolerances fail with `invalid-tolerance`.",
+        "display_name": "Within Tolerance",
+        "id": "std.measure.within_tolerance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Measured",
+            "id": "value",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Nominal",
+            "id": "nominal",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Tolerance Below",
+            "id": "below",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Tolerance Above",
+            "id": "above",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Within",
+            "id": "ok",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Deviation",
+            "id": "deviation",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Collections/Optional",
         "description": "True when the optional holds a value.",
         "display_name": "Is Present",
@@ -3797,6 +6285,2031 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Quantities",
+        "description": "The same Pixel Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Pixel Area",
+        "id": "std.pixel_area.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pixel Area",
+            "id": "value",
+            "type": "std.pixel_area"
+          },
+          {
+            "default": "px2",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.pixel_area.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pixel Area",
+            "id": "value",
+            "type": "std.pixel_area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "Attaches a unit to a number, giving a Pixel Area.",
+        "display_name": "Pixel Area from Number",
+        "id": "std.pixel_area.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "px2",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.pixel_area.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pixel Area",
+            "id": "value",
+            "type": "std.pixel_area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of a Pixel Area in the chosen unit, as a plain number.",
+        "display_name": "Pixel Area to Number",
+        "id": "std.pixel_area.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pixel Area",
+            "id": "value",
+            "type": "std.pixel_area"
+          },
+          {
+            "default": "px2",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.pixel_area.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The same Pixel Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Pixel Length",
+        "id": "std.pixel_length.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pixel Length",
+            "id": "value",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": "px",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.pixel_length.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pixel Length",
+            "id": "value",
+            "type": "std.pixel_length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "Attaches a unit to a number, giving a Pixel Length.",
+        "display_name": "Pixel Length from Number",
+        "id": "std.pixel_length.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "px",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.pixel_length.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pixel Length",
+            "id": "value",
+            "type": "std.pixel_length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of a Pixel Length in the chosen unit, as a plain number.",
+        "display_name": "Pixel Length to Number",
+        "id": "std.pixel_length.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pixel Length",
+            "id": "value",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": "px",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.pixel_length.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Point.",
+        "display_name": "Point Fields",
+        "id": "std.point2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "value",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The x coordinate.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "description": "The y coordinate.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "description": "The coordinate frame the point is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Point from its fields.",
+        "display_name": "Make Point",
+        "id": "std.point2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The x coordinate.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The y coordinate.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "default": "image",
+            "description": "The coordinate frame the point is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Point",
+            "id": "value",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Polygon.",
+        "display_name": "Polygon Fields",
+        "id": "std.polygon.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Polygon",
+            "id": "value",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The corners, in order.",
+            "display_name": "Vertices",
+            "id": "vertices",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Polygon from its fields.",
+        "display_name": "Make Polygon",
+        "id": "std.polygon.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The corners, in order.",
+            "display_name": "Vertices",
+            "id": "vertices",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Polygon",
+            "id": "value",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of the quantity without its sign, in the same unit.",
+        "display_name": "Absolute Quantity",
+        "id": "std.quantity.abs",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "A + B, in the unit of A. Both have the same quantity type.",
+        "display_name": "Add Quantities",
+        "id": "std.quantity.add",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The quantity divided by a plain number, in the same unit. Fails when the divisor is zero.",
+        "display_name": "Divide Quantity",
+        "id": "std.quantity.divide",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Divisor",
+            "id": "divisor",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "A ÷ B as a plain number; both have the same quantity type, so the units cancel. Fails when B is zero.",
+        "display_name": "Quantity Ratio",
+        "id": "std.quantity.ratio",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Ratio",
+            "id": "result",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The quantity multiplied by a plain number, in the same unit.",
+        "display_name": "Scale Quantity",
+        "id": "std.quantity.scale",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Factor",
+            "id": "factor",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "A − B, in the unit of A. Both have the same quantity type.",
+        "display_name": "Subtract Quantities",
+        "id": "std.quantity.subtract",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Rectangle.",
+        "display_name": "Rectangle Fields",
+        "id": "std.rectangle.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "value",
+            "type": "std.rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The center.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The extent along the x axis.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.float"
+          },
+          {
+            "description": "The extent along the y axis.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Rectangle from its fields.",
+        "display_name": "Make Rectangle",
+        "id": "std.rectangle.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The center.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The extent along the x axis.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The extent along the y axis.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "value",
+            "type": "std.rectangle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "The fields of a Region.",
+        "display_name": "Region Fields",
+        "id": "std.region.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "value",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The coordinate frame of the contours.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "The closed outlines; their vertices are in the frame.",
+            "display_name": "Contours",
+            "id": "contours",
+            "type": {
+              "args": [
+                "std.polygon"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "Builds a Region from its fields.",
+        "display_name": "Make Region",
+        "id": "std.region.make",
+        "inputs": [
+          {
+            "default": "image",
+            "description": "The coordinate frame of the contours.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The closed outlines; their vertices are in the frame.",
+            "display_name": "Contours",
+            "id": "contours",
+            "type": {
+              "args": [
+                "std.polygon"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Region",
+            "id": "value",
+            "type": "std.region"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "A gray8 mask of the image: 255 where a pixel's centre is inside the region, 0 elsewhere. The region is placed through the fixture if one is given. Outputs the number of pixels and the visible fraction of the region.",
+        "display_name": "Region Mask",
+        "id": "std.roi.mask",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "In the image's frame, or in the fixture's frame.",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "Places a region given in the fixture's frame; checked against the image.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "clip",
+            "description": "",
+            "display_name": "Clipping",
+            "id": "clipping",
+            "type": "std.roi.clipping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "core.int"
+          },
+          {
+            "description": "The share of the region's pixels that lie in the image.",
+            "display_name": "Visible Fraction",
+            "id": "visible",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "The region in the frame of the image, placed through the fixture, which is checked against the image (`frame-mismatch`, `stale-fixture`).",
+        "display_name": "Place Region",
+        "id": "std.roi.place",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "The area of a region (even-odd rule, in square units of its frame), its axis-aligned bounding rectangle and its number of contours. A region without vertices has area 0 and a zero-size bounding rectangle at the origin.",
+        "display_name": "Region Properties",
+        "id": "std.roi.properties",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Bounds",
+            "id": "bounds",
+            "type": "std.rectangle"
+          },
+          {
+            "description": "",
+            "display_name": "Contours",
+            "id": "contours",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "Gray-level statistics of a gray8 image inside a region: the number of pixels, how many are not zero (foreground of a mask) and their mean. The region is placed through the fixture if one is given.",
+        "display_name": "Region Statistics",
+        "id": "std.roi.statistics",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "In the image's frame, or in the fixture's frame.",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "Places a region given in the fixture's frame; checked against the image.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "clip",
+            "description": "",
+            "display_name": "Clipping",
+            "id": "clipping",
+            "type": "std.roi.clipping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Non-zero Pixels",
+            "id": "nonzero",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Visible Fraction",
+            "id": "visible",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Rotated Rectangle.",
+        "display_name": "Rotated Rectangle Fields",
+        "id": "std.rotated_rectangle.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rotated Rectangle",
+            "id": "value",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The center.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The extent along the rotated x axis.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.float"
+          },
+          {
+            "description": "The extent along the rotated y axis.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.float"
+          },
+          {
+            "description": "The angle from the x axis to the width axis, counter-clockwise.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Rotated Rectangle from its fields.",
+        "display_name": "Make Rotated Rectangle",
+        "id": "std.rotated_rectangle.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The center.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The extent along the rotated x axis.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The extent along the rotated y axis.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.float"
+          },
+          {
+            "default": {
+              "unit": "deg",
+              "value": 0.0
+            },
+            "description": "The angle from the x axis to the width axis, counter-clockwise.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Rotated Rectangle",
+            "id": "value",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Segment.",
+        "display_name": "Segment Fields",
+        "id": "std.segment2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Segment",
+            "id": "value",
+            "type": "std.segment2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Where the segment begins.",
+            "display_name": "Start",
+            "id": "start",
+            "type": "std.point2d"
+          },
+          {
+            "description": "Where the segment ends.",
+            "display_name": "End",
+            "id": "end",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Segment from its fields.",
+        "display_name": "Make Segment",
+        "id": "std.segment2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Where the segment begins.",
+            "display_name": "Start",
+            "id": "start",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "Where the segment ends.",
+            "display_name": "End",
+            "id": "end",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Segment",
+            "id": "value",
+            "type": "std.segment2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The same Time expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
+        "display_name": "Convert Time",
+        "id": "std.time.convert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Time",
+            "id": "value",
+            "type": "std.time"
+          },
+          {
+            "default": "s",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.time.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Time",
+            "id": "value",
+            "type": "std.time"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "Attaches a unit to a number, giving a Time.",
+        "display_name": "Time from Number",
+        "id": "std.time.from_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          },
+          {
+            "default": "s",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.time.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Time",
+            "id": "value",
+            "type": "std.time"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Quantities",
+        "description": "The magnitude of a Time in the chosen unit, as a plain number.",
+        "display_name": "Time to Number",
+        "id": "std.time.to_number",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Time",
+            "id": "value",
+            "type": "std.time"
+          },
+          {
+            "default": "s",
+            "description": "",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "std.time.unit"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Number",
+            "id": "number",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The circle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the circle is not in the `from` frame.",
+        "display_name": "Transform Circle",
+        "id": "std.transform.apply_circle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The line mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the line is not in the `from` frame.",
+        "display_name": "Transform Line",
+        "id": "std.transform.apply_line",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The point mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the point is not in the `from` frame.",
+        "display_name": "Transform Point",
+        "id": "std.transform.apply_point",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The polygon mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the polygon is not in the `from` frame.",
+        "display_name": "Transform Polygon",
+        "id": "std.transform.apply_polygon",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The region mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the region is not in the `from` frame.",
+        "display_name": "Transform Region",
+        "id": "std.transform.apply_region",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.region"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The rotated rectangle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the rotated rectangle is not in the `from` frame.",
+        "display_name": "Transform Rotated Rectangle",
+        "id": "std.transform.apply_rotated_rectangle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rotated Rectangle",
+            "id": "rectangle",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Rotated Rectangle",
+            "id": "rectangle",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The segment mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the segment is not in the `from` frame.",
+        "display_name": "Transform Segment",
+        "id": "std.transform.apply_segment",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The vector mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the vector is not in the `from` frame.",
+        "display_name": "Transform Vector",
+        "id": "std.transform.apply_vector",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The transform that applies First, then Second: from the `from` frame of First to the `to` frame of Second. Fails with `frame-mismatch` unless First ends in the frame where Second starts.",
+        "display_name": "Compose Transforms",
+        "id": "std.transform.compose",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "First",
+            "id": "first",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Second",
+            "id": "second",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The pose of a new frame whose origin is Origin and whose x axis points towards X Axis Point, as the transform from the new frame to the frame of the points (scale 1). Fails when the points coincide.",
+        "display_name": "Transform from Points",
+        "id": "std.transform.from_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "X Axis Point",
+            "id": "x_axis",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The name of the new frame.",
+            "display_name": "New Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The transform in the opposite direction: from `to` back to `from`.",
+        "display_name": "Invert Transform",
+        "id": "std.transform.invert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Inverse",
+            "id": "inverse",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The fields of a Transform.",
+        "display_name": "Transform Fields",
+        "id": "std.transform2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "value",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "description": "The x coordinate, in `to`, of the origin of `from`.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "description": "The y coordinate, in `to`, of the origin of `from`.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "description": "The angle of the x axis of `from` in `to`, counter-clockwise.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "description": "How many units of `to` one unit of `from` is.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "Builds a Transform from its fields.",
+        "display_name": "Make Transform",
+        "id": "std.transform2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "default": 0.0,
+            "description": "The x coordinate, in `to`, of the origin of `from`.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "The y coordinate, in `to`, of the origin of `from`.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "default": {
+              "unit": "deg",
+              "value": 0.0
+            },
+            "description": "The angle of the x axis of `from` in `to`, counter-clockwise.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "default": 1.0,
+            "description": "How many units of `to` one unit of `from` is.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "value",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Value",
         "description": "Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published.",
         "display_name": "Value",
@@ -3830,6 +8343,98 @@
             "id": "t"
           }
         ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "The fields of a Vector.",
+        "display_name": "Vector Fields",
+        "id": "std.vector2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Vector",
+            "id": "value",
+            "type": "std.vector2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The x component.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "description": "The y component.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "description": "The coordinate frame the vector is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Geometry",
+        "description": "Builds a Vector from its fields.",
+        "display_name": "Make Vector",
+        "id": "std.vector2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The x component.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The y component.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "default": "image",
+            "description": "The coordinate frame the vector is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Vector",
+            "id": "value",
+            "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -3886,11 +8491,13 @@
         "equatable": true,
         "hashable": true,
         "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "description": "True or false.",
       "display_name": "Boolean",
       "id": "core.bool",
+      "invariants": [],
       "kind": "scalar",
       "params": [],
       "repr": "bool"
@@ -3901,11 +8508,13 @@
         "equatable": true,
         "hashable": false,
         "numeric": true,
+        "quantity": false,
         "serializable": true
       },
       "description": "64-bit floating-point number.",
       "display_name": "Float",
       "id": "core.float",
+      "invariants": [],
       "kind": "scalar",
       "params": [],
       "repr": "float"
@@ -3916,11 +8525,13 @@
         "equatable": false,
         "hashable": false,
         "numeric": false,
+        "quantity": false,
         "serializable": false
       },
       "description": "Immutable, reference-counted 8-bit image buffer.",
       "display_name": "Image",
       "id": "core.image",
+      "invariants": [],
       "kind": "opaque",
       "params": []
     },
@@ -3930,11 +8541,13 @@
         "equatable": true,
         "hashable": true,
         "numeric": true,
+        "quantity": false,
         "serializable": true
       },
       "description": "64-bit signed integer.",
       "display_name": "Integer",
       "id": "core.int",
+      "invariants": [],
       "kind": "scalar",
       "params": [],
       "repr": "int"
@@ -3945,11 +8558,13 @@
         "equatable": false,
         "hashable": false,
         "numeric": false,
+        "quantity": false,
         "serializable": false
       },
       "description": "An ordered sequence of values of one type. Elements are shared, not copied.",
       "display_name": "List",
       "id": "core.list",
+      "invariants": [],
       "kind": "list",
       "params": [
         {
@@ -3966,11 +8581,13 @@
         "equatable": false,
         "hashable": false,
         "numeric": false,
+        "quantity": false,
         "serializable": false
       },
       "description": "A value that may be absent.",
       "display_name": "Optional",
       "id": "core.optional",
+      "invariants": [],
       "kind": "optional",
       "params": [
         {
@@ -3987,11 +8604,13 @@
         "equatable": true,
         "hashable": true,
         "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "description": "UTF-8 text.",
       "display_name": "String",
       "id": "core.string",
+      "invariants": [],
       "kind": "scalar",
       "params": [],
       "repr": "string"
@@ -4002,6 +8621,46 @@
         "equatable": true,
         "hashable": false,
         "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A ring between two concentric circles; a region of interest for round parts (seals, bearings, holes with a chamfer).",
+      "display_name": "Annulus",
+      "fields": [
+        {
+          "description": "The common centre; its frame is the ring's frame.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The radius of the hole; 0 for a full disc.",
+          "display_name": "Inner Radius",
+          "id": "inner_radius",
+          "type": "core.float"
+        },
+        {
+          "description": "The radius of the outer edge.",
+          "display_name": "Outer Radius",
+          "id": "outer_radius",
+          "type": "core.float"
+        }
+      ],
+      "id": "example.annulus",
+      "invariants": [
+        "The radii are finite and 0 ≤ inner radius < outer radius."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "description": "Summary of the measurements of one dimension.",
@@ -4039,6 +8698,7 @@
         }
       ],
       "id": "example.dimension_report",
+      "invariants": [],
       "kind": "struct",
       "params": []
     },
@@ -4048,12 +8708,14 @@
         "equatable": true,
         "hashable": true,
         "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "default": "horizontal",
       "description": "The direction in which an image is mirrored.",
       "display_name": "Flip Axis",
       "id": "example.flip_axis",
+      "invariants": [],
       "kind": "enum",
       "params": [],
       "variants": [
@@ -4075,17 +8737,95 @@
       ]
     },
     {
+      "base_unit": "n",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "A force, for example the press-fit force of a component.",
+      "dimension": {
+        "length": 1,
+        "mass": 1,
+        "time": -2
+      },
+      "display_name": "Force",
+      "id": "example.force",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Newton",
+          "factor": 1.0,
+          "id": "n",
+          "symbol": "N"
+        },
+        {
+          "display_name": "Kilonewton",
+          "factor": 1000.0,
+          "id": "kn",
+          "symbol": "kN"
+        },
+        {
+          "display_name": "Pound-force",
+          "factor": 4.4482216152605,
+          "id": "lbf",
+          "symbol": "lbf"
+        }
+      ]
+    },
+    {
       "capabilities": {
         "comparable": false,
         "equatable": true,
         "hashable": true,
         "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "n",
+      "description": "A unit in which a Force can be expressed.",
+      "display_name": "Force Unit",
+      "id": "example.force.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: N",
+          "display_name": "Newton",
+          "id": "n"
+        },
+        {
+          "description": "Symbol: kN",
+          "display_name": "Kilonewton",
+          "id": "kn"
+        },
+        {
+          "description": "Symbol: lbf",
+          "display_name": "Pound-force",
+          "id": "lbf"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "default": "every",
       "description": "How a set of measurements is judged against its limits.",
       "display_name": "Inspection Mode",
       "id": "example.inspection_mode",
+      "invariants": [],
       "kind": "enum",
       "params": [],
       "variants": [
@@ -4107,11 +8847,13 @@
         "equatable": true,
         "hashable": false,
         "numeric": false,
+        "quantity": false,
         "serializable": false
       },
       "description": "The acceptance interval of a dimension, bounds included.",
       "display_name": "Limits",
       "id": "example.limits",
+      "invariants": [],
       "kind": "opaque",
       "params": []
     },
@@ -4121,6 +8863,7 @@
         "equatable": true,
         "hashable": false,
         "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "description": "A nominal dimension and how far a measurement may deviate from it.",
@@ -4148,6 +8891,305 @@
         }
       ],
       "id": "example.tolerance",
+      "invariants": [
+        "The permitted deviations are finite and not negative."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "base_unit": "rad",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "A plane angle.",
+      "dimension": {
+        "angle": 1
+      },
+      "display_name": "Angle",
+      "id": "std.angle",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Radian",
+          "factor": 1.0,
+          "id": "rad",
+          "symbol": "rad"
+        },
+        {
+          "display_name": "Degree",
+          "factor": 0.017453292519943295,
+          "id": "deg",
+          "symbol": "°"
+        },
+        {
+          "display_name": "Milliradian",
+          "factor": 0.001,
+          "id": "mrad",
+          "symbol": "mrad"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "rad",
+      "description": "A unit in which a Angle can be expressed.",
+      "display_name": "Angle Unit",
+      "id": "std.angle.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: rad",
+          "display_name": "Radian",
+          "id": "rad"
+        },
+        {
+          "description": "Symbol: °",
+          "display_name": "Degree",
+          "id": "deg"
+        },
+        {
+          "description": "Symbol: mrad",
+          "display_name": "Milliradian",
+          "id": "mrad"
+        }
+      ]
+    },
+    {
+      "base_unit": "m2",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "A physical area.",
+      "dimension": {
+        "length": 2
+      },
+      "display_name": "Area",
+      "id": "std.area",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Square Metre",
+          "factor": 1.0,
+          "id": "m2",
+          "symbol": "m²"
+        },
+        {
+          "display_name": "Square Centimetre",
+          "factor": 0.0001,
+          "id": "cm2",
+          "symbol": "cm²"
+        },
+        {
+          "display_name": "Square Millimetre",
+          "factor": 1e-6,
+          "id": "mm2",
+          "symbol": "mm²"
+        },
+        {
+          "display_name": "Square Micrometre",
+          "factor": 1e-12,
+          "id": "um2",
+          "symbol": "µm²"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "m2",
+      "description": "A unit in which a Area can be expressed.",
+      "display_name": "Area Unit",
+      "id": "std.area.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: m²",
+          "display_name": "Square Metre",
+          "id": "m2"
+        },
+        {
+          "description": "Symbol: cm²",
+          "display_name": "Square Centimetre",
+          "id": "cm2"
+        },
+        {
+          "description": "Symbol: mm²",
+          "display_name": "Square Millimetre",
+          "id": "mm2"
+        },
+        {
+          "description": "Symbol: µm²",
+          "display_name": "Square Micrometre",
+          "id": "um2"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The physical size of one unit of a coordinate frame: in an image frame, the size a pixel covers on the part. Uniform and without lens distortion.",
+      "display_name": "Calibration",
+      "fields": [
+        {
+          "default": "image",
+          "description": "The frame whose units it calibrates.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        },
+        {
+          "description": "The length of one unit of the frame.",
+          "display_name": "Pixel Size",
+          "id": "pixel_size",
+          "type": "std.length"
+        }
+      ],
+      "id": "std.calibration",
+      "invariants": [
+        "The frame is a valid frame name and the pixel size is a positive, finite length."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A circle given by its center and radius.",
+      "display_name": "Circle",
+      "fields": [
+        {
+          "description": "The center.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The radius.",
+          "display_name": "Radius",
+          "id": "radius",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.circle",
+      "invariants": [
+        "All its points are in one frame.",
+        "The radius is a finite number and not negative."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The pose of a part in an image: the transform from the fixture frame (`pose.from`) to the image frame (`pose.to`), and the source of the image it was found in (none for a static fixture, which fits every image of that frame).",
+      "display_name": "Fixture",
+      "fields": [
+        {
+          "description": "From the fixture frame to the image frame.",
+          "display_name": "Pose",
+          "id": "pose",
+          "type": "std.transform2d"
+        },
+        {
+          "default": null,
+          "description": "The acquisition the pose was found in; none for a static fixture.",
+          "display_name": "Source",
+          "id": "source",
+          "type": {
+            "args": [
+              "core.int"
+            ],
+            "type": "core.optional"
+          }
+        }
+      ],
+      "id": "std.fixture",
+      "invariants": [
+        "The fixture frame differs from the image frame and the source is not negative."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Coordinate frames related by child→parent transforms. Every frame has at most one parent and there are no cycles, so the transform between any two frames with a common ancestor is defined.",
+      "display_name": "Frame Tree",
+      "fields": [
+        {
+          "description": "One transform per child frame, from the child to its parent.",
+          "display_name": "Transforms",
+          "id": "transforms",
+          "type": {
+            "args": [
+              "std.transform2d"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.frame_tree",
+      "invariants": [
+        "Every frame has at most one parent and the frames form no cycle."
+      ],
       "kind": "struct",
       "params": []
     },
@@ -4157,12 +9199,14 @@
         "equatable": true,
         "hashable": true,
         "numeric": false,
+        "quantity": false,
         "serializable": true
       },
       "default": "binary",
       "description": "What a threshold does with the pixels above and below the level.",
       "display_name": "Threshold Mode",
       "id": "std.image.threshold_mode",
+      "invariants": [],
       "kind": "enum",
       "params": [],
       "variants": [
@@ -4187,6 +9231,704 @@
           "id": "to_zero"
         }
       ]
+    },
+    {
+      "base_unit": "m",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "A physical length or distance.",
+      "dimension": {
+        "length": 1
+      },
+      "display_name": "Length",
+      "id": "std.length",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Metre",
+          "factor": 1.0,
+          "id": "m",
+          "symbol": "m"
+        },
+        {
+          "display_name": "Centimetre",
+          "factor": 0.01,
+          "id": "cm",
+          "symbol": "cm"
+        },
+        {
+          "display_name": "Millimetre",
+          "factor": 0.001,
+          "id": "mm",
+          "symbol": "mm"
+        },
+        {
+          "display_name": "Micrometre",
+          "factor": 1e-6,
+          "id": "um",
+          "symbol": "µm"
+        },
+        {
+          "display_name": "Nanometre",
+          "factor": 1e-9,
+          "id": "nm",
+          "symbol": "nm"
+        },
+        {
+          "display_name": "Inch",
+          "factor": 0.0254,
+          "id": "in",
+          "symbol": "in"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "m",
+      "description": "A unit in which a Length can be expressed.",
+      "display_name": "Length Unit",
+      "id": "std.length.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: m",
+          "display_name": "Metre",
+          "id": "m"
+        },
+        {
+          "description": "Symbol: cm",
+          "display_name": "Centimetre",
+          "id": "cm"
+        },
+        {
+          "description": "Symbol: mm",
+          "display_name": "Millimetre",
+          "id": "mm"
+        },
+        {
+          "description": "Symbol: µm",
+          "display_name": "Micrometre",
+          "id": "um"
+        },
+        {
+          "description": "Symbol: nm",
+          "display_name": "Nanometre",
+          "id": "nm"
+        },
+        {
+          "description": "Symbol: in",
+          "display_name": "Inch",
+          "id": "in"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "An infinite straight line through a point, with a direction.",
+      "display_name": "Line",
+      "fields": [
+        {
+          "description": "A point on the line.",
+          "display_name": "Origin",
+          "id": "origin",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The direction of the line; its length does not matter.",
+          "display_name": "Direction",
+          "id": "direction",
+          "type": "std.vector2d"
+        }
+      ],
+      "id": "std.line2d",
+      "invariants": [
+        "All its points are in one frame.",
+        "The direction is not the zero vector."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "base_unit": "px2",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "An area measured in an image, in square pixels.",
+      "dimension": {
+        "pixel": 2
+      },
+      "display_name": "Pixel Area",
+      "id": "std.pixel_area",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Square Pixel",
+          "factor": 1.0,
+          "id": "px2",
+          "symbol": "px²"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "px2",
+      "description": "A unit in which a Pixel Area can be expressed.",
+      "display_name": "Pixel Area Unit",
+      "id": "std.pixel_area.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: px²",
+          "display_name": "Square Pixel",
+          "id": "px2"
+        }
+      ]
+    },
+    {
+      "base_unit": "px",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "A distance measured in an image. Not a physical length: converting it needs a calibration.",
+      "dimension": {
+        "pixel": 1
+      },
+      "display_name": "Pixel Length",
+      "id": "std.pixel_length",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Pixel",
+          "factor": 1.0,
+          "id": "px",
+          "symbol": "px"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "px",
+      "description": "A unit in which a Pixel Length can be expressed.",
+      "display_name": "Pixel Length Unit",
+      "id": "std.pixel_length.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: px",
+          "display_name": "Pixel",
+          "id": "px"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A position in the plane.",
+      "display_name": "Point",
+      "fields": [
+        {
+          "description": "The x coordinate.",
+          "display_name": "X",
+          "id": "x",
+          "type": "core.float"
+        },
+        {
+          "description": "The y coordinate.",
+          "display_name": "Y",
+          "id": "y",
+          "type": "core.float"
+        },
+        {
+          "default": "image",
+          "description": "The coordinate frame the point is expressed in. `image` is the pixel frame of the inspected image.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        }
+      ],
+      "id": "std.point2d",
+      "invariants": [
+        "The coordinates are finite numbers and the frame is a valid frame name."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A closed polygon through its vertices in order; the last vertex connects to the first.",
+      "display_name": "Polygon",
+      "fields": [
+        {
+          "description": "The corners, in order.",
+          "display_name": "Vertices",
+          "id": "vertices",
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.polygon",
+      "invariants": [
+        "All its points are in one frame.",
+        "There are at least three vertices."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A rectangle whose sides are parallel to the axes, given by its center and size.",
+      "display_name": "Rectangle",
+      "fields": [
+        {
+          "description": "The center.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The extent along the x axis.",
+          "display_name": "Width",
+          "id": "width",
+          "type": "core.float"
+        },
+        {
+          "description": "The extent along the y axis.",
+          "display_name": "Height",
+          "id": "height",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.rectangle",
+      "invariants": [
+        "All its points are in one frame.",
+        "Width and height are finite numbers and not negative."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "An area of the plane: closed contours in one frame, filled by the even-odd rule (a contour inside another cuts a hole). Rectangles, rotated rectangles, circles and polygons convert to regions where a region is expected.",
+      "display_name": "Region",
+      "fields": [
+        {
+          "default": "image",
+          "description": "The coordinate frame of the contours.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        },
+        {
+          "description": "The closed outlines; their vertices are in the frame.",
+          "display_name": "Contours",
+          "id": "contours",
+          "type": {
+            "args": [
+              "std.polygon"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.region",
+      "invariants": [
+        "The frame is a valid frame name and every contour is in it."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "clip",
+      "description": "What happens when a region reaches beyond the image.",
+      "display_name": "Clipping",
+      "id": "std.roi.clipping",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Use the part inside the image and report the visible fraction. A region with no pixel in the image fails with `roi-outside-image`.",
+          "display_name": "Clip",
+          "id": "clip"
+        },
+        {
+          "description": "Fail with `roi-outside-image` unless every pixel of the region is in the image.",
+          "display_name": "Require Inside",
+          "id": "require_inside"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A rectangle given by its center, its size and the angle of its width axis.",
+      "display_name": "Rotated Rectangle",
+      "fields": [
+        {
+          "description": "The center.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The extent along the rotated x axis.",
+          "display_name": "Width",
+          "id": "width",
+          "type": "core.float"
+        },
+        {
+          "description": "The extent along the rotated y axis.",
+          "display_name": "Height",
+          "id": "height",
+          "type": "core.float"
+        },
+        {
+          "default": {
+            "unit": "deg",
+            "value": 0.0
+          },
+          "description": "The angle from the x axis to the width axis, counter-clockwise.",
+          "display_name": "Angle",
+          "id": "angle",
+          "type": "std.angle"
+        }
+      ],
+      "id": "std.rotated_rectangle",
+      "invariants": [
+        "All its points are in one frame.",
+        "Width and height are finite numbers and not negative.",
+        "The angle is a finite number."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The straight piece between two points. The points may coincide.",
+      "display_name": "Segment",
+      "fields": [
+        {
+          "description": "Where the segment begins.",
+          "display_name": "Start",
+          "id": "start",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Where the segment ends.",
+          "display_name": "End",
+          "id": "end",
+          "type": "std.point2d"
+        }
+      ],
+      "id": "std.segment2d",
+      "invariants": [
+        "All its points are in one frame."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "base_unit": "s",
+      "capabilities": {
+        "comparable": true,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": true,
+        "serializable": true
+      },
+      "description": "A duration.",
+      "dimension": {
+        "time": 1
+      },
+      "display_name": "Time",
+      "id": "std.time",
+      "invariants": [],
+      "kind": "quantity",
+      "params": [],
+      "units": [
+        {
+          "display_name": "Second",
+          "factor": 1.0,
+          "id": "s",
+          "symbol": "s"
+        },
+        {
+          "display_name": "Millisecond",
+          "factor": 0.001,
+          "id": "ms",
+          "symbol": "ms"
+        },
+        {
+          "display_name": "Microsecond",
+          "factor": 1e-6,
+          "id": "us",
+          "symbol": "µs"
+        },
+        {
+          "display_name": "Minute",
+          "factor": 60.0,
+          "id": "min",
+          "symbol": "min"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "s",
+      "description": "A unit in which a Time can be expressed.",
+      "display_name": "Time Unit",
+      "id": "std.time.unit",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Symbol: s",
+          "display_name": "Second",
+          "id": "s"
+        },
+        {
+          "description": "Symbol: ms",
+          "display_name": "Millisecond",
+          "id": "ms"
+        },
+        {
+          "description": "Symbol: µs",
+          "display_name": "Microsecond",
+          "id": "us"
+        },
+        {
+          "description": "Symbol: min",
+          "display_name": "Minute",
+          "id": "min"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A similarity transform that maps coordinates expressed in frame `from` to coordinates expressed in frame `to`: p_to = scale · R(angle) · p_from + (x, y). Equivalently, the pose of `from` in `to`: its origin is at (x, y), its x axis at `angle` counter-clockwise, and one unit of `from` is `scale` units of `to`.",
+      "display_name": "Transform",
+      "fields": [
+        {
+          "description": "The frame of the coordinates the transform takes.",
+          "display_name": "From",
+          "id": "from",
+          "type": "core.string"
+        },
+        {
+          "description": "The frame of the coordinates the transform gives.",
+          "display_name": "To",
+          "id": "to",
+          "type": "core.string"
+        },
+        {
+          "default": 0.0,
+          "description": "The x coordinate, in `to`, of the origin of `from`.",
+          "display_name": "X",
+          "id": "x",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "The y coordinate, in `to`, of the origin of `from`.",
+          "display_name": "Y",
+          "id": "y",
+          "type": "core.float"
+        },
+        {
+          "default": {
+            "unit": "deg",
+            "value": 0.0
+          },
+          "description": "The angle of the x axis of `from` in `to`, counter-clockwise.",
+          "display_name": "Angle",
+          "id": "angle",
+          "type": "std.angle"
+        },
+        {
+          "default": 1.0,
+          "description": "How many units of `to` one unit of `from` is.",
+          "display_name": "Scale",
+          "id": "scale",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.transform2d",
+      "invariants": [
+        "The frames are valid frame names, the numbers are finite, the scale is positive, and a transform from a frame to itself is the identity."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A displacement in the plane: a direction and a length.",
+      "display_name": "Vector",
+      "fields": [
+        {
+          "description": "The x component.",
+          "display_name": "X",
+          "id": "x",
+          "type": "core.float"
+        },
+        {
+          "description": "The y component.",
+          "display_name": "Y",
+          "id": "y",
+          "type": "core.float"
+        },
+        {
+          "default": "image",
+          "description": "The coordinate frame the vector is expressed in. `image` is the pixel frame of the inspected image.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        }
+      ],
+      "id": "std.vector2d",
+      "invariants": [
+        "The components are finite numbers and the frame is a valid frame name."
+      ],
+      "kind": "struct",
+      "params": []
     }
   ]
 }

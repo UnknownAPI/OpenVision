@@ -5,9 +5,15 @@
 //! pointer, never pixels. Nodes never mutate their inputs; a node that changes
 //! pixels allocates a new buffer. A buffer is freed when the last `Image`
 //! referring to it is dropped.
+//!
+//! Spatial metadata (see `docs/adr/0023-fixtures-and-image-metadata.md`)
+//! travels with the pixels but separately from them: the coordinate frame
+//! the pixel coordinates are in, the position of pixel (0, 0) in that frame,
+//! and the **source**, an identity of the acquisition the pixels came from.
+//! Changing metadata never copies pixels.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use serde::Serialize;
 
@@ -59,11 +65,80 @@ struct Buffer {
     format: PixelFormat,
     stride: usize,
     data: Vec<u8>,
+    /// Hash of the pixels, computed on first use.
+    content: OnceLock<u64>,
+}
+
+/// The frame of an image that was given none: the pixel frame of the
+/// inspected image.
+pub const DEFAULT_IMAGE_FRAME: &str = "image";
+
+/// Where an image's pixels are in space.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImageSpatial {
+    /// The coordinate frame the pixel coordinates are expressed in.
+    pub frame: Arc<str>,
+    /// The position, in `frame`, of the top-left corner of pixel (0, 0):
+    /// pixel (i, j) covers `[x + i, x + i + 1) × [y + j, y + j + 1)`. Zero
+    /// for a full image, the crop offset for a crop.
+    pub origin_x: f64,
+    pub origin_y: f64,
+}
+
+impl Default for ImageSpatial {
+    fn default() -> Self {
+        Self {
+            frame: DEFAULT_IMAGE_FRAME.into(),
+            origin_x: 0.0,
+            origin_y: 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct Meta {
+    spatial: ImageSpatial,
+    /// The source inherited from the image this one was derived from;
+    /// `None` when the image is its own acquisition.
+    source: Option<u64>,
 }
 
 /// An immutable, cheaply clonable image.
 #[derive(Clone)]
-pub struct Image(Arc<Buffer>);
+pub struct Image(Arc<Buffer>, Arc<Meta>);
+
+/// Largest integer that survives a round trip through a JavaScript number.
+const SOURCE_MASK: u64 = (1 << 53) - 1;
+
+/// A deterministic 64-bit hash of the layout and the pixel rows (padding
+/// excluded), reduced to 53 bits. Not cryptographic: it tells acquisitions
+/// apart, it does not protect against forgery.
+fn content_hash(buffer: &Buffer) -> u64 {
+    const K: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mix = |h: u64, v: u64| (h ^ v).wrapping_mul(K).rotate_left(29);
+    let mut h = mix(
+        mix(0x517C_C1B7_2722_0A95, u64::from(buffer.width)),
+        (u64::from(buffer.height) << 8) | buffer.format.bytes_per_pixel() as u64,
+    );
+    let row_bytes = buffer.width as usize * buffer.format.bytes_per_pixel();
+    for row in buffer.data.chunks_exact(buffer.stride) {
+        let row = &row[..row_bytes];
+        let mut chunks = row.chunks_exact(8);
+        for chunk in &mut chunks {
+            let mut word = [0u8; 8];
+            word.copy_from_slice(chunk);
+            h = mix(h, u64::from_le_bytes(word));
+        }
+        let rest = chunks.remainder();
+        let mut word = [0u8; 8];
+        word[..rest.len()].copy_from_slice(rest);
+        h = mix(h, u64::from_le_bytes(word) ^ ((rest.len() as u64) << 56));
+    }
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    h ^= h >> 33;
+    h & SOURCE_MASK
+}
 
 impl Image {
     /// Creates an image from tightly packed rows (stride = width × bytes per pixel).
@@ -106,13 +181,17 @@ impl Image {
                 required,
             });
         }
-        Ok(Self(Arc::new(Buffer {
-            width,
-            height,
-            format,
-            stride,
-            data,
-        })))
+        Ok(Self(
+            Arc::new(Buffer {
+                width,
+                height,
+                format,
+                stride,
+                data,
+                content: OnceLock::new(),
+            }),
+            Arc::new(Meta::default()),
+        ))
     }
 
     pub fn width(&self) -> u32 {
@@ -159,14 +238,72 @@ impl Image {
     pub fn shares_buffer_with(&self, other: &Image) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
+
+    /// Where the pixels are in space.
+    pub fn spatial(&self) -> &ImageSpatial {
+        &self.1.spatial
+    }
+
+    /// The coordinate frame of the pixel coordinates.
+    pub fn frame(&self) -> &str {
+        &self.1.spatial.frame
+    }
+
+    /// The identity of the acquisition the pixels came from: a 53-bit hash
+    /// of the pixels of that acquisition. Images derived with
+    /// [`Image::derived_from`] share the source of their parent; any other
+    /// image is its own source. Computed once per buffer, on first use.
+    pub fn source(&self) -> u64 {
+        self.1
+            .source
+            .unwrap_or_else(|| *self.0.content.get_or_init(|| content_hash(&self.0)))
+    }
+
+    /// The same pixels (shared, not copied) with other spatial metadata.
+    /// The source is kept.
+    pub fn with_spatial(&self, spatial: ImageSpatial) -> Image {
+        Image(
+            Arc::clone(&self.0),
+            Arc::new(Meta {
+                spatial,
+                source: self.1.source,
+            }),
+        )
+    }
+
+    /// The same pixels in another frame, with the same origin.
+    pub fn with_frame(&self, frame: impl Into<Arc<str>>) -> Image {
+        self.with_spatial(ImageSpatial {
+            frame: frame.into(),
+            ..self.spatial().clone()
+        })
+    }
+
+    /// Marks `self` as computed from `parent` pixel for pixel (same size and
+    /// placement): it takes the parent's frame, origin and source. For an
+    /// operation that moves pixels (a crop), adjust the origin afterwards
+    /// with [`Image::with_spatial`].
+    pub fn derived_from(self, parent: &Image) -> Image {
+        let source = parent.source();
+        Image(
+            self.0,
+            Arc::new(Meta {
+                spatial: parent.spatial().clone(),
+                source: Some(source),
+            }),
+        )
+    }
 }
 
 impl fmt::Debug for Image {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "Image({}x{} {})",
-            self.0.width, self.0.height, self.0.format
+            "Image({}x{} {} in `{}`)",
+            self.0.width,
+            self.0.height,
+            self.0.format,
+            self.frame()
         )
     }
 }
@@ -196,6 +333,49 @@ mod tests {
                 .unwrap();
         let rows: Vec<&[u8]> = image.rows().collect();
         assert_eq!(rows, vec![&[1u8, 2][..], &[3, 4][..]]);
+    }
+
+    #[test]
+    fn spatial_metadata_changes_without_copying_pixels() {
+        let a = Image::from_vec(2, 1, PixelFormat::Gray8, vec![7, 8]).unwrap();
+        assert_eq!(a.frame(), DEFAULT_IMAGE_FRAME);
+        assert_eq!(a.spatial().origin_x, 0.0);
+        let b = a.with_spatial(ImageSpatial {
+            frame: "camera".into(),
+            origin_x: 10.0,
+            origin_y: 20.0,
+        });
+        assert!(b.shares_buffer_with(&a));
+        assert_eq!(b.frame(), "camera");
+        assert_eq!(a.frame(), DEFAULT_IMAGE_FRAME, "the original is unchanged");
+        assert_eq!(b.source(), a.source());
+    }
+
+    #[test]
+    fn the_source_identifies_the_acquisition_and_survives_derivation() {
+        let a = Image::from_vec(3, 2, PixelFormat::Gray8, vec![1, 2, 3, 4, 5, 6]).unwrap();
+        let same = Image::from_vec(3, 2, PixelFormat::Gray8, vec![1, 2, 3, 4, 5, 6]).unwrap();
+        let other = Image::from_vec(3, 2, PixelFormat::Gray8, vec![1, 2, 3, 4, 5, 7]).unwrap();
+        let transposed = Image::from_vec(2, 3, PixelFormat::Gray8, vec![1, 2, 3, 4, 5, 6]).unwrap();
+        assert_eq!(a.source(), same.source(), "deterministic");
+        assert_ne!(a.source(), other.source());
+        assert_ne!(a.source(), transposed.source());
+        assert!(a.source() <= SOURCE_MASK);
+        // Padding does not count.
+        let padded =
+            Image::from_vec_with_stride(3, 2, PixelFormat::Gray8, 4, vec![1, 2, 3, 0, 4, 5, 6, 9])
+                .unwrap();
+        assert_eq!(padded.source(), a.source());
+        // A derived image keeps the parent's frame and source.
+        let parent = a.with_frame("camera");
+        let derived = Image::from_vec(3, 2, PixelFormat::Gray8, vec![0; 6])
+            .unwrap()
+            .derived_from(&parent);
+        assert_eq!(derived.source(), a.source());
+        assert_eq!(derived.frame(), "camera");
+        // One that is not derived is its own source.
+        let fresh = Image::from_vec(3, 2, PixelFormat::Gray8, vec![0; 6]).unwrap();
+        assert_ne!(fresh.source(), a.source());
     }
 
     #[test]

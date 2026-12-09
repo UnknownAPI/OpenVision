@@ -9,7 +9,7 @@
 
 use crate::id::{IdError, NodeTypeId, PortId};
 use crate::node::{InputDefinition, NodeDefinition, NodeError, OutputDefinition, stateless};
-use crate::registry::{Registrar, RegistryError};
+use crate::registry::{Registrar, RegistryError, check_all};
 use crate::types::{FieldDefinition, TypeDefinition};
 use crate::value::Value;
 
@@ -38,6 +38,9 @@ impl Registrar {
     /// A field with a default becomes an input with that default. A field
     /// of an optional type may be left unbound (the engine supplies none);
     /// any other field is a required input. Does nothing for a type that is not a structure.
+    ///
+    /// `<type id>.make` checks the invariants registered for the type so
+    /// far and fails with `invalid_input` when the fields violate one.
     pub fn register_struct_nodes(
         &mut self,
         definition: &TypeDefinition,
@@ -85,6 +88,7 @@ impl Registrar {
         ));
         let make_fields = fields.clone();
         let make_type = ty.clone();
+        let invariants = self.invariants_of(&ty);
         self.register_node(
             make,
             stateless(move |ctx| {
@@ -95,7 +99,11 @@ impl Registrar {
                         ctx.input_value(field.id.as_str())?.clone(),
                     ));
                 }
-                ctx.set_output("value", Value::structure(make_type.clone(), values))
+                let value = Value::structure(make_type.clone(), values);
+                // The fields come from the workflow: a violation is a
+                // problem with the inputs, which a workflow may handle.
+                check_all(&invariants, &value).map_err(NodeError::invalid_input)?;
+                ctx.set_output("value", value)
             }),
         );
 
@@ -151,6 +159,7 @@ mod tests {
     use crate::core_types;
     use crate::id::{ExtensionId, FieldId, TypeId};
     use crate::node::ExecContext;
+    use crate::node::NodeError;
     use crate::registry::{
         Extension, ExtensionManifest, Registry, RegistryError, SDK_VERSION, Version,
     };
@@ -286,5 +295,142 @@ mod tests {
         assert!(matches!(parts[0].1, Value::Float(v) if v == 10.0));
         assert!(matches!(parts[1].1, Value::Float(v) if v == 0.5));
         assert!(parts[2].1.as_optional().unwrap().value().is_none());
+    }
+
+    /// `Limits` with the invariant that the tolerance is not negative.
+    struct CheckedLimits {
+        panics: bool,
+    }
+
+    impl Extension for CheckedLimits {
+        fn manifest(&self) -> ExtensionManifest {
+            Limits.manifest()
+        }
+
+        fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+            let definition = limit();
+            registrar.register_type(definition.clone());
+            let panics = self.panics;
+            registrar.register_invariant(LIMIT, "The tolerance is not negative.", move |value| {
+                if panics {
+                    panic!("broken check");
+                }
+                match value.as_struct().and_then(|s| s.field("tolerance")) {
+                    Some(Value::Float(t)) if *t >= 0.0 => Ok(()),
+                    Some(other) => Err(format!("the tolerance is {other}")),
+                    None => Err("there is no tolerance".into()),
+                }
+            });
+            registrar.register_struct_nodes(&definition, "Limits")
+        }
+    }
+
+    fn checked(panics: bool) -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&CheckedLimits { panics }).unwrap();
+        registry
+    }
+
+    fn limit_inputs(tolerance: f64) -> [(PortId, Value); 3] {
+        [
+            (PortId::from_static("nominal"), Value::Float(10.0)),
+            (PortId::from_static("tolerance"), Value::Float(tolerance)),
+            (
+                PortId::from_static("note"),
+                Value::none(core_types::STRING.into()),
+            ),
+        ]
+    }
+
+    fn try_run(
+        registry: &Registry,
+        node: &str,
+        inputs: &[(PortId, Value)],
+    ) -> Result<(), NodeError> {
+        let registered = registry.node(&NodeTypeId::new(node).unwrap()).unwrap();
+        let mut outputs = Vec::new();
+        let cancel = CancellationToken::new();
+        let mut ctx = ExecContext::new(inputs, &mut outputs, &cancel, Path::new("."));
+        registered.factory.create().unwrap().execute(&mut ctx)
+    }
+
+    #[test]
+    fn invariants_are_documented_and_checked_wherever_a_value_is_made() {
+        let registry = checked(false);
+        let definition = registry.type_def(&LIMIT).unwrap();
+        assert_eq!(definition.invariants, ["The tolerance is not negative."]);
+        let ty = Type::from(LIMIT);
+
+        // Constants.
+        let good: Literal = serde_json::from_str(r#"{"nominal": 1, "tolerance": 0.2}"#).unwrap();
+        assert!(registry.value_from_literal(&good, &ty).is_ok());
+        let bad: Literal = serde_json::from_str(r#"{"nominal": 1, "tolerance": -0.2}"#).unwrap();
+        let error = registry.value_from_literal(&bad, &ty).unwrap_err();
+        assert!(
+            error.to_string().contains("tolerance is not negative"),
+            "{error}"
+        );
+        // Inside a list, with the position of the offending element.
+        let list: Literal =
+            serde_json::from_str(r#"[{"nominal": 1}, {"nominal": 1, "tolerance": -1}]"#).unwrap();
+        let error = registry
+            .value_from_literal(&list, &Type::list(ty.clone()))
+            .unwrap_err();
+        assert_eq!(error.path, "[1]");
+
+        // The generated constructor: a problem with its inputs.
+        try_run(&registry, "test.limit.make", &limit_inputs(0.5)).unwrap();
+        let error = try_run(&registry, "test.limit.make", &limit_inputs(-0.5)).unwrap_err();
+        assert_eq!(error.kind, crate::node::NodeErrorKind::InvalidInput);
+
+        // Any value of the type, e.g. a node output, through the value check.
+        let forged = Value::structure(
+            LIMIT,
+            limit_inputs(-1.0)
+                .into_iter()
+                .map(|(port, value)| (FieldId::new(port.as_str()).unwrap(), value))
+                .collect(),
+        );
+        let problem = registry.value_check(&ty).check(&forged, &ty).unwrap_err();
+        assert!(problem.contains("tolerance is -1"), "{problem}");
+        let in_list = Value::list(ty.clone(), vec![forged.clone()]).unwrap();
+        let list_ty = Type::list(ty.clone());
+        assert!(
+            registry
+                .value_check(&list_ty)
+                .check(&in_list, &list_ty)
+                .is_err()
+        );
+        assert!(registry.check_invariants(&forged).is_err());
+    }
+
+    #[test]
+    fn a_panicking_invariant_is_a_violation_not_a_crash() {
+        let registry = checked(true);
+        let error = try_run(&registry, "test.limit.make", &limit_inputs(0.5)).unwrap_err();
+        assert!(error.message.contains("panicked"), "{}", error.message);
+    }
+
+    #[test]
+    fn invariants_belong_to_the_extension_that_registers_the_type() {
+        struct Intruder;
+        impl Extension for Intruder {
+            fn manifest(&self) -> ExtensionManifest {
+                ExtensionManifest {
+                    id: ExtensionId::from_static("test.intruder"),
+                    ..Limits.manifest()
+                }
+            }
+            fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+                registrar.register_invariant(LIMIT, "Nothing.", |_| Err("never".into()));
+                Ok(())
+            }
+        }
+        let mut registry = registry();
+        let error = registry.load(&Intruder).unwrap_err();
+        assert!(
+            error.to_string().contains("only be registered by"),
+            "{error}"
+        );
     }
 }

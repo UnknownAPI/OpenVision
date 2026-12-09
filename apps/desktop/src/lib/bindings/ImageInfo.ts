@@ -5,4 +5,13 @@ import type { PixelFormat } from "./PixelFormat";
 /**
  * Metadata of an image result, sent alongside its handle.
  */
-export type ImageInfo = { handle: ImageHandle, width: number, height: number, format: PixelFormat, };
+export type ImageInfo = { handle: ImageHandle, width: number, height: number, format: PixelFormat, 
+/**
+ * The coordinate frame of the pixel coordinates.
+ */
+frame: string, 
+/**
+ * The position of pixel (0, 0) in `frame`: overlays in that frame are
+ * drawn at their coordinates minus the origin.
+ */
+origin_x: number, origin_y: number, };

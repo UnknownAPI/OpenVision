@@ -2242,6 +2242,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "ov-core",
+ "serde_json",
 ]
 
 [[package]]

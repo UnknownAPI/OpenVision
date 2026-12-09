@@ -67,6 +67,9 @@ fn session() -> Session {
     let mut registry = ov_core::Registry::with_core().unwrap();
     registry.load(&ov_std::StdExtension).unwrap();
     registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    registry
+        .load(&ov_ext_example::ExampleSpatialExtension)
+        .unwrap();
     Session::new(Arc::new(registry))
 }
 
@@ -176,6 +179,65 @@ fn frontend_fixtures_match_the_backend() {
     let mut document = serde_json::to_value(broken.state()).unwrap();
     document["path"] = Value::from("broken.ovflow.json");
     check("broken-document.json", &json(&document), &mut stale);
+
+    // Spatial values: an editable rectangle constant and variable, a circle and a
+    // rectangle in another frame, and an image and overlays inside a
+    // subgraph run.
+    let mut spatial = self::session();
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 3, "name": "Spatial",
+      "inputs": {}, "outputs": {},
+      "variables": {"roi": {"name": "Region", "type": "std.rectangle", "scope": "configuration",
+                            "value": {"center": {"x": 4, "y": 3}, "width": 4, "height": 2}}},
+      "subgraphs": {"inner": {
+        "inputs": {}, "outputs": {},
+        "nodes": {
+          "load": {"type": "std.image.load", "type_version": 1,
+                   "inputs": {"path": {"const": "sample.ppm"}}},
+          "spot": {"type": "std.circle.make", "type_version": 1,
+                   "inputs": {"center": {"const": {"x": 2, "y": 2}}, "radius": {"const": 1}}}
+        }
+      }},
+      "nodes": {
+        "load": {"type": "std.image.load", "type_version": 1,
+                 "inputs": {"path": {"const": "sample.ppm"}}},
+        "box": {"type": "std.rectangle.fields", "type_version": 1,
+                "inputs": {"value": {"const": {"center": {"x": 4, "y": 3}, "width": 4, "height": 2}}}},
+        "ring": {"type": "std.circle.make", "type_version": 1,
+                 "inputs": {"center": {"const": {"x": 3, "y": 3}}, "radius": {"const": 2}}},
+        "part": {"type": "std.rectangle.fields", "type_version": 1,
+                 "inputs": {"value": {"const": {"center": {"x": 0, "y": 0, "frame": "part"}, "width": 1, "height": 1}}}},
+        "zone": {"type": "std.rectangle.fields", "type_version": 1,
+                 "inputs": {"value": {"variable": "roi"}}},
+        "call": {"call": "inner", "inputs": {}}
+      }
+    }"#;
+    let spatial_path = dir.join("spatial.ovflow.json");
+    std::fs::write(&spatial_path, workflow).unwrap();
+    spatial.open(&spatial_path).unwrap();
+    let mut document = serde_json::to_value(spatial.state()).unwrap();
+    document["path"] = Value::from("spatial.ovflow.json");
+    check("spatial-document.json", &json(&document), &mut stale);
+    let run = spatial.run().unwrap();
+    assert!(run.nested_outputs.contains_key("call/0/load"));
+    check("spatial-run.json", &json(&run), &mut stale);
+    // What the backend answers while the rectangle of `box` is dragged by
+    // its corner.
+    let rectangle = ov_core::Type::from(ov_core::TypeId::from_static("std.rectangle"));
+    let literal: ov_core::Literal =
+        serde_json::from_str(r#"{"center": {"x": 4, "y": 3}, "width": 4, "height": 2}"#).unwrap();
+    let moved = spatial
+        .move_handle(&rectangle, &literal, "corner", 7.0, 5.0)
+        .unwrap();
+    let handles = serde_json::json!({
+        "type": rectangle,
+        "literal": literal,
+        "overlays": spatial.literal_overlays(&rectangle, &literal).unwrap(),
+        "handle": "corner", "x": 7.0, "y": 5.0,
+        "moved": moved,
+        "moved_overlays": spatial.literal_overlays(&rectangle, &moved).unwrap(),
+    });
+    check("spatial-handles.json", &json(&handles), &mut stale);
 
     // A document with variables of every scope, a run value and a
     // declaration the compiler rejects.

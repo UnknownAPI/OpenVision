@@ -1,13 +1,18 @@
-//! Basic image nodes: loading, grayscale conversion, thresholding, counting.
+//! Basic image nodes: loading, grayscale conversion, thresholding, counting,
+//! cropping, and the spatial metadata of images (frame, origin, source).
+//! Operations that keep every pixel in place pass the metadata on
+//! ([`Image::derived_from`]); a crop moves the origin.
 
 use std::sync::Arc;
 
 use image::DynamicImage;
 use ov_core::{
-    Capabilities, EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition,
-    NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar, TypeDefinition,
-    TypeId, VariantId, core_types, stateless,
+    Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, ImageSpatial,
+    InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat,
+    PortId, Registrar, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
 };
+
+use crate::geometry::{P, POINT, RECTANGLE, as_p, check_frame_name, frame_of, number, part, point};
 
 const IMAGE: PortId = PortId::from_static("image");
 /// How `std.image.threshold` maps pixels on either side of the level.
@@ -45,7 +50,111 @@ fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         other => (PixelFormat::Rgb8, other.to_rgb8().into_raw()),
     };
     let image = Image::from_vec(width, height, format, data).map_err(image_error)?;
+    let frame = input_frame_name(ctx, "frame")?;
+    let image = if &*frame == DEFAULT_IMAGE_FRAME {
+        image
+    } else {
+        image.with_frame(frame)
+    };
     ctx.set_output("image", image)
+}
+
+fn input_frame_name(ctx: &ExecContext<'_>, port: &str) -> Result<Arc<str>, NodeError> {
+    let frame: Arc<str> = ctx.input(port)?;
+    check_frame_name(&frame)
+        .map_err(|e| NodeError::invalid_input(e).with_code("invalid-frame-name"))?;
+    Ok(frame)
+}
+
+fn set_frame(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let frame = input_frame_name(ctx, "frame")?;
+    ctx.set_output("image", input.with_frame(frame))
+}
+
+fn placement(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let spatial = input.spatial().clone();
+    ctx.set_output("frame", Value::String(spatial.frame.clone()))?;
+    ctx.set_output(
+        "origin",
+        point(
+            P {
+                x: spatial.origin_x,
+                y: spatial.origin_y,
+            },
+            &spatial.frame,
+        )?,
+    )?;
+    let source = i64::try_from(input.source())
+        .map_err(|_| NodeError::internal("the image source exceeds the integer range"))?;
+    ctx.set_output("source", source)
+}
+
+/// The pixel range `[start, end)` an interval `[low, high)` of frame
+/// coordinates covers, clipped to `0..size`; pixels count when their centre
+/// is inside.
+pub(crate) fn pixel_span(low: f64, high: f64, origin: f64, size: u32) -> (u32, u32) {
+    let first = (low - origin - 0.5).ceil().max(0.0);
+    let last = (high - origin - 0.5).ceil().min(f64::from(size));
+    if last <= first {
+        (0, 0)
+    } else {
+        (first as u32, last as u32)
+    }
+}
+
+fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let rectangle = ctx.input_value("rectangle")?;
+    let frame = frame_of(rectangle).unwrap_or(DEFAULT_IMAGE_FRAME);
+    if frame != input.frame() {
+        return Err(NodeError::invalid_input(format!(
+            "the rectangle is in frame `{frame}` but the image is in `{}`; place it in the \
+             image frame first",
+            input.frame()
+        ))
+        .with_code("frame-mismatch"));
+    }
+    let center = as_p(part(rectangle, "center")?)?;
+    let num = |name: &str| number(rectangle, name).map_err(NodeError::internal);
+    let (half_w, half_h) = (num("width")? / 2.0, num("height")? / 2.0);
+    let spatial = input.spatial().clone();
+    let (x0, x1) = pixel_span(
+        center.x - half_w,
+        center.x + half_w,
+        spatial.origin_x,
+        input.width(),
+    );
+    let (y0, y1) = pixel_span(
+        center.y - half_h,
+        center.y + half_h,
+        spatial.origin_y,
+        input.height(),
+    );
+    if x1 == x0 || y1 == y0 {
+        return Err(NodeError::invalid_input(format!(
+            "the rectangle covers no pixel of the {}×{} image",
+            input.width(),
+            input.height()
+        ))
+        .with_code("roi-outside-image"));
+    }
+    let bpp = input.format().bytes_per_pixel();
+    let (x0b, x1b) = (x0 as usize * bpp, x1 as usize * bpp);
+    let mut data = Vec::with_capacity((x1b - x0b) * (y1 - y0) as usize);
+    for row in input.rows().skip(y0 as usize).take((y1 - y0) as usize) {
+        data.extend_from_slice(&row[x0b..x1b]);
+    }
+    let cropped = Image::from_vec(x1 - x0, y1 - y0, input.format(), data)
+        .map_err(image_error)?
+        .derived_from(&input)
+        .with_spatial(ImageSpatial {
+            frame: spatial.frame.clone(),
+            origin_x: spatial.origin_x + f64::from(x0),
+            origin_y: spatial.origin_y + f64::from(y0),
+        });
+    ctx.set_output("image", cropped)
 }
 
 /// ITU-R BT.601 luma with 8-bit fixed-point weights (77, 150, 29) / 256.
@@ -65,7 +174,8 @@ fn to_grayscale(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         }));
     }
     let output = Image::from_vec(input.width(), input.height(), PixelFormat::Gray8, data)
-        .map_err(image_error)?;
+        .map_err(image_error)?
+        .derived_from(&input);
     ctx.set_output("image", output)
 }
 
@@ -92,7 +202,8 @@ fn threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         data.extend(row.iter().map(|&p| map(p, level)));
     }
     let output = Image::from_vec(input.width(), input.height(), PixelFormat::Gray8, data)
-        .map_err(image_error)?;
+        .map_err(image_error)?
+        .derived_from(&input);
     ctx.set_output("image", output)
 }
 
@@ -147,6 +258,14 @@ pub fn register(registrar: &mut Registrar) {
                 InputDefinition::new(PortId::from_static("path"), "Path", core_types::STRING)
                     .with_description("File to load."),
             )
+            .with_input(
+                InputDefinition::new(PortId::from_static("frame"), "Frame", core_types::STRING)
+                    .with_default(Literal::String(DEFAULT_IMAGE_FRAME.into()))
+                    .with_description(
+                        "The coordinate frame of the pixel coordinates. Each loaded image is \
+                         its own source for fixtures.",
+                    ),
+            )
             .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE))
             // Reads the file system: results depend on external state.
             .with_capabilities(Capabilities {
@@ -162,7 +281,8 @@ pub fn register(registrar: &mut Registrar) {
             "Convert to Grayscale",
         )
         .with_description(
-            "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored.",
+            "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. Frame, \
+             origin and source are kept.",
         )
         .with_category(CATEGORY)
         .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
@@ -172,7 +292,7 @@ pub fn register(registrar: &mut Registrar) {
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.threshold"), "Threshold")
             .with_description(
-                "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0.",
+                "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
             )
             .with_category(CATEGORY)
             .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
@@ -211,11 +331,79 @@ pub fn register(registrar: &mut Registrar) {
         ),
         stateless(count_nonzero),
     );
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.crop"), "Crop Image")
+            .with_description(
+                "The pixels whose centres lie inside an axis-aligned rectangle given in the \
+                 image's frame, clipped to the image. The crop keeps the frame and source and \
+                 records its offset as its origin, so positions found in it are in the \
+                 frame's coordinates. Fails with `roi-outside-image` when no pixel is \
+                 covered and `frame-mismatch` when the rectangle is in another frame.",
+            )
+            .with_category(CATEGORY)
+            .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
+            .with_input(InputDefinition::new(
+                PortId::from_static("rectangle"),
+                "Rectangle",
+                RECTANGLE,
+            ))
+            .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE)),
+        stateless(crop),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.set_frame"),
+            "Set Image Frame",
+        )
+        .with_description(
+            "The same pixels (shared, not copied) declared to be in another coordinate \
+                 frame, for example the name of the camera that took them. Origin and source \
+                 are kept.",
+        )
+        .with_category(CATEGORY)
+        .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
+        .with_input(InputDefinition::new(
+            PortId::from_static("frame"),
+            "Frame",
+            core_types::STRING,
+        ))
+        .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE)),
+        stateless(set_frame),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.placement"),
+            "Image Placement",
+        )
+        .with_description(
+            "Where an image is: the frame of its pixel coordinates, the position of the \
+                 corner of pixel (0, 0) in it, and the source (the identity of the \
+                 acquisition the pixels came from, shared by images derived from it).",
+        )
+        .with_category(CATEGORY)
+        .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
+        .with_output(OutputDefinition::new(
+            PortId::from_static("frame"),
+            "Frame",
+            core_types::STRING,
+        ))
+        .with_output(OutputDefinition::new(
+            PortId::from_static("origin"),
+            "Origin",
+            POINT,
+        ))
+        .with_output(OutputDefinition::new(
+            PortId::from_static("source"),
+            "Source",
+            core_types::INT,
+        )),
+        stateless(placement),
+    );
 }
 
 #[cfg(test)]
 mod tests {
-    use ov_core::{NodeErrorKind, Value};
+    use ov_core::NodeErrorKind;
 
     use super::*;
     use crate::test_support::{output, run_node};

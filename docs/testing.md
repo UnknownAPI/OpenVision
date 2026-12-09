@@ -39,6 +39,9 @@ A suite file sits next to the workflow:
   `max_collection_size` for this case; the engine's defaults otherwise.
 - `error_kind` (optional): the kind of error (`budget`, `invalid_input`, …)
   that a node of the workflow's own graph must have failed with.
+- `error_code` (optional): the stable code of such an error
+  (`frame-mismatch`, `localization-failed`, …; see
+  [execution-model.md](execution-model.md#node-error-codes)).
 - `expect`, per published output:
   - `{"equals": literal}` — valid and exactly equal;
   - `{"approx": {"value", "tolerance"}}` — valid number within tolerance;
@@ -57,6 +60,7 @@ reset between cases. The library entry point is `ov_engine::run_suite`.
 | Engine | `crates/ov-engine/tests/engine.rs` | compile diagnostics, ordering, execution, failure propagation, state, custom types, migration of the Milestone-1 file — using a test-defined extension and public APIs only |
 | Type system | `crates/ov-engine/tests/types.rs` | enums, lists, optionals, structures, generic nodes, inference, constraints, run-time value checks — through a test extension that depends on `ov-core` only |
 | End to end | `crates/ov-cli/tests/cli.rs` | the `ov` binary against `examples/foreground-ratio` and `examples/dimensional-inspection`; a workflow edited and saved by the session gives the same results in the CLI, accepted, rejected and invalid |
+| Spatial end to end | `crates/ov-cli/tests/spatial.rs`, `crates/ov-cli/tests/fixtured_inspection.rs` | regions bound to variables and upstream values; the fixtured-inspection suite; one session inspecting image after image with the same results as `ov run`; spatial values in `inspect`/`types`/`run` JSON, patches and the compact projection; a list of regions measured in a loop |
 | Editing session | `crates/ov-session` unit tests and `tests/session.rs` | commands, rejection without side effects, revisions, undo/redo, dirtiness, layout persistence and recovery, runs, supersession, image handle lifecycle, preview encoding |
 | Desktop adapter | `apps/desktop/src-tauri/src/lib.rs` | the image channel: binary response, size limit, stale/unknown/malformed handles; structured errors |
 | Frontend logic | `apps/desktop/src/**/*.test.ts` (Vitest) | preview decoding, literal parsing, viewer geometry, graph projection, the state model |
@@ -159,6 +163,14 @@ canvas; another iteration chosen from the canvas; an edited specification
 that rejects one component; the saved file, `ov run --json` and
 `ov run --events --json` agree with the application; an invalid
 measurement, from the problem to the node that failed inside the loop.
+
+`spatial.mjs` (`pnpm e2e:spatial`, **not yet run**: written in the Linux
+container, where the application cannot be built; not part of `pnpm e2e`
+until it has passed on Windows) opens `examples/fixtured-inspection`: the
+verdict of the nominal part, the fixture and the placed regions drawn over
+the loaded image, a rejected part, a rotated part and debris with the same
+verdicts as `ov run --json`, and an image without a part reported as a
+failed inspection.
 
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the

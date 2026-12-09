@@ -9,7 +9,15 @@ import type { TypeId } from "./TypeId";
 /**
  * Serializable description of a [`Value`].
  */
-export type ValueSummary = Scalar | CompositeSummary | { type: TypeId, width: number, height: number, format: PixelFormat, } | { type: Type, display: string, 
+export type ValueSummary = Scalar | CompositeSummary | { type: TypeId, width: number, height: number, format: PixelFormat, 
+/**
+ * The coordinate frame of the pixel coordinates.
+ */
+frame: string, 
+/**
+ * The position of pixel (0, 0) in `frame`.
+ */
+origin_x: number, origin_y: number, } | { type: Type, display: string, 
 /**
  * Named parts exposed by the value for generic inspection.
  */

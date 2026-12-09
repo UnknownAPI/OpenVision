@@ -10,7 +10,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::id::{FieldId, TypeId, TypeVarId, VariantId};
+use crate::id::{FieldId, TypeId, TypeVarId, UnitId, VariantId};
+use crate::overlay::OverlaySupport;
 use crate::value::Literal;
 
 /// Maximum nesting depth of a type expression.
@@ -211,6 +212,10 @@ pub enum Capability {
     Hashable,
     /// Values can be written into a workflow file as a constant.
     Serializable,
+    /// A physical quantity: values of the type can be added, subtracted
+    /// and scaled by a number, and carry a unit. Derived for quantity
+    /// types only.
+    Quantity,
 }
 
 impl fmt::Display for Capability {
@@ -221,6 +226,7 @@ impl fmt::Display for Capability {
             Capability::Numeric => "numeric",
             Capability::Hashable => "hashable",
             Capability::Serializable => "serializable",
+            Capability::Quantity => "quantity",
         })
     }
 }
@@ -234,6 +240,8 @@ pub struct TypeCapabilities {
     pub numeric: bool,
     pub hashable: bool,
     pub serializable: bool,
+    /// Derived by the registry for quantity types; never declared.
+    pub quantity: bool,
 }
 
 impl TypeCapabilities {
@@ -243,6 +251,7 @@ impl TypeCapabilities {
         numeric: false,
         hashable: false,
         serializable: false,
+        quantity: false,
     };
 
     pub fn has(&self, capability: Capability) -> bool {
@@ -252,6 +261,7 @@ impl TypeCapabilities {
             Capability::Numeric => self.numeric,
             Capability::Hashable => self.hashable,
             Capability::Serializable => self.serializable,
+            Capability::Quantity => self.quantity,
         }
     }
 
@@ -260,6 +270,7 @@ impl TypeCapabilities {
         TypeCapabilities {
             comparable: false,
             numeric: false,
+            quantity: false,
             ..self
         }
     }
@@ -271,6 +282,7 @@ impl TypeCapabilities {
             numeric: self.numeric && other.numeric,
             hashable: self.hashable && other.hashable,
             serializable: self.serializable && other.serializable,
+            quantity: self.quantity && other.quantity,
         }
     }
 }
@@ -353,6 +365,148 @@ impl FieldDefinition {
     }
 }
 
+/// A base dimension. The SI base quantities, plus `angle` (so that an
+/// angle can never be added to a length) and `pixel` (so that a distance
+/// in an image is not a physical length without a calibration).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BaseDimension {
+    Length,
+    Mass,
+    Time,
+    Current,
+    Temperature,
+    Amount,
+    LuminousIntensity,
+    Angle,
+    Pixel,
+}
+
+impl BaseDimension {
+    pub const ALL: [BaseDimension; 9] = [
+        BaseDimension::Length,
+        BaseDimension::Mass,
+        BaseDimension::Time,
+        BaseDimension::Current,
+        BaseDimension::Temperature,
+        BaseDimension::Amount,
+        BaseDimension::LuminousIntensity,
+        BaseDimension::Angle,
+        BaseDimension::Pixel,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            BaseDimension::Length => "length",
+            BaseDimension::Mass => "mass",
+            BaseDimension::Time => "time",
+            BaseDimension::Current => "current",
+            BaseDimension::Temperature => "temperature",
+            BaseDimension::Amount => "amount",
+            BaseDimension::LuminousIntensity => "luminous_intensity",
+            BaseDimension::Angle => "angle",
+            BaseDimension::Pixel => "pixel",
+        }
+    }
+}
+
+/// The physical dimension of a quantity: a product of base dimensions
+/// with integer exponents. `{"length": 2}` is an area, `{"length": 1,
+/// "time": -1}` a speed, `{}` a dimensionless ratio. Zero exponents are
+/// never stored, so equal dimensions compare equal.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Dimension(BTreeMap<BaseDimension, i8>);
+
+impl Dimension {
+    /// A dimension from base dimensions and exponents; zero exponents are
+    /// dropped and repeated bases add up.
+    pub fn new(exponents: impl IntoIterator<Item = (BaseDimension, i8)>) -> Self {
+        let mut map: BTreeMap<BaseDimension, i8> = BTreeMap::new();
+        for (base, exponent) in exponents {
+            *map.entry(base).or_default() += exponent;
+        }
+        map.retain(|_, exponent| *exponent != 0);
+        Self(map)
+    }
+
+    /// A base dimension to the first power.
+    pub fn base(base: BaseDimension) -> Self {
+        Self::new([(base, 1)])
+    }
+
+    pub fn exponent(&self, base: BaseDimension) -> i8 {
+        self.0.get(&base).copied().unwrap_or(0)
+    }
+
+    pub fn exponents(&self) -> impl Iterator<Item = (BaseDimension, i8)> + '_ {
+        self.0.iter().map(|(base, exponent)| (*base, *exponent))
+    }
+
+    pub fn is_dimensionless(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether every exponent was written explicitly as non-zero. A
+    /// dimension deserialized from data may contain zeros; registries
+    /// reject those definitions.
+    pub fn is_canonical(&self) -> bool {
+        self.0.values().all(|exponent| *exponent != 0)
+    }
+}
+
+/// For messages: `length`, `length^2`, `length·time^-1`, `1`.
+impl fmt::Display for Dimension {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.0.is_empty() {
+            return f.write_str("1");
+        }
+        for (index, (base, exponent)) in self.0.iter().enumerate() {
+            if index > 0 {
+                f.write_str("·")?;
+            }
+            f.write_str(base.name())?;
+            if *exponent != 1 {
+                write!(f, "^{exponent}")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// One unit of a quantity type.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnitDefinition {
+    /// Stored in constants; never changes once published.
+    pub id: UnitId,
+    /// Written after a magnitude: `mm`, `µm`, `°`.
+    pub symbol: String,
+    pub display_name: String,
+    /// How many base units one of this unit is: `0.001` for `mm` when the
+    /// base unit is `m`. Positive and finite; `1` for the base unit.
+    pub factor: f64,
+}
+
+impl UnitDefinition {
+    pub fn new(
+        id: UnitId,
+        symbol: impl Into<String>,
+        display_name: impl Into<String>,
+        factor: f64,
+    ) -> Self {
+        Self {
+            id,
+            symbol: symbol.into(),
+            display_name: display_name.into(),
+            factor,
+        }
+    }
+}
+
 /// The value shape of a type.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -374,6 +528,15 @@ pub enum TypeKind {
     Optional,
     /// No declarative structure: images and extension-defined values.
     Opaque,
+    /// A physical quantity: a magnitude in one of the declared units.
+    Quantity {
+        dimension: Dimension,
+        /// The unit with factor 1, in which values are compared.
+        base_unit: UnitId,
+        /// Every unit a value of the type may be written in, base unit
+        /// included.
+        units: Vec<UnitDefinition>,
+    },
 }
 
 /// A declared parameter of a type constructor.
@@ -422,6 +585,16 @@ pub struct TypeDefinition {
     /// Declared for scalar and opaque types; derived by the registry for
     /// every other kind (whatever is written here is replaced).
     pub capabilities: TypeCapabilities,
+    /// What every value of the type satisfies beyond its shape, as
+    /// documented by the checks registered with
+    /// `Registrar::register_invariant`. Filled in by the registry.
+    pub invariants: Vec<String>,
+    /// Whether values are drawn over images and edited there, as
+    /// registered with `Registrar::register_overlay`. Filled in by the
+    /// registry.
+    #[serde(skip_serializing_if = "OverlaySupport::is_none")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<OverlaySupport>", optional))]
+    pub overlay: OverlaySupport,
 }
 
 impl TypeDefinition {
@@ -438,6 +611,8 @@ impl TypeDefinition {
             params: Vec::new(),
             kind: TypeKind::Opaque,
             capabilities: TypeCapabilities::NONE,
+            invariants: Vec::new(),
+            overlay: OverlaySupport::None,
         }
     }
 
@@ -470,6 +645,31 @@ impl TypeDefinition {
         }
     }
 
+    /// A quantity type of `dimension` whose values are written in `units`;
+    /// the unit with factor 1 is the base unit.
+    pub fn quantity(
+        id: TypeId,
+        display_name: impl Into<String>,
+        description: impl Into<String>,
+        dimension: Dimension,
+        units: Vec<UnitDefinition>,
+    ) -> Self {
+        let base_unit = units
+            .iter()
+            .find(|unit| unit.factor == 1.0)
+            .or(units.first())
+            .map(|unit| unit.id.clone())
+            .unwrap_or_else(|| UnitId::from_static("none"));
+        Self {
+            kind: TypeKind::Quantity {
+                dimension,
+                base_unit,
+                units,
+            },
+            ..Self::new(id, display_name, description)
+        }
+    }
+
     pub fn with_kind(mut self, kind: TypeKind) -> Self {
         self.kind = kind;
         self
@@ -497,6 +697,25 @@ impl TypeDefinition {
         match &self.kind {
             TypeKind::Enum { variants, .. } => variants,
             _ => &[],
+        }
+    }
+
+    pub fn units(&self) -> &[UnitDefinition] {
+        match &self.kind {
+            TypeKind::Quantity { units, .. } => units,
+            _ => &[],
+        }
+    }
+
+    pub fn unit(&self, id: &str) -> Option<&UnitDefinition> {
+        self.units().iter().find(|unit| unit.id.as_str() == id)
+    }
+
+    /// The dimension of a quantity type.
+    pub fn dimension(&self) -> Option<&Dimension> {
+        match &self.kind {
+            TypeKind::Quantity { dimension, .. } => Some(dimension),
+            _ => None,
         }
     }
 
@@ -555,6 +774,28 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&Type::var(TypeVarId::from_static("t"))).unwrap(),
             r#"{"var":"t"}"#
+        );
+    }
+
+    #[test]
+    fn dimensions_are_canonical_and_readable() {
+        let area = Dimension::new([(BaseDimension::Length, 1), (BaseDimension::Length, 1)]);
+        assert_eq!(area, Dimension::new([(BaseDimension::Length, 2)]));
+        assert_eq!(area.to_string(), "length^2");
+        let speed = Dimension::new([
+            (BaseDimension::Length, 1),
+            (BaseDimension::Time, -1),
+            (BaseDimension::Mass, 0),
+        ]);
+        assert_eq!(speed.to_string(), "length·time^-1");
+        assert_eq!(
+            serde_json::to_string(&speed).unwrap(),
+            r#"{"length":1,"time":-1}"#
+        );
+        assert_eq!(Dimension::default().to_string(), "1");
+        assert_ne!(
+            Dimension::base(BaseDimension::Length),
+            Dimension::base(BaseDimension::Pixel)
         );
     }
 

@@ -1,14 +1,23 @@
 <script lang="ts">
-  // Shows an image output of the last run. Pixels arrive over the binary
-  // preview channel (never JSON or Base64) and are drawn on a canvas.
+  // Shows an image output of the last run, also from inside subgraph runs.
+  // Pixels arrive over the binary preview channel (never JSON or Base64)
+  // and are drawn on a canvas. Overlays are drawn on top, never into the
+  // pixels: those of the selected node's outputs, of outputs the inspector
+  // chose, and the handles of a constant being edited. Only overlays in the
+  // image's frame are drawn; the viewer says which frames it left out.
   import Maximize from '@lucide/svelte/icons/maximize';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import { toBackendError } from '$lib/backend/api';
   import type { Preview } from '$lib/backend/preview';
+  import type { Handle } from '$lib/bindings/Handle';
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
+  import type { Literal } from '$lib/bindings/Literal';
+  import type { Overlay } from '$lib/bindings/Overlay';
   import { Button } from '$lib/components/ui/button';
-  import type { AppModel } from '$lib/state/app.svelte';
+  import { editLabel, type AppModel } from '$lib/state/app.svelte';
+  import { drawOverlay } from '$lib/viewer/draw';
+  import { fromScreen, hitHandle, partition, runImages, runValues, toScreen, valueKey } from '$lib/viewer/overlays';
   import { centered, fit, samplePixel, toImage, zoomAt, type PixelSample, type ViewTransform } from '$lib/viewer/transform';
 
   let { model }: { model: AppModel } = $props();
@@ -20,20 +29,10 @@
     info: ImageInfo;
   }
 
-  /** Every image produced by the last run, in execution order. */
-  const images = $derived.by<Entry[]>(() => {
-    const run = model.run;
-    if (!run) return [];
-    const list: Entry[] = [];
-    for (const report of run.report.nodes) {
-      for (const output of run.node_outputs[report.node] ?? []) {
-        if (output.image) {
-          list.push({ key: `${report.node}:${output.port}`, node: report.node, port: output.port, info: output.image });
-        }
-      }
-    }
-    return list;
-  });
+  /** Every image produced by the last run, in execution order, nested ones included. */
+  const images = $derived.by<Entry[]>(() =>
+    runImages(model.run).map((value) => ({ key: value.key, node: value.path, port: value.port, info: value.info })),
+  );
 
   const current = $derived.by<Entry | null>(() => {
     const selected = model.imageSelection;
@@ -41,6 +40,53 @@
     return match ?? images[0] ?? null;
   });
   const handle = $derived(current?.info.handle);
+
+  /** Overlays of run values: the selected node's outputs and those chosen in the inspector. */
+  const runOverlays = $derived.by<Overlay[]>(() => {
+    const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
+    const shown = new Set(model.shownOverlays);
+    return runValues(model.run)
+      .filter((value) => value.path === selectedPath || shown.has(valueKey(value.path, value.port)))
+      .flatMap((value) => value.output.overlays ?? []);
+  });
+
+  // The constant being edited: its overlay as the backend draws it, or
+  // the preview of a drag in progress.
+  let edited = $state.raw<Overlay[]>([]);
+  let editError = $state<string | null>(null);
+  let dragged = $state.raw<{ handle: Handle; base: Literal; moved: Literal | null } | null>(null);
+  let pendingMove: [number, number] | null = null;
+  let moving = false;
+
+  $effect(() => {
+    const target = model.editTarget;
+    const constant = model.editedValue;
+    let cancelled = false;
+    if (!target || constant === null) {
+      edited = [];
+      editError = target ? 'The edited value is not a constant in the graph that is shown.' : null;
+      return;
+    }
+    model.backend.literalOverlays(target.type, constant).then(
+      (overlays) => {
+        if (cancelled || dragged) return;
+        edited = overlays;
+        editError = null;
+      },
+      (error: unknown) => {
+        if (!cancelled) editError = toBackendError(error).message;
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  const frame = $derived(current?.info.frame ?? null);
+  const shownRunOverlays = $derived(frame === null ? { drawn: [], hidden: [] } : partition(runOverlays, frame));
+  const shownEdited = $derived(frame === null ? { drawn: [], hidden: [] } : partition(edited, frame));
+  const hiddenFrames = $derived([...new Set([...shownRunOverlays.hidden, ...shownEdited.hidden])].sort());
+  const handles = $derived(shownEdited.drawn.flatMap((overlay) => overlay.handles ?? []));
 
   let container = $state<HTMLDivElement | null>(null);
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -122,7 +168,63 @@
     // Show real pixels when magnified; smooth only when shrinking.
     context.imageSmoothingEnabled = view.scale < 1;
     context.drawImage(loaded.bitmap, 0, 0);
+    // Overlays in screen coordinates, so lines stay thin at any zoom.
+    const info = current?.info;
+    if (!info || !preview) return;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const map = (x: number, y: number) => toScreen(view, info, preview, x, y);
+    const unit = view.scale * (info.width > 0 ? preview.width / info.width : 1);
+    const extent = Math.hypot(size.width, size.height);
+    for (const overlay of shownRunOverlays.drawn) drawOverlay(context, overlay, map, unit, extent, overlayColor, false);
+    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, editColor, true);
   });
+
+  const overlayColor = '#22d3ee';
+  const editColor = '#facc15';
+
+  /** Asks the backend where the dragged handle puts the constant; one request at a time. */
+  function requestMove(x: number, y: number) {
+    const target = model.editTarget;
+    const drag = dragged;
+    if (!target || !drag) return;
+    if (moving) {
+      pendingMove = [x, y];
+      return;
+    }
+    moving = true;
+    const backend = model.backend;
+    const step = async () => {
+      const moved = await backend.moveHandle(target.type, drag.base, drag.handle.id, x, y);
+      const overlays = await backend.literalOverlays(target.type, moved);
+      if (dragged !== drag) return;
+      dragged = { ...drag, moved };
+      edited = overlays;
+      editError = null;
+    };
+    step()
+      .catch((error: unknown) => {
+        // A position the value cannot take (an invariant) is shown, not applied.
+        editError = toBackendError(error).message;
+      })
+      .finally(() => {
+        moving = false;
+        const next = pendingMove;
+        pendingMove = null;
+        if (next) requestMove(next[0], next[1]);
+      });
+  }
+
+  /** Applies the drag as one edit: one revision, one undo step. */
+  async function finishDrag() {
+    const drag = dragged;
+    const target = model.editTarget;
+    // Let the last requested position arrive.
+    while (moving) await new Promise((resolve) => setTimeout(resolve, 5));
+    dragged = null;
+    const moved = drag?.moved;
+    if (!drag || !target || !moved) return;
+    await model.setEditedValue(moved);
+  }
 
   function local(event: MouseEvent): { x: number; y: number } {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -138,6 +240,11 @@
 
   function pointerMove(event: PointerEvent) {
     const point = local(event);
+    if (dragged && preview && current) {
+      const [x, y] = fromScreen(view, current.info, preview, point.x, point.y);
+      requestMove(x, y);
+      return;
+    }
     if (dragging) {
       view = { ...view, x: view.x + point.x - dragging.x, y: view.y + point.y - dragging.y };
       dragging = point;
@@ -193,11 +300,18 @@
     onwheel={wheel}
     onpointerdown={(event) => {
       if (!preview) return;
-      dragging = local(event);
-      event.currentTarget.setPointerCapture(event.pointerId);
+      const point = local(event);
+      const base = model.editedValue;
+      const grabbed = current && base !== null ? hitHandle(handles, view, current.info, preview, point.x, point.y) : null;
+      if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null };
+      else dragging = point;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
     }}
     onpointermove={pointerMove}
-    onpointerup={() => (dragging = null)}
+    onpointerup={() => {
+      dragging = null;
+      if (dragged) void finishDrag();
+    }}
     onpointerleave={() => (sample = null)}
     ondblclick={() => preview && (view = fit(size, preview))}
   >
@@ -215,11 +329,29 @@
   <div class="flex h-5 shrink-0 items-center gap-3 border-t px-2 font-mono text-[10px] text-muted-foreground" data-testid="image-info">
     {#if current}
       <span>{current.info.width}×{current.info.height} {current.info.format}</span>
+      <span title="The coordinate frame of the pixel coordinates" data-testid="image-frame"
+        >frame {current.info.frame}{#if current.info.origin_x !== 0 || current.info.origin_y !== 0}
+          at ({current.info.origin_x}, {current.info.origin_y}){/if}</span
+      >
       {#if preview && preview.width !== preview.sourceWidth}
         <span title="The preview was subsampled for display">preview {preview.width}×{preview.height}</span>
       {/if}
       <span>{Math.round(view.scale * 100)}%</span>
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}
+      {#if shownRunOverlays.drawn.length + shownEdited.drawn.length > 0}
+        <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlays</span>
+      {/if}
+      {#if hiddenFrames.length > 0}
+        <span class="text-warning" data-testid="overlay-hidden" title="Overlays are drawn only over an image of their frame"
+          >not drawn: frame {hiddenFrames.join(', ')} ≠ {current.info.frame}</span
+        >
+      {/if}
+      {#if model.editTarget}
+        <span class="text-primary" data-testid="overlay-editing"
+          >editing {editLabel(model.editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
+        >
+        <button class="underline" onclick={() => model.editInImage(null)}>done</button>
+      {/if}
       {#if sample}
         <span class="ml-auto" data-testid="pixel">x {sample.x} y {sample.y}</span>
         <span>R {sample.rgba[0]} G {sample.rgba[1]} B {sample.rgba[2]} A {sample.rgba[3]}</span>

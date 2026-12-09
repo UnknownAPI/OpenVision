@@ -14,13 +14,16 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
+import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
+import type { Overlay } from '$lib/bindings/Overlay';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
+import type { Type } from '$lib/bindings/Type';
 import type { Preview } from './preview';
 
 export interface Backend {
@@ -62,6 +65,13 @@ export interface Backend {
   ): Promise<PortRef[]>;
   /** What the compiler makes of `text` as the expression of `target`; changes nothing. */
   checkExpression(subgraph: SubgraphId | null, target: ExpressionTarget, text: string): Promise<ExpressionCheck>;
+  /** How a constant of `type` is drawn over an image of its frame; changes nothing. */
+  literalOverlays(type: Type, literal: Literal): Promise<Overlay[]>;
+  /**
+   * The constant with handle `handle` of its overlay moved to (x, y) in its
+   * frame; changes nothing. The caller applies the result as an edit.
+   */
+  moveHandle(type: Type, literal: Literal, handle: string, x: number, y: number): Promise<Literal>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;

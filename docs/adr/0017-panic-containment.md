@@ -91,7 +91,8 @@ instance is replaced, and the other nodes are still told
   the registry is built, `NodeFactory::create` in `Executor::new`,
   `Node::reset`, and the `CustomValue` methods (`display`, `inspect`,
   `equals`, `compare`), which run while values are compared, summarised or
-  printed. These unwind into the host as before.
+  printed. These unwind into the host as before. (Invariant checks and
+  overlay draw and move functions are contained by the registry.)
 - Panics on threads an extension starts itself.
 - Undefined behaviour in `unsafe` code or native libraries of an extension.
 

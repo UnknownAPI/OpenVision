@@ -3,4 +3,8 @@
 /**
  * The capabilities of one type.
  */
-export type TypeCapabilities = { equatable: boolean, comparable: boolean, numeric: boolean, hashable: boolean, serializable: boolean, };
+export type TypeCapabilities = { equatable: boolean, comparable: boolean, numeric: boolean, hashable: boolean, serializable: boolean, 
+/**
+ * Derived by the registry for quantity types; never declared.
+ */
+quantity: boolean, };

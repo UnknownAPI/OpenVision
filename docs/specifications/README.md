@@ -1,0 +1,17 @@
+# Specifications
+
+One document per milestone: what it must deliver, the design constraints it
+works under, and what is out of scope. The [roadmap](../roadmap.md) holds
+the acceptance criteria with their status and evidence; ADRs in
+[../adr](../adr) record the decisions taken while implementing. When the
+three disagree, the code and its tests are the truth and the documents are
+fixed in the same change.
+
+| Milestone | Specification | Status |
+| --- | --- | --- |
+| 1 — first vertical slice | [m1-first-vertical-slice.md](m1-first-vertical-slice.md) | done |
+| 2 — type system and programming foundations | [m2-type-system.md](m2-type-system.md) | done |
+| AI-native track (A0–A4) | [ai-native-track.md](ai-native-track.md) | A0, A2 parts done; rest open |
+| 3 — visual programming, composition and control flow | [m3-composition-and-control-flow.md](m3-composition-and-control-flow.md) | done |
+| 4 — spatial vision foundations | [m4-spatial-vision-foundations.md](m4-spatial-vision-foundations.md) | in progress |
+| 4.5 and later | [later-milestones.md](later-milestones.md) | planned |

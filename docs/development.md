@@ -67,6 +67,7 @@ apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelt
 examples/extensions         example extensions (SDK only)
 examples/foreground-ratio   demo workflow, test suite and image
 examples/dimensional-inspection   demo of structures, enums, variables, expressions and extension types
+examples/fixtured-inspection     demo of fixtures, part-frame ROIs, calibration and tolerances (images from make_images.py)
 docs/                       documentation and ADRs
 ```
 
@@ -81,7 +82,7 @@ files opt out with a crate-level `allow`).
 | Crate | Used by | Why | Licence |
 | --- | --- | --- | --- |
 | serde | core, expr, engine, session, cli | serialization | MIT OR Apache-2.0 |
-| serde_json | engine, cli | workflow/test files, reports | MIT OR Apache-2.0 |
+| serde_json | engine, cli; std (tests only) | workflow/test files, reports | MIT OR Apache-2.0 |
 | thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |

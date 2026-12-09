@@ -60,7 +60,7 @@
           failed: failedSteps(node),
           diagnostic: {
             severity: 'error',
-            code: `node-${node.error.kind}`.replaceAll('_', '-'),
+            code: node.error.code ?? `node-${node.error.kind}`.replaceAll('_', '-'),
             message: node.error.message,
             location: { subgraph: null, node: node.node, port: null, interface: null, variable: null, span: null },
           },

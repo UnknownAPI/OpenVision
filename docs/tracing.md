@@ -88,6 +88,7 @@ A trace is bounded whatever the workflow does:
 | `max_iterations_per_node` | 32 | iterations of one loop node that are recorded |
 | `max_entries` (`--max-trace-entries`) | 20 000 | node entries inside subgraphs, over the whole run |
 | `max_value_chars` | 120 | characters of a value text at level `debug` |
+| `keep_nested_values` | off | keep the values of nodes inside kept subgraph runs (`NodeReport::values`, not serialized) |
 
 A run that completes beyond a bound still executes; it is counted in
 `nested_omitted` of its node, and reaching `max_entries` sets
@@ -98,7 +99,10 @@ Values in a trace are texts. An image appears as its description; no pixel
 buffer is kept by a trace. The values of the nodes of the workflow's own
 graph, which the desktop shows with previews, are held by the session for
 the last run only (`RunView::node_outputs`) and released when the next run
-is stored.
+is stored. The session also turns on `keep_nested_values`, so values inside
+the subgraph runs the report keeps are available as
+`RunView::nested_outputs`, keyed by their path (`call/0/load`); their
+number is bounded like the report.
 
 ## Progress and cancellation
 
