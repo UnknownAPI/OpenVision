@@ -230,18 +230,41 @@ impl Raster {
         // Rows whose centre lies in [y0, y1].
         let first = (y0 - origin.1 - 0.5).ceil() as i64;
         let last = (y1 - origin.1 - 0.5).floor() as i64;
+        // Each edge is active from the first row whose centre may reach it
+        // (one row early, against rounding) until a centre passes its lower
+        // end, so a row looks at the edges it crosses, not at all of them.
+        // The crossing test and formula are those of `contains`.
+        let mut edges: Vec<(i64, P, P, f64)> = Vec::new();
+        for contour in &region.contours {
+            let n = contour.len();
+            for i in 0..n {
+                let (a, b) = (contour[i], contour[(i + 1) % n]);
+                if a.y == b.y {
+                    continue;
+                }
+                let start = ((a.y.min(b.y) - origin.1 - 0.5).ceil() as i64 - 1).max(first);
+                edges.push((start, a, b, a.y.max(b.y)));
+            }
+        }
+        edges.sort_by_key(|edge| edge.0);
+        let mut next = 0;
+        let mut active: Vec<(P, P, f64)> = Vec::new();
         let mut rows = Vec::new();
         let mut crossings = Vec::new();
         for row in first..=last {
             let y = origin.1 + row as f64 + 0.5;
+            while let Some((start, a, b, bottom)) = edges.get(next) {
+                if *start > row {
+                    break;
+                }
+                active.push((*a, *b, *bottom));
+                next += 1;
+            }
+            active.retain(|(_, _, bottom)| y < *bottom);
             crossings.clear();
-            for contour in &region.contours {
-                let n = contour.len();
-                for i in 0..n {
-                    let (a, b) = (contour[i], contour[(i + 1) % n]);
-                    if (a.y <= y && y < b.y) || (b.y <= y && y < a.y) {
-                        crossings.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x));
-                    }
+            for (a, b, _) in &active {
+                if (a.y <= y && y < b.y) || (b.y <= y && y < a.y) {
+                    crossings.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x));
                 }
             }
             crossings.sort_by(f64::total_cmp);
@@ -848,6 +871,65 @@ mod tests {
         );
         assert_eq!(m.rows().nth(50).unwrap()[50], 0, "the hole is empty");
         assert_eq!(m.rows().nth(50).unwrap()[25], 255);
+    }
+
+    /// The rasterizer agrees with the even-odd test at every pixel centre,
+    /// for a star of many edges with a hole, a self-touching contour and
+    /// vertices exactly on pixel centres.
+    #[test]
+    fn rasterizing_agrees_with_the_point_test_pixel_by_pixel() {
+        let star: Vec<P> = (0..997)
+            .map(|i| {
+                let t = std::f64::consts::TAU * f64::from(i) / 997.0;
+                let r = if i % 2 == 0 { 30.0 } else { 17.3 };
+                P {
+                    x: 40.0 + r * t.cos(),
+                    y: 41.0 + r * t.sin(),
+                }
+            })
+            .collect();
+        let hole = vec![
+            P { x: 35.5, y: 35.5 },
+            P { x: 45.5, y: 35.5 },
+            P { x: 40.5, y: 48.5 },
+        ];
+        let zigzag = vec![
+            P { x: 2.5, y: 2.5 },
+            P { x: 12.5, y: 2.5 },
+            P { x: 7.5, y: 7.5 },
+            P { x: 12.5, y: 12.5 },
+            P { x: 2.5, y: 12.5 },
+            P { x: 7.5, y: 7.5 },
+        ];
+        for (region, origin) in [(vec![star, hole], (0.0, 0.0)), (vec![zigzag], (0.25, -0.5))] {
+            let region = Region {
+                frame: "image".into(),
+                contours: region,
+            };
+            let raster = Raster::of(&region, origin).unwrap();
+            let mut inside = 0u64;
+            for row in -2..90i64 {
+                for column in -2..90i64 {
+                    let p = P {
+                        x: origin.0 + column as f64 + 0.5,
+                        y: origin.1 + row as f64 + 0.5,
+                    };
+                    let expected = region
+                        .contours
+                        .iter()
+                        .filter(|contour| contains(contour, p))
+                        .count()
+                        % 2
+                        == 1;
+                    let rastered = raster.rows.iter().any(|(r, spans)| {
+                        *r == row && spans.iter().any(|(a, b)| (*a..*b).contains(&column))
+                    });
+                    assert_eq!(rastered, expected, "pixel ({column}, {row})");
+                    inside += u64::from(expected);
+                }
+            }
+            assert_eq!(raster.pixels(), inside);
+        }
     }
 
     #[test]
