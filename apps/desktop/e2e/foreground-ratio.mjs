@@ -246,7 +246,7 @@ async function main() {
     'the thresholded image, in pure black and white, on the canvas',
   );
   check(true, 'the thresholded image is drawn in pure black and white');
-  const viewer = await page.centre(`${tid('image-viewer')} [role="img"]`);
+  const viewer = await page.centre(`${tid('image-viewer')} [role="application"]`);
   await page.mouse('mouseMoved', viewer.x + 3, viewer.y + 3, { buttons: 0 });
   await page.waitFor(`${q(tid('pixel'))} !== null`, 'the pixel readout');
   check(/x \d y \d/.test(await page.evaluate(text(tid('image-info')))), 'hovering the image reports the pixel under the cursor');

@@ -99,7 +99,10 @@ async function main() {
     `[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`,
     'the nodes to be laid out',
   );
-  check(await page.evaluate(`window.__openvisionTest?.version === 1`), 'the debug build offers the read-only test interface');
+  // The interface is installed once the application has asked the backend,
+  // just after the document has loaded.
+  await page.waitFor(`window.__openvisionTest?.version === 1`, 'the read-only test interface of the debug build');
+  check(true, 'the debug build offers the read-only test interface');
   check((await status()).includes('0 errors'), 'the document is valid');
   await run();
   await page.waitFor(`${q('[aria-label="Image output"]')} !== null`, 'the run to show its image');

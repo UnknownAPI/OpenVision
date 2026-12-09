@@ -49,7 +49,7 @@ export interface ViewerSnapshot {
     origin_x: number;
     origin_y: number;
   } | null;
-  /** Pixel size of the drawn raster (smaller than the image when subsampled). */
+  /** The coordinate space of `view`: the image's source pixels. */
   raster: { width: number; height: number } | null;
   /** The drawing area in CSS pixels of the window. */
   area: { left: number; top: number; width: number; height: number } | null;
@@ -72,6 +72,16 @@ export interface ViewerSnapshot {
   } | null;
   handles: ProbeHandle[];
   overlays: { run: number; edited: number; hiddenFrames: string[] };
+  /** The overview drawn first (at most `OVERVIEW_DIMENSION` on its longer edge). */
+  overview: { width: number; height: number } | null;
+  /**
+   * Tiles: the level the view needs (null when the overview suffices), the
+   * cache's tiles and bytes against its budget, requests outstanding, and
+   * failed requests.
+   */
+  tiles: { level: number | null; cached: number; bytes: number; budget: number; pending: number; errors: number };
+  /** The pixel under the pointer; `values` null until its full-resolution tile has arrived. */
+  sample: { x: number; y: number; values: number[] | null; channels: number } | null;
 }
 
 const probes = new Map<string, () => ViewerSnapshot>();

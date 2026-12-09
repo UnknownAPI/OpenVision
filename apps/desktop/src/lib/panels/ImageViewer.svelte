@@ -7,6 +7,7 @@
   // image's frame are drawn; the viewer says which frames it left out. A
   // constant of another frame is edited through a placement (a fixture)
   // when the last run found one from its frame to the image's.
+  import { untrack } from 'svelte';
   import Maximize from '@lucide/svelte/icons/maximize';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -23,7 +24,20 @@
   import { drawOverlay } from '$lib/viewer/draw';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen, valueKey } from '$lib/viewer/overlays';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
-  import { centered, fit, samplePixel, toImage, zoomAt, type PixelSample, type ViewTransform } from '$lib/viewer/transform';
+  import {
+    cachedPixel,
+    levelFor,
+    makeTile,
+    OVERVIEW_DIMENSION,
+    paintTile,
+    TILE,
+    TileCache,
+    tileKey,
+    tilesCovering,
+    visibleSource,
+  } from '$lib/viewer/raster';
+  import type { RegionRequest } from '$lib/backend/preview';
+  import { centered, fit, toImage, zoomAt, type ViewTransform } from '$lib/viewer/transform';
 
   let { model }: { model: AppModel } = $props();
 
@@ -59,7 +73,7 @@
   // the preview of a drag in progress.
   let edited = $state.raw<Overlay[]>([]);
   let editError = $state<string | null>(null);
-  let dragged = $state.raw<{ handle: Handle; base: Literal; moved: Literal | null } | null>(null);
+  let dragged = $state.raw<{ handle: Handle; base: Literal; moved: Literal | null; before: Overlay[] } | null>(null);
   let pendingMove: [number, number] | null = null;
   let moving = false;
   // Whether the edited value's overlays are still being asked for; read by
@@ -148,10 +162,14 @@
   let loaded = $state.raw<{ preview: Preview; bitmap: HTMLCanvasElement | null } | null>(null);
   let view = $state<ViewTransform>({ scale: 1, x: 0, y: 0 });
   let loadError = $state<string | null>(null);
-  let sample = $state.raw<PixelSample | null>(null);
+  /** The pixel under the pointer, with its exact values once they have arrived. */
+  let sample = $state.raw<{ x: number; y: number; values: number[] | null; channels: number } | null>(null);
   let dragging: { x: number; y: number } | null = null;
 
   const preview = $derived(loaded?.preview ?? null);
+  // The coordinate space of `view`: source pixels of the displayed image.
+  // The overview and every tile are drawn scaled into it.
+  const source = $derived(current ? { width: current.info.width, height: current.info.height } : null);
 
   // Fetch pixels whenever the displayed handle changes. A response that
   // arrives after the selection moved on is discarded.
@@ -164,12 +182,12 @@
       loadError = null;
       return;
     }
-    model.backend.fetchPreview(wanted).then(
+    model.backend.fetchPreview(wanted, OVERVIEW_DIMENSION).then(
       (result) => {
         if (cancelled) return;
         loaded = { preview: result, bitmap: rasterise(result) };
         loadError = null;
-        view = fit(size, result);
+        view = fit(size, { width: result.sourceWidth, height: result.sourceHeight });
       },
       (error: unknown) => {
         if (cancelled) return;
@@ -202,7 +220,7 @@
       const first = size.width === 0 && size.height === 0;
       size = { width: element.clientWidth, height: element.clientHeight };
       // An image that arrived before the panel had a size is fitted now.
-      if (first && preview) view = fit(size, preview);
+      if (first && source && preview) view = fit(size, source);
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -220,6 +238,85 @@
     return () => query.removeEventListener('change', changed);
   });
 
+  // Tiles of full or reduced resolution where the view needs more detail
+  // than the overview has (`viewer/raster.ts`). Fetched for the visible
+  // part only, at most four at a time; a tile that is no longer needed when
+  // its turn comes is skipped. `tileVersion` makes the canvas redraw when
+  // one arrives.
+  const cache = new TileCache();
+  let tileVersion = $state(0);
+  let tileTimer: ReturnType<typeof setTimeout> | null = null;
+  const queued = new Map<string, { handle: number; region: RegionRequest }>();
+  const inFlight = new Set<string>();
+  let tileErrors = 0;
+
+  /** The level the view needs, or null when the overview has enough detail. */
+  function neededLevel(): number | null {
+    if (!preview || !source || preview.width === 0) return null;
+    const level = levelFor(view.scale * ratio);
+    const overviewStep = source.width / preview.width;
+    return 2 ** level < overviewStep ? level : null;
+  }
+
+  function wantedTiles(): { handle: number; region: RegionRequest }[] {
+    const level = neededLevel();
+    const wanted = handle;
+    if (level === null || wanted === undefined || !source) return [];
+    const rect = visibleSource(view, size, source);
+    return rect ? tilesCovering(level, rect, source).map((region) => ({ handle: wanted, region })) : [];
+  }
+
+  function pumpTiles() {
+    const wanted = new Set(wantedTiles().map((t) => tileKey(t.handle, t.region)));
+    for (const key of [...queued.keys()]) {
+      // Keep the readout's level-0 requests; drop tiles the view moved away from.
+      if (!wanted.has(key) && !key.includes('/0/')) queued.delete(key);
+    }
+    for (const [key, request] of queued) {
+      if (inFlight.size >= 4) break;
+      queued.delete(key);
+      inFlight.add(key);
+      model.backend.fetchRegion(request.handle, request.region).then(
+        (region) => {
+          cache.put(key, makeTile(request.handle, region));
+          inFlight.delete(key);
+          if (request.handle === handle) tileVersion += 1;
+          pumpTiles();
+        },
+        () => {
+          tileErrors += 1;
+          inFlight.delete(key);
+          pumpTiles();
+        },
+      );
+    }
+  }
+
+  function requestTile(tileHandle: number, region: RegionRequest) {
+    const key = tileKey(tileHandle, region);
+    if (cache.peek(key) || inFlight.has(key) || queued.has(key)) return;
+    queued.set(key, { handle: tileHandle, region });
+  }
+
+  // Ask for the visible tiles shortly after the view settles.
+  $effect(() => {
+    void [view, size, ratio, preview, handle];
+    if (tileTimer) clearTimeout(tileTimer);
+    tileTimer = setTimeout(() => {
+      tileTimer = null;
+      for (const tile of wantedTiles()) requestTile(tile.handle, tile.region);
+      pumpTiles();
+    }, 30);
+    return () => {
+      if (tileTimer) clearTimeout(tileTimer);
+    };
+  });
+
+  // Tiles of images the last run no longer holds are released.
+  $effect(() => {
+    cache.retain(new Set(images.map((entry) => entry.info.handle)));
+  });
+
   // Repaints so far; read by the test interface only.
   let paints = 0;
   let painted = false;
@@ -235,16 +332,31 @@
     context.clearRect(0, 0, canvas.width, canvas.height);
     painted = Boolean(loaded?.bitmap);
     if (!loaded?.bitmap) return;
+    void tileVersion;
+    const info = current?.info;
+    if (!info || !preview || !source) return;
+    // Source pixels to device pixels.
     context.setTransform(view.scale * ratio, 0, 0, view.scale * ratio, view.x * ratio, view.y * ratio);
     // Show real pixels when magnified; smooth only when shrinking.
-    context.imageSmoothingEnabled = view.scale < 1;
-    context.drawImage(loaded.bitmap, 0, 0);
+    context.imageSmoothingEnabled = view.scale * ratio < 1;
+    context.drawImage(loaded.bitmap, 0, 0, source.width, source.height);
+    const level = neededLevel();
+    const rect = visibleSource(view, size, source);
+    if (level !== null && rect && handle !== undefined) {
+      // Coarser cached tiles first, then the level the view needs.
+      const overviewStep = source.width / preview.width;
+      for (let l = Math.floor(Math.log2(overviewStep)); l >= level; l--) {
+        if (2 ** l >= overviewStep) continue;
+        for (const region of tilesCovering(l, rect, source)) {
+          const tile = cache.peek(tileKey(handle, region));
+          if (tile) paintTile(context, tile);
+        }
+      }
+    }
     // Overlays in screen coordinates, so lines stay thin at any zoom.
-    const info = current?.info;
-    if (!info || !preview) return;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const map = (x: number, y: number) => toScreen(view, info, preview, x, y);
-    const unit = view.scale * (info.width > 0 ? preview.width / info.width : 1);
+    const map = (x: number, y: number) => toScreen(view, info, source, x, y);
+    const unit = view.scale;
     const extent = Math.hypot(size.width, size.height);
     for (const overlay of shownRunOverlays.drawn) drawOverlay(context, overlay, map, unit, extent, overlayColor, false);
     for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, editColor, true);
@@ -319,8 +431,8 @@
 
   function pointerMove(event: PointerEvent) {
     const point = local(event);
-    if (dragged && preview && current) {
-      const [x, y] = fromScreen(view, current.info, preview, point.x, point.y);
+    if (dragged && source && current) {
+      const [x, y] = fromScreen(view, current.info, source, point.x, point.y);
       requestMove(x, y);
       return;
     }
@@ -328,10 +440,36 @@
       view = { ...view, x: view.x + point.x - dragging.x, y: view.y + point.y - dragging.y };
       dragging = point;
     }
-    if (!preview) return;
-    const pixel = toImage(view, preview, point.x, point.y);
-    sample = pixel ? samplePixel(preview, pixel.x, pixel.y) : null;
+    if (!preview || !source) return;
+    readPixel(toImage(view, source, point.x, point.y));
   }
+
+  /**
+   * Shows the exact values of a source pixel: from its full-resolution
+   * tile when cached, otherwise once that tile has arrived (it is fetched
+   * like any other tile and kept for the neighbouring pixels).
+   */
+  function readPixel(pixel: { x: number; y: number } | null) {
+    const shown = handle;
+    if (!pixel || shown === undefined || !source) {
+      sample = null;
+      return;
+    }
+    const exact = cachedPixel(cache, shown, pixel.x, pixel.y);
+    sample = { x: pixel.x, y: pixel.y, values: exact?.values ?? null, channels: exact?.channels ?? 0 };
+    if (exact) return;
+    const x = Math.floor(pixel.x / TILE) * TILE;
+    const y = Math.floor(pixel.y / TILE) * TILE;
+    requestTile(shown, { x, y, width: Math.min(TILE, source.width - x), height: Math.min(TILE, source.height - y), level: 0 });
+    pumpTiles();
+  }
+
+  // When a tile arrives, the pending readout is completed.
+  $effect(() => {
+    void tileVersion;
+    const pending = untrack(() => sample);
+    if (pending && pending.values === null) readPixel({ x: pending.x, y: pending.y });
+  });
 
   // The wheel zooms; registered as non-passive so that it can keep the
   // panel from scrolling.
@@ -348,11 +486,20 @@
   function snapshot(): ViewerSnapshot {
     const info = current?.info ?? null;
     const box = container?.getBoundingClientRect() ?? null;
-    const raster = preview ? { width: preview.width, height: preview.height } : null;
+    const raster = preview && source ? { ...source } : null;
     const target = model.editTarget;
     return {
       id: probeId,
-      ready: preview !== null && !moving && pendingMove === null && dragged === null && !committing && !editLoading,
+      ready:
+        preview !== null &&
+        !moving &&
+        pendingMove === null &&
+        dragged === null &&
+        !committing &&
+        !editLoading &&
+        tileTimer === null &&
+        queued.size === 0 &&
+        inFlight.size === 0,
       drawn: painted,
       paints,
       image:
@@ -381,12 +528,39 @@
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
+      overview: preview ? { width: preview.width, height: preview.height } : null,
+      tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
+      sample: sample ? { ...sample, values: sample.values ? [...sample.values] : null } : null,
     };
   }
   $effect(() => registerViewerProbe(probeId, snapshot));
 
   function zoomCentre(factor: number) {
     view = zoomAt(view, size.width / 2, size.height / 2, factor);
+  }
+
+  /**
+   * Keyboard navigation of the focused viewer: arrows pan (Shift: further),
+   * + and − zoom about the centre, 0 fits, 1 shows 100 %, Escape cancels a
+   * handle drag (nothing is applied).
+   */
+  function key(event: KeyboardEvent) {
+    if (!source) return;
+    const step = event.shiftKey ? 200 : 40;
+    const pan: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    const move = pan[event.key];
+    if (move) view = { ...view, x: view.x + move[0], y: view.y + move[1] };
+    else if (event.key === '+' || event.key === '=') zoomCentre(1.2);
+    else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
+    else if (event.key === '0') view = fit(size, source);
+    else if (event.key === '1') view = centered(size, source, 1 / ratio);
+    else if (event.key === 'Escape' && dragged) {
+      edited = dragged.before;
+      dragged = null;
+      pendingMove = null;
+      editError = null;
+    } else return;
+    event.preventDefault();
   }
 </script>
 
@@ -415,25 +589,32 @@
     <Button variant="ghost" size="icon-xs" title="Zoom in" aria-label="Zoom in" disabled={!preview} onclick={() => zoomCentre(1.5)}>
       <ZoomIn />
     </Button>
-    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => preview && (view = centered(size, preview, 1))}>
+    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => source && (view = centered(size, source, 1 / ratio))}>
       1:1
     </Button>
-    <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => preview && (view = fit(size, preview))}>
+    <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && (view = fit(size, source))}>
       <Maximize />
     </Button>
   </div>
+  <!-- The viewer is a focusable surface: the keyboard pans and zooms it
+       (see `key`), the pointer drags handles and the view. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     bind:this={container}
     class="relative min-h-0 flex-1 overflow-hidden bg-background"
     class:cursor-grab={preview !== null}
-    role="img"
+    role="application"
+    tabindex="0"
+    aria-roledescription="image viewer"
     aria-label={current ? `Image ${current.node}.${current.port}` : 'No image'}
+    onkeydown={key}
     onpointerdown={(event) => {
       if (!preview) return;
+      event.currentTarget.focus({ preventScroll: true });
       const point = local(event);
       const base = model.editedValue;
-      const grabbed = current && base !== null ? hitHandle(handles, view, current.info, preview, point.x, point.y) : null;
-      if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null };
+      const grabbed = current && source && base !== null ? hitHandle(handles, view, current.info, source, point.x, point.y) : null;
+      if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null, before: edited };
       else dragging = point;
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }}
@@ -443,7 +624,7 @@
       if (dragged) void finishDrag();
     }}
     onpointerleave={() => (sample = null)}
-    ondblclick={() => preview && (view = fit(size, preview))}
+    ondblclick={() => source && (view = fit(size, source))}
   >
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
     {#if loadError}
@@ -463,10 +644,9 @@
         >frame {current.info.frame}{#if current.info.origin_x !== 0 || current.info.origin_y !== 0}
           at ({current.info.origin_x}, {current.info.origin_y}){/if}</span
       >
-      {#if preview && preview.width !== preview.sourceWidth}
-        <span title="The preview was subsampled for display">preview {preview.width}×{preview.height}</span>
-      {/if}
-      <span>{Math.round(view.scale * 100)}%</span>
+      <span title="Image pixels per device pixel: 100 % shows every image pixel on one screen pixel" data-testid="image-zoom"
+        >{Math.round(view.scale * ratio * 100)}%</span
+      >
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}
       {#if shownRunOverlays.drawn.length + shownEdited.drawn.length > 0}
         <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlays</span>
@@ -512,7 +692,10 @@
       {/if}
       {#if sample}
         <span class="ml-auto" data-testid="pixel">x {sample.x} y {sample.y}</span>
-        <span>R {sample.rgba[0]} G {sample.rgba[1]} B {sample.rgba[2]} A {sample.rgba[3]}</span>
+        <span data-testid="pixel-values" title="Values of the source pixel, at full resolution"
+          >{#if sample.values === null}…{:else}{#each sample.values as value, index (index)}{(sample.channels === 1 ? ['I'] : ['R', 'G', 'B', 'A'])[index]}
+              {value}{' '}{/each}{/if}</span
+        >
       {/if}
     {/if}
   </div>

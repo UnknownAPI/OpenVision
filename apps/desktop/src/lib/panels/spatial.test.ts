@@ -77,7 +77,7 @@ describe('spatial values in the image viewer', () => {
 
     // The panel has no size in the test: the 4×4 image is fitted at scale
     // 0.25 at (-0.5, -0.5), so frame point (x, y) is at screen (x/4 - ½, y/4 - ½).
-    const area = screen.getByRole('img');
+    const area = screen.getByRole('application');
     const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
     // The run's overlay of the selected node, and the edited constant's.
     await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('2 overlays'));
@@ -115,7 +115,7 @@ describe('spatial values in the image viewer', () => {
     await waitFor(() => expect(screen.getByTestId('overlay-editing').textContent).toContain('variable roi'));
     await waitFor(() => expect(backend.callsTo('literalOverlays').length).toBeGreaterThan(0));
 
-    const area = screen.getByRole('img');
+    const area = screen.getByRole('application');
     const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
     await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
     await fireEvent.pointerDown(area, at(6, 4));
@@ -162,7 +162,7 @@ describe('spatial values in the image viewer', () => {
     expect(screen.getByTestId('overlay-placement').textContent).toContain('part→image: (2, 1) 0° ×1');
     expect(backend.callsTo('placementsFor')[0]?.[1]).toBe('part');
 
-    const area = screen.getByRole('img');
+    const area = screen.getByRole('application');
     const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
     await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
     await fireEvent.pointerDown(area, at(6, 4));

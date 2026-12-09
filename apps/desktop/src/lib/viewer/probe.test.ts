@@ -31,6 +31,9 @@ const blank = (id: string): ViewerSnapshot => ({
   editing: null,
   handles: [],
   overlays: { run: 0, edited: 0, hiddenFrames: [] },
+  overview: null,
+  tiles: { level: null, cached: 0, bytes: 0, budget: 0, pending: 0, errors: 0 },
+  sample: null,
 });
 
 describe('the viewer test interface', () => {
@@ -116,7 +119,7 @@ describe('the viewer test interface', () => {
     });
 
     // Pressing on the reported position grabs that handle.
-    const area = screen.getByRole('img');
+    const area = screen.getByRole('application');
     await fireEvent.pointerDown(area, {
       clientX: corner.screen.x,
       clientY: corner.screen.y,
