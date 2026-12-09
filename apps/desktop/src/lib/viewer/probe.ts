@@ -106,6 +106,8 @@ export interface ViewerSnapshot {
   picked: string | null;
   /** Wheel events the viewer received, and those it zoomed with. */
   wheels: { received: number; applied: number };
+  /** The last changes of the view (at most 30), with what made each one. */
+  viewLog: { cause: string; scale: number; x: number; y: number; at: number }[];
   /** The overview drawn first (at most `OVERVIEW_DIMENSION` on its longer edge). */
   overview: { width: number; height: number } | null;
   /**

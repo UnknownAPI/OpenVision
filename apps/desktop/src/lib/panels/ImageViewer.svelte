@@ -378,6 +378,13 @@
   }
   let loaded = $state.raw<{ preview: Preview; bitmap: HTMLCanvasElement | null } | null>(null);
   let view = $state<ViewTransform>({ scale: 1, x: 0, y: 0 });
+  /** The last changes of the view and what made them; read by the test interface only. */
+  const viewLog: { cause: string; scale: number; x: number; y: number; at: number }[] = [];
+  function setView(next: ViewTransform, cause: string): void {
+    viewLog.push({ cause, scale: next.scale, x: next.x, y: next.y, at: Math.round(performance.now()) });
+    if (viewLog.length > 30) viewLog.shift();
+    view = next;
+  }
   let loadError = $state<string | null>(null);
   /** The pixel under the pointer, with its exact values once they have arrived. */
   let sample = $state.raw<{ x: number; y: number; values: number[] | null; channels: number } | null>(null);
@@ -425,7 +432,7 @@
         if (cancelled) return;
         loaded = { preview: result, bitmap: rasterise(result) };
         loadError = null;
-        view = fit(size, { width: result.sourceWidth, height: result.sourceHeight });
+        setView(fit(size, { width: result.sourceWidth, height: result.sourceHeight }), 'loaded');
       },
       (error: unknown) => {
         if (cancelled) return;
@@ -469,7 +476,7 @@
       // also where neither the media query nor a resize event does.
       ratio = window.devicePixelRatio || 1;
       // An image that arrived before the panel had a size is fitted now.
-      if (first && source && preview) view = fit(size, source);
+      if (first && source && preview) setView(fit(size, source), 'sized');
     });
     try {
       observer.observe(element, { box: 'device-pixel-content-box' });
@@ -916,7 +923,7 @@
     wheels.applied += 1;
     event.preventDefault();
     const point = local(event);
-    view = zoomAt(view, point.x, point.y, event.deltaY < 0 ? 1.2 : 1 / 1.2);
+    setView(zoomAt(view, point.x, point.y, event.deltaY < 0 ? 1.2 : 1 / 1.2), 'wheel');
   }
 
   function pointerMove(event: PointerEvent) {
@@ -945,7 +952,7 @@
       }
     }
     if (dragging) {
-      view = { ...view, x: view.x + point.x - dragging.x, y: view.y + point.y - dragging.y };
+      setView({ ...view, x: view.x + point.x - dragging.x, y: view.y + point.y - dragging.y }, 'drag');
       dragging = point;
     }
     if (!preview || !source) return;
@@ -1168,7 +1175,7 @@
       const next = { scale, x: box.width / 2 - px * scale, y: box.height / 2 - py * scale };
       followed = next;
       synced = true;
-      if (view.scale !== next.scale || view.x !== next.x || view.y !== next.y) view = next;
+      if (view.scale !== next.scale || view.x !== next.x || view.y !== next.y) setView(next, 'follow');
     });
   });
   /** Where the other pane's pointer is, in this image's pixels. */
@@ -1301,6 +1308,7 @@
       picked: pickedLayer,
       pickedAll: [...pickedLayers],
       wheels: { ...wheels },
+      viewLog: viewLog.map((entry) => ({ ...entry })),
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
       sample: sample ? { ...sample, values: sample.values ? [...sample.values] : null } : null,
@@ -1348,7 +1356,7 @@
   $effect(() => registerViewerProbe(probeId, snapshot));
 
   function zoomCentre(factor: number) {
-    view = zoomAt(view, size.width / 2, size.height / 2, factor);
+    setView(zoomAt(view, size.width / 2, size.height / 2, factor), 'zoom');
   }
 
   /**
@@ -1393,11 +1401,11 @@
     const step = event.shiftKey ? 200 : 40;
     const pan: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     const move = pan[event.key];
-    if (move) view = { ...view, x: view.x + move[0], y: view.y + move[1] };
+    if (move) setView({ ...view, x: view.x + move[0], y: view.y + move[1] }, 'key');
     else if (event.key === '+' || event.key === '=') zoomCentre(1.2);
     else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
-    else if (event.key === '0') view = fit(size, source);
-    else if (event.key === '1') view = centered(size, source, 1 / ratio, ratio);
+    else if (event.key === '0') setView(fit(size, source), 'key');
+    else if (event.key === '1') setView(centered(size, source, 1 / ratio, ratio), 'key');
     else if (event.key === 'Escape' && creating) cancelCreation();
     else if (event.key === 'Escape' && tool === 'draw') tool = 'navigate';
     else if (event.key === 'Enter' && creating && gesture?.kind === 'clicks') void commitCreation(creating.points);
@@ -1565,10 +1573,10 @@
     <Button variant="ghost" size="icon-xs" title="Zoom in" aria-label="Zoom in" disabled={!preview} onclick={() => zoomCentre(1.5)}>
       <ZoomIn />
     </Button>
-    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => source && (view = centered(size, source, 1 / ratio, ratio))}>
+    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => source && setView(centered(size, source, 1 / ratio, ratio), '100%')}>
       1:1
     </Button>
-    <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && (view = fit(size, source))}>
+    <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && setView(fit(size, source), 'fit')}>
       <Maximize />
     </Button>
   </div>
@@ -1661,7 +1669,7 @@
         if (points.length >= gesture.min) void commitCreation(points);
         return;
       }
-      if (source) view = fit(size, source);
+      if (source) setView(fit(size, source), 'fit');
     }}
   >
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>

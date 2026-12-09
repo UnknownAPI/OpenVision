@@ -198,7 +198,7 @@ try {
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
     writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
-    const state = await page.evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, error: document.querySelector('[role="alert"]')?.innerText ?? null, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, wheels: v.wheels, link: v.link, area: v.area })) })`).catch((e) => `unavailable: ${e.message}`);
+    const state = await page.evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, error: document.querySelector('[role="alert"]')?.innerText ?? null, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, wheels: v.wheels, link: v.link, area: v.area, viewLog: v.viewLog })) })`).catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }
 }
