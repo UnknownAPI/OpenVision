@@ -67,6 +67,9 @@ fn session() -> Session {
     let mut registry = ov_core::Registry::with_core().unwrap();
     registry.load(&ov_std::StdExtension).unwrap();
     registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    registry
+        .load(&ov_ext_example::ExampleSpatialExtension)
+        .unwrap();
     Session::new(Arc::new(registry))
 }
 

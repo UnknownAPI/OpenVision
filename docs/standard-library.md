@@ -124,6 +124,12 @@ parameter resolved per node instance
 | `std.quantity.subtract` | a: Q, b: Q | result: Q where Q: quantity | A − B, in the unit of A. Both have the same quantity type. |
 | `std.rectangle.fields` | value: std.rectangle | center: std.point2d, width: Float, height: Float | The fields of a Rectangle. |
 | `std.rectangle.make` | center: std.point2d, width: Float, height: Float | value: std.rectangle | Builds a Rectangle from its fields. |
+| `std.region.fields` | value: std.region | frame: String, contours: List<std.polygon> | The fields of a Region. |
+| `std.region.make` | frame: String = "image", contours: List<std.polygon> | value: std.region | Builds a Region from its fields. |
+| `std.roi.mask` | image: Image, roi: std.region, fixture: Optional<std.fixture>, clipping: std.roi.clipping = "clip" | mask: Image, pixels: Int, visible: Float | A gray8 mask of the image: 255 where a pixel's centre is inside the region, 0 elsewhere. The region is placed through the fixture if one is given. Outputs the number of pixels and the visible fraction of the region. |
+| `std.roi.place` | roi: std.region, fixture: std.fixture, image: Image | roi: std.region | The region in the frame of the image, placed through the fixture, which is checked against the image (`frame-mismatch`, `stale-fixture`). |
+| `std.roi.properties` | roi: std.region | area: Float, bounds: std.rectangle, contours: Int | The area of a region (even-odd rule, in square units of its frame), its axis-aligned bounding rectangle and its number of contours. A region without vertices has area 0 and a zero-size bounding rectangle at the origin. |
+| `std.roi.statistics` | image: Image, roi: std.region, fixture: Optional<std.fixture>, clipping: std.roi.clipping = "clip" | pixels: Int, nonzero: Int, mean: Float, visible: Float | Gray-level statistics of a gray8 image inside a region: the number of pixels, how many are not zero (foreground of a mask) and their mean. The region is placed through the fixture if one is given. |
 | `std.rotated_rectangle.fields` | value: std.rotated_rectangle | center: std.point2d, width: Float, height: Float, angle: std.angle | The fields of a Rotated Rectangle. |
 | `std.rotated_rectangle.make` | center: std.point2d, width: Float, height: Float, angle: std.angle = {"unit": "deg", "value": 0.0} | value: std.rotated_rectangle | Builds a Rotated Rectangle from its fields. |
 | `std.segment2d.fields` | value: std.segment2d | start: std.point2d, end: std.point2d | The fields of a Segment. |
@@ -135,6 +141,7 @@ parameter resolved per node instance
 | `std.transform.apply_line` | transform: std.transform2d, line: std.line2d | line: std.line2d | The line mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the line is not in the `from` frame. |
 | `std.transform.apply_point` | transform: std.transform2d, point: std.point2d | point: std.point2d | The point mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the point is not in the `from` frame. |
 | `std.transform.apply_polygon` | transform: std.transform2d, polygon: std.polygon | polygon: std.polygon | The polygon mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the polygon is not in the `from` frame. |
+| `std.transform.apply_region` | transform: std.transform2d, region: std.region | region: std.region | The region mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the region is not in the `from` frame. |
 | `std.transform.apply_rotated_rectangle` | transform: std.transform2d, rectangle: std.rotated_rectangle | rectangle: std.rotated_rectangle | The rotated rectangle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the rotated rectangle is not in the `from` frame. |
 | `std.transform.apply_segment` | transform: std.transform2d, segment: std.segment2d | segment: std.segment2d | The segment mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the segment is not in the `from` frame. |
 | `std.transform.apply_vector` | transform: std.transform2d, vector: std.vector2d | vector: std.vector2d | The vector mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the vector is not in the `from` frame. |
@@ -280,3 +287,19 @@ fails when a signature is missing from this table.
   heavier tail; `nest` places a frame relative to a fixture;
   `pose_for(fixture, image)` is the checked way to a transform and fails
   with `stale-fixture` for another acquisition.
+- **Regions of interest** ([ADR 0024](adr/0024-regions-and-extension-dependencies.md)).
+  `std.region` is a frame and a list of polygon contours filled by the
+  even-odd rule, so a contour inside another is a hole. Rectangles, rotated
+  rectangles, circles (256 vertices) and polygons convert to it implicitly,
+  so any of them, or an extension's shape with a conversion, can be bound
+  to a region port from a constant, a variable or an upstream node. A
+  region in the image's frame is used as it is; one in another frame needs
+  a fixture, which places it (`frame-mismatch` without one, `stale-fixture`
+  for another acquisition). Rasterization takes a pixel when its centre is
+  inside: pixel (i, j) has its centre at (origin + i + ½, origin + j + ½),
+  boundaries are half-open, so regions sharing an edge share no pixel.
+  Clipping is a parameter: `clip` (default) keeps the visible part and
+  reports the visible fraction; `require_inside` fails with
+  `roi-outside-image` unless every pixel is in the image. A region with no
+  pixel at all is `roi-empty`; a region off the image is always
+  `roi-outside-image`, never an empty result.

@@ -1,0 +1,274 @@
+//! A region-of-interest shape the standard library does not have: an
+//! annulus (a ring), registered by [`ExampleSpatialExtension`].
+//!
+//! The crate depends on `ov-core` only. It refers to the standard library's
+//! types by identifier (`std.point2d`, `std.polygon`, `std.region`), so the
+//! extension declares that it requires `openvision.std`, and the registry
+//! loads it only after the standard library. Because it registers an
+//! implicit conversion to `std.region`, every node that takes a region —
+//! masks, statistics, placement through a fixture — accepts an annulus
+//! without knowing it.
+
+use std::f64::consts::TAU;
+
+use ov_core::{
+    Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId, InputDefinition,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PortId, Registrar, RegistryError,
+    SDK_VERSION, Type, TypeDefinition, TypeId, Value, Version, core_types, stateless,
+};
+
+pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
+
+/// The standard library's types this extension builds and reads.
+const STD_POINT: TypeId = TypeId::from_static("std.point2d");
+const STD_POLYGON: TypeId = TypeId::from_static("std.polygon");
+const STD_REGION: TypeId = TypeId::from_static("std.region");
+
+/// Vertices per circle of the region an annulus converts to.
+pub const VERTICES: usize = 256;
+
+pub struct ExampleSpatialExtension;
+
+/// The annulus as numbers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ring {
+    pub x: f64,
+    pub y: f64,
+    pub frame: String,
+    pub inner: f64,
+    pub outer: f64,
+}
+
+fn float(value: &Value, name: &str) -> Result<f64, String> {
+    match value.as_struct().and_then(|s| s.field(name)) {
+        Some(Value::Float(v)) => Ok(*v),
+        _ => Err(format!("there is no number `{name}`")),
+    }
+}
+
+impl Ring {
+    pub fn read(value: &Value) -> Result<Self, String> {
+        let center = value
+            .as_struct()
+            .and_then(|s| s.field("center"))
+            .ok_or("there is no center")?;
+        let frame = match center.as_struct().and_then(|s| s.field("frame")) {
+            Some(Value::String(frame)) => frame.to_string(),
+            _ => return Err("the center has no frame".into()),
+        };
+        Ok(Ring {
+            x: float(center, "x")?,
+            y: float(center, "y")?,
+            frame,
+            inner: float(value, "inner_radius")?,
+            outer: float(value, "outer_radius")?,
+        })
+    }
+
+    fn point(&self, x: f64, y: f64) -> Value {
+        Value::structure(
+            STD_POINT,
+            vec![
+                (FieldId::from_static("x"), Value::Float(x)),
+                (FieldId::from_static("y"), Value::Float(y)),
+                (
+                    FieldId::from_static("frame"),
+                    Value::String(self.frame.as_str().into()),
+                ),
+            ],
+        )
+    }
+
+    fn circle(&self, radius: f64) -> Result<Value, NodeError> {
+        let vertices = (0..VERTICES)
+            .map(|k| {
+                let a = TAU * k as f64 / VERTICES as f64;
+                self.point(self.x + radius * a.cos(), self.y + radius * a.sin())
+            })
+            .collect();
+        let list = Value::list(STD_POINT.into(), vertices)
+            .map_err(|e| NodeError::internal(e.to_string()))?;
+        Ok(Value::structure(
+            STD_POLYGON,
+            vec![(FieldId::from_static("vertices"), list)],
+        ))
+    }
+
+    /// The `std.region` of the ring: the outer circle and, if the ring has
+    /// a hole, the inner one (even-odd fill makes it a hole).
+    pub fn region(&self) -> Result<Value, NodeError> {
+        let mut contours = vec![self.circle(self.outer)?];
+        if self.inner > 0.0 {
+            contours.push(self.circle(self.inner)?);
+        }
+        let list = Value::list(STD_POLYGON.into(), contours)
+            .map_err(|e| NodeError::internal(e.to_string()))?;
+        Ok(Value::structure(
+            STD_REGION,
+            vec![
+                (
+                    FieldId::from_static("frame"),
+                    Value::String(self.frame.as_str().into()),
+                ),
+                (FieldId::from_static("contours"), list),
+            ],
+        ))
+    }
+}
+
+fn check(value: &Value) -> Result<(), String> {
+    let ring = Ring::read(value)?;
+    if !(ring.inner.is_finite() && ring.outer.is_finite()) {
+        return Err("the radii must be finite".into());
+    }
+    if ring.inner < 0.0 || ring.outer <= ring.inner {
+        return Err(format!(
+            "the radii must satisfy 0 ≤ inner < outer, but they are {} and {}",
+            ring.inner, ring.outer
+        ));
+    }
+    Ok(())
+}
+
+impl Extension for ExampleSpatialExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("example.spatial"),
+            name: "Example Spatial Extension".into(),
+            version: Version::new(0, 1, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: "Demonstrates a region-of-interest shape contributed through the SDK: \
+                          an annulus that every region node of the standard library accepts."
+                .into(),
+        }
+    }
+
+    fn requires(&self) -> Vec<ExtensionId> {
+        vec![ExtensionId::from_static("openvision.std")]
+    }
+
+    fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+        let definition = TypeDefinition::structure(
+            ANNULUS,
+            "Annulus",
+            "A ring between two concentric circles; a region of interest for round parts \
+             (seals, bearings, holes with a chamfer).",
+            vec![
+                FieldDefinition::new(FieldId::from_static("center"), "Center", STD_POINT)
+                    .with_description("The common centre; its frame is the ring's frame."),
+                FieldDefinition::new(
+                    FieldId::from_static("inner_radius"),
+                    "Inner Radius",
+                    core_types::FLOAT,
+                )
+                .with_description("The radius of the hole; 0 for a full disc."),
+                FieldDefinition::new(
+                    FieldId::from_static("outer_radius"),
+                    "Outer Radius",
+                    core_types::FLOAT,
+                )
+                .with_description("The radius of the outer edge."),
+            ],
+        );
+        registrar.register_type(definition.clone());
+        registrar.register_invariant(
+            ANNULUS,
+            "The radii are finite and 0 ≤ inner radius < outer radius.",
+            check,
+        );
+        registrar.register_struct_nodes(&definition, "Regions/Example")?;
+        registrar.register_conversion(ANNULUS, STD_REGION, true, |value| {
+            Ring::read(value).map_err(NodeError::internal)?.region()
+        });
+        registrar.register_node(
+            NodeDefinition::new(
+                NodeTypeId::from_static("example.annulus.contains"),
+                "Point in Annulus",
+            )
+            .with_description(
+                "Whether a point lies in the ring (on or between the circles). Fails with \
+                 `frame-mismatch` when the point and the ring are in different frames.",
+            )
+            .with_category("Regions/Example")
+            .with_input(InputDefinition::new(
+                PortId::from_static("annulus"),
+                "Annulus",
+                ANNULUS,
+            ))
+            .with_input(InputDefinition::new(
+                PortId::from_static("point"),
+                "Point",
+                Type::from(STD_POINT),
+            ))
+            .with_output(OutputDefinition::new(
+                PortId::from_static("inside"),
+                "Inside",
+                core_types::BOOL,
+            )),
+            stateless(|ctx| {
+                let ring = Ring::read(ctx.input_value("annulus")?).map_err(NodeError::internal)?;
+                let point = ctx.input_value("point")?;
+                let frame = match point.as_struct().and_then(|s| s.field("frame")) {
+                    Some(Value::String(frame)) => frame.to_string(),
+                    _ => return Err(NodeError::internal("the point has no frame")),
+                };
+                if frame != ring.frame {
+                    return Err(NodeError::invalid_input(format!(
+                        "the point is in frame `{frame}` but the annulus in `{}`",
+                        ring.frame
+                    ))
+                    .with_code("frame-mismatch"));
+                }
+                let x = float(point, "x").map_err(NodeError::internal)?;
+                let y = float(point, "y").map_err(NodeError::internal)?;
+                let d = (x - ring.x).hypot(y - ring.y);
+                ctx.set_output("inside", ring.inner <= d && d <= ring.outer)
+            }),
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ov_core::{Registry, RegistryError};
+
+    use super::*;
+
+    fn ring(inner: f64) -> Ring {
+        Ring {
+            x: 10.0,
+            y: 20.0,
+            frame: "part".into(),
+            inner,
+            outer: 5.0,
+        }
+    }
+
+    #[test]
+    fn the_extension_requires_the_standard_library() {
+        let mut registry = Registry::with_core().unwrap();
+        let error = registry.load(&ExampleSpatialExtension).unwrap_err();
+        assert!(
+            matches!(&error, RegistryError::MissingExtension { required, .. } if required.as_str() == "openvision.std"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_annulus_becomes_a_region_with_a_hole() {
+        let region = ring(2.0).region().unwrap();
+        let s = region.as_struct().unwrap();
+        assert!(matches!(s.field("frame"), Some(Value::String(f)) if &**f == "part"));
+        let contours = s.field("contours").and_then(Value::as_list).unwrap();
+        assert_eq!(contours.len(), 2);
+        let full = ring(0.0).region().unwrap();
+        let contours = full
+            .as_struct()
+            .and_then(|s| s.field("contours"))
+            .and_then(Value::as_list)
+            .unwrap();
+        assert_eq!(contours.len(), 1, "a disc has no hole");
+    }
+}

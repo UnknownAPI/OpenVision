@@ -154,7 +154,9 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes | a dynamic fixture is applied to an image of another acquisition |
 | `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
 | `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
-| `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, where required, not only pixels of it) |
+| `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
+| `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
+| `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

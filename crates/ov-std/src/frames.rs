@@ -482,6 +482,11 @@ pub(crate) fn apply(t: &Tf, ty: &TypeId, value: &Value) -> Result<Value, NodeErr
             .map(|p| t.point(p))
             .collect();
         polygon_value(&vertices, to)
+    } else if *ty == crate::regions::REGION {
+        crate::regions::Region::read(value)
+            .map_err(NodeError::internal)?
+            .mapped(t)?
+            .value()
     } else {
         Err(NodeError::internal(format!("`{ty}` cannot be transformed")))
     }
@@ -538,7 +543,7 @@ fn output(id: &'static str, name: &str, ty: impl Into<Type>) -> OutputDefinition
 }
 
 /// The geometric types a transform applies to, with the node id and names.
-const APPLICABLE: [(TypeId, &str, &str, &str); 7] = [
+const APPLICABLE: [(TypeId, &str, &str, &str); 8] = [
     (POINT, "std.transform.apply_point", "point", "Point"),
     (VECTOR, "std.transform.apply_vector", "vector", "Vector"),
     (SEGMENT, "std.transform.apply_segment", "segment", "Segment"),
@@ -551,6 +556,12 @@ const APPLICABLE: [(TypeId, &str, &str, &str); 7] = [
         "Rotated Rectangle",
     ),
     (POLYGON, "std.transform.apply_polygon", "polygon", "Polygon"),
+    (
+        crate::regions::REGION,
+        "std.transform.apply_region",
+        "region",
+        "Region",
+    ),
 ];
 
 fn register_nodes(r: &mut Registrar) {

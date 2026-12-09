@@ -221,6 +221,22 @@
       }
     },
     {
+      "description": "Demonstrates a region-of-interest shape contributed through the SDK: an annulus that every region node of the standard library accepts.",
+      "id": "example.spatial",
+      "license": "Apache-2.0",
+      "name": "Example Spatial Extension",
+      "sdk_version": {
+        "major": 0,
+        "minor": 3,
+        "patch": 0
+      },
+      "version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0
+      }
+    },
+    {
       "description": "Built-in scalar and image types.",
       "id": "openvision.core",
       "license": "Apache-2.0",
@@ -1044,6 +1060,138 @@
     }
   ],
   "nodes": [
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions/Example",
+        "description": "Whether a point lies in the ring (on or between the circles). Fails with `frame-mismatch` when the point and the ring are in different frames.",
+        "display_name": "Point in Annulus",
+        "id": "example.annulus.contains",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Annulus",
+            "id": "annulus",
+            "type": "example.annulus"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Inside",
+            "id": "inside",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions/Example",
+        "description": "The fields of a Annulus.",
+        "display_name": "Annulus Fields",
+        "id": "example.annulus.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Annulus",
+            "id": "value",
+            "type": "example.annulus"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The common centre; its frame is the ring's frame.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The radius of the hole; 0 for a full disc.",
+            "display_name": "Inner Radius",
+            "id": "inner_radius",
+            "type": "core.float"
+          },
+          {
+            "description": "The radius of the outer edge.",
+            "display_name": "Outer Radius",
+            "id": "outer_radius",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions/Example",
+        "description": "Builds a Annulus from its fields.",
+        "display_name": "Make Annulus",
+        "id": "example.annulus.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The common centre; its frame is the ring's frame.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The radius of the hole; 0 for a full disc.",
+            "display_name": "Inner Radius",
+            "id": "inner_radius",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The radius of the outer edge.",
+            "display_name": "Outer Radius",
+            "id": "outer_radius",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Annulus",
+            "id": "value",
+            "type": "example.annulus"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
     {
       "definition": {
         "capabilities": {
@@ -6562,6 +6710,335 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Regions",
+        "description": "The fields of a Region.",
+        "display_name": "Region Fields",
+        "id": "std.region.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "value",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The coordinate frame of the contours.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "The closed outlines; their vertices are in the frame.",
+            "display_name": "Contours",
+            "id": "contours",
+            "type": {
+              "args": [
+                "std.polygon"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "Builds a Region from its fields.",
+        "display_name": "Make Region",
+        "id": "std.region.make",
+        "inputs": [
+          {
+            "default": "image",
+            "description": "The coordinate frame of the contours.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The closed outlines; their vertices are in the frame.",
+            "display_name": "Contours",
+            "id": "contours",
+            "type": {
+              "args": [
+                "std.polygon"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Region",
+            "id": "value",
+            "type": "std.region"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "A gray8 mask of the image: 255 where a pixel's centre is inside the region, 0 elsewhere. The region is placed through the fixture if one is given. Outputs the number of pixels and the visible fraction of the region.",
+        "display_name": "Region Mask",
+        "id": "std.roi.mask",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "In the image's frame, or in the fixture's frame.",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "Places a region given in the fixture's frame; checked against the image.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "clip",
+            "description": "",
+            "display_name": "Clipping",
+            "id": "clipping",
+            "type": "std.roi.clipping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "core.int"
+          },
+          {
+            "description": "The share of the region's pixels that lie in the image.",
+            "display_name": "Visible Fraction",
+            "id": "visible",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "The region in the frame of the image, placed through the fixture, which is checked against the image (`frame-mismatch`, `stale-fixture`).",
+        "display_name": "Place Region",
+        "id": "std.roi.place",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "The area of a region (even-odd rule, in square units of its frame), its axis-aligned bounding rectangle and its number of contours. A region without vertices has area 0 and a zero-size bounding rectangle at the origin.",
+        "display_name": "Region Properties",
+        "id": "std.roi.properties",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Bounds",
+            "id": "bounds",
+            "type": "std.rectangle"
+          },
+          {
+            "description": "",
+            "display_name": "Contours",
+            "id": "contours",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "Gray-level statistics of a gray8 image inside a region: the number of pixels, how many are not zero (foreground of a mask) and their mean. The region is placed through the fixture if one is given.",
+        "display_name": "Region Statistics",
+        "id": "std.roi.statistics",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "In the image's frame, or in the fixture's frame.",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "Places a region given in the fixture's frame; checked against the image.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "clip",
+            "description": "",
+            "display_name": "Clipping",
+            "id": "clipping",
+            "type": "std.roi.clipping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Non-zero Pixels",
+            "id": "nonzero",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Visible Fraction",
+            "id": "visible",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Geometry",
         "description": "The fields of a Rotated Rectangle.",
         "display_name": "Rotated Rectangle Fields",
@@ -7015,6 +7492,46 @@
             "display_name": "Polygon",
             "id": "polygon",
             "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The region mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the region is not in the `from` frame.",
+        "display_name": "Transform Region",
+        "id": "std.transform.apply_region",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.region"
           }
         ],
         "type_params": [],
@@ -7707,6 +8224,44 @@
       "kind": "scalar",
       "params": [],
       "repr": "string"
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A ring between two concentric circles; a region of interest for round parts (seals, bearings, holes with a chamfer).",
+      "display_name": "Annulus",
+      "fields": [
+        {
+          "description": "The common centre; its frame is the ring's frame.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The radius of the hole; 0 for a full disc.",
+          "display_name": "Inner Radius",
+          "id": "inner_radius",
+          "type": "core.float"
+        },
+        {
+          "description": "The radius of the outer edge.",
+          "display_name": "Outer Radius",
+          "id": "outer_radius",
+          "type": "core.float"
+        }
+      ],
+      "id": "example.annulus",
+      "invariants": [
+        "The radii are finite and 0 ≤ inner radius < outer radius."
+      ],
+      "kind": "struct",
+      "params": []
     },
     {
       "capabilities": {
@@ -8604,6 +9159,73 @@
       ],
       "kind": "struct",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "An area of the plane: closed contours in one frame, filled by the even-odd rule (a contour inside another cuts a hole). Rectangles, rotated rectangles, circles and polygons convert to regions where a region is expected.",
+      "display_name": "Region",
+      "fields": [
+        {
+          "default": "image",
+          "description": "The coordinate frame of the contours.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        },
+        {
+          "description": "The closed outlines; their vertices are in the frame.",
+          "display_name": "Contours",
+          "id": "contours",
+          "type": {
+            "args": [
+              "std.polygon"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.region",
+      "invariants": [
+        "The frame is a valid frame name and every contour is in it."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "clip",
+      "description": "What happens when a region reaches beyond the image.",
+      "display_name": "Clipping",
+      "id": "std.roi.clipping",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Use the part inside the image and report the visible fraction. A region with no pixel in the image fails with `roi-outside-image`.",
+          "display_name": "Clip",
+          "id": "clip"
+        },
+        {
+          "description": "Fail with `roi-outside-image` unless every pixel of the region is in the image.",
+          "display_name": "Require Inside",
+          "id": "require_inside"
+        }
+      ]
     },
     {
       "capabilities": {

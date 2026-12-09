@@ -80,6 +80,13 @@ pub struct ExtensionManifest {
 pub trait Extension {
     fn manifest(&self) -> ExtensionManifest;
     fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError>;
+    /// Extensions that must be loaded before this one, because it refers to
+    /// their types (in fields, ports or conversions) by identifier. The
+    /// registry refuses to load an extension whose requirements are not
+    /// loaded. The extension's crate still depends on `ov-core` only.
+    fn requires(&self) -> Vec<ExtensionId> {
+        Vec::new()
+    }
 }
 
 type ConvertFn = dyn Fn(&Value) -> Result<Value, NodeError> + Send + Sync;
@@ -245,6 +252,13 @@ pub enum RegistryError {
     },
     #[error("extension `{0}` is already loaded")]
     DuplicateExtension(ExtensionId),
+    #[error(
+        "extension `{extension}` requires extension `{required}`, which is not loaded; load it first"
+    )]
+    MissingExtension {
+        extension: ExtensionId,
+        required: ExtensionId,
+    },
     #[error("type `{0}` is already registered")]
     DuplicateType(TypeId),
     #[error("node `{0}` is already registered")]
@@ -476,6 +490,14 @@ impl Registry {
         }
         if self.extensions.contains_key(&manifest.id) {
             return Err(RegistryError::DuplicateExtension(manifest.id));
+        }
+        for required in extension.requires() {
+            if !self.extensions.contains_key(&required) {
+                return Err(RegistryError::MissingExtension {
+                    extension: manifest.id,
+                    required,
+                });
+            }
         }
 
         let mut registrar = Registrar::default();

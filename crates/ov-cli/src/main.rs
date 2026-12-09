@@ -274,6 +274,7 @@ fn build_registry() -> Result<Registry, Failure> {
     let mut registry = Registry::with_core()?;
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
+    registry.load(&ov_ext_example::ExampleSpatialExtension)?;
     Ok(registry)
 }
 

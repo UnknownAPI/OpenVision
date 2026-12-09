@@ -68,8 +68,15 @@ library `crates/ov-std` is a larger one.
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
-Dependencies between extensions and declared permissions are planned; they
-are not in the manifest yet because nothing would enforce them.
+An extension that builds on another one's types (a conversion to
+`std.region`, a field of type `std.point2d`) names it in
+`Extension::requires`; loading it before that extension fails with
+`RegistryError::MissingExtension` instead of with an unknown type somewhere
+in its registration. `ExampleSpatialExtension` (`example.spatial`, in the
+example crate) requires `openvision.std` and adds a ring-shaped region type,
+`example.annulus`, with an implicit conversion to `std.region`. Versions of
+required extensions and declared permissions are planned; nothing would
+enforce them yet.
 
 ## Node contract
 

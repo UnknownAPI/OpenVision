@@ -13,6 +13,7 @@ mod image;
 mod logic;
 mod math;
 pub mod quantities;
+pub mod regions;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
@@ -46,6 +47,7 @@ impl Extension for StdExtension {
         geometry::register(registrar)?;
         frames::register(registrar)?;
         fixtures::register(registrar)?;
+        regions::register(registrar)?;
         Ok(())
     }
 }

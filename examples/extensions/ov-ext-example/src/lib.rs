@@ -4,10 +4,12 @@
 //! standard library or the CLI's command logic knows about the node defined
 //! here; the host application merely loads the extension into its registry.
 
+pub mod annulus;
 pub mod dimensions;
 pub mod force;
 pub mod journal;
 
+pub use annulus::ExampleSpatialExtension;
 pub use journal::Journal;
 
 use ov_core::{
