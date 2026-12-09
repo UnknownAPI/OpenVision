@@ -1,0 +1,535 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 4,
+  "name": "Inspection outcomes",
+  "description": "The part check of the vision studio demonstration, classifying each part into an application-defined outcome instead of pass/fail: good, bad (the block is out of tolerance), unknown (the block area is within tolerance but too close to its limit to decide: manual review) and to_clean (foreign material in the ring). A part the inspection cannot judge fails the run: invalid, never an outcome.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image of the part (8-bit gray).",
+      "default": "nominal.pgm"
+    },
+    "threshold": {
+      "type": "core.int",
+      "description": "Gray value from which a pixel belongs to the part.",
+      "default": 128
+    },
+    "review_below": {
+      "type": "core.float",
+      "description": "Block area (mm²) below which a part within tolerance is too close to the limit to decide: outcome unknown.",
+      "default": 0.96
+    }
+  },
+  "variables": {
+    "calibration": {
+      "name": "Calibration",
+      "type": "std.calibration",
+      "scope": "configuration",
+      "value": {
+        "frame": "image",
+        "pixel_size": {
+          "value": 0.1,
+          "unit": "mm"
+        }
+      },
+      "description": "The size of a pixel on the part."
+    },
+    "block_roi": {
+      "name": "Block ROI",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "part",
+          "x": -12.8,
+          "y": -6.1
+        },
+        "width": 10,
+        "height": 10,
+        "angle": {
+          "value": 164.91,
+          "unit": "deg"
+        }
+      },
+      "description": "A square inside the block, in the part frame."
+    },
+    "ring_roi": {
+      "name": "Ring ROI",
+      "type": "example.annulus",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "part",
+          "x": 0,
+          "y": 0
+        },
+        "inner_radius": 28,
+        "outer_radius": 34
+      },
+      "description": "A ring around the part that must be clear (no foreign material), in the part frame."
+    },
+    "block_nominal": {
+      "name": "Block Nominal",
+      "type": "std.area",
+      "scope": "configuration",
+      "value": {
+        "value": 1,
+        "unit": "mm2"
+      },
+      "description": "The foreground area expected in the block ROI."
+    },
+    "block_tolerance": {
+      "name": "Block Tolerance",
+      "type": "std.area",
+      "scope": "configuration",
+      "value": {
+        "value": 0.08,
+        "unit": "mm2"
+      },
+      "description": "How far the block area may deviate on either side."
+    },
+    "ring_nominal": {
+      "name": "Ring Nominal",
+      "type": "std.area",
+      "scope": "constant",
+      "value": {
+        "value": 0,
+        "unit": "mm2"
+      },
+      "description": "A clear ring has no foreground."
+    },
+    "ring_allowance": {
+      "name": "Ring Allowance",
+      "type": "std.area",
+      "scope": "configuration",
+      "value": {
+        "value": 0.02,
+        "unit": "mm2"
+      },
+      "description": "The foreground area allowed in the ring (noise)."
+    }
+  },
+  "outputs": {
+    "pass": {
+      "type": "core.bool",
+      "description": "Whether the part is accepted.",
+      "source": {
+        "node": "pass",
+        "port": "result"
+      }
+    },
+    "block_ok": {
+      "type": "core.bool",
+      "description": "Whether the block is complete.",
+      "source": {
+        "node": "block",
+        "port": "ok"
+      }
+    },
+    "ring_ok": {
+      "type": "core.bool",
+      "description": "Whether the ring is clear.",
+      "source": {
+        "node": "ring",
+        "port": "ok"
+      }
+    },
+    "block_area": {
+      "type": "core.float",
+      "unit": "mm2",
+      "description": "The foreground area in the block ROI.",
+      "source": {
+        "node": "block",
+        "port": "area"
+      }
+    },
+    "ring_area": {
+      "type": "core.float",
+      "unit": "mm2",
+      "description": "The foreground area in the ring ROI.",
+      "source": {
+        "node": "ring",
+        "port": "area"
+      }
+    },
+    "part_pixels": {
+      "type": "core.int",
+      "description": "The size of the located part in pixels.",
+      "source": {
+        "node": "locate",
+        "port": "area"
+      }
+    },
+    "fixture": {
+      "type": "std.fixture",
+      "description": "Where the part was found.",
+      "source": {
+        "node": "locate",
+        "port": "fixture"
+      }
+    },
+    "part_layer": {
+      "type": "std.drawing",
+      "description": "The part frame found by the fixture.",
+      "source": {
+        "node": "draw_part",
+        "port": "drawing"
+      }
+    },
+    "block_layer": {
+      "type": "std.drawing",
+      "description": "The block region, green when within tolerance.",
+      "source": {
+        "node": "draw_block",
+        "port": "drawing"
+      }
+    },
+    "ring_layer": {
+      "type": "std.drawing",
+      "description": "The ring region, green when clear.",
+      "source": {
+        "node": "draw_ring",
+        "port": "drawing"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "The outcome id of the part (good, bad, unknown, to_clean), one of the dataset's outcome definitions.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    }
+  },
+  "subgraphs": {
+    "measure": {
+      "name": "Measure region",
+      "description": "Places a region of interest of the part through the part's fixture, measures the foreground area inside it and checks it against its tolerance.",
+      "inputs": {
+        "mask": {
+          "type": "core.image",
+          "description": "The thresholded image."
+        },
+        "roi": {
+          "type": "std.region",
+          "description": "The region, in the part frame."
+        },
+        "fixture": {
+          "type": "std.fixture",
+          "description": "Where the part is in the image."
+        },
+        "calibration": {
+          "type": "std.calibration",
+          "description": "The size of a pixel of the image frame."
+        },
+        "nominal": {
+          "type": "std.area",
+          "description": "The expected foreground area."
+        },
+        "below": {
+          "type": "std.area",
+          "description": "How far the area may be below the nominal."
+        },
+        "above": {
+          "type": "std.area",
+          "description": "How far the area may be above the nominal."
+        }
+      },
+      "outputs": {
+        "ok": {
+          "type": "core.bool",
+          "description": "Whether the area is within its tolerance.",
+          "source": {
+            "node": "check",
+            "port": "ok"
+          }
+        },
+        "area": {
+          "type": "core.float",
+          "unit": "mm2",
+          "description": "The foreground area in square millimetres.",
+          "source": {
+            "node": "in_mm2",
+            "port": "number"
+          }
+        },
+        "pixels": {
+          "type": "std.pixel_area",
+          "description": "The number of foreground pixels.",
+          "source": {
+            "node": "measure",
+            "port": "pixels"
+          }
+        },
+        "placed": {
+          "type": "std.region",
+          "description": "The region where it was measured, in the image frame (drawn over the image).",
+          "source": {
+            "node": "place",
+            "port": "roi"
+          }
+        }
+      },
+      "nodes": {
+        "place": {
+          "type": "std.roi.place",
+          "type_version": 1,
+          "inputs": {
+            "roi": {
+              "input": "roi"
+            },
+            "fixture": {
+              "input": "fixture"
+            },
+            "image": {
+              "input": "mask"
+            }
+          }
+        },
+        "measure": {
+          "type": "std.measure.foreground_area",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "mask"
+            },
+            "roi": {
+              "connection": {
+                "node": "place",
+                "port": "roi"
+              }
+            },
+            "clipping": {
+              "const": "require_inside"
+            },
+            "calibration": {
+              "input": "calibration"
+            }
+          }
+        },
+        "check": {
+          "type": "std.measure.within_tolerance",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "connection": {
+                "node": "measure",
+                "port": "area"
+              }
+            },
+            "nominal": {
+              "input": "nominal"
+            },
+            "below": {
+              "input": "below"
+            },
+            "above": {
+              "input": "above"
+            }
+          }
+        },
+        "in_mm2": {
+          "type": "std.area.to_number",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "connection": {
+                "node": "measure",
+                "port": "area"
+              }
+            },
+            "unit": {
+              "const": "mm2"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "mask": {
+      "type": "std.image.threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "threshold": {
+          "input": "threshold"
+        }
+      }
+    },
+    "locate": {
+      "type": "std.fixture.locate",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "min_area": {
+          "const": 200
+        }
+      }
+    },
+    "block": {
+      "call": "measure",
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "roi": {
+          "variable": "block_roi"
+        },
+        "fixture": {
+          "connection": {
+            "node": "locate",
+            "port": "fixture"
+          }
+        },
+        "calibration": {
+          "variable": "calibration"
+        },
+        "nominal": {
+          "variable": "block_nominal"
+        },
+        "below": {
+          "variable": "block_tolerance"
+        },
+        "above": {
+          "variable": "block_tolerance"
+        }
+      }
+    },
+    "ring": {
+      "call": "measure",
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "roi": {
+          "variable": "ring_roi"
+        },
+        "fixture": {
+          "connection": {
+            "node": "locate",
+            "port": "fixture"
+          }
+        },
+        "calibration": {
+          "variable": "calibration"
+        },
+        "nominal": {
+          "variable": "ring_nominal"
+        },
+        "below": {
+          "variable": "ring_nominal"
+        },
+        "above": {
+          "variable": "ring_allowance"
+        }
+      }
+    },
+    "pass": {
+      "type": "std.logic.and",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "block",
+            "port": "ok"
+          }
+        },
+        "b": {
+          "connection": {
+            "node": "ring",
+            "port": "ok"
+          }
+        }
+      }
+    },
+    "draw_part": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "locate",
+            "port": "fixture"
+          }
+        },
+        "color": {
+          "const": "yellow"
+        },
+        "label": {
+          "const": "part"
+        }
+      }
+    },
+    "draw_block": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "block",
+            "port": "placed"
+          }
+        },
+        "color": {
+          "expression": "if $block.ok then \"lime\" else \"red\""
+        },
+        "label": {
+          "const": "block"
+        }
+      }
+    },
+    "draw_ring": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "ring",
+            "port": "placed"
+          }
+        },
+        "color": {
+          "expression": "if $ring.ok then \"lime\" else \"red\""
+        },
+        "label": {
+          "const": "ring"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $block.ok then \"bad\" else if $block.area < @review_below then \"unknown\" else if not $ring.ok then \"to_clean\" else \"good\""
+        }
+      }
+    }
+  }
+}

@@ -590,6 +590,8 @@ export class FakeBackend implements Backend {
   folders: Record<string, string[]> = { '/images': ['nominal.pgm', 'debris.pgm', 'missing.pgm'] };
   /** The outcome `runBatch` gives a sample, by name (default `accepted`). */
   batchOutcomes: Record<string, Outcome> = {};
+  /** The outcome id a batch classifying by outcome gives a sample, by name (default `good`). */
+  batchClassifications: Record<string, string> = {};
   /** When set, `runBatch` waits for it before answering (to test progress and cancel). */
   batchGate: Promise<void> | null = null;
   batchCancelled = false;
@@ -662,7 +664,9 @@ export class FakeBackend implements Backend {
     if (this.batchGate) await this.batchGate;
     const samples = (this.dataset?.dataset.samples ?? []).filter((s) => request.samples.length === 0 || request.samples.includes(s.id));
     const results: SampleResult[] = samples.map((s) => {
-      const outcome: Outcome = this.batchCancelled ? 'cancelled' : (this.batchOutcomes[s.name] ?? 'accepted');
+      const classifying = request.outcome !== undefined && request.outcome !== null;
+      const outcome: Outcome = this.batchCancelled ? 'cancelled' : (this.batchOutcomes[s.name] ?? (classifying ? 'classified' : 'accepted'));
+      const classification = outcome === 'classified' ? (this.batchClassifications[s.name] ?? 'good') : undefined;
       const expected = s.expected ?? 'unknown';
       const agrees =
         expected === 'unknown' || outcome === 'invalid' || outcome === 'cancelled'
@@ -673,6 +677,7 @@ export class FakeBackend implements Backend {
         name: s.name,
         outcome,
         duration_ms: 1,
+        ...(classification === undefined ? {} : { classification }),
         expected,
         ...(agrees === undefined ? {} : { agrees }),
         ...(outcome === 'invalid' ? { reason: 'locate (localization-failed): no part found' } : {}),
@@ -682,13 +687,22 @@ export class FakeBackend implements Backend {
     const pair = (e: string, o: Outcome) => results.filter((r) => r.expected === e && r.outcome === o).length;
     return {
       schema: 'openvision.batch',
-      schema_version: 1,
+      schema_version: 2,
       dataset: this.dataset?.dataset.name ?? '',
       workflow: 'w',
       input: request.input,
       verdict: request.verdict ?? 'pass',
+      outcomes: [],
       results,
-      counts: { accepted: count('accepted'), rejected: count('rejected'), invalid: count('invalid'), cancelled: count('cancelled') },
+      counts: {
+        accepted: count('accepted'),
+        rejected: count('rejected'),
+        classified: 0,
+        invalid: count('invalid'),
+        cancelled: count('cancelled'),
+        by_outcome: {},
+      },
+      confusion: {},
       agreement: {
         good_accepted: pair('good', 'accepted'),
         good_rejected: pair('good', 'rejected'),

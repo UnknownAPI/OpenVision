@@ -67,21 +67,80 @@ returned `BatchJob` owns everything it needs and runs without the session
   nodes first, so nothing carries over between parts. The budget applies to
   each sample's run.
 
+- `request.outcome` (instead of a verdict) is a `core.string` workflow
+  output that names each part's **outcome**, one of the dataset's outcome
+  definitions (see *Outcomes* below). Giving both is refused.
+
 Each sample gets one outcome, and they are never merged (invariant 9):
 
 | Outcome | When |
 | --- | --- |
 | `accepted` | the run completed and the verdict is valid and `true` |
 | `rejected` | the run completed and the verdict is valid and `false` |
-| `invalid` | the run failed, the verdict is invalid, or the file is missing; `reason` names the failing node and its error code, e.g. `locate (localization-failed): no part found …` |
+| `classified` | classifying by outcome: the run completed and the outcome output named a defined outcome (`classification`), including "unknown" or "manual review" |
+| `invalid` | the run failed, the verdict (or outcome) is invalid or names an outcome the dataset does not define, or the file is missing; `reason` names the failing node and its error code, e.g. `locate (localization-failed): no part found …` |
 | `cancelled` | the batch was cancelled before or during the sample |
 
 `agrees` compares the verdict with `expected` (good ↔ accepted, defective
 ↔ rejected); it is absent for samples without an expectation and for
-invalid or cancelled ones, which count against neither. The report
-(`openvision.batch`, version 1) has `results` in run order, `counts` per
-outcome, and `agreement` (good accepted, good rejected = false rejects,
-defective accepted = escapes, defective rejected).
+invalid or cancelled ones, which count against neither. Classifying by
+outcome, `agrees` compares `classification` with `expected_outcome`. The
+report (`openvision.batch`, version 2) has `results` in run order,
+`counts` (per status, and `by_outcome` per outcome id), `agreement` (good
+accepted, good rejected = false rejects, defective accepted = escapes,
+defective rejected), `outcomes` (the definitions used) and `confusion`
+(expected outcome → found outcome → count). Version 2 added the outcome
+fields; `verdict` is absent when the batch classifies by outcome.
+
+## Outcomes
+
+An inspection's result is not always accept or reject: a part may be good,
+bad, to clean, to rework, unknown or for manual review. The execution status
+(completed, failed = invalid, cancelled) is kept apart from these
+application-defined outcomes: "unknown" is a valid answer of an inspection
+that ran, a failed run is no answer at all.
+
+A dataset defines its outcomes in the manifest (format version 2):
+
+| Field | Meaning |
+| --- | --- |
+| `id` | stable identifier the workflow publishes (lower-case letters, digits, `_`, `-`) |
+| `name`, `description` | for people |
+| `color` | how frontends show it (`#rrggbb`) |
+| `order` | listing order |
+| `severity` | higher is worse; 0 needs nothing done |
+| `routing` | a code an application routes parts by (a bin, a station); OpenVision never interprets it, and no production routing exists |
+| `acceptance` | `accept`, `reject`, `rework`, `review` or `undecided` |
+
+A sample's `expected_outcome` is ground truth, like `expected`, and must be
+a defined id. `DatasetEdit::SetOutcomes` and `SetExpectedOutcome` change
+them (refused if a sample would expect an undefined outcome). A manifest
+that uses no outcomes is still written as version 1, which older builds
+read; version 1 files are read unchanged.
+
+The workflow decides the outcome itself, from its measurements: typically
+a `std.value.identity` node with an expression, e.g.
+`if not $block.ok then "bad" else if $block.area < @review_below then "unknown" else if not $ring.ok then "to_clean" else "good"`.
+The boolean `pass` output can stay next to it; a batch uses one or the
+other. A workflow returning several parts' results (a list of structures
+with an outcome each) is possible with `for_each` over parts; the batch
+classifies one outcome per sample.
+
+```sh
+ov batch examples/inspection-outcomes/inspection_outcomes.ovflow.json   examples/inspection-outcomes/parts.ovdata.json   --input image_path --outcome outcome --json
+```
+
+`examples/inspection-outcomes` is the demonstration: synthetic parts
+classified good (3), to clean (debris in the ring), unknown (the block
+within tolerance but inside the review band) and bad (a short block), and
+two invalid inspections (a round blob without orientation, a missing file).
+Tests: session `a_batch_classifies_parts_into_application_defined_outcomes`,
+`an_undefined_outcome_or_a_wrong_output_is_refused_never_counted`,
+`outcome_definitions_are_checked_and_a_manifest_without_them_stays_version_one`;
+CLI `a_batch_by_outcome_counts_each_outcome_and_keeps_invalid_runs_apart`;
+MCP `an_agent_classifies_a_dataset_into_outcomes_with_invalid_runs_apart`;
+the Dataset tab (outcome output, expected outcome per sample, counts in the
+outcomes' colours): `panels/datasets.test.ts`.
 
 ```sh
 ov dataset parts.ovdata.json --import images/          # create or extend
@@ -111,6 +170,9 @@ is `dataset-io`; an unknown sample `unknown-sample`. Test:
 
 ## Not implemented
 
+- Several parts per sample in a batch report (one outcome per sample;
+  per-part outcomes are workflow outputs, not batch rows).
+- Routing parts by outcome (`routing` is only a description).
 - Parallel batch execution: samples run one after another on one thread.
 - Storing batch results, comparing two batches, or computing metrics
   beyond the four agreement counts.

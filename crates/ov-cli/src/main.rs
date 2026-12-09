@@ -143,6 +143,10 @@ enum Command {
         /// part [default: the only `core.bool` output].
         #[arg(long, value_name = "ID")]
         verdict: Option<String>,
+        /// A `core.string` output naming each part's outcome, one of the
+        /// dataset's outcome ids: classify by it instead of a verdict.
+        #[arg(long, value_name = "ID", conflicts_with = "verdict")]
+        outcome: Option<String>,
         /// Run only this sample. Repeatable; default: every sample.
         #[arg(long = "sample", value_name = "ID")]
         samples: Vec<String>,
@@ -364,6 +368,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             dataset,
             input,
             verdict,
+            outcome,
             samples,
             max_duration_ms,
             json,
@@ -374,6 +379,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             BatchArgs {
                 input,
                 verdict,
+                outcome,
                 samples,
                 max_duration_ms,
             },
@@ -392,6 +398,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
 struct BatchArgs {
     input: String,
     verdict: Option<String>,
+    outcome: Option<String>,
     samples: Vec<String>,
     max_duration_ms: Option<u64>,
 }
@@ -472,6 +479,7 @@ fn batch(
     let request = BatchRequest {
         input: interface(&args.input)?,
         verdict: args.verdict.as_deref().map(interface).transpose()?,
+        outcome: args.outcome.as_deref().map(interface).transpose()?,
         samples: args.samples.into_iter().map(SampleId).collect(),
     };
     let budget = Budget {
@@ -501,6 +509,7 @@ fn batch(
         let outcome = match result.outcome {
             Outcome::Accepted => "accepted",
             Outcome::Rejected => "rejected",
+            Outcome::Classified => result.classification.as_deref().unwrap_or("classified"),
             Outcome::Invalid => "INVALID",
             Outcome::Cancelled => "cancelled",
         };
@@ -517,10 +526,30 @@ fn batch(
         eprintln!("{:<10} {}{disagrees}{reason}", outcome, result.name);
     });
     let counts = &report.counts;
-    eprintln!(
-        "{} accepted, {} rejected, {} invalid, {} cancelled",
-        counts.accepted, counts.rejected, counts.invalid, counts.cancelled
-    );
+    if report.outcome.is_some() {
+        let per: Vec<String> = report
+            .outcomes
+            .iter()
+            .map(|o| {
+                format!(
+                    "{} {}",
+                    counts.by_outcome.get(&o.id).copied().unwrap_or(0),
+                    o.id
+                )
+            })
+            .collect();
+        eprintln!(
+            "{}; {} invalid, {} cancelled",
+            per.join(", "),
+            counts.invalid,
+            counts.cancelled
+        );
+    } else {
+        eprintln!(
+            "{} accepted, {} rejected, {} invalid, {} cancelled",
+            counts.accepted, counts.rejected, counts.invalid, counts.cancelled
+        );
+    }
     let all_good = counts.invalid == 0
         && counts.cancelled == 0
         && report.results.iter().all(|r| r.agrees != Some(false));

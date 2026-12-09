@@ -56,7 +56,7 @@ fn the_demonstration_dataset_keeps_accepted_rejected_and_invalid_apart() {
     let report = stdout_json(&output);
     assert_eq!(
         report["counts"],
-        serde_json::json!({"accepted": 3, "rejected": 2, "invalid": 4, "cancelled": 0}),
+        serde_json::json!({"accepted": 3, "rejected": 2, "classified": 0, "invalid": 4, "cancelled": 0, "by_outcome": {}}),
         "{report:#}"
     );
     assert_eq!(report["agreement"]["good_accepted"], 3);
@@ -128,4 +128,57 @@ fn a_run_of_the_demonstration_publishes_its_measurements_and_layers() {
         .map(|n| n["node"].as_str().unwrap())
         .collect();
     assert_eq!(nested, ["block", "ring"]);
+}
+
+/// `examples/inspection-outcomes`: the same inspection classifying parts
+/// into the dataset's outcomes; unknown is an outcome, a failed run is not.
+#[test]
+fn a_batch_by_outcome_counts_each_outcome_and_keeps_invalid_runs_apart() {
+    let output = ov(&[
+        "batch",
+        "examples/inspection-outcomes/inspection_outcomes.ovflow.json",
+        "examples/inspection-outcomes/parts.ovdata.json",
+        "--input",
+        "image_path",
+        "--outcome",
+        "outcome",
+        "--json",
+    ]);
+    assert_eq!(output.status.code(), Some(1), "two samples are invalid");
+    let report = stdout_json(&output);
+    assert_eq!(report["schema"], "openvision.batch");
+    assert_eq!(report["schema_version"], 2);
+    assert_eq!(
+        report["counts"]["by_outcome"],
+        serde_json::json!({"good": 3, "to_clean": 1, "unknown": 1, "bad": 1}),
+        "{report:#}"
+    );
+    assert_eq!(report["counts"]["invalid"], 2);
+    assert!(
+        report["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["agrees"] != false),
+        "every classification agrees with its expected outcome"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("3 good, 1 to_clean, 1 unknown, 1 bad; 2 invalid"),
+        "{stderr}"
+    );
+
+    // A verdict and an outcome together are refused (by the arguments).
+    let both = ov(&[
+        "batch",
+        "examples/inspection-outcomes/inspection_outcomes.ovflow.json",
+        "examples/inspection-outcomes/parts.ovdata.json",
+        "--input",
+        "image_path",
+        "--outcome",
+        "outcome",
+        "--verdict",
+        "pass",
+    ]);
+    assert_eq!(both.status.code(), Some(2));
 }

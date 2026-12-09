@@ -157,6 +157,7 @@ fn a_batch_keeps_rejected_parts_and_invalid_inspections_apart() {
     let request = BatchRequest {
         input: id("image_path"),
         verdict: Some(id("pass")),
+        outcome: None,
         samples: Vec::new(),
     };
     let job = session
@@ -215,6 +216,7 @@ fn every_sample_of_a_batch_runs_within_the_budget() {
     let request = BatchRequest {
         input: id("image_path"),
         verdict: Some(id("pass")),
+        outcome: None,
         samples: Vec::new(),
     };
     // Two operations are far too few for the inspection: every sample
@@ -242,6 +244,7 @@ fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
     let request = BatchRequest {
         input: id("image_path"),
         verdict: None,
+        outcome: None,
         samples: Vec::new(),
     };
     // The workflow has several boolean outputs: the verdict must be chosen.
@@ -268,6 +271,7 @@ fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
     let request = BatchRequest {
         input: id("image_path"),
         verdict: Some(id("pass")),
+        outcome: None,
         samples: vec![debris.clone(), nominal.clone()],
     };
     let report = session
@@ -307,6 +311,7 @@ fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
     ));
     let wrong_verdict = BatchRequest {
         verdict: Some(id("block_area")),
+        outcome: None,
         ..request.clone()
     };
     assert!(matches!(
@@ -438,5 +443,206 @@ fn a_thumbnail_is_the_sample_image_reduced_through_the_hosts_reader() {
     assert_eq!(
         open.thumbnail(&first, 64, &read).unwrap_err().code(),
         "dataset-io"
+    );
+}
+
+fn outcomes_example() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/inspection-outcomes")
+}
+
+fn outcomes_session() -> Session {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    registry
+        .load(&ov_ext_example::ExampleSpatialExtension)
+        .unwrap();
+    let mut session = Session::new(Arc::new(registry));
+    session
+        .open(&outcomes_example().join("inspection_outcomes.ovflow.json"))
+        .unwrap();
+    session
+}
+
+#[test]
+fn a_batch_classifies_parts_into_application_defined_outcomes() {
+    let session = outcomes_session();
+    let folder = outcomes_example();
+    let dataset = Dataset::load(&folder.join("parts.ovdata.json")).unwrap();
+    assert_eq!(
+        dataset
+            .outcomes_in_order()
+            .iter()
+            .map(|o| o.id.as_str())
+            .collect::<Vec<_>>(),
+        ["good", "to_clean", "unknown", "bad"]
+    );
+    let request = BatchRequest {
+        input: id("image_path"),
+        verdict: None,
+        outcome: Some(id("outcome")),
+        samples: Vec::new(),
+    };
+    let report = session
+        .begin_batch(&dataset, &folder, &request, Budget::default())
+        .unwrap()
+        .execute(&CancellationToken::new(), |_| {});
+    let by_name = |name: &str| {
+        report
+            .results
+            .iter()
+            .find(|r| r.name == name)
+            .unwrap()
+            .clone()
+    };
+    for (name, outcome) in [
+        ("nominal", "good"),
+        ("rotated", "good"),
+        ("debris", "to_clean"),
+        ("marginal", "unknown"),
+        ("short_block", "bad"),
+    ] {
+        let result = by_name(name);
+        assert_eq!(result.outcome, Outcome::Classified, "{name}");
+        assert_eq!(result.classification.as_deref(), Some(outcome), "{name}");
+        assert_eq!(result.agrees, Some(true), "{name}");
+    }
+    // "unknown" is a valid outcome; a run that cannot judge the part is not.
+    let round = by_name("round");
+    assert_eq!(round.outcome, Outcome::Invalid);
+    assert!(round.classification.is_none());
+    assert!(round.reason.unwrap().contains("localization-ambiguous"));
+    assert_eq!(by_name("gone").outcome, Outcome::Invalid);
+
+    let counts = &report.counts;
+    assert_eq!((counts.classified, counts.invalid), (6, 2));
+    assert_eq!((counts.accepted, counts.rejected), (0, 0));
+    assert_eq!(counts.by_outcome["good"], 3);
+    assert_eq!(counts.by_outcome["unknown"], 1);
+    assert_eq!(report.confusion["to_clean"]["to_clean"], 1);
+    assert_eq!(report.verdict, None);
+    assert_eq!(report.outcome, Some(id("outcome")));
+    assert_eq!(report.outcomes.len(), 4);
+
+    let json = serde_json::to_value(&report).unwrap();
+    assert_eq!(json["schema_version"], 2);
+    assert!(json.get("verdict").is_none());
+    assert_eq!(json["results"][4]["classification"], "unknown");
+}
+
+#[test]
+fn an_undefined_outcome_or_a_wrong_output_is_refused_never_counted() {
+    let session = outcomes_session();
+    let folder = outcomes_example();
+    let mut dataset = Dataset::load(&folder.join("parts.ovdata.json")).unwrap();
+    let run = |dataset: &Dataset, request: &BatchRequest| {
+        session.begin_batch(dataset, &folder, request, Budget::default())
+    };
+    let request = |verdict: Option<&str>, outcome: Option<&str>| BatchRequest {
+        input: id("image_path"),
+        verdict: verdict.map(id),
+        outcome: outcome.map(id),
+        samples: vec![SampleId("s000004".into())],
+    };
+    // Both, or a non-string output: refused before anything runs.
+    assert!(matches!(
+        run(&dataset, &request(Some("pass"), Some("outcome"))),
+        Err(SessionError::Batch(_))
+    ));
+    assert!(matches!(
+        run(&dataset, &request(None, Some("block_area"))),
+        Err(SessionError::Batch(m)) if m.contains("core.string")
+    ));
+    // The boolean verdict still works on the same workflow.
+    let report = run(&dataset, &request(Some("pass"), None))
+        .unwrap()
+        .execute(&CancellationToken::new(), |_| {});
+    assert_eq!(report.results[0].outcome, Outcome::Rejected);
+
+    // An outcome the dataset does not define makes the sample invalid.
+    dataset
+        .apply(
+            &folder,
+            DatasetEdit::SetOutcomes {
+                outcomes: dataset
+                    .outcomes
+                    .iter()
+                    .filter(|o| o.id != "to_clean")
+                    .cloned()
+                    .collect(),
+            },
+        )
+        .unwrap_err();
+    dataset
+        .apply(
+            &folder,
+            DatasetEdit::SetExpectedOutcome {
+                sample: SampleId("s000004".into()),
+                outcome: None,
+            },
+        )
+        .unwrap();
+    dataset
+        .apply(
+            &folder,
+            DatasetEdit::SetOutcomes {
+                outcomes: dataset
+                    .outcomes
+                    .iter()
+                    .filter(|o| o.id != "to_clean")
+                    .cloned()
+                    .collect(),
+            },
+        )
+        .unwrap();
+    let report = run(&dataset, &request(None, Some("outcome")))
+        .unwrap()
+        .execute(&CancellationToken::new(), |_| {});
+    assert_eq!(report.results[0].outcome, Outcome::Invalid);
+    assert!(
+        report.results[0]
+            .reason
+            .as_ref()
+            .unwrap()
+            .contains("to_clean")
+    );
+    assert!(report.counts.by_outcome.is_empty());
+}
+
+#[test]
+fn outcome_definitions_are_checked_and_a_manifest_without_them_stays_version_one() {
+    let scratch = Scratch::new("outcome-format");
+    let folder = scratch.0.as_path();
+    let mut dataset = Dataset::new("plain");
+    let file = folder.join("plain.ovdata.json");
+    dataset.save(&file).unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("\"format_version\": 1"), "{text}");
+
+    let loaded = Dataset::load(&outcomes_example().join("parts.ovdata.json")).unwrap();
+    dataset.outcomes = loaded.outcomes.clone();
+    dataset.save(&file).unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("\"format_version\": 2"));
+    assert_eq!(Dataset::load(&file).unwrap(), dataset);
+
+    let bad = |patch: &str| {
+        let text = std::fs::read_to_string(outcomes_example().join("parts.ovdata.json"))
+            .unwrap()
+            .replacen("\"id\": \"to_clean\"", patch, 1);
+        Dataset::from_json(&text).unwrap_err()
+    };
+    assert!(bad("\"id\": \"good\"").contains("defined twice"));
+    assert!(bad("\"id\": \"To Clean\"").contains("is not an outcome id"));
+    // A sample expecting an undefined outcome.
+    assert!(bad("\"id\": \"to_wash\"").contains("does not define"));
+    // A newer format is refused with a clear message.
+    let newer = std::fs::read_to_string(outcomes_example().join("parts.ovdata.json"))
+        .unwrap()
+        .replace("\"format_version\": 2", "\"format_version\": 3");
+    assert!(
+        Dataset::from_json(&newer)
+            .unwrap_err()
+            .contains("version 3")
     );
 }

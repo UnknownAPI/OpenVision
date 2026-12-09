@@ -23,14 +23,24 @@
   const OUTCOME_CLASS: Record<Outcome, string> = {
     accepted: 'text-success',
     rejected: 'text-warning',
+    classified: '',
     invalid: 'text-destructive font-semibold',
     cancelled: 'text-muted-foreground',
   };
   const counts = $derived.by(() => {
-    const totals = { accepted: 0, rejected: 0, invalid: 0, cancelled: 0 };
-    for (const result of data.results.values()) totals[result.outcome] += 1;
-    return totals;
+    const totals = { accepted: 0, rejected: 0, classified: 0, invalid: 0, cancelled: 0 };
+    const byOutcome = new Map<string, number>();
+    for (const result of data.results.values()) {
+      totals[result.outcome] += 1;
+      if (result.classification) byOutcome.set(result.classification, (byOutcome.get(result.classification) ?? 0) + 1);
+    }
+    return { ...totals, byOutcome };
   });
+  /** An outcome id as people read it, with its colour. */
+  const outcomeOf = (id: string) => {
+    const definition = data.outcomes.find((o) => o.id === id);
+    return { name: definition?.name ?? id, color: definition?.color ?? null, description: definition?.description ?? '' };
+  };
   const disagreements = $derived([...data.results.values()].filter((r) => r.agrees === false).length);
 
   function onkeydown(event: KeyboardEvent): void {
@@ -85,6 +95,18 @@
           {#each data.boolOutputs as id (id)}<option value={id}>{id}</option>{/each}
         </select>
       </label>
+      <label class="flex items-center gap-1" title="A string output naming each part's outcome (good, to clean, unknown …), one of the dataset's outcomes; none: classify by the verdict">
+        outcome
+        <select
+          class="rounded border bg-background px-1"
+          value={data.outcomeOutput ?? ''}
+          onchange={(e) => (data.outcome = e.currentTarget.value)}
+          data-testid="dataset-outcome"
+        >
+          <option value="">— (verdict)</option>
+          {#each data.stringOutputs as id (id)}<option value={id}>{id}</option>{/each}
+        </select>
+      </label>
       {#if data.batchRunning}
         <Button variant="ghost" size="xs" onclick={() => data.cancelBatch()} data-testid="batch-cancel">Cancel batch</Button>
         <span class="text-muted-foreground" data-testid="batch-progress">{data.progress?.results.length ?? 0} of {data.progress?.total ?? 0}</span>
@@ -92,16 +114,24 @@
         <Button
           variant="ghost"
           size="xs"
-          disabled={!data.target || !data.verdictOutput || data.samples.length === 0 || !model.doc?.valid}
-          title={!data.target ? 'The workflow has no string input for the image path' : !data.verdictOutput ? 'Choose the boolean output that is the verdict' : 'Run the workflow over the listed samples'}
+          disabled={!data.target || (!data.verdictOutput && !data.outcomeOutput) || data.samples.length === 0 || !model.doc?.valid}
+          title={!data.target ? 'The workflow has no string input for the image path' : !data.verdictOutput && !data.outcomeOutput ? 'Choose the boolean output that is the verdict, or an outcome output' : 'Run the workflow over the listed samples'}
           onclick={() => data.runBatch()}
           data-testid="batch-run">Run batch</Button
         >
       {/if}
       {#if data.results.size > 0}
         <span data-testid="batch-counts">
-          <span class={OUTCOME_CLASS.accepted}>{counts.accepted} accepted</span> ·
-          <span class={OUTCOME_CLASS.rejected}>{counts.rejected} rejected</span> ·
+          {#if counts.classified > 0}
+            {#each [...counts.byOutcome] as [id, n] (id)}
+              {@const o = outcomeOf(id)}
+              <span style:color={o.color} title={o.description} data-testid="batch-count-{id}">{n} {o.name}</span> ·
+            {/each}
+          {/if}
+          {#if counts.accepted + counts.rejected > 0 || counts.classified === 0}
+            <span class={OUTCOME_CLASS.accepted}>{counts.accepted} accepted</span> ·
+            <span class={OUTCOME_CLASS.rejected}>{counts.rejected} rejected</span> ·
+          {/if}
           <span class={OUTCOME_CLASS.invalid}>{counts.invalid} invalid</span>
           {#if counts.cancelled > 0}· <span class={OUTCOME_CLASS.cancelled}>{counts.cancelled} cancelled</span>{/if}
           {#if disagreements > 0}· <span class="text-destructive">{disagreements} disagree with expected</span>{/if}
@@ -175,6 +205,18 @@
                 >
                   {#each EXPECTED as e (e)}<option value={e}>{e}</option>{/each}
                 </select>
+                {#if data.outcomes.length > 0}
+                  <select
+                    class="rounded border bg-background px-1"
+                    value={sample.expected_outcome ?? ''}
+                    onchange={(e) => data.setExpectedOutcome(sample.id, e.currentTarget.value || null)}
+                    aria-label="Expected outcome for {sample.name}"
+                    data-testid="expected-outcome-{sample.id}"
+                  >
+                    <option value="">—</option>
+                    {#each data.outcomes as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
+                  </select>
+                {/if}
               </td>
               <td class="px-2">
                 {#each sample.tags ?? [] as tag (tag)}
@@ -197,7 +239,12 @@
               </td>
               <td class="px-2" data-testid="outcome-{sample.id}">
                 {#if result}
-                  <span class={OUTCOME_CLASS[result.outcome]} title={result.reason ?? ''}>{result.outcome}</span>
+                  {#if result.classification}
+                    {@const o = outcomeOf(result.classification)}
+                    <span class="font-semibold" style:color={o.color} title={o.description}>{o.name}</span>
+                  {:else}
+                    <span class={OUTCOME_CLASS[result.outcome]} title={result.reason ?? ''}>{result.outcome}</span>
+                  {/if}
                   {#if result.agrees === false}<span class="text-destructive" title="The verdict disagrees with the expected classification">≠ expected</span>{/if}
                   {#if result.reason}<span class="text-muted-foreground">{result.reason}</span>{/if}
                 {/if}

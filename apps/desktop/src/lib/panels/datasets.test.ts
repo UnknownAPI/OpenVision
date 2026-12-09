@@ -161,6 +161,48 @@ describe('the dataset panel', () => {
     expect(backend.callsTo('runBatch')).toEqual([[{ input: 'image_path', verdict: 'pass', samples: ['s000002', 's000003'] }]]);
   });
 
+  it('classifies by an outcome output into the outcomes of the dataset, unknown apart from invalid', async () => {
+    const backend = new FakeBackend();
+    backend.doc = structuredClone(backend.doc);
+    backend.doc.workflow.outputs['outcome'] = { description: 'The outcome id.', source: { node: 'compare', port: 'result' }, type: 'core.string' } as never;
+    const model = new AppModel(backend);
+    await model.init();
+    model.bottomTab = 'dataset';
+    render(BottomPanel, { model });
+    await fireEvent.click(screen.getByTestId('dataset-new'));
+    await fireEvent.click(await screen.findByTestId('dataset-import'));
+    await waitFor(() => expect(screen.getByTestId('sample-s000001')).toBeTruthy());
+    // Without outcome definitions the batch classifies by the verdict.
+    expect((screen.getByTestId('dataset-outcome') as HTMLSelectElement).value).toBe('');
+    // The dataset defines outcomes (as a manifest of format version 2 does).
+    backend.dataset!.dataset.outcomes = [
+      { id: 'good', name: 'Good', color: '#22c55e', order: 0, severity: 0, acceptance: 'accept', description: '' },
+      { id: 'unknown', name: 'Unknown', color: '#a855f7', order: 1, severity: 1, acceptance: 'review', description: 'A person decides.' },
+    ];
+    await fireEvent.change(screen.getByLabelText('Expected for nominal'), { target: { value: 'good' } });
+    await waitFor(() => expect(screen.getByTestId('expected-outcome-s000003')).toBeTruthy());
+    expect((screen.getByTestId('dataset-outcome') as HTMLSelectElement).value).toBe('outcome');
+    await fireEvent.change(screen.getByTestId('expected-outcome-s000003'), { target: { value: 'unknown' } });
+    await waitFor(() => expect(backend.callsTo('editDataset').at(-1)).toEqual([{ op: 'set_expected_outcome', sample: 's000003', outcome: 'unknown' }]));
+
+    backend.batchClassifications = { nominal: 'unknown' };
+    backend.batchOutcomes = { missing: 'invalid' };
+    await fireEvent.click(screen.getByTestId('batch-run'));
+    await waitFor(() => expect(screen.getByTestId('batch-counts').textContent).toContain('1 Unknown'));
+    expect(backend.callsTo('runBatch')[0]).toEqual([{ input: 'image_path', verdict: null, outcome: 'outcome', samples: [] }]);
+    const counts = screen.getByTestId('batch-counts').textContent ?? '';
+    expect(counts).toContain('1 Good');
+    expect(counts).toContain('1 invalid');
+    expect(counts).not.toContain('accepted');
+    expect(screen.getByTestId('outcome-s000003').textContent).toContain('Unknown');
+    expect(screen.getByTestId('outcome-s000002').textContent).toContain('invalid');
+    // Back to the verdict: the batch asks for no outcome.
+    await fireEvent.change(screen.getByTestId('dataset-outcome'), { target: { value: '' } });
+    await fireEvent.click(screen.getByTestId('batch-run'));
+    await waitFor(() => expect(backend.callsTo('runBatch')).toHaveLength(2));
+    expect(backend.callsTo('runBatch')[1]).toEqual([{ input: 'image_path', verdict: 'pass', samples: [] }]);
+  });
+
   it('removes a sample only after confirmation; the image file is not touched', async () => {
     const { backend, model } = await withDataset();
     backend.confirmAnswer = false;

@@ -10,9 +10,13 @@ export type SampleResult = { sample: SampleId, name: string, outcome: Outcome,
 /**
  * Why the inspection is invalid or cancelled.
  */
-reason?: string, duration_ms: number, expected: Expected, 
+reason?: string, duration_ms: number, 
 /**
- * Whether the verdict agrees with the expected classification: `None`
+ * The outcome id the workflow named, for a classified sample.
+ */
+classification?: string, expected: Expected, expected_outcome?: string, 
+/**
+ * Whether the verdict (or outcome) agrees with the expected classification: `None`
  * when nothing is expected or the inspection gave no verdict.
  */
 agrees?: boolean, };

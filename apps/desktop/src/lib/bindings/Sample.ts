@@ -10,7 +10,12 @@ export type Sample = { id: SampleId,
  * Relative to the manifest's folder, with `/`; absolute for a linked
  * file outside it.
  */
-path: string, name: string, tags?: Array<string>, expected?: Expected, metadata?: { [key in string]: string }, 
+path: string, name: string, tags?: Array<string>, expected?: Expected, 
+/**
+ * The id of the outcome a person says the sample has (ground truth,
+ * one of the dataset's `outcomes`).
+ */
+expected_outcome?: string, metadata?: { [key in string]: string }, 
 /**
  * [`ov_engine::fnv1a64`] of the file when it was imported: tells that
  * the file was replaced since.

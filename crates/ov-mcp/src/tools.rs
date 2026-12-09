@@ -566,13 +566,14 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Run a batch",
             Permission::Run,
             false,
-            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications. Changes no file and not the document's last run.",
+            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false) or, with `outcome`, classified into one of the dataset's outcome definitions (the `core.string` output `outcome` names its id: good, to_clean, unknown … — unknown is a valid outcome, not a failure; counts per outcome and expected-against-found in `confusion`), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications. Changes no file and not the document's last run.",
             object(
                 json!({
                     "document": document(),
                     "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
                     "input": {"type": "string"},
-                    "verdict": {"type": "string", "description": "Default: the workflow's only `core.bool` output."},
+                    "verdict": {"type": "string", "description": "Default: the workflow's only `core.bool` output. Not with `outcome`."},
+                    "outcome": {"type": "string", "description": "A `core.string` output naming each part's outcome id; classifies by outcome instead of a verdict."},
                     "samples": {"type": "array", "items": {"type": "string"}, "description": "Sample ids, in run order; default: all."},
                     "budget": budget.clone()
                 }),

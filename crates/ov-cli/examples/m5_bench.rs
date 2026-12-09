@@ -203,6 +203,7 @@ fn main() {
     let request = BatchRequest {
         input: InterfaceId::new("image_path").unwrap(),
         verdict: Some(InterfaceId::new("pass").unwrap()),
+        outcome: None,
         samples: Vec::new(),
     };
     let folder = ov_session::dataset_folder(&dataset_path);

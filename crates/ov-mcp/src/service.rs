@@ -1470,6 +1470,7 @@ impl AgentService {
             "dataset": self.config.shown(path),
             "name": dataset.name,
             "description": dataset.description,
+            "outcomes": dataset.outcomes,
             "samples": samples,
             "listed": total,
             "total": dataset.samples.len(),
@@ -1626,6 +1627,7 @@ impl AgentService {
         let request = ov_session::BatchRequest {
             input,
             verdict: interface("verdict")?,
+            outcome: interface("outcome")?,
             samples,
         };
         let budget = self.budget(args)?;

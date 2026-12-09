@@ -21,6 +21,7 @@ fn workspace(name: &str) -> PathBuf {
         "foreground-ratio",
         "vision-studio",
         "raster-overlays",
+        "inspection-outcomes",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -891,7 +892,7 @@ fn datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart() {
         .clone();
     assert_eq!(
         report["counts"],
-        json!({"accepted": 3, "rejected": 2, "invalid": 2, "cancelled": 0}),
+        json!({"accepted": 3, "rejected": 2, "classified": 0, "invalid": 2, "cancelled": 0, "by_outcome": {}}),
         "{report}"
     );
     assert_eq!(report["agreement"]["defective_rejected"], 2);
@@ -1020,7 +1021,7 @@ fn the_vision_studio_demonstration_is_inspected_and_run_by_an_agent() {
         .clone();
     assert_eq!(
         report["counts"],
-        json!({"accepted": 3, "rejected": 2, "invalid": 4, "cancelled": 0}),
+        json!({"accepted": 3, "rejected": 2, "classified": 0, "invalid": 4, "cancelled": 0, "by_outcome": {}}),
         "{report}"
     );
 
@@ -1209,4 +1210,42 @@ fn raster_overlays_are_described_and_read_through_handles() {
         measured["measurement"]["values"][0]["pixels"], 5.0,
         "{measured}"
     );
+}
+
+#[test]
+fn an_agent_classifies_a_dataset_into_outcomes_with_invalid_runs_apart() {
+    let root = workspace("outcomes");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(
+        &mut s,
+        "inspection-outcomes/inspection_outcomes.ovflow.json",
+    );
+    let dataset = call(
+        &mut s,
+        "read_dataset",
+        json!({"dataset": "inspection-outcomes/parts.ovdata.json"}),
+    );
+    assert_eq!(dataset["outcomes"][2]["id"], "unknown", "{dataset}");
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "inspection-outcomes/parts.ovdata.json",
+               "input": "image_path", "outcome": "outcome"}),
+    )["report"]
+        .clone();
+    assert_eq!(
+        report["counts"]["by_outcome"],
+        json!({"good": 3, "to_clean": 1, "unknown": 1, "bad": 1}),
+        "{report}"
+    );
+    assert_eq!(report["counts"]["invalid"], 2);
+    assert_eq!(report["confusion"]["unknown"]["unknown"], 1);
+    assert!(report.get("verdict").is_none());
+    let both = fail(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "inspection-outcomes/parts.ovdata.json",
+               "input": "image_path", "outcome": "outcome", "verdict": "pass"}),
+    );
+    assert!(both.message.contains("not both"), "{}", both.message);
 }

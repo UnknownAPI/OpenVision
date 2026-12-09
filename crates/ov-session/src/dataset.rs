@@ -13,6 +13,13 @@
 //! sample is removed, so results, ground truth and later annotations can
 //! refer to them. The expected classification is ground truth entered by a
 //! person; nothing a run produces is written into it.
+//!
+//! Besides the good/defective classification a dataset may define its own
+//! inspection outcomes ([`OutcomeDefinition`]: good, to clean, unknown …)
+//! and give each sample the outcome expected of it. A batch classifies
+//! through a workflow output that names one of them (see `batch`). A
+//! manifest that uses outcomes is format version 2; one that does not is
+//! still written as version 1, which older builds read.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -20,7 +27,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub const DATASET_FORMAT: &str = "openvision.dataset";
-pub const DATASET_FORMAT_VERSION: u32 = 1;
+pub const DATASET_FORMAT_VERSION: u32 = 2;
+/// Most outcome definitions a dataset holds.
+pub const MAX_OUTCOMES: usize = 64;
 /// File name suffix of dataset manifests.
 pub const DATASET_SUFFIX: &str = ".ovdata.json";
 /// Most samples a dataset holds.
@@ -69,6 +78,62 @@ impl Expected {
     }
 }
 
+/// What an application does with parts of an outcome. Only a description
+/// for people and programs: a batch never routes parts.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Acceptance {
+    Accept,
+    Reject,
+    Rework,
+    Review,
+    /// The outcome makes no acceptance decision.
+    #[default]
+    Undecided,
+}
+
+/// An inspection outcome an application defines (good, bad, to clean,
+/// unknown …). A workflow classifies a part by publishing the outcome's
+/// `id`; "unknown" or "manual review" are ordinary, valid outcomes, unlike
+/// a failed run.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutcomeDefinition {
+    /// Stable identifier: lower-case letters, digits, `_` and `-`.
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// A CSS colour (`#rrggbb`) frontends show the outcome in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub color: Option<String>,
+    /// Where it is listed; ties keep the definition order.
+    #[serde(default)]
+    pub order: i32,
+    /// Higher is worse; 0 for an outcome that needs nothing done.
+    #[serde(default)]
+    pub severity: u32,
+    /// The code an application routes parts of this outcome by (a reject
+    /// bin, a cleaning station). Never interpreted by OpenVision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub routing: Option<String>,
+    #[serde(default)]
+    pub acceptance: Acceptance,
+}
+
+/// Whether `id` may name an outcome.
+pub fn valid_outcome_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+}
+
 /// One image of a dataset.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,6 +148,11 @@ pub struct Sample {
     pub tags: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Expected::is_unknown")]
     pub expected: Expected,
+    /// The id of the outcome a person says the sample has (ground truth,
+    /// one of the dataset's `outcomes`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub expected_outcome: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub metadata: BTreeMap<String, String>,
     /// [`ov_engine::fnv1a64`] of the file when it was imported: tells that
@@ -99,6 +169,9 @@ pub struct Dataset {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// The outcomes this dataset's parts are classified into, if any.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outcomes: Vec<OutcomeDefinition>,
     /// In import order.
     pub samples: Vec<Sample>,
     /// The number the next sample id gets; ids are never reused.
@@ -113,6 +186,8 @@ struct DatasetFile {
     name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    outcomes: Vec<OutcomeDefinition>,
     next_id: u64,
     samples: Vec<Sample>,
 }
@@ -191,6 +266,7 @@ impl Dataset {
         Self {
             name: bounded(name),
             description: String::new(),
+            outcomes: Vec::new(),
             samples: Vec::new(),
             next_id: 1,
         }
@@ -204,7 +280,7 @@ impl Dataset {
                 file.format
             ));
         }
-        if file.format_version != DATASET_FORMAT_VERSION {
+        if !(1..=DATASET_FORMAT_VERSION).contains(&file.format_version) {
             return Err(format!(
                 "dataset format version {} is not supported (this build reads version {DATASET_FORMAT_VERSION})",
                 file.format_version
@@ -219,12 +295,57 @@ impl Dataset {
                 return Err(format!("sample id `{}` appears twice", sample.id));
             }
         }
-        Ok(Self {
+        let dataset = Self {
             name: file.name,
             description: file.description,
+            outcomes: file.outcomes,
             samples: file.samples,
             next_id: file.next_id.max(1),
-        })
+        };
+        dataset.check_outcomes()?;
+        Ok(dataset)
+    }
+
+    /// Outcome ids are valid and unique, and every expected outcome is defined.
+    fn check_outcomes(&self) -> Result<(), String> {
+        if self.outcomes.len() > MAX_OUTCOMES {
+            return Err(format!("more than {MAX_OUTCOMES} outcomes"));
+        }
+        let mut ids = BTreeSet::new();
+        for outcome in &self.outcomes {
+            if !valid_outcome_id(&outcome.id) {
+                return Err(format!(
+                    "`{}` is not an outcome id (lower-case letters, digits, `_` and `-`)",
+                    outcome.id
+                ));
+            }
+            if !ids.insert(outcome.id.as_str()) {
+                return Err(format!("outcome `{}` is defined twice", outcome.id));
+            }
+        }
+        for sample in &self.samples {
+            if let Some(id) = &sample.expected_outcome {
+                if !ids.contains(id.as_str()) {
+                    return Err(format!(
+                        "sample `{}` expects outcome `{id}`, which the dataset does not define",
+                        sample.id
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The outcome definitions in the order they are listed.
+    pub fn outcomes_in_order(&self) -> Vec<&OutcomeDefinition> {
+        let mut sorted: Vec<&OutcomeDefinition> = self.outcomes.iter().collect();
+        sorted.sort_by_key(|o| o.order);
+        sorted
+    }
+
+    /// Whether the manifest needs format version 2.
+    fn uses_outcomes(&self) -> bool {
+        !self.outcomes.is_empty() || self.samples.iter().any(|s| s.expected_outcome.is_some())
     }
 
     /// Deterministic: fields in a fixed order, samples in import order,
@@ -232,9 +353,10 @@ impl Dataset {
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         let file = DatasetFile {
             format: DATASET_FORMAT.to_owned(),
-            format_version: DATASET_FORMAT_VERSION,
+            format_version: if self.uses_outcomes() { 2 } else { 1 },
             name: self.name.clone(),
             description: self.description.clone(),
+            outcomes: self.outcomes.clone(),
             next_id: self.next_id,
             samples: self.samples.clone(),
         };
@@ -328,6 +450,7 @@ impl Dataset {
                 name,
                 tags: BTreeSet::new(),
                 expected: Expected::Unknown,
+                expected_outcome: None,
                 metadata: BTreeMap::new(),
                 checksum,
             });
@@ -473,6 +596,18 @@ pub enum DatasetEdit {
         sample: SampleId,
         expected: Expected,
     },
+    /// Replaces the outcome definitions; fails if a sample expects an
+    /// outcome that is no longer defined.
+    SetOutcomes {
+        outcomes: Vec<OutcomeDefinition>,
+    },
+    /// Sets or clears the outcome a sample is expected to have.
+    SetExpectedOutcome {
+        sample: SampleId,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        outcome: Option<String>,
+    },
     SetTag {
         sample: SampleId,
         tag: String,
@@ -535,6 +670,16 @@ impl Dataset {
             }
             DatasetEdit::SetExpected { sample, expected } => {
                 changed.set_expected(&sample, expected)?;
+                Vec::new()
+            }
+            DatasetEdit::SetOutcomes { outcomes } => {
+                changed.outcomes = outcomes;
+                changed.check_outcomes().map_err(DatasetError::Invalid)?;
+                Vec::new()
+            }
+            DatasetEdit::SetExpectedOutcome { sample, outcome } => {
+                changed.sample_mut(&sample)?.expected_outcome = outcome;
+                changed.check_outcomes().map_err(DatasetError::Invalid)?;
                 Vec::new()
             }
             DatasetEdit::SetTag {

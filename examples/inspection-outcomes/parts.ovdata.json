@@ -1,0 +1,107 @@
+{
+  "format": "openvision.dataset",
+  "format_version": 2,
+  "name": "Parts with outcomes",
+  "description": "Synthetic parts (generated, not real industrial images) classified into four application-defined outcomes, with the outcome a person expects of each. Two samples cannot be judged: a round blob without orientation (the run fails) and a listed file that does not exist.",
+  "outcomes": [
+    {
+      "id": "good",
+      "name": "Good",
+      "description": "Within tolerance with margin and a clear ring.",
+      "color": "#22c55e",
+      "order": 0,
+      "severity": 0,
+      "routing": "line",
+      "acceptance": "accept"
+    },
+    {
+      "id": "to_clean",
+      "name": "To clean",
+      "description": "The part is right, but foreign material lies in the ring: clean it and inspect again.",
+      "color": "#eab308",
+      "order": 1,
+      "severity": 1,
+      "routing": "cleaning",
+      "acceptance": "rework"
+    },
+    {
+      "id": "unknown",
+      "name": "Unknown",
+      "description": "The block is within tolerance but too close to its limit to decide automatically: a person reviews the part.",
+      "color": "#a855f7",
+      "order": 2,
+      "severity": 2,
+      "routing": "manual-review",
+      "acceptance": "review"
+    },
+    {
+      "id": "bad",
+      "name": "Bad",
+      "description": "The block is out of tolerance: a permanent defect.",
+      "color": "#ef4444",
+      "order": 3,
+      "severity": 3,
+      "routing": "scrap",
+      "acceptance": "reject"
+    }
+  ],
+  "next_id": 9,
+  "samples": [
+    {
+      "id": "s000001",
+      "path": "nominal.pgm",
+      "name": "nominal",
+      "expected": "good",
+      "expected_outcome": "good"
+    },
+    {
+      "id": "s000002",
+      "path": "translated.pgm",
+      "name": "translated",
+      "expected": "good",
+      "expected_outcome": "good"
+    },
+    {
+      "id": "s000003",
+      "path": "rotated.pgm",
+      "name": "rotated",
+      "expected": "good",
+      "expected_outcome": "good"
+    },
+    {
+      "id": "s000004",
+      "path": "debris.pgm",
+      "name": "debris",
+      "expected_outcome": "to_clean"
+    },
+    {
+      "id": "s000005",
+      "path": "marginal.pgm",
+      "name": "marginal",
+      "expected_outcome": "unknown"
+    },
+    {
+      "id": "s000006",
+      "path": "short_block.pgm",
+      "name": "short_block",
+      "expected": "defective",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000007",
+      "path": "round.pgm",
+      "name": "round",
+      "tags": [
+        "invalid"
+      ]
+    },
+    {
+      "id": "s000008",
+      "path": "gone.pgm",
+      "name": "gone",
+      "tags": [
+        "invalid"
+      ]
+    }
+  ]
+}

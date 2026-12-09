@@ -370,7 +370,7 @@ async fn the_milestone_5_tools_answer_over_stdio_within_their_profiles() {
     .await;
     assert_eq!(
         structured(&batch)["report"]["counts"],
-        json!({"accepted": 3, "rejected": 2, "invalid": 2, "cancelled": 0})
+        json!({"accepted": 3, "rejected": 2, "classified": 0, "invalid": 2, "cancelled": 0, "by_outcome": {}})
     );
     let created = call(
         &client,

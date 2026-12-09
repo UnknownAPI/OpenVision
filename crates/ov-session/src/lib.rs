@@ -31,9 +31,10 @@ pub use batch::{
 };
 pub use clipboard::Fragment;
 pub use dataset::{
-    DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit, DatasetError,
-    DatasetView, Expected, FileCheck, MAX_SAMPLES, MAX_THUMBNAIL, OpenDataset, Sample,
-    SampleFilter, SampleId, dataset_folder, thumbnail,
+    Acceptance, DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit,
+    DatasetError, DatasetView, Expected, FileCheck, MAX_OUTCOMES, MAX_SAMPLES, MAX_THUMBNAIL,
+    OpenDataset, OutcomeDefinition, Sample, SampleFilter, SampleId, dataset_folder, thumbnail,
+    valid_outcome_id,
 };
 pub use edit::{EditCommand, EditError, Position};
 pub use functions::{FunctionSummary, FunctionUse, function_index};

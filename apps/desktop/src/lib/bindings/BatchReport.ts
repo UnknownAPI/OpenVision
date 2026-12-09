@@ -2,9 +2,19 @@
 import type { Agreement } from "./Agreement";
 import type { BatchCounts } from "./BatchCounts";
 import type { InterfaceId } from "./InterfaceId";
+import type { OutcomeDefinition } from "./OutcomeDefinition";
 import type { SampleResult } from "./SampleResult";
 
 /**
  * The machine-readable summary of a batch.
  */
-export type BatchReport = { schema: string, schema_version: number, dataset: string, workflow: string, input: InterfaceId, verdict: InterfaceId, results: Array<SampleResult>, counts: BatchCounts, agreement: Agreement, duration_ms: number, };
+export type BatchReport = { schema: string, schema_version: number, dataset: string, workflow: string, input: InterfaceId, verdict?: InterfaceId, outcome?: InterfaceId, 
+/**
+ * The dataset's outcome definitions, as the batch used them.
+ */
+outcomes: Array<OutcomeDefinition>, results: Array<SampleResult>, counts: BatchCounts, agreement: Agreement, 
+/**
+ * Classified samples with an expected outcome: expected id, then the
+ * id found, then how many.
+ */
+confusion: { [key in string]: { [key in string]: number } }, duration_ms: number, };

@@ -4,17 +4,23 @@
 //! request; the returned [`BatchJob`] runs without the session (a frontend
 //! runs it on a worker while the window stays responsive), one engine run
 //! per sample through the same executor, reset between samples so nothing
-//! carries over. Every sample gets one of four outcomes, kept apart:
+//! carries over. Every sample gets one of five outcomes, kept apart:
 //!
 //! - **accepted** / **rejected**: the run completed and the verdict output
 //!   (a `core.bool` workflow output) is valid and true / false;
+//! - **classified**: the batch classifies by an outcome output instead (a
+//!   `core.string` workflow output naming one of the dataset's outcome
+//!   definitions: good, to clean, unknown …), the run completed and named
+//!   one; "unknown" is such an outcome, not a failure;
 //! - **invalid**: the run failed, the verdict is invalid, or the sample's
 //!   file is gone — the inspection could not say anything about the part;
 //! - **cancelled**: the batch was cancelled before or during the sample.
 //!
-//! Invalid is never counted as accepted or rejected. Where a sample has an
-//! expected classification, the report says whether the verdict agrees
-//! with it; the expectation itself is never changed by a run.
+//! Invalid is never counted as accepted, rejected or classified. Where a
+//! sample has an expected classification (or expected outcome), the report
+//! says whether the verdict (or outcome) agrees with it; the expectation
+//! itself is never changed by a run. Counts are kept per outcome, and the
+//! report holds expected against found outcomes.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -24,11 +30,13 @@ use ov_core::{CancellationToken, InterfaceId, Value, core_types};
 use ov_engine::{Budget, Executor, RunOptions, RunStatus, TraceOptions, Validity};
 use serde::{Deserialize, Serialize};
 
-use crate::dataset::{Dataset, Expected, SampleId};
+use crate::dataset::{Dataset, Expected, OutcomeDefinition, SampleId};
 use crate::session::{RunRequest, Session, SessionError};
 
 pub const BATCH_SCHEMA: &str = "openvision.batch";
-pub const BATCH_SCHEMA_VERSION: u32 = 1;
+/// 2: outcome classification (`outcome`, `classification`, `by_outcome`,
+/// `confusion`); `verdict` is absent when the batch classifies by outcome.
+pub const BATCH_SCHEMA_VERSION: u32 = 2;
 
 /// What to run a batch on.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -40,6 +48,12 @@ pub struct BatchRequest {
     /// rejected (false); `None`: the workflow's only `core.bool` output.
     #[serde(default)]
     pub verdict: Option<InterfaceId>,
+    /// The `core.string` workflow output naming each part's outcome (one of
+    /// the dataset's outcome ids). Given: the batch classifies by it, and
+    /// no verdict may be given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub outcome: Option<InterfaceId>,
     /// The samples, in the order they run; empty: every sample.
     #[serde(default)]
     pub samples: Vec<SampleId>,
@@ -51,6 +65,9 @@ pub struct BatchRequest {
 pub enum Outcome {
     Accepted,
     Rejected,
+    /// The run completed and the outcome output named an outcome
+    /// ([`SampleResult::classification`]).
+    Classified,
     Invalid,
     Cancelled,
 }
@@ -67,8 +84,15 @@ pub struct SampleResult {
     #[cfg_attr(feature = "ts", ts(optional))]
     pub reason: Option<String>,
     pub duration_ms: f64,
+    /// The outcome id the workflow named, for a classified sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub classification: Option<String>,
     pub expected: Expected,
-    /// Whether the verdict agrees with the expected classification: `None`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub expected_outcome: Option<String>,
+    /// Whether the verdict (or outcome) agrees with the expected classification: `None`
     /// when nothing is expected or the inspection gave no verdict.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -80,8 +104,11 @@ pub struct SampleResult {
 pub struct BatchCounts {
     pub accepted: u32,
     pub rejected: u32,
+    pub classified: u32,
     pub invalid: u32,
     pub cancelled: u32,
+    /// Classified samples per outcome id.
+    pub by_outcome: BTreeMap<String, u32>,
 }
 
 /// Verdicts against expected classifications; samples without one, and
@@ -106,10 +133,20 @@ pub struct BatchReport {
     pub dataset: String,
     pub workflow: String,
     pub input: InterfaceId,
-    pub verdict: InterfaceId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub verdict: Option<InterfaceId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub outcome: Option<InterfaceId>,
+    /// The dataset's outcome definitions, as the batch used them.
+    pub outcomes: Vec<OutcomeDefinition>,
     pub results: Vec<SampleResult>,
     pub counts: BatchCounts,
     pub agreement: Agreement,
+    /// Classified samples with an expected outcome: expected id, then the
+    /// id found, then how many.
+    pub confusion: BTreeMap<String, BTreeMap<String, u32>>,
     pub duration_ms: f64,
 }
 
@@ -127,10 +164,21 @@ pub struct BatchJob {
     options: RunOptions,
     fixed: BTreeMap<InterfaceId, Value>,
     input: InterfaceId,
-    verdict: InterfaceId,
+    verdict: Option<InterfaceId>,
+    outcome: Option<InterfaceId>,
+    outcomes: Vec<OutcomeDefinition>,
     dataset: String,
     workflow: String,
-    samples: Vec<(SampleId, String, Expected, PathBuf)>,
+    samples: Vec<Planned>,
+}
+
+/// A sample a batch will run.
+struct Planned {
+    id: SampleId,
+    name: String,
+    expected: Expected,
+    expected_outcome: Option<String>,
+    path: PathBuf,
 }
 
 impl Session {
@@ -164,6 +212,27 @@ impl Session {
                 ),
             });
         }
+        let outcome = match &request.outcome {
+            None => None,
+            Some(id) => {
+                if request.verdict.is_some() {
+                    return Err(SessionError::Batch(
+                        "a batch classifies either by a verdict or by an outcome output, not both"
+                            .into(),
+                    ));
+                }
+                let output = workflow.outputs.get(id).ok_or_else(|| {
+                    SessionError::Batch(format!("the workflow has no output `{id}`"))
+                })?;
+                if !output.ty.is(&core_types::STRING) {
+                    return Err(SessionError::Batch(format!(
+                        "the outcome must be a `core.string` workflow output naming an outcome id; `{id}` is `{}`",
+                        output.ty
+                    )));
+                }
+                Some(id.clone())
+            }
+        };
         let bools: Vec<&InterfaceId> = workflow
             .outputs
             .iter()
@@ -171,16 +240,17 @@ impl Session {
             .map(|(id, _)| id)
             .collect();
         let verdict = match &request.verdict {
+            _ if outcome.is_some() => None,
             Some(id) => {
                 if !bools.contains(&id) {
                     return Err(SessionError::Batch(format!(
                         "the verdict must be a `core.bool` workflow output; `{id}` is not one"
                     )));
                 }
-                id.clone()
+                Some(id.clone())
             }
             None => match bools.as_slice() {
-                [only] => (*only).clone(),
+                [only] => Some((*only).clone()),
                 [] => {
                     return Err(SessionError::Batch(
                         "the workflow has no `core.bool` output to use as the verdict".into(),
@@ -206,12 +276,13 @@ impl Session {
         let mut samples = Vec::with_capacity(chosen.len());
         for id in &chosen {
             let sample = dataset.sample(id)?;
-            samples.push((
-                id.clone(),
-                sample.name.clone(),
-                sample.expected,
-                Dataset::resolve(folder, sample),
-            ));
+            samples.push(Planned {
+                id: id.clone(),
+                name: sample.name.clone(),
+                expected: sample.expected,
+                expected_outcome: sample.expected_outcome.clone(),
+                path: Dataset::resolve(folder, sample),
+            });
         }
         let name = workflow.name.clone();
         // One ordinary run preparation: the same compiled plan, inputs,
@@ -231,6 +302,8 @@ impl Session {
             fixed,
             input: request.input.clone(),
             verdict,
+            outcome,
+            outcomes: dataset.outcomes_in_order().into_iter().cloned().collect(),
             dataset: dataset.name.clone(),
             workflow: name,
             samples,
@@ -258,29 +331,43 @@ impl BatchJob {
         let started = Instant::now();
         let mut results = Vec::with_capacity(self.samples.len());
         let samples = std::mem::take(&mut self.samples);
-        for (id, name, expected, path) in samples {
+        for planned in samples {
             let result = if cancel.is_cancelled() {
                 SampleResult {
-                    sample: id,
-                    name,
+                    sample: planned.id,
+                    name: planned.name,
                     outcome: Outcome::Cancelled,
                     reason: Some("the batch was cancelled".into()),
                     duration_ms: 0.0,
-                    expected,
+                    classification: None,
+                    expected: planned.expected,
+                    expected_outcome: planned.expected_outcome,
                     agrees: None,
                 }
             } else {
-                self.run_one(id, name, expected, &path, cancel)
+                self.run_one(planned, cancel)
             };
             progress(&result);
             results.push(result);
         }
         let mut counts = BatchCounts::default();
         let mut agreement = Agreement::default();
+        let mut confusion: BTreeMap<String, BTreeMap<String, u32>> = BTreeMap::new();
         for result in &results {
+            if let (Some(found), Outcome::Classified) = (&result.classification, result.outcome) {
+                *counts.by_outcome.entry(found.clone()).or_default() += 1;
+                if let Some(expected) = &result.expected_outcome {
+                    *confusion
+                        .entry(expected.clone())
+                        .or_default()
+                        .entry(found.clone())
+                        .or_default() += 1;
+                }
+            }
             match result.outcome {
                 Outcome::Accepted => counts.accepted += 1,
                 Outcome::Rejected => counts.rejected += 1,
+                Outcome::Classified => counts.classified += 1,
                 Outcome::Invalid => counts.invalid += 1,
                 Outcome::Cancelled => counts.cancelled += 1,
             }
@@ -299,38 +386,55 @@ impl BatchJob {
             workflow: self.workflow,
             input: self.input,
             verdict: self.verdict,
+            outcome: self.outcome,
+            outcomes: self.outcomes,
             results,
             counts,
             agreement,
+            confusion,
             duration_ms: started.elapsed().as_secs_f64() * 1000.0,
         }
     }
 
-    fn run_one(
-        &mut self,
-        sample: SampleId,
-        name: String,
-        expected: Expected,
-        path: &Path,
-        cancel: &CancellationToken,
-    ) -> SampleResult {
+    fn run_one(&mut self, planned: Planned, cancel: &CancellationToken) -> SampleResult {
+        let Planned {
+            id: sample,
+            name,
+            expected,
+            expected_outcome,
+            path,
+        } = planned;
+        let path = path.as_path();
         let started = Instant::now();
-        let finish = |outcome: Outcome, reason: Option<String>| {
-            let agrees = match (expected, outcome) {
-                (Expected::Unknown, _) | (_, Outcome::Invalid | Outcome::Cancelled) => None,
-                (Expected::Good, verdict) => Some(verdict == Outcome::Accepted),
-                (Expected::Defective, verdict) => Some(verdict == Outcome::Rejected),
+        let classifying = self.outcome.is_some();
+        let finish_classified =
+            |outcome: Outcome, reason: Option<String>, found: Option<String>| {
+                let agrees = if classifying {
+                    match (&expected_outcome, &found) {
+                        (Some(wanted), Some(found)) => Some(wanted == found),
+                        _ => None,
+                    }
+                } else {
+                    match (expected, outcome) {
+                        (Expected::Unknown, _) | (_, Outcome::Invalid | Outcome::Cancelled) => None,
+                        (Expected::Good, verdict) => Some(verdict == Outcome::Accepted),
+                        (Expected::Defective, verdict) => Some(verdict == Outcome::Rejected),
+                    }
+                };
+                SampleResult {
+                    sample: sample.clone(),
+                    name: name.clone(),
+                    outcome,
+                    reason,
+                    duration_ms: started.elapsed().as_secs_f64() * 1000.0,
+                    classification: found,
+                    expected,
+                    expected_outcome: expected_outcome.clone(),
+                    agrees,
+                }
             };
-            SampleResult {
-                sample: sample.clone(),
-                name: name.clone(),
-                outcome,
-                reason,
-                duration_ms: started.elapsed().as_secs_f64() * 1000.0,
-                expected,
-                agrees,
-            }
-        };
+        let finish =
+            |outcome: Outcome, reason: Option<String>| finish_classified(outcome, reason, None);
         if !path.is_file() {
             return finish(
                 Outcome::Invalid,
@@ -351,7 +455,8 @@ impl BatchJob {
         if report.status == RunStatus::Cancelled {
             return finish(Outcome::Cancelled, Some("the batch was cancelled".into()));
         }
-        let verdict = report.outputs.get(&self.verdict);
+        let decisive = self.outcome.as_ref().or(self.verdict.as_ref());
+        let verdict = decisive.and_then(|id| report.outputs.get(id));
         let failure = || {
             report
                 .nodes
@@ -369,6 +474,23 @@ impl BatchJob {
                 Outcome::Invalid,
                 Some(failure().unwrap_or_else(|| "the run failed".into())),
             ),
+            Some(published) if classifying => match (&published.validity, &published.value) {
+                (Validity::Valid, Some(Value::String(found))) => {
+                    let found = found.to_string();
+                    if !self.outcomes.is_empty() && !self.outcomes.iter().any(|o| o.id == found) {
+                        finish(
+                            Outcome::Invalid,
+                            Some(format!(
+                                "the workflow named the outcome `{found}`, which the dataset does not define"
+                            )),
+                        )
+                    } else {
+                        finish_classified(Outcome::Classified, None, Some(found))
+                    }
+                }
+                (Validity::Invalid { reason }, _) => finish(Outcome::Invalid, Some(reason.clone())),
+                _ => finish(Outcome::Invalid, Some("the outcome is not a string".into())),
+            },
             Some(published) => match (&published.validity, &published.value) {
                 (Validity::Valid, Some(Value::Bool(true))) => finish(Outcome::Accepted, None),
                 (Validity::Valid, Some(Value::Bool(false))) => finish(Outcome::Rejected, None),
@@ -380,7 +502,11 @@ impl BatchJob {
             },
             None => finish(
                 Outcome::Invalid,
-                Some("the verdict was not published".into()),
+                Some(if classifying {
+                    "the outcome was not published".into()
+                } else {
+                    "the verdict was not published".into()
+                }),
             ),
         }
     }

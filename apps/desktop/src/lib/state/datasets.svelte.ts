@@ -29,6 +29,8 @@ export class DatasetModel {
   input = $state<string | null>(null);
   /** The `core.bool` output that accepts a part (`null`: the only one). */
   verdict = $state<string | null>(null);
+  /** The `core.string` output naming each part's outcome (`null`: one called `outcome` when the dataset defines outcomes). */
+  outcome = $state<string | null>(null);
   /** Text, tag or expectation the list is narrowed to. */
   text = $state('');
   tag = $state<string | null>(null);
@@ -55,6 +57,27 @@ export class DatasetModel {
       .filter(([, output]) => output && typeId(output.type) === 'core.bool')
       .map(([id]) => id),
   );
+
+  /** Workflow outputs that can name an outcome. */
+  stringOutputs = $derived.by(() =>
+    Object.entries(this.#app.doc?.workflow.outputs ?? {})
+      .filter(([, output]) => output && typeId(output.type) === 'core.string')
+      .map(([id]) => id),
+  );
+
+  /** The dataset's outcome definitions in their order. */
+  outcomes = $derived.by(() => [...(this.view?.dataset.outcomes ?? [])].sort((a, b) => a.order - b.order));
+
+  /**
+   * The output a batch classifies by: the chosen one, else (when the
+   * dataset defines outcomes) one called `outcome`; `null`: by verdict.
+   */
+  outcomeOutput = $derived.by(() => {
+    const outputs = this.stringOutputs;
+    if (this.outcome === '') return null;
+    if (this.outcome && outputs.includes(this.outcome)) return this.outcome;
+    return this.outcomes.length > 0 && outputs.includes('outcome') ? 'outcome' : null;
+  });
 
   /** The input samples go to: the chosen one, else the only one, else one named like an image. */
   target = $derived.by(() => {
@@ -152,6 +175,10 @@ export class DatasetModel {
     return this.edit({ op: 'set_expected', sample, expected });
   }
 
+  setExpectedOutcome(sample: SampleId, outcome: string | null): Promise<boolean> {
+    return this.edit(outcome === null ? { op: 'set_expected_outcome', sample } : { op: 'set_expected_outcome', sample, outcome });
+  }
+
   toggleTag(sample: Sample, tag: string): Promise<boolean> {
     const present = !(sample.tags ?? []).includes(tag);
     return this.edit({ op: 'set_tag', sample: sample.id, tag, present });
@@ -215,7 +242,10 @@ export class DatasetModel {
     }, 250);
     const samples = this.samples.length === this.view.dataset.samples.length ? [] : this.samples.map((s) => s.id);
     await this.#app.attempt(async () => {
-      this.report = await this.#app.backend.runBatch({ input, verdict: this.verdictOutput, samples });
+      const outcome = this.outcomeOutput;
+      this.report = await this.#app.backend.runBatch(
+        outcome === null ? { input, verdict: this.verdictOutput, samples } : { input, verdict: null, outcome, samples },
+      );
     });
     clearInterval(poll);
     this.batchRunning = false;

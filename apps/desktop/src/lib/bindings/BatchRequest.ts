@@ -16,6 +16,12 @@ input: InterfaceId,
  */
 verdict: InterfaceId | null, 
 /**
+ * The `core.string` workflow output naming each part's outcome (one of
+ * the dataset's outcome ids). Given: the batch classifies by it, and
+ * no verdict may be given.
+ */
+outcome?: InterfaceId, 
+/**
  * The samples, in the order they run; empty: every sample.
  */
 samples: Array<SampleId>, };
