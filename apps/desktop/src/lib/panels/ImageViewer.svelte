@@ -363,9 +363,16 @@
     // emulated one, a window moved between screens on some systems): a
     // resize event is the other signal.
     window.addEventListener('resize', changed);
+    // WebView2 reports an emulated ratio to none of these signals (CI run
+    // 48305164803: the page at 2, the viewer still at 1); a cheap check
+    // once a second is the last resort.
+    const poll = window.setInterval(() => {
+      if ((window.devicePixelRatio || 1) !== ratio) changed();
+    }, 1000);
     return () => {
       query.removeEventListener('change', changed);
       window.removeEventListener('resize', changed);
+      window.clearInterval(poll);
     };
   });
 
