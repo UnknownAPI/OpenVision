@@ -238,7 +238,9 @@ async function main() {
   });
   v = await viewer.settled(
     'the viewer at ratio 2',
-    `v.devicePixelRatio === 2 && v.canvas.width === Math.max(1, Math.round(v.area.width * 2))`,
+    // The canvas is sized from the panel's whole-pixel client width; its
+    // bounding box can be fractional (359.5 px): allow that rounding.
+    `v.devicePixelRatio === 2 && Math.abs(v.canvas.width - v.area.width * 2) <= 2`,
   );
   check(true, 'the canvas has two device pixels per CSS pixel');
   check(await viewer.editColourAt(viewer.handle(v, 'center').screen), 'handles are drawn where the viewer reports them at ratio 2');
