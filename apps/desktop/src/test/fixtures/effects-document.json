@@ -124,6 +124,7 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 2,
   "layout": {
     "nodes": {
       "begin": {
@@ -253,6 +254,35 @@
     }
   },
   "path": "guarded_log.ovflow.json",
+  "recompute": {
+    "automatic": false,
+    "blockers": [
+      {
+        "code": "host-resources",
+        "message": "the application gives this workflow resources to act on"
+      },
+      {
+        "code": "state-variable",
+        "message": "state variable `steps` keeps values between runs"
+      },
+      {
+        "code": "side-effect-node",
+        "message": "node `begin` (example.journal.append) acts outside the workflow",
+        "node": "begin"
+      },
+      {
+        "code": "side-effect-node",
+        "message": "node `end` (example.journal.append) acts outside the workflow",
+        "node": "end"
+      },
+      {
+        "code": "side-effect-node",
+        "message": "node `note` (example.journal.append) acts outside the workflow",
+        "node": "note",
+        "subgraph": "zero"
+      }
+    ]
+  },
   "revision": 1,
   "subgraphs": {
     "root": {

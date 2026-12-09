@@ -33,6 +33,7 @@
     }
   ],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "compare": {
@@ -81,6 +82,10 @@
     }
   },
   "path": "broken.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {},
   "valid": false,

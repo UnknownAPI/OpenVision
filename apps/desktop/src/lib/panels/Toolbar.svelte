@@ -65,6 +65,22 @@
       <Play />Run
     </Button>
   {/if}
+  <label
+    class="flex items-center gap-1 text-xs"
+    class:text-muted-foreground={model.autoRunBlockers.length > 0}
+    title={model.autoRunBlockers.length > 0
+      ? `Not run automatically: ${model.autoRunBlockers.map((b) => b.message).join('; ')}`
+      : 'Run again after every edit or change of run inputs'}
+  >
+    <input
+      type="checkbox"
+      checked={model.autoRun}
+      disabled={!doc || model.autoRunBlockers.length > 0}
+      onchange={(e) => (model.autoRun = e.currentTarget.checked)}
+      data-testid="auto-run"
+    />
+    on change
+  </label>
 
   <div class="ml-3 flex min-w-0 items-center gap-1.5 text-xs" data-testid="toolbar-status">
     {#if model.running}

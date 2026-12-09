@@ -35,6 +35,7 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "box": {
@@ -157,6 +158,10 @@
     }
   },
   "path": "spatial.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {
     "inner": {

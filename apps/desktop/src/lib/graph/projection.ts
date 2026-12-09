@@ -35,6 +35,16 @@ import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import { formatConstant, formatValue } from '$lib/format';
 import { formatType, shapeOf, type TypeMap } from '$lib/types';
 
+
+/**
+ * Whether a run's results no longer describe the document: it was computed
+ * from another revision of the workflow, or with other run inputs, run
+ * variables or resources.
+ */
+export function outOfDate(run: RunView, doc: DocumentState): boolean {
+  return run.revision !== doc.revision || run.inputs_revision !== doc.inputs_revision;
+}
+
 export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable' | 'expression';
 
 export interface InputRow {
@@ -251,7 +261,7 @@ export function projectGraph(
   if (!content) return { nodes: [], edges: [] };
   const shown = subgraph === null ? run : null;
   const inside = subgraph !== null && nested?.subgraph === subgraph ? nested : null;
-  const stale = run !== null && (shown !== null || inside !== null) && run.revision !== doc.revision;
+  const stale = run !== null && (shown !== null || inside !== null) && outOfDate(run, doc);
   const reports = new Map((shown?.report.nodes ?? inside?.nodes ?? []).map((report) => [report.node, report]));
   const published = new Set(Object.values(content.outputs).map((o) => edgeId(o!.source.node, o!.source.port)));
   const nodes: FlowNode[] = [];

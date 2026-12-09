@@ -109,6 +109,7 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "all": {
@@ -204,6 +205,10 @@
     }
   },
   "path": "width_tolerances.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {
     "check_width": {

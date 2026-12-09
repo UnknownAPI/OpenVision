@@ -2,6 +2,7 @@
 // reports: the catalog, the current document snapshot and the last run.
 // Nothing here computes workflow semantics.
 
+import { untrack } from 'svelte';
 import { DatasetModel } from './datasets.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -23,7 +24,7 @@ import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
-import { graphOf, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
+import { graphOf, outOfDate, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
@@ -40,6 +41,9 @@ import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/la
 
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
+/** How long automatic recomputation waits for the end of a burst of changes. */
+export const AUTO_RUN_DELAY_MS = 300;
+
 export type BottomTab = string;
 
 export interface ImageSelection {
@@ -146,6 +150,30 @@ export class AppModel {
 
   constructor(backend: Backend) {
     this.#backend = backend;
+    $effect.root(() => {
+      $effect(() => {
+        const doc = this.doc;
+        // Read so that the effect follows both counters and the switch.
+        const due = this.autoRun && doc !== null && doc.valid && doc.recompute.automatic && (this.run === null || this.runIsStale);
+        void doc?.revision;
+        void doc?.inputs_revision;
+        if (due) untrack(() => this.#scheduleAutoRun());
+      });
+    });
+  }
+
+  /** Runs a little after the last of a burst of changes (dragging, typing). */
+  #scheduleAutoRun(): void {
+    if (this.#autoTimer !== null) clearTimeout(this.#autoTimer);
+    this.#autoTimer = setTimeout(() => {
+      this.#autoTimer = null;
+      const doc = this.doc;
+      if (!this.autoRun || !doc?.valid || !doc.recompute.automatic) return;
+      // Already run by hand meanwhile.
+      if (this.run !== null && !this.runIsStale && !this.running) return;
+      // A run of an earlier state is obsolete: a new run replaces it.
+      void this.runWorkflow({ restart: true, automatic: true });
+    }, AUTO_RUN_DELAY_MS);
   }
 
   get backend(): Backend {
@@ -203,10 +231,20 @@ export class AppModel {
   errorCount = $derived(this.diagnostics.filter((d) => d.severity === 'error').length);
   warningCount = $derived(this.diagnostics.filter((d) => d.severity === 'warning').length);
 
-  /** True when the workflow changed after the displayed run was computed. */
-  runIsStale = $derived(
-    this.run !== null && this.doc !== null && this.run.revision !== this.doc.revision,
-  );
+  /** True when the workflow or the run inputs changed after the displayed run was computed. */
+  runIsStale = $derived(this.run !== null && this.doc !== null && outOfDate(this.run, this.doc));
+
+  /**
+   * Run again by itself after an edit or a change of run inputs, where the
+   * document's execution policy allows it (`doc.recompute`): never for a
+   * workflow with state, effects or host resources.
+   */
+  autoRun = $state(false);
+  /** Why the document is not recomputed automatically; empty when it may be. */
+  autoRunBlockers = $derived(this.doc?.recompute.blockers ?? []);
+  #autoTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Which run is the latest; an older one's end does not touch the state. */
+  #runTicket = 0;
 
   selectedNode = $derived(this.selection.length === 1 ? (this.selection[0] ?? null) : null);
 
@@ -652,8 +690,15 @@ export class AppModel {
     this.bottomTab = 'problems';
   }
 
-  async runWorkflow(): Promise<void> {
-    if (this.running) return;
+  /**
+   * Runs the workflow. A run while one is in progress starts only with
+   * `restart`: the backend then stops the older run and never stores its
+   * result (`superseded`), which is not an error. `automatic` runs keep the
+   * bottom panel where it is.
+   */
+  async runWorkflow(options: { restart?: boolean; automatic?: boolean } = {}): Promise<void> {
+    if (this.running && !options.restart) return;
+    const ticket = ++this.#runTicket;
     this.running = true;
     this.progress = null;
     // What the run has done so far, while it runs. Counts, not a fraction:
@@ -666,14 +711,22 @@ export class AppModel {
         () => undefined,
       );
     }, 200);
+    let superseded = false;
     const ok = await this.#guard(async () => {
-      this.run = await this.#backend.runWorkflow();
+      try {
+        this.run = await this.#backend.runWorkflow();
+      } catch (error) {
+        if (toBackendError(error).kind !== 'superseded') throw error;
+        superseded = true;
+      }
     });
     clearInterval(poll);
+    // A newer run owns the running state and will report its own result.
+    if (superseded || ticket !== this.#runTicket) return;
     this.running = false;
     this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.
-    this.bottomTab = ok ? 'results' : 'problems';
+    if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
   }
 

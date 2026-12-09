@@ -132,6 +132,7 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "by_mode": {
@@ -209,6 +210,10 @@
     }
   },
   "path": "guarded.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {
     "divide": {

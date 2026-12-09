@@ -130,6 +130,12 @@ pub struct DocumentState {
     pub revision: u64,
     /// The workflow differs from what is on disk.
     pub dirty: bool,
+    /// Counts changes of what a run takes besides the workflow (run inputs,
+    /// run variables, resources). A run of another value is out of date.
+    pub inputs_revision: u64,
+    /// Whether a frontend may recompute the document by itself after a
+    /// change ([`crate::recompute_policy`]).
+    pub recompute: crate::RecomputePolicy,
     /// The layout differs from what is on disk.
     pub layout_dirty: bool,
     pub can_undo: bool,
@@ -276,6 +282,8 @@ pub struct RunView {
     /// Document revision the run was computed from. If it differs from the
     /// document's current revision the results are out of date.
     pub revision: u64,
+    /// [`DocumentState::inputs_revision`] the run was computed with.
+    pub inputs_revision: u64,
     pub report: ExecutionReport,
     /// Output values of every successfully executed node, including
     /// unpublished intermediate ones.
@@ -317,7 +325,7 @@ pub enum SessionError {
     NothingToRedo,
     #[error("image handle {} is stale or unknown; images are only available for the most recent run", .0.0)]
     StaleImage(ImageHandle),
-    #[error("the run belongs to a document that is no longer open; its results were discarded")]
+    #[error("a newer run, or another document, replaced this run; its results were discarded")]
     Superseded,
     #[error(
         "{} was changed by another program since it was opened or saved here; \
@@ -495,6 +503,9 @@ pub struct RunProgressView {
 pub struct RunJob {
     document: u64,
     revision: u64,
+    inputs_revision: u64,
+    /// Which run of the session this is; only the latest one is stored.
+    sequence: u64,
     executor: Executor,
     inputs: BTreeMap<InterfaceId, Value>,
     options: RunOptions,
@@ -505,6 +516,8 @@ pub struct RunJob {
 pub struct RunOutcome {
     document: u64,
     revision: u64,
+    inputs_revision: u64,
+    sequence: u64,
     report: ExecutionReport,
     outputs: Vec<(NodeId, PortId, Value)>,
 }
@@ -530,6 +543,8 @@ impl RunJob {
         RunOutcome {
             document: self.document,
             revision: self.revision,
+            inputs_revision: self.inputs_revision,
+            sequence: self.sequence,
             report,
             outputs: collector.0,
         }
@@ -582,6 +597,9 @@ pub struct Session {
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
     resources: Resources,
+    inputs_revision: u64,
+    /// The number of runs begun; a run that is not the latest is obsolete.
+    runs_begun: u64,
 }
 
 impl Session {
@@ -607,6 +625,8 @@ impl Session {
             cancel: None,
             progress: None,
             resources: Resources::new(),
+            inputs_revision: 0,
+            runs_begun: 0,
         }
     }
 
@@ -615,6 +635,7 @@ impl Session {
     /// document: a workflow cannot reach what was not provided here.
     pub fn set_resources(&mut self, resources: Resources) {
         self.resources = resources;
+        self.inputs_revision += 1;
     }
 
     pub fn registry(&self) -> &Registry {
@@ -897,6 +918,12 @@ impl Session {
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
+            inputs_revision: self.inputs_revision,
+            recompute: crate::recompute_policy(
+                &self.workflow,
+                &self.registry,
+                !self.resources.is_empty(),
+            ),
             dirty: self.is_dirty(),
             layout_dirty: self.is_layout_dirty(),
             can_undo: !self.undo.is_empty(),
@@ -1346,22 +1373,28 @@ impl Session {
                     }
                 }
             }
-            LayoutUpdate::SetRunInput { id, value } => match value {
-                Some(value) => {
-                    self.layout.run_inputs.insert(id, value);
+            LayoutUpdate::SetRunInput { id, value } => {
+                self.inputs_revision += 1;
+                match value {
+                    Some(value) => {
+                        self.layout.run_inputs.insert(id, value);
+                    }
+                    None => {
+                        self.layout.run_inputs.remove(&id);
+                    }
                 }
-                None => {
-                    self.layout.run_inputs.remove(&id);
+            }
+            LayoutUpdate::SetRunVariable { id, value } => {
+                self.inputs_revision += 1;
+                match value {
+                    Some(value) => {
+                        self.layout.run_variables.insert(id, value);
+                    }
+                    None => {
+                        self.layout.run_variables.remove(&id);
+                    }
                 }
-            },
-            LayoutUpdate::SetRunVariable { id, value } => match value {
-                Some(value) => {
-                    self.layout.run_variables.insert(id, value);
-                }
-                None => {
-                    self.layout.run_variables.remove(&id);
-                }
-            },
+            }
         }
     }
 
@@ -1380,6 +1413,12 @@ impl Session {
     /// run a document without changing what the editor shows as run inputs.
     pub fn begin_run_with(&mut self, request: &RunRequest) -> Result<RunJob, SessionError> {
         let (executor, inputs, options) = self.prepare_run(request)?;
+        // A newer run makes the one in progress obsolete: it is stopped,
+        // and its result is not stored (`finish_run`).
+        if let Some(previous) = self.cancel.take() {
+            previous.cancel();
+        }
+        self.runs_begun += 1;
         self.cancel = Some(options.cancel.clone());
         self.progress = options
             .progress
@@ -1388,6 +1427,8 @@ impl Session {
         Ok(RunJob {
             document: self.document,
             revision: self.revision,
+            inputs_revision: self.inputs_revision,
+            sequence: self.runs_begun,
             executor,
             inputs,
             options,
@@ -1497,7 +1538,9 @@ impl Session {
     /// Stores the outcome of a run as the session's last run. Images of the
     /// previous run are released first; images of this run get new handles.
     pub fn finish_run(&mut self, outcome: RunOutcome) -> Result<RunView, SessionError> {
-        if outcome.document != self.document {
+        // A result of another document, or of a run begun before the
+        // latest one, never replaces the current result.
+        if outcome.document != self.document || outcome.sequence != self.runs_begun {
             return Err(SessionError::Superseded);
         }
         self.cancel = None;
@@ -1515,6 +1558,7 @@ impl Session {
         }
         let view = RunView {
             revision: outcome.revision,
+            inputs_revision: outcome.inputs_revision,
             report,
             node_outputs,
             nested_outputs,

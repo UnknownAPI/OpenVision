@@ -15,6 +15,7 @@ pub mod edit;
 pub mod images;
 pub mod layout;
 pub mod patch;
+pub mod recompute;
 mod refactor;
 pub mod session;
 
@@ -49,6 +50,7 @@ pub use patch::{
     PATCH_RESULT_SCHEMA_VERSION, Patch, PatchError, PatchErrorView, PatchOutcome, ValidationPolicy,
     summarize,
 };
+pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use session::{
     Catalog, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus, DocumentState, ErrorView,
     ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView,

@@ -120,6 +120,7 @@
     }
   ],
   "dirty": true,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "again": {
@@ -180,6 +181,10 @@
     }
   },
   "path": "scaled.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 2,
   "subgraphs": {
     "scale": {

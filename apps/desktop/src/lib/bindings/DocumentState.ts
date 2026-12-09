@@ -7,6 +7,7 @@ import type { NodeDefinition } from "./NodeDefinition";
 import type { NodeId } from "./NodeId";
 import type { NodeTypes } from "./NodeTypes";
 import type { OperationBody } from "./OperationBody";
+import type { RecomputePolicy } from "./RecomputePolicy";
 import type { SubgraphId } from "./SubgraphId";
 import type { Type } from "./Type";
 import type { VariableId } from "./VariableId";
@@ -30,6 +31,16 @@ revision: number,
  * The workflow differs from what is on disk.
  */
 dirty: boolean, 
+/**
+ * Counts changes of what a run takes besides the workflow (run inputs,
+ * run variables, resources). A run of another value is out of date.
+ */
+inputs_revision: number, 
+/**
+ * Whether a frontend may recompute the document by itself after a
+ * change ([`crate::recompute_policy`]).
+ */
+recompute: RecomputePolicy, 
 /**
  * The layout differs from what is on disk.
  */

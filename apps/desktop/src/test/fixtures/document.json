@@ -6,6 +6,7 @@
   "definitions": {},
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 1,
   "layout": {
     "nodes": {
       "compare": {
@@ -128,6 +129,10 @@
     }
   },
   "path": "foreground_ratio.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {},
   "valid": true,

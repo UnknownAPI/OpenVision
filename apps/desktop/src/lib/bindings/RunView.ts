@@ -11,7 +11,11 @@ export type RunView = {
  * Document revision the run was computed from. If it differs from the
  * document's current revision the results are out of date.
  */
-revision: number, report: ExecutionReport, 
+revision: number, 
+/**
+ * [`DocumentState::inputs_revision`] the run was computed with.
+ */
+inputs_revision: number, report: ExecutionReport, 
 /**
  * Output values of every successfully executed node, including
  * unpublished intermediate ones.

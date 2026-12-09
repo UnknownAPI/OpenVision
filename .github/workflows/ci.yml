@@ -181,7 +181,6 @@ jobs:
         run: node apps/desktop/e2e/spatial.mjs
       - name: End-to-end ROI editing
         if: runner.os == 'Windows' && !cancelled()
-        continue-on-error: true
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/roi-editing.mjs

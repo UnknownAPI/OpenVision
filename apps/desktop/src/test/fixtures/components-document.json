@@ -254,6 +254,7 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "accepted": {
@@ -531,6 +532,10 @@
     }
   },
   "path": "component_inspection.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {
     "every_within": {

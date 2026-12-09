@@ -6,6 +6,7 @@
   "definitions": {},
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "count": {
@@ -209,6 +210,10 @@
     }
   },
   "path": "dimensional_inspection.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {},
   "valid": true,

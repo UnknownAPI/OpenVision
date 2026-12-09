@@ -282,13 +282,26 @@ export class FakeBackend implements Backend {
         groups = graph.groups ??= {};
         u = u.update as typeof u;
       }
+      if (u.op === 'set_run_input' || u.op === 'set_run_variable') next.inputs_revision += 1;
       if (u.op === 'set_group' && u.id !== undefined) {
         if (u.group) groups[u.id] = u.group;
         else delete groups[u.id];
       }
       return (this.doc = next);
     });
-  runWorkflow = () => this.#answer('runWorkflow', [], () => (this.run = { ...this.nextRun, revision: this.doc.revision }));
+  /** When set, `runWorkflow` waits for it before answering. */
+  runGate: Promise<void> | null = null;
+  runWorkflow = () => this.#answer('runWorkflow', [], () => this.#runOnce()).then((run) => run);
+  async #runOnce(): Promise<RunView> {
+    const revision = this.doc.revision;
+    const inputs_revision = this.doc.inputs_revision;
+    const begun = ++this.#runsBegun;
+    if (this.runGate) await this.runGate;
+    // As the backend: a run begun before the latest one is never stored.
+    if (begun !== this.#runsBegun) throw { kind: 'superseded', message: 'a newer run replaced this run', diagnostics: [] };
+    return (this.run = { ...this.nextRun, revision, inputs_revision });
+  }
+  #runsBegun = 0;
   cancelRun = () => this.#answer('cancelRun', [], () => undefined);
   /** What `runProgress` answers. */
   progress: RunProgressView | null = null;

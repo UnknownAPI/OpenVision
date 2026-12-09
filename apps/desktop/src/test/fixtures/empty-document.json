@@ -6,6 +6,7 @@
   "definitions": {},
   "diagnostics": [],
   "dirty": false,
+  "inputs_revision": 0,
   "layout": {
     "nodes": {},
     "viewport": {
@@ -19,6 +20,10 @@
   "migrated_from": null,
   "node_types": {},
   "path": null,
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 0,
   "subgraphs": {},
   "valid": true,

@@ -1,4 +1,5 @@
 {
+  "inputs_revision": 0,
   "nested_outputs": {
     "call/0/load": [
       {

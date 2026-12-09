@@ -15,6 +15,7 @@
     }
   ],
   "dirty": false,
+  "inputs_revision": 1,
   "layout": {
     "nodes": {
       "check": {
@@ -63,6 +64,10 @@
     }
   },
   "path": "variables.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {},
   "valid": false,

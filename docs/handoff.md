@@ -57,26 +57,24 @@ Last updated: 2026-12-09.
   Desktop: the Dataset tab (browse, step with arrows, classify, tag, run
   a batch, cancel) — component tests only; the new Tauri commands are
   compiled by Windows CI only. See docs/datasets.md.
-- CI: `roi-editing.mjs` (still `continue-on-error`) passed every step up to
-  ratio 2 in run 48305164803 (wheel zoom works: window and viewer received
-  and applied all three steps). At ratio 2 the page reported
-  `devicePixelRatio` 2 but the viewer stayed at 1: none of the media
-  query, resize or ResizeObserver signals fired under the emulation. Since
-  `6576440` the viewer also checks the ratio once a second. Result pending.
+- **Recomputation.** `DocumentState::recompute` (policy from declared
+  capabilities, blockers with codes), `inputs_revision` on documents and
+  runs (out-of-date results), obsolete runs refused with `superseded`;
+  desktop toolbar switch *on change* (debounced). Component tests only in
+  the desktop.
+- CI run 48308538123 on `3ecbe97`: all five jobs green and all eleven
+  scenarios pass, `roi-editing.mjs` with 29 checks (ratio 2 included). Its
+  `continue-on-error` is removed: every scenario gates the build.
 
 ## Next task
 
-1. Read the CI result of the latest push: the Windows build of the new
-   Tauri dataset commands, and `roi-editing.mjs` at ratio 2. When the
-   scenario passes in full, remove its `continue-on-error` and update M5
-   rows 5 and 52.
-2. Datasets: MCP tools for datasets and batches (row 46); a built-app
-   scenario for the Dataset tab would need a way to open a dataset without
-   the native dialog.
-3. Continue M5: interactive geometry creation (19–20), debugger (25–29),
-   recomputation policies (30–31), functions and templates (44), the
-   end-to-end demonstration (48). Rows still `open` in the roadmap are not
-   started.
+1. Read the CI result of the latest push (now gating on `roi-editing.mjs`).
+2. Continue M5: interactive geometry creation (19–20), debugger (25–29),
+   functions and templates (44), shared services and restrictions (45, 47),
+   the end-to-end demonstration (48), compatibility and test rows (49, 51).
+   A built-app scenario for the Dataset tab would need a way to open a
+   dataset without the native dialog. Rows still `open` in the roadmap are
+   not started.
 
 ## Verification environment
 

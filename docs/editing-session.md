@@ -255,6 +255,39 @@ the session's `ImageStore` and are fetched separately by handle.
 `encode_preview(image, max_dimension)` turns an image into the binary preview
 format a frontend draws; see [desktop.md](desktop.md#image-transport).
 
+## Recomputation
+
+`DocumentState::recompute` (`ov_session::recompute_policy`) says whether a
+frontend may run the document again by itself after a change. It is derived
+from what nodes declare and from the workflow, never from type ids, and is
+conservative: automatic recomputation is allowed only when no node of the
+workflow or its subgraphs is `stateful` or has `side_effects`, there is no
+state variable, and the host gave the session no resources. Each reason it
+may not is a `RecomputeBlocker` with a code (`stateful-node`,
+`side-effect-node`, `state-variable`, `host-resources`), message and place.
+A node that is only not deterministic (`std.image.load` reads a file) does
+not block: running it again does no harm and gives the current answer.
+
+Results that no longer describe the document are recognisable and never
+silently replace newer ones:
+
+- `DocumentState::inputs_revision` counts changes of run inputs, run
+  variables and resources; a `RunView` carries the `revision` and
+  `inputs_revision` it was computed from. Either differing means the run
+  is out of date.
+- Every run the session begins makes the one in progress obsolete: the
+  older run is cancelled, and `finish_run` refuses its outcome with
+  `superseded` (also when it arrives first), so only the latest run's
+  result is stored. A frontend treats `superseded` as expected, not as an
+  error.
+
+The desktop's toolbar switch *on change* runs the workflow about 300 ms
+after the last of a burst of edits or run-input changes, when the policy
+allows it (otherwise the switch is disabled and its tooltip names the
+blockers); a change during a run starts a new run that replaces it. There
+is no caching and no partial recomputation: every run computes the whole
+workflow.
+
 ## Datasets and batches
 
 `Session::begin_batch` runs the current workflow over samples of a dataset
@@ -267,7 +300,7 @@ Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
 is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
 `workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
 `nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`,
-`overlay`, `placement`, `analysis`, `pin_limit`, `dataset`, `batch`), a
+`overlay`, `placement`, `analysis`, `pin_limit`, `dataset`, `batch`; `superseded` is a run replaced by a newer one or by another document), a
 human-readable `message` and any `diagnostics`.
 
 ## Generated TypeScript types
