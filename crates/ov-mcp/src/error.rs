@@ -61,8 +61,14 @@ impl std::fmt::Display for ToolError {
 impl From<&SessionError> for ToolError {
     fn from(error: &SessionError) -> Self {
         let view = ErrorView::from(error);
+        // A placement error names its precise cause (`frame-mismatch`,
+        // `stale-fixture`); other kinds are codes already.
+        let code = match error {
+            SessionError::Placement { code, .. } => code.to_string(),
+            _ => view.kind.replace('_', "-"),
+        };
         Self {
-            code: view.kind.replace('_', "-"),
+            code,
             message: view.message,
             diagnostics: view.diagnostics,
             details: None,
