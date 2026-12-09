@@ -198,6 +198,9 @@ impl ColorMap {
     }
 }
 
+/// Steps of the colour table a float field is coloured through.
+const FIELD_STEPS: usize = 4096;
+
 /// What the values of a raster are.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -352,18 +355,26 @@ impl RasterOverlay {
         if let Some(range) = self.range {
             return Some(range);
         }
-        let mut found: Option<[f64; 2]> = None;
-        for y in 0..image.height() {
-            for x in 0..image.width() {
-                if let Some(v) = Self::value_at(image, x, y).filter(|v| v.is_finite()) {
-                    found = Some(match found {
-                        None => [v, v],
-                        Some([lo, hi]) => [lo.min(v), hi.max(v)],
-                    });
-                }
+        let width = image.width() as usize;
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        let mut take = |v: f64| {
+            if v.is_finite() {
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+        };
+        for y in 0..image.height() as usize {
+            match image.format() {
+                PixelFormat::Gray8 => image.row(y)[..width]
+                    .iter()
+                    .for_each(|&v| take(f64::from(v))),
+                PixelFormat::Gray32F => image.row(y)[..width * 4]
+                    .chunks_exact(4)
+                    .for_each(|b| take(f64::from(f32::from_le_bytes([b[0], b[1], b[2], b[3]])))),
+                _ => {}
             }
         }
-        found
+        (lo <= hi).then_some([lo, hi])
     }
 
     /// The colour of one value (opacity not applied).
@@ -404,14 +415,53 @@ impl RasterOverlay {
         } else {
             None
         };
+        let opacity = self.opacity.clamp(0.0, 1.0);
+        let shown = |v: f64| {
+            let [r, g, b, a] = self.color_of(v, range);
+            [r, g, b, (f64::from(a) * opacity).round() as u8]
+        };
+        let width = image.width() as usize;
         let mut data = Vec::with_capacity(image.pixel_count() * 4);
-        for y in 0..image.height() {
-            for x in 0..image.width() {
-                let v = Self::value_at(image, x, y).unwrap_or(f64::NAN);
-                let [r, g, b, a] = self.color_of(v, range);
-                let alpha = (f64::from(a) * self.opacity.clamp(0.0, 1.0)).round() as u8;
-                data.extend_from_slice(&[r, g, b, alpha]);
+        match image.format() {
+            // Every 8-bit value coloured once: the same colours, per pixel a lookup.
+            PixelFormat::Gray8 => {
+                let table: Vec<Rgba> = (0..=255u8).map(|v| shown(f64::from(v))).collect();
+                for y in 0..image.height() as usize {
+                    for &v in &image.row(y)[..width] {
+                        data.extend_from_slice(&table[usize::from(v)]);
+                    }
+                }
             }
+            PixelFormat::Gray32F => {
+                // A gradient over a range: 4096 steps across it, coloured
+                // once (display only; a colour differs from the exact one
+                // by at most one level of 8 bits). Other maps per value.
+                let steps = match (&self.color_map, range) {
+                    (ColorMap::Gradient { .. }, Some([lo, hi])) if hi > lo => {
+                        let table: Vec<Rgba> = (0..FIELD_STEPS)
+                            .map(|i| shown(lo + (hi - lo) * i as f64 / (FIELD_STEPS - 1) as f64))
+                            .collect();
+                        Some((table, lo, hi))
+                    }
+                    _ => None,
+                };
+                for y in 0..image.height() as usize {
+                    for bytes in image.row(y)[..width * 4].chunks_exact(4) {
+                        let v =
+                            f64::from(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+                        match &steps {
+                            Some((table, lo, hi)) if v.is_finite() => {
+                                let t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+                                let i = (t * (FIELD_STEPS - 1) as f64).round() as usize;
+                                data.extend_from_slice(&table[i]);
+                            }
+                            _ => data.extend_from_slice(&shown(v)),
+                        }
+                    }
+                }
+            }
+            // Other formats hold no values a raster colours.
+            _ => data.resize(image.pixel_count() * 4, 0),
         }
         Image::from_vec(image.width(), image.height(), PixelFormat::Rgba8, data)
             .ok()
@@ -433,6 +483,35 @@ mod tests {
             values.to_vec(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_field_is_coloured_within_one_level_of_its_exact_colour() {
+        let values: Vec<f32> = (0..1000)
+            .map(|i| (i as f32 * 0.731).sin() * 40.0 + 3.0)
+            .collect();
+        let mut bytes = Vec::new();
+        for v in &values {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        bytes.extend_from_slice(&f32::NAN.to_le_bytes());
+        let image = Image::from_vec(1001, 1, PixelFormat::Gray32F, bytes).unwrap();
+        let mut o = RasterOverlay::new(image.clone(), RasterKind::Field, ColorMap::heat());
+        o.opacity = 1.0;
+        let range = o.effective_range(&image);
+        let coloured = o.colorize().unwrap();
+        for (i, v) in values.iter().enumerate() {
+            let exact = o.color_of(f64::from(*v), range);
+            let shown = &coloured.data()[i * 4..i * 4 + 4];
+            for c in 0..4 {
+                assert!(
+                    (i16::from(shown[c]) - i16::from(exact[c])).abs() <= 1,
+                    "{v}: {shown:?} {exact:?}"
+                );
+            }
+        }
+        // No value: transparent.
+        assert_eq!(&coloured.data()[4000..4004], &[0, 0, 0, 0]);
     }
 
     #[test]

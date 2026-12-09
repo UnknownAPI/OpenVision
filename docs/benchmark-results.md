@@ -504,9 +504,63 @@ Reading the tables:
   run click to the first frame of a 6000×4000 image, loading the 24 MB PGM
   included, 411 ms; `1` (100 %) to the visible tiles drawn, 64 ms.
 
-Not measured (no figure is claimed): frame rates of zooming and panning,
-hit testing and ROI manipulation in the web view, overlay drawing time in
-the canvas, and the desktop application's memory. Bounds are by design,
+#### Raster overlays and linked views (release, `m5_bench`)
+
+Synthetic images: a mask with a centred block (Gray8, one colour), a float
+field rising along x (Gray32F, the heat colour map over its own range).
+
+| Image | Colour a mask | Colour a heat-map field | Render a mask into the image | Coloured preview, 2048 px (bytes) | Read one value |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 640×480 | 341.6 µs | 1.84 ms | 192.9 µs | 846.0 µs (1.2 MiB) | 0.1 µs |
+| 1920×1200 | 2.50 ms | 14.12 ms | 2.88 ms | 6.66 ms (8.8 MiB) | 0.1 µs |
+| 4096×3000 | 13.56 ms | 73.95 ms | 14.50 ms | 8.80 ms (11.7 MiB) | 0.1 µs |
+| 6000×4000 | 26.48 ms | 146.81 ms | 29.58 ms | 7.96 ms (10.2 MiB) | 0.1 µs |
+
+| Linking views | Median |
+| --- | ---: |
+| `relate` (same acquisition, half resolution) | 0.1 µs |
+| `raster_overlays` example run, warm (160×120, rasters stored) | 417.3 µs |
+
+These figures follow a change made because of the first measurement:
+colouring went pixel by pixel through the colour map (6000×4000: mask
+111 ms, field 505 ms). Now an 8-bit raster is coloured through a table of
+its 256 values (identical colours) and a field with a gradient through a
+table of 4096 steps over its range (a colour differs from the exact one by
+at most one 8-bit level; `a_field_is_coloured_within_one_level_of_its_exact_colour`):
+mask 4.2×, field 3.4× faster. The coloured preview sent to the viewer is at
+most 2048 px on its longest side, so its size stops growing above that.
+
+#### The desktop application (`e2e/measure-desktop.mjs`)
+
+Same machine, **debug** build of the application (unoptimised backend),
+2026-12-09. Times in the page are taken with `performance.now` around the
+event handler and the canvas drawing it causes; they do not include the
+GPU compositing of the frame. Examples `raster-overlays` (its part
+resampled to 4096×3000) and `inspection-outcomes` with its dataset.
+
+| Desktop measurement | Value |
+| --- | ---: |
+| Run of `raster_overlays` on 4096×3000 (3 rasters stored), click to "completed" (polled every 50 ms) | 2520 ms (engine 951 ms) |
+| Mask layer of 4096×3000 shown: toggle to bitmap drawn (preview ≤ 2048 px fetched and decoded) | 285 ms |
+| One zoom step with the mask layer drawn (median / p90 of 30) | 3.2 ms / 4.0 ms |
+| One pan step (median / p90 of 30) | 1.2 ms / 1.7 ms |
+| Frame interval, one zoom step per animation frame (median / p90 of 60) | 16.7 ms / 16.9 ms (60 frames/s, the display's rate) |
+| Click hit-testing the overlays (pointer release handler; median / p90 of 20) | 0.1 ms / 0.1 ms |
+| One zoom step of two linked panes, both repainted (median / p90 of 20) | 3.5 ms / 8.5 ms |
+| Switching samples: arrow key to the next sample selected and its run finished (160×120; median / p90 of 12) | 36.4 ms / 37.7 ms |
+| Memory afterwards: application process (working set / private) | 290 / 256 MiB |
+| Memory afterwards: 7 WebView2 processes (working set / private) | 785 / 504 MiB |
+| JavaScript heap of the page (used / total) | 13 / 25 MiB |
+
+The run's wall time is mostly the debug build: the engine itself reports
+951 ms in debug for what the release benchmark runs at 160×120 in 0.4 ms;
+no release build of the application was measured. Zooming and panning stay
+well inside one frame at 4096×3000 with a raster layer, and linking a
+second pane roughly doubles the cost of a step only at the tail.
+
+Not measured (no figure is claimed): ROI manipulation as a separate
+workload (it shares the pointer path of the steps above), the GPU time of
+compositing, a release build of the application, and Linux or macOS. Bounds are by design,
 not measurement: the tile cache is an LRU of 256 MiB, pinned images are at
 most 16 and 1 GiB and share pixels with the run that made them (no copy),
 a batch keeps no images.

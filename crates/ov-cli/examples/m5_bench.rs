@@ -2,7 +2,9 @@
 //! §26 that the backend can take: histograms and profiles, dataset
 //! thumbnails (file read included), placing overlays of 10 to 10 000
 //! primitives and the bytes they cost to send, the overhead of running under
-//! the debugger, and what a batch adds per sample over single runs. Records
+//! the debugger, what a batch adds per sample over single runs, and raster
+//! overlays (colour mapping, rendering into an image, the bytes of the
+//! coloured preview, reading values) and linking views. Records
 //! go to `docs/benchmark-results.md`.
 //!
 //! ```sh
@@ -246,4 +248,125 @@ fn main() {
         show(singles)
     );
     let _ = std::fs::remove_dir_all(&scratch);
+    rasters();
+}
+
+/// A field of floats rising along x, a mask with a centred block.
+fn field(width: u32, height: u32) -> Image {
+    let data: Vec<u8> = (0..height)
+        .flat_map(|_| (0..width).flat_map(move |x| (x as f32 / width as f32).to_le_bytes()))
+        .collect();
+    Image::from_vec(width, height, PixelFormat::Gray32F, data).unwrap()
+}
+
+fn mask(width: u32, height: u32) -> Image {
+    let data: Vec<u8> = (0..height)
+        .flat_map(|y| {
+            (0..width).map(move |x| {
+                let inside =
+                    x > width / 4 && x < 3 * width / 4 && y > height / 4 && y < 3 * height / 4;
+                if inside { 255 } else { 0 }
+            })
+        })
+        .collect();
+    Image::from_vec(width, height, PixelFormat::Gray8, data).unwrap()
+}
+
+fn rasters() {
+    use ov_core::raster::{ColorMap, RasterKind, RasterOverlay};
+    println!(
+        "
+### Raster overlays
+"
+    );
+    println!(
+        "| Image | Colour a mask | Colour a heat-map field | Render a mask into the image | Coloured preview, 2048 px (bytes) | Read one value |"
+    );
+    println!("| --- | ---: | ---: | ---: | ---: | ---: |");
+    for (width, height) in [(640, 480), (1920, 1200), (4096, 3000), (6000, 4000)] {
+        let reps = if width > 2000 { 11 } else { 51 };
+        let m = RasterOverlay::new(
+            mask(width, height),
+            RasterKind::Mask,
+            ColorMap::Single {
+                color: [255, 48, 48, 255],
+            },
+        );
+        let f = RasterOverlay::new(field(width, height), RasterKind::Field, ColorMap::heat());
+        let colour_mask = median(reps, || {
+            m.colorize().unwrap();
+        });
+        let colour_field = median(reps, || {
+            f.colorize().unwrap();
+        });
+        let base = image(width, height, PixelFormat::Gray8);
+        let mut overlay = Overlay::new("image");
+        overlay.rasters.push(m.clone());
+        let render = median(reps, || {
+            ov_core::render::render_overlays(
+                &base,
+                std::slice::from_ref(&overlay),
+                [255, 0, 0, 255],
+            )
+            .unwrap();
+        });
+        let coloured = f.colorize().unwrap();
+        let mut bytes = 0;
+        let preview = median(reps, || {
+            bytes = ov_session::encode_preview(&coloured, 2048).len();
+        });
+        let values = field(width, height);
+        let read = median(2001, || {
+            ov_session::sample_values(&values, width / 2, height / 2).unwrap();
+        });
+        println!(
+            "| {width}×{height} | {} | {} | {} | {} ({:.1} MiB) | {} |",
+            show(colour_mask),
+            show(colour_field),
+            show(render),
+            show(preview),
+            bytes as f64 / (1024.0 * 1024.0),
+            show(read)
+        );
+    }
+
+    // Linking two views: the relation of an image and a half-resolution copy.
+    let mut store = ov_session::ImageStore::default();
+    let original = image(4096, 3000, PixelFormat::Gray8);
+    let half = image(2048, 1500, PixelFormat::Gray8)
+        .derived_from(&original)
+        .with_spatial(
+            original
+                .spatial()
+                .resampled(&ov_core::Affine2::scaling(2.0, 2.0)),
+        );
+    let a = store.insert(original);
+    let b = store.insert(half);
+    let relate = median(2001, || {
+        ov_session::relate(&a, &b);
+    });
+    println!(
+        "
+| Linking views | Median |
+| --- | ---: |
+| `relate` (same acquisition, half resolution) | {} |",
+        show(relate)
+    );
+
+    // The example workflow end to end, warm: 15 nodes, three rasters stored.
+    let mut session = Session::new(registry());
+    let example = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/raster-overlays/raster_overlays.ovflow.json");
+    session.open(&example).unwrap();
+    let run = median(51, || {
+        let outcome = session
+            .begin_run_with(&RunRequest::default())
+            .unwrap()
+            .execute();
+        let _ = session.finish_run(outcome);
+    });
+    println!(
+        "| `raster_overlays` example run, warm (160×120, rasters stored) | {} |",
+        show(run)
+    );
 }
