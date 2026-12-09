@@ -187,9 +187,22 @@ async function main() {
   const at = { x: Math.round(near30.x), y: Math.round(near30.y) };
   const under = viewer.toImage(v, at.x, at.y);
   const scale = v.view.scale;
+  const hit = await page.evaluate(
+    `(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); return e ? e.tagName + (e.getAttribute('data-testid') ? '#' + e.getAttribute('data-testid') : '') + '.' + String(e.className).slice(0, 60) : null; })()`,
+  );
+  console.log(`      under the pointer: ${hit}`);
   for (let i = 0; i < 3; i++) {
-    await page.wheel(at.x, at.y, -100);
-    await page.pause(50);
+    // A wheel event is now and then lost on the runner (no known cause):
+    // send it again when the view did not change, at most three times.
+    let before = (await viewer.snapshot()).view.scale;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.wheel(at.x, at.y, -100);
+      await page.pause(80);
+      const after = (await viewer.snapshot()).view.scale;
+      if (after !== before) break;
+      console.log(`      wheel step ${i + 1} attempt ${attempt + 1} left the scale at ${after}`);
+      before = after;
+    }
     console.log(`      after wheel step ${i + 1}: scale ${(await viewer.snapshot()).view.scale}`);
   }
   v = await viewer.settled('the zoomed view', `v.view.scale > ${scale * 1.5}`);

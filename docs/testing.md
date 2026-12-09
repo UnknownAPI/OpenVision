@@ -186,7 +186,10 @@ canvas has twice the resolution and a drag gives the same values. Each
 drag is checked in the saved workflow file and on the canvas (the edit
 colour where the handle now is). Handle positions come from the read-only
 test interface ([image-viewer.md](image-viewer.md#test-interface)); the
-input is real mouse and keyboard events.
+input is real mouse and keyboard events. A wheel event that leaves the
+scale unchanged is sent again (at most three times per step, each retry
+logged): on the runner one was occasionally lost before reaching the page,
+with no known cause; the element under the pointer is logged before.
 
 `large-image.mjs` generates a 6000 × 4000 grey image whose pixel (x, y) is
 (7x + 13y) mod 251 and checks, in the built application: the first frame is
