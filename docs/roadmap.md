@@ -236,8 +236,10 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 
 ## Milestone 4 — spatial vision foundations
 
-Implemented; acceptance in the desktop on Windows is open (rows 29–32,
-34–36, 48, 53 are `partial`). Geometry, physical quantities, coordinate frames, fixtures,
+Implemented and merged into `main` (PR #2, `4bdf5d3`, 2026-12-09).
+Acceptance in the running desktop is open (rows 29–32, 34–36, 48, 53 are
+`partial`); closing it is part of the
+[M4.5 specification](specifications/m4.5-agent-access.md#part-1--m4-closure). Geometry, physical quantities, coordinate frames, fixtures,
 regions of interest, transformations and overlays as platform concepts.
 Increments: M4.0 M3 closure and baseline · M4.1 quantities and geometry ·
 M4.2 frames and transformations · M4.3 fixtures and image spatial
@@ -303,31 +305,75 @@ desktop e2e suite needs Windows and was not run for them). Status values: **done
 | 48 | CLI and desktop produce equivalent semantic results | partial | the session (the desktop's backend) and `ov run` give identical status and outputs for every example image, and the session derives image-frame overlays of the placed regions: CLI `one_session_inspects_image_after_image_like_the_cli`. Open: the same run in the built desktop (Windows) |
 | 49 | Image ownership remains correct | done | every std node that takes an image leaves its pixels, frame, origin and source untouched; metadata-only outputs share the buffer; new pixels (mask, crop, threshold) keep the acquisition so the input's fixture still fits: std `spatial_nodes_never_change_their_input_images_and_share_pixels_where_they_can`; earlier: core `spatial_metadata_changes_without_copying_pixels`, std `spatial_metadata_propagates_through_image_operations`. Peak memory of a 4000 × 4000 inspection stays within 1 MiB of loading the image ([benchmark-results.md](benchmark-results.md#memory)) |
 | 50 | Relevant performance and memory measurements are documented | done | [benchmark-results.md](benchmark-results.md#milestone-4-spatial-operations), measured in the Linux container with `crates/ov-cli/examples/m4_bench.rs`: rasterization (0.15–2.6 ns per covered pixel), localization (about 2 ns per image pixel), transforms (under 1 µs per node), placing regions (about 0.42 µs per vertex: an open performance issue, most of the demonstration's 0.45 ms), peak RSS. Not measured: allocation counts, the Windows machine of the earlier figures |
-| 51 | Previous automated tests remain passing | done | at the M4.8 commit (Linux): `cargo test` (headless crates), the four earlier example suites, `pnpm test`; `cargo clippy --all-targets -- -D warnings`. `--workspace` (Tauri shell) not built here |
+| 51 | Previous automated tests remain passing | done | at the M4.8 commit (Linux): `cargo test` (headless crates), the four earlier example suites, `pnpm test`; `cargo clippy --all-targets -- -D warnings`. the Tauri shell (`ov-desktop`) was not built in the container; CI on PR #2 and on `main` at `4bdf5d3` (GitHub Actions, windows-latest and ubuntu-latest): headless clippy, tests and the first two example suites on both systems, the desktop shell's clippy and adapter tests and `pnpm tauri build --debug --no-bundle` on both |
 | 52 | New backend and frontend tests pass | done | at the M4.8 commit (Linux): new tests of ov-core, ov-std, ov-engine, ov-session, ov-cli and the example extension in `cargo test`; the fixtured-inspection suite (10 of 10); `pnpm check`, `pnpm test` (183 tests), `pnpm build` |
-| 53 | Desktop end-to-end scenarios pass on available platforms | partial | the e2e suite needs WebView2 (Windows); not run for any M4.1+ change. `e2e/spatial.mjs` was written for the spatial features and has not been run (it skips on Linux). Open: `pnpm e2e` and `pnpm e2e:spatial` on Windows |
+| 53 | Desktop end-to-end scenarios pass on available platforms | partial | not run successfully for any M4 change. CI on PR #2 and on `main` at `4bdf5d3` (GitHub Actions, windows-latest and ubuntu-latest): the Windows end-to-end step started the built application but no WebView2 debugging endpoint appeared (`no web view on port 9347 after 20000 ms`), so `foreground-ratio` and `dimensional-inspection` failed before their first check; the step is `continue-on-error`, so the job was green. `e2e/spatial.mjs` has never run. Open: make the scenarios run on a hosted runner, then all of them |
 | 54 | Documentation reflects actual behavior and limitations | done | README status and feature list, the example's README, standard-library (Measurements), execution-model codes, desktop (variable handles, what is not drawn), testing, benchmarking and benchmark results, ADR 0025 open questions, handoff; the desktop rows say which platform verified what |
+
+## Milestone 4.5 — external agent accessibility and MCP
+
+In progress on `claude/m4.5-agent-access`. Specification:
+[specifications/m4.5-agent-access.md](specifications/m4.5-agent-access.md)
+(it also covers the M4 closure: rows 29–36, 48, 50 and 53 above).
+Increments: M4.5.1 application service review · M4.5.2 MCP foundation ·
+M4.5.3 workflow manipulation · M4.5.4 execution and multimodal access ·
+M4.5.5 extension tools and permissions · M4.5.6 demonstration and
+evaluation · M4.5.7 verification and release. Delivers the A1/A2 steps of
+the [AI-native track](#ai-native-track) that agents need.
+
+| # | Criterion | Status | Evidence / what is missing |
+| --- | --- | --- | --- |
+| 1 | The existing engine and desktop remain functional | open | |
+| 2 | An independent MCP server runs without Tauri | open | |
+| 3 | Registered nodes, types, functions and extensions are discoverable | open | |
+| 4 | Workflow inspection supports targeted retrieval | open | |
+| 5 | Compact graph representations are accessible | open | |
+| 6 | Agents can create and modify workflows programmatically | open | |
+| 7 | Multi-operation edits are atomic | open | |
+| 8 | Dry runs do not mutate workflows | open | |
+| 9 | Revision conflicts are detected | open | |
+| 10 | Workflow validation uses the existing engine | open | |
+| 11 | Workflow execution uses the existing engine | open | |
+| 12 | Published results are accessible | open | |
+| 13 | Intermediate image previews are accessible | open | |
+| 14 | Preview coordinates map correctly to original images | open | |
+| 15 | Spatial frames, ROIs and fixtures are accessible | open | |
+| 16 | Structured overlays are accessible | open | |
+| 17 | Workflow tests and benchmarks are accessible | open | |
+| 18 | Cancellation and resource limits are enforced where supported | open | |
+| 19 | Agent permissions are explicit and tested | open | |
+| 20 | Unauthorized operations are rejected | open | |
+| 21 | Extensions can contribute agent tools | open | |
+| 22 | No node-specific modifications to the MCP server are required for ordinary new nodes | open | |
+| 23 | The automated agent demonstration succeeds using real MCP requests | open | |
+| 24 | CLI and MCP semantic results agree | open | |
+| 25 | Previous workflow formats remain compatible | open | |
+| 26 | All relevant automated tests pass | open | |
+| 27 | Documentation includes practical client integration instructions | open | |
+| 28 | The updated roadmap explicitly includes annotation, edge AI, anomaly detection, training and reusable function libraries | open | |
+| 29 | Remaining limitations are accurately documented | open | |
+| 30 | Verified work is committed and pushed to a feature branch | open | |
 
 ## Later milestones
 
-Numbered as the project plan numbers them; contents are plans, not
-commitments.
+Revised 2026-12-09; plans, not commitments. Outline:
+[specifications/later-milestones.md](specifications/later-milestones.md).
+Milestone numbers are product milestones; the increments inside one
+(M4.1–M4.8 and M4.V inside 4, M4.5.1–M4.5.7 inside 4.5) are not.
 
-- **4.5 — agent access:** MCP adapter over the session and engine, live
-  shared sessions between clients, programmatic retrieval of intermediate
-  image previews and spatial context.
-- **5:** basic dataset browsing and image playback; breakpoints and
-  stepping in the desktop.
-- **7 — calibration:** target detection, calibration optimisation, lens
-  distortion, calibration uncertainty, wizards.
-- **8 — datasets:** project manifest, dataset management, dataset-driven
-  validation with classification and measurement statistics, image and
-  geometry assertions, reports.
-- **Devices and runtime:** logical devices with a virtual camera, async
-  nodes, event-driven and streaming execution, serializable plan and
-  standalone runtime, first camera and communication integrations.
-- **Open extension modes:** C ABI plugins, WebAssembly, external-process
-  extensions, Python; frontend extension points; extension registry.
+| Milestone | Content |
+| --- | --- |
+| 5 | Professional viewer and overlay tooling (overlay construction nodes; contours, masks, heatmaps; measurement annotations; conditional styling; layers with order, visibility, grouping, opacity; selection and hit testing; extension primitives and renderers; development, diagnostic and production categories; programmatic retrieval), debugging (breakpoints, stepping), basic dataset playback |
+| 6 | Classical computer vision and OpenCV |
+| 6.5 | Portable AI inference: typed tensors, extensible inference backends, ONNX; classification, (oriented) detection, segmentation, anomaly detection, keypoints, pose, OCR, embeddings as ordinary nodes; model registry with metadata, checksums, processing specifications, licences; local and offline |
+| 7 | Calibration and precision metrology |
+| 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |
+| 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
+| 9 | Advanced benchmarking, robustness and parameter optimisation |
+| 9.5 | Embedded multimodal AI engineering assistant (provider-neutral, proposals as undoable batches, same tools as external agents) |
+| 10 | Optimised standalone runtime and model packaging |
+| 11 | Dynamic extension loading and isolation (C ABI, WebAssembly, external processes, Python); reusable visual function libraries (node groups, typed functions, templates, versioned components with dependencies, private libraries, import/export, packaging as extensions, per-function tests and benchmarks, agent discovery) |
+| 12+ | Industrial cameras, communication (PLC, fieldbus, robots), recipes, HMI, production deployment, advanced acceleration |
 
 ## Rejected approaches
 

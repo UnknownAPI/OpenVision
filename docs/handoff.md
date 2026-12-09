@@ -9,40 +9,32 @@ Last updated: 2026-12-09.
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `claude/m4.1-quantities-geometry` | M4.1: quantities, units, invariants, planar geometry, desktop quantity editor | pushed; complete; not merged |
-| `claude/m4-spatial-foundations` | based on the M4.1 branch: Git workflow in CLAUDE.md, specifications, this file, then M4.2 onwards | current work |
-
-Nothing is merged into `main`; merging needs the user's approval.
+| `main` | Milestones 1–4 | PR #2 (M4) merged at `4bdf5d3` on 2026-12-09; PR #1 (M4.1 alone) closed, GitHub records it as merged because its commits were already in `main` |
+| `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry` | merged work | still on the remote; deleting them needs the owner's approval |
+| `claude/m4.5-agent-access` | M4 closure and Milestone 4.5 (agent access, MCP) | current work, from `main` at `4bdf5d3` |
 
 ## Where things stand
 
-- Milestones 1–3 are done. Milestone 4 is implemented: rows 1–28 and
-  37–47, 49–52 and 54 are done; rows 29–32, 34–36, 48 and 53 are `partial`
-  because they need the built desktop, which only runs on Windows
-  ([roadmap](roadmap.md#milestone-4--spatial-vision-foundations)).
-- The plan for M4 was
-  [specifications/m4-spatial-vision-foundations.md](specifications/m4-spatial-vision-foundations.md).
+- Milestones 1–4 are merged. In M4, rows 29–32, 34–36, 48 and 53 are
+  `partial`: they need the running desktop.
+- CI (GitHub Actions) runs on pull requests and on `main` only. On
+  `4bdf5d3` all five jobs were green, but the Windows end-to-end step never
+  reached its first check: the built application started without a WebView2
+  debugging endpoint (`no web view on port 9347 after 20000 ms`), and the
+  step is `continue-on-error`. What CI does verify on Windows and Linux:
+  the Tauri shell compiles, passes clippy and its adapter tests, and
+  `pnpm tauri build --debug --no-bundle` succeeds.
+- Specification of the current work:
+  [specifications/m4.5-agent-access.md](specifications/m4.5-agent-access.md);
+  the product vision and later milestones were revised on 2026-12-09
+  ([later-milestones.md](specifications/later-milestones.md)).
 
 ## Next task
 
-Acceptance of M4 on Windows:
-
-1. `pnpm build`, then `cargo clippy --workspace --all-targets -- -D
-   warnings` and `cargo test --workspace` (the Tauri shell was edited
-   without being compiled: `literal_overlays`/`move_handle` commands,
-   `ExampleSpatialExtension`).
-2. `pnpm tauri build --debug --no-bundle`, `cargo build -p ov-cli`,
-   `pnpm e2e` (eight scenarios) and `pnpm e2e:spatial` (new, never run:
-   fix its selectors if needed, then add it to `pnpm e2e`).
-3. By hand: drag the handles of a rectangle, rotated rectangle and circle
-   (constants in the inspector, a variable in the Variables panel), undo
-   and redo; open `examples/fixtured-inspection`, show `block.placed` and
-   `ring.placed` over the image.
-4. Update rows 29–32, 34–36, 48 and 53 with what was seen.
-
-Then the next milestone per the roadmap. Open performance issue: regions
-are structured values, about 0.42 µs per vertex per operation
-([benchmark-results.md](benchmark-results.md#milestone-4-spatial-operations)).
+In the order of the specification: fixture-relative ROI editing; desktop
+end-to-end scenarios running on a hosted Windows runner (all of them,
+including `e2e/spatial.mjs`); region benchmarks for 4 to 10 000 vertices;
+then M4.5.1 onwards (MCP server `ov-mcp`).
 
 ## Verification environment
 
@@ -54,13 +46,12 @@ libraries missing, not installed by policy), so `--workspace` commands and
 
 ## Unresolved issues
 
-- `--workspace` clippy/test and the desktop e2e suite have not been run for
-  any M4.1+ change. `apps/desktop/src-tauri/src/lib.rs` was edited (image
-  info clone, loading `ExampleSpatialExtension`, the `literal_overlays` and
-  `move_handle` commands) without compiling it.
-- `apps/desktop/e2e/spatial.mjs` has never run; its selectors were taken
-  from the components and the other scenarios but not tried.
+- The desktop end-to-end scenarios do not start on the hosted Windows
+  runner (see above); none has run for an M4 change.
+- `apps/desktop/e2e/spatial.mjs` has never run.
 - Placing and converting regions costs about 0.42 µs per vertex (regions
-  are structured values); most of the example's 0.45 ms run.
+  are structured values); most of the fixtured example's 0.45 ms run.
+- Regions in a fixture's frame are not drawn or editable over the image
+  (only their placed copies are drawn).
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).
