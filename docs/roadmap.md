@@ -146,9 +146,9 @@ step starts is not decided; the order is.
 | --- | --- | --- |
 | A0 | Commands, revisions, atomic batches (`Session::transact`), catalog with functions and the expression language, structured diagnostics, description guard, architecture document | done with Milestone 2: `a_batch_of_commands_is_one_revision_and_one_undo_step`, `a_batch_with_a_rejected_command_changes_nothing`, `an_edit_based_on_an_outdated_revision_is_refused`, `the_catalog_describes_the_expression_language`, `everything_in_the_catalog_is_described`, `language::tests::*` |
 | A1 — agent-ready services | Element queries, dependency extraction; data fields on diagnostics; examples, constraints and port documentation in metadata; JSON Schemas; durable image references; test-suite commands; completion as a backend query; driving a session from outside a Rust process. Delivered with Milestone 3: workflow summary (`ov inspect`), extraction of a subgraph (`extract_subgraph`), execution trace (`ov run --trace / --events`) | partial |
-| A2 — MCP server and safety | Thin MCP adapter over the session and engine; permission classes, approval, isolated workspaces, audit trail; a compact form that is read back. Delivered with Milestone 3: patches with dry runs, run budgets, the read-only compact projection, the desktop sends revisions with its edits | partial |
-| A3 — embedded assistant | Provider-neutral model interface with providers as extensions; proposal workflow in the desktop; agent tool, context and knowledge contributions from extensions | open |
-| A4 — agent evaluation | Task format, harness scored by the engine, scripted baseline agent, reference tasks | open; dataset measures need the dataset milestone (8) |
+| A2 — MCP server and safety | Thin MCP adapter over the session and engine; permission classes, approval, isolated workspaces, audit trail; a compact form that is read back. Delivered with Milestone 3: patches with dry runs, run budgets, the read-only compact projection, the desktop sends revisions with its edits. Delivered with Milestone 4.5: `ov-mcp` over stdio ([mcp.md](mcp.md)), permission profiles and roots ([agent-permissions.md](agent-permissions.md)). Open: approval, audit trail, live shared sessions, HTTP transport | partial |
+| A3 — embedded assistant | Provider-neutral model interface with providers as extensions; proposal workflow in the desktop; agent tool, context and knowledge contributions from extensions. Delivered with Milestone 4.5: pure agent tools from extensions ([agent-tools.md](agent-tools.md)) | open (agent tools done) |
+| A4 — agent evaluation | Task format, harness scored by the engine, scripted baseline agent, reference tasks | partial: task format, harness, scripted and idle agents and three tasks with Milestone 4.5 ([agent-evaluation.md](agent-evaluation.md)); model-driven agents, adversarial and dataset tasks open |
 
 Not planned until something concrete needs it: a textual workflow DSL,
 one tool per node type, agents with access to hardware or deployment.
@@ -313,7 +313,7 @@ desktop e2e suite needs Windows and was not run for them). Status values: **done
 
 ## Milestone 4.5 — external agent accessibility and MCP
 
-In progress on `claude/m4.5-agent-access`. Specification:
+In progress on `claude/m4.5-agent-access` (draft PR #3). Specification:
 [specifications/m4.5-agent-access.md](specifications/m4.5-agent-access.md)
 (it also covers the M4 closure: rows 29–36, 48, 50 and 53 above).
 Increments: M4.5.1 application service review · M4.5.2 MCP foundation ·
@@ -324,36 +324,36 @@ the [AI-native track](#ai-native-track) that agents need.
 
 | # | Criterion | Status | Evidence / what is missing |
 | --- | --- | --- | --- |
-| 1 | The existing engine and desktop remain functional | open | |
-| 2 | An independent MCP server runs without Tauri | open | |
-| 3 | Registered nodes, types, functions and extensions are discoverable | open | |
-| 4 | Workflow inspection supports targeted retrieval | open | |
-| 5 | Compact graph representations are accessible | open | |
-| 6 | Agents can create and modify workflows programmatically | open | |
-| 7 | Multi-operation edits are atomic | open | |
-| 8 | Dry runs do not mutate workflows | open | |
-| 9 | Revision conflicts are detected | open | |
-| 10 | Workflow validation uses the existing engine | open | |
-| 11 | Workflow execution uses the existing engine | open | |
-| 12 | Published results are accessible | open | |
-| 13 | Intermediate image previews are accessible | open | |
-| 14 | Preview coordinates map correctly to original images | open | |
-| 15 | Spatial frames, ROIs and fixtures are accessible | open | |
-| 16 | Structured overlays are accessible | open | |
-| 17 | Workflow tests and benchmarks are accessible | open | |
-| 18 | Cancellation and resource limits are enforced where supported | open | |
-| 19 | Agent permissions are explicit and tested | open | |
-| 20 | Unauthorized operations are rejected | open | |
-| 21 | Extensions can contribute agent tools | open | |
-| 22 | No node-specific modifications to the MCP server are required for ordinary new nodes | open | |
-| 23 | The automated agent demonstration succeeds using real MCP requests | open | |
-| 24 | CLI and MCP semantic results agree | open | |
-| 25 | Previous workflow formats remain compatible | open | |
-| 26 | All relevant automated tests pass | open | |
-| 27 | Documentation includes practical client integration instructions | open | |
-| 28 | The updated roadmap explicitly includes annotation, edge AI, anomaly detection, training and reusable function libraries | open | |
-| 29 | Remaining limitations are accurately documented | open | |
-| 30 | Verified work is committed and pushed to a feature branch | open | |
+| 1 | The existing engine and desktop remain functional | partial | Linux container: `cargo test` (all headless crates) and the five example suites pass with the M4.5 changes. CI on `da53074`: see row 26. The desktop shell changed only in how a debug build opens its debugging port (`OV_E2E_DEVTOOLS_PORT`) and in the placement commands of the M4 closure. Open: the e2e scenarios `dimensional-inspection` and `spatial` on the hosted Windows runner (M4 row 53) |
+| 2 | An independent MCP server runs without Tauri | done | crate `ov-mcp` (library and binary): stdio through `rmcp` 3.12 (Apache-2.0, official SDK, protocol 2025-11-25 and 2026-07-28); depends on no Tauri, GUI, model, key or network, reads no environment variable. stdio tests start the binary with an empty environment: `a_client_discovers_edits_runs_and_sees_an_image_over_stdio` |
+| 3 | Registered nodes, types, functions and extensions are discoverable | done | `catalog_summary`, `search_catalog` (kinds nodes, types, functions, operations, extensions, agent_tools; words, category, extension filters; deterministic paging), `describe`: `the_catalog_is_searched_filtered_and_paged` |
+| 4 | Workflow inspection supports targeted retrieval | done | `inspect_workflow` views summary, full, diagnostics, interface, node, neighbourhood (depth, `nodes_omitted`), subgraph, spatial: `inspection_views_are_derived_from_the_document` |
+| 5 | Compact graph representations are accessible | done | view `compact` (the read-only projection, marked as never accepted as input): same test; the demonstration reads it |
+| 6 | Agents can create and modify workflows programmatically | done | `new_workflow`, `open_workflow`, `edit_workflow` with the session's commands and transaction-local refs, `save_workflow`: `a_patch_is_checked_applied_and_guarded_by_the_revision`; three evaluation tasks solved through MCP (`the_scripted_agent_solves_every_task`) |
+| 7 | Multi-operation edits are atomic | done | a patch whose second operation fails changes nothing (revision and name unchanged): same test and the demonstration's "failed atomic patch" |
+| 8 | Dry runs do not mutate workflows | done | `dry_run` goes through `Session::check_patch` (`&self`); revision and dirty flag unchanged: same test, demonstration "edit" |
+| 9 | Revision conflicts are detected | done | `expected_revision` is required for a change, `undo` and `redo`; a mismatch is `stale-revision` with the current revision: same test; over stdio in `a_client_discovers_edits_runs_and_sees_an_image_over_stdio` |
+| 10 | Workflow validation uses the existing engine | done | document validity, diagnostics and patch policies come from the session's compiler; no check in the server: `ov-mcp/src` names no node or type |
+| 11 | Workflow execution uses the existing engine | done | `run_workflow` uses `Session::begin_run_with` (new `RunRequest`: inputs, variables, budget, cancellation for one run; `a_run_request_sets_inputs_budget_and_cancellation_for_one_run`), benchmarks `ov_engine::run_benchmark`, suites `ov_engine::run_suite` |
+| 12 | Published results are accessible | done | outputs with validity, status, `valid_inspection`, failed nodes; rejected (`pass` false) and invalid (`failed`) runs stay distinct: `a_run_reports_outputs_images_and_spatial_values` |
+| 13 | Intermediate image previews are accessible | done | every image output of the last run has a handle; `get_image` returns a PNG as MCP image content: same test; the demonstration previews the input and the intermediate mask |
+| 14 | Preview coordinates map correctly to original images | done | `get_image` returns step, source and preview size, frame and origin, with the pixel-centre convention ([mcp.md](mcp.md#images-and-the-preview-mapping)); the test checks step and sizes against the source and the PNG's width; the sampling itself is `encode_preview` (ov-session image tests). Not done: regions of an image |
+| 15 | Spatial frames, ROIs and fixtures are accessible | done | view `spatial`, run results list placements and overlay frames, `placements_for_image` (stale fixtures named): `a_run_reports_outputs_images_and_spatial_values`; the demonstration places the part-frame ROI on the rotated part |
+| 16 | Structured overlays are accessible | done | `literal_overlays`, `move_handle` (optionally through a placement; changes nothing), overlays of node outputs through `get_output`: `overlays_of_a_literal_are_computed_and_a_handle_moves_without_editing`; frame mismatch is `frame-mismatch` (demonstration) |
+| 17 | Workflow tests and benchmarks are accessible | done | `run_tests`, `benchmark_workflow`: `test_suites_and_benchmarks_run_within_limits`; the demonstration runs the example suite (10 of 10) and five timed runs |
+| 18 | Cancellation and resource limits are enforced where supported | done | runs and benchmarks: duration and operation caps always, requested budgets, MCP request cancellation stops the run (`cancelling_a_request_stops_the_run` over stdio, `a_budget_and_cancellation_stop_a_run_as_invalid`); limits on documents, pages, previews, iterations, agent tool results. Not supported: budgets and cancellation of test suites (documented) |
+| 19 | Agent permissions are explicit and tested | done | profiles read < edit < run < write, roots ([agent-permissions.md](agent-permissions.md)): `the_profile_limits_what_is_listed_and_what_may_be_called`, `a_read_only_server_refuses_to_run` |
+| 20 | Unauthorized operations are rejected | done | `permission-denied`, `path-outside-roots` (traversal, absolute paths, a link out of the root, saving outside, a suite naming an outside workflow): `paths_outside_the_roots_are_refused`, `a_test_suite_cannot_name_a_workflow_outside_the_roots`; the evaluation harness refuses tools a task does not allow. Not restricted, documented: files a running workflow opens; extensions are not sandboxed |
+| 21 | Extensions can contribute agent tools | done | `AgentToolDefinition`, `Registrar::register_agent_tool`, contained calls, catalog entry ([agent-tools.md](agent-tools.md)); `example.annulus.describe` in the example extension (`ov-core` only): `the_agent_tool_returns_a_checked_literal`, `an_extension_agent_tool_is_a_tool_of_the_server` |
+| 22 | No node-specific modifications to the MCP server are required for ordinary new nodes | done | the server lists and describes whatever the registry holds; editing is generic commands; `ov-mcp/src` names no node or type |
+| 23 | The automated agent demonstration succeeds using real MCP requests | done | `examples/agent_demo` (and `the_agent_demonstration_succeeds_over_real_mcp`): 40 requests, 49 checks including ten failure cases; Linux container. No language model; Claude Code use not verified |
+| 24 | CLI and MCP semantic results agree | done | the demonstration runs the saved workflow with `ov run` and compares six outputs with the MCP run (all equal) |
+| 25 | Previous workflow formats remain compatible | done | no format changed in M4.5 (workflow format 3, test format 1, patch format 1); the migration tests pass in `cargo test` |
+| 26 | All relevant automated tests pass | partial | Linux container: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, the five example suites. CI pending for the final commit. Windows headless CI found and this change fixed a Windows-only path bug in `ov-mcp` |
+| 27 | Documentation includes practical client integration instructions | done | [mcp.md](mcp.md): launch, options, Claude Code and generic client configuration, tools, conventions, codes, example requests, scenario; [agent-tools.md](agent-tools.md), [agent-permissions.md](agent-permissions.md), [agent-evaluation.md](agent-evaluation.md), ADR 0026. The Claude Code command follows its documentation and was not run |
+| 28 | The updated roadmap explicitly includes annotation, edge AI, anomaly detection, training and reusable function libraries | done | [Later milestones](#later-milestones): annotation (8), edge AI deployment (10), anomaly detection (6.5, 8.5), training (8.5), reusable visual function libraries (11) |
+| 29 | Remaining limitations are accurately documented | done | [mcp.md](mcp.md#limitations), [agent-permissions.md](agent-permissions.md#not-restricted-know-before-you-start-a-server), [agent-tools.md](agent-tools.md#not-in-the-contract-yet), [agent-evaluation.md](agent-evaluation.md#not-covered-yet), ADR 0026 open questions |
+| 30 | Verified work is committed and pushed to a feature branch | partial | `claude/m4.5-agent-access`, draft PR #3; final push pending |
 
 ## Later milestones
 
@@ -372,7 +372,7 @@ Milestone numbers are product milestones; the increments inside one
 | 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
 | 9 | Advanced benchmarking, robustness and parameter optimisation |
 | 9.5 | Embedded multimodal AI engineering assistant (provider-neutral, proposals as undoable batches, same tools as external agents) |
-| 10 | Optimised standalone runtime and model packaging |
+| 10 | Optimised standalone runtime and model packaging; edge AI deployment (inference and inspection on embedded and edge devices, offline) |
 | 11 | Dynamic extension loading and isolation (C ABI, WebAssembly, external processes, Python); reusable visual function libraries (node groups, typed functions, templates, versioned components with dependencies, private libraries, import/export, packaging as extensions, per-function tests and benchmarks, agent discovery) |
 | 12+ | Industrial cameras, communication (PLC, fieldbus, robots), recipes, HMI, production deployment, advanced acceleration |
 

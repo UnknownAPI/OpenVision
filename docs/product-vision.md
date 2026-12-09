@@ -77,10 +77,13 @@ export; cameras, PLCs, robots and fieldbuses. In particular (added
   quantisation, hardware optimisation, approval, controlled retraining and
   drift detection; training in separate workers through open-source
   frameworks and Anomalib, never inside the production runtime.
-- **AI agents and an embedded assistant.** An MCP server (Milestone 4.5)
+- **AI agents and an embedded assistant.** An MCP server (`ov-mcp`,
+  Milestone 4.5: discovery, inspection, patches, runs, tests, benchmarks,
+  image previews and spatial values over stdio, with permission profiles)
   and later an embedded engineering assistant that build, explain, test and
   tune workflows through the same services as people, with permissions,
-  approval and audit.
+  approval and audit. Extensions contribute tools for agents as they
+  contribute nodes.
 
 Milestones 1–4 exist (see the README); the [roadmap](roadmap.md) is the
 authoritative statement of status.
