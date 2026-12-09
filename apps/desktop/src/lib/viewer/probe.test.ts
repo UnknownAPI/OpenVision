@@ -22,6 +22,8 @@ const blank = (id: string): ViewerSnapshot => ({
   ready: false,
   drawn: false,
   paints: 0,
+  link: null,
+  crosshair: null,
   image: null,
   raster: null,
   area: null,
