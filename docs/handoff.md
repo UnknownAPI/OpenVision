@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-10.
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–4 and 4.5 | PR #3 merged at `1638969` on 2026-12-09 (owner's authorisation in the M5 brief) |
-| `claude/m5-vision-studio` | Milestone 5 (professional vision studio) | complete; PR #4 against `main`, merge authorised by the owner under conditions (see Next task) |
+| `main` | Milestones 1–5 | PR #4 merged at `d3fb6be` on 2026-12-09 (owner's conditional authorisation in the M6 brief; CI green on its head `baa16ca`) |
+| `claude/m6-classical-vision` | Milestone 6 (classical vision, OpenCV) | started from `main` at `d3fb6be`; merging needs the owner's explicit approval |
+| `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry`, `claude/m4.5-agent-access` | merged work | still on the remote; deleting them needs the owner's approval |
 
 ## Where things stand
@@ -153,23 +154,25 @@ Last updated: 2026-12-09.
 
 ## Next task
 
-All 56 Milestone 5 criteria are done (roadmap, Milestone 5 table). The
-owner authorised merging PR #4 once CI is green on its head, every
-criterion holds, no correctness or data-loss issue is open and the PR
-contains only the intended changes; then synchronise `main` and start
-Milestone 6 on `claude/m6-classical-vision`
-([specifications/m6-classical-vision.md](specifications/m6-classical-vision.md)):
-OpenCV strategy and ADR, reproducible native builds, the coverage
-inventory, the first OpenCV-backed node through the public SDK, verified
-through CLI, desktop and MCP. The M6 PR is not to be merged without the
-owner's explicit approval.
+Milestone 6, [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md),
+on `claude/m6-classical-vision`: review the contracts, evaluate the OpenCV
+strategy (ADR with versions and licences), reproducible native builds, the
+machine-readable coverage inventory, then the first OpenCV-backed node
+through the public SDK, verified through CLI, desktop and MCP.
 
-Smaller gaps recorded in their rows, not criteria of their own: removing a
-polygon vertex in the image (19), layer purposes and presets (12–14),
-importing a function from another workflow (44), ROI synchronisation
-across panes (9, optional), a calibrated measurement driven in the built
-app (24, covered headless and in vitest), GPU compositing and a release
-build of the application not measured (53), macOS untested in use (54).
+Blocked on the owner: the Windows machine has no CMake, LLVM/libclang,
+vcpkg or OpenCV (checked 2026-12-10); installing a native toolchain needs
+the owner's approval (CLAUDE.md). The Linux container may not install
+system packages either. Work that needs no native library (contract
+review, inventory, generator, ADR draft) can start meanwhile.
+
+Smaller M5 gaps recorded in their rows, not criteria of their own:
+removing a polygon vertex in the image (19), layer purposes and presets
+(12–14), importing a function from another workflow (44), ROI
+synchronisation across panes (9, optional), a calibrated measurement driven
+in the built app (24, covered headless and in vitest), GPU compositing and a
+release build of the application not measured (53), macOS untested in use
+(54).
 
 ## Verification environment
 
@@ -223,7 +226,13 @@ locally at each pushed commit of 2026-12-09.
   the pane, while moves and clicks there arrive. The runner's real window
   is smaller than the emulated 1440×900 page and the browser drops wheel
   events outside it. When no wheel arrives, the scenario now zooms with the
-  pane's *Zoom in* button and says so; locally the wheel is used.
+  pane's *Zoom in* button and says so; locally the wheel is used. In run
+  48427284593 on `e144da9` that button did not zoom either: most likely its
+  click also fell outside the real window (the narrow pane's controls sit at
+  x ≈ 1080–1440; nothing showed input arriving there). Unproven: if it
+  recurs, read the view log the probe now keeps (`viewLog`, printed on
+  failure); fitting the emulated viewport to the real window would remove
+  the cause. Green on `baa16ca` (run 48428963440).
   `cancel-and-conflict.mjs` once timed
   out at start waiting 10 s for the first node (same run); it now waits
   30 s like `compare.mjs`.
