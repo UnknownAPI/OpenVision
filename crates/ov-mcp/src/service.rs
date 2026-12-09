@@ -295,6 +295,7 @@ impl AgentService {
             "get_output" => json(self.get_output(&args)?),
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
+            "create_geometry" => json(self.create_geometry(&args)?),
             "placements_for_image" => json(self.placements_for_image(&args)?),
             "image_histogram" => json(self.image_histogram(&args)?),
             "image_profile" => json(self.image_profile(&args)?),
@@ -427,6 +428,9 @@ impl AgentService {
                     }
                     if t.placement {
                         extra["placement"] = true.into();
+                    }
+                    if let Some(gesture) = &t.creation {
+                        extra["creation"] = to_json(gesture);
                     }
                     Entry {
                         id: t.id.to_string(),
@@ -1344,6 +1348,24 @@ impl AgentService {
             "move_handle",
             json!({
                 "literal": moved,
+                "overlays": overlays,
+                "note": "Nothing changed: apply the literal with `edit_workflow` (set_binding or set_variable)."
+            }),
+        ))
+    }
+
+    fn create_geometry(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let ty: Type = decode(args.get("type").unwrap_or(&Value::Null), "type")?;
+        let frame = string(args, "frame")?.to_owned();
+        let points: Vec<[f64; 2]> = decode(args.get("points").unwrap_or(&Value::Null), "points")?;
+        let placement = Self::placement(args)?;
+        let (_, session) = self.document_ref(args)?;
+        let created = session.create_geometry(&ty, &frame, &points, placement.as_ref())?;
+        let overlays = session.literal_overlays(&ty, &created, placement.as_ref())?;
+        Ok(result(
+            "create_geometry",
+            json!({
+                "literal": created,
                 "overlays": overlays,
                 "note": "Nothing changed: apply the literal with `edit_workflow` (set_binding or set_variable)."
             }),

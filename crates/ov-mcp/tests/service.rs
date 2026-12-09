@@ -711,6 +711,27 @@ fn overlays_of_a_literal_are_computed_and_a_handle_moves_without_editing() {
     );
     assert_eq!(moved["literal"]["width"], 10.0, "{moved}");
     assert_eq!(moved["literal"]["height"], 6.0);
+    // A rectangle drawn corner to corner, the way the catalog says.
+    let catalog = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "types", "query": "std.rectangle"}),
+    );
+    let creation = catalog["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == "std.rectangle")
+        .map(|t| t["creation"].clone());
+    assert_eq!(creation, Some(json!({"kind": "drag"})), "{catalog}");
+    let created = call(
+        &mut s,
+        "create_geometry",
+        json!({"document": doc, "type": ty, "frame": "image", "points": [[2.0, 3.0], [12.0, 9.0]]}),
+    );
+    assert_eq!(created["literal"]["width"], 10.0, "{created}");
+    assert_eq!(created["literal"]["center"]["x"], 7.0);
+    assert_eq!(created["overlays"].as_array().unwrap().len(), 1);
     let listed = call(&mut s, "list_documents", json!({}));
     assert_eq!(listed["items"][0]["revision"], before);
 }

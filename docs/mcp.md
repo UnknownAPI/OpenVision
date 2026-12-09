@@ -87,6 +87,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `check_expression` | read | Compiles an expression for a target without changing anything. |
 | `literal_overlays` | read | How a value of a spatial type is drawn, optionally placed into another frame. |
 | `move_handle` | read | The value after a handle is dragged to a point. Nothing changes; apply the result with `edit_workflow`. |
+| `create_geometry` | read | A value made from points the way a person draws it (the type's `creation` gesture in `search_catalog`), optionally through a placement. Nothing changes; apply the result with `edit_workflow`. |
 | `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |
@@ -271,7 +272,11 @@ them `stale-image`.
 - `move_handle` returns the value after a handle moves to (x, y), together with
   its new overlays. **It changes nothing**: the agent applies the value with
   `edit_workflow` (`set_variable` or `set_binding`).
-- Both take an optional `placement`, a pose from `placements_for_image`. A
+- `create_geometry` makes a value from points as a person draws it: the
+  type's `creation` gesture (listed by `search_catalog`) says how many —
+  `click` one, `drag` two (start and end), `clicks` from `min` to `max`. It
+  changes nothing either.
+- All three take an optional `placement`, a pose from `placements_for_image`. A
   region defined in a part frame is then drawn in the image's frame, and a
   point given in the image's frame is mapped back. The value keeps its frame
   and type.

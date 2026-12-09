@@ -377,6 +377,23 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "create_geometry",
+            "Create a value from points",
+            Permission::Read,
+            true,
+            "A literal of a type made from points, as a person draws it over an image: the type's `creation` gesture in the catalog says how many (`click`: 1; `drag`: start and end — a circle from its centre to its edge, a rectangle corner to corner; `clicks`: min to max, a polygon's vertices). Points are in `frame` (an image's frame); with a `placement` they are in its `to` frame and the value is made in its `from` frame. Checked against the type's rules. Changes nothing: apply the result with `edit_workflow`.",
+            object(
+                json!({
+                    "document": document(),
+                    "type": {"description": "A type with a creation gesture, e.g. `\"std.rectangle\"`."},
+                    "frame": {"type": "string"},
+                    "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}},
+                    "placement": {"type": "object"}
+                }),
+                &["document", "type", "frame", "points"],
+            ),
+        ),
+        spec(
             "image_histogram",
             "Histogram of an image",
             Permission::Read,
