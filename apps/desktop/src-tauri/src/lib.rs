@@ -49,10 +49,10 @@ struct BatchRun {
 }
 
 impl AppState {
-    fn new(session: Session) -> Self {
+    fn new(session: Session, dataset: Option<OpenDataset>) -> Self {
         Self {
             session: Mutex::new(session),
-            dataset: Mutex::new(None),
+            dataset: Mutex::new(dataset),
             batch: Mutex::new(None),
             debug: Mutex::new(None),
         }
@@ -648,10 +648,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             eprintln!("warning: cannot open `{}`: {error}", path.display());
         }
     }
+    // A dataset given after the workflow is open in the Dataset tab.
+    let dataset = std::env::args_os()
+        .nth(2)
+        .map(PathBuf::from)
+        .and_then(|path| match OpenDataset::open(&path) {
+            Ok(open) => Some(open),
+            Err(error) => {
+                eprintln!("warning: cannot open dataset `{}`: {error}", path.display());
+                None
+            }
+        });
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState::new(session))
+        .manage(AppState::new(session, dataset))
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             // Converting pixels is CPU work: keep it off the UI thread.
@@ -724,7 +735,7 @@ mod tests {
         let mut session = Session::new(Arc::new(build_registry().unwrap()));
         session.open(&example).unwrap();
         let run = session.run().unwrap();
-        let state = AppState::new(session);
+        let state = AppState::new(session, None);
         (state, run)
     }
 

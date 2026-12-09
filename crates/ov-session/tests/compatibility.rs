@@ -92,6 +92,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "fixtured_inspection.ovflow.json",
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
+            "part_check.ovflow.json",
             "width_tolerances.ovflow.json",
         ]
     );

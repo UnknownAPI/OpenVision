@@ -19,6 +19,9 @@ pnpm tauri build                     # release build and installer
 
 # open a workflow at start-up
 ../../target/debug/openvision-studio ../../examples/foreground-ratio/foreground_ratio.ovflow.json
+# a workflow and a dataset, shown in the Dataset tab
+../../target/debug/openvision-studio ../../examples/vision-studio/part_check.ovflow.json \
+    ../../examples/vision-studio/parts.ovdata.json
 ```
 
 Checks, all run from `apps/desktop`:

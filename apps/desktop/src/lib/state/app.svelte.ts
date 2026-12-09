@@ -270,6 +270,7 @@ export class AppModel {
       this.run = await this.#backend.getLastRun();
       this.documentEpoch += 1;
     });
+    await this.datasets.load().catch(() => undefined);
     // The read-only test interface, in debug builds started for the
     // end-to-end scenarios only.
     if (await this.#backend.testInterface().catch(() => false)) installTestInterface(window);

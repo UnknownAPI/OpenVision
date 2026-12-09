@@ -202,6 +202,20 @@ formula over the same rectangle; a profile drawn with the mouse has the
 formula's values along the line; the arrows pan and `0` fits. It prints the
 times it observed (debug build, polling included: indications only).
 
+`vision-studio.mjs` is the Milestone 5 demonstration
+([examples/vision-studio](../examples/vision-studio)). It starts the
+application with the workflow and its dataset and checks, in the built
+application: the dataset given at start is listed with the missing file
+marked; showing a sample runs it (accepted, rejected, invalid) and the down
+arrow steps to the next one; the three drawing layers are drawn over the
+image; histogram minimum and maximum and a profile across the part come from
+the source pixels; the comparison shows a second image; the part-frame block
+region dragged off the block through the fixture is saved in frame `part`,
+rejects the part, and one undo restores it; a batch reports 3 accepted, 2
+rejected and 4 invalid with each invalid sample's reason; and a breakpoint
+inside the reusable function pauses once in the call for the block and once
+in the call for the ring.
+
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).

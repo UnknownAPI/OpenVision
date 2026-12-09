@@ -55,7 +55,8 @@ returned `BatchJob` owns everything it needs and runs without the session
 (`BatchJob::execute(cancel, on_result)`), so a frontend runs it on a worker.
 
 - `request.input` is the `core.string` workflow input that receives each
-  sample's absolute path. Other inputs and configuration variables take the
+  sample's absolute path (`dataset_folder` makes the manifest's folder
+  absolute, also when the manifest was named by a relative path). Other inputs and configuration variables take the
   run values of the document or their defaults, as in an ordinary run.
 - `request.verdict` is a `core.bool` workflow output: `true` accepts the
   part, `false` rejects it. Without one, the workflow's only `core.bool`

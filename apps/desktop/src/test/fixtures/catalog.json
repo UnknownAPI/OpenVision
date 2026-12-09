@@ -3867,7 +3867,7 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory.",
+        "description": "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. Fails with `image-not-found` when the file does not exist and `image-unreadable` when it cannot be read or decoded.",
         "display_name": "Load Image",
         "id": "std.image.load",
         "inputs": [

@@ -44,6 +44,7 @@ jobs:
         run: |
           cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
           cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
+          cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
@@ -194,6 +195,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/debugging.mjs
+      - name: End-to-end vision studio demonstration
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/vision-studio.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

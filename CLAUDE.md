@@ -19,6 +19,7 @@ cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspecti
 cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
 cargo run -p ov-cli -- test examples/component-inspection/component_inspection.ovtest.json
 cargo run -p ov-cli -- test examples/fixtured-inspection/fixtured_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a
@@ -206,8 +207,9 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twelve scenarios (`roi-editing.mjs` and `large-image.mjs`
+- `pnpm e2e` runs thirteen scenarios (`roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;
-  `debugging.mjs` pauses and steps a debug run). The connection-drag step of the first has
+  `debugging.mjs` pauses and steps a debug run; `vision-studio.mjs` is the
+  M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

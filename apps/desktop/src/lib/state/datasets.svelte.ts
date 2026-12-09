@@ -108,6 +108,12 @@ export class DatasetModel {
     await this.#app.attempt(async () => this.#show(await backend.openDataset(chosen)));
   }
 
+  /** Shows the dataset the backend has open already (one given at start). */
+  async load(): Promise<void> {
+    const view = await this.#app.backend.getDataset();
+    if (view) this.#show(view);
+  }
+
   async close(): Promise<void> {
     await this.#app.attempt(async () => {
       await this.#app.backend.closeDataset();

@@ -15,7 +15,12 @@ fn workspace(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ov-mcp-{name}"));
     let _ = std::fs::remove_dir_all(&root);
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    for example in ["fixtured-inspection", "guarded-log", "foreground-ratio"] {
+    for example in [
+        "fixtured-inspection",
+        "guarded-log",
+        "foreground-ratio",
+        "vision-studio",
+    ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
         for entry in std::fs::read_dir(examples.join(example)).unwrap() {
@@ -972,4 +977,93 @@ fn datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart() {
         json!({"dataset": "fixtured-inspection/two.ovdata.json", "edits": []}),
     );
     assert_eq!(denied.code, "permission-denied");
+}
+
+/// The vision-studio demonstration through MCP, as an agent works: find the
+/// reusable function, read the dataset, run the batch, look at one sample's
+/// result, its overlays and its pixels, and try a region change without
+/// editing the workflow.
+#[test]
+fn the_vision_studio_demonstration_is_inspected_and_run_by_an_agent() {
+    let root = workspace("vision-studio");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "vision-studio/part_check.ovflow.json");
+
+    let functions = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "functions"}),
+    );
+    assert_eq!(
+        functions["result"]["functions"]["measure"]["used_by"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    let dataset = "vision-studio/parts.ovdata.json";
+    let read = call(
+        &mut s,
+        "read_dataset",
+        json!({"dataset": dataset, "filter": {"tag": "invalid"}}),
+    );
+    assert_eq!(read["total"], 9, "{read}");
+    assert_eq!(read["listed"], 4, "{read}");
+
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": dataset, "input": "image_path", "verdict": "pass"}),
+    )["report"]
+        .clone();
+    assert_eq!(
+        report["counts"],
+        json!({"accepted": 3, "rejected": 2, "invalid": 4, "cancelled": 0}),
+        "{report}"
+    );
+
+    // One rejected sample, run on its own: a valid inspection whose layers
+    // are overlays in the image frame.
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "debris.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["valid_inspection"], true);
+    assert_eq!(run["outputs"]["pass"]["value"], false);
+    assert_eq!(run["outputs"]["ring_ok"]["value"], false);
+    let overlays = run["spatial"]["overlays"].as_array().unwrap();
+    for node in ["draw_part", "draw_block", "draw_ring"] {
+        assert!(
+            overlays.iter().any(|o| o["node"] == node
+                && o["frames"] == json!(["image"])
+                && o["error"].is_null()),
+            "{node}: {overlays:?}"
+        );
+    }
+    let image = run["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["frame"] == "image")
+        .expect("an image in the image frame")["image"]
+        .as_u64()
+        .unwrap();
+    let histogram = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": image}),
+    );
+    assert_eq!(histogram["histogram"]["pixels"], 160 * 120);
+
+    // An invalid sample stays invalid and says why.
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "round.pgm"}}),
+    );
+    assert_eq!(run["valid_inspection"], false, "{run}");
+    assert!(run.to_string().contains("localization-ambiguous"), "{run}");
 }

@@ -497,13 +497,16 @@ pub struct DatasetView {
     pub check: FileCheck,
 }
 
-/// The folder a manifest's relative paths start from.
+/// The folder a manifest's relative paths start from, absolute: a sample's
+/// file is handed to a workflow, which resolves relative paths against its
+/// own directory, not against the current one.
 pub fn dataset_folder(manifest: &Path) -> PathBuf {
-    manifest
+    let folder = manifest
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."))
+        .unwrap_or_else(|| PathBuf::from("."));
+    std::path::absolute(&folder).unwrap_or(folder)
 }
 
 impl Dataset {

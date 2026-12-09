@@ -1,0 +1,181 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "part_check.ovflow.json",
+  "cases": [
+    {
+      "name": "the nominal part passes",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "expect": {
+        "pass": {
+          "equals": true
+        },
+        "block_area": {
+          "approx": {
+            "value": 1.0,
+            "tolerance": 1e-09
+          }
+        },
+        "ring_area": {
+          "approx": {
+            "value": 0.0,
+            "tolerance": 1e-09
+          }
+        }
+      }
+    },
+    {
+      "name": "a translated part: the regions follow the fixture",
+      "inputs": {
+        "image_path": "translated.pgm"
+      },
+      "expect": {
+        "pass": {
+          "equals": true
+        }
+      }
+    },
+    {
+      "name": "a rotated part: the regions follow the fixture",
+      "inputs": {
+        "image_path": "rotated.pgm"
+      },
+      "expect": {
+        "pass": {
+          "equals": true
+        }
+      }
+    },
+    {
+      "name": "a short block: a rejected part, a valid inspection",
+      "inputs": {
+        "image_path": "short_block.pgm"
+      },
+      "status": "completed",
+      "expect": {
+        "pass": {
+          "equals": false
+        },
+        "block_ok": {
+          "equals": false
+        }
+      }
+    },
+    {
+      "name": "debris in the ring: a rejected part, a valid inspection",
+      "inputs": {
+        "image_path": "debris.pgm"
+      },
+      "status": "completed",
+      "expect": {
+        "pass": {
+          "equals": false
+        },
+        "ring_ok": {
+          "equals": false
+        }
+      }
+    },
+    {
+      "name": "missing part: the inspection is invalid",
+      "inputs": {
+        "image_path": "missing.pgm"
+      },
+      "status": "failed",
+      "error_code": "localization-failed",
+      "expect": {
+        "pass": "invalid",
+        "part_layer": "invalid"
+      }
+    },
+    {
+      "name": "invalid fixture: a round blob has no orientation, so no part frame",
+      "inputs": {
+        "image_path": "round.pgm"
+      },
+      "status": "failed",
+      "error_code": "localization-ambiguous",
+      "expect": {
+        "pass": "invalid",
+        "block_area": "invalid"
+      }
+    },
+    {
+      "name": "region outside the image: the ring of a part at the edge cannot be measured",
+      "inputs": {
+        "image_path": "at_edge.pgm"
+      },
+      "status": "failed",
+      "error_code": "roi-outside-image",
+      "expect": {
+        "pass": "invalid",
+        "ring_area": "invalid",
+        "block_ok": {
+          "equals": true
+        }
+      }
+    },
+    {
+      "name": "region outside the image: a block region moved off the part",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "variables": {
+        "block_roi": {
+          "center": {
+            "frame": "part",
+            "x": 200.0,
+            "y": 0.0
+          },
+          "width": 10.0,
+          "height": 10.0,
+          "angle": {
+            "value": 0.0,
+            "unit": "deg"
+          }
+        }
+      },
+      "status": "failed",
+      "error_code": "roi-outside-image",
+      "expect": {
+        "pass": "invalid",
+        "block_area": "invalid"
+      }
+    },
+    {
+      "name": "missing image resource: the file does not exist",
+      "inputs": {
+        "image_path": "gone.pgm"
+      },
+      "status": "failed",
+      "error_kind": "io",
+      "error_code": "image-not-found",
+      "expect": {
+        "pass": "invalid"
+      }
+    },
+    {
+      "name": "failed measurement: a calibration of another frame gives no physical area",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "variables": {
+        "calibration": {
+          "frame": "part",
+          "pixel_size": {
+            "value": 0.1,
+            "unit": "mm"
+          }
+        }
+      },
+      "status": "failed",
+      "error_code": "calibration-mismatch",
+      "expect": {
+        "pass": "invalid",
+        "block_area": "invalid"
+      }
+    }
+  ]
+}

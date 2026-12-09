@@ -152,6 +152,8 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
 | `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` (as a candidate's problem) | a dynamic fixture is applied to an image of another acquisition |
+| `image-not-found` | io | `std.image.load` | the file does not exist |
+| `image-unreadable` | io | `std.image.load` | the file exists but cannot be read or decoded as an image |
 | `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
 | `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |

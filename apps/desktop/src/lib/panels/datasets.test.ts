@@ -37,6 +37,22 @@ describe('the dataset panel', () => {
     expect((screen.getByTestId('dataset-verdict') as HTMLSelectElement).value).toBe('pass');
   });
 
+  it('shows a dataset the application was started with', async () => {
+    const backend = new FakeBackend();
+    backend.dataset = {
+      path: 'parts.ovdata.json',
+      dataset: { name: 'started', samples: [], next_id: 1 },
+      files: {},
+      check: { missing: [], changed: [] },
+    } as unknown as typeof backend.dataset;
+    const model = new AppModel(backend);
+    await model.init();
+    model.bottomTab = 'dataset';
+    render(BottomPanel, { model });
+    expect(screen.getByTestId('dataset-name').textContent).toBe('started');
+    expect(backend.callsTo('openDataset')).toEqual([]);
+  });
+
   it('shows a sample in the editor: its file becomes the run input and the workflow runs; arrows step', async () => {
     const { backend, model } = await withDataset();
     await fireEvent.click(screen.getByLabelText('Show sample nominal'));

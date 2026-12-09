@@ -40,8 +40,16 @@ fn require_gray(image: &Image, node: &str) -> Result<(), NodeError> {
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
     let full_path = ctx.resolve_path(&path);
-    let decoded = image::open(&full_path)
-        .map_err(|e| NodeError::io(format!("cannot load image `{}`: {e}", full_path.display())))?;
+    let decoded = image::open(&full_path).map_err(|e| {
+        let missing = matches!(&e, image::ImageError::IoError(io) if io.kind() == std::io::ErrorKind::NotFound);
+        NodeError::io(format!("cannot load image `{}`: {e}", full_path.display())).with_code(
+            if missing {
+                "image-not-found"
+            } else {
+                "image-unreadable"
+            },
+        )
+    })?;
     let (width, height) = (decoded.width(), decoded.height());
     let (format, data) = match decoded {
         DynamicImage::ImageLuma8(buffer) => (PixelFormat::Gray8, buffer.into_raw()),
@@ -251,7 +259,7 @@ pub fn register(registrar: &mut Registrar) {
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.load"), "Load Image")
             .with_description(
-                "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory.",
+                "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. Fails with `image-not-found` when the file does not exist and `image-unreadable` when it cannot be read or decoded.",
             )
             .with_category(CATEGORY)
             .with_input(
@@ -513,12 +521,26 @@ mod tests {
     }
 
     #[test]
-    fn loading_a_missing_file_is_an_io_error() {
+    fn loading_a_missing_or_broken_file_is_an_io_error_with_a_code() {
         let error = run_node(
             "std.image.load",
             &[("path", Value::from("does-not-exist.png"))],
         )
         .unwrap_err();
         assert_eq!(error.kind, NodeErrorKind::Io);
+        assert_eq!(error.code.as_deref(), Some("image-not-found"));
+
+        // A file that exists but is no image says so with its own code.
+        let path =
+            std::env::temp_dir().join(format!("ov-std-not-an-image-{}.pgm", std::process::id()));
+        std::fs::write(&path, b"P5\n4 4\n255\n").unwrap();
+        let error = run_node(
+            "std.image.load",
+            &[("path", Value::from(path.to_string_lossy().as_ref()))],
+        )
+        .unwrap_err();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(error.kind, NodeErrorKind::Io);
+        assert_eq!(error.code.as_deref(), Some("image-unreadable"));
     }
 }

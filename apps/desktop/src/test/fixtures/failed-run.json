@@ -8,6 +8,7 @@
       {
         "duration_ns": 0,
         "error": {
+          "code": "image-not-found",
           "kind": "io",
           "message": "cannot load image `does-not-exist.ppm`: file not found"
         },

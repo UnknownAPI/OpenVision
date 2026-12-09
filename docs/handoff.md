@@ -92,9 +92,18 @@ Last updated: 2026-12-09.
   48308538123 on `3ecbe97`: all eleven scenarios passed, `roi-editing.mjs`
   with 29 checks; every scenario gates the build.
 
+- **Demonstration.** `examples/vision-studio` (workflow, dataset with good,
+  defective and four invalid samples, test suite) with headless, MCP and
+  built-app scenarios (`e2e/vision-studio.mjs`, thirteenth). The application
+  opens a dataset given as second argument. `std.image.load` has error codes;
+  `dataset_folder` is absolute. Shared-service table in mcp.md; compatibility
+  test over every example; MCP `functions` view.
+
 ## Next task
 
-1. Read the CI result of the latest push.
+1. Read the CI result of the latest push: the first run of
+   `e2e/vision-studio.mjs`, written without running it (no Windows here).
+   Fix what fails, then record row 48's evidence.
 2. Continue M5: drawing with modifiers and numeric entry, the rest of the
    debugger (run to node, paused images in the viewer without pinning),
    function categories and templates, shared services and restrictions (45, 47),

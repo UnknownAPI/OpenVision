@@ -11,7 +11,8 @@ async function ready(backend = new FakeBackend()) {
 describe('AppModel', () => {
   it('loads the catalog, the document and the last run from the backend', async () => {
     const { model, backend } = await ready();
-    expect(backend.calls.map(([name]) => name)).toEqual(['getCatalog', 'getDocument', 'getLastRun']);
+    expect(backend.calls.map(([name]) => name)).toEqual(['getCatalog', 'getDocument', 'getLastRun', 'getDataset']);
+    expect(model.datasets.view).toBeNull();
     expect(model.catalog?.nodes.length).toBe(backend.catalog.nodes.length);
     expect(model.doc?.workflow.name).toBe('Dark Area Ratio');
     expect(model.definitions.get('example.image.invert')?.extension).toBe('example.imaging');
