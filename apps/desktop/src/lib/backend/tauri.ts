@@ -14,7 +14,7 @@ import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend } from './api';
-import { decodePreview } from './preview';
+import { decodePreview, decodeRegion } from './preview';
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
@@ -66,6 +66,20 @@ export const tauriBackend: Backend = {
       });
     }
     return decodePreview(await response.arrayBuffer());
+  },
+
+  async fetchRegion(handle, region) {
+    const base = convertFileSrc(String(handle), 'ovimage');
+    const query = `x=${region.x}&y=${region.y}&w=${region.width}&h=${region.height}&level=${region.level}`;
+    const response = await fetch(`${base}?${query}`, { cache: 'no-store' });
+    if (!response.ok) {
+      throw toBackendError({
+        kind: response.status === 404 ? 'stale_image' : 'image_request',
+        message: (await response.text()) || `image request failed (${response.status})`,
+        diagnostics: [],
+      });
+    }
+    return decodeRegion(await response.arrayBuffer());
   },
 
   async pickOpenPath() {

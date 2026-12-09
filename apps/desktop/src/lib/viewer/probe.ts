@@ -58,8 +58,8 @@ export interface ViewerSnapshot {
   canvas: { width: number; height: number } | null;
   /** `area = raster * scale + offset`. */
   view: { scale: number; x: number; y: number };
-  /** What a pointer drag currently does. */
-  mode: "idle" | "pan" | "drag-handle";
+  /** What a pointer drag currently does; `commit` while a finished drag is applied. */
+  mode: 'idle' | 'pan' | 'drag-handle' | 'commit';
   /** The value edited in the image, or null. */
   editing: {
     label: string;
@@ -77,10 +77,7 @@ export interface ViewerSnapshot {
 const probes = new Map<string, () => ViewerSnapshot>();
 
 /** Registers a viewer; returns the function that removes it again. */
-export function registerViewerProbe(
-  id: string,
-  snapshot: () => ViewerSnapshot,
-): () => void {
+export function registerViewerProbe(id: string, snapshot: () => ViewerSnapshot): () => void {
   probes.set(id, snapshot);
   return () => {
     if (probes.get(id) === snapshot) probes.delete(id);
@@ -97,7 +94,7 @@ export interface TestInterface {
   viewers(): ViewerSnapshot[];
 }
 
-export const TEST_INTERFACE = "__openvisionTest";
+export const TEST_INTERFACE = '__openvisionTest';
 
 /** Installs the interface on `target` (the window), once, read-only. */
 export function installTestInterface(target: object): void {

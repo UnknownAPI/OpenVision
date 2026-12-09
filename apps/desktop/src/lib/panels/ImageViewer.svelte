@@ -65,6 +65,8 @@
   // Whether the edited value's overlays are still being asked for; read by
   // the test interface only, so not reactive.
   let editLoading = false;
+  // Whether a finished drag is being applied to the document (test interface only).
+  let committing = false;
 
   // A constant of another frame than the image (a region in the part
   // frame over the camera image) is drawn and edited through a placement
@@ -290,10 +292,17 @@
     const target = model.editTarget;
     // Let the last requested position arrive.
     while (moving) await new Promise((resolve) => setTimeout(resolve, 5));
-    dragged = null;
     const moved = drag?.moved;
+    // Until the edit is applied the viewer is not settled: the drawn
+    // handles show the drop point, the document does not hold it yet.
+    committing = Boolean(drag && target && moved);
+    dragged = null;
     if (!drag || !target || !moved) return;
-    await model.setEditedValue(moved);
+    try {
+      await model.setEditedValue(moved);
+    } finally {
+      committing = false;
+    }
   }
 
   function local(event: MouseEvent): { x: number; y: number } {
@@ -324,6 +333,15 @@
     sample = pixel ? samplePixel(preview, pixel.x, pixel.y) : null;
   }
 
+  // The wheel zooms; registered as non-passive so that it can keep the
+  // panel from scrolling.
+  $effect(() => {
+    const element = container;
+    if (!element) return;
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => element.removeEventListener('wheel', wheel);
+  });
+
   // What the test interface reports about this viewer (`viewer/probe.ts`):
   // read-only copies of its state, the handles in window coordinates.
   const probeId = `image-viewer-${Math.random().toString(36).slice(2, 8)}`;
@@ -334,7 +352,7 @@
     const target = model.editTarget;
     return {
       id: probeId,
-      ready: preview !== null && !moving && pendingMove === null && dragged === null && !editLoading,
+      ready: preview !== null && !moving && pendingMove === null && dragged === null && !committing && !editLoading,
       drawn: painted,
       paints,
       image:
@@ -346,7 +364,7 @@
       devicePixelRatio: ratio,
       canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       view: { ...view },
-      mode: dragged ? 'drag-handle' : dragging ? 'pan' : 'idle',
+      mode: dragged ? 'drag-handle' : committing ? 'commit' : dragging ? 'pan' : 'idle',
       editing: target
         ? {
             label: editLabel(target),
@@ -410,7 +428,6 @@
     class:cursor-grab={preview !== null}
     role="img"
     aria-label={current ? `Image ${current.node}.${current.port}` : 'No image'}
-    onwheel={wheel}
     onpointerdown={(event) => {
       if (!preview) return;
       const point = local(event);

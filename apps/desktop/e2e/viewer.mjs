@@ -17,12 +17,8 @@ export function viewerTools(page) {
    * backend for is outstanding, and `condition` (an expression over `v`,
    * the snapshot) holds; returns that snapshot.
    */
-  async function settled(description, condition = "true", waitMs = 20_000) {
-    await page.waitFor(
-      `(() => { const v = ${VIEWER}; return !!(v && v.ready && v.drawn && (${condition})); })()`,
-      description,
-      waitMs,
-    );
+  async function settled(description, condition = 'true', waitMs = 20_000) {
+    await page.waitFor(`(() => { const v = ${VIEWER}; return !!(v && v.ready && v.drawn && (${condition})); })()`, description, waitMs);
     return snapshot();
   }
 
@@ -47,15 +43,11 @@ export function viewerTools(page) {
   }
 
   /** How far one screen pixel reaches in the image's frame. */
-  const pixel = (v) =>
-    (v.image.width > 0 ? v.image.width / v.raster.width : 1) / v.view.scale;
+  const pixel = (v) => (v.image.width > 0 ? v.image.width / v.raster.width : 1) / v.view.scale;
 
   function handle(v, id) {
     const found = v.handles.find((h) => h.id === id);
-    if (!found)
-      throw new Error(
-        `no handle ${id}; the viewer shows ${v.handles.map((h) => h.id).join(", ") || "none"}`,
-      );
+    if (!found) throw new Error(`no handle ${id}; the viewer shows ${v.handles.map((h) => h.id).join(', ') || 'none'}`);
     return found;
   }
 
@@ -68,18 +60,12 @@ export function viewerTools(page) {
    * frame and waits until the viewer shows it there. Returns the snapshot.
    */
   async function dragHandle(id, x, y, description) {
-    const before = await settled(
-      `handle ${id} to be shown`,
-      `v.handles.some((h) => h.id === ${JSON.stringify(id)})`,
-    );
+    const before = await settled(`handle ${id} to be shown`, `v.handles.some((h) => h.id === ${JSON.stringify(id)})`);
     const from = handle(before, id).screen;
     const to = toScreen(before, x, y);
     await page.drag(from, to, 12);
     // A tolerance of two screen pixels: mouse input is rounded to pixels.
-    return settled(
-      description ?? `handle ${id} at (${x}, ${y})`,
-      handleAt(id, x, y, 2 * pixel(before)),
-    );
+    return settled(description ?? `handle ${id} at (${x}, ${y})`, handleAt(id, x, y, 2 * pixel(before)));
   }
 
   /** The RGBA value the viewer's canvas shows at a window position. */
@@ -96,11 +82,7 @@ export function viewerTools(page) {
   /** Whether the edit colour (#facc15) is drawn at a window position. */
   async function editColourAt(point) {
     const [r, g, b] = await canvasPixel(point.x, point.y);
-    return (
-      Math.abs(r - 0xfa) <= 12 &&
-      Math.abs(g - 0xcc) <= 12 &&
-      Math.abs(b - 0x15) <= 12
-    );
+    return Math.abs(r - 0xfa) <= 12 && Math.abs(g - 0xcc) <= 12 && Math.abs(b - 0x15) <= 12;
   }
 
   return {
@@ -118,5 +100,4 @@ export function viewerTools(page) {
 }
 
 /** Whether `actual` is within `tolerance` of `expected`. */
-export const near = (actual, expected, tolerance) =>
-  typeof actual === "number" && Math.abs(actual - expected) <= tolerance;
+export const near = (actual, expected, tolerance) => typeof actual === 'number' && Math.abs(actual - expected) <= tolerance;

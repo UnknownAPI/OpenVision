@@ -16,8 +16,10 @@ pub mod session;
 
 pub use edit::{EditCommand, EditError, Position};
 pub use images::{
-    DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageStore, PREVIEW_HEADER_LEN,
-    PREVIEW_MAGIC, PREVIEW_VERSION, encode_preview, parse_preview_request,
+    DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,
+    MAX_REGION_LEVEL, MAX_REGION_PIXELS, PREVIEW_HEADER_LEN, PREVIEW_MAGIC, PREVIEW_VERSION,
+    REGION_HEADER_LEN, REGION_MAGIC, REGION_VERSION, RegionError, RegionRequest, encode_preview,
+    encode_region, parse_image_request, parse_preview_request,
 };
 pub use layout::{
     LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,

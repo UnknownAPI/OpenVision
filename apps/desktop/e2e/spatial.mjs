@@ -174,7 +174,7 @@ async function main() {
   const expectedPart = toPart(placement, target);
   const tolerance = 2 * viewer.pixel(v) / placement.scale + 0.1;
   check(moved.center.frame === 'part', 'the dragged region keeps its frame part');
-  check(near(moved.center.x, expectedPart.x, tolerance) && near(moved.center.y, expectedPart.y, tolerance), 'the drop point is mapped back into the part frame by the inverse placement');
+  check(near(moved.center.x, expectedPart.x, tolerance) && near(moved.center.y, expectedPart.y, tolerance), `the drop point is mapped back into the part frame by the inverse placement (expected (${expectedPart.x.toFixed(3)}, ${expectedPart.y.toFixed(3)}) ±${tolerance.toFixed(3)}, saved (${moved.center.x}, ${moved.center.y}))`);
   check(moved.width === original.width && moved.height === original.height && canonical(moved.angle) === canonical(original.angle), 'moving the centre keeps size and angle');
   check(await viewer.editColourAt(viewer.handle(v, 'center').screen), 'the moved handle is drawn where it was dropped');
   await shot('30c-placed-drag');

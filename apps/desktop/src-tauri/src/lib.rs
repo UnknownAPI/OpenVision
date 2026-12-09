@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    ImageHandle, LayoutUpdate, PlacementCandidate, PortDirection, PortRef, RunProgressView,
-    RunView, Session, SessionError, encode_preview, parse_preview_request,
+    ImageHandle, ImageRequest, LayoutUpdate, PlacementCandidate, PortDirection, PortRef,
+    RunProgressView, RunView, Session, SessionError, encode_preview, encode_region,
+    parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -249,7 +250,8 @@ fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
 }
 
 /// Answers `ovimage://localhost/<handle>?max=<pixels>` with the binary
-/// preview described in `ov_session::encode_preview`.
+/// preview described in `ov_session::encode_preview`, and
+/// `…/<handle>?x=&y=&w=&h=&level=` with a region (`ov_session::encode_region`).
 fn image_response(
     state: &AppState,
     path: &str,
@@ -267,22 +269,34 @@ fn image_response(
             .body(Cow::Owned(body))
             .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[][..])))
     };
-    let (handle, max_dimension) = match parse_preview_request(path, query) {
+    let request = match parse_image_request(path, query) {
         Ok(request) => request,
         Err(message) => {
             return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
         }
     };
+    let handle = match request {
+        ImageRequest::Preview { handle, .. } | ImageRequest::Region { handle, .. } => handle,
+    };
     // Hold the lock only to take a reference-counted clone of the image.
-    let image = state.session().image(handle);
-    match image {
-        Ok(image) => respond(
-            StatusCode::OK,
-            "application/octet-stream",
-            encode_preview(&image, max_dimension),
-        ),
+    let image = match state.session().image(handle) {
+        Ok(image) => image,
+        Err(error) => {
+            return respond(
+                StatusCode::NOT_FOUND,
+                "text/plain",
+                error.to_string().into_bytes(),
+            );
+        }
+    };
+    let body = match request {
+        ImageRequest::Preview { max_dimension, .. } => Ok(encode_preview(&image, max_dimension)),
+        ImageRequest::Region { region, .. } => encode_region(&image, &region),
+    };
+    match body {
+        Ok(body) => respond(StatusCode::OK, "application/octet-stream", body),
         Err(error) => respond(
-            StatusCode::NOT_FOUND,
+            StatusCode::BAD_REQUEST,
             "text/plain",
             error.to_string().into_bytes(),
         ),
@@ -461,6 +475,23 @@ mod tests {
             body.len(),
             PREVIEW_HEADER_LEN + (field(2) * field(3) * 4) as usize
         );
+    }
+
+    #[test]
+    fn a_region_is_served_at_full_resolution_in_its_own_channels() {
+        let (state, run) = state_after_run();
+        let info = first_image(&run);
+        let path = format!("/{}", info.handle.0);
+        let response = image_response(&state, &path, Some("x=0&y=0&w=2&h=1&level=0"));
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.body();
+        assert_eq!(&body[..4], &ov_session::REGION_MAGIC);
+        let field =
+            |index: usize| u32::from_le_bytes(body[index * 4..index * 4 + 4].try_into().unwrap());
+        let channels = field(9) as usize;
+        assert_eq!(body.len(), ov_session::REGION_HEADER_LEN + 2 * channels);
+        let outside = image_response(&state, &path, Some("x=99999&y=0&w=1&h=1"));
+        assert_eq!(outside.status(), StatusCode::BAD_REQUEST);
     }
 
     #[test]

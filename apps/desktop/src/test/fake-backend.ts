@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Backend } from '$lib/backend/api';
-import { decodePreview, type Preview } from '$lib/backend/preview';
+import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -242,6 +242,31 @@ export class FakeBackend implements Backend {
   getLastRun = () => this.#answer('getLastRun', [], () => this.run);
   fetchPreview = (handle: number, maxDimension?: number): Promise<Preview> =>
     this.#answer('fetchPreview', [handle, maxDimension], () => decodePreview(fixtures.previewBytes()));
+  /**
+   * A region cut from the preview fixture (a real backend preview of the
+   * example image), sampled every 2^level pixels, in four channels.
+   */
+  fetchRegion = (handle: number, request: RegionRequest): Promise<Region> =>
+    this.#answer('fetchRegion', [handle, request], () => {
+      const preview = decodePreview(fixtures.previewBytes());
+      const step = 2 ** request.level;
+      const width = Math.min(request.width, preview.width - request.x);
+      const height = Math.min(request.height, preview.height - request.y);
+      if (request.x >= preview.width || request.y >= preview.height || width <= 0 || height <= 0) {
+        throw { kind: 'image_request', message: 'the region is outside the image', diagnostics: [] };
+      }
+      const outWidth = Math.ceil(width / step);
+      const outHeight = Math.ceil(height / step);
+      const data = new Uint8Array(outWidth * outHeight * 4);
+      for (let row = 0; row < outHeight; row++) {
+        for (let column = 0; column < outWidth; column++) {
+          const source = ((request.y + row * step) * preview.width + request.x + column * step) * 4;
+          data.set(preview.pixels.subarray(source, source + 4), (row * outWidth + column) * 4);
+        }
+      }
+      const header = { ...request, width, height, outWidth, outHeight, channels: 4 as const, sourceWidth: preview.sourceWidth, sourceHeight: preview.sourceHeight };
+      return decodeRegion(encodeRegion(header, data));
+    });
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);

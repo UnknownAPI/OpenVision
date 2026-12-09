@@ -26,7 +26,7 @@ import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Type } from '$lib/bindings/Type';
-import type { Preview } from './preview';
+import type { Preview, Region, RegionRequest } from './preview';
 
 export interface Backend {
   getCatalog(): Promise<Catalog>;
@@ -95,6 +95,12 @@ export interface Backend {
   getLastRun(): Promise<RunView | null>;
   /** Fetches pixels for an image handle over the binary preview channel. */
   fetchPreview(handle: ImageHandle, maxDimension?: number): Promise<Preview>;
+  /**
+   * Fetches a rectangle of an image's source pixels, reduced by 2^level,
+   * in its own channels (`ov_session::encode_region`): the tiles of a
+   * large image and exact pixel values.
+   */
+  fetchRegion(handle: ImageHandle, region: RegionRequest): Promise<Region>;
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
   confirm(message: string): Promise<boolean>;
