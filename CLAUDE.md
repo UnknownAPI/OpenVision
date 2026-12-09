@@ -1,8 +1,12 @@
 # OpenVision — instructions for Claude Code sessions
 
 Open-source industrial machine vision platform (Rust engine and editing
-session, Tauri 2 + Svelte 5 desktop editor in `apps/desktop`). Read `docs/architecture.md` and `docs/roadmap.md`
-before starting work; the roadmap says what is implemented and what is next.
+session, Tauri 2 + Svelte 5 desktop editor in `apps/desktop`). Read
+`docs/handoff.md`, `docs/architecture.md` and `docs/roadmap.md` before
+starting work: the handoff says where the last session stopped, the roadmap
+what is implemented and what is next, and `docs/specifications/` what each
+milestone must deliver. `docs/product-vision.md` and
+`docs/ai-native-architecture.md` give the long-term direction.
 
 ## Commands (run from the repository root)
 
@@ -156,11 +160,41 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   (`graph/trace.ts`); it shows counts as progress, never a percentage.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
-- Do not install system packages, push, or publish without being asked.
+- Do not install system packages or publish releases without being asked.
+
+## Git workflow
+
+Development happens in temporary cloud containers that can be recycled at
+any time, so committed work is only safe once it is pushed.
+
+- Always develop on a dedicated feature branch (`claude/<topic>`).
+- You are authorised to create and push feature branches to
+  `UnknownAPI/OpenVision`, and to open **draft** pull requests for review.
+- Commit meaningful, coherent increments; push completed increments
+  regularly, and always push the current feature branch before ending a
+  session or at a milestone checkpoint. Then check that the remote branch
+  holds the latest commit (`git ls-remote origin <branch>` equals
+  `git rev-parse HEAD`).
+- Routine commits and pushes to the current feature branch need no
+  confirmation.
+- Never push directly to `main`, never force-push. Merging into `main`,
+  deleting remote branches and publishing releases need the user's explicit
+  approval.
+- Never commit credentials, secrets, build caches (`target/`,
+  `node_modules/`, `dist/`) or generated binary artifacts.
+- Keep `docs/handoff.md` current at each push that ends a session or an
+  increment: branch, state, next task, unresolved issues.
 
 ## Environment notes
 
-- Developed on Windows; build paths in tests with `Path::join`.
+- Developed on Windows and in Linux cloud containers; build paths in tests
+  with `Path::join`. In the Linux container the Tauri shell does not build
+  (GTK/WebKit system libraries are missing) and `pnpm e2e` needs Windows:
+  run the headless commands and `pnpm check/test/build` there, and record
+  in the roadmap evidence which platform verified what. Do not claim the
+  `--workspace` commands or e2e passed when they were not run.
+- In the cloud container pnpm runs through corepack without a global
+  install: `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm <command>`.
 - pnpm 12 and Node 24 are installed on the development machine (pnpm was
   installed for the desktop increment, with the user's authorisation). Ask
   before installing anything else globally.
