@@ -135,19 +135,19 @@ async function main() {
   const linked = await page.evaluate(`${pane(0)}.querySelector('[aria-label="Link views"]')?.getAttribute('aria-pressed')`);
   check(linked === 'true', 'views are linked by default while comparing');
   let p = await of('primary');
-  // A point over the image itself: in a narrow pane something may be drawn
-  // over its middle (reported, then a free point of the image is taken).
+  // A point of the image box near its top: hosted runners have smaller
+  // screens than the emulated 1440×900 page (cdp.mjs), and input below the
+  // real window never arrives; this narrow pane's middle can be there. The
+  // first point from the top where the box itself is topmost.
   const middle = await page.evaluate(`(() => {
     const box = ${pane(0)}.querySelector('[role="application"]');
     const r = box.getBoundingClientRect();
     const free = (x, y) => box.contains(document.elementFromPoint(x, y));
-    const at = (x, y) => { const e = document.elementFromPoint(x, y); return e ? e.tagName.toLowerCase() + (e.getAttribute('data-testid') ? '[' + e.getAttribute('data-testid') + ']' : '') + '.' + String(e.className).slice(0, 60) : 'nothing'; };
-    const [mx, my] = [r.left + r.width / 2, r.top + r.height / 2];
-    if (free(mx, my)) return { x: mx, y: my };
-    for (let fy = 0.5; fy > 0.05; fy -= 0.05)
-      for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8])
-        if (free(r.left + r.width * fx, r.top + r.height * fy)) return { x: r.left + r.width * fx, y: r.top + r.height * fy, covered: at(mx, my) };
-    return { x: mx, y: my, covered: at(mx, my), none: true };
+    for (let fy = 0.1; fy < 0.95; fy += 0.05)
+      for (const fx of [0.5, 0.35, 0.65])
+        if (free(r.left + r.width * fx, r.top + r.height * fy)) return { x: r.left + r.width * fx, y: r.top + r.height * fy };
+    const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, covered: e ? e.tagName + '.' + String(e.className).slice(0, 60) : 'nothing' };
   })()`);
   if (middle.covered) console.log(`  (the middle of the pane is covered by ${middle.covered}; using (${Math.round(middle.x)}, ${Math.round(middle.y)}))`);
   await wheelInto('primary', middle.x, middle.y, -240);
