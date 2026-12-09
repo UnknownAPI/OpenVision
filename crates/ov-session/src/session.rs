@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
-    InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry, SubgraphId, Type,
+    InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry, Resources, SubgraphId, Type,
     TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
@@ -379,6 +379,7 @@ pub struct Session {
     images: ImageStore,
     last_run: Option<RunView>,
     cancel: Option<CancellationToken>,
+    resources: Resources,
 }
 
 impl Session {
@@ -401,7 +402,15 @@ impl Session {
             images: ImageStore::default(),
             last_run: None,
             cancel: None,
+            resources: Resources::new(),
         }
+    }
+
+    /// What the nodes of every run started from this session can act on
+    /// outside the workflow. The application decides this, not the
+    /// document: a workflow cannot reach what was not provided here.
+    pub fn set_resources(&mut self, resources: Resources) {
+        self.resources = resources;
     }
 
     pub fn registry(&self) -> &Registry {
@@ -604,9 +613,12 @@ impl Session {
             if other == node {
                 continue;
             }
-            let Some(definition) =
-                edit::definition_of(instance, &self.workflow.subgraphs, &self.registry)
-            else {
+            let Some(definition) = edit::definition_of(
+                instance,
+                &self.workflow.subgraphs,
+                graph.variables,
+                &self.registry,
+            ) else {
                 continue;
             };
             let here = PortRef {
@@ -1039,6 +1051,7 @@ impl Session {
                 variables,
                 budget: Budget::default(),
                 trace: TraceOptions::default(),
+                resources: self.resources.clone(),
             },
         })
     }

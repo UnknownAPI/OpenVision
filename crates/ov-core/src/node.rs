@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::cancel::CancellationToken;
 use crate::id::{NodeId, NodeTypeId, PortId, SubgraphId};
+use crate::resources::Resources;
 use crate::types::{Type, TypeParameter};
 use crate::value::{FromValue, Literal, Value};
 
@@ -316,6 +317,7 @@ pub struct ExecContext<'a> {
     base_dir: &'a Path,
     output_types: &'a [(PortId, Type)],
     host: Option<&'a dyn Any>,
+    resources: Option<&'a Resources>,
 }
 
 impl<'a> ExecContext<'a> {
@@ -334,7 +336,29 @@ impl<'a> ExecContext<'a> {
             base_dir,
             output_types: &[],
             host: None,
+            resources: None,
         }
+    }
+
+    /// Supplies what the run can reach outside the workflow. See
+    /// [`ExecContext::resource`].
+    pub fn with_resources(mut self, resources: &'a Resources) -> Self {
+        self.resources = Some(resources);
+        self
+    }
+
+    /// The resource of type `T` that the host provided for this run.
+    ///
+    /// Fails with an input/output error if there is none: the workflow
+    /// asks for something this host does not offer. That is a failure a
+    /// workflow may handle.
+    pub fn resource<T: Any + Send + Sync>(&self) -> Result<Arc<T>, NodeError> {
+        self.resources.and_then(Resources::get::<T>).ok_or_else(|| {
+            NodeError::io(format!(
+                "this run has no `{}` to act on",
+                std::any::type_name::<T>()
+            ))
+        })
     }
 
     /// Attaches the state of the host that runs the node. See
@@ -457,6 +481,17 @@ pub trait Node: Send {
 
     /// Returns the instance to its freshly created state.
     fn reset(&mut self) {}
+
+    /// Releases what the node acquired for the run that has just ended.
+    ///
+    /// Called once after every run in which the node executed at least
+    /// once, however the run ended: completed, failed, cancelled or stopped
+    /// by a budget. Nodes are told in the reverse of the order in which
+    /// they first executed. State that is meant to last across runs stays;
+    /// that is what [`Node::reset`] clears.
+    fn end_run(&mut self) -> Result<(), NodeError> {
+        Ok(())
+    }
 }
 
 /// Creates [`Node`] objects for a registered definition.

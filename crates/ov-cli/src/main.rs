@@ -515,12 +515,23 @@ fn run_once(
     args: &RunArgs,
     json: bool,
 ) -> Result<ExitCode, Failure> {
-    let (mut executor, inputs, options) = prepare(registry, path, args)?;
+    let (mut executor, inputs, mut options) = prepare(registry, path, args)?;
+    // The journal of the example extension: an in-memory resource, so that
+    // a workflow with an effect can be run and its effect seen.
+    let journal = ov_ext_example::Journal::new();
+    options.resources.insert(std::sync::Arc::clone(&journal));
     let report = executor.run(&inputs, &options);
     if json {
         print_json(&report)?;
     } else {
         print_report(&report);
+        let entries = journal.entries();
+        if !entries.is_empty() {
+            println!("journal:");
+            for entry in entries {
+                println!("  {entry}");
+            }
+        }
     }
     Ok(if report.status == RunStatus::Completed {
         ExitCode::SUCCESS

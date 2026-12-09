@@ -19,8 +19,8 @@ use ov_core::{
 };
 use ov_engine::{
     Binding, ForEachOperation, GraphMut, IfOperation, MatchCase, MatchOperation, NodeInstance,
-    NodeKind, RepeatOperation, Subgraph, Variable, Workflow, WorkflowInput, WorkflowOutput,
-    operation_definition,
+    NodeKind, RepeatOperation, Subgraph, TryOperation, Variable, Workflow, WorkflowInput,
+    WorkflowOutput, operation_definition,
 };
 use serde::{Deserialize, Serialize};
 
@@ -67,7 +67,7 @@ pub enum EditCommand {
     /// it to run: `if` with a `then` and an `else`, `match` on a boolean
     /// with a case for each value, `for_each` with a body that takes a
     /// float `item` (bound of 1000 items), `repeat` with an empty body
-    /// (bound of 100 iterations). `within` is the subgraph whose graph gets
+    /// (bound of 100 iterations), `try` with a body and a fallback. `within` is the subgraph whose graph gets
     /// the node (`null`: the workflow's own).
     AddOperation {
         operation: String,
@@ -354,6 +354,11 @@ pub(crate) fn apply(
                     stop: None,
                     max_iterations: 100,
                 }),
+                "try" => NodeKind::Try(TryOperation {
+                    body: fresh("body")?,
+                    fallback: Some(fresh("fallback")?),
+                    attempts: 1,
+                }),
                 _ => return Err(EditError::UnknownOperation(operation)),
             };
             let insert = EditCommand::InsertNode {
@@ -426,11 +431,23 @@ fn apply_to_graph(
             if !workflow.nodes.contains_key(&node) {
                 return Err(EditError::UnknownNode(node));
             }
-            check_instance(&with, workflow.nodes, subgraphs, registry)?;
+            check_instance(
+                &with,
+                workflow.nodes,
+                workflow.variables,
+                subgraphs,
+                registry,
+            )?;
             workflow.nodes.insert(node, with);
         }
         EditCommand::InsertNode { id, node, position } => {
-            check_instance(&node, workflow.nodes, subgraphs, registry)?;
+            check_instance(
+                &node,
+                workflow.nodes,
+                workflow.variables,
+                subgraphs,
+                registry,
+            )?;
             let id = match id {
                 Some(id) if workflow.nodes.contains_key(&id) => {
                     return Err(EditError::DuplicateNode(id));
@@ -465,12 +482,26 @@ fn apply_to_graph(
             port,
             binding,
         } => {
-            check_input_port(workflow.nodes, subgraphs, registry, &node, &port)?;
+            check_input_port(
+                workflow.nodes,
+                subgraphs,
+                workflow.variables,
+                registry,
+                &node,
+                &port,
+            )?;
             match &binding {
                 Some(Binding::Connection {
                     node: source,
                     port: source_port,
-                }) => check_output_port(workflow.nodes, subgraphs, registry, source, source_port)?,
+                }) => check_output_port(
+                    workflow.nodes,
+                    subgraphs,
+                    workflow.variables,
+                    registry,
+                    source,
+                    source_port,
+                )?,
                 Some(Binding::Input(input)) if !workflow.inputs.contains_key(input) => {
                     return Err(EditError::UnknownWorkflowInput(input.clone()));
                 }
@@ -563,6 +594,7 @@ fn apply_to_graph(
             check_output_port(
                 workflow.nodes,
                 subgraphs,
+                workflow.variables,
                 registry,
                 &output.source.node,
                 &output.source.port,
@@ -603,6 +635,7 @@ type Nodes = BTreeMap<NodeId, NodeInstance>;
 fn check_instance(
     node: &NodeInstance,
     nodes: &Nodes,
+    variables: &BTreeMap<VariableId, Variable>,
     subgraphs: &Subgraphs,
     registry: &Registry,
 ) -> Result<(), EditError> {
@@ -614,6 +647,11 @@ fn check_instance(
     for subgraph in node.kind.subgraphs() {
         if !subgraphs.contains_key(subgraph) {
             return Err(EditError::UnknownSubgraph(subgraph.clone()));
+        }
+    }
+    if let NodeKind::Set { variable } = &node.kind {
+        if !variables.contains_key(variable) {
+            return Err(EditError::UnknownVariable(variable.clone()));
         }
     }
     for other in &node.after {
@@ -629,7 +667,7 @@ pub(crate) fn operations() -> Vec<crate::session::CatalogOperation> {
     ov_engine::operations()
         .into_iter()
         .map(|operation| crate::session::CatalogOperation {
-            scaffold: matches!(operation.id, "if" | "match" | "for_each" | "repeat"),
+            scaffold: matches!(operation.id, "if" | "match" | "for_each" | "repeat" | "try"),
             operation,
         })
         .collect()
@@ -649,13 +687,16 @@ fn instance_mut<'a>(
 pub(crate) fn definition_of<'a>(
     instance: &NodeInstance,
     subgraphs: &Subgraphs,
+    variables: &BTreeMap<VariableId, Variable>,
     registry: &'a Registry,
 ) -> Option<Cow<'a, NodeDefinition>> {
     match instance.node_type() {
         Some(ty) => registry
             .node(ty)
             .map(|registered| Cow::Borrowed(&registered.definition)),
-        None => operation_definition(subgraphs, registry, &instance.kind).map(Cow::Owned),
+        None => {
+            operation_definition(subgraphs, variables, registry, &instance.kind).map(Cow::Owned)
+        }
     }
 }
 
@@ -664,6 +705,7 @@ pub(crate) fn definition_of<'a>(
 fn check_input_port(
     nodes: &Nodes,
     subgraphs: &Subgraphs,
+    variables: &BTreeMap<VariableId, Variable>,
     registry: &Registry,
     node: &NodeId,
     port: &PortId,
@@ -671,7 +713,7 @@ fn check_input_port(
     let instance = nodes
         .get(node)
         .ok_or_else(|| EditError::UnknownNode(node.clone()))?;
-    match definition_of(instance, subgraphs, registry) {
+    match definition_of(instance, subgraphs, variables, registry) {
         Some(definition) if definition.input(port.as_str()).is_none() => {
             Err(EditError::UnknownInputPort {
                 node: node.clone(),
@@ -685,6 +727,7 @@ fn check_input_port(
 fn check_output_port(
     nodes: &Nodes,
     subgraphs: &Subgraphs,
+    variables: &BTreeMap<VariableId, Variable>,
     registry: &Registry,
     node: &NodeId,
     port: &PortId,
@@ -692,7 +735,7 @@ fn check_output_port(
     let instance = nodes
         .get(node)
         .ok_or_else(|| EditError::UnknownNode(node.clone()))?;
-    match definition_of(instance, subgraphs, registry) {
+    match definition_of(instance, subgraphs, variables, registry) {
         Some(definition) if definition.output(port.as_str()).is_none() => {
             Err(EditError::UnknownOutputPort {
                 node: node.clone(),
@@ -704,11 +747,17 @@ fn check_output_port(
 }
 
 /// `std.image.threshold` → `threshold`, then `threshold_2`, `threshold_3`, …
-/// A structured operation is named after the first subgraph it runs.
+/// A call is named after the subgraph it runs, a `set` after its variable
+/// and every other structured operation after its kind.
 fn fresh_node_id(nodes: &Nodes, node: &NodeInstance) -> Result<NodeId, EditError> {
+    let written;
     let name = match &node.kind {
         NodeKind::Node { ty, .. } => ty.as_str(),
         NodeKind::Call { subgraph } => subgraph.as_str(),
+        NodeKind::Set { variable } => {
+            written = format!("set_{variable}");
+            written.as_str()
+        }
         other => other.name(),
     };
     fresh_id(nodes, name)

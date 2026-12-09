@@ -30,8 +30,10 @@ produces the same bytes for the same content.
 
 A node is either of a registered `type` or one structured operation: a
 `call` of a subgraph (`{"call": "<subgraph id>", "inputs": {…}}`), an `if`,
-a `match`, a `for_each` or a `repeat`. It may list nodes it runs `after`. See
-[subgraphs.md](subgraphs.md) and [control-flow.md](control-flow.md).
+a `match`, a `for_each`, a `repeat`, a `try` or a `set`. It may list nodes it runs `after`. See
+[subgraphs.md](subgraphs.md), [control-flow.md](control-flow.md) and
+[state-and-effects.md](state-and-effects.md). Variables have one of four
+scopes: `constant`, `configuration`, `execution`, `state`.
 
 A `type` is a type expression: a plain identifier (`"core.float"`) or an
 applied constructor (`{"type": "core.list", "args": ["core.float"]}`); see

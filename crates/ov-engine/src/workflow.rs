@@ -144,15 +144,21 @@ pub enum VariableScope {
     /// Computed once in every run from its `source`, then read-only until
     /// the run ends. Nothing survives into the next run.
     Execution,
+    /// Mutable: starts every execution of its graph with `value` (or with
+    /// no value) and is written by `set` nodes. Every read and write must
+    /// be ordered against every write of the same variable, so that the
+    /// value a reader sees does not depend on scheduling. Nothing survives
+    /// into the next execution of the graph.
+    State,
 }
 
 /// A named, typed value that inputs can be bound to.
 ///
-/// Variables are single-assignment: no node writes to one. A value either
-/// comes from the file (`constant`), from the caller (`configuration`) or
-/// from exactly one source evaluated once per run (`execution`). Mutable
-/// variables need ordered side effects, which dataflow without control flow
-/// cannot express; they are deliberately absent.
+/// Three scopes are single-assignment: the value comes from the file
+/// (`constant`), from the caller (`configuration`) or from exactly one
+/// source evaluated once per run (`execution`). The fourth, `state`, is
+/// mutable: `set` nodes write it, and the compiler rejects a graph in
+/// which the order of a write relative to another access is not fixed.
 ///
 /// A variable is referred to by its identifier, never by its `name`.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -167,7 +173,9 @@ pub struct Variable {
     pub scope: VariableScope,
     /// `constant`: the value (required). `configuration`: the default, used
     /// when the caller sets nothing (if absent the caller must set it,
-    /// unless the type is optional). Not allowed for `execution`.
+    /// unless the type is optional). `state`: the value every execution of
+    /// the graph starts with (if absent, the variable must be written
+    /// before it is read). Not allowed for `execution`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<Literal>,
     /// `execution` only: where the value comes from in each run.
@@ -191,6 +199,10 @@ impl Variable {
 
     pub fn execution(ty: impl Into<Type>, source: Binding) -> Self {
         Self::new(ty, VariableScope::Execution, None, Some(source))
+    }
+
+    pub fn state(ty: impl Into<Type>, initial: Option<Literal>) -> Self {
+        Self::new(ty, VariableScope::State, initial, None)
     }
 
     fn new(
@@ -301,6 +313,43 @@ pub enum NodeKind {
     ForEach(ForEachOperation),
     /// Runs a subgraph a given number of times, or until it says to stop.
     Repeat(RepeatOperation),
+    /// Runs a subgraph and, if it fails recoverably, tries again or runs
+    /// another one instead.
+    Try(TryOperation),
+    /// Writes its input `value` to a state variable of the graph it is in
+    /// and passes it on as its output `value`.
+    Set { variable: VariableId },
+}
+
+/// `try`: runs `body`; a recoverable failure is retried up to `attempts`
+/// times in total and then handed to `fallback`.
+///
+/// Only failures a workflow may handle are caught
+/// ([`ov_core::NodeErrorKind::is_recoverable`]): cancellation, an exceeded
+/// budget and internal errors always fail the node.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TryOperation {
+    pub body: SubgraphId,
+    /// Runs when every attempt failed. It must produce the outputs of the
+    /// body. A string input `error` of it receives what went wrong.
+    /// Without a fallback the node fails with the last failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub fallback: Option<SubgraphId>,
+    /// How often the body runs at most, 1 if absent. This is the bound of
+    /// the retry: there is no unbounded one.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub attempts: u32,
+}
+
+fn one() -> u32 {
+    1
+}
+
+fn is_one(value: &u32) -> bool {
+    *value == 1
 }
 
 /// `for_each`: one run of `body` per item of a list.
@@ -413,10 +462,18 @@ impl NodeKind {
     /// the subgraph it ran under the same name.
     pub fn bodies(&self) -> Vec<(String, &SubgraphId)> {
         match self {
-            NodeKind::Node { .. } => Vec::new(),
+            NodeKind::Node { .. } | NodeKind::Set { .. } => Vec::new(),
             NodeKind::Call { subgraph } => vec![("body".to_owned(), subgraph)],
             NodeKind::ForEach(operation) => vec![("body".to_owned(), &operation.body)],
             NodeKind::Repeat(operation) => vec![("body".to_owned(), &operation.body)],
+            NodeKind::Try(operation) => std::iter::once(("body".to_owned(), &operation.body))
+                .chain(
+                    operation
+                        .fallback
+                        .as_ref()
+                        .map(|fallback| ("fallback".to_owned(), fallback)),
+                )
+                .collect(),
             NodeKind::If(operation) => std::iter::once(("then".to_owned(), &operation.then))
                 .chain(
                     operation
@@ -465,6 +522,8 @@ impl NodeKind {
             NodeKind::Match(_) => "match",
             NodeKind::ForEach(_) => "for_each",
             NodeKind::Repeat(_) => "repeat",
+            NodeKind::Try(_) => "try",
+            NodeKind::Set { .. } => "set",
         }
     }
 }
@@ -570,13 +629,21 @@ pub struct NodeDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub repeat: Option<RepeatOperation>,
+    /// Structured operation: run a subgraph and handle its failure.
+    #[serde(default, rename = "try", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub attempt: Option<TryOperation>,
+    /// Structured operation: write a state variable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub set: Option<VariableId>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inputs: BTreeMap<PortId, Binding>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub after: BTreeSet<NodeId>,
 }
 
-const ONE_KIND: &str = "a node has either a registered `type` or exactly one operation (`call`, `if`, `match`, `for_each`, `repeat`)";
+const ONE_KIND: &str = "a node has either a registered `type` or exactly one operation (`call`, `if`, `match`, `for_each`, `repeat`, `try`, `set`)";
 
 impl TryFrom<NodeDocument> for NodeInstance {
     type Error = String;
@@ -591,6 +658,8 @@ impl TryFrom<NodeDocument> for NodeInstance {
             select,
             for_each,
             repeat,
+            attempt,
+            set,
             inputs,
             after,
         } = document;
@@ -601,6 +670,8 @@ impl TryFrom<NodeDocument> for NodeInstance {
             .chain(select.map(NodeKind::Match))
             .chain(for_each.map(NodeKind::ForEach))
             .chain(repeat.map(NodeKind::Repeat))
+            .chain(attempt.map(NodeKind::Try))
+            .chain(set.map(|variable| NodeKind::Set { variable }))
             .collect();
         if operations.len() > 1 {
             return Err(ONE_KIND.into());
@@ -643,6 +714,8 @@ impl From<NodeInstance> for NodeDocument {
             select: None,
             for_each: None,
             repeat: None,
+            attempt: None,
+            set: None,
             inputs: instance.inputs,
             after: instance.after,
         };
@@ -661,6 +734,8 @@ impl From<NodeInstance> for NodeDocument {
             NodeKind::Match(operation) => document.select = Some(operation),
             NodeKind::ForEach(operation) => document.for_each = Some(operation),
             NodeKind::Repeat(operation) => document.repeat = Some(operation),
+            NodeKind::Try(operation) => document.attempt = Some(operation),
+            NodeKind::Set { variable } => document.set = Some(variable),
         }
         document
     }
@@ -1098,6 +1173,24 @@ pub fn operations() -> Vec<OperationDescription> {
                           iteration to the next; other outputs are collected into lists. \
                           `max_iterations` is required; reaching it without stopping fails \
                           the node.",
+        },
+        OperationDescription {
+            id: "try",
+            display_name: "Try",
+            description: "Runs a subgraph. If it fails in a way a workflow may handle \
+                          (invalid input, input/output, processing), it runs again up to \
+                          `attempts` times in total, and then `fallback` runs instead, if \
+                          given: it produces the same outputs and may read the failure from \
+                          a string input `error`. Cancellation, exceeded budgets and \
+                          internal errors are never caught.",
+        },
+        OperationDescription {
+            id: "set",
+            display_name: "Set",
+            description: "Writes its input `value` to a state variable of the same graph \
+                          and passes it on. Every other node that reads or writes the \
+                          variable must be ordered before or after it, by a connection or \
+                          with `after`; otherwise the workflow is rejected.",
         },
     ]
 }

@@ -307,3 +307,58 @@ describe('nodes that repeat a subgraph', () => {
     expect(screen.getByTestId('library-operation-repeat')).toBeTruthy();
   });
 });
+
+describe('state, effects and handled failures', () => {
+  it('draws a try and a set from derived definitions and shows what ran', () => {
+    const doc = fixtures.effectsDocument();
+    const before = projectGraph(doc, definitions(), null);
+    const guard = before.nodes.find((n) => n.id === 'guard')!.data;
+    expect(guard.typeId).toBe('core.try');
+    expect(guard.title).toBe('Try');
+    expect(guard.bodies).toEqual([
+      { role: 'body', subgraph: 'root' },
+      { role: 'fallback', subgraph: 'zero' },
+    ]);
+    // What the fallback is told is supplied by the node: not a port.
+    expect(guard.inputs.map((p) => p.id)).toEqual(['value']);
+    expect(guard.outputs.map((p) => p.id)).toEqual(['result', 'recovered']);
+
+    const set = before.nodes.find((n) => n.id === 'count_end')!.data;
+    expect(set.typeId).toBe('core.set');
+    expect(set.title).toBe('Set');
+    expect(set.category).toBe('State');
+    expect(set.bodies).toEqual([]);
+    expect(set.inputs.map((p) => [p.id, p.kind])).toEqual([['value', 'expression']]);
+
+    // In the run of the fixture the body failed and the fallback ran.
+    const after = projectGraph(doc, definitions(), fixtures.effectsRun());
+    const ran = after.nodes.find((n) => n.id === 'guard')!.data;
+    expect(ran.status).toBe('ok');
+    expect(ran.ran).toEqual(['body', 'fallback']);
+  });
+
+  it('declares state and adds a node that writes it', async () => {
+    const { model, backend } = await ready(fixtures.effectsDocument());
+    render(WorkflowPanel, { model });
+    const scope = screen.getByLabelText('Scope of steps') as HTMLSelectElement;
+    expect(scope.value).toBe('state');
+    expect([...scope.options].map((option) => option.value)).toContain('state');
+    expect(screen.getByLabelText('Initial of steps')).toBeTruthy();
+
+    await fireEvent.click(screen.getByLabelText('Add a node that sets steps'));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({
+      op: 'insert_node',
+      id: null,
+      node: { set: 'steps' },
+      position: null,
+    });
+  });
+
+  it('offers try in the library', async () => {
+    const { model } = await ready();
+    render(NodeLibrary, { model });
+    expect(screen.getByTestId('library-operation-try').textContent).toContain('Try');
+    // A set needs a variable: it is added from the variable.
+    expect(screen.queryByTestId('library-operation-set')).toBeNull();
+  });
+});

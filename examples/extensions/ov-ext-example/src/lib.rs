@@ -5,6 +5,9 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod dimensions;
+pub mod journal;
+
+pub use journal::Journal;
 
 use ov_core::{
     EnumVariant, ExecContext, Extension, ExtensionId, ExtensionManifest, Image, InputDefinition,
@@ -84,6 +87,7 @@ impl Extension for ExampleExtension {
                 )),
             stateless(flip),
         );
+        journal::register(registrar);
         dimensions::register(registrar)
     }
 }

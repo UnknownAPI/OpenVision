@@ -1238,6 +1238,39 @@
     {
       "definition": {
         "capabilities": {
+          "deterministic": false,
+          "side_effects": true,
+          "stateful": false
+        },
+        "category": "Example",
+        "description": "Writes one entry to the journal of the run and gives the number of entries it then has. An effect: order it against other nodes with effects. Fails with an input/output error when the host provides no journal.",
+        "display_name": "Append to Journal",
+        "id": "example.journal.append",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The text to write.",
+            "display_name": "Entry",
+            "id": "entry",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "How many entries the journal has after this one.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
           "deterministic": true,
           "side_effects": false,
           "stateful": false
@@ -1421,6 +1454,155 @@
         "version": 1
       },
       "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Control flow",
+        "description": "Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition.",
+        "display_name": "Assert",
+        "id": "std.control.assert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Condition",
+            "id": "condition",
+            "type": "core.bool"
+          },
+          {
+            "default": "the assertion does not hold",
+            "description": "What the failure says.",
+            "display_name": "Message",
+            "id": "message",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Passed",
+            "id": "passed",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Control flow",
+        "description": "Always fails with the message (a processing failure) and never produces its output. For the branch of an If or Match that must not be reached: the output has the type the branch has to produce.",
+        "display_name": "Fail",
+        "id": "std.control.fail",
+        "inputs": [
+          {
+            "default": "this must not be reached",
+            "description": "What the failure says.",
+            "display_name": "Message",
+            "id": "message",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "Any value of the type the output should have.",
+            "display_name": "Like",
+            "id": "like",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value the node stands in for. Bind Like to a value of that type.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Control flow",
+        "description": "Passes the value on when the condition is true and fails with the message when it is false (an invalid-input failure). Whatever uses the value can rely on the condition.",
+        "display_name": "Require That",
+        "id": "std.control.require",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Condition",
+            "id": "condition",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": "the requirement is not met",
+            "description": "What the failure says.",
+            "display_name": "Message",
+            "id": "message",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
     },
     {
       "definition": {
@@ -3683,6 +3865,18 @@
       "display_name": "Repeat",
       "id": "repeat",
       "scaffold": true
+    },
+    {
+      "description": "Runs a subgraph. If it fails in a way a workflow may handle (invalid input, input/output, processing), it runs again up to `attempts` times in total, and then `fallback` runs instead, if given: it produces the same outputs and may read the failure from a string input `error`. Cancellation, exceeded budgets and internal errors are never caught.",
+      "display_name": "Try",
+      "id": "try",
+      "scaffold": true
+    },
+    {
+      "description": "Writes its input `value` to a state variable of the same graph and passes it on. Every other node that reads or writes the variable must be ordered before or after it, by a connection or with `after`; otherwise the workflow is rejected.",
+      "display_name": "Set",
+      "id": "set",
+      "scaffold": false
     }
   ],
   "types": [

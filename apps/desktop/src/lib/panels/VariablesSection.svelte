@@ -35,11 +35,17 @@
     { value: 'constant', label: 'Constant', hint: 'Fixed in the workflow file.' },
     { value: 'configuration', label: 'Configuration', hint: 'Set by whoever runs the workflow; the value here is the default.' },
     { value: 'execution', label: 'Execution', hint: 'Computed once in every run from its source.' },
+    { value: 'state', label: 'State', hint: 'Mutable: starts every run with the value here and is written by Set nodes, whose order must be stated.' },
   ];
 
   let newId = $state('');
   let newType = $state<Type>('core.float');
   let newScope = $state<VariableScope>('constant');
+
+  /** What the stored value of a variable of this scope is. */
+  function valueLabel(scope: VariableScope): string {
+    return scope === 'constant' ? 'Value' : scope === 'state' ? 'Initial' : 'Default';
+  }
 
   function declare(id: VariableId, variable: Variable) {
     return model.edit({ op: 'set_variable', id, variable });
@@ -195,14 +201,14 @@
       {/if}
     {:else if isSerializable(variable.type, types)}
       <div class="mt-1 flex items-center gap-1.5">
-        <span class="w-12 shrink-0 text-[10px] text-muted-foreground">{variable.scope === 'constant' ? 'Value' : 'Default'}</span>
+        <span class="w-12 shrink-0 text-[10px] text-muted-foreground">{valueLabel(variable.scope)}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={variable.value ?? null}
             type={variable.type}
             {types}
-            label="{variable.scope === 'constant' ? 'Value' : 'Default'} of {id}"
-            placeholder={variable.scope === 'constant' ? 'required' : 'no default'}
+            label="{valueLabel(variable.scope)} of {id}"
+            placeholder={variable.scope === 'constant' ? 'required' : variable.scope === 'state' ? 'none: set before reading' : 'no default'}
             onchange={(value) => declare(id, { ...variable, value })}
           />
         </div>
@@ -229,6 +235,16 @@
       {/if}
     {:else}
       <div class="mt-1 text-[10px] text-muted-foreground">Values of this type cannot be written as constants; use an execution variable.</div>
+    {/if}
+    {#if variable.scope === 'state'}
+      <button
+        class="mt-1 text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        title="Adds a node that writes this variable to the graph shown. Order it against every node that reads or writes the variable."
+        aria-label="Add a node that sets {id}"
+        onclick={() => model.addSet(id)}
+      >
+        + Set node
+      </button>
     {/if}
     {#each problems(id) as diagnostic, index (index)}
       <div class="mt-0.5 text-[10px]" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'} data-testid="variable-problem">

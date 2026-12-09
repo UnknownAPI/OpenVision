@@ -4,8 +4,10 @@ Implemented in Milestone 2 (M2.4). Decision record:
 [ADR 0015](adr/0015-variables.md).
 
 A variable is a named, typed value that any number of node inputs can be
-bound to. Variables are **single-assignment**: nothing in a workflow writes
-to one. Each has exactly one definition, chosen by its scope.
+bound to. Three scopes are **single-assignment**: nothing in a workflow
+writes to them and each has exactly one definition. The fourth, `state`
+(Milestone 3), is mutable and described in
+[state-and-effects.md](state-and-effects.md).
 
 ## Scopes
 
@@ -14,6 +16,7 @@ to one. Each has exactly one definition, chosen by its scope.
 | `constant` | `value` in the workflow file | as long as the workflow | a nominal dimension, a fixed kernel size |
 | `configuration` | the caller of a run, else the default `value` | one run; cannot change during it | a tolerance or mode set per product or line |
 | `execution` | its `source`, evaluated at most once per run | one run | a name for an intermediate result |
+| `state` | its initial `value`, then `set` nodes | one execution of its graph | a count or a best value built up by ordered steps |
 
 Nothing survives a run. State that must persist between runs belongs to
 stateful nodes.
@@ -103,8 +106,8 @@ All of them are undoable like every other edit.
 
 ## Not implemented
 
-- Assignment: no node or expression writes a variable (see the ADR).
-  Expressions read variables; an execution variable can be *defined* by one.
+- Assignment inside an expression. A `state` variable is written by `set`
+  nodes only ([state-and-effects.md](state-and-effects.md)).
 - Variables shared between workflows, and recipe files.
 - Publishing a variable directly: route it through `std.value.identity`.
 - Showing variable values of the last run in the editor, other than through

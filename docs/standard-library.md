@@ -12,6 +12,9 @@ parameter resolved per node instance
 
 | Node | Inputs | Outputs | Behaviour |
 | --- | --- | --- | --- |
+| `std.control.assert` | condition: Bool, message: String = "the assertion does not hold" | passed: Bool | Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition. |
+| `std.control.fail` | message: String = "this must not be reached", like: T | value: T | Always fails with the message (a processing failure) and never produces its output. For the branch of an If or Match that must not be reached: the output has the type the branch has to produce. |
+| `std.control.require` | condition: Bool, value: T, message: String = "the requirement is not met" | value: T | Passes the value on when the condition is true and fails with the message when it is false (an invalid-input failure). |
 | `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
 | `std.image.load` | path: String | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
 | `std.image.threshold` | image: Image, threshold: Int = 128, mode: std.image.threshold_mode = "binary" | image: Image | Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. |

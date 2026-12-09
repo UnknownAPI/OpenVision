@@ -57,6 +57,8 @@ pub(crate) struct Step {
     pub output_types: Vec<(PortId, Type)>,
     /// Indices of the steps this step reads from.
     pub deps: Vec<usize>,
+    /// The state variable this step writes its first output to.
+    pub writes: Option<usize>,
 }
 
 pub(crate) struct StepInput {
@@ -103,6 +105,8 @@ pub(crate) enum VariableKind {
         source: Source,
         conversion: Option<Conversion>,
     },
+    /// Mutable: every execution of the graph starts with `initial`.
+    State { initial: Option<Value> },
 }
 
 pub(crate) struct StepOutput {
@@ -424,6 +428,16 @@ fn declare_variables<'a>(
                     problems.push(invalid("an execution variable needs a source"));
                 }
             }
+            VariableScope::State => {
+                if decl.source.is_some() {
+                    problems.push(invalid(
+                        "a state variable is written by `set` nodes and cannot have a source",
+                    ));
+                }
+                if let Some(literal) = &decl.value {
+                    value = decode(literal, "initial value", &mut problems);
+                }
+            }
         }
         let usable = problems.is_empty();
         diags.extend(problems.into_iter().map(|problem| problem.at_variable(id)));
@@ -452,6 +466,26 @@ fn declare_variables<'a>(
                 }
             }
         }
+    }
+    // An execution variable is evaluated once, when it is first read: what
+    // it would see of a state variable would depend on who reads it first.
+    let mut frozen: Vec<(usize, usize)> = Vec::new();
+    for (position, reads) in &edges {
+        for other in reads {
+            if declared[*other].decl.scope == VariableScope::State {
+                frozen.push((*position, *other));
+            }
+        }
+    }
+    for (position, other) in frozen {
+        diags.push(
+            invalid(&format!(
+                "an execution variable is computed once per run and cannot read the state variable `{}`; read the state where its value is needed",
+                declared[other].id
+            ))
+            .at_variable(declared[position].id),
+        );
+        declared[position].usable = false;
     }
     let order = topological_order(&edges);
     if order.len() < declared.len() {
@@ -755,6 +789,8 @@ fn operation_type(kind: &NodeKind) -> NodeTypeId {
         NodeKind::Match(_) => NodeTypeId::from_static("core.match"),
         NodeKind::ForEach(_) => NodeTypeId::from_static("core.for_each"),
         NodeKind::Repeat(_) => NodeTypeId::from_static("core.repeat"),
+        NodeKind::Try(_) => NodeTypeId::from_static("core.try"),
+        NodeKind::Set { .. } => NodeTypeId::from_static("core.set"),
     }
 }
 
@@ -1066,6 +1102,7 @@ fn operation(
     kind: &NodeKind,
     registry: &Registry,
     subgraphs: &BTreeMap<&SubgraphId, CompiledSubgraph>,
+    variables: &BTreeMap<VariableId, Variable>,
     diags: &mut Vec<Diagnostic>,
 ) -> Option<Operation> {
     // Every subgraph the node names must exist; all missing ones are reported.
@@ -1119,6 +1156,48 @@ fn operation(
     };
     match kind {
         NodeKind::Node { .. } => None,
+        NodeKind::Set { variable } => {
+            let Some(declared) = variables.get(variable) else {
+                diags.push(
+                    Diagnostic::error(
+                        "unknown-variable",
+                        format!("variable `{variable}` is not declared"),
+                    )
+                    .at_node(id),
+                );
+                return None;
+            };
+            let writable = declared.scope == VariableScope::State;
+            if !writable {
+                diags.push(
+                    Diagnostic::error(
+                        "not-writable",
+                        format!(
+                            "variable `{variable}` is not a state variable; only state variables can be set"
+                        ),
+                    )
+                    .at_node(id),
+                );
+            }
+            let value = PortId::from_static("value");
+            Some(Operation {
+                definition: NodeDefinition::new(operation_type(kind), "Set")
+                    .with_description(
+                        "Writes a state variable and passes the value on. Whatever reads \
+                         or writes the same variable must be ordered before or after it.",
+                    )
+                    .with_category("State")
+                    .with_input(
+                        InputDefinition::new(value.clone(), "Value", declared.ty.clone())
+                            .with_description("The new value of the variable."),
+                    )
+                    .with_output(
+                        OutputDefinition::new(value, "Value", declared.ty.clone())
+                            .with_description("The value that was written."),
+                    ),
+                factory: writable.then(ops::set),
+            })
+        }
         NodeKind::ForEach(operation) => looped(
             NodeDefinition::new(operation_type(kind), "For Each").with_description(
                 "Runs a subgraph once for every item of a list, in order, and collects \
@@ -1151,6 +1230,60 @@ fn operation(
             },
             diags,
         ),
+        NodeKind::Try(operation) => {
+            let error = PortId::from_static("error");
+            let recovered = PortId::from_static("recovered");
+            let mut definition = NodeDefinition::new(operation_type(kind), "Try")
+                .with_description(
+                    "Runs a subgraph and, if it fails in a way a workflow may handle, tries \
+                     again or runs another subgraph instead.",
+                )
+                .with_category("Control flow");
+            // What went wrong is supplied to the fallback by the node, the
+            // way a selector is supplied to a branch.
+            let supplied = InputDefinition::new(error.clone(), "Error", core_types::STRING);
+            let mut agree = merge_branches(id, &mut definition, supplied, &branches, diags);
+            definition.inputs.retain(|input| input.id != error);
+            let mut bad = |message: String| {
+                agree = false;
+                diags.push(Diagnostic::error("invalid-try", message).at_node(id));
+            };
+            if operation.attempts == 0 {
+                bad("`attempts` must be at least 1".to_owned());
+            }
+            if found(&operation.body)
+                .is_some_and(|body| body.inputs.iter().any(|input| input.id == error))
+            {
+                bad(format!(
+                    "input `error` of subgraph `{}` could never be supplied: only the fallback receives the failure",
+                    operation.body
+                ));
+            }
+            if operation.fallback.is_some() {
+                if definition
+                    .outputs
+                    .iter()
+                    .any(|output| output.id == recovered)
+                {
+                    bad("an output `recovered` has the name of the node's own output".to_owned());
+                }
+                definition.outputs.push(
+                    OutputDefinition::new(recovered, "Recovered", core_types::BOOL)
+                        .with_description("Whether the fallback produced the outputs."),
+                );
+            }
+            let attempts = operation.attempts;
+            let factory = plans(&branches).filter(|_| agree).map(|plans| {
+                let mut plans = plans
+                    .into_iter()
+                    .map(|(_, subgraph, plan)| (subgraph, plan));
+                ops::attempt(plans.next(), plans.next(), attempts)
+            });
+            Some(Operation {
+                definition,
+                factory: factory.flatten(),
+            })
+        }
         NodeKind::If(operation) => {
             let condition = PortId::from_static("condition");
             let mut definition = NodeDefinition::new(operation_type(kind), "If")
@@ -1376,6 +1509,7 @@ fn match_cases(
 /// except that the capabilities are not worked out here.
 pub fn operation_definition(
     subgraphs: &BTreeMap<SubgraphId, Subgraph>,
+    variables: &BTreeMap<VariableId, Variable>,
     registry: &Registry,
     kind: &NodeKind,
 ) -> Option<NodeDefinition> {
@@ -1386,8 +1520,15 @@ pub fn operation_definition(
         .map(|(id, subgraph)| (id, CompiledSubgraph::interface(subgraph)))
         .collect();
     let anywhere = NodeId::from_static("node");
-    operation(&anywhere, kind, registry, &interfaces, &mut Vec::new())
-        .map(|operation| operation.definition)
+    operation(
+        &anywhere,
+        kind,
+        registry,
+        &interfaces,
+        variables,
+        &mut Vec::new(),
+    )
+    .map(|operation| operation.definition)
 }
 
 /// Validates `workflow` against `registry` and builds an execution plan.
@@ -1552,8 +1693,14 @@ fn compile_graph(
             ty, type_version, ..
         } = &instance.kind
         else {
-            if let Some(operation) = operation(id, &instance.kind, registry, subgraphs, &mut diags)
-            {
+            if let Some(operation) = operation(
+                id,
+                &instance.kind,
+                registry,
+                subgraphs,
+                workflow.variables,
+                &mut diags,
+            ) {
                 definitions.insert(id.clone(), operation.definition.clone());
                 defs.insert(id, Def::Operation(Box::new(operation)));
             }
@@ -1814,7 +1961,11 @@ fn compile_graph(
         order.iter().enumerate().map(|(i, id)| (*id, i)).collect();
     let mut slots: BTreeMap<(&NodeId, &PortId), usize> = BTreeMap::new();
     let mut slot_count = 0usize;
-    let mut steps = Vec::with_capacity(order.len());
+    let mut steps: Vec<Step> = Vec::with_capacity(order.len());
+    // Per state variable: the steps that read (`false`) or write (`true`) it.
+    let mut accesses: BTreeMap<usize, Vec<(usize, bool)>> = BTreeMap::new();
+    // The steps whose node has effects outside the run.
+    let mut effects: Vec<usize> = Vec::new();
     let mut incomplete = false;
     for id in &order {
         let (Some(def), Some(node_inputs), Some(types)) =
@@ -1841,6 +1992,7 @@ fn compile_graph(
             }
         }
         let mut inputs = Vec::with_capacity(node_inputs.len());
+        let mut touched = BTreeSet::new();
         for input in node_inputs {
             let Some(source) = lower_source(
                 input.source,
@@ -1852,11 +2004,28 @@ fn compile_graph(
                 internal("connection to a node that is not scheduled earlier");
                 continue;
             };
+            read_variables(&source, &mut touched);
             inputs.push(StepInput {
                 port: input.port,
                 source,
                 conversion: input.conversion,
             });
+        }
+        let this = steps.len();
+        if definition.capabilities.side_effects {
+            effects.push(this);
+        }
+        for variable in touched {
+            if variables[variable].decl.scope == VariableScope::State {
+                accesses.entry(variable).or_default().push((this, false));
+            }
+        }
+        let writes = match workflow.nodes.get(*id).map(|instance| &instance.kind) {
+            Some(NodeKind::Set { variable }) => variable_index.get(variable).copied(),
+            _ => None,
+        };
+        if let Some(variable) = writes {
+            accesses.entry(variable).or_default().push((this, true));
         }
         let mut outputs = Vec::with_capacity(definition.outputs.len());
         let mut output_types = Vec::with_capacity(definition.outputs.len());
@@ -1883,8 +2052,12 @@ fn compile_graph(
             outputs,
             output_types,
             deps: step_deps.into_iter().collect(),
+            writes,
         });
     }
+    let mut state_problems = Vec::new();
+    check_state_order(&steps, &accesses, &variables, &mut state_problems);
+    check_effect_order(&steps, &effects, &mut state_problems);
 
     let mut outputs = Vec::with_capacity(output_bindings.len());
     for (id, conversion) in output_bindings {
@@ -1929,6 +2102,9 @@ fn compile_graph(
                 internal("execution variable without a resolved source");
                 continue;
             }
+            (VariableScope::State, _) => VariableKind::State {
+                initial: variable.value.clone(),
+            },
         };
         plan_variables.push(PlanVariable {
             id: variable.id.clone(),
@@ -1939,6 +2115,7 @@ fn compile_graph(
         });
     }
 
+    diags.extend(state_problems);
     if diags.iter().any(Diagnostic::is_error) {
         return GraphResult {
             plan: None,
@@ -1974,6 +2151,148 @@ fn compile_graph(
 /// Turns a checked source into its plan form, adding the steps that must
 /// have succeeded before it can be read to `deps`. `None` if the source is
 /// not scheduled, which the checks before lowering rule out.
+/// The variables a lowered source reads, inside expressions too.
+fn read_variables(source: &Source, into: &mut BTreeSet<usize>) {
+    match source {
+        Source::Variable(index) => {
+            into.insert(*index);
+        }
+        Source::Expression(expression) => {
+            for reference in expression.compiled.references() {
+                read_variables(reference, into);
+            }
+        }
+        Source::Const(_) | Source::Slot(_) | Source::WorkflowInput(_) => {}
+    }
+}
+
+/// Everything each step runs after, directly or not. Steps are in
+/// dependency order, so one pass suffices.
+fn ancestors(steps: &[Step]) -> Vec<BTreeSet<usize>> {
+    let mut before: Vec<BTreeSet<usize>> = Vec::with_capacity(steps.len());
+    for step in steps {
+        let mut all = BTreeSet::new();
+        for dep in &step.deps {
+            all.insert(*dep);
+            if let Some(earlier) = before.get(*dep) {
+                all.extend(earlier.iter().copied());
+            }
+        }
+        before.push(all);
+    }
+    before
+}
+
+/// Warns about nodes with effects whose order the graph does not state.
+///
+/// The engine runs them in a fixed order all the same (the order of the
+/// plan), so a run is reproducible; but nothing in the workflow says that
+/// this order is the intended one, and an unrelated edit may change it.
+fn check_effect_order(steps: &[Step], effects: &[usize], diags: &mut Vec<Diagnostic>) {
+    if effects.len() < 2 {
+        return;
+    }
+    let before = ancestors(steps);
+    for (position, later) in effects.iter().enumerate() {
+        let unordered: Vec<String> = effects[..position]
+            .iter()
+            .filter(|earlier| !before[*later].contains(earlier))
+            .map(|earlier| format!("`{}`", steps[*earlier].node))
+            .collect();
+        if unordered.is_empty() {
+            continue;
+        }
+        diags.push(
+            Diagnostic::warning(
+                "unordered-effects",
+                format!(
+                    "this node has effects, and so does {}; they run before it, but nothing in the workflow says so: connect them or order this node `after` them",
+                    unordered.join(", ")
+                ),
+            )
+            .at_node(&steps[*later].node),
+        );
+    }
+}
+
+/// Rejects a graph in which what a node sees of a state variable would
+/// depend on the order the engine happens to run nodes in.
+///
+/// `accesses` lists, per state variable, the steps that read (`false`) or
+/// write (`true`) it, in execution order. Every write must be ordered, by
+/// dependencies of the graph, against every other access; and a variable
+/// without an initial value must have been written before it is read.
+fn check_state_order(
+    steps: &[Step],
+    accesses: &BTreeMap<usize, Vec<(usize, bool)>>,
+    variables: &[DeclaredVariable<'_>],
+    diags: &mut Vec<Diagnostic>,
+) {
+    if accesses.is_empty() {
+        return;
+    }
+    let before = ancestors(steps);
+    for (variable, touched) in accesses {
+        let declared = &variables[*variable];
+        let mut reported: BTreeSet<(usize, usize)> = BTreeSet::new();
+        for (position, (later, later_writes)) in touched.iter().enumerate() {
+            for (earlier, earlier_writes) in &touched[..position] {
+                if earlier == later || !(*earlier_writes || *later_writes) {
+                    continue;
+                }
+                // A node that reads and writes is listed twice; one report
+                // per pair of nodes.
+                if !before[*later].contains(earlier) && reported.insert((*earlier, *later)) {
+                    let writes = |step: usize| {
+                        touched
+                            .iter()
+                            .any(|(other, writes)| *other == step && *writes)
+                    };
+                    let (earlier_writes, later_writes) = (&writes(*earlier), &writes(*later));
+                    let verb = |writes: bool| if writes { "writes" } else { "reads" };
+                    diags.push(
+                        Diagnostic::error(
+                            "ambiguous-state-access",
+                            format!(
+                                "node `{}` {} the state variable `{}` and node `{}` {} it, but nothing orders them: connect them or order one `after` the other",
+                                steps[*later].node,
+                                verb(*later_writes),
+                                declared.id,
+                                steps[*earlier].node,
+                                verb(*earlier_writes),
+                            ),
+                        )
+                        .at_node(&steps[*later].node),
+                    );
+                }
+            }
+            let reads = touched
+                .iter()
+                .filter(|(step, writes)| step == later && !writes)
+                .count()
+                > 0;
+            if reads
+                && !*later_writes
+                && declared.value.is_none()
+                && !touched
+                    .iter()
+                    .any(|(step, writes)| *writes && before[*later].contains(step))
+            {
+                diags.push(
+                    Diagnostic::error(
+                        "state-read-before-write",
+                        format!(
+                            "node `{}` reads the state variable `{}`, which has no initial value and has not been written before",
+                            steps[*later].node, declared.id
+                        ),
+                    )
+                    .at_node(&steps[*later].node),
+                );
+            }
+        }
+    }
+}
+
 fn lower_source(
     resolved: Resolved,
     slots: &BTreeMap<(&NodeId, &PortId), usize>,

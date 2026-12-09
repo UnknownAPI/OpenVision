@@ -1,0 +1,182 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 3,
+  "name": "Guarded log",
+  "inputs": {
+    "value": {
+      "type": "core.float",
+      "default": 3.0
+    }
+  },
+  "variables": {
+    "steps": {
+      "type": "core.int",
+      "scope": "state",
+      "value": 0
+    }
+  },
+  "outputs": {
+    "result": {
+      "type": "core.float",
+      "source": {
+        "node": "guard",
+        "port": "result"
+      }
+    },
+    "recovered": {
+      "type": "core.bool",
+      "source": {
+        "node": "guard",
+        "port": "recovered"
+      }
+    },
+    "steps": {
+      "type": "core.int",
+      "source": {
+        "node": "count_end",
+        "port": "value"
+      }
+    }
+  },
+  "subgraphs": {
+    "root": {
+      "inputs": {
+        "value": {
+          "type": "core.float"
+        }
+      },
+      "outputs": {
+        "result": {
+          "type": "core.float",
+          "source": {
+            "node": "root",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "positive": {
+          "type": "std.control.require",
+          "type_version": 1,
+          "inputs": {
+            "condition": {
+              "expression": "@value >= 0.0"
+            },
+            "value": {
+              "input": "value"
+            },
+            "message": {
+              "const": "no root of a negative value"
+            }
+          }
+        },
+        "root": {
+          "type": "std.math.abs",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "sqrt($positive.value)"
+            }
+          }
+        }
+      }
+    },
+    "zero": {
+      "inputs": {
+        "error": {
+          "type": "core.string"
+        }
+      },
+      "outputs": {
+        "result": {
+          "type": "core.float",
+          "source": {
+            "node": "zero",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "note": {
+          "type": "example.journal.append",
+          "type_version": 1,
+          "inputs": {
+            "entry": {
+              "input": "error"
+            }
+          }
+        },
+        "zero": {
+          "type": "std.math.abs",
+          "type_version": 1,
+          "after": [
+            "note"
+          ],
+          "inputs": {
+            "value": {
+              "const": 0.0
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "begin": {
+      "type": "example.journal.append",
+      "type_version": 1,
+      "inputs": {
+        "entry": {
+          "const": "begin"
+        }
+      }
+    },
+    "count_begin": {
+      "set": "steps",
+      "inputs": {
+        "value": {
+          "expression": "steps + 1"
+        }
+      }
+    },
+    "guard": {
+      "try": {
+        "body": "root",
+        "fallback": "zero"
+      },
+      "after": [
+        "begin"
+      ],
+      "inputs": {
+        "value": {
+          "input": "value"
+        }
+      }
+    },
+    "count_end": {
+      "set": "steps",
+      "after": [
+        "count_begin",
+        "guard"
+      ],
+      "inputs": {
+        "value": {
+          "expression": "steps + 1"
+        }
+      }
+    },
+    "end": {
+      "type": "example.journal.append",
+      "type_version": 1,
+      "after": [
+        "guard"
+      ],
+      "inputs": {
+        "entry": {
+          "const": "end"
+        }
+      }
+    }
+  },
+  "description": "A square root that cannot fail: a `try` around a requirement with a fallback, a state variable that counts steps, and journal entries (an effect) in a stated order."
+}

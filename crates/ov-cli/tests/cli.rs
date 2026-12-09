@@ -93,7 +93,7 @@ fn everything_in_the_catalog_is_described() {
     assert!(missing.is_empty(), "without a description: {missing:#?}");
 
     let operations = catalog["operations"].as_array().unwrap();
-    assert_eq!(operations.len(), 5);
+    assert_eq!(operations.len(), 7);
     for operation in operations {
         if blank(&operation["description"]) || blank(&operation["display_name"]) {
             missing.push(format!("operation {}", operation["id"]));
@@ -1098,4 +1098,97 @@ fn loops_run_from_the_command_line_within_their_bounds() {
     let text = String::from_utf8_lossy(&text.stdout).into_owned();
     assert!(text.contains("[check_width #2]"), "{text}");
     assert!(suite.status.success());
+}
+
+/// A counter in a state variable, a `try` around a requirement, and two
+/// journal entries whose order is stated.
+const GUARDED_LOG: &str = include_str!("../../../examples/guarded-log/guarded_log.ovflow.json");
+
+#[test]
+fn state_handled_failures_and_effects_run_from_the_command_line() {
+    let dir = std::env::temp_dir().join(format!("ov-cli-effects-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let workflow = dir.join("guarded_log.ovflow.json");
+    std::fs::write(&workflow, GUARDED_LOG).unwrap();
+    let path = workflow.to_str().unwrap();
+    let valid = ov(&["validate", path]);
+    let ran = ov(&["run", path, "--json"]);
+    let recovered = ov(&["run", path, "--input", "value=-4", "--json"]);
+    let text = ov(&["run", path, "--input", "value=-4"]);
+    // Without the order between the two writes the workflow is rejected.
+    let mut ambiguous: serde_json::Value = serde_json::from_str(GUARDED_LOG).unwrap();
+    ambiguous["nodes"]["count_end"]["after"] = serde_json::json!(["guard"]);
+    let ambiguous = serde_json::to_string(&ambiguous).unwrap();
+    std::fs::write(&workflow, ambiguous).unwrap();
+    let rejected = ov(&["validate", path]);
+    // Without the order between the effects it is accepted with a warning.
+    let mut unordered: serde_json::Value = serde_json::from_str(GUARDED_LOG).unwrap();
+    unordered["nodes"]["end"]
+        .as_object_mut()
+        .unwrap()
+        .remove("after");
+    let unordered = serde_json::to_string(&unordered).unwrap();
+    std::fs::write(&workflow, unordered).unwrap();
+    let warned = ov(&["validate", path]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(
+        valid.status.success(),
+        "{}",
+        String::from_utf8_lossy(&valid.stderr)
+    );
+    assert!(ran.status.success());
+    let report = stdout_json(&ran);
+    assert_eq!(
+        report["outputs"]["result"]["value"]
+            .as_f64()
+            .unwrap()
+            .round(),
+        2.0
+    );
+    assert_eq!(report["outputs"]["recovered"]["value"], false);
+    assert_eq!(report["outputs"]["steps"]["value"], 2);
+
+    // The failure is handled: a completed run that says it was recovered.
+    assert!(recovered.status.success());
+    let report = stdout_json(&recovered);
+    assert_eq!(report["status"], "completed");
+    assert_eq!(report["outputs"]["result"]["value"], 0.0);
+    assert_eq!(report["outputs"]["recovered"]["value"], true);
+    let guard = report["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["node"] == "guard")
+        .unwrap();
+    assert_eq!(guard["node_type"], "core.try");
+    assert_eq!(guard["nested"][0]["status"], "failed");
+    assert_eq!(guard["nested"][1]["label"], "fallback");
+
+    // The effects, in the stated order, with what the fallback was told.
+    let text = String::from_utf8_lossy(&text.stdout).into_owned();
+    let journal = text
+        .split("journal:")
+        .nth(1)
+        .unwrap_or_else(|| panic!("{text}"));
+    let entries: Vec<&str> = journal
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(
+        entries,
+        ["begin", "root/positive: no root of a negative value", "end"]
+    );
+    assert!(text.contains("[fallback: zero]"), "{text}");
+
+    assert_eq!(rejected.status.code(), Some(2));
+    let said = String::from_utf8_lossy(&rejected.stderr).into_owned()
+        + &String::from_utf8_lossy(&rejected.stdout);
+    assert!(said.contains("ambiguous-state-access"), "{said}");
+
+    assert!(warned.status.success());
+    let said = String::from_utf8_lossy(&warned.stderr).into_owned()
+        + &String::from_utf8_lossy(&warned.stdout);
+    assert!(said.contains("unordered-effects"), "{said}");
 }

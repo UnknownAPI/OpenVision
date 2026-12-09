@@ -1,0 +1,496 @@
+{
+  "bodies": {
+    "count_begin": [],
+    "count_end": [],
+    "guard": [
+      {
+        "role": "body",
+        "subgraph": "root"
+      },
+      {
+        "role": "fallback",
+        "subgraph": "zero"
+      }
+    ]
+  },
+  "can_redo": false,
+  "can_undo": false,
+  "definitions": {
+    "count_begin": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "State",
+      "description": "Writes a state variable and passes the value on. Whatever reads or writes the same variable must be ordered before or after it.",
+      "display_name": "Set",
+      "id": "core.set",
+      "inputs": [
+        {
+          "default": null,
+          "description": "The new value of the variable.",
+          "display_name": "Value",
+          "id": "value",
+          "type": "core.int"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "The value that was written.",
+          "display_name": "Value",
+          "id": "value",
+          "type": "core.int"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    },
+    "count_end": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "State",
+      "description": "Writes a state variable and passes the value on. Whatever reads or writes the same variable must be ordered before or after it.",
+      "display_name": "Set",
+      "id": "core.set",
+      "inputs": [
+        {
+          "default": null,
+          "description": "The new value of the variable.",
+          "display_name": "Value",
+          "id": "value",
+          "type": "core.int"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "The value that was written.",
+          "display_name": "Value",
+          "id": "value",
+          "type": "core.int"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    },
+    "guard": {
+      "capabilities": {
+        "deterministic": false,
+        "side_effects": true,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs a subgraph and, if it fails in a way a workflow may handle, tries again or runs another subgraph instead.",
+      "display_name": "Try",
+      "id": "core.try",
+      "inputs": [
+        {
+          "default": null,
+          "description": "",
+          "display_name": "value",
+          "id": "value",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "result",
+          "id": "result",
+          "type": "core.float"
+        },
+        {
+          "description": "Whether the fallback produced the outputs.",
+          "display_name": "Recovered",
+          "id": "recovered",
+          "type": "core.bool"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    }
+  },
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "begin": {
+        "x": 0,
+        "y": 0
+      },
+      "count_begin": {
+        "x": 0,
+        "y": 160
+      },
+      "count_end": {
+        "x": 560,
+        "y": 0
+      },
+      "end": {
+        "x": 560,
+        "y": 160
+      },
+      "guard": {
+        "x": 280,
+        "y": 0
+      }
+    },
+    "run_inputs": {
+      "value": -4.0
+    },
+    "subgraphs": {
+      "root": {
+        "nodes": {
+          "positive": {
+            "x": 0,
+            "y": 0
+          },
+          "root": {
+            "x": 280,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "zero": {
+        "nodes": {
+          "note": {
+            "x": 0,
+            "y": 0
+          },
+          "zero": {
+            "x": 280,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "begin": {
+      "expressions": {},
+      "inputs": {
+        "entry": "core.string"
+      },
+      "outputs": {
+        "count": "core.int"
+      },
+      "type_args": {}
+    },
+    "count_begin": {
+      "expressions": {
+        "value": "core.int"
+      },
+      "inputs": {
+        "value": "core.int"
+      },
+      "outputs": {
+        "value": "core.int"
+      },
+      "type_args": {}
+    },
+    "count_end": {
+      "expressions": {
+        "value": "core.int"
+      },
+      "inputs": {
+        "value": "core.int"
+      },
+      "outputs": {
+        "value": "core.int"
+      },
+      "type_args": {}
+    },
+    "end": {
+      "expressions": {},
+      "inputs": {
+        "entry": "core.string"
+      },
+      "outputs": {
+        "count": "core.int"
+      },
+      "type_args": {}
+    },
+    "guard": {
+      "expressions": {},
+      "inputs": {
+        "value": "core.float"
+      },
+      "outputs": {
+        "recovered": "core.bool",
+        "result": "core.float"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "guarded_log.ovflow.json",
+  "revision": 1,
+  "subgraphs": {
+    "root": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "positive": {
+          "expressions": {
+            "condition": "core.bool"
+          },
+          "inputs": {
+            "condition": "core.bool",
+            "message": "core.string",
+            "value": "core.float"
+          },
+          "outputs": {
+            "value": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        },
+        "root": {
+          "expressions": {
+            "value": "core.float"
+          },
+          "inputs": {
+            "value": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    },
+    "zero": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "note": {
+          "expressions": {},
+          "inputs": {
+            "entry": "core.string"
+          },
+          "outputs": {
+            "count": "core.int"
+          },
+          "type_args": {}
+        },
+        "zero": {
+          "expressions": {},
+          "inputs": {
+            "value": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    }
+  },
+  "valid": true,
+  "variable_expressions": {},
+  "workflow": {
+    "description": "A square root that cannot fail: a `try` around a requirement with a fallback, a state variable that counts steps, and journal entries (an effect) in a stated order.",
+    "format": "openvision.workflow",
+    "format_version": 3,
+    "inputs": {
+      "value": {
+        "default": 3.0,
+        "type": "core.float"
+      }
+    },
+    "name": "Guarded log",
+    "nodes": {
+      "begin": {
+        "inputs": {
+          "entry": {
+            "const": "begin"
+          }
+        },
+        "type": "example.journal.append",
+        "type_version": 1
+      },
+      "count_begin": {
+        "inputs": {
+          "value": {
+            "expression": "steps + 1"
+          }
+        },
+        "set": "steps"
+      },
+      "count_end": {
+        "after": [
+          "count_begin",
+          "guard"
+        ],
+        "inputs": {
+          "value": {
+            "expression": "steps + 1"
+          }
+        },
+        "set": "steps"
+      },
+      "end": {
+        "after": [
+          "guard"
+        ],
+        "inputs": {
+          "entry": {
+            "const": "end"
+          }
+        },
+        "type": "example.journal.append",
+        "type_version": 1
+      },
+      "guard": {
+        "after": [
+          "begin"
+        ],
+        "inputs": {
+          "value": {
+            "input": "value"
+          }
+        },
+        "try": {
+          "body": "root",
+          "fallback": "zero"
+        }
+      }
+    },
+    "outputs": {
+      "recovered": {
+        "source": {
+          "node": "guard",
+          "port": "recovered"
+        },
+        "type": "core.bool"
+      },
+      "result": {
+        "source": {
+          "node": "guard",
+          "port": "result"
+        },
+        "type": "core.float"
+      },
+      "steps": {
+        "source": {
+          "node": "count_end",
+          "port": "value"
+        },
+        "type": "core.int"
+      }
+    },
+    "subgraphs": {
+      "root": {
+        "inputs": {
+          "value": {
+            "type": "core.float"
+          }
+        },
+        "nodes": {
+          "positive": {
+            "inputs": {
+              "condition": {
+                "expression": "@value >= 0.0"
+              },
+              "message": {
+                "const": "no root of a negative value"
+              },
+              "value": {
+                "input": "value"
+              }
+            },
+            "type": "std.control.require",
+            "type_version": 1
+          },
+          "root": {
+            "inputs": {
+              "value": {
+                "expression": "sqrt($positive.value)"
+              }
+            },
+            "type": "std.math.abs",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "result": {
+            "source": {
+              "node": "root",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      },
+      "zero": {
+        "inputs": {
+          "error": {
+            "type": "core.string"
+          }
+        },
+        "nodes": {
+          "note": {
+            "inputs": {
+              "entry": {
+                "input": "error"
+              }
+            },
+            "type": "example.journal.append",
+            "type_version": 1
+          },
+          "zero": {
+            "after": [
+              "note"
+            ],
+            "inputs": {
+              "value": {
+                "const": 0.0
+              }
+            },
+            "type": "std.math.abs",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "result": {
+            "source": {
+              "node": "zero",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      }
+    },
+    "variables": {
+      "steps": {
+        "scope": "state",
+        "type": "core.int",
+        "value": 0
+      }
+    }
+  }
+}

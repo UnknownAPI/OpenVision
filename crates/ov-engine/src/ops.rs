@@ -40,6 +40,18 @@ impl Body {
         self.executor.reset();
     }
 
+    /// Ends the run for the nodes of the subgraph that executed in it. The
+    /// first failure is reported with the node it came from.
+    pub fn finish(&mut self) -> Result<(), NodeError> {
+        match self.executor.finish().into_iter().next() {
+            Some((node, error)) => Err(NodeError::new(
+                error.kind,
+                format!("{}/{node}: {}", self.subgraph, error.message),
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// Runs the subgraph once with `inputs` (by interface identifier) and
     /// returns its outputs. A failure inside is returned as the failure of
     /// the calling node, with the place it happened added to its path.
@@ -137,6 +149,10 @@ impl Node for Call {
     fn reset(&mut self) {
         self.body.reset();
     }
+
+    fn end_run(&mut self) -> Result<(), NodeError> {
+        self.body.finish()
+    }
 }
 
 struct CallFactory {
@@ -205,6 +221,20 @@ impl Node for Branch {
                 body.reset();
             }
         }
+    }
+
+    fn end_run(&mut self) -> Result<(), NodeError> {
+        // Every alternative is told, also after one of them failed.
+        let mut first = Ok(());
+        for (_, _, body) in &mut self.arms {
+            if let Some(body) = body {
+                let result = body.finish();
+                if first.is_ok() {
+                    first = result;
+                }
+            }
+        }
+        first
     }
 }
 
@@ -424,6 +454,10 @@ impl Node for Loop {
     fn reset(&mut self) {
         self.body.reset();
     }
+
+    fn end_run(&mut self) -> Result<(), NodeError> {
+        self.body.finish()
+    }
 }
 
 struct LoopFactory {
@@ -451,4 +485,127 @@ pub(crate) fn looped(
         subgraph,
         plan,
     })
+}
+
+/// `try`: runs the body up to `attempts` times and then the fallback.
+///
+/// What a failed attempt did is not undone: its effects have happened and
+/// the state of its nodes is whatever the failure left.
+struct Try {
+    body: Body,
+    fallback: Option<Body>,
+    attempts: u32,
+}
+
+impl Node for Try {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let host = ctx.host::<Host>().ok_or_else(|| {
+            NodeError::internal("a structured operation can only run inside the engine")
+        })?;
+        let retrying = self.attempts > 1;
+        let mut last = None;
+        for attempt in 0..u64::from(self.attempts) {
+            if ctx.is_cancelled() {
+                return Err(NodeError::cancelled());
+            }
+            if attempt > 0 {
+                // A retry repeats work like a loop does and is bounded with it.
+                host.shared.charge_iteration()?;
+            }
+            let numbered = retrying.then_some(attempt);
+            match self.body.run(ctx.inputs(), Some("body"), numbered, ctx) {
+                Ok(outputs) => {
+                    for (id, value) in outputs {
+                        ctx.set_output(id.as_str(), value)?;
+                    }
+                    if self.fallback.is_some() {
+                        ctx.set_output("recovered", false)?;
+                    }
+                    return Ok(());
+                }
+                Err(error) if error.kind.is_recoverable() => last = Some(error),
+                Err(error) => return Err(error),
+            }
+        }
+        let error =
+            last.ok_or_else(|| NodeError::internal("a `try` without an attempt has no result"))?;
+        let Some(fallback) = &mut self.fallback else {
+            return Err(error);
+        };
+        let described = if error.path.is_empty() {
+            error.message.clone()
+        } else {
+            format!("{}: {}", error.path_text(), error.message)
+        };
+        let mut inputs = ctx.inputs().to_vec();
+        inputs.push((PortId::from_static("error"), Value::from(described)));
+        let outputs = fallback.run(&inputs, Some("fallback"), None, ctx)?;
+        for (id, value) in outputs {
+            ctx.set_output(id.as_str(), value)?;
+        }
+        ctx.set_output("recovered", true)
+    }
+
+    fn reset(&mut self) {
+        self.body.reset();
+        if let Some(fallback) = &mut self.fallback {
+            fallback.reset();
+        }
+    }
+
+    fn end_run(&mut self) -> Result<(), NodeError> {
+        let body = self.body.finish();
+        let fallback = match &mut self.fallback {
+            Some(fallback) => fallback.finish(),
+            None => Ok(()),
+        };
+        body.and(fallback)
+    }
+}
+
+struct TryFactory {
+    body: (SubgraphId, Arc<Plan>),
+    fallback: Option<(SubgraphId, Arc<Plan>)>,
+    attempts: u32,
+}
+
+impl NodeFactory for TryFactory {
+    fn create(&self) -> Result<Box<dyn Node>, NodeError> {
+        Ok(Box::new(Try {
+            body: Body::new(&self.body.0, &self.body.1)?,
+            fallback: match &self.fallback {
+                Some((subgraph, plan)) => Some(Body::new(subgraph, plan)?),
+                None => None,
+            },
+            attempts: self.attempts,
+        }))
+    }
+}
+
+pub(crate) fn attempt(
+    body: Option<(SubgraphId, Arc<Plan>)>,
+    fallback: Option<(SubgraphId, Arc<Plan>)>,
+    attempts: u32,
+) -> Option<Arc<dyn NodeFactory>> {
+    Some(Arc::new(TryFactory {
+        body: body?,
+        fallback,
+        attempts,
+    }))
+}
+
+/// `set`: passes its input on. The executor stores what the node produced
+/// in the variable the step writes, after the value has been checked like
+/// every other output.
+struct Set;
+
+impl Node for Set {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let value = ctx.input_value("value")?.clone();
+        ctx.set_output("value", value)
+    }
+}
+
+pub(crate) fn set() -> Arc<dyn NodeFactory> {
+    Arc::new(|| Ok(Box::new(Set) as Box<dyn Node>))
 }

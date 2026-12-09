@@ -3,4 +3,4 @@
 /**
  * When a variable gets its value and how long that value lives.
  */
-export type VariableScope = "constant" | "configuration" | "execution";
+export type VariableScope = "constant" | "configuration" | "execution" | "state";

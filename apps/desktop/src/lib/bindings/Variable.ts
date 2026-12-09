@@ -7,11 +7,11 @@ import type { VariableScope } from "./VariableScope";
 /**
  * A named, typed value that inputs can be bound to.
  *
- * Variables are single-assignment: no node writes to one. A value either
- * comes from the file (`constant`), from the caller (`configuration`) or
- * from exactly one source evaluated once per run (`execution`). Mutable
- * variables need ordered side effects, which dataflow without control flow
- * cannot express; they are deliberately absent.
+ * Three scopes are single-assignment: the value comes from the file
+ * (`constant`), from the caller (`configuration`) or from exactly one
+ * source evaluated once per run (`execution`). The fourth, `state`, is
+ * mutable: `set` nodes write it, and the compiler rejects a graph in
+ * which the order of a write relative to another access is not fixed.
  *
  * A variable is referred to by its identifier, never by its `name`.
  */
@@ -23,7 +23,9 @@ name?: string, type: Type, scope: VariableScope,
 /**
  * `constant`: the value (required). `configuration`: the default, used
  * when the caller sets nothing (if absent the caller must set it,
- * unless the type is optional). Not allowed for `execution`.
+ * unless the type is optional). `state`: the value every execution of
+ * the graph starts with (if absent, the variable must be written
+ * before it is read). Not allowed for `execution`.
  */
 value?: Literal | null, 
 /**

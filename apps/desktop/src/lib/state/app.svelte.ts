@@ -13,6 +13,7 @@ import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
+import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
 import { graphOf, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
@@ -253,6 +254,11 @@ export class AppModel {
   /** Adds a node that runs `subgraph` once to the graph that is shown. */
   addCall(subgraph: SubgraphId, position: { x: number; y: number } | null = null): Promise<boolean> {
     return this.edit({ op: 'insert_node', id: null, node: { call: subgraph }, position });
+  }
+
+  /** Adds a node that writes a state variable of the graph that is shown. */
+  addSet(variable: VariableId, position: { x: number; y: number } | null = null): Promise<boolean> {
+    return this.edit({ op: 'insert_node', id: null, node: { set: variable }, position });
   }
 
   /**

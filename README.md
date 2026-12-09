@@ -72,6 +72,7 @@ by the example extension ([examples/dimensional-inspection/README.md](examples/d
 | Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
 | Subgraphs, nested execution, budgets | [docs/subgraphs.md](docs/subgraphs.md) |
 | Branches and bounded loops: `if`, `match`, `for_each`, `repeat` | [docs/control-flow.md](docs/control-flow.md) |
+| State variables, effects and resources, `try` | [docs/state-and-effects.md](docs/state-and-effects.md) |
 | Building, testing, conventions | [docs/development.md](docs/development.md) |
 | Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
 | Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |

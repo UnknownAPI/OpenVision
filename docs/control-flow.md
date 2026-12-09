@@ -6,9 +6,9 @@ often. There are no arbitrary cycles and no jumps; the graph of every
 workflow and of every subgraph stays a DAG
 ([ADR 0019](adr/0019-structured-execution-model.md)).
 
-Implemented: `if`, `match`, `for_each` and `repeat`. Mutable state and error
-handling are planned ([roadmap.md](roadmap.md)) and not described here as if
-they existed.
+Implemented: `if`, `match`, `for_each`, `repeat`, and — described in
+[state-and-effects.md](state-and-effects.md) — `try` (handling a failure)
+and `set` (writing a state variable).
 
 Tests: `crates/ov-engine/tests/branches.rs`,
 `crates/ov-session/tests/branches.rs`,
@@ -237,7 +237,7 @@ prints `[check_width #2]` per iteration and a line for the omitted ones.
 | --- | --- |
 | `insert_node` | `node` may be `{"if": …}` or `{"match": …}` as in the file |
 | `replace_node` | `node`, `with` — replaces what the node is and its bindings; id, position and references by other nodes stay. This is how branches, cases and the matched type are changed |
-| `add_operation` | `operation` (`if`, `match`, `for_each` or `repeat`), `within` (subgraph or `null`), optional `id`, optional `position` — adds the node together with new subgraphs named after it (`<node>_then`, `<node>_else`; for `match`, a boolean with `<node>_true` and `<node>_false`; for loops `<node>_body`, for `for_each` with a float input `item`, and bounds of 1000 and 100). One undo step |
+| `add_operation` | `operation` (`if`, `match`, `for_each`, `repeat` or `try`), `within` (subgraph or `null`), optional `id`, optional `position` — adds the node together with new subgraphs named after it (`<node>_then`, `<node>_else`; for `match`, a boolean with `<node>_true` and `<node>_false`; for loops `<node>_body`, for `for_each` with a float input `item`, and bounds of 1000 and 100; for `try`, `<node>_body` and `<node>_fallback`). One undo step |
 
 `Catalog::operations` (and `ov nodes --json`, key `operations`) lists the
 kinds of structured operation with descriptions; `scaffold` says which ones

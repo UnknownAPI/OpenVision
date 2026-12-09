@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use ov_core::{
     CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
-    NodeFactory, NodeId, NodeTypeId, PortId, SubgraphId, Value, VariableId,
+    NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value, VariableId,
 };
 use serde::{Serialize, Serializer};
 
@@ -29,6 +29,9 @@ pub struct RunOptions {
     pub budget: Budget,
     /// How much of what happened inside loops the report keeps.
     pub trace: TraceOptions,
+    /// What nodes with effects act on. A node that asks for a resource
+    /// that is not here fails with kind `io`.
+    pub resources: Resources,
 }
 
 /// What a run records beyond the result of every node.
@@ -86,6 +89,7 @@ impl Default for Budget {
 pub(crate) struct Shared {
     pub budget: Budget,
     pub trace: TraceOptions,
+    pub resources: Resources,
     started: Instant,
     operations: Cell<u64>,
     iterations: Cell<u64>,
@@ -353,6 +357,9 @@ fn replacement(factory: &dyn NodeFactory, reason: &str) -> Box<dyn Node> {
 pub struct Executor {
     plan: Arc<Plan>,
     nodes: Vec<Box<dyn Node>>,
+    /// The steps whose node has executed since the last cleanup, in the
+    /// order of their first execution.
+    executed: Vec<usize>,
 }
 
 impl Executor {
@@ -369,7 +376,11 @@ impl Executor {
             })?;
             nodes.push(node);
         }
-        Ok(Self { plan, nodes })
+        Ok(Self {
+            plan,
+            nodes,
+            executed: Vec::new(),
+        })
     }
 
     pub fn plan(&self) -> &Plan {
@@ -470,7 +481,7 @@ impl Executor {
             Vec::with_capacity(self.plan.variables.len());
         for decl in &self.plan.variables {
             let VariableKind::Configuration { default } = &decl.kind else {
-                variable_values.push(None);
+                variable_values.push(initial_value(decl));
                 continue;
             };
             let value = match options.variables.get(&decl.id) {
@@ -524,6 +535,7 @@ impl Executor {
             shared: Rc::new(Shared {
                 budget: options.budget.clone(),
                 trace: options.trace.clone(),
+                resources: options.resources.clone(),
                 started,
                 operations: Cell::new(0),
                 iterations: Cell::new(0),
@@ -532,7 +544,7 @@ impl Executor {
             nested: RefCell::new(Vec::new()),
             omitted: Cell::new(0),
         };
-        self.run_steps(
+        let mut report = self.run_steps(
             Prepared {
                 inputs: input_values,
                 variables: variable_values,
@@ -543,7 +555,45 @@ impl Executor {
             &options.base_dir,
             observer,
             started,
-        )
+        );
+        // However the run ended, what its nodes acquired is released.
+        for (node, error) in self.finish() {
+            report.diagnostics.push(
+                Diagnostic::warning(
+                    "cleanup-failed",
+                    format!(
+                        "the node could not release what it held for the run: {}",
+                        error.message
+                    ),
+                )
+                .at_node(&node),
+            );
+        }
+        report
+    }
+
+    /// Tells every node that executed since the last call that the run is
+    /// over, last one first, and returns the nodes that failed to clean up.
+    /// A structured operation passes this on to the subgraphs it ran.
+    pub(crate) fn finish(&mut self) -> Vec<(NodeId, NodeError)> {
+        let mut failures = Vec::new();
+        for index in std::mem::take(&mut self.executed).into_iter().rev() {
+            let (Some(node), Some(step)) = (self.nodes.get_mut(index), self.plan.steps.get(index))
+            else {
+                continue;
+            };
+            // Extension code: a panic here must not unwind into the host.
+            match catch_unwind(AssertUnwindSafe(|| node.end_run())) {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => failures.push((step.node.clone(), error)),
+                Err(payload) => {
+                    let message = format!("the node panicked: {}", panic_message(&*payload));
+                    *node = replacement(step.factory.as_ref(), &message);
+                    failures.push((step.node.clone(), NodeError::internal(message)));
+                }
+            }
+        }
+        failures
     }
 
     /// Executes the plan as a subgraph of a run in progress. `inputs` are
@@ -577,7 +627,7 @@ impl Executor {
         };
         let prepared = Prepared {
             inputs: input_values,
-            variables: vec![None; self.plan.variables.len()],
+            variables: self.plan.variables.iter().map(initial_value).collect(),
             diagnostics: Vec::new(),
         };
         self.run_steps(prepared, &host, cancel, base_dir, &mut NoObserver, started)
@@ -634,11 +684,15 @@ impl Executor {
                 .charge()
                 .and_then(|()| gather_inputs(step, &mut values));
             let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
+            if gathered.is_ok() && !self.executed.contains(&index) {
+                self.executed.push(index);
+            }
             let node = &mut self.nodes[index];
             let node_started = Instant::now();
             let result = gathered.and_then(|gathered| {
                 let mut ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
+                    .with_resources(&host.shared.resources)
                     .with_host(host);
                 // A panic in extension code fails this node instead of
                 // unwinding through the engine and its host.
@@ -663,7 +717,19 @@ impl Executor {
                         _ => Ok(()),
                     })
                 })
-                .and_then(|()| store_outputs(step, produced, &mut values.slots));
+                .and_then(|()| store_outputs(step, produced, &mut values.slots))
+                .map(|()| {
+                    // A `set`: the variable now holds what the node produced.
+                    let written = step
+                        .outputs
+                        .first()
+                        .and_then(|output| values.slots.get(output.slot).cloned().flatten());
+                    if let (Some(variable), Some(value)) = (step.writes, written) {
+                        if let Some(entry) = values.variable_values.get_mut(variable) {
+                            *entry = Some(Ok(value));
+                        }
+                    }
+                });
 
             let (status, error) = match result {
                 Ok(()) => (NodeStatus::Ok, None),
@@ -760,6 +826,17 @@ fn invalid(unit: Option<String>, reason: String) -> PublishedValue {
     }
 }
 
+/// What a variable holds before anything has run: the initial value of a
+/// state variable, nothing for the others.
+fn initial_value(variable: &PlanVariable) -> Option<Result<Value, String>> {
+    match &variable.kind {
+        VariableKind::State {
+            initial: Some(value),
+        } => Some(Ok(value.clone())),
+        _ => None,
+    }
+}
+
 /// The values of one run: node outputs, workflow inputs and variables.
 struct RunValues<'a> {
     variables: &'a [PlanVariable],
@@ -824,9 +901,9 @@ impl RunValues<'_> {
                         None => Ok(value),
                     })
                 }
-                VariableKind::Constant | VariableKind::Configuration { .. } => {
-                    Err("the variable has no value".to_owned())
-                }
+                VariableKind::Constant
+                | VariableKind::Configuration { .. }
+                | VariableKind::State { .. } => Err("the variable has no value".to_owned()),
             }
             .map_err(|message| format!("variable `{}`: {message}", decl.id));
             if let Some(entry) = self.variable_values.get_mut(current) {

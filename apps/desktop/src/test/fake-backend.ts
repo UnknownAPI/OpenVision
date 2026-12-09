@@ -16,6 +16,8 @@ import branchesDocumentJson from './fixtures/branches-document.json';
 import branchesRunJson from './fixtures/branches-run.json';
 import loopsDocumentJson from './fixtures/loops-document.json';
 import loopsRunJson from './fixtures/loops-run.json';
+import effectsDocumentJson from './fixtures/effects-document.json';
+import effectsRunJson from './fixtures/effects-run.json';
 import brokenDocumentJson from './fixtures/broken-document.json';
 import catalogJson from './fixtures/catalog.json';
 import dimensionalDocumentJson from './fixtures/dimensional-document.json';
@@ -52,6 +54,8 @@ export const fixtures = {
   branchesRun: () => clone<RunView>(branchesRunJson),
   loopsDocument: () => clone<DocumentState>(loopsDocumentJson),
   loopsRun: () => clone<RunView>(loopsRunJson),
+  effectsDocument: () => clone<DocumentState>(effectsDocumentJson),
+  effectsRun: () => clone<RunView>(effectsRunJson),
   /** A subgraph, two calls of it, and a problem inside the subgraph. */
   subgraphsDocument: () => clone<DocumentState>(subgraphsDocumentJson),
   subgraphsBrokenDocument: () => clone<DocumentState>(subgraphsBrokenDocumentJson),

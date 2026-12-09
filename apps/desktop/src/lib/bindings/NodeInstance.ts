@@ -8,8 +8,10 @@ import type { NodeTypeId } from "./NodeTypeId";
 import type { PortId } from "./PortId";
 import type { RepeatOperation } from "./RepeatOperation";
 import type { SubgraphId } from "./SubgraphId";
+import type { TryOperation } from "./TryOperation";
 import type { Type } from "./Type";
 import type { TypeVarId } from "./TypeVarId";
+import type { VariableId } from "./VariableId";
 
 /**
  * One node of a graph: what it is, where its inputs come from and what
@@ -52,4 +54,12 @@ for_each?: ForEachOperation,
 /**
  * Structured operation: run a subgraph a number of times.
  */
-repeat?: RepeatOperation, inputs?: { [key in PortId]: Binding }, after?: Array<NodeId>, };
+repeat?: RepeatOperation, 
+/**
+ * Structured operation: run a subgraph and handle its failure.
+ */
+try?: TryOperation, 
+/**
+ * Structured operation: write a state variable.
+ */
+set?: VariableId, inputs?: { [key in PortId]: Binding }, after?: Array<NodeId>, };

@@ -116,6 +116,48 @@ impl Extension for TestExtension {
                 }),
             Arc::new(|| Ok(Box::new(Counter(0)) as Box<dyn Node>)),
         );
+        // Fails with an input/output error the first `failures` times it
+        // executes, then passes `x` on.
+        r.register_node(
+            def("test.flaky")
+                .with_input(InputDefinition::new(
+                    port("failures"),
+                    "Failures",
+                    core_types::INT,
+                ))
+                .with_input(
+                    InputDefinition::new(port("x"), "X", core_types::INT)
+                        .with_default(Literal::Int(0)),
+                )
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities {
+                    stateful: true,
+                    deterministic: true,
+                    side_effects: false,
+                }),
+            Arc::new(|| Ok(Box::new(Flaky(0)) as Box<dyn Node>)),
+        );
+        // Holds a lease on the `Leases` of the run from its first
+        // execution until the run ends. `on_end` makes the release fail.
+        r.register_node(
+            def("test.lease")
+                .with_input(InputDefinition::new(port("tag"), "Tag", core_types::STRING))
+                .with_input(
+                    InputDefinition::new(port("on_end"), "On End", core_types::STRING)
+                        .with_default(Literal::String("ok".into())),
+                )
+                .with_input(
+                    InputDefinition::new(port("x"), "X", core_types::INT)
+                        .with_default(Literal::Int(0)),
+                )
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities {
+                    stateful: false,
+                    deterministic: true,
+                    side_effects: true,
+                }),
+            Arc::new(|| Ok(Box::new(Lease::default()) as Box<dyn Node>)),
+        );
         // Requests cancellation of the run it is part of, then succeeds.
         r.register_node(
             def("test.cancel")
@@ -196,6 +238,71 @@ impl Extension for TestExtension {
             ],
         ));
         Ok(())
+    }
+}
+
+/// What `test.lease` nodes act on: a record of leases taken and returned.
+#[derive(Default)]
+pub struct Leases(pub Mutex<Vec<String>>);
+
+impl Leases {
+    pub fn events(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+
+    /// Leases taken and not returned.
+    pub fn open(&self) -> usize {
+        let events = self.events();
+        let count = |prefix: &str| events.iter().filter(|e| e.starts_with(prefix)).count();
+        count("open ") - count("close ")
+    }
+}
+
+#[derive(Default)]
+struct Lease {
+    held: Option<(Arc<Leases>, String, String)>,
+}
+
+impl Node for Lease {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let tag: Arc<str> = ctx.input("tag")?;
+        if self.held.is_none() {
+            let leases = ctx.resource::<Leases>()?;
+            leases.0.lock().unwrap().push(format!("open {tag}"));
+            let on_end: Arc<str> = ctx.input("on_end")?;
+            self.held = Some((leases, tag.to_string(), on_end.to_string()));
+        }
+        let x: i64 = ctx.input("x")?;
+        ctx.set_output("x", x)
+    }
+
+    fn end_run(&mut self) -> Result<(), NodeError> {
+        let Some((leases, tag, on_end)) = self.held.take() else {
+            return Ok(());
+        };
+        leases.0.lock().unwrap().push(format!("close {tag}"));
+        match on_end.as_str() {
+            "fail" => Err(NodeError::io(format!("could not return `{tag}`"))),
+            "panic" => panic!("lost `{tag}`"),
+            _ => Ok(()),
+        }
+    }
+}
+
+struct Flaky(i64);
+
+impl Node for Flaky {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        self.0 += 1;
+        if self.0 <= ctx.input::<i64>("failures")? {
+            return Err(NodeError::io(format!("not ready (attempt {})", self.0)));
+        }
+        let x: i64 = ctx.input("x")?;
+        ctx.set_output("x", x)
+    }
+
+    fn reset(&mut self) {
+        self.0 = 0;
     }
 }
 

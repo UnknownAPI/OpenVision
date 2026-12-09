@@ -170,6 +170,39 @@ a frontend draws structured nodes with the code it already has.
 - The workflow format gains a version (3) for subgraphs, structured
   operations, `after` and mutable variables.
 
+## Addendum (M3.4): state, effects and failures
+
+Decided while implementing; details in
+[state-and-effects.md](../state-and-effects.md).
+
+- **State lives for one execution of its graph.** Alternatives: state that
+  persists across runs (rejected: a run would depend on the runs before it,
+  which stateful nodes already allow where it is wanted, visibly in their
+  capabilities), and state shared between a graph and its subgraphs
+  (rejected: it would make a subgraph's result depend on something that is
+  not in its interface). Accumulation across iterations is `carry`.
+- **Unordered access to state is an error, unordered effects are a
+  warning.** Both could be errors. State is new, so strictness breaks
+  nothing. Nodes with `side_effects` existed before; making their order
+  mandatory would reject workflows that were valid, for an order that is
+  deterministic anyway. Open question: turning the warning into an error
+  with a format version and a migration that inserts the current plan
+  order as `after`.
+- **A `set` is a node kind, not a registered node,** because writing a
+  variable needs the engine (the variable belongs to the run, not to the
+  node) and because the compiler has to see every write to check the order.
+- **Failures are handled by kind, and only three kinds.** `try` catches
+  `invalid_input`, `io` and `processing`. Cancellation and budgets are
+  decisions about the run; `internal` is a bug. None of them may be turned
+  into a result by a workflow.
+- **Resources come from the host, by type.** A workflow that could name
+  what it writes to could be pointed at anything; a host that provides
+  resources decides what a run can reach. Open question: more than one
+  resource of a type (two cameras), which needs names chosen by the host.
+- **Cleanup is a method of the node (`end_run`), not a subgraph.** A
+  `finally` construct would let workflows clean up; nodes that acquire
+  things must release them whether or not the workflow author remembers.
+
 ## Open questions
 
 - Generic subgraphs (type parameters on a subgraph interface).

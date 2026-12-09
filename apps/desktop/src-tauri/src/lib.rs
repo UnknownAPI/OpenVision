@@ -201,6 +201,9 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
 /// argument is opened at start-up.
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::new(Arc::new(build_registry()?));
+    // The in-memory journal of the example extension, so that workflows
+    // using its node with an effect can run here.
+    session.set_resources(ov_core::Resources::new().with(ov_ext_example::Journal::new()));
     if let Some(path) = std::env::args_os().nth(1).map(PathBuf::from) {
         if let Err(error) = session.open(&path) {
             eprintln!("warning: cannot open `{}`: {error}", path.display());

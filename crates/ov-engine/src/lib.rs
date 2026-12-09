@@ -38,7 +38,7 @@ pub use testing::{
 pub use workflow::{
     Binding, ForEachOperation, Graph, GraphMut, IfOperation, MatchCase, MatchOperation, Migration,
     NodeDocument, NodeInstance, NodeKind, OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription,
-    OutputSource, RepeatOperation, Subgraph, Variable, VariableScope, WORKFLOW_FORMAT,
-    WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput, WorkflowOutput,
-    backup_path, operations,
+    OutputSource, RepeatOperation, Subgraph, TryOperation, Variable, VariableScope,
+    WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput,
+    WorkflowOutput, backup_path, operations,
 };

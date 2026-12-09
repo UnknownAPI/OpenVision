@@ -385,6 +385,26 @@ fn frontend_fixtures_match_the_backend() {
     check("loops-document.json", &json(&document), &mut stale);
     check("loops-run.json", &json(&loops.run().unwrap()), &mut stale);
 
+    // A `try` with a fallback, `set` nodes and nodes with effects; run so
+    // that the body fails and the fallback produces the result.
+    let mut effects = self::session();
+    effects.set_resources(ov_core::Resources::new().with(ov_ext_example::Journal::new()));
+    effects
+        .open(&repo("examples/guarded-log/guarded_log.ovflow.json"))
+        .unwrap();
+    effects.update_layout(LayoutUpdate::SetRunInput {
+        id: ov_core::InterfaceId::new("value").unwrap(),
+        value: Some(ov_core::Literal::Float(-4.0)),
+    });
+    let mut document = serde_json::to_value(effects.state()).unwrap();
+    document["path"] = Value::from("guarded_log.ovflow.json");
+    check("effects-document.json", &json(&document), &mut stale);
+    check(
+        "effects-run.json",
+        &json(&effects.run().unwrap()),
+        &mut stale,
+    );
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();

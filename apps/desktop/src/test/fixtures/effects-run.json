@@ -1,0 +1,148 @@
+{
+  "node_outputs": {
+    "begin": [
+      {
+        "image": null,
+        "port": "count",
+        "value": 1
+      }
+    ],
+    "count_begin": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 1
+      }
+    ],
+    "count_end": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 2
+      }
+    ],
+    "end": [
+      {
+        "image": null,
+        "port": "count",
+        "value": 3
+      }
+    ],
+    "guard": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      },
+      {
+        "image": null,
+        "port": "recovered",
+        "value": true
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "node": "begin",
+        "node_type": "example.journal.append",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "count_begin",
+        "node_type": "core.set",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "label": "body",
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "error": {
+                  "kind": "invalid_input",
+                  "message": "no root of a negative value"
+                },
+                "node": "positive",
+                "node_type": "std.control.require",
+                "status": "failed"
+              },
+              {
+                "duration_ns": 0,
+                "node": "root",
+                "node_type": "std.math.abs",
+                "status": "skipped"
+              }
+            ],
+            "status": "failed",
+            "subgraph": "root"
+          },
+          {
+            "duration_ns": 0,
+            "label": "fallback",
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "node": "note",
+                "node_type": "example.journal.append",
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "node": "zero",
+                "node_type": "std.math.abs",
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "zero"
+          }
+        ],
+        "node": "guard",
+        "node_type": "core.try",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "count_end",
+        "node_type": "core.set",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "node": "end",
+        "node_type": "example.journal.append",
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "recovered": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": true
+      },
+      "result": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 0.0
+      },
+      "steps": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 2
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0
+  },
+  "revision": 1
+}

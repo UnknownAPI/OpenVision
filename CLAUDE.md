@@ -115,6 +115,15 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   file format, charges `Shared::charge_iteration` per iteration, checks
   cancellation per iteration and records runs through `Host::record` so
   that reports stay bounded.
+- State is strict, effects are not: an unordered access to a state variable
+  is an error (`check_state_order`), unordered effects are a warning. Do
+  not weaken the first or turn the second into an error without a
+  migration for existing workflows.
+- What an effect acts on comes from the host as a resource
+  (`RunOptions::resources`, `Session::set_resources`), never from a name in
+  the workflow. `ov-session` and `ov-engine` know no resource type.
+- A node that acquires something for a run releases it in `Node::end_run`;
+  a structured operation passes `end_run` on to every `Body` it owns.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
 - Do not install system packages, push, or publish without being asked.
@@ -132,6 +141,6 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs five scenarios. The connection-drag step of the first has
+- `pnpm e2e` runs six scenarios. The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

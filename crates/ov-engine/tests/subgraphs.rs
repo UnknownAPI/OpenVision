@@ -64,7 +64,7 @@ fn the_ports_of_a_call_are_the_interface_of_its_subgraph() {
     let kind = NodeKind::Call {
         subgraph: SubgraphId::from_static("add_two"),
     };
-    let derived = operation_definition(&wf.subgraphs, &registry(), &kind).unwrap();
+    let derived = operation_definition(&wf.subgraphs, &wf.variables, &registry(), &kind).unwrap();
     assert_eq!(derived.inputs, definition.inputs);
     assert_eq!(derived.outputs, definition.outputs);
 }

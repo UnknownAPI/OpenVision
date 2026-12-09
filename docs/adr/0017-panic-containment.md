@@ -76,6 +76,12 @@ per call, so their panics are contained in the same way and fail the calling
 node with the path of the node that panicked
 (`a_panic_inside_a_subgraph_fails_the_call_and_nothing_else`).
 
+`Node::end_run`, called when a run has ended
+([state-and-effects.md](../state-and-effects.md#cleanup)), is contained as
+well: a panic there is reported as the run diagnostic `cleanup-failed`, the
+instance is replaced, and the other nodes are still told
+(`a_failing_or_panicking_cleanup_is_reported_and_does_not_stop_the_others`).
+
 ## Not contained
 
 - Aborts: stack overflow, out of memory, a panic while panicking, a panic

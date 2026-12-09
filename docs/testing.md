@@ -125,6 +125,13 @@ is opened from the node; a loop is added from the library with its body and
 removed again by one undo; the saved file and `ov run --json` agree with
 the application.
 
+`effects.mjs`, 19 checks, opens `examples/guarded-log`: the `try` lists
+body and fallback and has the derived ports; a run in which the body
+succeeds and one in which the fallback takes over (a completed run, with
+`recovered`); the state variable and its `set` nodes; a `set` node added
+from the variable and a `try` from the library, each removed by one undo;
+the saved file and `ov run --json` agree with the application.
+
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.

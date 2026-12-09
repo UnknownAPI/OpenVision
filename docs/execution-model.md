@@ -23,7 +23,10 @@ interface stored in the same workflow — and may name nodes it must run
 `after`. See [subgraphs.md](subgraphs.md) for both, for nested execution,
 error paths and execution budgets. Nodes that choose which subgraph runs
 (`if`, `match`) or runs one repeatedly (`for_each`, `repeat`) are described
-in [control-flow.md](control-flow.md).
+in [control-flow.md](control-flow.md); state variables, effects, resources,
+cleanup and `try` in [state-and-effects.md](state-and-effects.md). A run
+additionally reports `cleanup-failed` (warning, in
+`ExecutionReport::diagnostics`) when a node could not release what it held.
 
 A workflow declares **inputs** (id, type, optional default) and **published
 outputs** (id, type, optional unit, source port). Everything else is private.
@@ -62,6 +65,11 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `recursive-subgraph` | error | a subgraph runs itself, directly or through others; reported at every subgraph on the cycle |
 | `branch-input-mismatch` | error | the branches of an `if` or `match` declare the same input (or the selector) with different types |
 | `branch-output-mismatch` | error | the branches do not declare the same outputs, or an `if` without `else` runs a subgraph that has outputs |
+| `invalid-try` | error | a `try` has `attempts` of 0, a body that asks for `error`, or an output named `recovered` |
+| `ambiguous-state-access` | error | a write of a state variable is not ordered against another read or write of it |
+| `state-read-before-write` | error | a state variable without an initial value is read where no write is ordered before |
+| `not-writable` | error | a `set` names a variable that is not of scope `state` |
+| `unordered-effects` | warning | two nodes with effects are not ordered against each other; they run in plan order |
 | `invalid-loop` | error | a `for_each` or `repeat` uses the interface of its body inconsistently, or has a bound of 0 |
 | `match-not-exhaustive` | error | a `match` without `default` does not cover every value of its type |
 | `duplicate-case` | error | two cases of a `match` have the same value |

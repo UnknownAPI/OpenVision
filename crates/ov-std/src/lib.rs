@@ -4,6 +4,7 @@
 //! through the same [`Extension`] contract available to third parties.
 
 mod collections;
+mod control;
 mod functions;
 mod image;
 mod logic;
@@ -32,6 +33,7 @@ impl Extension for StdExtension {
         logic::register(registrar);
         image::register(registrar);
         collections::register(registrar);
+        control::register(registrar);
         functions::register(registrar);
         Ok(())
     }

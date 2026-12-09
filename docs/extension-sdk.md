@@ -89,6 +89,15 @@ are not in the manifest yet because nothing would enforce them.
 - Resolve relative file paths with `ctx.resolve_path`.
 - Declare capabilities truthfully. A node that reads a file or device is not
   `deterministic`; one that writes anything has `side_effects`.
+- A node with an effect acts on a **resource** the host provides for the
+  run: ask for it with `ctx.resource::<T>()` (an `Arc<T>`; a missing one is
+  an `io` failure) instead of opening things named in the workflow. Tests
+  pass `ExecContext::with_resources`.
+- Implement `Node::end_run` to release what the node acquired for a run. It
+  is called once after every run in which the node executed, however the
+  run ended. `example.journal.append` (`src/journal.rs` of the example
+  extension) shows both; see
+  [state-and-effects.md](state-and-effects.md#resources).
 
 ### Descriptions
 
@@ -105,7 +114,8 @@ Return errors; do not panic. If `execute` or an expression function panics
 anyway, the engine reports a failed node (`internal`, "the node panicked: …")
 and discards the node instance, so a stateful node starts again from its
 initial state. This is a safety net for bugs, not an error channel: the
-message is whatever the panic carried, and panics in `register`, the node
+message is whatever the panic carried. A panic in `end_run` is caught as
+well and reported as `cleanup-failed`. Panics in `register`, the node
 factory, `reset` or `CustomValue` methods are not caught
 ([ADR 0017](adr/0017-panic-containment.md)).
 
