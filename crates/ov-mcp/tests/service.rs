@@ -179,28 +179,50 @@ fn the_profile_limits_what_is_listed_and_what_may_be_called() {
 fn paths_outside_the_roots_are_refused() {
     let root = workspace("paths");
     let mut s = service(&root, Permission::Write);
+    // A real workflow file just outside the root.
+    let outside = root
+        .parent()
+        .unwrap()
+        .join("ov-mcp-paths-outside.ovflow.json");
+    std::fs::copy(root.join("guarded-log/guarded_log.ovflow.json"), &outside).unwrap();
+    let absolute = outside.to_string_lossy().into_owned();
     for path in [
-        "../ov-mcp-catalog/guarded-log/guarded_log.ovflow.json",
-        "/etc/passwd",
-        "guarded-log/../../ov-mcp-paths/../Cargo.toml",
+        absolute.as_str(),
+        "../ov-mcp-paths-outside.ovflow.json",
+        "guarded-log/../../ov-mcp-paths-outside.ovflow.json",
+        "..",
     ] {
         let error = fail(&mut s, "open_workflow", json!({"path": path}));
-        assert!(
-            ["path-outside-roots", "not-found"].contains(&error.code.as_str()),
+        assert_eq!(
+            error.code,
+            "path-outside-roots",
             "{path}: {}",
             error.to_json()
         );
     }
-    let error = fail(&mut s, "open_workflow", json!({"path": "/etc/passwd"}));
-    assert_eq!(error.code, "path-outside-roots");
+    // A link inside the root that points outside it.
+    #[cfg(unix)]
+    {
+        let link = root.join("link.ovflow.json");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let error = fail(&mut s, "open_workflow", json!({"path": "link.ovflow.json"}));
+        assert_eq!(error.code, "path-outside-roots");
+    }
 
     let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
-    let error = fail(
-        &mut s,
-        "save_workflow",
-        json!({"document": doc, "path": "/tmp/escaped.ovflow.json"}),
-    );
-    assert_eq!(error.code, "path-outside-roots");
+    let escaped = root.parent().unwrap().join("escaped.ovflow.json");
+    for path in [
+        escaped.to_string_lossy().into_owned(),
+        "../escaped.ovflow.json".to_owned(),
+    ] {
+        let error = fail(
+            &mut s,
+            "save_workflow",
+            json!({"document": doc, "path": path}),
+        );
+        assert_eq!(error.code, "path-outside-roots", "{path}");
+    }
+    assert!(!escaped.exists());
     // `list_files` reports paths relative to the root, and only workflow and
     // test files.
     let files = call(&mut s, "list_files", json!({"limit": 100}));

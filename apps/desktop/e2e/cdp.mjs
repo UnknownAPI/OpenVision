@@ -43,6 +43,15 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     });
   }
 
+  // The same layout on every machine: hosted runners have smaller screens
+  // than the window asks for, which pushed nodes of larger graphs out of
+  // view. OV_E2E_VIEWPORT=none keeps the window's own size.
+  const viewport = process.env.OV_E2E_VIEWPORT ?? '1440x900';
+  if (viewport !== 'none') {
+    const [width, height] = viewport.split('x').map(Number);
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  }
+
   /** Evaluates an expression in the page and returns its JSON value. */
   async function evaluate(expression) {
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -86,8 +95,31 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   }
 
   /** A real mouse click, delivered through the browser's input pipeline. */
+  /** What the pointer would hit at the centre of `selector`. */
+  function hitAt(selector, x, y) {
+    return evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      const hit = document.elementFromPoint(${x}, ${y});
+      const describe = (e) => e ? e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).slice(0, 3).join('.') : '') : 'nothing';
+      return { ok: !!hit && (hit === element || element.contains(hit)), hit: describe(hit), inCanvas: !!element.closest('.svelte-flow'), viewport: innerWidth + 'x' + innerHeight };
+    })()`);
+  }
+
   async function click(selector) {
-    const { x, y } = await centre(selector);
+    let { x, y } = await centre(selector);
+    let hit = await hitAt(selector, x, y);
+    if (!hit.ok && hit.inCanvas && selector !== '.svelte-flow__controls-fitview') {
+      // A node outside the visible part of the canvas: show the whole graph.
+      await click('.svelte-flow__controls-fitview');
+      await pause(300);
+      ({ x, y } = await centre(selector));
+      hit = await hitAt(selector, x, y);
+    }
+    // Only checked on the canvas: elsewhere a target may let the pointer
+    // through to what it labels (pointer-events: none) and still work.
+    if (!hit.ok && hit.inCanvas) {
+      throw new Error(`a click on ${selector} at (${Math.round(x)}, ${Math.round(y)}) would hit ${hit.hit} (viewport ${hit.viewport})`);
+    }
     await mouse('mouseMoved', x, y, { buttons: 0 });
     await mouse('mousePressed', x, y);
     await mouse('mouseReleased', x, y);

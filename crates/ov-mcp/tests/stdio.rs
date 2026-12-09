@@ -152,7 +152,7 @@ async fn a_client_discovers_edits_runs_and_sees_an_image_over_stdio() {
     assert!(png.data.starts_with("iVBORw0KGgo"), "a PNG signature");
 
     // Outside the roots.
-    let outside = call(&client, "open_workflow", json!({"path": "/etc/hostname"})).await;
+    let outside = call(&client, "open_workflow", json!({"path": ".."})).await;
     assert_eq!(outside.is_error, Some(true));
     assert_eq!(structured(&outside)["code"], "path-outside-roots");
 

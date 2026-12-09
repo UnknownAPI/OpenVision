@@ -120,69 +120,63 @@ jobs:
       - name: Build the application
         run: pnpm tauri build --debug --no-bundle
         working-directory: apps/desktop
-      # Drives the built application through WebView2. Not yet proven on a
-      # hosted runner (on 4bdf5d3 no debugging endpoint appeared), so the
-      # steps do not fail the build until they have run green here; each
-      # scenario is its own step so one failure does not hide the others.
+      # Drives the built application through WebView2 (debug builds open the
+      # debugging port from OV_E2E_DEVTOOLS_PORT). Each scenario is its own
+      # step so one failure does not hide the others. Scenarios that have
+      # passed on this runner fail the build; the ones still marked
+      # continue-on-error have not yet passed here (see docs/roadmap.md).
       - name: Build the CLI for the end-to-end scenarios
         if: runner.os == 'Windows'
         run: cargo build -p ov-cli
       - name: End-to-end diagnosis (web view reachability)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         continue-on-error: true
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/diagnose.mjs
       - name: End-to-end foreground-ratio
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/foreground-ratio.mjs
       - name: End-to-end dimensional-inspection
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         continue-on-error: true
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/dimensional-inspection.mjs
       - name: End-to-end subgraphs
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/subgraphs.mjs
       - name: End-to-end branches
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/branches.mjs
       - name: End-to-end loops
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/loops.mjs
       - name: End-to-end effects
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/effects.mjs
       - name: End-to-end components
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/components.mjs
       - name: End-to-end cancel-and-conflict
-        if: runner.os == 'Windows'
-        continue-on-error: true
+        if: runner.os == 'Windows' && !cancelled()
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/cancel-and-conflict.mjs
       - name: End-to-end spatial
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         continue-on-error: true
         env:
           OV_E2E_CONNECT_MS: 90000

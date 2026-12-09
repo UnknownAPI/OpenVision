@@ -156,10 +156,13 @@ impl Config {
         };
         // `..` is resolved by canonicalisation; a parent of a file that does
         // not exist yet is canonicalised too, so it cannot escape a root.
-        if joined
-            .components()
-            .any(|c| matches!(c, Component::Prefix(_)))
-            && !given.is_absolute()
+        // A relative path with a drive (`C:file` on Windows) is not taken
+        // from the root. Only the given path is checked: canonical roots
+        // themselves carry a prefix on Windows (`\\?\D:\…`).
+        if !given.is_absolute()
+            && given
+                .components()
+                .any(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
         {
             return Err(ToolError::invalid_arguments(format!(
                 "`{path}` is not a plain path"
