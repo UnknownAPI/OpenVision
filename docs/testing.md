@@ -164,20 +164,24 @@ that rejects one component; the saved file, `ov run --json` and
 `ov run --events --json` agree with the application; an invalid
 measurement, from the problem to the node that failed inside the loop.
 
-`spatial.mjs` (`pnpm e2e:spatial`, **not yet run**: written in the Linux
-container, where the application cannot be built; not part of `pnpm e2e`
-until it has passed on Windows) opens `examples/fixtured-inspection`: the
+`spatial.mjs`, 14 checks, opens `examples/fixtured-inspection`: the
 verdict of the nominal part, the fixture and the placed regions drawn over
-the loaded image, a rejected part, a rotated part and debris with the same
-verdicts as `ov run --json`, and an image without a part reported as a
-failed inspection.
+the loaded image, the part-frame `block_roi` edited over the image through
+the fixture the run found (`through locate.fixture`), a rejected part, a
+rotated part and debris with the same verdicts as `ov run --json`, and an
+image without a part reported as a failed inspection by both.
 
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).
 
 It needs WebView2's remote-debugging switch and therefore runs on Windows
-only. Native file dialogs cannot be driven this way and are not covered.
+only. CI runs every scenario on `windows-latest` (job `Desktop`), each as
+its own step that fails the build; a debug build opens the debugging port
+from `OV_E2E_DEVTOOLS_PORT`, because wry replaces
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and the scenarios emulate a
+1440×900 viewport (`OV_E2E_VIEWPORT`). `diagnose.mjs` prints why the web
+view cannot be reached when it cannot. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.
 Every scenario starts the application with its own WebView2 profile
 (`WEBVIEW2_USER_DATA_FOLDER`), so a copy of the application that is already

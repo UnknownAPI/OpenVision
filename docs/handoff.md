@@ -11,31 +11,38 @@ Last updated: 2026-12-09.
 | --- | --- | --- |
 | `main` | Milestones 1–4 | PR #2 (M4) merged at `4bdf5d3` on 2026-12-09; PR #1 (M4.1 alone) closed, GitHub records it as merged because its commits were already in `main` |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry` | merged work | still on the remote; deleting them needs the owner's approval |
-| `claude/m4.5-agent-access` | M4 closure and Milestone 4.5 (agent access, MCP) | current work, from `main` at `4bdf5d3` |
+| `claude/m4.5-agent-access` | M4 closure and Milestone 4.5 (agent access, MCP) | complete, draft PR #3, from `main` at `4bdf5d3` |
 
 ## Where things stand
 
-- Milestones 1–4 are merged. In M4, rows 29–32, 34–36, 48 and 53 are
-  `partial`: they need the running desktop.
-- CI (GitHub Actions) runs on pull requests and on `main` only. On
-  `4bdf5d3` all five jobs were green, but the Windows end-to-end step never
-  reached its first check: the built application started without a WebView2
-  debugging endpoint (`no web view on port 9347 after 20000 ms`), and the
-  step is `continue-on-error`. What CI does verify on Windows and Linux:
-  the Tauri shell compiles, passes clippy and its adapter tests, and
-  `pnpm tauri build --debug --no-bundle` succeeds.
+- Milestones 1–4 are merged. The M4 closure and Milestone 4.5 are on
+  `claude/m4.5-agent-access`, draft PR #3 against `main`; merging needs the
+  owner's approval.
+- M4.5 (agent access): `crates/ov-mcp`, an MCP server over stdio (rmcp),
+  with discovery, inspection, editing through patches, runs, tests and
+  benchmarks under budgets and cancellation, images with a
+  preview-to-source mapping, spatial values and overlays, extension agent
+  tools, permission profiles with path roots, a scripted demonstration over
+  real MCP (`examples/agent_demo`) and an evaluation harness
+  (`examples/agent_eval`, tasks in `evaluation/tasks/`). Docs: `mcp.md`,
+  `agent-tools.md`, `agent-permissions.md`, `agent-evaluation.md`,
+  ADR 0026. Roadmap M4.5 rows: all filled; see there for what is partial.
+- CI (GitHub Actions, PRs and `main`): on `02d7141` (run 48289316765)
+  all five jobs are green, and all nine desktop end-to-end scenarios pass
+  in the built application on `windows-latest`, each failing the build.
+  They first ran there in this increment: a debug build now opens the
+  WebView2 debugging port from `OV_E2E_DEVTOOLS_PORT` (wry overrode the
+  environment variable), and the scenarios emulate a 1440×900 viewport.
 - Specification of the current work:
   [specifications/m4.5-agent-access.md](specifications/m4.5-agent-access.md);
-  the product vision and later milestones were revised on 2026-12-09
-  ([later-milestones.md](specifications/later-milestones.md)).
+  later milestones: [later-milestones.md](specifications/later-milestones.md).
 
 ## Next task
 
-Fixture-relative ROI editing is implemented (roadmap M4 row 55, partial
-until the built app runs it). Next, in the order of the specification:
-desktop end-to-end scenarios running on a hosted Windows runner (all of them,
-including `e2e/spatial.mjs`);
-then M4.5.1 onwards (MCP server `ov-mcp`).
+Review and merge of PR #3 (owner's approval). After that, from the roadmap:
+the open parts of M4 rows 29–32, 34, 36 and 55 (dragging handles in the
+built application, a visual check of overlays), then Milestone 5 as
+specified in `later-milestones.md`.
 
 ## Verification environment
 
@@ -47,16 +54,16 @@ libraries missing, not installed by policy), so `--workspace` commands and
 
 ## Unresolved issues
 
-- The desktop end-to-end scenarios do not start on the hosted Windows
-  runner (see above); none has run for an M4 change.
-- `apps/desktop/e2e/spatial.mjs` has never run.
+- No end-to-end scenario drags an overlay handle in the built application:
+  handle editing (M4 rows 29–32) and dragging through a placement (row 55)
+  are covered by session and component tests only. Handles are drawn on a
+  canvas, so a scenario needs their screen positions.
+- The overlay drawings have not been checked visually: the CI screenshots
+  could not be downloaded from the cloud container (the artifact host is
+  blocked by its network policy).
 - Placing and converting regions costs 0.2–0.5 µs per vertex because
-  regions are structured values; most of the fixtured example's 0.45 ms
-  run. Measured for 4 to 10 000 vertices in benchmark-results.md; compact
-  storage deferred.
-- Fixture-relative editing (placements) has headless and component tests
-  only; neither `e2e/spatial.mjs` nor a manual check covers it yet. Only
-  the edited constant is drawn through the placement, not run values of
-  another frame.
+  regions are structured values; measured for 4 to 10 000 vertices in
+  benchmark-results.md; compact storage deferred.
+- macOS is untested; the Tauri shell does not build in the Linux container.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).
