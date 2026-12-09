@@ -227,6 +227,18 @@ impl AgentService {
         &self.config
     }
 
+    /// The resources runs act on: what `ov run` and the desktop provide,
+    /// the example extension's in-memory journal, fresh per document.
+    fn resources() -> ov_core::Resources {
+        ov_core::Resources::new().with(ov_ext_example::Journal::new())
+    }
+
+    fn session(&self) -> Session {
+        let mut session = Session::new(Arc::clone(&self.registry));
+        session.set_resources(Self::resources());
+        session
+    }
+
     /// The tools this server offers with its profile: its own and the agent
     /// tools of loaded extensions. A tool the profile does not allow is not
     /// listed (and refused when called).
@@ -680,7 +692,7 @@ impl AgentService {
 
     fn open_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {
         let path = self.config.existing(string(args, "path")?)?;
-        let mut session = Session::new(Arc::clone(&self.registry));
+        let mut session = self.session();
         session.open(&path)?;
         let id = self.add_document(session)?;
         let summary = self.summary_of(&id, &self.documents[&id].session);
@@ -688,7 +700,7 @@ impl AgentService {
     }
 
     fn new_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {
-        let mut session = Session::new(Arc::clone(&self.registry));
+        let mut session = self.session();
         if let Some(name) = optional_string(args, "name")? {
             let command: ov_session::EditCommand = decode(
                 &json!({"op": "set_metadata", "name": name, "description": ""}),
@@ -1153,6 +1165,7 @@ impl AgentService {
             variables,
             budget: request.budget.clone(),
             cancel: request.cancel.clone().unwrap_or_default(),
+            resources: Self::resources(),
             ..RunOptions::default()
         };
         let report = ov_engine::run_benchmark(

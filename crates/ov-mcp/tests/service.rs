@@ -643,3 +643,22 @@ fn decode_base64(text: &str) -> Vec<u8> {
     }
     out
 }
+
+#[test]
+fn a_workflow_with_an_effect_runs_as_with_ov_run() {
+    // guarded-log writes to the example extension's journal: the server
+    // provides the same in-memory resource as `ov run` and the desktop.
+    let root = workspace("effect");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let result = run["outputs"]["result"]["value"].as_f64().unwrap();
+    assert!((result - 3f64.sqrt()).abs() < 1e-12);
+    let bench = call(
+        &mut s,
+        "benchmark_workflow",
+        json!({"document": doc, "iterations": 2, "warmup": 0}),
+    );
+    assert_eq!(bench["report"]["iterations"], 2, "{bench}");
+}

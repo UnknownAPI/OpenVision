@@ -1,0 +1,19 @@
+{
+  "format": "openvision.agent-task",
+  "format_version": 1,
+  "id": "shrink-block-roi",
+  "title": "Change a fixture-relative region",
+  "prompt": "In fixtured_inspection.ovflow.json, make the block region of interest (variable `block_roi`) 8 × 8 instead of 10 × 10, keeping its centre, angle and frame. The region must keep following the fixture on rotated parts. Save the workflow as result.ovflow.json.",
+  "start": {
+    "copy": [
+      { "from": "examples/fixtured-inspection/fixtured_inspection.ovflow.json", "to": "fixtured_inspection.ovflow.json" },
+      { "from": "examples/fixtured-inspection/nominal.pgm", "to": "nominal.pgm" },
+      { "from": "examples/fixtured-inspection/rotated.pgm", "to": "rotated.pgm" }
+    ]
+  },
+  "profile": "write",
+  "allowed_tools": null,
+  "limits": { "max_tool_calls": 25, "max_seconds": 60 },
+  "result": "result.ovflow.json",
+  "acceptance": "acceptance.ovtest.json"
+}

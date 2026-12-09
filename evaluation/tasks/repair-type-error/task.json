@@ -1,0 +1,18 @@
+{
+  "format": "openvision.agent-task",
+  "format_version": 1,
+  "id": "repair-type-error",
+  "title": "Repair a workflow from its diagnostics",
+  "prompt": "foreground_ratio.ovflow.json does not validate. Find the problem from the workflow's diagnostics and repair it so that `ratio` is the number of dark pixels divided by the number of all pixels. Do not change inputs or outputs. Save the repaired workflow as result.ovflow.json.",
+  "start": {
+    "copy": [
+      { "from": "evaluation/tasks/repair-type-error/foreground_ratio.ovflow.json", "to": "foreground_ratio.ovflow.json" },
+      { "from": "examples/foreground-ratio/sample.ppm", "to": "sample.ppm" }
+    ]
+  },
+  "profile": "write",
+  "allowed_tools": null,
+  "limits": { "max_tool_calls": 30, "max_seconds": 60 },
+  "result": "result.ovflow.json",
+  "acceptance": "acceptance.ovtest.json"
+}

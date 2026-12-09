@@ -1,0 +1,24 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "result.ovflow.json",
+  "cases": [
+    {
+      "name": "bright pixels of the sample at the default threshold",
+      "inputs": { "image_path": "sample.ppm" },
+      "expect": {
+        "foreground_pixels": { "equals": 12 },
+        "bright_pixels": { "approx": { "value": 4.0, "tolerance": 1e-9 } },
+        "pass": { "equals": true }
+      }
+    },
+    {
+      "name": "bright pixels follow the threshold",
+      "inputs": { "image_path": "sample.ppm", "threshold": 200 },
+      "expect": {
+        "foreground_pixels": { "equals": 11 },
+        "bright_pixels": { "approx": { "value": 5.0, "tolerance": 1e-9 } }
+      }
+    }
+  ]
+}

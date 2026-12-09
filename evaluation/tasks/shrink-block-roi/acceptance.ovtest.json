@@ -1,0 +1,23 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "result.ovflow.json",
+  "cases": [
+    {
+      "name": "the nominal part: an 8 × 8 region inside the block",
+      "inputs": { "image_path": "nominal.pgm" },
+      "expect": {
+        "block_area": { "approx": { "value": 0.64, "tolerance": 0.02 } },
+        "ring_ok": { "equals": true }
+      }
+    },
+    {
+      "name": "a rotated part: the region still follows the fixture",
+      "inputs": { "image_path": "rotated.pgm" },
+      "expect": {
+        "block_area": { "approx": { "value": 0.64, "tolerance": 0.03 } },
+        "ring_ok": { "equals": true }
+      }
+    }
+  ]
+}
