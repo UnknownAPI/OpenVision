@@ -1,0 +1,217 @@
+<script lang="ts">
+  // The dataset beside the document (docs/datasets.md): browse samples,
+  // show one in the editor (its file becomes the run input and the workflow
+  // runs), step through them, classify them by hand, and run the workflow
+  // over all listed samples as a batch. Expected classifications (what a
+  // person says) and batch outcomes (what the workflow said) stay in
+  // separate columns; accepted, rejected and invalid are never merged.
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import X from '@lucide/svelte/icons/x';
+  import { Button } from '$lib/components/ui/button';
+  import type { Expected } from '$lib/bindings/Expected';
+  import type { Outcome } from '$lib/bindings/Outcome';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+  const data = $derived(model.datasets);
+  const view = $derived(data.view);
+  let newTag = $state('');
+
+  const EXPECTED: Expected[] = ['unknown', 'good', 'defective'];
+  const OUTCOME_CLASS: Record<Outcome, string> = {
+    accepted: 'text-success',
+    rejected: 'text-warning',
+    invalid: 'text-destructive font-semibold',
+    cancelled: 'text-muted-foreground',
+  };
+  const counts = $derived.by(() => {
+    const totals = { accepted: 0, rejected: 0, invalid: 0, cancelled: 0 };
+    for (const result of data.results.values()) totals[result.outcome] += 1;
+    return totals;
+  });
+  const disagreements = $derived([...data.results.values()].filter((r) => r.agrees === false).length);
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+    if (event.key === 'ArrowDown' || event.key === 'j') {
+      event.preventDefault();
+      void data.step(1);
+    } else if (event.key === 'ArrowUp' || event.key === 'k') {
+      event.preventDefault();
+      void data.step(-1);
+    }
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<div class="flex h-full min-h-0 flex-col text-xs" data-testid="dataset-panel" tabindex="0" role="region" aria-label="Dataset" {onkeydown}>
+  <div class="flex flex-wrap items-center gap-1 border-b px-2 py-1">
+    {#if view}
+      <span class="font-semibold" data-testid="dataset-name">{view.dataset.name}</span>
+      <span class="text-muted-foreground">{view.dataset.samples.length} samples</span>
+    {:else}
+      <span class="text-muted-foreground">No dataset open.</span>
+    {/if}
+    <Button variant="ghost" size="xs" onclick={() => data.create()} data-testid="dataset-new">New…</Button>
+    <Button variant="ghost" size="xs" onclick={() => data.open()} data-testid="dataset-open">Open…</Button>
+    {#if view}
+      <Button variant="ghost" size="xs" onclick={() => data.importFolder()} data-testid="dataset-import">Import folder…</Button>
+      <Button variant="ghost" size="xs" onclick={() => data.close()} aria-label="Close the dataset"><X class="size-3" /></Button>
+      <span class="mx-1 h-4 w-px bg-border"></span>
+      <label class="flex items-center gap-1" title="The workflow input that receives each sample's file">
+        input
+        <select
+          class="rounded border bg-background px-1"
+          value={data.target ?? ''}
+          onchange={(e) => (data.input = e.currentTarget.value || null)}
+          data-testid="dataset-input"
+        >
+          {#if !data.target}<option value="">—</option>{/if}
+          {#each data.stringInputs as id (id)}<option value={id}>{id}</option>{/each}
+        </select>
+      </label>
+      <label class="flex items-center gap-1" title="The boolean output that accepts (true) or rejects (false) a part">
+        verdict
+        <select
+          class="rounded border bg-background px-1"
+          value={data.verdictOutput ?? ''}
+          onchange={(e) => (data.verdict = e.currentTarget.value || null)}
+          data-testid="dataset-verdict"
+        >
+          {#if !data.verdictOutput}<option value="">—</option>{/if}
+          {#each data.boolOutputs as id (id)}<option value={id}>{id}</option>{/each}
+        </select>
+      </label>
+      {#if data.batchRunning}
+        <Button variant="ghost" size="xs" onclick={() => data.cancelBatch()} data-testid="batch-cancel">Cancel batch</Button>
+        <span class="text-muted-foreground" data-testid="batch-progress">{data.progress?.results.length ?? 0} of {data.progress?.total ?? 0}</span>
+      {:else}
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={!data.target || !data.verdictOutput || data.samples.length === 0 || !model.doc?.valid}
+          title={!data.target ? 'The workflow has no string input for the image path' : !data.verdictOutput ? 'Choose the boolean output that is the verdict' : 'Run the workflow over the listed samples'}
+          onclick={() => data.runBatch()}
+          data-testid="batch-run">Run batch</Button
+        >
+      {/if}
+      {#if data.results.size > 0}
+        <span data-testid="batch-counts">
+          <span class={OUTCOME_CLASS.accepted}>{counts.accepted} accepted</span> ·
+          <span class={OUTCOME_CLASS.rejected}>{counts.rejected} rejected</span> ·
+          <span class={OUTCOME_CLASS.invalid}>{counts.invalid} invalid</span>
+          {#if counts.cancelled > 0}· <span class={OUTCOME_CLASS.cancelled}>{counts.cancelled} cancelled</span>{/if}
+          {#if disagreements > 0}· <span class="text-destructive">{disagreements} disagree with expected</span>{/if}
+        </span>
+      {/if}
+    {/if}
+  </div>
+
+  {#if view}
+    <div class="flex items-center gap-1 border-b px-2 py-1">
+      <Button variant="ghost" size="xs" onclick={() => data.step(-1)} aria-label="Previous sample"><ChevronLeft class="size-3" /></Button>
+      <Button variant="ghost" size="xs" onclick={() => data.step(1)} aria-label="Next sample"><ChevronRight class="size-3" /></Button>
+      <input
+        class="w-40 rounded border bg-background px-1"
+        placeholder="Filter by name"
+        value={data.text}
+        oninput={(e) => (data.text = e.currentTarget.value)}
+        aria-label="Filter samples by name"
+      />
+      <select class="rounded border bg-background px-1" value={data.expected ?? ''} onchange={(e) => (data.expected = (e.currentTarget.value || null) as Expected | null)} aria-label="Filter by expected">
+        <option value="">any expected</option>
+        {#each EXPECTED as e (e)}<option value={e}>{e}</option>{/each}
+      </select>
+      <select class="rounded border bg-background px-1" value={data.tag ?? ''} onchange={(e) => (data.tag = e.currentTarget.value || null)} aria-label="Filter by tag">
+        <option value="">any tag</option>
+        {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
+      </select>
+      <span class="text-muted-foreground">{data.samples.length} listed</span>
+      {#if view.check.missing.length + view.check.changed.length > 0}
+        <span class="text-destructive" data-testid="dataset-file-check">{view.check.missing.length} missing, {view.check.changed.length} changed since import</span>
+      {/if}
+    </div>
+    <div class="min-h-0 flex-1 overflow-auto">
+      <table class="w-full">
+        <thead class="sticky top-0 bg-muted text-left text-[10px] text-muted-foreground">
+          <tr>
+            <th class="px-2 font-normal">Sample</th>
+            <th class="px-2 font-normal" title="What a person says the part is">Expected</th>
+            <th class="px-2 font-normal">Tags</th>
+            <th class="px-2 font-normal" title="What the last batch said">Outcome</th>
+            <th class="px-2 font-normal"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each data.samples as sample (sample.id)}
+            {@const result = data.results.get(sample.id)}
+            <tr class="border-b" class:bg-accent={data.selected === sample.id} data-testid="sample-{sample.id}">
+              <td class="px-2">
+                <button
+                  class="text-left hover:underline"
+                  title={view.files[sample.id]}
+                  onclick={() => data.select(sample.id)}
+                  aria-label="Show sample {sample.name}"
+                >
+                  {sample.name}
+                </button>
+                <span class="font-mono text-[10px] text-muted-foreground">{sample.id}</span>
+                {#if data.missing.has(sample.id)}<span class="text-destructive">missing</span>{/if}
+                {#if data.changed.has(sample.id)}<span class="text-warning">changed</span>{/if}
+              </td>
+              <td class="px-2">
+                <select
+                  class="rounded border bg-background px-1"
+                  value={sample.expected ?? 'unknown'}
+                  onchange={(e) => data.setExpected(sample.id, e.currentTarget.value as Expected)}
+                  aria-label="Expected for {sample.name}"
+                >
+                  {#each EXPECTED as e (e)}<option value={e}>{e}</option>{/each}
+                </select>
+              </td>
+              <td class="px-2">
+                {#each sample.tags ?? [] as tag (tag)}
+                  <button class="mr-1 rounded bg-muted px-1" title="Remove tag {tag}" onclick={() => data.toggleTag(sample, tag)}>{tag} ×</button>
+                {/each}
+                {#if data.selected === sample.id}
+                  <input
+                    class="w-20 rounded border bg-background px-1"
+                    placeholder="add tag"
+                    bind:value={newTag}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' && newTag.trim()) {
+                        void data.toggleTag(sample, newTag.trim());
+                        newTag = '';
+                      }
+                    }}
+                    aria-label="Add a tag to {sample.name}"
+                  />
+                {/if}
+              </td>
+              <td class="px-2" data-testid="outcome-{sample.id}">
+                {#if result}
+                  <span class={OUTCOME_CLASS[result.outcome]} title={result.reason ?? ''}>{result.outcome}</span>
+                  {#if result.agrees === false}<span class="text-destructive" title="The verdict disagrees with the expected classification">≠ expected</span>{/if}
+                  {#if result.reason}<span class="text-muted-foreground">{result.reason}</span>{/if}
+                {/if}
+              </td>
+              <td class="px-2 text-right">
+                <button class="text-muted-foreground hover:text-foreground" onclick={() => data.remove([sample.id])} aria-label="Remove sample {sample.name}">
+                  <X class="size-3" />
+                </button>
+              </td>
+            </tr>
+          {:else}
+            <tr><td class="p-3 text-muted-foreground" colspan="5">No samples. Import a folder of images.</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {:else}
+    <div class="p-3 text-muted-foreground">
+      A dataset lists image files to step through and to run the workflow over as a batch. Create one, or open a
+      <span class="font-mono">.ovdata.json</span> manifest.
+    </div>
+  {/if}
+</div>

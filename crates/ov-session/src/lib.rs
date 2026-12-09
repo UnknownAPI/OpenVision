@@ -23,13 +23,14 @@ pub use analysis::{
     ProfileSample, histogram, profile,
 };
 pub use batch::{
-    Agreement, BATCH_SCHEMA, BATCH_SCHEMA_VERSION, BatchCounts, BatchJob, BatchReport,
-    BatchRequest, Outcome, SampleResult,
+    Agreement, BATCH_SCHEMA, BATCH_SCHEMA_VERSION, BatchCounts, BatchJob, BatchProgress,
+    BatchReport, BatchRequest, Outcome, SampleResult,
 };
 pub use clipboard::Fragment;
 pub use dataset::{
-    DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetError, Expected,
-    FileCheck, MAX_SAMPLES, Sample, SampleFilter, SampleId,
+    DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit, DatasetError,
+    DatasetView, Expected, FileCheck, MAX_SAMPLES, OpenDataset, Sample, SampleFilter, SampleId,
+    dataset_folder,
 };
 pub use edit::{EditCommand, EditError, Position};
 pub use images::{

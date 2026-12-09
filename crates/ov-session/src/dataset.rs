@@ -25,6 +25,8 @@ pub const DATASET_FORMAT_VERSION: u32 = 1;
 pub const DATASET_SUFFIX: &str = ".ovdata.json";
 /// Most samples a dataset holds.
 pub const MAX_SAMPLES: usize = 100_000;
+/// Longest dataset description kept.
+pub const MAX_DESCRIPTION: usize = 2000;
 /// Longest tag, name or metadata entry kept.
 pub const MAX_TEXT: usize = 200;
 /// File extensions imported from a folder (lower case).
@@ -447,4 +449,194 @@ impl Dataset {
 pub struct FileCheck {
     pub missing: Vec<SampleId>,
     pub changed: Vec<SampleId>,
+}
+
+/// One change to a dataset, as a frontend sends it ([`Dataset::apply`]).
+/// A dataset has no undo history: each change is saved as it is made.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum DatasetEdit {
+    ImportFiles {
+        files: Vec<String>,
+    },
+    ImportFolder {
+        folder: String,
+    },
+    Remove {
+        samples: Vec<SampleId>,
+    },
+    SetExpected {
+        sample: SampleId,
+        expected: Expected,
+    },
+    SetTag {
+        sample: SampleId,
+        tag: String,
+        present: bool,
+    },
+    Rename {
+        sample: SampleId,
+        name: String,
+    },
+    Describe {
+        name: String,
+        description: String,
+    },
+}
+
+/// An open dataset as a frontend shows it: the manifest, where each sample's
+/// file is, and which files are missing or changed.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DatasetView {
+    pub path: String,
+    pub dataset: Dataset,
+    /// Each sample's file, absolute, as a workflow input receives it.
+    pub files: BTreeMap<SampleId, String>,
+    pub check: FileCheck,
+}
+
+/// The folder a manifest's relative paths start from.
+pub fn dataset_folder(manifest: &Path) -> PathBuf {
+    manifest
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+impl Dataset {
+    /// Applies one change; on error nothing has changed. Returns the ids
+    /// of samples added.
+    pub fn apply(
+        &mut self,
+        folder: &Path,
+        edit: DatasetEdit,
+    ) -> Result<Vec<SampleId>, DatasetError> {
+        let mut changed = self.clone();
+        let added = match edit {
+            DatasetEdit::ImportFiles { files } => {
+                let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
+                changed.import_files(folder, &files)?
+            }
+            DatasetEdit::ImportFolder { folder: source } => {
+                changed.import_folder(folder, Path::new(&source))?
+            }
+            DatasetEdit::Remove { samples } => {
+                changed.remove(&samples)?;
+                Vec::new()
+            }
+            DatasetEdit::SetExpected { sample, expected } => {
+                changed.set_expected(&sample, expected)?;
+                Vec::new()
+            }
+            DatasetEdit::SetTag {
+                sample,
+                tag,
+                present,
+            } => {
+                changed.set_tag(&sample, &tag, present)?;
+                Vec::new()
+            }
+            DatasetEdit::Rename { sample, name } => {
+                changed.rename(&sample, &name)?;
+                Vec::new()
+            }
+            DatasetEdit::Describe { name, description } => {
+                let name = bounded(&name);
+                if name.is_empty() {
+                    return Err(DatasetError::Invalid("a dataset needs a name".into()));
+                }
+                changed.name = name;
+                changed.description = description.chars().take(MAX_DESCRIPTION).collect();
+                Vec::new()
+            }
+        };
+        *self = changed;
+        Ok(added)
+    }
+
+    /// What a frontend shows of this dataset, saved at `path`.
+    pub fn view(&self, path: &Path) -> DatasetView {
+        let folder = dataset_folder(path);
+        DatasetView {
+            path: path.to_string_lossy().into_owned(),
+            files: self
+                .samples
+                .iter()
+                .map(|s| {
+                    (
+                        s.id.clone(),
+                        Self::resolve(&folder, s).to_string_lossy().into_owned(),
+                    )
+                })
+                .collect(),
+            check: self.check_files(&folder),
+            dataset: self.clone(),
+        }
+    }
+}
+
+/// A dataset open in a frontend, kept in step with its manifest: every
+/// change is saved as it is made, and a change that cannot be saved is not
+/// made.
+#[derive(Clone, Debug)]
+pub struct OpenDataset {
+    path: PathBuf,
+    dataset: Dataset,
+}
+
+impl OpenDataset {
+    /// Creates a manifest at `path`. An existing file is not replaced.
+    pub fn create(path: &Path, name: &str) -> Result<Self, DatasetError> {
+        if path.exists() {
+            return Err(DatasetError::Io {
+                path: path.to_path_buf(),
+                message: "a file of that name exists; open it instead".into(),
+            });
+        }
+        let dataset = Dataset::new(name);
+        if dataset.name.is_empty() {
+            return Err(DatasetError::Invalid("a dataset needs a name".into()));
+        }
+        dataset.save(path)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            dataset,
+        })
+    }
+
+    pub fn open(path: &Path) -> Result<Self, DatasetError> {
+        Ok(Self {
+            path: path.to_path_buf(),
+            dataset: Dataset::load(path)?,
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn folder(&self) -> PathBuf {
+        dataset_folder(&self.path)
+    }
+
+    pub fn dataset(&self) -> &Dataset {
+        &self.dataset
+    }
+
+    pub fn view(&self) -> DatasetView {
+        self.dataset.view(&self.path)
+    }
+
+    /// Applies and saves one change; on error neither the dataset nor the
+    /// file has changed.
+    pub fn edit(&mut self, edit: DatasetEdit) -> Result<Vec<SampleId>, DatasetError> {
+        let mut changed = self.dataset.clone();
+        let added = changed.apply(&self.folder(), edit)?;
+        changed.save(&self.path)?;
+        self.dataset = changed;
+        Ok(added)
+    }
 }

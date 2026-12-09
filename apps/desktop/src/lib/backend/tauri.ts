@@ -3,7 +3,10 @@
 
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import type { BatchProgress } from '$lib/bindings/BatchProgress';
+import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { Catalog } from '$lib/bindings/Catalog';
+import type { DatasetView } from '$lib/bindings/DatasetView';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
@@ -30,6 +33,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 const WORKFLOW_FILTER = [{ name: 'OpenVision workflow', extensions: ['json'] }];
+const DATASET_FILTER = [{ name: 'OpenVision dataset', extensions: ['json'] }];
 
 export const tauriBackend: Backend = {
   getCatalog: () => call<Catalog>('get_catalog'),
@@ -64,6 +68,14 @@ export const tauriBackend: Backend = {
   runProgress: () => call<RunProgressView | null>('run_progress'),
   getLastRun: () => call<RunView | null>('get_last_run'),
   testInterface: () => call<boolean>('test_interface'),
+  newDataset: (path, name) => call<DatasetView>('new_dataset', { path, name }),
+  openDataset: (path) => call<DatasetView>('open_dataset', { path }),
+  closeDataset: () => call<void>('close_dataset'),
+  getDataset: () => call<DatasetView | null>('get_dataset'),
+  editDataset: (edit) => call<DatasetView>('edit_dataset', { edit }),
+  runBatch: (request) => call<BatchReport>('run_batch', { request }),
+  batchProgress: () => call<BatchProgress | null>('batch_progress'),
+  cancelBatch: () => call<void>('cancel_batch'),
 
   async fetchPreview(handle, maxDimension) {
     // `convertFileSrc` yields the platform's form of a custom-scheme URL
@@ -97,6 +109,15 @@ export const tauriBackend: Backend = {
 
   async pickOpenPath() {
     const selected = await open({ multiple: false, directory: false, filters: WORKFLOW_FILTER });
+    return typeof selected === 'string' ? selected : null;
+  },
+  async pickDatasetPath(create) {
+    if (create) return save({ filters: DATASET_FILTER, defaultPath: 'parts.ovdata.json' });
+    const selected = await open({ multiple: false, directory: false, filters: DATASET_FILTER });
+    return typeof selected === 'string' ? selected : null;
+  },
+  async pickFolder() {
+    const selected = await open({ multiple: false, directory: true });
     return typeof selected === 'string' ? selected : null;
   },
   pickSavePath: (suggested) =>

@@ -2,6 +2,7 @@
 // reports: the catalog, the current document snapshot and the last run.
 // Nothing here computes workflow semantics.
 
+import { DatasetModel } from './datasets.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
@@ -140,6 +141,8 @@ export class AppModel {
   scopePath = $state.raw<SubgraphId[]>([]);
 
   readonly #backend: Backend;
+  /** The dataset open beside the document, and batches over it. */
+  readonly datasets: DatasetModel = new DatasetModel(this);
 
   constructor(backend: Backend) {
     this.#backend = backend;
@@ -220,6 +223,11 @@ export class AppModel {
   }
 
   /** Runs an operation, recording a failure instead of throwing. */
+  /** Runs an operation of another part of the model, showing its error as the model's. */
+  attempt(operation: () => Promise<void>): Promise<boolean> {
+    return this.#guard(operation);
+  }
+
   async #guard(operation: () => Promise<void>): Promise<boolean> {
     try {
       await operation();

@@ -46,31 +46,37 @@ Last updated: 2026-12-09.
   width, opacity, hide all, global opacity) and click-to-pick
   (`viewer/layers.ts`, `OverlayLayers.svelte`). Presentation state only.
   Component tests only.
-- CI on `f693af2` (run 48299699461): all five jobs green; the nine M1–M4
-  scenarios and `large-image.mjs` (23 checks) pass and gate the build.
-  `roi-editing.mjs` is still `continue-on-error`. Its runs so far: 26
-  checks then a ratio-2 timeout (48298545560, 48300598918: the page's
-  devicePixelRatio stayed 1 after `Emulation.setDeviceMetricsOverride`),
-  and 21 checks then wheel events lost (48301709882). Since then the
-  viewer also reads the ratio from a device-pixel-box ResizeObserver, a
-  timeout prints the page's own `devicePixelRatio`, and a wheel event that
-  changed nothing is resent (logged). Results pending.
+- **Placed overlays and drawings.** Run overlays of another frame are drawn
+  through the run's one placement (`place_overlays`); `std.draw`,
+  `std.draw.merge` and composite overlays (ADR 0028) colour and label
+  shapes from expressions; `example.ring_check` uses them.
+- **Datasets and batches.** `ov_session::{Dataset, OpenDataset, DatasetEdit}`
+  (`*.ovdata.json`) and `Session::begin_batch` → `BatchJob::execute`
+  (accepted/rejected/invalid/cancelled, agreement with expected);
+  `ov dataset`, `ov batch --json`; `examples/fixtured-inspection/parts.ovdata.json`.
+  Desktop: the Dataset tab (browse, step with arrows, classify, tag, run
+  a batch, cancel) — component tests only; the new Tauri commands are
+  compiled by Windows CI only. See docs/datasets.md.
+- CI: `roi-editing.mjs` (still `continue-on-error`) passed every step up to
+  ratio 2 in run 48305164803 (wheel zoom works: window and viewer received
+  and applied all three steps). At ratio 2 the page reported
+  `devicePixelRatio` 2 but the viewer stayed at 1: none of the media
+  query, resize or ResizeObserver signals fired under the emulation. Since
+  `6576440` the viewer also checks the ratio once a second. Result pending.
 
 ## Next task
 
-1. Read the CI result of the latest push for `roi-editing.mjs`. If the
-   page's own `devicePixelRatio` stays 1 under the emulation, WebView2 does
-   not apply `deviceScaleFactor` through CDP: then test ratio 2 another way
-   (e.g. `Emulation.setPageScaleFactor` is not the same thing; consider
-   documenting ratio 2 as component-tested only) and do not claim it. When
-   the scenario passes in full, remove its `continue-on-error` and update
-   M5 rows 5 and 52.
-2. Continue M5: overlays of other frames through placements (row 15),
-   styles carried by values and overlay construction nodes (rows 17–18),
-   interactive geometry creation (19–20), debugger (25–29), recomputation
-   policies (30–31), datasets and batch execution (32–41), functions and
-   templates (44), MCP for the new capabilities (46), the end-to-end
-   demonstration (48). Rows still `open` in the roadmap are not started.
+1. Read the CI result of the latest push: the Windows build of the new
+   Tauri dataset commands, and `roi-editing.mjs` at ratio 2. When the
+   scenario passes in full, remove its `continue-on-error` and update M5
+   rows 5 and 52.
+2. Datasets: MCP tools for datasets and batches (row 46); a built-app
+   scenario for the Dataset tab would need a way to open a dataset without
+   the native dialog.
+3. Continue M5: interactive geometry creation (19–20), debugger (25–29),
+   recomputation policies (30–31), functions and templates (44), the
+   end-to-end demonstration (48). Rows still `open` in the roadmap are not
+   started.
 
 ## Verification environment
 

@@ -9,10 +9,13 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
+use ov_core::{
+    CancellationToken, Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type,
+};
 use ov_session::{
-    Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    Fragment, Histogram, ImageHandle, ImageRequest, LayoutUpdate, PinnedImage, PixelRect,
+    BatchProgress, BatchReport, BatchRequest, Catalog, DatasetEdit, DatasetView, DiskStatus,
+    DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram,
+    ImageHandle, ImageRequest, LayoutUpdate, OpenDataset, PinnedImage, PixelRect,
     PlacementCandidate, PortDirection, PortRef, Position, Profile, RunProgressView, RunView,
     Session, SessionError, encode_preview, encode_region, parse_image_request,
 };
@@ -24,14 +27,43 @@ const IMAGE_SCHEME: &str = "ovimage";
 
 struct AppState {
     session: Mutex<Session>,
+    /// The dataset open beside the document, if any.
+    dataset: Mutex<Option<OpenDataset>>,
+    /// The batch in progress: its cancellation and the results so far.
+    batch: Mutex<Option<BatchRun>>,
+}
+
+struct BatchRun {
+    cancel: CancellationToken,
+    progress: Arc<Mutex<BatchProgress>>,
 }
 
 impl AppState {
+    fn new(session: Session) -> Self {
+        Self {
+            session: Mutex::new(session),
+            dataset: Mutex::new(None),
+            batch: Mutex::new(None),
+        }
+    }
+
     /// A panic while the lock was held must not make the application
     /// unusable; the session's own operations are all-or-nothing.
     fn session(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    fn dataset(&self) -> MutexGuard<'_, Option<OpenDataset>> {
+        self.dataset.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn batch(&self) -> MutexGuard<'_, Option<BatchRun>> {
+        self.batch.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 type CommandResult<T> = Result<T, ErrorView>;
@@ -294,6 +326,98 @@ fn run_workflow(state: State<'_, AppState>) -> CommandResult<RunView> {
     state.session().finish_run(outcome).map_err(view)
 }
 
+fn dataset_error(error: ov_session::DatasetError) -> ErrorView {
+    view(SessionError::Dataset(error))
+}
+
+/// Creates a dataset manifest and opens it; an existing file is not replaced.
+#[tauri::command(async)]
+fn new_dataset(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> CommandResult<DatasetView> {
+    let open = OpenDataset::create(Path::new(&path), &name).map_err(dataset_error)?;
+    let shown = open.view();
+    *state.dataset() = Some(open);
+    Ok(shown)
+}
+
+#[tauri::command(async)]
+fn open_dataset(state: State<'_, AppState>, path: String) -> CommandResult<DatasetView> {
+    let open = OpenDataset::open(Path::new(&path)).map_err(dataset_error)?;
+    let shown = open.view();
+    *state.dataset() = Some(open);
+    Ok(shown)
+}
+
+#[tauri::command(async)]
+fn close_dataset(state: State<'_, AppState>) {
+    *state.dataset() = None;
+}
+
+#[tauri::command(async)]
+fn get_dataset(state: State<'_, AppState>) -> Option<DatasetView> {
+    state.dataset().as_ref().map(OpenDataset::view)
+}
+
+/// Applies and saves one change to the open dataset.
+#[tauri::command(async)]
+fn edit_dataset(state: State<'_, AppState>, edit: DatasetEdit) -> CommandResult<DatasetView> {
+    let mut dataset = state.dataset();
+    let Some(open) = dataset.as_mut() else {
+        return Err(view(SessionError::Batch("no dataset is open".into())));
+    };
+    open.edit(edit).map_err(dataset_error)?;
+    Ok(open.view())
+}
+
+/// Runs the document's workflow over samples of the open dataset. The
+/// session is locked only to prepare the batch; results are polled with
+/// `batch_progress` and the batch stopped with `cancel_batch`.
+#[tauri::command(async)]
+fn run_batch(state: State<'_, AppState>, request: BatchRequest) -> CommandResult<BatchReport> {
+    let job = {
+        let dataset = state.dataset();
+        let Some(open) = dataset.as_ref() else {
+            return Err(view(SessionError::Batch("no dataset is open".into())));
+        };
+        state
+            .session()
+            .begin_batch(open.dataset(), &open.folder(), &request, Default::default())
+            .map_err(view)?
+    };
+    let cancel = CancellationToken::new();
+    let progress = Arc::new(Mutex::new(BatchProgress {
+        total: u32::try_from(job.len()).unwrap_or(u32::MAX),
+        results: Vec::new(),
+    }));
+    *state.batch() = Some(BatchRun {
+        cancel: cancel.clone(),
+        progress: Arc::clone(&progress),
+    });
+    let report = job.execute(&cancel, |result| {
+        lock(&progress).results.push(result.clone())
+    });
+    *state.batch() = None;
+    Ok(report)
+}
+
+#[tauri::command(async)]
+fn batch_progress(state: State<'_, AppState>) -> Option<BatchProgress> {
+    state
+        .batch()
+        .as_ref()
+        .map(|run| lock(&run.progress).clone())
+}
+
+#[tauri::command(async)]
+fn cancel_batch(state: State<'_, AppState>) {
+    if let Some(run) = state.batch().as_ref() {
+        run.cancel.cancel();
+    }
+}
+
 #[tauri::command(async)]
 fn cancel_run(state: State<'_, AppState>) {
     state.session().cancel_run();
@@ -423,9 +547,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState {
-            session: Mutex::new(session),
-        })
+        .manage(AppState::new(session))
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             // Converting pixels is CPU work: keep it off the UI thread.
@@ -465,6 +587,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             cancel_run,
             run_progress,
             get_last_run,
+            new_dataset,
+            open_dataset,
+            close_dataset,
+            get_dataset,
+            edit_dataset,
+            run_batch,
+            batch_progress,
+            cancel_batch,
             test_interface,
         ])
         .run(context())?;
@@ -485,9 +615,7 @@ mod tests {
         let mut session = Session::new(Arc::new(build_registry().unwrap()));
         session.open(&example).unwrap();
         let run = session.run().unwrap();
-        let state = AppState {
-            session: Mutex::new(session),
-        };
+        let state = AppState::new(session);
         (state, run)
     }
 

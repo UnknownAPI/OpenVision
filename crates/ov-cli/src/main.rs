@@ -396,13 +396,6 @@ struct BatchArgs {
     max_duration_ms: Option<u64>,
 }
 
-fn dataset_folder(path: &Path) -> PathBuf {
-    path.parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."))
-}
-
 fn dataset_failure(error: ov_session::DatasetError) -> Failure {
     Failure::new(error.code(), error.to_string())
 }
@@ -414,7 +407,7 @@ fn dataset_file(
     json: bool,
 ) -> Result<ExitCode, Failure> {
     use ov_session::Dataset;
-    let folder = dataset_folder(path);
+    let folder = ov_session::dataset_folder(path);
     let mut dataset = if path.exists() {
         Dataset::load(path).map_err(dataset_failure)?
     } else {
@@ -486,7 +479,12 @@ fn batch(
         ..Budget::default()
     };
     let job = session
-        .begin_batch(&dataset, &dataset_folder(dataset_path), &request, budget)
+        .begin_batch(
+            &dataset,
+            &ov_session::dataset_folder(dataset_path),
+            &request,
+            budget,
+        )
         .map_err(|e| {
             let view = ov_session::session::ErrorView::from(&e);
             Failure::new(

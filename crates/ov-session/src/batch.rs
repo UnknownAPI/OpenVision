@@ -113,6 +113,14 @@ pub struct BatchReport {
     pub duration_ms: f64,
 }
 
+/// A batch in progress, as a frontend polls it: the results so far.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct BatchProgress {
+    pub total: u32,
+    pub results: Vec<SampleResult>,
+}
+
 /// A batch ready to run ([`Session::begin_batch`]).
 pub struct BatchJob {
     executor: Executor,

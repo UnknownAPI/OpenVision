@@ -4,7 +4,12 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { BatchProgress } from '$lib/bindings/BatchProgress';
+import type { BatchReport } from '$lib/bindings/BatchReport';
+import type { BatchRequest } from '$lib/bindings/BatchRequest';
 import type { Catalog } from '$lib/bindings/Catalog';
+import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
+import type { DatasetView } from '$lib/bindings/DatasetView';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -131,8 +136,27 @@ export interface Backend {
    * as one batch.
    */
   pasteCommands(subgraph: SubgraphId | null, fragment: Fragment, offset: Position): Promise<EditCommand[]>;
+  /** Creates a dataset manifest (never replacing a file) and opens it. */
+  newDataset(path: string, name: string): Promise<DatasetView>;
+  openDataset(path: string): Promise<DatasetView>;
+  closeDataset(): Promise<void>;
+  getDataset(): Promise<DatasetView | null>;
+  /** Applies and saves one change to the open dataset (no undo). */
+  editDataset(edit: DatasetEdit): Promise<DatasetView>;
+  /**
+   * Runs the document's workflow once per sample of the open dataset;
+   * resolves when the batch has finished or was cancelled.
+   */
+  runBatch(request: BatchRequest): Promise<BatchReport>;
+  /** The results of the batch in progress so far; `null` when none runs. */
+  batchProgress(): Promise<BatchProgress | null>;
+  cancelBatch(): Promise<void>;
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
+  /** A dataset manifest to open (`create`: a new file to create). */
+  pickDatasetPath(create: boolean): Promise<string | null>;
+  /** A folder of images to import. */
+  pickFolder(): Promise<string | null>;
   confirm(message: string): Promise<boolean>;
   /**
    * Whether the read-only test interface is installed (`viewer/probe.ts`):

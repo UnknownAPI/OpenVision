@@ -8,8 +8,8 @@ use std::sync::Arc;
 use ov_core::{CancellationToken, InterfaceId, Registry};
 use ov_engine::Budget;
 use ov_session::{
-    BATCH_SCHEMA, BatchRequest, Dataset, Expected, Outcome, SampleFilter, SampleId, Session,
-    SessionError,
+    BATCH_SCHEMA, BatchRequest, Dataset, DatasetEdit, Expected, OpenDataset, Outcome, SampleFilter,
+    SampleId, Session, SessionError,
 };
 
 struct Scratch(PathBuf);
@@ -295,4 +295,84 @@ fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
         session.begin_batch(&dataset, &folder, &unknown, Budget::default()),
         Err(SessionError::Dataset(e)) if e.code() == "unknown-sample"
     ));
+}
+
+#[test]
+fn dataset_edits_are_all_or_nothing_and_the_view_resolves_every_file() {
+    let scratch = Scratch::new("edits");
+    let folder = scratch.0.as_path();
+    std::fs::write(folder.join("a.png"), "a").unwrap();
+    let manifest = folder.join("d.ovdata.json");
+    let mut dataset = Dataset::new("d");
+    let added = dataset
+        .apply(
+            folder,
+            DatasetEdit::ImportFolder {
+                folder: folder.to_string_lossy().into_owned(),
+            },
+        )
+        .unwrap();
+    assert_eq!(added.len(), 1);
+    let before = dataset.clone();
+    // An unknown sample among known ones: nothing is removed.
+    let error = dataset
+        .apply(
+            folder,
+            DatasetEdit::Remove {
+                samples: vec![added[0].clone(), SampleId("s000099".into())],
+            },
+        )
+        .unwrap_err();
+    assert_eq!(error.code(), "unknown-sample");
+    assert_eq!(dataset, before);
+    let error = dataset
+        .apply(
+            folder,
+            DatasetEdit::Describe {
+                name: "  ".into(),
+                description: String::new(),
+            },
+        )
+        .unwrap_err();
+    assert_eq!(error.code(), "dataset-invalid");
+    dataset
+        .apply(
+            folder,
+            DatasetEdit::SetExpected {
+                sample: added[0].clone(),
+                expected: Expected::Good,
+            },
+        )
+        .unwrap();
+    let view = dataset.view(&manifest);
+    assert_eq!(
+        Path::new(&view.files[&added[0]]),
+        folder.join("a.png").as_path()
+    );
+    assert!(view.check.missing.is_empty());
+    // The edit arrives as JSON from a frontend.
+    let edit: DatasetEdit =
+        serde_json::from_str(r#"{"op":"set_tag","sample":"s000001","tag":"left","present":true}"#)
+            .unwrap();
+    dataset.apply(folder, edit).unwrap();
+    assert!(dataset.samples[0].tags.contains("left"));
+}
+
+#[test]
+fn an_open_dataset_saves_every_change_and_never_replaces_an_existing_file() {
+    let scratch = Scratch::new("open");
+    let manifest = scratch.0.join("d.ovdata.json");
+    std::fs::write(scratch.0.join("a.png"), "a").unwrap();
+    let mut open = OpenDataset::create(&manifest, "Parts").unwrap();
+    assert_eq!(
+        OpenDataset::create(&manifest, "again").unwrap_err().code(),
+        "dataset-io"
+    );
+    open.edit(DatasetEdit::ImportFiles {
+        files: vec!["a.png".into()],
+    })
+    .unwrap();
+    let reopened = OpenDataset::open(&manifest).unwrap();
+    assert_eq!(reopened.dataset(), open.dataset());
+    assert_eq!(reopened.view().dataset.samples.len(), 1);
 }

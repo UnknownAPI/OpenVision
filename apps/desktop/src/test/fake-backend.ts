@@ -6,6 +6,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Backend } from '$lib/backend/api';
 import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
+import type { BatchProgress } from '$lib/bindings/BatchProgress';
+import type { BatchReport } from '$lib/bindings/BatchReport';
+import type { BatchRequest } from '$lib/bindings/BatchRequest';
+import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
+import type { DatasetView } from '$lib/bindings/DatasetView';
+import type { Outcome } from '$lib/bindings/Outcome';
+import type { SampleResult } from '$lib/bindings/SampleResult';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -375,6 +382,126 @@ export class FakeBackend implements Backend {
     this.#answer('pasteCommands', [subgraph, fragment, offset], (): EditCommand[] =>
       Object.entries(fragment.nodes).map(([id, node]) => ({ op: 'insert_node', id: `${id}_2`, node, position: null }) as unknown as EditCommand),
     );
+  /** The open dataset (`null`: none). Edits change it as the backend would. */
+  dataset: DatasetView | null = null;
+  datasetPath: string | null = 'parts.ovdata.json';
+  folderPath: string | null = '/images';
+  /** The files `import_folder` finds, by folder. */
+  folders: Record<string, string[]> = { '/images': ['nominal.pgm', 'debris.pgm', 'missing.pgm'] };
+  /** The outcome `runBatch` gives a sample, by name (default `accepted`). */
+  batchOutcomes: Record<string, Outcome> = {};
+  /** When set, `runBatch` waits for it before answering (to test progress and cancel). */
+  batchGate: Promise<void> | null = null;
+  batchCancelled = false;
+  /** What `batchProgress` answers. */
+  batchProgressView: BatchProgress | null = null;
+
+  newDataset = (path: string, name: string) =>
+    this.#answer('newDataset', [path, name], () => {
+      this.dataset = { path, dataset: { name, samples: [], next_id: 1 }, files: {}, check: { missing: [], changed: [] } };
+      return structuredClone(this.dataset);
+    });
+  openDataset = (path: string) =>
+    this.#answer('openDataset', [path], () => {
+      if (!this.dataset) throw { kind: 'dataset', message: `cannot read ${path}`, diagnostics: [] };
+      return structuredClone(this.dataset);
+    });
+  closeDataset = () => this.#answer('closeDataset', [], () => void (this.dataset = null));
+  getDataset = () => this.#answer('getDataset', [], () => (this.dataset ? structuredClone(this.dataset) : null));
+  editDataset = (edit: DatasetEdit) =>
+    this.#answer('editDataset', [edit], () => {
+      const view = this.dataset;
+      if (!view) throw { kind: 'batch', message: 'no dataset is open', diagnostics: [] };
+      const d = view.dataset;
+      const find = (id: string) => {
+        const sample = d.samples.find((s) => s.id === id);
+        if (!sample) throw { kind: 'dataset', message: `there is no sample \`${id}\``, diagnostics: [] };
+        return sample;
+      };
+      switch (edit.op) {
+        case 'import_folder':
+        case 'import_files': {
+          const files = edit.op === 'import_folder' ? (this.folders[edit.folder] ?? []).map((f) => `${edit.folder}/${f}`) : edit.files;
+          for (const file of [...files].sort()) {
+            const path = file.split('/').pop() ?? file;
+            if (d.samples.some((s) => s.path === path)) continue;
+            const id = `s${String(d.next_id++).padStart(6, '0')}`;
+            d.samples.push({ id, path, name: path.replace(/\.[^.]*$/, '') });
+            view.files[id] = `/data/${path}`;
+          }
+          break;
+        }
+        case 'remove':
+          edit.samples.forEach(find);
+          d.samples = d.samples.filter((s) => !edit.samples.includes(s.id));
+          break;
+        case 'set_expected':
+          find(edit.sample).expected = edit.expected;
+          break;
+        case 'set_tag': {
+          const sample = find(edit.sample);
+          const tags = new Set(sample.tags ?? []);
+          if (edit.present) tags.add(edit.tag);
+          else tags.delete(edit.tag);
+          sample.tags = [...tags].sort();
+          break;
+        }
+        case 'rename':
+          find(edit.sample).name = edit.name;
+          break;
+        case 'describe':
+          d.name = edit.name;
+          d.description = edit.description;
+          break;
+      }
+      return structuredClone(view);
+    });
+  runBatch = (request: BatchRequest) =>
+    this.#answer('runBatch', [request], () => this.#batch(request)).then((report) => report);
+  async #batch(request: BatchRequest): Promise<BatchReport> {
+    if (this.batchGate) await this.batchGate;
+    const samples = (this.dataset?.dataset.samples ?? []).filter((s) => request.samples.length === 0 || request.samples.includes(s.id));
+    const results: SampleResult[] = samples.map((s) => {
+      const outcome: Outcome = this.batchCancelled ? 'cancelled' : (this.batchOutcomes[s.name] ?? 'accepted');
+      const expected = s.expected ?? 'unknown';
+      const agrees =
+        expected === 'unknown' || outcome === 'invalid' || outcome === 'cancelled'
+          ? undefined
+          : (expected === 'good') === (outcome === 'accepted');
+      return {
+        sample: s.id,
+        name: s.name,
+        outcome,
+        duration_ms: 1,
+        expected,
+        ...(agrees === undefined ? {} : { agrees }),
+        ...(outcome === 'invalid' ? { reason: 'locate (localization-failed): no part found' } : {}),
+      };
+    });
+    const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
+    const pair = (e: string, o: Outcome) => results.filter((r) => r.expected === e && r.outcome === o).length;
+    return {
+      schema: 'openvision.batch',
+      schema_version: 1,
+      dataset: this.dataset?.dataset.name ?? '',
+      workflow: 'w',
+      input: request.input,
+      verdict: request.verdict ?? 'pass',
+      results,
+      counts: { accepted: count('accepted'), rejected: count('rejected'), invalid: count('invalid'), cancelled: count('cancelled') },
+      agreement: {
+        good_accepted: pair('good', 'accepted'),
+        good_rejected: pair('good', 'rejected'),
+        defective_accepted: pair('defective', 'accepted'),
+        defective_rejected: pair('defective', 'rejected'),
+      },
+      duration_ms: results.length,
+    };
+  }
+  batchProgress = () => Promise.resolve(this.batchProgressView);
+  cancelBatch = () => this.#answer('cancelBatch', [], () => void (this.batchCancelled = true));
+  pickDatasetPath = (create: boolean) => this.#answer('pickDatasetPath', [create], () => this.datasetPath);
+  pickFolder = () => this.#answer('pickFolder', [], () => this.folderPath);
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);

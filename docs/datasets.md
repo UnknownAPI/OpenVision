@@ -93,10 +93,16 @@ images: three good parts accepted, two defective ones rejected, and two
 invalid inspections (no part; a part at the edge, whose ring leaves the
 image), tested in `crates/ov-cli/tests/fixtured_inspection.rs`.
 
+In the desktop: the Dataset tab ([desktop.md](desktop.md#datasets)).
+`OpenDataset` is the open manifest a frontend holds: `create` (never over
+an existing file), `open`, and `edit(DatasetEdit)`, which applies and saves
+one change or neither; `view()` adds each sample's absolute file and the
+file check.
+
 ## Not implemented
 
-- Thumbnails: the session reads no image files; a frontend shows the
-  sample's image through the run.
+- Thumbnails: the session reads no image files; the desktop shows a
+  sample's image by running the workflow on it.
 - Parallel batch execution: samples run one after another on one thread.
 - Storing batch results, comparing two batches, or computing metrics
   beyond the four agreement counts.
