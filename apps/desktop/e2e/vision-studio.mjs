@@ -125,7 +125,9 @@ async function main() {
   };
   const saved = async () => {
     await page.click('[aria-label="Save"]');
-    await page.waitFor(`${text(tid('status-bar'))}.includes('Saved')`, 'the save to finish');
+    // "Saved" may still be shown from an earlier save: wait for the change
+    // to be written, i.e. for "Modified" to go.
+    await page.waitFor(`${text(tid('status-bar'))}.includes('Saved') && !${text(tid('status-bar'))}.includes('Modified')`, 'the save to finish');
     return JSON.parse(readFileSync(workflowPath, 'utf8'));
   };
 
