@@ -191,6 +191,7 @@ async function main() {
     `(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); return e ? e.tagName + (e.getAttribute('data-testid') ? '#' + e.getAttribute('data-testid') : '') + '.' + String(e.className).slice(0, 60) : null; })()`,
   );
   console.log(`      under the pointer: ${hit}`);
+  await page.evaluate(`(() => { window.__wheelSeen = 0; addEventListener('wheel', () => window.__wheelSeen++, { capture: true }); })()`);
   for (let i = 0; i < 3; i++) {
     // A wheel event is now and then lost on the runner (no known cause):
     // send it again when the view did not change, at most three times.
@@ -203,7 +204,9 @@ async function main() {
       console.log(`      wheel step ${i + 1} attempt ${attempt + 1} left the scale at ${after}`);
       before = after;
     }
-    console.log(`      after wheel step ${i + 1}: scale ${(await viewer.snapshot()).view.scale}`);
+    const now = await viewer.snapshot();
+    const seen = await page.evaluate('window.__wheelSeen');
+    console.log(`      after wheel step ${i + 1}: scale ${now.view.scale}; wheel events seen by the window ${seen}, by the viewer ${JSON.stringify(now.wheels)}`);
   }
   v = await viewer.settled('the zoomed view', `v.view.scale > ${scale * 1.5}`);
   const still = viewer.toImage(v, at.x, at.y);

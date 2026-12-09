@@ -259,7 +259,7 @@
       }
     },
     {
-      "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, and a shift that places one frame in another for drawing and editing.",
+      "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
       "id": "example.spatial",
       "license": "Apache-2.0",
       "name": "Example Spatial Extension",
@@ -1716,6 +1716,85 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Regions/Example",
+        "description": "The fields of a Ring Check.",
+        "display_name": "Ring Check Fields",
+        "id": "example.ring_check.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Ring Check",
+            "id": "value",
+            "type": "example.ring_check"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Where the part was checked.",
+            "display_name": "Ring",
+            "id": "ring",
+            "type": "example.annulus"
+          },
+          {
+            "description": "Whether the part passed the check.",
+            "display_name": "Passed",
+            "id": "passed",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions/Example",
+        "description": "Builds a Ring Check from its fields.",
+        "display_name": "Make Ring Check",
+        "id": "example.ring_check.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Where the part was checked.",
+            "display_name": "Ring",
+            "id": "ring",
+            "type": "example.annulus"
+          },
+          {
+            "default": null,
+            "description": "Whether the part passed the check.",
+            "display_name": "Passed",
+            "id": "passed",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Ring Check",
+            "id": "value",
+            "type": "example.ring_check"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Frames/Example",
         "description": "The fields of a Shift.",
         "display_name": "Shift Fields",
@@ -2449,6 +2528,114 @@
             "id": "t"
           }
         ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Draws a value that has an overlay (geometry, a region, a fixture, a drawing) in a colour and with a label. Values without an overlay draw nothing.",
+        "display_name": "Draw",
+        "id": "std.draw",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": "",
+            "description": "`#rgb`, `#rrggbb` or a colour name; empty keeps the colour of what is drawn. An expression gives conditional styling.",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "Text drawn next to it; empty for none.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value drawn.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "One drawing of several: each keeps its own style unless a colour or label is given here.",
+        "display_name": "Merge Drawings",
+        "id": "std.draw.merge",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Drawings",
+            "id": "values",
+            "type": {
+              "args": [
+                "std.drawing"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "",
+            "description": "`#rgb`, `#rrggbb` or a colour name; empty keeps the colour of what is drawn. An expression gives conditional styling.",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "Text drawn next to it; empty for none.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -9009,6 +9196,37 @@
         "quantity": false,
         "serializable": true
       },
+      "description": "An annulus and whether the part passed there; drawn as the ring in green (pass) or red (fail).",
+      "display_name": "Ring Check",
+      "fields": [
+        {
+          "description": "Where the part was checked.",
+          "display_name": "Ring",
+          "id": "ring",
+          "type": "example.annulus"
+        },
+        {
+          "description": "Whether the part passed the check.",
+          "display_name": "Passed",
+          "id": "passed",
+          "type": "core.bool"
+        }
+      ],
+      "id": "example.ring_check",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "description": "A translation of frame `from` in frame `to`: where the origin of a nest or a pocket lies in the image. Shapes of `from` are drawn and edited over images of `to`.",
       "display_name": "Shift",
       "fields": [
@@ -9312,6 +9530,23 @@
       ],
       "kind": "struct",
       "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "Values drawn over an image in one style, made with the Draw nodes. Published like any value; it never changes pixels.",
+      "display_name": "Drawing",
+      "id": "std.drawing",
+      "invariants": [],
+      "kind": "opaque",
+      "overlay": "drawn",
       "params": []
     },
     {

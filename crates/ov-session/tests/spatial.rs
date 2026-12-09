@@ -485,3 +485,86 @@ fn moved_center(literal: &Literal) -> Literal {
     };
     map["center"].clone()
 }
+
+const DRAWN: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Drawn",
+  "inputs": {},
+  "outputs": {
+    "result": { "type": "std.drawing", "source": { "node": "label", "port": "drawing" } }
+  },
+  "variables": {
+    "limit": { "type": "core.float", "scope": "configuration", "value": 3.0 }
+  },
+  "nodes": {
+    "circle": {"type": "std.circle.make", "type_version": 1,
+               "inputs": {"center": {"const": {"x": 5, "y": 5}}, "radius": {"const": 2}}},
+    "draw": {"type": "std.draw", "type_version": 1,
+             "inputs": {"value": {"connection": {"node": "circle", "port": "value"}},
+                        "color": {"expression": "if 2.0 <= limit then \"green\" else \"red\""}}},
+    "label": {"type": "std.draw.merge", "type_version": 1,
+              "inputs": {"values": {"expression": "[$draw.drawing]"},
+                         "label": {"const": "radius 2"}}}
+  }
+}"#;
+
+/// Overlays built in the workflow: a value drawn in a colour chosen by an
+/// expression, merged with a label, published, and drawn by any frontend
+/// from the run view without code for the drawing.
+#[test]
+fn drawings_are_styled_by_expressions_and_published() {
+    let (mut session, _scratch) = open("drawn", DRAWN);
+    let style = |session: &mut Session| {
+        let run = session.run().unwrap();
+        let output = &run.node_outputs[&NodeId::new("label").unwrap()][0];
+        assert_eq!(output.overlays.len(), 1);
+        let overlay = &output.overlays[0];
+        assert!(matches!(overlay.shapes[0], Shape::Circle { radius, .. } if radius == 2.0));
+        assert!(overlay.handles.is_empty());
+        overlay.style.clone().unwrap()
+    };
+    let passed = style(&mut session);
+    assert_eq!(passed.color.as_deref(), Some("green"));
+    assert_eq!(passed.label.as_deref(), Some("radius 2"));
+
+    // The same workflow with a stricter limit: the colour follows.
+    session.update_layout(ov_session::LayoutUpdate::SetRunVariable {
+        id: ov_core::VariableId::new("limit").unwrap(),
+        value: Some(Literal::Float(1.0)),
+    });
+    let failed = style(&mut session);
+    assert_eq!(failed.color.as_deref(), Some("red"));
+    assert_eq!(failed.label.as_deref(), Some("radius 2"));
+}
+
+const RING_CHECK: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Ring check",
+  "inputs": {}, "outputs": {},
+  "nodes": {
+    "check": {"type": "example.ring_check.make", "type_version": 1,
+              "inputs": {"ring": {"const": {"center": {"x": 5, "y": 5}, "inner_radius": 1, "outer_radius": 3}},
+                         "passed": {"const": false}}}
+  }
+}"#;
+
+/// An extension's own visualisation: the example's ring check declares a
+/// composite overlay, drawn through the annulus's overlay in the colour of
+/// its result, with no frontend code for it.
+#[test]
+fn an_extension_type_draws_itself_through_a_composite_overlay() {
+    let (mut session, _scratch) = open("ring-check", RING_CHECK);
+    let run = session.run().unwrap();
+    let output = &run.node_outputs[&NodeId::new("check").unwrap()][0];
+    assert!(!output.overlays.is_empty());
+    for overlay in &output.overlays {
+        let style = overlay.style.as_ref().unwrap();
+        assert_eq!(style.color.as_deref(), Some("red"));
+        assert_eq!(style.label.as_deref(), Some("fail"));
+        assert!(overlay.handles.is_empty());
+    }
+    assert!(
+        output.overlays[0]
+            .shapes
+            .iter()
+            .any(|shape| matches!(shape, Shape::Circle { radius, .. } if *radius == 3.0))
+    );
+}

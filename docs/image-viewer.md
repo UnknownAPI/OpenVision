@@ -61,6 +61,11 @@ application on Windows by the end-to-end scenarios named below:
   never saved and never sent to the backend, so they cannot change a
   workflow. Component tests only (`layers.test.ts`); not yet driven in the
   built application.
+- **Styles from the workflow.** A drawing made with `std.draw` (or an
+  extension's composite overlay) carries a colour and a label: the colour
+  replaces the layer's (checked against the same list the backend
+  accepts), the label is drawn next to the first shape; the layer's width
+  and opacity still apply ([ADR 0028](adr/0028-workflow-drawings.md)).
 - **Picking.** A click (a press and release without panning) on an overlay
   picks the topmost layer with a shape within 5 screen pixels: its lines are
   drawn thicker, its row is marked in the layer list, and the node that

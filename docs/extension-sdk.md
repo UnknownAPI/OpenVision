@@ -93,6 +93,17 @@ panics, and never touch pixels. `example.annulus` in the example crate
 draws both circles and has `center`, `inner` and `outer` handles
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
 
+`register_overlay(OverlayDefinition::composite(ty, parts))` draws a value
+as *other* values: `parts` returns the values to draw (any type with an
+overlay, the extension's own or another's) and an `OverlayStyle` (colour,
+label). The registry draws the parts through their own overlays and
+applies the style over theirs; composites have no handles. This is how a
+type contributes its own visualisation without frontend code:
+`example.ring_check` (an annulus and a pass flag) is drawn as its ring in
+green or red with "pass"/"fail" (`examples/extensions/ov-ext-example/src/check.rs`,
+[ADR 0028](adr/0028-workflow-drawings.md)). The standard library's
+`std.drawing` (nodes `std.draw`, `std.draw.merge`) is built the same way.
+
 `.with_placement(place)` declares the type's values poses: `place` returns a
 `Placement` — a similarity (offset, angle in radians, positive scale) from
 frame `from` to frame `to`, and the acquisition `source` when it was found

@@ -84,6 +84,48 @@ pub struct Overlay {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Handle>>", optional))]
     pub handles: Vec<Handle>,
+    /// How the workflow asks for it to be drawn (a drawing made with
+    /// overlay nodes); `None`: as the frontend's layer says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub style: Option<OverlayStyle>,
+}
+
+/// Presentation a workflow gives an overlay: what a frontend uses in place
+/// of its own default. Every field is optional; one that is set wins over
+/// the frontend's layer style.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OverlayStyle {
+    /// A CSS colour: `#rgb`, `#rrggbb` or a name such as `green`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub color: Option<String>,
+    /// Text drawn next to the overlay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub label: Option<String>,
+}
+
+impl OverlayStyle {
+    /// This style applied over `inner`: what this one sets wins, the rest
+    /// comes from `inner` (an outer *Draw* restyles an inner one).
+    pub fn over(&self, inner: Option<&OverlayStyle>) -> OverlayStyle {
+        OverlayStyle {
+            color: self
+                .color
+                .clone()
+                .or_else(|| inner.and_then(|s| s.color.clone())),
+            label: self
+                .label
+                .clone()
+                .or_else(|| inner.and_then(|s| s.label.clone())),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.color.is_none() && self.label.is_none()
+    }
 }
 
 impl Overlay {
@@ -92,6 +134,7 @@ impl Overlay {
             frame: frame.into(),
             shapes: Vec::new(),
             handles: Vec::new(),
+            style: None,
         }
     }
 
@@ -283,6 +326,7 @@ impl Placement {
             frame: self.to.clone(),
             shapes,
             handles,
+            style: overlay.style.clone(),
         })
     }
 }
@@ -296,11 +340,21 @@ pub type MoveFn = dyn Fn(&Value, &str, f64, f64) -> Result<Value, String> + Send
 /// The signature of a placement function: the placement a value stands for.
 pub type PlaceFn = dyn Fn(&Value) -> Result<Placement, String> + Send + Sync;
 
+/// The signature of a composite overlay: the values whose overlays make up
+/// the drawing, and the style given to all of them.
+pub type PartsFn = dyn Fn(&Value) -> Result<(Vec<Value>, OverlayStyle), String> + Send + Sync;
+
+#[derive(Clone)]
+enum Drawing {
+    Shapes(Arc<DrawFn>),
+    Parts(Arc<PartsFn>),
+}
+
 /// The overlay registered for a type.
 #[derive(Clone)]
 pub struct OverlayDefinition {
     pub ty: TypeId,
-    draw: Arc<DrawFn>,
+    draw: Drawing,
     move_handle: Option<Arc<MoveFn>>,
     place: Option<Arc<PlaceFn>>,
 }
@@ -312,10 +366,40 @@ impl OverlayDefinition {
     {
         Self {
             ty,
-            draw: Arc::new(draw),
+            draw: Drawing::Shapes(Arc::new(draw)),
             move_handle: None,
             place: None,
         }
+    }
+
+    /// A type whose values are drawn as the overlays of other values (any
+    /// type that has overlays, found as [`Registry::overlays_of`] finds
+    /// them), restyled ([`OverlayStyle::over`]). This is how drawings made
+    /// in a workflow are drawn, without knowing the types they hold.
+    ///
+    /// [`Registry::overlays_of`]: crate::Registry::overlays_of
+    pub fn composite<F>(ty: TypeId, parts: F) -> Self
+    where
+        F: Fn(&Value) -> Result<(Vec<Value>, OverlayStyle), String> + Send + Sync + 'static,
+    {
+        Self {
+            ty,
+            draw: Drawing::Parts(Arc::new(parts)),
+            move_handle: None,
+            place: None,
+        }
+    }
+
+    /// The parts and style of a composite overlay; `None` for one drawn
+    /// from shapes. Contained like [`OverlayDefinition::draw`].
+    pub fn parts(&self, value: &Value) -> Option<Result<(Vec<Value>, OverlayStyle), String>> {
+        let Drawing::Parts(parts) = &self.draw else {
+            return None;
+        };
+        Some(match catch_unwind(AssertUnwindSafe(|| parts(value))) {
+            Ok(result) => result,
+            Err(_) => Err(format!("the overlay of `{}` panicked", self.ty)),
+        })
     }
 
     /// Says that values of the type are poses: each places one frame in
@@ -368,7 +452,13 @@ impl OverlayDefinition {
     /// Draws a value. A draw function that panics is an error, never
     /// propagated. Handles are dropped when the type has no move function.
     pub fn draw(&self, value: &Value) -> Result<Overlay, String> {
-        match catch_unwind(AssertUnwindSafe(|| (self.draw)(value))) {
+        let Drawing::Shapes(draw) = &self.draw else {
+            return Err(format!(
+                "the overlay of `{}` is drawn from its parts",
+                self.ty
+            ));
+        };
+        match catch_unwind(AssertUnwindSafe(|| draw(value))) {
             Ok(Ok(mut overlay)) => {
                 if self.move_handle.is_none() {
                     overlay.handles.clear();

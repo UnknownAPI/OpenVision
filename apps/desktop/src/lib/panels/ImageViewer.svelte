@@ -592,8 +592,13 @@
     return [(point.x - view.x) / view.scale, (point.y - view.y) / view.scale];
   }
 
+  // Wheel events received and applied (test interface only, not reactive).
+  let wheels = { received: 0, applied: 0 };
+
   function wheel(event: WheelEvent) {
+    wheels.received += 1;
     if (!preview) return;
+    wheels.applied += 1;
     event.preventDefault();
     const point = local(event);
     view = zoomAt(view, point.x, point.y, event.deltaY < 0 ? 1.2 : 1 / 1.2);
@@ -827,6 +832,7 @@
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
       layers: drawnScene.map((layer) => ({ key: layer.key, selection: layer.selection, style: { ...layer.style }, overlays: layer.overlays.length })),
       picked: pickedLayer,
+      wheels: { ...wheels },
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
       sample: sample ? { ...sample, values: sample.values ? [...sample.values] : null } : null,

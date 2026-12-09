@@ -34,6 +34,7 @@ const blank = (id: string): ViewerSnapshot => ({
   overlays: { run: 0, edited: 0, hiddenFrames: [] },
   layers: [],
   picked: null,
+  wheels: { received: 0, applied: 0 },
   overview: null,
   tiles: { level: null, cached: 0, bytes: 0, budget: 0, pending: 0, errors: 0 },
   sample: null,

@@ -64,3 +64,16 @@ describe('overlay layers', () => {
     expect(hitScene(scene, () => false, identity, 1, 60, 50)).toBeNull();
   });
 });
+
+describe('styles given by the workflow', () => {
+  it('uses a colour the workflow gave when it is one the viewer accepts', async () => {
+    const { workflowColor, labelAnchor } = await import('./draw');
+    const styled = (color: string): Overlay => ({ frame: 'camera', shapes: [{ kind: 'circle', x: 0, y: 0, radius: 10 }], style: { color } });
+    expect(workflowColor(styled('Green'))).toBe('green');
+    expect(workflowColor(styled('#00ff00'))).toBe('#00ff00');
+    expect(workflowColor(styled('url(javascript:x)'))).toBeNull();
+    expect(workflowColor({ frame: 'camera', shapes: [] })).toBeNull();
+    const [x, y] = labelAnchor(styled('red'), identity, 1)!;
+    expect([x, y].map((v) => Math.round(v * 100) / 100)).toEqual([7.07, -7.07]);
+  });
+});

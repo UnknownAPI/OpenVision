@@ -1058,6 +1058,25 @@ impl Registry {
             return Ok(());
         }
         if let Some(overlay) = value.value_type().id().and_then(|id| self.overlays.get(id)) {
+            if let Some(parts) = overlay.parts(value) {
+                let (parts, style) = parts?;
+                let mut inner = Vec::new();
+                for part in &parts {
+                    self.collect_overlays(part, &mut inner, depth + 1)?;
+                }
+                for mut drawn in inner {
+                    if found.len() >= MAX_OVERLAYS {
+                        break;
+                    }
+                    let styled = style.over(drawn.style.as_ref());
+                    drawn.style = (!styled.is_empty()).then_some(styled);
+                    // A composite only restyles: its parts keep their handles
+                    // out of it, since it has no move function of its own.
+                    drawn.handles.clear();
+                    found.push(drawn);
+                }
+                return Ok(());
+            }
             found.push(overlay.draw(value)?);
             return Ok(());
         }

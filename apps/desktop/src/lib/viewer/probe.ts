@@ -81,6 +81,8 @@ export interface ViewerSnapshot {
   layers: { key: string; selection: boolean; style: { color: string; width: number; opacity: number }; overlays: number }[];
   /** The layer whose overlay was last clicked. */
   picked: string | null;
+  /** Wheel events the viewer received, and those it zoomed with. */
+  wheels: { received: number; applied: number };
   /** The overview drawn first (at most `OVERVIEW_DIMENSION` on its longer edge). */
   overview: { width: number; height: number } | null;
   /**

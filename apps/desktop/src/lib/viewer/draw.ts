@@ -6,6 +6,33 @@ import type { Overlay } from '$lib/bindings/Overlay';
 /** Maps a point of the overlay's frame to the screen. */
 export type ToScreen = (x: number, y: number) => [number, number];
 
+/** Colours a workflow may give (`std.draw`): checked again here, since the canvas must not get arbitrary text. */
+const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|black|blue|cyan|gray|green|lime|magenta|orange|purple|red|white|yellow)$/;
+
+/** The colour a workflow gave an overlay, if it is one the viewer accepts. */
+export function workflowColor(overlay: Overlay): string | null {
+  const color = overlay.style?.color?.toLowerCase() ?? null;
+  return color !== null && COLOR.test(color) ? color : null;
+}
+
+/** Where the label a workflow gave an overlay is drawn: next to its first shape. */
+export function labelAnchor(overlay: Overlay, map: ToScreen, unit: number): [number, number] | null {
+  const shape = overlay.shapes[0];
+  if (!shape) return null;
+  switch (shape.kind) {
+    case 'circle': {
+      const [x, y] = map(shape.x, shape.y);
+      return [x + shape.radius * unit * Math.SQRT1_2, y - shape.radius * unit * Math.SQRT1_2];
+    }
+    case 'polyline': {
+      const first = shape.points[0];
+      return first ? map(first[0], first[1]) : null;
+    }
+    default:
+      return map(shape.x, shape.y);
+  }
+}
+
 /** Half the side of a drawn handle, in screen pixels. */
 export const HANDLE_SIZE = 4;
 
@@ -23,8 +50,10 @@ export function drawOverlay(
   withHandles: boolean,
 ): void {
   context.save();
-  context.strokeStyle = style.color;
-  context.fillStyle = style.color;
+  // A colour the workflow chose (a pass/fail drawing) wins over the layer's.
+  const color = workflowColor(overlay) ?? style.color;
+  context.strokeStyle = color;
+  context.fillStyle = color;
   context.lineWidth = style.width;
   context.globalAlpha = Math.max(0, Math.min(1, style.opacity));
   context.font = '11px ui-monospace, monospace';
@@ -92,6 +121,11 @@ export function drawOverlay(
         break;
       }
     }
+  }
+  const label = overlay.style?.label;
+  if (label) {
+    const anchor = labelAnchor(overlay, map, unit);
+    if (anchor) context.fillText(label, anchor[0] + 6, anchor[1] - 6);
   }
   if (withHandles) {
     for (const handle of overlay.handles ?? []) {

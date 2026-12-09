@@ -5,6 +5,7 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod annulus;
+pub mod check;
 pub mod dimensions;
 pub mod force;
 pub mod journal;
