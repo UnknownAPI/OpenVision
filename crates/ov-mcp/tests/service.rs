@@ -166,11 +166,45 @@ fn the_profile_limits_what_is_listed_and_what_may_be_called() {
     );
     assert_eq!(denied.code, "permission-denied");
 
+    // The tools added for datasets and batches follow the same profiles:
+    // reading a dataset and drawing values are read-only, a batch runs,
+    // editing a dataset writes a file.
+    for absent in ["run_batch", "edit_dataset"] {
+        assert!(!names.contains(&absent.to_owned()), "{absent}");
+    }
+    for present in [
+        "read_dataset",
+        "create_geometry",
+        "image_histogram",
+        "pin_image",
+    ] {
+        assert!(names.contains(&present.to_owned()), "{present}");
+    }
+    let dataset = "fixtured-inspection/parts.ovdata.json";
+    let denied = fail(
+        &mut read,
+        "run_batch",
+        json!({"document": doc, "dataset": dataset, "input": "image_path"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+    let denied = fail(
+        &mut read,
+        "edit_dataset",
+        json!({"dataset": dataset, "edits": []}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+
     let mut run = service(&root, Permission::Run);
     let denied = fail(
         &mut run,
         "save_workflow",
         json!({"document": "d1", "path": "x.ovflow.json"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+    let denied = fail(
+        &mut run,
+        "edit_dataset",
+        json!({"dataset": dataset, "edits": []}),
     );
     assert_eq!(denied.code, "permission-denied");
 }

@@ -208,6 +208,32 @@ fn a_batch_keeps_rejected_parts_and_invalid_inspections_apart() {
 }
 
 #[test]
+fn every_sample_of_a_batch_runs_within_the_budget() {
+    let (session, scratch) = fixtured("budget");
+    let folder = scratch.0.clone();
+    let dataset = dataset_of(&folder);
+    let request = BatchRequest {
+        input: id("image_path"),
+        verdict: Some(id("pass")),
+        samples: Vec::new(),
+    };
+    // Two operations are far too few for the inspection: every sample
+    // stops, and a stopped run is an invalid inspection, never a verdict.
+    let budget = Budget {
+        max_operations: Some(2),
+        ..Budget::default()
+    };
+    let report = session
+        .begin_batch(&dataset, &folder, &request, budget)
+        .unwrap()
+        .execute(&CancellationToken::new(), |_| {});
+    assert_eq!(report.results.len(), 7);
+    assert_eq!(report.counts.invalid, 7, "{:?}", report.counts);
+    assert_eq!(report.counts.accepted + report.counts.rejected, 0);
+    assert!(report.results.iter().all(|r| r.agrees.is_none()));
+}
+
+#[test]
 fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
     let (session, scratch) = fixtured("cancel");
     let folder = scratch.0.clone();

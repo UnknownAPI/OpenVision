@@ -288,6 +288,33 @@ them `stale-image`.
   themselves.
 - Original pixels are never changed.
 
+## Milestone 5 capabilities and the services behind them
+
+Every semantic operation added in M5 lives in `ov-session` (or `ov-engine`)
+with a headless test; the desktop's Tauri commands, the MCP handlers and
+`ov` call that one function and add only argument parsing, limits and
+presentation. No handler reimplements one.
+
+| Capability | Shared service | Desktop (Tauri) | MCP | `ov` |
+| --- | --- | --- | --- | --- |
+| Histogram of an image or region | `Session::image_histogram` | `image_histogram` | `image_histogram` | — |
+| Intensity profile | `Session::image_profile` | `image_profile` | `image_profile` | — |
+| Pin an image across runs | `Session::pin_image` / `unpin_image` | `pin_image`, `unpin_image` | `pin_image` (pins released with the session) | — |
+| Move a handle of a value | `Session::move_handle` | `move_handle` | `move_handle` | — |
+| Create a value from drawn points | `Session::create_geometry` | `create_geometry` | `create_geometry` | — |
+| Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
+| Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |
+| Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch` | `run_batch` | `ov batch` |
+| Functions (subgraph uses, duplication) | `ov_session::function_index`, `duplicate_subgraph` | in `DocumentState::functions`; `apply_edit` | view `functions`; `edit_workflow` | — |
+| Copy and paste | `Session::copy_nodes`, `paste_commands` | `copy_nodes`, `paste_commands` | — (an agent sends the commands directly) | — |
+| Debugging | `ov_engine::DebugControl`, `Session::pause_view` | `debug_workflow`, `debug_state`, `debug_command`, `set_breakpoints` | not offered (interactive) | — |
+| Recompute policy | `ov_session::recompute_policy` | in `DocumentState::recompute` | in the document state | — |
+
+Presentation only, with no semantic service and nothing to offer agents:
+viewer zoom, pan and tiles, overlay layer visibility, order and style,
+comparison panes and linked views, visual node groups (layout sidecar,
+reached through layout updates, never the workflow).
+
 ## Desktop and agent coordination
 
 The supported mode is **isolated sessions, coordinated through files**

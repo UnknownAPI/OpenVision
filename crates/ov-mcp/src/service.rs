@@ -860,7 +860,7 @@ impl AgentService {
             }
             other => {
                 return Err(ToolError::invalid_arguments(format!(
-                    "`{other}` is not a view; use summary, full, compact, diagnostics, interface, \
+                    "`{other}` is not a view; use summary, full, compact, diagnostics, interface, functions, \
                      node, neighbourhood, subgraph or spatial"
                 )));
             }
