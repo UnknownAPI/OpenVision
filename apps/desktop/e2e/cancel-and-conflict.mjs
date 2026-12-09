@@ -87,7 +87,7 @@ mkdirSync(output, { recursive: true });
 const app = spawn(APP, [workflowPath], {
   // Its own WebView2 profile: with a shared one, a running instance of the
   // application would make WebView2 ignore the debugging port.
-  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`, OV_E2E_DEVTOOLS_PORT: String(PORT) },
   stdio: 'ignore',
 });
 

@@ -36,6 +36,14 @@ if (process.platform === 'win32') {
     console.log(`WebView2 runtime (${key.split('\\').slice(1, 3).join('\\')}): ${run('reg', ['query', key, '/v', 'pv'])}`);
   }
   console.log(`session: ${run('query', ['session'])}`);
+  // Policies can switch remote debugging or browser arguments off.
+  for (const key of [
+    'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge',
+    'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2',
+    'HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge',
+  ]) {
+    console.log(`policies ${key}: ${run('reg', ['query', key, '/s']).slice(0, 2000)}`);
+  }
 }
 
 const work = mkdtempSync(join(tmpdir(), 'ov-e2e-diagnose-'));
@@ -46,7 +54,7 @@ const app = spawn(APP, [workflow], {
   env: {
     ...process.env,
     WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`, OV_E2E_DEVTOOLS_PORT: String(PORT),
     RUST_BACKTRACE: '1',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -81,7 +89,11 @@ while (Date.now() - started < LIMIT && !exited) {
 }
 if (!answered) console.log(`no debugging endpoint on port ${PORT} within ${LIMIT} ms`);
 if (process.platform === 'win32') {
-  console.log(run('wmic', ['process', 'where', "name='msedgewebview2.exe'", 'get', 'CommandLine']).slice(0, 3000));
+  const powershell = (script) => run('powershell', ['-NoProfile', '-Command', script]);
+  console.log(`web view command lines:\n${powershell("Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine }").slice(0, 4000)}`);
+  console.log(`listening ports of the web view and the application:\n${powershell("$ids = (Get-Process msedgewebview2,openvision-studio -ErrorAction SilentlyContinue).Id; Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess } | Format-Table -AutoSize LocalAddress,LocalPort,OwningProcess | Out-String")}`);
+  console.log(`DevToolsActivePort files:\n${powershell(`Get-ChildItem -Recurse -Filter DevToolsActivePort -Path '${work}', $env:LOCALAPPDATA -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName + ': ' + ((Get-Content $_.FullName) -join ' ') }`)}`);
+  console.log(`environment seen by the scenarios: OV_E2E_DEVTOOLS_PORT=${PORT}, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${PORT}`);
 }
 app.kill();
 process.exit(0);

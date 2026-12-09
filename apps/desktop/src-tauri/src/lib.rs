@@ -292,6 +292,31 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
 
 /// Starts the application. A workflow path given as the first command-line
 /// argument is opened at start-up.
+/// The application's context. In debug builds, `OV_E2E_DEVTOOLS_PORT`
+/// opens the web view's debugging endpoint on that port for the end-to-end
+/// scenarios: the browser arguments are set on the window itself, because
+/// the window's own arguments are always passed to WebView2 (the
+/// `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` variable alone did not open the
+/// endpoint on hosted Windows runners). Release builds ignore the variable.
+fn context() -> tauri::Context<tauri::Wry> {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    if let Some(port) = std::env::var("OV_E2E_DEVTOOLS_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+    {
+        for window in &mut context.config_mut().app.windows {
+            // wry's defaults, which a value of our own replaces.
+            window.additional_browser_args = Some(format!(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+                 --remote-debugging-port={port}"
+            ));
+        }
+    }
+    context
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::new(Arc::new(build_registry()?));
     // The in-memory journal of the example extension, so that workflows
@@ -340,7 +365,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             run_progress,
             get_last_run,
         ])
-        .run(tauri::generate_context!())?;
+        .run(context())?;
     Ok(())
 }
 
