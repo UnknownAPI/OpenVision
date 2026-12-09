@@ -170,8 +170,11 @@ specification; partial rows and what each still lacks):
 - [x] 46 MCP: audit (docs corrected to the code's permissions), `sample_image`,
       stdio protocol test of every M5 tool. Batch cancel is wired through the
       request token (tested over stdio for `run_workflow` only).
-- [ ] 53 performance and memory: the measurement list of spec §26.
-- [ ] 54 macOS: CI feasibility, honest documentation.
+- [x] 53 performance and memory: `m5_bench` on Windows 11 (benchmark-results.md);
+      web-view frame rates, hit testing and app memory not measured.
+- [~] 54 macOS: `macos-latest` added to the headless and desktop CI jobs;
+      platforms.md (no interaction harness for WKWebView, manual procedure).
+      Check the first CI run with macOS.
 - [ ] 55, 56: documentation and final acceptance review.
 
 ## Verification environment

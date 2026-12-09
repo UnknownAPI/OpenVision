@@ -425,3 +425,88 @@ discarded): median 8.67 ms wall-clock (5.50–9.17 ms), process start,
 compilation and report included. The largest resident set of those
 processes was 13.4 MiB (`getrusage` of the children). A batch keeps only the
 published outputs per sample, not images or traces.
+
+### Milestone 5 workloads on Windows (2026-12-09)
+
+Machine: Intel Core Ultra 7 356H (16 cores, 16 logical processors), 31 GiB,
+Windows 11 Pro 10.0.26300, on mains power, other applications open; release
+profile. Not comparable with the Linux container figures above.
+
+```sh
+cargo run --release -p ov-cli --example m5_bench
+```
+
+Medians (11–2001 repetitions, see the source). Synthetic images; the
+dataset and the workflow are those of `examples/vision-studio`.
+
+#### Histograms and profiles
+
+| Image | Format | Histogram, whole | Histogram, 256×256 | Profile, 1000 px |
+| --- | --- | ---: | ---: | ---: |
+| 1920×1200 | Gray8 | 1.26 ms | 38.3 µs | 69.1 µs |
+| 1920×1200 | Rgb8 | 2.46 ms | 65.4 µs | 59.9 µs |
+| 6000×4000 | Gray8 | 12.00 ms | 33.9 µs | 62.4 µs |
+| 6000×4000 | Rgb8 | 27.78 ms | 77.7 µs | 65.7 µs |
+
+#### Dataset thumbnails (256 px, reading and decoding the PGM file included)
+
+| Image | File | Thumbnail |
+| --- | ---: | ---: |
+| 1920×1200 Gray8 | 2.2 MiB | 1.62 ms |
+| 6000×4000 Gray8 | 22.9 MiB | 17.24 ms |
+
+#### Overlays: placing into another frame and the bytes sent
+
+| Primitives | Place (`place_overlays`) | Serialize | JSON bytes |
+| ---: | ---: | ---: | ---: |
+| 10 | 0.6 µs | 1.4 µs | 0.9 KiB |
+| 100 | 3.8 µs | 12.2 µs | 9.0 KiB |
+| 1000 | 65.9 µs | 150.1 µs | 93.5 KiB |
+| 10000 | 718.2 µs | 1.88 ms | 973.9 KiB |
+
+#### Debugger overhead (`part_check`, nominal part, session run and result)
+
+| Run | Median |
+| --- | ---: |
+| without debugger | 857.1 µs |
+| with `DebugControl`, no breakpoints | 857.0 µs |
+
+#### Batch overhead (`parts.ovdata.json`, 9 samples, in process)
+
+| | Median |
+| --- | ---: |
+| whole batch (`begin_batch` + `execute`) | 3.56 ms |
+| per sample in the batch | 395.4 µs |
+| sum of single runs of the same samples (medians) | 5.31 ms |
+
+Reading the tables:
+
+- A whole-image histogram is linear in the pixels (14 ms for 24 Mpx grey);
+  a region or a profile costs well under 0.1 ms, independent of the image.
+- A thumbnail is dominated by reading and decoding the file: 1.3 ms for a
+  2.2 MiB PGM, 14 ms for 22.9 MiB. The desktop asks for thumbnails only for
+  rows scrolled into view and keeps at most 2000 (80 px), so a dataset is
+  never held at full resolution.
+- Overlays scale linearly: 10 000 closed polylines are placed in 0.7 ms and
+  serialized in ~1.7–1.9 ms to ~1 MiB of JSON.
+- Running under the debugger without breakpoints costs nothing measurable
+  (857.1 against 857.0 µs; earlier, shorter runs differed by ±7 % in either
+  direction, which is the noise of this machine).
+- A batch costs less per sample (0.40 ms) than single session runs
+  (5.31 ms for the nine samples, 0.59 ms each), because it keeps only the
+  published outputs and no images, trace or result view.
+- `ov batch … --json` over the nine samples as a process (Windows
+  PowerShell 5.1 starting `target/release/ov.exe`, 12 runs, the first two
+  discarded): 14.7–19.7 ms wall-clock including process start; peak working
+  set 8.5–8.7 MiB (`Process.PeakWorkingSet64`, polled until exit, so a
+  lower bound).
+- In the built **debug** application (`e2e/large-image.mjs`, same machine):
+  run click to the first frame of a 6000×4000 image, loading the 24 MB PGM
+  included, 411 ms; `1` (100 %) to the visible tiles drawn, 64 ms.
+
+Not measured (no figure is claimed): frame rates of zooming and panning,
+hit testing and ROI manipulation in the web view, overlay drawing time in
+the canvas, and the desktop application's memory. Bounds are by design,
+not measurement: the tile cache is an LRU of 256 MiB, pinned images are at
+most 16 and 1 GiB and share pixels with the run that made them (no copy),
+a batch keeps no images.

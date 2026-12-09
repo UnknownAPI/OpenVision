@@ -412,10 +412,11 @@ bar shows how many nodes and iterations have run. See
 
 Stated so that nothing here is mistaken for more than it is.
 
-- **Windows only verified.** The application was built and exercised on
-  Windows 11. The code has no platform-specific parts and CI is configured to
-  build it on Linux, but it has not been run on Linux or macOS, and the CI
-  workflow itself has not run yet (nothing has been pushed).
+- **Windows only verified in use.** The application is exercised on
+  Windows (CI and Windows 11). CI builds it on Linux and macOS too, which
+  proves only that it compiles there; see [platforms.md](platforms.md) for
+  why there is no automated interaction test on macOS and for a manual
+  procedure.
 - **Native dialogs are not covered by automation.** Open, Save As and the
   "discard changes?" confirmation use operating-system dialogs, which the
   end-to-end test cannot drive. The logic around them is unit tested with a
