@@ -13,10 +13,9 @@ ts = ["dep:ts-rs"]
 [dependencies]
 ts-rs = { workspace = true, optional = true }
 serde.workspace = true
-thiserror.workspace = true
-
-[dev-dependencies]
+# JSON arguments and results of agent tools (re-exported for extensions).
 serde_json.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

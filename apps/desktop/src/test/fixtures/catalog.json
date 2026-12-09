@@ -1,4 +1,42 @@
 {
+  "agent_tools": [
+    {
+      "description": "Checks a ring (centre, inner and outer radius, frame) against the rules of `example.annulus` and returns it as a workflow literal with its area and the area of its hole. Pure: reads no workflow, image or file.",
+      "extension": "example.spatial",
+      "id": "example.annulus.describe",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "frame": {
+            "default": "image",
+            "type": "string"
+          },
+          "inner_radius": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "outer_radius": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "inner_radius",
+          "outer_radius"
+        ],
+        "type": "object"
+      },
+      "title": "Describe an annulus"
+    }
+  ],
   "expression_language": {
     "keywords": [
       "true",

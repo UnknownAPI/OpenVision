@@ -11,11 +11,12 @@
 
 use std::f64::consts::TAU;
 
+use ov_core::serde_json::{self, json};
 use ov_core::{
-    Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId, InputDefinition,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition, PortId,
-    Registrar, RegistryError, SDK_VERSION, Shape, Type, TypeDefinition, TypeId, Value, Version,
-    core_types, stateless,
+    AgentToolDefinition, Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId,
+    InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay,
+    OverlayDefinition, PortId, Registrar, RegistryError, SDK_VERSION, Shape, Type, TypeDefinition,
+    TypeId, Value, Version, core_types, stateless,
 };
 
 pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
@@ -244,6 +245,7 @@ impl Extension for ExampleSpatialExtension {
         );
         registrar.register_struct_nodes(&definition, "Regions/Example")?;
         crate::shift::register(registrar)?;
+        registrar.register_agent_tool(describe_tool());
         registrar.register_overlay(
             OverlayDefinition::new(ANNULUS, |value| Ok(Ring::read(value)?.overlay()))
                 .with_handles(|value, handle, x, y| Ring::read(value)?.moved(handle, x, y)),
@@ -298,6 +300,62 @@ impl Extension for ExampleSpatialExtension {
         );
         Ok(())
     }
+}
+
+/// An agent tool: checks a proposed ring and returns it as the literal a
+/// workflow takes, with its area, so an agent can build a valid
+/// `example.annulus` constant without reading the type's rules.
+fn describe_tool() -> AgentToolDefinition {
+    AgentToolDefinition::new(
+        "example.annulus.describe",
+        "Describe an annulus",
+        "Checks a ring (centre, inner and outer radius, frame) against the rules of \
+         `example.annulus` and returns it as a workflow literal with its area and the area of \
+         its hole. Pure: reads no workflow, image or file.",
+        json!({
+            "type": "object",
+            "properties": {
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "frame": {"type": "string", "default": "image"},
+                "inner_radius": {"type": "number", "minimum": 0},
+                "outer_radius": {"type": "number", "exclusiveMinimum": 0}
+            },
+            "required": ["x", "y", "inner_radius", "outer_radius"],
+            "additionalProperties": false
+        }),
+        |args| {
+            let number = |name: &str| {
+                args.get(name)
+                    .and_then(serde_json::Value::as_f64)
+                    .ok_or_else(|| format!("`{name}` is not a number"))
+            };
+            let frame = match args.get("frame") {
+                None => "image".to_owned(),
+                Some(serde_json::Value::String(frame)) => frame.clone(),
+                Some(_) => return Err("`frame` is not a string".into()),
+            };
+            let ring = Ring {
+                x: number("x")?,
+                y: number("y")?,
+                frame,
+                inner: number("inner_radius")?,
+                outer: number("outer_radius")?,
+            };
+            let problem = check(&ring.value()).err();
+            Ok(json!({
+                "valid": problem.is_none(),
+                "problem": problem,
+                "literal": {
+                    "center": {"x": ring.x, "y": ring.y, "frame": ring.frame},
+                    "inner_radius": ring.inner,
+                    "outer_radius": ring.outer
+                },
+                "area": std::f64::consts::PI * (ring.outer.powi(2) - ring.inner.powi(2)),
+                "hole_area": std::f64::consts::PI * ring.inner.powi(2)
+            }))
+        },
+    )
 }
 
 #[cfg(test)]
@@ -362,5 +420,22 @@ mod tests {
         let crossed = ring(2.0).moved("inner", 17.0, 20.0).unwrap();
         assert!(check(&crossed).is_err());
         assert!(ring(2.0).moved("rim", 0.0, 0.0).is_err());
+    }
+
+    #[test]
+    fn the_agent_tool_returns_a_checked_literal() {
+        let tool = describe_tool();
+        let good = tool
+            .call(&json!({"x": 1, "y": 2, "inner_radius": 1, "outer_radius": 2, "frame": "part"}))
+            .unwrap();
+        assert_eq!(good["valid"], true);
+        assert_eq!(good["literal"]["center"]["frame"], "part");
+        assert!((good["area"].as_f64().unwrap() - 3.0 * std::f64::consts::PI).abs() < 1e-9);
+        let crossed = tool
+            .call(&json!({"x": 0, "y": 0, "inner_radius": 3, "outer_radius": 2}))
+            .unwrap();
+        assert_eq!(crossed["valid"], false);
+        assert!(crossed["problem"].as_str().unwrap().contains("inner"));
+        assert!(tool.call(&json!({"x": "a"})).is_err());
     }
 }

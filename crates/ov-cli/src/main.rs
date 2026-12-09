@@ -607,6 +607,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             functions: Vec<FunctionEntry<'a>>,
             expression_language: ov_engine::ExpressionLanguage,
             operations: Vec<ov_engine::OperationDescription>,
+            agent_tools: Vec<ov_core::AgentToolDescription>,
         }
         print_json(
             "openvision.catalog",
@@ -623,6 +624,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                 functions: function_entries(registry),
                 expression_language: ov_engine::expression_language(),
                 operations: ov_engine::operations(),
+                agent_tools: registry.agent_tools().collect(),
             },
         )?;
         return Ok(ExitCode::SUCCESS);

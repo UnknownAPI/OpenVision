@@ -40,6 +40,9 @@ pub struct Catalog {
     /// The structured operations a node can be instead of an instance of a
     /// registered type. They are part of the engine, not of an extension.
     pub operations: Vec<CatalogOperation>,
+    /// Operations extensions offer to programs and agents
+    /// (`Registrar::register_agent_tool`): pure, JSON in and out.
+    pub agent_tools: Vec<ov_core::AgentToolDescription>,
 }
 
 /// A kind of structured operation, by the key it has in a workflow file.
@@ -506,6 +509,20 @@ impl RunJob {
     }
 }
 
+/// Values for one run that are not part of the document
+/// ([`Session::begin_run_with`]).
+#[derive(Clone, Debug, Default)]
+pub struct RunRequest {
+    /// Run inputs, decoded against the declared types; they take precedence
+    /// over the layout's run inputs.
+    pub inputs: BTreeMap<InterfaceId, Literal>,
+    /// Values of configuration variables for this run.
+    pub variables: BTreeMap<VariableId, Literal>,
+    pub budget: Budget,
+    /// Stops the run when cancelled; a new token when absent.
+    pub cancel: Option<CancellationToken>,
+}
+
 /// One open workflow document with its layout, history and last run.
 ///
 /// The session owns the authoritative [`Workflow`]. It has no dependency on
@@ -601,6 +618,7 @@ impl Session {
                 .collect(),
             expression_language: expression_language(),
             operations: edit::operations(),
+            agent_tools: self.registry.agent_tools().collect(),
         }
     }
 
@@ -1311,14 +1329,48 @@ impl Session {
     /// Fails if the workflow has errors or a run input does not fit its
     /// declared type.
     pub fn begin_run(&mut self) -> Result<RunJob, SessionError> {
+        self.begin_run_with(&RunRequest::default())
+    }
+
+    /// Like [`Session::begin_run`], with values for this run only: inputs
+    /// and configuration variables of `request` take precedence over the
+    /// layout's, the run is limited by `request.budget` and stopped by
+    /// `request.cancel` when one is given. Used by programs and agents that
+    /// run a document without changing what the editor shows as run inputs.
+    pub fn begin_run_with(&mut self, request: &RunRequest) -> Result<RunJob, SessionError> {
         let compiled = compile(&self.workflow, &self.registry);
         let Some(plan) = compiled.plan else {
             return Err(SessionError::Invalid {
                 diagnostics: compiled.diagnostics,
             });
         };
+        for id in request.inputs.keys() {
+            if !self.workflow.inputs.contains_key(id) {
+                return Err(SessionError::RunInput {
+                    id: id.clone(),
+                    message: "the workflow declares no such input".into(),
+                });
+            }
+        }
+        for id in request.variables.keys() {
+            let configurable = self
+                .workflow
+                .variables
+                .get(id)
+                .is_some_and(|variable| variable.scope == VariableScope::Configuration);
+            if !configurable {
+                return Err(SessionError::RunVariable {
+                    id: id.clone(),
+                    message: "the workflow declares no configuration variable of that name".into(),
+                });
+            }
+        }
+        let mut run_inputs = self.layout.run_inputs.clone();
+        run_inputs.extend(request.inputs.clone());
+        let mut run_variables = self.layout.run_variables.clone();
+        run_variables.extend(request.variables.clone());
         let mut inputs = BTreeMap::new();
-        for (id, literal) in &self.layout.run_inputs {
+        for (id, literal) in &run_inputs {
             let Some(declaration) = self.workflow.inputs.get(id) else {
                 continue;
             };
@@ -1332,7 +1384,7 @@ impl Session {
             inputs.insert(id.clone(), value);
         }
         let mut variables = BTreeMap::new();
-        for (id, literal) in &self.layout.run_variables {
+        for (id, literal) in &run_variables {
             // A value left over for a variable that no longer exists or is
             // no longer configurable is not the user's current intent.
             let Some(declaration) = self
@@ -1352,7 +1404,7 @@ impl Session {
                 })?;
             variables.insert(id.clone(), value);
         }
-        let cancel = CancellationToken::new();
+        let cancel = request.cancel.clone().unwrap_or_default();
         self.cancel = Some(cancel.clone());
         let progress = Arc::new(ov_engine::RunProgress::default());
         self.progress = Some((std::time::Instant::now(), Arc::clone(&progress)));
@@ -1371,7 +1423,7 @@ impl Session {
                 base_dir,
                 cancel,
                 variables,
-                budget: Budget::default(),
+                budget: request.budget.clone(),
                 // An editor shows values inside subgraphs as well.
                 trace: TraceOptions {
                     level: ov_engine::TraceLevel::Debug,

@@ -5,6 +5,7 @@
 //! mechanism. It contains no workflow, scheduling or UI logic and depends on
 //! nothing else in the workspace. See `docs/extension-sdk.md`.
 
+pub mod agent_tool;
 pub mod cancel;
 pub mod core_types;
 pub mod diagnostics;
@@ -20,6 +21,7 @@ pub mod structs;
 pub mod types;
 pub mod value;
 
+pub use agent_tool::{AgentToolDefinition, AgentToolDescription, AgentToolFn};
 pub use cancel::CancellationToken;
 pub use diagnostics::{Diagnostic, Location, Severity, TextSpan};
 pub use function::{
@@ -47,6 +49,8 @@ pub use registry::{
     TypeError, ValueCheck, Version,
 };
 pub use resources::Resources;
+/// The JSON library of agent tools, so extensions need no dependency of their own.
+pub use serde_json;
 pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
 pub use types::{
     BaseDimension, Capability, Dimension, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr,
