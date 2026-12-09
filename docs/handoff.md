@@ -215,3 +215,8 @@ locally at each pushed commit of 2026-12-09.
   the five nodes (0 checks) — a start-up flake; the next run passed.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).
+- `compare.mjs` timed out in CI waiting for the main pane to zoom while two
+  panes are linked (runs 48414602234 on `db8ed9e` and 48417228286 on
+  `a457174`, windows-latest); it passed in CI run 48420568293 on `5312229`
+  and in every local run. Cause unknown; the scenario now reports the
+  wheel counts, links and areas of both panes when it fails.
