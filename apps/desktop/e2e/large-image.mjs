@@ -208,6 +208,12 @@ async function main() {
   await page.click('[aria-label="Histogram"]');
 
   console.log('keyboard: pan and fit');
+  // The toolbar buttons had the focus: give it back to the viewer with a click.
+  v = await viewer.settled('the viewer after the analysis');
+  const inside = { x: v.area.left + v.area.width / 2, y: v.area.top + v.area.height / 2 };
+  await page.mouse('mousePressed', inside.x, inside.y);
+  await page.mouse('mouseReleased', inside.x, inside.y);
+  v = await viewer.settled('the viewer focused');
   const before = v.view;
   for (let i = 0; i < 5; i++) await key('ArrowRight', 'ArrowRight', 39);
   v = await viewer.settled('the panned view', `v.view.x !== ${before.x}`, 60_000);

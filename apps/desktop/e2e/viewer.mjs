@@ -18,7 +18,27 @@ export function viewerTools(page) {
    * the snapshot) holds; returns that snapshot.
    */
   async function settled(description, condition = 'true', waitMs = 20_000) {
-    await page.waitFor(`(() => { const v = ${VIEWER}; return !!(v && v.ready && v.drawn && (${condition})); })()`, description, waitMs);
+    try {
+      await page.waitFor(`(() => { const v = ${VIEWER}; return !!(v && v.ready && v.drawn && (${condition})); })()`, description, waitMs);
+    } catch (error) {
+      // Say what the viewer was doing instead.
+      const v = await snapshot().catch(() => null);
+      const state = v && {
+        ready: v.ready,
+        drawn: v.drawn,
+        mode: v.mode,
+        devicePixelRatio: v.devicePixelRatio,
+        canvas: v.canvas,
+        area: v.area,
+        view: v.view,
+        tiles: v.tiles,
+        editing: v.editing,
+        handles: v.handles.length,
+        analysis: v.analysis && { tool: v.analysis.tool, error: v.analysis.error },
+      };
+      error.message += `\nviewer: ${JSON.stringify(state)}`;
+      throw error;
+    }
     return snapshot();
   }
 

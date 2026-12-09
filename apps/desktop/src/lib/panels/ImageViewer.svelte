@@ -278,7 +278,14 @@
     const query = window.matchMedia(`(resolution: ${ratio}dppx)`);
     const changed = () => (ratio = window.devicePixelRatio || 1);
     query.addEventListener('change', changed);
-    return () => query.removeEventListener('change', changed);
+    // Not every change of the ratio is reported to the media query (an
+    // emulated one, a window moved between screens on some systems): a
+    // resize event is the other signal.
+    window.addEventListener('resize', changed);
+    return () => {
+      query.removeEventListener('change', changed);
+      window.removeEventListener('resize', changed);
+    };
   });
 
   // Tiles of full or reduced resolution where the view needs more detail
