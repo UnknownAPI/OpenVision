@@ -10,7 +10,7 @@ Last updated: 2026-12-09.
 | Branch | Content | State |
 | --- | --- | --- |
 | `main` | Milestones 1–4 and 4.5 | PR #3 merged at `1638969` on 2026-12-09 (owner's authorisation in the M5 brief) |
-| `claude/m5-vision-studio` | Milestone 5 (professional vision studio) | in progress, draft PR #4 against `main`; merging needs the owner's approval |
+| `claude/m5-vision-studio` | Milestone 5 (professional vision studio) | complete; PR #4 against `main`, merge authorised by the owner under conditions (see Next task) |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry`, `claude/m4.5-agent-access` | merged work | still on the remote; deleting them needs the owner's approval |
 
 ## Where things stand
@@ -139,31 +139,37 @@ Last updated: 2026-12-09.
   each; polygon edge handles insert vertices. `roi-editing.mjs` (44 checks)
   drives it in the built app. ADR 0025 amended.
 
+- **Closing M5 (2026-12-09, after the owner's M6 brief).** Linked views
+  through a shared spatial anchor (ADR 0032, `ov_session::relate`); raster
+  overlays as handles with colour maps and `std.draw.mask/heatmap/raster/
+  render` (ADR 0033, `examples/raster-overlays`); the viewer's temporary
+  measurement tools through the calibration query (`measure_image`,
+  `image_calibration`); application-defined outcomes in datasets and
+  batches (dataset format 2, `openvision.batch` version 2,
+  `examples/inspection-outcomes`); raster and desktop performance figures
+  (`m5_bench`, `e2e/measure-desktop.mjs`), which led to colour tables for
+  rasters. `e2e/rasters.mjs` is the eighteenth scenario. The M6
+  specification is saved as specifications/m6-classical-vision.md.
+
 ## Next task
 
-The owner's review of Milestone 5 (draft PR #4). Do not begin M6 and do
-not merge without the owner's approval.
+All 56 Milestone 5 criteria are done (roadmap, Milestone 5 table). The
+owner authorised merging PR #4 once CI is green on its head, every
+criterion holds, no correctness or data-loss issue is open and the PR
+contains only the intended changes; then synchronise `main` and start
+Milestone 6 on `claude/m6-classical-vision`
+([specifications/m6-classical-vision.md](specifications/m6-classical-vision.md)):
+OpenCV strategy and ADR, reproducible native builds, the coverage
+inventory, the first OpenCV-backed node through the public SDK, verified
+through CLI, desktop and MCP. The M6 PR is not to be merged without the
+owner's explicit approval.
 
-Of the 56 criteria, 53 are done and 3 partial (roadmap, Milestone 5 table):
-
-- **9 linked views:** views of images with the same size, frame and origin
-  are linked and driven in the built app (`compare.mjs`); synchronising
-  images of different geometry through their frames is not implemented.
-- **17 overlay nodes:** `std.draw`, `std.draw.merge`, text, dimensions,
-  conditional styling by expressions are done; raster masks, heatmaps,
-  transform/filter nodes and rendering overlays into an image are not
-  (raster overlays need a transport design: images never pass through JSON).
-- **24 exploratory measurements:** distance and angle through the profile
-  tool, uncalibrated; calibrated units need a generic calibration contract
-  in the SDK; circle, rectangle and area tools are not built.
-
-Smaller gaps recorded in their rows: removing a polygon vertex in the image
-(19), layer purposes and presets (12–14), importing a function from another
-workflow (44), web-view frame rates and app memory (53), macOS untested in
-use (54, platforms.md has the manual procedure).
-
-The owner decides whether these are accepted as deferred (PR ready for
-review) or finished first.
+Smaller gaps recorded in their rows, not criteria of their own: removing a
+polygon vertex in the image (19), layer purposes and presets (12–14),
+importing a function from another workflow (44), ROI synchronisation
+across panes (9, optional), a calibrated measurement driven in the built
+app (24, covered headless and in vitest), GPU compositing and a release
+build of the application not measured (53), macOS untested in use (54).
 
 ## Verification environment
 
