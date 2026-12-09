@@ -58,7 +58,7 @@ pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use session::{
     Catalog, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus, DocumentState, ErrorView,
     ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PauseView,
-    PausedVariable, PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome,
+    PausedGraph, PausedVariable, PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome,
     RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
 };
 

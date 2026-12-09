@@ -20,14 +20,16 @@
 //! ends a pause at once.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use ov_core::{CancellationToken, NodeId, PortId, SubgraphId, Value, VariableId};
 use serde::{Deserialize, Serialize};
 
-/// The outputs and variables of a graph being executed.
-pub(crate) type FrameValues = (Vec<(NodeId, PortId, Value)>, Vec<(VariableId, Value)>);
+/// The outputs (of nodes that have run, in run order) and the variables
+/// that hold a value, of a graph being executed.
+pub type FrameValues = (Vec<(NodeId, PortId, Value)>, Vec<(VariableId, Value)>);
 
 /// Where around a node execution pauses.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -94,6 +96,8 @@ pub enum PauseReason {
     Breakpoint,
     Step,
     Pause,
+    /// The node a person asked the run to go on to ([`DebugControl::run_to`]).
+    RunTo,
 }
 
 /// The run as it waits: where, why, and the values of the graph it is in.
@@ -109,6 +113,10 @@ pub struct PausePoint {
     pub values: Vec<(NodeId, PortId, Value)>,
     /// Variables of this graph that hold a value.
     pub variables: Vec<(VariableId, Value)>,
+    /// The values of each graph around this one (outermost first, one per
+    /// frame) as they were when it ran the subgraph: the locals of the
+    /// callers, as far as they had run.
+    pub around: Vec<FrameValues>,
 }
 
 impl PausePoint {
@@ -134,6 +142,8 @@ struct DebugState {
     mode: Mode,
     paused: Option<PausePoint>,
     pauses: u64,
+    /// Where the run goes on to and pauses once ([`DebugControl::run_to`]).
+    target: Option<Breakpoint>,
 }
 
 /// The debugger's side of one run, shared between the thread that runs it
@@ -167,6 +177,7 @@ impl DebugControl {
                 },
                 paused: None,
                 pauses: 0,
+                target: None,
             }),
             wake: Condvar::new(),
         })
@@ -188,6 +199,20 @@ impl DebugControl {
     /// Where the run waits, if it does.
     pub fn paused(&self) -> Option<PausePoint> {
         self.lock().paused.clone()
+    }
+
+    /// Runs on to `target` (a node of a graph, before or after it) and
+    /// pauses there once, as at a breakpoint that is then removed; any
+    /// pause before it (a breakpoint) also ends it. Resumes a paused run;
+    /// a running one, or one not started, goes on to it.
+    pub fn run_to(&self, target: Breakpoint) {
+        let mut state = self.lock();
+        state.target = Some(target);
+        if state.paused.take().is_some() {
+            state.mode = Mode::Run;
+            drop(state);
+            self.wake.notify_all();
+        }
     }
 
     /// Applies a command. Returns false when it does not apply: a step or
@@ -232,6 +257,7 @@ impl DebugControl {
     pub(crate) fn reach(
         &self,
         frames: &[DebugFrame],
+        around: &[Rc<FrameValues>],
         node: &NodeId,
         when: BreakWhen,
         cancel: &CancellationToken,
@@ -247,13 +273,15 @@ impl DebugControl {
             _ => None,
         };
         let subgraph = frames.last().map(|frame| &frame.subgraph);
-        let breakpoint = state
-            .breakpoints
-            .iter()
-            .any(|b| b.when == when && &b.node == node && b.subgraph.as_ref() == subgraph);
-        if (stepping.is_none() && !breakpoint) || cancel.is_cancelled() {
+        let here =
+            |b: &Breakpoint| b.when == when && &b.node == node && b.subgraph.as_ref() == subgraph;
+        let breakpoint = state.breakpoints.iter().any(here);
+        let reached = state.target.as_ref().is_some_and(here);
+        if (stepping.is_none() && !breakpoint && !reached) || cancel.is_cancelled() {
             return Duration::ZERO;
         }
+        // Any pause ends a run to a node.
+        state.target = None;
         let started = Instant::now();
         let (values, variables) = values();
         state.pauses += 1;
@@ -264,11 +292,13 @@ impl DebugControl {
             when,
             reason: match stepping {
                 _ if breakpoint => PauseReason::Breakpoint,
+                _ if reached => PauseReason::RunTo,
                 Some(reason) => reason,
                 None => PauseReason::Breakpoint,
             },
             values,
             variables,
+            around: around.iter().map(|values| (**values).clone()).collect(),
         });
         // The pause is the one that was asked for; the next is decided by
         // the command that ends it.

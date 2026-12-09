@@ -25,14 +25,22 @@ can be changed while the run is running or paused. They belong to the
 editor, not to the workflow file.
 
 Steps only pause *before* nodes. *After* points are reached only by
-breakpoints.
+breakpoints and by running to a node.
+
+**Run to node.** `DebugControl::run_to(target)` goes on to a node of a
+graph (before or after it) and pauses there once, as at a breakpoint that
+is removed when reached (reason *run to*). Any pause before it, at a
+breakpoint for instance, ends it. Given while paused, it resumes the run;
+given with a new debug run, it is where that run first pauses (unless a
+breakpoint comes first). If the run never reaches the node, it runs to its
+end.
 
 ## What is shown while paused
 
 `ov_engine::PausePoint` (in a frontend: `ov_session::PauseView`):
 
 - the node and whether the run waits before or after it, and why
-  (breakpoint, step, pause);
+  (breakpoint, step, run to, pause);
 - the frames: the structured operations, outermost first, whose subgraph
   runs the node is inside, with the body's role and the loop iteration;
 - the values of the graph the node is in: every output of a node of that
@@ -40,8 +48,14 @@ breakpoints.
   and its execution and state variables that hold a value (constants are
   those of the file). Images come with handles.
 
-Values of graphs around the paused one, and of subgraph runs that have
-finished, are not part of the pause. They are in the run's report when
+- the graphs around the paused one (`around`, outermost first, one per
+  frame): their outputs and variables as they were when the structured
+  operation started the subgraph run the pause is in — the values the
+  callers had computed. The debugger keeps them only in a debug run: a
+  snapshot (images shared, not copied) is taken when a structured
+  operation starts.
+
+Values of subgraph runs that have finished are not part of the pause. They are in the run's report when
 the run ends, bounded by the trace limits like every report
 (`docs/execution-model.md`). A value that has not been computed yet is not
 shown; there is no value to show.
@@ -69,24 +83,29 @@ shown; there is no value to show.
 - `ov-session`: `RunRequest::debug`; `Session::pause_view` presents a
   `PausePoint` with image handles (the previous pause's images are
   released; a finished run releases the last ones).
-- Desktop (Tauri): `debug_workflow(breakpoints, pause_at_start)` returns the
-  run when it ends; `debug_state`, `debug_command`, `set_breakpoints`;
-  `cancel_run` stops it.
+- Desktop (Tauri): `debug_workflow(breakpoints, pause_at_start, run_to)`
+  returns the run when it ends; `debug_state`, `debug_command`,
+  `set_breakpoints`, `debug_run_to(target)`; `cancel_run` stops it.
 - Desktop editor: *Break before / after* in the inspector, a red dot on
   the node; *Debug* in the toolbar (Ctrl+F5; Ctrl+Shift+F5 or Shift+click
   pauses before the first node); continue (F8), step over (F10), step into
   (F11), step out (Shift+F11), pause; the paused node is outlined and
   marked; the *Debug* tab lists where the run waits, the frames, the values
   and the breakpoints. While paused in the graph the canvas shows, the
-  inspector shows the paused values. An image of the pause is looked at by
-  pinning it (*View*). An automatic recomputation never starts while a
-  debug run is in progress.
+  inspector shows the paused values (*Paused run (so far)*). *Run to here*
+  in the inspector runs to the node (starting a debug run if none is in
+  progress). Images of the pause, of the paused graph and of the graphs
+  around it, are listed in the image viewer (*Paused run*) and shown by
+  *View* without pinning; they go when the pause ends. *Pin* keeps one
+  beyond it. The graphs around are listed under *Around* in the Debug tab.
+  An automatic recomputation never starts while a debug run is in progress.
 
 ## Not implemented
 
-- Run to node, and breakpoints with conditions or hit counts.
-- Showing paused images in the image viewer without pinning them, and
-  values of the graphs around a paused subgraph.
+- Breakpoints with conditions or hit counts; running to a node of a
+  particular iteration.
+- Values of a graph around a paused one computed *after* it started the
+  subgraph (none can be: it waits for the subgraph).
 - Debugging from `ov` or the MCP server (both run without a debugger).
 - Reverse execution or stepping back. Selecting an earlier trace event
   shows recorded values (the trace view); it never executes anything.

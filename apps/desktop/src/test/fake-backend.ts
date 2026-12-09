@@ -327,8 +327,8 @@ export class FakeBackend implements Backend {
   /** Where the fake debug run waits. */
   pausedAt: PauseView | null = null;
   #resume: (() => void) | null = null;
-  debugWorkflow = (breakpoints: Breakpoint[], pauseAtStart: boolean) =>
-    this.#answer('debugWorkflow', [breakpoints, pauseAtStart], () => this.#debugOnce()).then((run) => run);
+  debugWorkflow = (breakpoints: Breakpoint[], pauseAtStart: boolean, runTo: Breakpoint | null = null) =>
+    this.#answer('debugWorkflow', [breakpoints, pauseAtStart, runTo], () => this.#debugOnce()).then((run) => run);
   async #debugOnce(): Promise<RunView> {
     this.pausedAt = this.pauses.shift() ?? null;
     if (this.pausedAt) await new Promise<void>((resolve) => (this.#resume = resolve));
@@ -348,6 +348,17 @@ export class FakeBackend implements Backend {
       return true;
     });
   setBreakpoints = (breakpoints: Breakpoint[]) => this.#answer('setBreakpoints', [breakpoints], () => undefined);
+  /** As the backend: moves on to the next pause (the one at the target, in a test). */
+  debugRunTo = (target: Breakpoint) =>
+    this.#answer('debugRunTo', [target], () => {
+      if (!this.#resume) return false;
+      this.pausedAt = this.pauses.shift() ?? null;
+      if (!this.pausedAt) {
+        this.#resume?.();
+        this.#resume = null;
+      }
+      return true;
+    });
   cancelRun = () =>
     this.#answer('cancelRun', [], () => {
       // Cancellation ends a pause.

@@ -256,6 +256,13 @@
               {when}
             </label>
           {/each}
+          <button
+            class="ml-auto underline hover:text-foreground disabled:no-underline disabled:opacity-50"
+            title="Debug: go on to this node and pause before it, once (starts a debug run if none is in progress)"
+            disabled={model.debug.active && !model.debug.paused}
+            onclick={() => model.debug.runTo(view.nodeId)}
+            data-testid="run-to-node">run to here</button
+          >
         </div>
       </div>
 
@@ -502,7 +509,7 @@
       {/each}
 
       {#if view.status}
-        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Last run{view.stale ? ' (out of date)' : ''}</div>
+        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{model.debug.paused ? 'Paused run (so far)' : 'Last run'}{view.stale && !model.debug.paused ? ' (out of date)' : ''}</div>
         <div class="px-2 pb-2 text-xs" data-testid="inspector-run">
           <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
           {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}

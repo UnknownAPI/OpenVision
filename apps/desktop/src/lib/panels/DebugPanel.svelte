@@ -12,10 +12,25 @@
   const debug = $derived(model.debug);
   const paused = $derived(debug.paused);
   const outputs = $derived(Object.entries(paused?.node_outputs ?? {}));
+  /** The graphs around the paused one, innermost first, with the frame that runs the next one in. */
+  const around = $derived(
+    paused
+      ? paused.around
+          .map((graph, index) => ({ graph, depth: paused.around.length - index, frame: paused.frames[index]! }))
+          .reverse()
+      : [],
+  );
+  const reasons: Record<string, string> = { breakpoint: 'breakpoint', step: 'step', run_to: 'run to', pause: 'paused' };
 
-  async function view(handle: number, label: string) {
-    const pin = await model.pinImage(handle, label);
-    if (pin) model.pinSelection = pin.info.handle;
+  /** Shows a paused image in the viewer; it is released by the next pause. */
+  function view(depth: number, node: string, port: string) {
+    model.debug.showImage(`paused:${depth}:${node}:${port}`);
+  }
+
+  /** Keeps a paused image beyond the pause. */
+  async function pin(handle: number, label: string) {
+    const pinned = await model.pinImage(handle, label);
+    if (pinned) model.pinSelection = pinned.info.handle;
   }
 </script>
 
@@ -26,7 +41,7 @@
         <span class="font-semibold">Paused {paused.when}</span>
         <span class="font-mono">{paused.node}</span>
         <span class="text-muted-foreground">
-          ({paused.reason === 'breakpoint' ? 'breakpoint' : paused.reason === 'step' ? 'step' : 'paused'})
+          ({reasons[paused.reason] ?? paused.reason})
         </span>
       </div>
       {#if paused.frames.length > 0}
@@ -55,8 +70,11 @@
                   <td class="px-1 py-0.5 text-right">
                     {#if value.image}
                       {@const image = value.image}
-                      <Button variant="outline" size="xs" title="Pin this image to look at it in the image viewer" onclick={() => view(image.handle, `${node}.${value.port} (paused)`)}>
+                      <Button variant="outline" size="xs" title="Show this image in the image viewer while the run is paused" onclick={() => view(0, node, value.port)}>
                         View
+                      </Button>
+                      <Button variant="ghost" size="xs" title="Keep this image after the pause (pin)" onclick={() => pin(image.handle, `${node}.${value.port} (paused)`)}>
+                        Pin
                       </Button>
                     {/if}
                   </td>
@@ -72,6 +90,35 @@
           <div class="flex gap-2"><span class="font-mono">{variable.variable}</span><ValueView value={variable.value} types={model.types} /></div>
         {/each}
       {/if}
+      {#each around as { graph, depth, frame } (depth)}
+        <details class="mt-2" data-testid="debug-around-{depth}" open={depth === 1}>
+          <summary class="cursor-pointer text-[10px] font-semibold text-muted-foreground">
+            Around: the graph that runs {frame.node} → {frame.subgraph}, as it was then
+          </summary>
+          <table class="w-full">
+            <tbody>
+              {#each Object.entries(graph.node_outputs) as [node, values] (node)}
+                {#each values ?? [] as value (value.port)}
+                  <tr class="border-b" data-testid="debug-around-value-{depth}-{node}-{value.port}">
+                    <td class="px-1 py-0.5 font-mono whitespace-nowrap">{node}.{value.port}</td>
+                    <td class="px-1 py-0.5"><ValueView value={value.value} types={model.types} /></td>
+                    <td class="px-1 py-0.5 text-right">
+                      {#if value.image}
+                        <Button variant="outline" size="xs" title="Show this image in the image viewer" onclick={() => view(depth, node, value.port)}>View</Button>
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              {:else}
+                <tr><td class="text-muted-foreground">Nothing had run.</td></tr>
+              {/each}
+            </tbody>
+          </table>
+          {#each graph.variables as variable (variable.variable)}
+            <div class="flex gap-2"><span class="font-mono">{variable.variable}</span><ValueView value={variable.value} types={model.types} /></div>
+          {/each}
+        </details>
+      {/each}
     {:else if debug.active}
       <div class="text-muted-foreground">The debug run is running.</div>
     {:else}

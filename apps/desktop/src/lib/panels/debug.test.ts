@@ -30,6 +30,7 @@ function pause(backend: FakeBackend, sequence: number, node: string, computed: s
     reason: sequence === 1 ? 'breakpoint' : 'step',
     node_outputs: Object.fromEntries(computed.map((id) => [id, outputs[id] ?? []])),
     variables: [],
+    around: [],
   };
 }
 
@@ -56,7 +57,7 @@ describe('the debugger', () => {
     render(Toolbar, { model });
     render(BottomPanel, { model });
     await fireEvent.click(screen.getByTestId('debug-run'));
-    expect(backend.callsTo('debugWorkflow')).toEqual([[[{ node: 'threshold', when: 'before' }], false]]);
+    expect(backend.callsTo('debugWorkflow')).toEqual([[[{ node: 'threshold', when: 'before' }], false, null]]);
     await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('threshold'));
     expect(model.bottomTab).toBe('debug');
     expect(screen.getByTestId('debug-status').textContent).toContain('Paused before');
@@ -84,12 +85,39 @@ describe('the debugger', () => {
     expect(screen.queryByTestId('debug-controls')).toBeNull();
   });
 
+  it('runs on to a node and shows paused images in the viewer without pinning', async () => {
+    const { backend, model } = await ready();
+    backend.pauses = [pause(backend, 1, 'threshold', ['load', 'gray']), { ...pause(backend, 2, 'count', ['load', 'gray', 'invert', 'threshold']), reason: 'run_to' }];
+    model.focusNode('threshold');
+    render(Inspector, { model });
+    render(BottomPanel, { model });
+    render(Toolbar, { model });
+    // No debug run yet: "run to here" starts one that goes to the node.
+    await fireEvent.click(screen.getByTestId('run-to-node'));
+    await waitFor(() => expect(backend.callsTo('debugWorkflow')).toEqual([[[], false, { node: 'threshold', when: 'before' }]]));
+    await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('threshold'));
+    // While paused: on to another node.
+    model.focusNode('count');
+    await waitFor(() => expect(screen.getByTestId('run-to-node')).toBeTruthy());
+    await fireEvent.click(screen.getByTestId('run-to-node'));
+    expect(backend.callsTo('debugRunTo')).toEqual([[{ node: 'count', when: 'before' }]]);
+    await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('run to'));
+    // A paused image is shown by key, and nothing is pinned.
+    expect(model.debug.pausedImages.map((i) => i.key)).toContain('paused:0:gray:image');
+    model.debug.showImage('paused:0:gray:image');
+    expect(model.pins).toHaveLength(0);
+    expect(backend.callsTo('pinImage')).toHaveLength(0);
+    await fireEvent.click(screen.getByTestId('debug-continue'));
+    await waitFor(() => expect(model.debug.active).toBe(false));
+    expect(model.debug.shownImage).toBeNull();
+  });
+
   it('follows breakpoint changes during a debug run and ends a paused run when cancelled', async () => {
     const { backend, model } = await ready();
     backend.pauses = [pause(backend, 1, 'load', [])];
     render(Toolbar, { model });
     const run = model.debug.start(true);
-    expect(backend.callsTo('debugWorkflow')).toEqual([[[], true]]);
+    expect(backend.callsTo('debugWorkflow')).toEqual([[[], true, null]]);
     await waitFor(() => expect(model.debug.paused?.node).toBe('load'));
     await model.debug.toggle('count', 'after');
     expect(backend.callsTo('setBreakpoints')).toEqual([[[{ node: 'count', when: 'after' }]]]);

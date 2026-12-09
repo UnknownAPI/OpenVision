@@ -66,6 +66,8 @@
     info: ImageInfo;
     /** A pinned image (kept from an earlier run): `node` is its label. */
     pinned: boolean;
+    /** An image of the paused debug run (not a result of a finished run). */
+    paused?: boolean;
   }
 
   /** Every image produced by the last run, in execution order, nested ones included. */
@@ -77,7 +79,21 @@
     model.pins.map((pin) => ({ key: `pin:${pin.info.handle}`, node: pin.label, port: '', info: pin.info, pinned: true })),
   );
 
+  /** Images of the paused debug run, shown without pinning while it waits. */
+  const pausedEntries = $derived.by<Entry[]>(() =>
+    model.debug.pausedImages.map((image) => ({
+      key: image.key,
+      node: image.depth === 0 ? image.node : `${image.node} (around)`,
+      port: image.port,
+      info: image.info,
+      pinned: false,
+      paused: true,
+    })),
+  );
+
   const current = $derived.by<Entry | null>(() => {
+    const shownPause = pane === 'primary' ? pausedEntries.find((e) => e.key === model.debug.shownImage) : undefined;
+    if (shownPause) return shownPause;
     if (pane === 'compare') {
       const all = [...images, ...pinnedEntries];
       return all.find((e) => e.key === model.compareKey) ?? pinnedEntries.at(-1) ?? images[0] ?? null;
@@ -90,7 +106,7 @@
     return match ?? images[0] ?? null;
   });
   /** Values are edited in the main pane, over an image of the last run only. */
-  const editable = $derived(pane === 'primary' && current !== null && !current.pinned);
+  const editable = $derived(pane === 'primary' && current !== null && !current.pinned && !current.paused);
   const editTarget = $derived(editable ? model.editTarget : null);
   const editedValue = $derived(editable ? model.editedValue : null);
   const handle = $derived(current?.info.handle);
@@ -101,8 +117,9 @@
    * outputs.
    */
   const scene = $derived.by<SceneLayer[]>(() => {
-    // A pinned image is from an earlier run: this run's overlays are not its own.
-    if (current?.pinned) return [];
+    // A pinned image is from an earlier run, a paused one from a run not
+    // finished: the last run's overlays are not their own.
+    if (current?.pinned || current?.paused) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
     return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups });
   });
@@ -897,6 +914,12 @@
 
   /** Shows the image `key` chosen in the list. */
   function choose(key: string) {
+    const paused = pausedEntries.find((e) => e.key === key);
+    if (paused && pane === 'primary') {
+      model.debug.showImage(key);
+      return;
+    }
+    if (pane === 'primary') model.debug.shownImage = null;
     if (pane === 'compare') {
       model.compareKey = key;
       return;
@@ -1095,7 +1118,7 @@
     <select
       class="ov-select ml-1 min-w-0 flex-1 font-mono font-normal normal-case"
       aria-label="Image output"
-      disabled={images.length + pinnedEntries.length === 0}
+      disabled={images.length + pinnedEntries.length + pausedEntries.length === 0}
       value={current?.key ?? ''}
       onchange={(event) => choose(event.currentTarget.value)}
     >
@@ -1104,6 +1127,13 @@
       {:else}
         <option value="">no images</option>
       {/each}
+      {#if pausedEntries.length > 0 && pane === 'primary'}
+        <optgroup label="Paused run">
+          {#each pausedEntries as entry (entry.key)}
+            <option value={entry.key}>⏸ {entry.node}.{entry.port}</option>
+          {/each}
+        </optgroup>
+      {/if}
       {#if pinnedEntries.length > 0}
         <optgroup label="Pinned">
           {#each pinnedEntries as entry (entry.key)}

@@ -3,6 +3,7 @@
 // Nothing here computes workflow semantics.
 
 import { untrack } from 'svelte';
+import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import { DatasetModel } from './datasets.svelte';
 import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
@@ -746,7 +747,7 @@ export class AppModel {
    * bottom panel where it is.
    */
   async runWorkflow(
-    options: { restart?: boolean; automatic?: boolean; debug?: { pauseAtStart: boolean } } = {},
+    options: { restart?: boolean; automatic?: boolean; debug?: { pauseAtStart: boolean; runTo?: Breakpoint | null } } = {},
   ): Promise<void> {
     if (this.running && !options.restart) return;
     const ticket = ++this.#runTicket;
@@ -771,7 +772,7 @@ export class AppModel {
     const ok = await this.#guard(async () => {
       try {
         this.run = debug
-          ? await this.#backend.debugWorkflow(this.debug.live, debug.pauseAtStart)
+          ? await this.#backend.debugWorkflow(this.debug.live, debug.pauseAtStart, debug.runTo ?? null)
           : await this.#backend.runWorkflow();
       } catch (error) {
         if (toBackendError(error).kind !== 'superseded') throw error;
@@ -783,6 +784,7 @@ export class AppModel {
     if (superseded || ticket !== this.#runTicket) return;
     this.debug.active = false;
     this.debug.paused = null;
+    this.debug.shownImage = null;
     this.running = false;
     this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.

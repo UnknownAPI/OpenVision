@@ -64,14 +64,18 @@ Last updated: 2026-12-09.
   the desktop.
 - **Debugger.** `ov_engine::DebugControl` in `RunOptions::debug` pauses
   the one real run before/after any node at any depth: breakpoints, pause,
-  continue, step over/into/out; cancellation ends a pause; paused time is
+  continue, step over/into/out, run to a node (`run_to`, inspector
+  *Run to here*); a pause carries the values of every graph around it
+  (`around`); paused images show in the viewer without pinning;
+  cancellation ends a pause; paused time is
   excluded from the budget and durations (ADR 0029, docs/debugging.md,
   `crates/ov-engine/tests/debugging.rs`). Session `RunRequest::debug`,
   `Session::pause_view`; Tauri `debug_workflow`, `debug_state`,
-  `debug_command`, `set_breakpoints`; desktop inspector breakpoints,
+  `debug_command`, `set_breakpoints`, `debug_run_to`; desktop inspector breakpoints,
   toolbar controls (Ctrl+F5, F8, F10, F11, Shift+F11), Debug tab. Component
   tests on Linux; `e2e/debugging.mjs` (twelfth scenario) passed with 9
-  checks in CI run 48312297247 on `3232bc0`.
+  checks in CI run 48312297247 on `3232bc0`, and with 14 (run to node,
+  paused images) locally on Windows 11 after the run-to change.
 - **Drawing geometry.** `OverlayDefinition::with_creation(Gesture, …)`,
   `Registry::create_value`, `TypeDefinition::creation`,
   `Session::create_geometry` (through a placement too), Tauri
@@ -143,7 +147,7 @@ specification; partial rows and what each still lacks):
 - Auto-layout now sizes nodes by every port of their definition (also
       structured operations), so defaulted inputs no longer overlap.
 - [ ] 24 exploratory measurements: distance/angle tools, calibrated units.
-- [ ] 25/26 debugger: values of the graphs around a paused subgraph,
+- [x] 25/26 debugger: values of the graphs around a paused subgraph,
       run to node, paused images in the viewer without pinning.
 - [x] 19 (done, gaps): modifiers, numeric entry, vertex insertion done;
       still open: removing a vertex in the image.

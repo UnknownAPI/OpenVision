@@ -4,6 +4,7 @@ import type { DebugFrame } from "./DebugFrame";
 import type { NodeId } from "./NodeId";
 import type { OutputView } from "./OutputView";
 import type { PauseReason } from "./PauseReason";
+import type { PausedGraph } from "./PausedGraph";
 import type { PausedVariable } from "./PausedVariable";
 
 /**
@@ -27,4 +28,9 @@ node_outputs: { [key in NodeId]: Array<OutputView> },
 /**
  * Variables of that graph that hold a value.
  */
-variables: Array<PausedVariable>, };
+variables: Array<PausedVariable>, 
+/**
+ * The graphs around the paused one, outermost first (one per frame):
+ * their outputs and variables as they were when they ran the subgraph.
+ */
+around: Array<PausedGraph>, };

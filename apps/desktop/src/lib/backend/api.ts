@@ -121,13 +121,15 @@ export interface Backend {
    * the run ends, like `runWorkflow`. Meanwhile `debugState` tells where it
    * waits and `debugCommand` moves it on; `cancelRun` stops it.
    */
-  debugWorkflow(breakpoints: Breakpoint[], pauseAtStart: boolean): Promise<RunView>;
+  debugWorkflow(breakpoints: Breakpoint[], pauseAtStart: boolean, runTo?: Breakpoint | null): Promise<RunView>;
   /** Where the debug run waits; `null` while it runs or when there is none. */
   debugState(): Promise<PauseView | null>;
   /** False when the command does not apply (a step while running). */
   debugCommand(command: DebugCommand): Promise<boolean>;
   /** Replaces the breakpoints of the debug run in progress. */
   setBreakpoints(breakpoints: Breakpoint[]): Promise<void>;
+  /** Runs the debug run on to `target` and pauses there once; false without a debug run. */
+  debugRunTo(target: Breakpoint): Promise<boolean>;
   /** Fetches pixels for an image handle over the binary preview channel. */
   fetchPreview(handle: ImageHandle, maxDimension?: number): Promise<Preview>;
   /**

@@ -348,3 +348,150 @@ fn a_pause_inside_a_subgraph_shows_its_local_variables_and_iteration() {
         "the loop ends"
     );
 }
+
+#[test]
+fn running_to_a_node_inside_a_subgraph_pauses_there_once_with_the_callers_values() {
+    let wf = traced();
+    let d = debug(&wf, Vec::new(), true, Budget::default());
+    paused(&d.control, 1);
+    // From the first pause, on to `sum` inside the call.
+    d.control.run_to(Breakpoint {
+        subgraph: Some(SubgraphId::from_static("add_two")),
+        node: NodeId::from_static("sum"),
+        when: BreakWhen::After,
+    });
+    let there = paused(&d.control, 2);
+    assert_eq!(
+        (there.node.as_str(), there.when, there.reason),
+        ("sum", BreakWhen::After, PauseReason::RunTo)
+    );
+    assert!(matches!(
+        value_of(&there, "sum", "sum"),
+        Some(Value::Int(7))
+    ));
+    // The graph around: `first` has run and recorded once; `last` has not.
+    assert_eq!(there.around.len(), 1);
+    let (outer, _) = &there.around[0];
+    assert!(
+        outer.iter().any(|(n, p, v)| n.as_str() == "first"
+            && p.as_str() == "x"
+            && matches!(v, Value::Int(5)))
+    );
+    assert!(!outer.iter().any(|(n, _, _)| n.as_str() == "last"));
+    assert_eq!(d.log.lock().unwrap().clone(), ["1"]);
+    // The target is gone once reached: continuing runs to the end, and
+    // every side effect happened once.
+    assert!(d.control.command(DebugCommand::Continue));
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Completed);
+    assert_eq!(d.log.lock().unwrap().clone(), ["1", "2"]);
+}
+
+#[test]
+fn a_breakpoint_before_the_node_run_to_pauses_first_and_ends_the_run_to() {
+    let wf = traced();
+    let d = debug(
+        &wf,
+        vec![breakpoint("call", BreakWhen::Before)],
+        true,
+        Budget::default(),
+    );
+    paused(&d.control, 1);
+    d.control.run_to(breakpoint("last", BreakWhen::Before));
+    let hit = paused(&d.control, 2);
+    assert_eq!(
+        (hit.node.as_str(), hit.reason),
+        ("call", PauseReason::Breakpoint)
+    );
+    // The run to `last` ended with that pause: no further pause.
+    d.control.set_breakpoints(Vec::new());
+    assert!(d.control.command(DebugCommand::Continue));
+    let report = d.run.join().unwrap();
+    assert_eq!(report.status, RunStatus::Completed);
+    assert!(d.control.paused().is_none());
+    assert_eq!(d.log.lock().unwrap().clone(), ["1", "2"]);
+}
+
+#[test]
+fn a_pause_in_a_loop_inside_a_function_shows_both_callers_and_repeats_no_side_effect() {
+    let wf = workflow(json!({
+        "inputs": {"values": {"type": {"type": "core.list", "args": ["core.int"]}}},
+        "subgraphs": {
+            "body": {
+                "inputs": {"item": {"type": "core.int"}},
+                "nodes": {"rec": {"type": "test.record", "type_version": 1,
+                                  "inputs": {"n": {"const": 4}, "x": {"input": "item"}}}}
+            },
+            "outer_fn": {
+                "inputs": {"items": {"type": {"type": "core.list", "args": ["core.int"]}}},
+                "nodes": {
+                    "pre": {"type": "test.record", "type_version": 1,
+                            "inputs": {"n": {"const": 3}, "x": {"const": 7}}},
+                    "each": {"for_each": {"body": "body", "item": "item", "max_iterations": 10},
+                             "inputs": {"items": {"input": "items"}},
+                             "after": ["pre"]}
+                }
+            }
+        },
+        "nodes": {
+            "first": {"type": "test.record", "type_version": 1,
+                      "inputs": {"n": {"const": 1}, "x": {"const": 5}}},
+            "call": {"call": "outer_fn", "inputs": {"items": {"input": "values"}},
+                     "after": ["first"]}
+        }
+    }));
+    let (registry, log) = registry_with_log();
+    let mut executor = executor(&wf, &registry);
+    let control = DebugControl::new(
+        [Breakpoint {
+            subgraph: Some(SubgraphId::from_static("body")),
+            node: NodeId::from_static("rec"),
+            when: BreakWhen::After,
+        }],
+        false,
+    );
+    let options = RunOptions {
+        debug: Some(Arc::clone(&control)),
+        ..RunOptions::default()
+    };
+    let inputs = inputs(&[("values", ints(&[10, 20]))]);
+    let run = thread::spawn(move || executor.run(&inputs, &options));
+    let has = |values: &ov_engine::FrameValues, node: &str, expected: i64| {
+        values.0.iter().any(|(n, p, v)| {
+            n.as_str() == node && p.as_str() == "x" && matches!(v, Value::Int(x) if *x == expected)
+        })
+    };
+
+    let first = paused(&control, 1);
+    assert_eq!(
+        first
+            .frames
+            .iter()
+            .map(|f| f.node.as_str())
+            .collect::<Vec<_>>(),
+        ["call", "each"]
+    );
+    // One graph around per frame, outermost first, as far as each had run.
+    assert_eq!(first.around.len(), 2);
+    assert!(has(&first.around[0], "first", 5));
+    assert!(
+        !first.around[0]
+            .0
+            .iter()
+            .any(|(n, _, _)| n.as_str() == "call")
+    );
+    assert!(has(&first.around[1], "pre", 7));
+    assert!(matches!(value_of(&first, "rec", "x"), Some(Value::Int(10))));
+    assert_eq!(log.lock().unwrap().clone(), ["1", "3", "4"]);
+
+    assert!(control.command(DebugCommand::Continue));
+    let second = paused(&control, 2);
+    assert!(matches!(
+        value_of(&second, "rec", "x"),
+        Some(Value::Int(20))
+    ));
+    assert_eq!(second.around.len(), 2);
+    assert!(control.command(DebugCommand::Continue));
+    assert_eq!(run.join().unwrap().status, RunStatus::Completed);
+    // Inspecting the pauses ran nothing again: every record happened once.
+    assert_eq!(log.lock().unwrap().clone(), ["1", "3", "4", "4"]);
+}

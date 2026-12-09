@@ -281,6 +281,17 @@ pub struct PauseView {
     pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
     /// Variables of that graph that hold a value.
     pub variables: Vec<PausedVariable>,
+    /// The graphs around the paused one, outermost first (one per frame):
+    /// their outputs and variables as they were when they ran the subgraph.
+    pub around: Vec<PausedGraph>,
+}
+
+/// The values of a graph around the paused one ([`PauseView::around`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct PausedGraph {
+    pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
+    pub variables: Vec<PausedVariable>,
 }
 
 /// The value of a variable while the run is paused.
@@ -1621,14 +1632,18 @@ impl Session {
         for handle in std::mem::take(&mut self.pause_images) {
             self.images.remove(handle);
         }
-        let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
-        for (node, port, value) in point.values {
-            let view = self.output_view(port, &value);
-            if let Some(image) = &view.image {
-                self.pause_images.push(image.handle);
-            }
-            node_outputs.entry(node).or_default().push(view);
-        }
+        let (node_outputs, variables) = self.paused_graph(point.values, point.variables);
+        let around = point
+            .around
+            .into_iter()
+            .map(|(values, variables)| {
+                let (node_outputs, variables) = self.paused_graph(values, variables);
+                PausedGraph {
+                    node_outputs,
+                    variables,
+                }
+            })
+            .collect();
         PauseView {
             sequence: point.sequence,
             frames: point.frames,
@@ -1636,15 +1651,33 @@ impl Session {
             when: point.when,
             reason: point.reason,
             node_outputs,
-            variables: point
-                .variables
-                .into_iter()
-                .map(|(variable, value)| PausedVariable {
-                    variable,
-                    value: value.summary(),
-                })
-                .collect(),
+            variables,
+            around,
         }
+    }
+
+    /// Views of a paused graph's values; images are kept until the next pause.
+    fn paused_graph(
+        &mut self,
+        values: Vec<(NodeId, PortId, Value)>,
+        variables: Vec<(VariableId, Value)>,
+    ) -> (BTreeMap<NodeId, Vec<OutputView>>, Vec<PausedVariable>) {
+        let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
+        for (node, port, value) in values {
+            let view = self.output_view(port, &value);
+            if let Some(image) = &view.image {
+                self.pause_images.push(image.handle);
+            }
+            node_outputs.entry(node).or_default().push(view);
+        }
+        let variables = variables
+            .into_iter()
+            .map(|(variable, value)| PausedVariable {
+                variable,
+                value: value.summary(),
+            })
+            .collect();
+        (node_outputs, variables)
     }
 
     fn output_view(&mut self, port: PortId, value: &Value) -> OutputView {

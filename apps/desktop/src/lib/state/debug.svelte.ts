@@ -24,6 +24,26 @@ export class DebugModel {
   active = $state(false);
   /** Where the debug run waits; `null` while it runs or when none is in progress. */
   paused = $state.raw<PauseView | null>(null);
+  /** The paused image the viewer shows (`pausedImages` key), until the pause ends. */
+  shownImage = $state<string | null>(null);
+
+  /**
+   * Images of the pause: of the paused graph first, then of the graphs
+   * around it (innermost first). Shown in the viewer without pinning; they
+   * are released by the next pause.
+   */
+  pausedImages = $derived.by(() => {
+    const paused = this.paused;
+    if (!paused) return [];
+    const graphs = [{ outputs: paused.node_outputs, depth: 0 }, ...[...paused.around].reverse().map((graph, i) => ({ outputs: graph.node_outputs, depth: i + 1 }))];
+    return graphs.flatMap(({ outputs, depth }) =>
+      Object.entries(outputs).flatMap(([node, views]) =>
+        (views ?? []).flatMap((view) =>
+          view.image ? [{ key: `paused:${depth}:${node}:${view.port}`, node, port: view.port, depth, info: view.image }] : [],
+        ),
+      ),
+    );
+  });
 
   constructor(app: AppModel) {
     this.#app = app;
@@ -65,8 +85,31 @@ export class DebugModel {
   }
 
   /** Starts a debug run; with `pauseAtStart` it waits before its first node. */
-  start(pauseAtStart = false): Promise<void> {
-    return this.#app.runWorkflow({ debug: { pauseAtStart } });
+  start(pauseAtStart = false, runTo: Breakpoint | null = null): Promise<void> {
+    return this.#app.runWorkflow({ debug: { pauseAtStart, runTo } });
+  }
+
+  /**
+   * Goes on to `node` of the graph shown and pauses there once (before it
+   * executes): resumes a paused run, or starts a debug run.
+   */
+  async runTo(node: NodeId, when: BreakWhen = 'before', subgraph: SubgraphId | null = this.#app.scope): Promise<void> {
+    const target: Breakpoint = subgraph === null ? { node, when } : { subgraph, node, when };
+    if (!this.active) {
+      void this.start(false, target);
+      return;
+    }
+    await this.#app.attempt(async () => {
+      if (await this.#app.backend.debugRunTo(target)) {
+        this.paused = null;
+        await this.refresh();
+      }
+    });
+  }
+
+  /** Shows a paused image in the viewer (no pin). */
+  showImage(key: string): void {
+    this.shownImage = key;
   }
 
   /** Continues, steps or pauses the debug run. */
@@ -85,6 +128,7 @@ export class DebugModel {
     if (!this.active) return;
     const paused = await this.#app.backend.debugState();
     if (this.active) this.paused = paused;
+    if (!this.paused) this.shownImage = null;
   }
 
   /** Outputs of `node` computed so far, while paused in the graph shown. */

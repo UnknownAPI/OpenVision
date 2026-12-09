@@ -105,6 +105,28 @@ async function main() {
   await page.waitFor(`${q(tid('debug-controls'))} === null && ${text(tid('status-bar'))}.includes('Last run: cancelled')`, 'the run to end as cancelled', 30_000);
   check(true, 'cancelling ends the pause and the run, reported as cancelled');
   await shot('62-debug-cancelled');
+
+  console.log('run to a node; paused images in the viewer without pinning');
+  await page.click(`${tid('node-threshold')} .truncate`);
+  await page.waitFor(`${q(tid('breakpoint-before'))}?.checked === true`, 'the inspector of the threshold node');
+  await page.click(tid('breakpoint-before'));
+  await page.waitFor(`${q(`${tid('node-threshold')} ${tid('breakpoint-marker')}`)} === null`, 'the breakpoints to be cleared');
+  await page.click(`${tid('node-count')} .truncate`);
+  await page.waitFor(`${q(tid('run-to-node'))} !== null && ${text(tid('inspector'))}.includes('count')`, 'the inspector of the count node');
+  await page.click(tid('run-to-node'));
+  await page.waitFor(`${text(tid('debug-paused'))}.includes('count') && ${text(tid('debug-paused'))}.includes('run to')`, 'the pause at count', 60_000);
+  check(true, 'run to here starts a debug run that pauses before the node, with no breakpoint');
+  check(await page.evaluate(`${q(tid('debug-value-threshold-image'))} !== null`), 'the nodes before it have run');
+  const pausedOptions = `[...document.querySelectorAll('select[aria-label="Image output"] option')].filter((o) => o.textContent.includes('⏸')).length`;
+  check((await page.evaluate(pausedOptions)) > 0, 'the viewer lists the images of the paused run');
+  await page.click(`${tid('debug-value-threshold-image')} button`);
+  const shown = `((window.__openvisionTest?.viewers() ?? []).find((v) => v.image?.node === 'threshold' && v.image.port === 'image') ?? null)`;
+  await page.waitFor(`${shown} !== null`, 'the viewer to show the paused image', 15_000);
+  check(await page.evaluate(`${shown}.image.pinned === false && document.querySelector('optgroup[label="Pinned"]') === null`), 'a paused image is viewed without pinning it');
+  await shot('63-debug-run-to');
+  await page.click(tid('debug-continue'));
+  await page.waitFor(`${q(tid('debug-controls'))} === null && ${text(tid('status-bar'))}.includes('Last run: completed')`, 'the run to complete', 60_000);
+  check((await page.evaluate(pausedOptions)) === 0, 'the paused images go when the run ends');
   page.close();
 }
 

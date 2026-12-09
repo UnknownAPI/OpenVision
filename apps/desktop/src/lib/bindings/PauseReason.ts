@@ -3,4 +3,4 @@
 /**
  * Why the run paused.
  */
-export type PauseReason = "breakpoint" | "step" | "pause";
+export type PauseReason = "breakpoint" | "step" | "pause" | "run_to";

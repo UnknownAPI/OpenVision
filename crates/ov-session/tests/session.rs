@@ -2259,6 +2259,7 @@ fn a_debug_run_pauses_and_presents_the_values_computed_so_far() {
     let view = s.pause_view(point.clone());
     assert_eq!(view.node, node("threshold"));
     assert!(view.frames.is_empty());
+    assert!(view.around.is_empty(), "no graph around the workflow's own");
     assert!(!view.node_outputs.contains_key(&node("threshold")));
     let gray = &view.node_outputs[&node("gray")][0];
     let handle = gray.image.as_ref().expect("an image").handle;

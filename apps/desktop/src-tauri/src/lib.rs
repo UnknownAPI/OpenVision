@@ -367,8 +367,12 @@ fn debug_workflow(
     state: State<'_, AppState>,
     breakpoints: Vec<Breakpoint>,
     pause_at_start: bool,
+    run_to: Option<Breakpoint>,
 ) -> CommandResult<RunView> {
     let control = DebugControl::new(breakpoints, pause_at_start);
+    if let Some(target) = run_to {
+        control.run_to(target);
+    }
     let job = state
         .session()
         .begin_run_with(&ov_session::RunRequest {
@@ -420,6 +424,19 @@ fn debug_command(state: State<'_, AppState>, command: DebugCommand) -> bool {
         .debug()
         .as_ref()
         .is_some_and(|run| run.control.command(command))
+}
+
+/// Runs the debug run in progress on to `target` and pauses there once;
+/// false when there is no debug run.
+#[tauri::command(async)]
+fn debug_run_to(state: State<'_, AppState>, target: Breakpoint) -> bool {
+    match state.debug().as_ref() {
+        Some(run) => {
+            run.control.run_to(target);
+            true
+        }
+        None => false,
+    }
 }
 
 /// Replaces the breakpoints of the debug run in progress, if any.
@@ -706,6 +723,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_workflow,
             debug_state,
             debug_command,
+            debug_run_to,
             set_breakpoints,
             new_dataset,
             open_dataset,

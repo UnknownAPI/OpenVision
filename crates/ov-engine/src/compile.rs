@@ -59,6 +59,9 @@ pub(crate) struct Step {
     pub deps: Vec<usize>,
     /// The state variable this step writes its first output to.
     pub writes: Option<usize>,
+    /// A structured operation: it runs subgraphs (the debugger keeps the
+    /// values of this graph for pauses inside them).
+    pub runs_bodies: bool,
 }
 
 pub(crate) struct StepInput {
@@ -2105,6 +2108,10 @@ fn compile_graph(
             output_types,
             deps: step_deps.into_iter().collect(),
             writes,
+            runs_bodies: workflow
+                .nodes
+                .get(*id)
+                .is_some_and(|instance| !instance.kind.bodies().is_empty()),
         });
     }
     let mut state_problems = Vec::new();

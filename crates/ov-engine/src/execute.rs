@@ -235,6 +235,12 @@ pub(crate) struct Host {
     pub nested_time: Cell<Duration>,
     /// The subgraph runs around this graph, outermost first (debugger).
     pub frames: Vec<DebugFrame>,
+    /// The values of each graph around this one when it ran the subgraph,
+    /// outermost first, one per frame (debugger).
+    around: Vec<Rc<crate::debug::FrameValues>>,
+    /// The values of this graph as the structured operation executing now
+    /// started (debugger only): what a pause inside it shows of this graph.
+    here: RefCell<Option<Rc<crate::debug::FrameValues>>>,
     /// The node of this graph that is executing.
     pub current: RefCell<Option<NodeId>>,
 }
@@ -269,7 +275,12 @@ impl Host {
         }
     }
 
-    fn new(shared: Rc<Shared>, depth: usize, frames: Vec<DebugFrame>) -> Self {
+    fn new(
+        shared: Rc<Shared>,
+        depth: usize,
+        frames: Vec<DebugFrame>,
+        around: Vec<Rc<crate::debug::FrameValues>>,
+    ) -> Self {
         Self {
             shared,
             depth,
@@ -277,6 +288,8 @@ impl Host {
             omitted: Cell::new(0),
             nested_time: Cell::new(Duration::ZERO),
             frames,
+            around,
+            here: RefCell::new(None),
             current: RefCell::new(None),
         }
     }
@@ -687,6 +700,7 @@ impl Executor {
             }),
             0,
             Vec::new(),
+            Vec::new(),
         );
         let mut report = self.run_steps(
             Prepared {
@@ -770,6 +784,14 @@ impl Executor {
                     .or_else(|| decl.default.clone())
             })
             .collect();
+        let around = match (&parent.shared.debug, parent.here.borrow().as_ref()) {
+            (Some(_), Some(here)) => {
+                let mut around = parent.around.clone();
+                around.push(Rc::clone(here));
+                around
+            }
+            _ => Vec::new(),
+        };
         let frames = match &parent.shared.debug {
             // Only a debugged run needs to know where it is.
             Some(_) => {
@@ -789,7 +811,7 @@ impl Executor {
             }
             None => Vec::new(),
         };
-        let host = Host::new(Rc::clone(&parent.shared), parent.depth + 1, frames);
+        let host = Host::new(Rc::clone(&parent.shared), parent.depth + 1, frames, around);
         let prepared = Prepared {
             inputs: input_values,
             variables: self.plan.variables.iter().map(initial_value).collect(),
@@ -849,10 +871,14 @@ impl Executor {
             }
 
             if let Some(debug) = &host.shared.debug {
-                let waited =
-                    debug.reach(&host.frames, &step.node, BreakWhen::Before, cancel, || {
-                        frame_values(&self.plan, &reports, &values)
-                    });
+                let waited = debug.reach(
+                    &host.frames,
+                    &host.around,
+                    &step.node,
+                    BreakWhen::Before,
+                    cancel,
+                    || frame_values(&self.plan, &reports, &values),
+                );
                 host.shared.paused.set(host.shared.paused.get() + waited);
                 // Cancelled while paused: the node does not run.
                 if cancel.is_cancelled() {
@@ -878,6 +904,12 @@ impl Executor {
                 .shared
                 .charge()
                 .and_then(|()| gather_inputs(step, &mut values));
+            // A pause inside the subgraphs this node runs shows this graph
+            // as it is now.
+            if host.shared.debug.is_some() && step.runs_bodies {
+                *host.here.borrow_mut() =
+                    Some(Rc::new(frame_values(&self.plan, &reports, &values)));
+            }
             let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
             if gathered.is_ok() && !self.executed.contains(&index) {
                 self.executed.push(index);
@@ -979,10 +1011,14 @@ impl Executor {
             reports.push(report);
             if let Some(debug) = &host.shared.debug {
                 if status == NodeStatus::Ok {
-                    let waited =
-                        debug.reach(&host.frames, &step.node, BreakWhen::After, cancel, || {
-                            frame_values(&self.plan, &reports, &values)
-                        });
+                    let waited = debug.reach(
+                        &host.frames,
+                        &host.around,
+                        &step.node,
+                        BreakWhen::After,
+                        cancel,
+                        || frame_values(&self.plan, &reports, &values),
+                    );
                     host.shared.paused.set(host.shared.paused.get() + waited);
                     cancelled = cancelled || cancel.is_cancelled();
                 }
