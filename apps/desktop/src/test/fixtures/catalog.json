@@ -2257,6 +2257,18 @@
             "display_name": "Pixel Size",
             "id": "pixel_size",
             "type": "std.length"
+          },
+          {
+            "description": "Names the calibration (a station, a file, a serial). Required to attach                      it to an image.",
+            "display_name": "Identity",
+            "id": "id",
+            "type": "core.string"
+          },
+          {
+            "description": "Incremented when the calibration with this identity is redone.",
+            "display_name": "Version",
+            "id": "version",
+            "type": "core.int"
           }
         ],
         "type_params": [],
@@ -2289,6 +2301,20 @@
             "display_name": "Pixel Size",
             "id": "pixel_size",
             "type": "std.length"
+          },
+          {
+            "default": "",
+            "description": "Names the calibration (a station, a file, a serial). Required to attach                      it to an image.",
+            "display_name": "Identity",
+            "id": "id",
+            "type": "core.string"
+          },
+          {
+            "default": 1,
+            "description": "Incremented when the calibration with this identity is redone.",
+            "display_name": "Version",
+            "id": "version",
+            "type": "core.int"
           }
         ],
         "outputs": [
@@ -3951,6 +3977,46 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Image/Geometry",
+        "description": "Attaches a calibration (the physical size of a unit of the image's frame) to the image, so viewers and agents can show physical lengths and areas. The pixels are shared. Fails with `calibration-mismatch` when the calibration is for another frame and `invalid-calibration` when it has no identity or no positive size.",
+        "display_name": "Calibrate Image",
+        "id": "std.image.calibrate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image",
         "description": "Counts the non-zero pixels of a grayscale image.",
         "display_name": "Count Foreground Pixels",
@@ -4070,6 +4136,46 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Image/Geometry",
+        "description": "The same pixels, placed in another frame through a transform from the image's frame (for example the inverse of a fixture's pose, to place an image in the part's frame). No pixel is resampled. A calibration is dropped: it described the units of the old frame. Fails with `frame-mismatch` when the transform does not start in the image's frame.",
+        "display_name": "Place Image in Frame",
+        "id": "std.image.map_frame",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image",
         "description": "Where an image is: the frame of its pixel coordinates, the position of the corner of pixel (0, 0) in it, and the source (the identity of the acquisition the pixels came from, shared by images derived from it).",
         "display_name": "Image Placement",
@@ -4101,6 +4207,107 @@
             "display_name": "Source",
             "id": "source",
             "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Geometry",
+        "description": "Resamples the image to a new width and height. The result keeps the frame, source and calibration; its pixels are scaled in the frame, so positions found in it are in the frame's coordinates and its view links to the original's.",
+        "display_name": "Resize Image",
+        "id": "std.image.resize",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Pixels, 1 to 65536.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Pixels, 1 to 65536.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.int"
+          },
+          {
+            "default": "bilinear",
+            "description": "Nearest for masks and labels, bilinear for images and fields.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Geometry",
+        "description": "Turns the image about its centre, counter-clockwise as people see it, into the bounding box of the turned image; uncovered pixels are 0 (NaN for a float field). Keeps frame, source and calibration: the pixels are rotated in the frame.",
+        "display_name": "Rotate Image",
+        "id": "std.image.rotate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Counter-clockwise on screen.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "default": "bilinear",
+            "description": "Nearest for masks and labels, bilinear for images and fields.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
           }
         ],
         "type_params": [],
@@ -9656,6 +9863,20 @@
           "display_name": "Pixel Size",
           "id": "pixel_size",
           "type": "std.length"
+        },
+        {
+          "default": "",
+          "description": "Names the calibration (a station, a file, a serial). Required to attach                      it to an image.",
+          "display_name": "Identity",
+          "id": "id",
+          "type": "core.string"
+        },
+        {
+          "default": 1,
+          "description": "Incremented when the calibration with this identity is redone.",
+          "display_name": "Version",
+          "id": "version",
+          "type": "core.int"
         }
       ],
       "id": "std.calibration",
@@ -9789,6 +10010,35 @@
       ],
       "kind": "struct",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "nearest",
+      "description": "How a value between pixel centres is computed.",
+      "display_name": "Interpolation",
+      "id": "std.image.interpolation",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The nearest pixel's value. Invents no value: use it for masks and labels.",
+          "display_name": "Nearest",
+          "id": "nearest"
+        },
+        {
+          "description": "Weighted between the four nearest pixels. For images and continuous fields.",
+          "display_name": "Bilinear",
+          "id": "bilinear"
+        }
+      ]
     },
     {
       "capabilities": {

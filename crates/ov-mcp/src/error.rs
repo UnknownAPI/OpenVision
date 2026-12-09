@@ -66,6 +66,7 @@ impl From<&SessionError> for ToolError {
         let code = match error {
             SessionError::Placement { code, .. } => code.to_string(),
             SessionError::Dataset(dataset) => dataset.code().to_owned(),
+            SessionError::Measure(measure) => measure.code().to_owned(),
             _ => view.kind.replace('_', "-"),
         };
         Self {

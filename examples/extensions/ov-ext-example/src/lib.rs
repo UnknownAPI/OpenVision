@@ -100,6 +100,12 @@ impl Extension for ExampleExtension {
 
 fn invert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
+    if input.format() == PixelFormat::Gray32F {
+        return Err(NodeError::invalid_input(
+            "inverting needs 8-bit channels; this is a float field",
+        )
+        .with_code("unsupported-format"));
+    }
     let channels = input.format().bytes_per_pixel();
     let has_alpha = input.format() == PixelFormat::Rgba8;
     let mut data = Vec::with_capacity(input.pixel_count() * channels);

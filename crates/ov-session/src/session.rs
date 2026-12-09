@@ -425,6 +425,9 @@ pub enum SessionError {
     /// A histogram or profile could not be computed.
     #[error(transparent)]
     Analysis(#[from] crate::analysis::AnalysisError),
+    /// A measurement could not be made.
+    #[error(transparent)]
+    Measure(#[from] crate::spatial::MeasureError),
     /// An image could not be pinned (`pin-limit`).
     #[error(transparent)]
     Pin(#[from] crate::images::PinError),
@@ -466,6 +469,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Overlay(_) => "overlay",
             SessionError::Placement { .. } => "placement",
             SessionError::Analysis(_) => "analysis",
+            SessionError::Measure(_) => "measure",
             SessionError::Pin(_) => "pin_limit",
             SessionError::FileExists(_) => "file_exists",
         };
@@ -479,6 +483,9 @@ impl From<&SessionError> for ErrorView {
             }
             SessionError::Dataset(dataset) => {
                 vec![Diagnostic::error(dataset.code(), dataset.to_string())]
+            }
+            SessionError::Measure(measure) => {
+                vec![Diagnostic::error(measure.code(), measure.to_string())]
             }
             _ => Vec::new(),
         };
@@ -2060,6 +2067,56 @@ impl Session {
         to: [f64; 2],
     ) -> Result<crate::analysis::Profile, SessionError> {
         Ok(crate::analysis::profile(&self.image(handle)?, from, to)?)
+    }
+
+    /// The metadata of an image of the last run or a pinned one.
+    pub fn image_info(
+        &self,
+        handle: ImageHandle,
+    ) -> Result<crate::images::ImageInfo, SessionError> {
+        Ok(crate::images::ImageInfo::of(handle, &self.image(handle)?))
+    }
+
+    /// How image `a` relates to image `b` in space (linked views): see
+    /// [`crate::spatial::relate`].
+    pub fn relate_images(
+        &self,
+        a: ImageHandle,
+        b: ImageHandle,
+    ) -> Result<crate::spatial::ImageRelation, SessionError> {
+        Ok(crate::spatial::relate(
+            &self.image_info(a)?,
+            &self.image_info(b)?,
+        ))
+    }
+
+    /// What can be measured physically in an image: see
+    /// [`crate::spatial::calibration_of`].
+    pub fn image_calibration(
+        &self,
+        handle: ImageHandle,
+    ) -> Result<crate::spatial::CalibrationQuery, SessionError> {
+        Ok(crate::spatial::calibration_of(
+            &self.image_info(handle)?,
+            &self.registry,
+        ))
+    }
+
+    /// Measures a shape drawn on an image, in pixels and where possible in
+    /// a physical unit: see [`crate::spatial::measure`]. Exploratory: the
+    /// workflow is not changed.
+    pub fn measure_image(
+        &self,
+        handle: ImageHandle,
+        shape: &crate::spatial::MeasureShape,
+        unit: Option<&str>,
+    ) -> Result<crate::spatial::Measurement, SessionError> {
+        Ok(crate::spatial::measure(
+            &self.image_info(handle)?,
+            &self.registry,
+            shape,
+            unit,
+        )?)
     }
 
     /// Keeps an image of the last run across runs, under a new handle (no

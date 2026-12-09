@@ -148,6 +148,13 @@ pub(crate) fn moments(image: &Image) -> Result<Moments, NodeError> {
         )));
     }
     let spatial = image.spatial();
+    if !spatial.to_frame.is_similarity() {
+        return Err(NodeError::invalid_input(format!(
+            "the mask's pixels are mapped into frame `{}` with different scales or a shear;              a pose needs a mapping that keeps angles (translation, rotation, uniform scale)",
+            spatial.frame
+        ))
+        .with_code("pixel-mapping-unsupported"));
+    }
     let (mut n, mut sx, mut sy) = (0u64, 0.0, 0.0);
     for (j, row) in image.rows().enumerate() {
         for (i, &p) in row.iter().enumerate() {
@@ -199,12 +206,14 @@ pub(crate) fn moments(image: &Image) -> Result<Moments, NodeError> {
         }
         Some(theta)
     };
+    // Pixel centres, in the image's frame; directions turn with the frame.
+    let (cx, cy) = spatial.pixel_to_frame(mx + 0.5, my + 0.5);
+    let turn = spatial.to_frame.rotation();
     Ok(Moments {
         count: n,
-        // Pixel centres, in the image's frame.
-        cx: spatial.origin_x + mx + 0.5,
-        cy: spatial.origin_y + my + 0.5,
-        angle,
+        cx,
+        cy,
+        angle: angle.map(|a| a + turn),
     })
 }
 
@@ -683,7 +692,7 @@ pub(crate) mod tests {
         for image in [&gray, &mask] {
             assert_eq!(image.frame(), "camera");
             assert_eq!(image.source(), loaded.source());
-            assert_eq!(image.spatial().origin_x, 0.0);
+            assert_eq!(image.spatial().origin().0, 0.0);
         }
         // A crop records its offset, so what is found in it is in the
         // frame's coordinates and fits the full image.
@@ -710,8 +719,9 @@ pub(crate) mod tests {
             crop.spatial(),
             &ImageSpatial {
                 frame: "camera".into(),
-                origin_x: 25.0,
-                origin_y: 20.0
+                to_frame: ov_core::Affine2::translation(25.0, 20.0),
+                to_source: ov_core::Affine2::translation(25.0, 20.0),
+                calibration: None,
             }
         );
         let in_full = locate(&mask).unwrap();

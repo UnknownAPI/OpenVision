@@ -4,6 +4,10 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { MeasureShape } from '$lib/bindings/MeasureShape';
+import type { Measurement } from '$lib/bindings/Measurement';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
 import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { BatchRequest } from '$lib/bindings/BatchRequest';
@@ -150,6 +154,12 @@ export interface Backend {
    * pixel of length (nearest pixel).
    */
   imageProfile(handle: ImageHandle, from: [number, number], to: [number, number]): Promise<Profile>;
+  /** How image `a` relates to image `b` in space: what linked views follow (`ov_session::relate`). */
+  relateImages(a: ImageHandle, b: ImageHandle): Promise<ImageRelation>;
+  /** Whether an image is calibrated and what can be measured physically in it. */
+  imageCalibration(handle: ImageHandle): Promise<CalibrationQuery>;
+  /** Measures a shape in pixel coordinates, in pixels and where possible in `unit` (exploratory). */
+  measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null): Promise<Measurement>;
   /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
   pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;
   unpinImage(handle: ImageHandle): Promise<void>;

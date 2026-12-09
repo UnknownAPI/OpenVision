@@ -159,11 +159,18 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
 | `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
-| `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area` | the calibration is for another frame than the points, region or image measured |
+| `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |
 | `analysis-empty-region` | (session) | `Session::image_histogram`, MCP `image_histogram` | the rectangle lies outside the image or is empty |
 | `analysis-not-finite` | (session) | `Session::image_profile`, MCP `image_profile` | an end point of the profile is not finite |
 | `analysis-too-long` | (session) | `Session::image_profile` (over 100 000 samples), MCP `image_profile` (over 4096) | the profile has too many samples |
+| `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is a float field (`gray32f`): read its values instead |
+| `pixel-mapping-unsupported` | invalid_input | `std.image.crop`, ROI nodes, `std.fixture.locate` | the image's pixels are rotated, sheared or scaled in its frame in a way the node does not handle (ADR 0032) |
+| `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
+| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a float field |
+| `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
+| `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
+| `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

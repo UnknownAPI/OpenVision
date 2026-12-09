@@ -461,8 +461,8 @@ impl Value {
                 height: image.height(),
                 format: image.format(),
                 frame: image.frame().to_owned(),
-                origin_x: image.spatial().origin_x,
-                origin_y: image.spatial().origin_y,
+                origin_x: image.spatial().origin().0,
+                origin_y: image.spatial().origin().1,
             },
             Value::Enum(value) => ValueSummary::Composite(CompositeSummary::Enum {
                 ty: value.ty.clone(),

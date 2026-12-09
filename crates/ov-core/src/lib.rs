@@ -31,7 +31,9 @@ pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
     TypeId, TypeVarId, UnitId, VariableId, VariantId,
 };
-pub use image::{DEFAULT_IMAGE_FRAME, Image, ImageError, ImageSpatial, PixelFormat};
+pub use image::{
+    Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
+};
 pub use node::{
     Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,

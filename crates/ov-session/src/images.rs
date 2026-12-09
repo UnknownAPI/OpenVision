@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use ov_core::{Image, PixelFormat};
+use ov_core::{Affine2, Image, ImageCalibration, PixelFormat};
 use serde::{Deserialize, Serialize};
 
 /// Refers to an image held by a session's [`ImageStore`].
@@ -36,6 +36,15 @@ pub struct ImageInfo {
     /// drawn at their coordinates minus the origin.
     pub origin_x: f64,
     pub origin_y: f64,
+    /// Pixel coordinates to coordinates in `frame` (`origin_*` is its
+    /// translation). See [`ov_core::ImageSpatial`].
+    pub to_frame: Affine2,
+    /// Pixel coordinates to pixel coordinates of the acquisition
+    /// (`source`): what crops, resizes and rotations did to the grid.
+    pub to_source: Affine2,
+    /// The physical size of the units of `frame`, if the image is
+    /// calibrated (see [`crate::calibration_of`]).
+    pub calibration: Option<ImageCalibration>,
     /// The acquisition the pixels came from (`Image::source`, below 2^53):
     /// a placement found in an image fits only images of the same source.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
@@ -94,18 +103,30 @@ impl ImageStore {
     /// Metadata of `image` under a new handle.
     fn describe(&mut self, image: &Image) -> ImageInfo {
         self.next += 1;
+        ImageInfo::of(ImageHandle(self.next), image)
+    }
+}
+
+impl ImageInfo {
+    /// The metadata of `image` under `handle`.
+    pub fn of(handle: ImageHandle, image: &Image) -> ImageInfo {
         ImageInfo {
-            handle: ImageHandle(self.next),
+            handle,
             width: image.width(),
             height: image.height(),
             format: image.format(),
             frame: image.frame().to_owned(),
-            origin_x: image.spatial().origin_x,
-            origin_y: image.spatial().origin_y,
+            origin_x: image.spatial().origin().0,
+            origin_y: image.spatial().origin().1,
+            to_frame: image.spatial().to_frame,
+            to_source: image.spatial().to_source,
+            calibration: image.spatial().calibration.as_deref().cloned(),
             source: image.source(),
         }
     }
+}
 
+impl ImageStore {
     /// The image for a handle (of the last run or pinned), or `None` if the
     /// handle is stale or unknown.
     pub fn get(&self, handle: ImageHandle) -> Option<&Image> {
@@ -215,16 +236,54 @@ pub fn encode_preview(image: &Image, max_dimension: u32) -> Vec<u8> {
     }
 
     let channels = image.format().bytes_per_pixel();
+    let range = float_range(image);
     for row in image.rows().step_by(step as usize) {
         for pixel in row.chunks_exact(channels).step_by(step as usize) {
             match image.format() {
                 PixelFormat::Gray8 => out.extend_from_slice(&[pixel[0], pixel[0], pixel[0], 255]),
                 PixelFormat::Rgb8 => out.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]),
                 PixelFormat::Rgba8 => out.extend_from_slice(pixel),
+                PixelFormat::Gray32F => out.extend_from_slice(&float_gray(pixel, range)),
             }
         }
     }
     out
+}
+
+/// The smallest and largest finite value of a `Gray32F` image: how its
+/// pixels are shown as gray (the values themselves are read with
+/// [`crate::sample_values`]). `None` for other formats or no finite value.
+pub fn float_range(image: &Image) -> Option<(f32, f32)> {
+    if image.format() != PixelFormat::Gray32F {
+        return None;
+    }
+    let mut range: Option<(f32, f32)> = None;
+    for row in image.rows() {
+        for bytes in row.chunks_exact(4) {
+            let v = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+            if v.is_finite() {
+                range = Some(match range {
+                    None => (v, v),
+                    Some((lo, hi)) => (lo.min(v), hi.max(v)),
+                });
+            }
+        }
+    }
+    range
+}
+
+/// A float pixel as RGBA gray, stretched over `range`; no value (NaN or
+/// infinite) is transparent.
+fn float_gray(bytes: &[u8], range: Option<(f32, f32)>) -> [u8; 4] {
+    let v = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    match range {
+        Some((lo, hi)) if v.is_finite() => {
+            let t = if hi > lo { (v - lo) / (hi - lo) } else { 0.5 };
+            let g = (t * 255.0).round().clamp(0.0, 255.0) as u8;
+            [g, g, g, 255]
+        }
+        _ => [0, 0, 0, 0],
+    }
 }
 
 /// Parses the path and query of a preview request, `/<handle>` and
@@ -333,7 +392,8 @@ pub fn encode_region(image: &Image, request: &RegionRequest) -> Result<Vec<u8>, 
     let channels = match image.format() {
         PixelFormat::Gray8 => 1,
         PixelFormat::Rgb8 => 3,
-        PixelFormat::Rgba8 => 4,
+        // A float field is sent as RGBA gray (see `float_gray`).
+        PixelFormat::Rgba8 | PixelFormat::Gray32F => 4,
     };
     let mut out = Vec::with_capacity(REGION_HEADER_LEN + pixels as usize * channels);
     out.extend_from_slice(&REGION_MAGIC);
@@ -354,12 +414,33 @@ pub fn encode_region(image: &Image, request: &RegionRequest) -> Result<Vec<u8>, 
     }
     debug_assert_eq!(out.len(), REGION_HEADER_LEN);
     let (x0, y0) = (request.x as usize, request.y as usize);
-    let rows: Vec<&[u8]> = image
-        .rows()
-        .skip(y0)
-        .take(height as usize)
-        .map(|row| &row[x0 * channels..(x0 + width as usize) * channels])
-        .collect();
+    // A float field is converted to RGBA gray first, row by row.
+    let converted: Vec<Vec<u8>> = if image.format() == PixelFormat::Gray32F {
+        let range = float_range(image);
+        image
+            .rows()
+            .skip(y0)
+            .take(height as usize)
+            .map(|row| {
+                row[x0 * 4..(x0 + width as usize) * 4]
+                    .chunks_exact(4)
+                    .flat_map(|p| float_gray(p, range))
+                    .collect()
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let rows: Vec<&[u8]> = if image.format() == PixelFormat::Gray32F {
+        converted.iter().map(Vec::as_slice).collect()
+    } else {
+        image
+            .rows()
+            .skip(y0)
+            .take(height as usize)
+            .map(|row| &row[x0 * channels..(x0 + width as usize) * channels])
+            .collect()
+    };
     if factor == 1 {
         for row in rows {
             out.extend_from_slice(row);

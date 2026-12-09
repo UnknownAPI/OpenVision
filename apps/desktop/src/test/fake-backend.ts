@@ -2,6 +2,12 @@
 // ./fixtures, which are generated from the real backend
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
+import type { Affine2 } from '$lib/bindings/Affine2';
+import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { MeasureShape } from '$lib/bindings/MeasureShape';
+import type { Measurement } from '$lib/bindings/Measurement';
+import { compose, inverse, meanScale } from '$lib/viewer/affine';
 import { readFileSync } from 'node:fs';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import { resolve } from 'node:path';
@@ -446,6 +452,105 @@ export class FakeBackend implements Backend {
     });
   /** Pinned images, as the backend would keep them: new handles from 1000 on. */
   pins: PinnedImage[] = [];
+  /** Images the fake knows by handle: the last run's and the pins. */
+  #info(handle: number): ImageInfo {
+    const info = (this.run && runImageInfo(this.run, handle)) ?? this.pins.find((pin) => pin.info.handle === handle)?.info;
+    if (!info) throw { kind: 'stale_image', message: `image handle ${handle} is stale or unknown`, diagnostics: [] };
+    return info;
+  }
+  /** A small mirror of `ov_session::relate` (the backend's is tested in `linked_views.rs`). */
+  relateImages = (a: number, b: number) =>
+    this.#answer('relateImages', [a, b], (): ImageRelation => {
+      const ia = this.#info(a);
+      const ib = this.#info(b);
+      const unrelated = (code: string, message: string): ImageRelation => ({ kind: 'unrelated', a_to_b: null, view: null, problem: { code, message } });
+      let m: Affine2 | null = null;
+      let kind: ImageRelation['kind'] = 'unrelated';
+      if (ia.source === ib.source) {
+        const back = inverse(ib.to_source);
+        if (back) [m, kind] = [compose(ia.to_source, back), 'same_acquisition'];
+      } else if (ia.frame === ib.frame && ia.frame !== 'image') {
+        const back = inverse(ib.to_frame);
+        if (back) [m, kind] = [compose(ia.to_frame, back), 'shared_frame'];
+      } else if (ia.frame === ib.frame) {
+        return unrelated('images-not-registered', 'the images come from different acquisitions');
+      } else {
+        return unrelated('no-frame-relationship', 'different acquisitions in different frames');
+      }
+      if (!m) return unrelated('invalid-pixel-mapping', 'not invertible');
+      const rotation = (-Math.atan2(m.c, m.a) * 180) / Math.PI;
+      const turned = Math.abs(rotation) > 1e-6;
+      const similar = Math.abs(m.a - m.d) < 1e-9 && Math.abs(m.b + m.c) < 1e-9;
+      const exact = !turned && similar;
+      return {
+        kind,
+        a_to_b: m,
+        view: { scale: meanScale(m), rotation_degrees: turned ? rotation : 0, exact, approximation: exact ? null : 'centre and scale follow' },
+        problem: null,
+      };
+    });
+  imageCalibration = (handle: number) =>
+    this.#answer('imageCalibration', [handle], (): CalibrationQuery => {
+      const info = this.#info(handle);
+      const calibrated = info.calibration !== null;
+      return {
+        status: calibrated ? 'calibrated' : 'uncalibrated',
+        frame: info.frame,
+        calibration: info.calibration,
+        problem: calibrated ? null : { code: 'uncalibrated', message: `frame ${info.frame} has no calibration: measurements are in pixels` },
+        mapping: 'translation',
+        physical: { distance: calibrated, angle: calibrated, circle: calibrated, rectangle: calibrated, area: calibrated, perimeter: calibrated },
+        units: [
+          { id: 'mm', symbol: 'mm', metres: 1e-3 },
+          { id: 'um', symbol: 'µm', metres: 1e-6 },
+        ],
+      };
+    });
+  /** Pixel values like the backend; physical ones for a translation mapping only (the fake's images). */
+  measureImage = (handle: number, shape: MeasureShape, unit: string | null) =>
+    this.#answer('measureImage', [handle, shape, unit], (): Measurement => {
+      const info = this.#info(handle);
+      const cal = info.calibration;
+      const chosen = unit ?? cal?.unit ?? 'mm';
+      const unitMetres = chosen === 'um' ? 1e-6 : 1e-3;
+      const symbol = chosen === 'um' ? 'µm' : 'mm';
+      const k = cal ? cal.metres_per_unit / unitMetres : null;
+      const v = (name: string, pixels: number, power = 1) => ({
+        name,
+        pixels,
+        physical: k === null ? null : pixels * k ** power,
+        unit: k === null ? null : power === 2 ? `${symbol}²` : symbol,
+      });
+      const values = (() => {
+        switch (shape.shape) {
+          case 'segment': {
+            const [dx, dy] = [shape.to[0] - shape.from[0], shape.to[1] - shape.from[1]];
+            const angle = (Math.atan2(-dy, dx) * 180) / Math.PI;
+            return [v('length', Math.hypot(dx, dy)), { name: 'angle', pixels: angle, physical: k === null ? null : angle, unit: k === null ? null : '°' }];
+          }
+          case 'circle':
+            return [v('radius', shape.radius), v('diameter', 2 * shape.radius), v('circumference', 2 * Math.PI * shape.radius), v('area', Math.PI * shape.radius ** 2, 2)];
+          case 'rectangle':
+            return [v('width', shape.width), v('height', shape.height), v('area', shape.width * shape.height, 2)];
+          case 'polygon': {
+            const n = shape.points.length;
+            let twice = 0;
+            let perimeter = 0;
+            for (let i = 0; i < n; i++) {
+              const [a, b] = [shape.points[i]!, shape.points[(i + 1) % n]!];
+              twice += a[0] * b[1] - b[0] * a[1];
+              perimeter += Math.hypot(b[0] - a[0], b[1] - a[1]);
+            }
+            return [v('area', Math.abs(twice) / 2, 2), v('perimeter', perimeter)];
+          }
+        }
+      })();
+      return {
+        values,
+        limitation: cal ? null : `frame ${info.frame} has no calibration: measurements are in pixels`,
+        calibration: cal ? `${cal.id}@${cal.version}` : null,
+      };
+    });
   pinImage = (handle: number, label: string) =>
     this.#answer('pinImage', [handle, label], () => {
       const info = this.run && runImageInfo(this.run, handle);

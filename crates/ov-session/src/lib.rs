@@ -19,6 +19,7 @@ pub mod patch;
 pub mod recompute;
 mod refactor;
 pub mod session;
+pub mod spatial;
 
 pub use analysis::{
     AnalysisError, ChannelHistogram, Histogram, MAX_PROFILE_SAMPLES, PixelRect, Profile,
@@ -60,6 +61,11 @@ pub use session::{
     ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PauseView,
     PausedGraph, PausedVariable, PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome,
     RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
+};
+pub use spatial::{
+    CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MeasureError,
+    MeasureShape, MeasuredValue, Measurement, PhysicalSupport, RelationKind, RelationProblem,
+    ViewLink, calibration_of, length_units, measure, relate,
 };
 
 /// Types of `ov-engine` that frontends send but no exported type of the

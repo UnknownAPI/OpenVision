@@ -3,6 +3,9 @@
 
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { Measurement } from '$lib/bindings/Measurement';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
 import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -71,6 +74,9 @@ export const tauriBackend: Backend = {
   placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
   imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
   imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
+  relateImages: (a, b) => call<ImageRelation>('relate_images', { a, b }),
+  imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
+  measureImage: (image, shape, unit) => call<Measurement>('measure_image', { image, shape, unit }),
   pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
   unpinImage: (image) => call<void>('unpin_image', { image }),
   pinnedImages: () => call<PinnedImage[]>('pinned_images'),

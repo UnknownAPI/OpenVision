@@ -20,6 +20,7 @@ mod overlays;
 mod ownership_tests;
 pub mod quantities;
 pub mod regions;
+pub mod resample;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
@@ -46,6 +47,7 @@ impl Extension for StdExtension {
         math::register(registrar);
         logic::register(registrar);
         image::register(registrar);
+        resample::register(registrar);
         collections::register(registrar);
         control::register(registrar);
         functions::register(registrar);

@@ -90,6 +90,10 @@ pub enum AnalysisError {
     NotFinite,
     #[error("the profile would have {0} samples, more than {MAX_PROFILE_SAMPLES}")]
     TooLong(usize),
+    #[error(
+        "{0} images are scalar fields, not 8-bit channels; read their values with `sample_values`"
+    )]
+    UnsupportedFormat(PixelFormat),
 }
 
 impl AnalysisError {
@@ -99,6 +103,7 @@ impl AnalysisError {
             Self::EmptyRegion { .. } => "analysis-empty-region",
             Self::NotFinite => "analysis-not-finite",
             Self::TooLong(_) => "analysis-too-long",
+            Self::UnsupportedFormat(_) => "analysis-unsupported-format",
         }
     }
 }
@@ -108,6 +113,7 @@ fn channel_names(format: PixelFormat) -> Vec<String> {
         PixelFormat::Gray8 => &["I"],
         PixelFormat::Rgb8 => &["R", "G", "B"],
         PixelFormat::Rgba8 => &["R", "G", "B", "A"],
+        PixelFormat::Gray32F => &["V"],
     };
     names.iter().map(|n| (*n).to_owned()).collect()
 }
@@ -115,6 +121,9 @@ fn channel_names(format: PixelFormat) -> Vec<String> {
 /// The histograms of `image` over `region` (the whole image when `None`),
 /// clipped to the image.
 pub fn histogram(image: &Image, region: Option<PixelRect>) -> Result<Histogram, AnalysisError> {
+    if image.format() == PixelFormat::Gray32F {
+        return Err(AnalysisError::UnsupportedFormat(image.format()));
+    }
     let (iw, ih) = (image.width(), image.height());
     let region = region.unwrap_or(PixelRect {
         x: 0,
@@ -199,6 +208,9 @@ fn summarize(name: String, bins: &[u64; 256], pixels: u64) -> ChannelHistogram {
 /// coordinates: one sample per pixel of length (nearest pixel, no
 /// interpolation, so every value shown is a value of the image).
 pub fn profile(image: &Image, from: [f64; 2], to: [f64; 2]) -> Result<Profile, AnalysisError> {
+    if image.format() == PixelFormat::Gray32F {
+        return Err(AnalysisError::UnsupportedFormat(image.format()));
+    }
     if !from.iter().chain(to.iter()).all(|v| v.is_finite()) {
         return Err(AnalysisError::NotFinite);
     }

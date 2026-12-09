@@ -300,6 +300,9 @@ impl AgentService {
             "placements_for_image" => json(self.placements_for_image(&args)?),
             "image_histogram" => json(self.image_histogram(&args)?),
             "image_profile" => json(self.image_profile(&args)?),
+            "relate_images" => json(self.relate_images(&args)?),
+            "image_calibration" => json(self.image_calibration(&args)?),
+            "measure_image" => json(self.measure_image(&args)?),
             "pin_image" => json(self.pin_image(&args)?),
             "read_dataset" => json(self.read_dataset(&args)?),
             "sample_image" => self.sample_image(&args),
@@ -1691,6 +1694,61 @@ impl AgentService {
         Ok(result(
             "image_profile",
             json!({"image": handle, "profile": profile}),
+        ))
+    }
+
+    fn relate_images(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let handle = |name: &str| -> Result<ImageHandle, ToolError> {
+            Ok(ImageHandle(optional_u64(args, name)?.ok_or_else(|| {
+                ToolError::invalid_arguments(format!("`{name}` is required"))
+            })?))
+        };
+        let (a, b) = (handle("a")?, handle("b")?);
+        let (_, session) = self.document_ref(args)?;
+        let relation = session.relate_images(a, b)?;
+        Ok(result(
+            "relate_images",
+            json!({"a": a, "b": b, "relation": relation}),
+        ))
+    }
+
+    fn image_calibration(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let handle = ImageHandle(
+            optional_u64(args, "image")?
+                .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
+        );
+        let (_, session) = self.document_ref(args)?;
+        let query = session.image_calibration(handle)?;
+        Ok(result(
+            "image_calibration",
+            json!({"image": handle, "calibration": query}),
+        ))
+    }
+
+    fn measure_image(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let handle = ImageHandle(
+            optional_u64(args, "image")?
+                .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
+        );
+        let shape: ov_session::MeasureShape = serde_json::from_value(
+            args.get("shape")
+                .cloned()
+                .ok_or_else(|| ToolError::invalid_arguments("`shape` is required"))?,
+        )
+        .map_err(|e| ToolError::invalid_arguments(format!("`shape`: {e}")))?;
+        if let ov_session::MeasureShape::Polygon { points } = &shape
+            && points.len() > 4096
+        {
+            return Err(ToolError::invalid_arguments(
+                "a polygon has at most 4096 points here",
+            ));
+        }
+        let unit = optional_string(args, "unit")?;
+        let (_, session) = self.document_ref(args)?;
+        let measurement = session.measure_image(handle, &shape, unit)?;
+        Ok(result(
+            "measure_image",
+            json!({"image": handle, "measurement": measurement}),
         ))
     }
 

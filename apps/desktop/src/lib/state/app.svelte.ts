@@ -116,13 +116,24 @@ export class AppModel {
   comparing = $state(false);
   /** What the comparison pane shows: a run image key (`valueKey`) or `pin:<handle>`. */
   compareKey = $state<string | null>(null);
-  /** Whether panes showing images of the same geometry move together. */
+  /** Whether the panes follow each other where their images are spatially related (ADR 0032). */
   syncViews = $state(true);
   /**
-   * The last view a pane moved to, for panes of the same geometry
-   * (`geometry`: size, frame and origin) to follow; `from` names the pane.
+   * Unrelated images (no known spatial relation) are compared side by side
+   * unlinked; with this, by pixel position instead (explicitly not
+   * registered).
    */
-  sharedView = $state.raw<{ scale: number; x: number; y: number; geometry: string; from: string } | null>(null);
+  alignPixels = $state(false);
+  /** The image handle each pane shows. */
+  paneHandles = $state.raw<{ primary: number | null; compare: number | null }>({ primary: null, compare: null });
+  /**
+   * The last view a pane moved to: the point of its image (pixel
+   * coordinates) at the centre of the view, and its zoom; `from` names the
+   * pane. The other pane maps it through the images' relation.
+   */
+  sharedView = $state.raw<{ handle: number; cx: number; cy: number; scale: number; from: string } | null>(null);
+  /** The pointer of a pane over its image (pixel coordinates), for the other pane's crosshair. */
+  linkedCursor = $state.raw<{ handle: number; x: number; y: number; from: string } | null>(null);
   /**
    * Overlay layers: run values (`valueKey`) whose overlays the viewer draws
    * besides the selected node's, bottom first, each with its visibility

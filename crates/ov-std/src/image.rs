@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use image::DynamicImage;
 use ov_core::{
-    Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, ImageSpatial,
-    InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat,
-    PortId, Registrar, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
+    Affine2, Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, InputDefinition,
+    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId,
+    Registrar, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
 };
 
 use crate::geometry::{P, POINT, RECTANGLE, as_p, check_frame_name, frame_of, number, part, point};
@@ -96,8 +96,8 @@ fn placement(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         "origin",
         point(
             P {
-                x: spatial.origin_x,
-                y: spatial.origin_y,
+                x: spatial.origin().0,
+                y: spatial.origin().1,
             },
             &spatial.frame,
         )?,
@@ -136,18 +136,22 @@ fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let num = |name: &str| number(rectangle, name).map_err(NodeError::internal);
     let (half_w, half_h) = (num("width")? / 2.0, num("height")? / 2.0);
     let spatial = input.spatial().clone();
-    let (x0, x1) = pixel_span(
-        center.x - half_w,
-        center.x + half_w,
-        spatial.origin_x,
-        input.width(),
-    );
-    let (y0, y1) = pixel_span(
-        center.y - half_h,
-        center.y + half_h,
-        spatial.origin_y,
-        input.height(),
-    );
+    // The rectangle in pixel coordinates: exact while the pixel axes stay
+    // parallel to the frame's (translation, scale, flips).
+    let inverse = match spatial.to_frame.inverse() {
+        Some(inverse) if spatial.to_frame.is_axis_aligned() => inverse,
+        _ => {
+            return Err(NodeError::invalid_input(format!(
+                "the image's pixels are rotated or sheared in frame `{}`, so an axis-aligned                  rectangle of the frame is not a rectangle of pixels",
+                spatial.frame
+            ))
+            .with_code("pixel-mapping-unsupported"));
+        }
+    };
+    let (ax, ay) = inverse.apply(center.x - half_w, center.y - half_h);
+    let (bx, by) = inverse.apply(center.x + half_w, center.y + half_h);
+    let (x0, x1) = pixel_span(ax.min(bx), ax.max(bx), 0.0, input.width());
+    let (y0, y1) = pixel_span(ay.min(by), ay.max(by), 0.0, input.height());
     if x1 == x0 || y1 == y0 {
         return Err(NodeError::invalid_input(format!(
             "the rectangle covers no pixel of the {}×{} image",
@@ -165,17 +169,19 @@ fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let cropped = Image::from_vec(x1 - x0, y1 - y0, input.format(), data)
         .map_err(image_error)?
         .derived_from(&input)
-        .with_spatial(ImageSpatial {
-            frame: spatial.frame.clone(),
-            origin_x: spatial.origin_x + f64::from(x0),
-            origin_y: spatial.origin_y + f64::from(y0),
-        });
+        .with_spatial(spatial.resampled(&Affine2::translation(f64::from(x0), f64::from(y0))));
     ctx.set_output("image", cropped)
 }
 
 /// ITU-R BT.601 luma with 8-bit fixed-point weights (77, 150, 29) / 256.
 fn to_grayscale(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
+    if input.format() == PixelFormat::Gray32F {
+        return Err(NodeError::invalid_input(
+            "the image is a float field (gray32f), already one channel; it has no colours to convert",
+        )
+        .with_code("unsupported-format"));
+    }
     let channels = input.format().bytes_per_pixel();
     if input.format() == PixelFormat::Gray8 {
         // Already grayscale: share the buffer instead of copying it.

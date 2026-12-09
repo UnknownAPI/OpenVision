@@ -135,6 +135,24 @@ by the ratio. Zoom percentage = `scale · devicePixelRatio · 100`. Smoothing
 is enabled only when the view shrinks the image (`scale · ratio < 1`), so
 magnified pixels stay square.
 
+## Linked views
+
+How two panes follow each other is decided by the backend
+(`relate_images`, ADR 0032), not by comparing sizes. Images of one
+acquisition (a crop, resize, rotation, threshold, calibrated copy) relate
+through the acquisition's pixels; different acquisitions only through a
+shared named frame (each placed in a part's frame through its fixture with
+`std.image.map_frame`). A pane publishes the image point at the centre of
+its view and its zoom; the other maps the point through `a_to_b` and
+divides the zoom by the relation's scale, so both show the same place at
+the same **spatial scale** (a half-resolution image is shown twice as
+magnified). The pointer in one pane is a dashed cyan crosshair in the other,
+mapped exactly. Views are never rotated: a turned image is shown turned and
+the comparison pane says "approximate" with the reason. Unrelated images
+are not linked; the pane names the code (`images-not-registered`,
+`no-frame-relationship`) and offers *Align by pixel*, which compares by
+pixel position and says "not registered".
+
 ## Raster
 
 `viewer/raster.ts`:

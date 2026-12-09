@@ -43,6 +43,15 @@ export interface ViewerSnapshot {
   drawn: boolean;
   /** Incremented on every repaint of the canvas. */
   paints: number;
+  /**
+   * How the other pane's image relates to this one (comparison only):
+   * `kind` and problem code from the backend, whether views show exactly
+   * the same region, whether this pane follows the other, and whether it
+   * follows by pixel position only (unrelated images, on request).
+   */
+  link: { kind: string; problem: string | null; exact: boolean; following: boolean; pixelGrid: boolean } | null;
+  /** The other pane's pointer mapped into this image: window position and image pixels. */
+  crosshair: { x: number; y: number; image: number[] } | null;
   /** The displayed image, or null. */
   image: {
     node: string;

@@ -440,6 +440,51 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "relate_images",
+            "Spatial relation of two images",
+            Permission::Read,
+            true,
+            "How two images of the last run (or pinned) relate in space, as linked image views use it: `same_acquisition` (one is a crop, resize, rotation, … of the other: related through the acquisition's pixels), `shared_frame` (different acquisitions placed in one named frame) or `unrelated` with a coded `problem` (`images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping`). `a_to_b` maps pixel coordinates of `a` to those of `b` (affine: x' = a·x + b·y + tx, y' = c·x + d·y + ty); `view` says whether views can show exactly the same region or what they approximate.",
+            object(
+                json!({
+                    "document": document(),
+                    "a": {"type": "integer", "description": "An image handle."},
+                    "b": {"type": "integer", "description": "An image handle."}
+                }),
+                &["document", "a", "b"],
+            ),
+        ),
+        spec(
+            "image_calibration",
+            "Calibration of an image",
+            Permission::Read,
+            true,
+            "Whether an image of the last run carries a valid calibration (identity, version, metres per unit of its frame), how its pixels map into its frame (`translation`, `similarity`, `orthogonal`, `affine`), which measurements can therefore be physical, and the length units available.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "An image handle."}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
+            "measure_image",
+            "Measure a shape on an image",
+            Permission::Read,
+            true,
+            "Measures a shape given in the image's pixel coordinates, in pixels and, where the image's calibration and pixel mapping allow it, in a length `unit` (default: the calibration's). `shape` is one of {\"shape\": \"segment\", \"from\": [x, y], \"to\": [x, y]} (length, angle), {\"shape\": \"circle\", \"center\": [x, y], \"radius\": r} (radius, diameter, circumference, area), {\"shape\": \"rectangle\", \"x\", \"y\", \"width\", \"height\"} (width, height, area) or {\"shape\": \"polygon\", \"points\": [[x, y], …]} (area, perimeter). Physical values are never estimated: `limitation` says why a value has none. Exploratory: nothing is changed.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "An image handle."},
+                    "shape": {"type": "object"},
+                    "unit": {"type": "string", "description": "A length unit id (`mm`, `um`, `in`, …)."}
+                }),
+                &["document", "image", "shape"],
+            ),
+        ),
+        spec(
             "pin_image",
             "Pin an image",
             Permission::Read,

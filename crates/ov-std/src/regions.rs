@@ -455,7 +455,14 @@ pub(crate) fn coverage(
     let fixture = input_optional_fixture(ctx, "fixture")?;
     let placed = place(&region, fixture.as_ref(), image)?;
     let spatial = image.spatial();
-    let full = Raster::of(&placed, (spatial.origin_x, spatial.origin_y))?;
+    if !spatial.to_frame.is_translation() {
+        return Err(NodeError::invalid_input(format!(
+            "the image's pixels are scaled or rotated in frame `{}`; regions are rasterized              only into images whose pixels are unit squares of their frame",
+            spatial.frame
+        ))
+        .with_code("pixel-mapping-unsupported"));
+    }
+    let full = Raster::of(&placed, spatial.origin())?;
     let total = full.pixels();
     if total == 0 {
         return Err(NodeError::invalid_input(
@@ -975,11 +982,7 @@ mod tests {
         assert_eq!(error.code.as_deref(), Some("frame-mismatch"));
         // A crop: the region is in the frame's coordinates, the mask in the
         // crop's pixels.
-        let crop = blank(4, 4).with_spatial(ImageSpatial {
-            frame: "image".into(),
-            origin_x: 3.0,
-            origin_y: 4.0,
-        });
+        let crop = blank(4, 4).with_spatial(ImageSpatial::at("image", 3.0, 4.0));
         let rect = region(
             &registry,
             RECTANGLE,

@@ -28,6 +28,9 @@
   import type { Profile } from '$lib/bindings/Profile';
   import ImageAnalysis from './ImageAnalysis.svelte';
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
+  import type { ImageRelation } from '$lib/bindings/ImageRelation';
+  import type { Affine2 } from '$lib/bindings/Affine2';
+  import { IDENTITY, apply, meanScale } from '$lib/viewer/affine';
   import type { Gesture } from '$lib/bindings/Gesture';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
@@ -568,8 +571,24 @@
       context.stroke();
       context.restore();
     }
+    // Where the other pane's pointer is, mapped through the images' relation.
+    if (crosshair) {
+      const [cx, cy] = [crosshair[0] * view.scale + view.x, crosshair[1] * view.scale + view.y];
+      context.save();
+      context.strokeStyle = crosshairColor;
+      context.lineWidth = 1;
+      context.setLineDash([4, 3]);
+      context.beginPath();
+      context.moveTo(cx, 0);
+      context.lineTo(cx, size.height);
+      context.moveTo(0, cy);
+      context.lineTo(size.width, cy);
+      context.stroke();
+      context.restore();
+    }
   });
 
+  const crosshairColor = '#22d3ee';
   const lineColor = '#e879f9';
 
   const editColor = '#facc15';
@@ -768,6 +787,7 @@
   function pointerMove(event: PointerEvent) {
     const point = local(event);
     pointer = point;
+    shareCursor(point);
     if (dragged && source && current) {
       const free = fromScreen(view, current.info, source, point.x, point.y);
       const [x, y] = event.shiftKey ? constrainHandle(dragged.handle.role, dragged.start, dragged.anchor, [free[0], free[1]]) : free;
@@ -934,27 +954,108 @@
     if (entry) model.imageSelection = { node: entry.node, port: entry.port };
   }
 
-  // Panes showing images of the same geometry (size, frame, origin) move
-  // together: a pane publishes the view it moved to, the others follow it.
-  const geometry = $derived(
-    current ? `${current.info.width}×${current.info.height} ${current.info.frame} (${current.info.origin_x}, ${current.info.origin_y})` : null,
-  );
+  // Linked views (ADR 0032). Each pane says which image it shows; the
+  // backend says how the other pane's image relates to this one
+  // (`relateImages`). A pane publishes the point of its image at the centre
+  // of its view and its zoom; the other maps that point into its own image
+  // and divides the zoom by the relation's scale, so both show the same
+  // place at the same spatial scale. Screen offsets are never copied.
+  $effect(() => {
+    const shown = current?.info.handle ?? null;
+    untrack(() => {
+      if (model.paneHandles[pane] !== shown) model.paneHandles = { ...model.paneHandles, [pane]: shown };
+    });
+  });
+  const otherHandle = $derived(model.comparing ? model.paneHandles[pane === 'primary' ? 'compare' : 'primary'] : null);
+  /** How the other pane's image relates to this one (other → this). */
+  let link = $state.raw<ImageRelation | null>(null);
+  let linkRequests = 0;
+  /** Whether this pane follows since its link was established. */
+  let synced = false;
+  $effect(() => {
+    const other = otherHandle;
+    const mine = handle;
+    link = null;
+    synced = false;
+    if (other === null || other === undefined || mine === undefined) return;
+    let stale = false;
+    linkRequests += 1;
+    model.backend
+      .relateImages(other, mine)
+      .then(
+        (relation) => {
+          if (!stale) link = relation;
+        },
+        () => {
+          if (!stale) link = null;
+        },
+      )
+      .finally(() => (linkRequests -= 1));
+    return () => {
+      stale = true;
+    };
+  });
+  /** The map from the other image's pixels to this one's, when views follow. */
+  const follow = $derived.by<{ map: Affine2; scale: number; pixelGrid: boolean } | null>(() => {
+    if (!model.syncViews || !link) return null;
+    if (link.a_to_b) return { map: link.a_to_b, scale: link.view?.scale ?? meanScale(link.a_to_b), pixelGrid: false };
+    // Not related: only on explicit request, by pixel position.
+    if (model.alignPixels) return { map: IDENTITY, scale: 1, pixelGrid: true };
+    return null;
+  });
+  let followed: ViewTransform | null = null;
   $effect(() => {
     const own = { scale: view.scale, x: view.x, y: view.y };
-    const shape = geometry;
-    if (!model.comparing || !model.syncViews || !shape || !preview) return;
+    const shown = handle;
+    const box = { ...size };
+    if (!model.comparing || !model.syncViews || shown === undefined || !preview || box.width === 0) return;
+    // A view this pane was moved to by the other is not news.
+    if (followed && followed.scale === own.scale && followed.x === own.x && followed.y === own.y) return;
+    // The comparison pane adopts the main pane's view first.
+    if (pane === 'compare' && !synced && follow) return;
     untrack(() => {
-      const shared = model.sharedView;
-      if (shared && shared.geometry === shape && shared.scale === own.scale && shared.x === own.x && shared.y === own.y) return;
-      model.sharedView = { ...own, geometry: shape, from: probeId };
+      model.sharedView = { handle: shown, cx: (box.width / 2 - own.x) / own.scale, cy: (box.height / 2 - own.y) / own.scale, scale: own.scale, from: probeId };
     });
   });
   $effect(() => {
     const shared = model.sharedView;
-    if (!shared || shared.from === probeId || !model.comparing || !model.syncViews || shared.geometry !== geometry) return;
+    const how = follow;
+    const box = { ...size };
+    if (!shared || shared.from === probeId || !how || !model.comparing || shared.handle !== otherHandle || box.width === 0 || !preview) return;
     untrack(() => {
-      if (view.scale !== shared.scale || view.x !== shared.x || view.y !== shared.y) view = { scale: shared.scale, x: shared.x, y: shared.y };
+      const [px, py] = apply(how.map, shared.cx, shared.cy);
+      const scale = shared.scale / how.scale;
+      const next = { scale, x: box.width / 2 - px * scale, y: box.height / 2 - py * scale };
+      followed = next;
+      synced = true;
+      if (view.scale !== next.scale || view.x !== next.x || view.y !== next.y) view = next;
     });
+  });
+  /** Where the other pane's pointer is, in this image's pixels. */
+  const crosshair = $derived.by<[number, number] | null>(() => {
+    const cursor = model.linkedCursor;
+    if (!cursor || cursor.from === probeId || !follow || cursor.handle !== otherHandle) return null;
+    return apply(follow.map, cursor.x, cursor.y);
+  });
+  function shareCursor(point: { x: number; y: number } | null) {
+    if (!model.comparing || !model.syncViews || handle === undefined) return;
+    if (point === null) {
+      if (model.linkedCursor?.from === probeId) model.linkedCursor = null;
+      return;
+    }
+    const [x, y] = sourcePoint(point);
+    model.linkedCursor = { handle, x, y, from: probeId };
+  }
+  const linkStatus = $derived.by<{ text: string; code: string | null; exact: boolean } | null>(() => {
+    if (!model.comparing || pane !== 'compare' || !link) return null;
+    if (!model.syncViews) return { text: 'Views not linked', code: null, exact: false };
+    if (link.problem) {
+      const prefix = model.alignPixels ? 'Aligned by pixel position, not registered' : 'Not linked';
+      return { text: `${prefix}: ${link.problem.message}`, code: link.problem.code, exact: false };
+    }
+    const kind = link.kind === 'same_acquisition' ? 'same acquisition' : 'shared frame';
+    if (link.view && !link.view.exact) return { text: `Linked (${kind}), approximate: ${link.view.approximation ?? ''}`, code: null, exact: false };
+    return { text: `Linked (${kind})`, code: null, exact: true };
   });
 
   // What the test interface reports about this viewer (`viewer/probe.ts`):
@@ -983,9 +1084,20 @@
         histogramTimer === null &&
         !drawingLine &&
         typing === 0 &&
-        previewing === 0,
+        previewing === 0 &&
+        linkRequests === 0,
       drawn: painted,
       paints,
+      link: link
+        ? {
+            kind: link.kind,
+            problem: link.problem?.code ?? null,
+            exact: link.view?.exact ?? false,
+            following: follow !== null,
+            pixelGrid: follow?.pixelGrid ?? false,
+          }
+        : null,
+      crosshair: crosshair && box ? { x: box.left + crosshair[0] * view.scale + view.x, y: box.top + crosshair[1] * view.scale + view.y, image: [...crosshair] } : null,
       image:
         current && info
           ? {
@@ -1174,7 +1286,7 @@
         <Button
           variant={model.syncViews ? 'secondary' : 'ghost'}
           size="icon-xs"
-          title="Move both panes together when their images have the same size, frame and origin"
+          title="Move both panes together where their images are spatially related (same acquisition or a shared frame)"
           aria-label="Link views"
           aria-pressed={model.syncViews}
           onclick={() => (model.syncViews = !model.syncViews)}
@@ -1322,6 +1434,7 @@
     onpointerleave={() => {
       pointer = null;
       sample = null;
+      shareCursor(null);
     }}
     ondblclick={() => {
       // A double-click finishes a shape clicked point by point.
@@ -1335,6 +1448,24 @@
     }}
   >
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
+    {#if linkStatus}
+      <div
+        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] {linkStatus.exact ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}"
+        data-testid="link-status"
+        data-code={linkStatus.code ?? ''}
+        title={linkStatus.text}
+      >
+        <span class="truncate">{linkStatus.text}</span>
+        {#if linkStatus.code && linkStatus.code !== 'invalid-pixel-mapping'}
+          <button
+            class="shrink-0 rounded border px-1 hover:bg-muted"
+            aria-pressed={model.alignPixels}
+            onpointerdown={(event) => event.stopPropagation()}
+            onclick={() => (model.alignPixels = !model.alignPixels)}>{model.alignPixels ? 'Unalign' : 'Align by pixel'}</button
+          >
+        {/if}
+      </div>
+    {/if}
     {#if loadError}
       <div class="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-destructive" data-testid="image-error">
         {loadError}

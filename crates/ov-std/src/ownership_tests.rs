@@ -38,7 +38,7 @@ impl Snapshot {
             image: image.clone(),
             bytes: image.data().to_vec(),
             frame: image.frame().to_owned(),
-            origin: (spatial.origin_x, spatial.origin_y),
+            origin: spatial.origin(),
             source: image.source(),
         }
     }
@@ -56,7 +56,7 @@ impl Snapshot {
         assert_eq!(image.frame(), self.frame, "{node}: input frame changed");
         let spatial = image.spatial();
         assert_eq!(
-            (spatial.origin_x, spatial.origin_y),
+            spatial.origin(),
             self.origin,
             "{node}: input origin changed"
         );

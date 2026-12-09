@@ -13,12 +13,12 @@ use ov_core::{
     CancellationToken, Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type,
 };
 use ov_session::{
-    BatchProgress, BatchReport, BatchRequest, Breakpoint, Catalog, DatasetEdit, DatasetView,
-    DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck,
-    ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRequest, LayoutUpdate, OpenDataset,
-    PauseView, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
-    Profile, RunProgressView, RunView, SampleId, Session, SessionError, encode_preview,
-    encode_region, parse_image_request,
+    BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
+    DatasetView, DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView,
+    ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
+    ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, PauseView, PinnedImage,
+    PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile, RunProgressView,
+    RunView, SampleId, Session, SessionError, encode_preview, encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -288,6 +288,36 @@ fn image_profile(
     to: [f64; 2],
 ) -> CommandResult<Profile> {
     state.session().image_profile(image, from, to).map_err(view)
+}
+
+#[tauri::command(async)]
+fn relate_images(
+    state: State<'_, AppState>,
+    a: ImageHandle,
+    b: ImageHandle,
+) -> CommandResult<ImageRelation> {
+    state.session().relate_images(a, b).map_err(view)
+}
+
+#[tauri::command(async)]
+fn image_calibration(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+) -> CommandResult<CalibrationQuery> {
+    state.session().image_calibration(image).map_err(view)
+}
+
+#[tauri::command(async)]
+fn measure_image(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    shape: MeasureShape,
+    unit: Option<String>,
+) -> CommandResult<Measurement> {
+    state
+        .session()
+        .measure_image(image, &shape, unit.as_deref())
+        .map_err(view)
 }
 
 #[tauri::command(async)]
@@ -773,6 +803,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             create_geometry,
             image_histogram,
             image_profile,
+            relate_images,
+            image_calibration,
+            measure_image,
             pin_image,
             unpin_image,
             pinned_images,
