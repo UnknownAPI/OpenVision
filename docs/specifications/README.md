@@ -14,5 +14,6 @@ fixed in the same change.
 | AI-native track (A0–A4) | [ai-native-track.md](ai-native-track.md) | A0, A2 parts done; rest open |
 | 3 — visual programming, composition and control flow | [m3-composition-and-control-flow.md](m3-composition-and-control-flow.md) | done |
 | 4 — spatial vision foundations | [m4-spatial-vision-foundations.md](m4-spatial-vision-foundations.md) | implemented, merged; desktop acceptance partly open |
-| M4 closure and 4.5 — external agent accessibility and MCP | [m4.5-agent-access.md](m4.5-agent-access.md) | in progress |
-| 5 and later (revised 2026-12-09) | [later-milestones.md](later-milestones.md) | planned |
+| M4 closure and 4.5 — external agent accessibility and MCP | [m4.5-agent-access.md](m4.5-agent-access.md) | done, merged (PR #3, `1638969`) |
+| 5 — professional vision studio | [m5-vision-studio.md](m5-vision-studio.md) | in progress |
+| 6 and later (revised 2026-12-09) | [later-milestones.md](later-milestones.md) | planned |

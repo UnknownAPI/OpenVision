@@ -22,6 +22,7 @@
   import { editLabel, type AppModel } from '$lib/state/app.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen, valueKey } from '$lib/viewer/overlays';
+  import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import { centered, fit, samplePixel, toImage, zoomAt, type PixelSample, type ViewTransform } from '$lib/viewer/transform';
 
   let { model }: { model: AppModel } = $props();
@@ -61,6 +62,9 @@
   let dragged = $state.raw<{ handle: Handle; base: Literal; moved: Literal | null } | null>(null);
   let pendingMove: [number, number] | null = null;
   let moving = false;
+  // Whether the edited value's overlays are still being asked for; read by
+  // the test interface only, so not reactive.
+  let editLoading = false;
 
   // A constant of another frame than the image (a region in the part
   // frame over the camera image) is drawn and edited through a placement
@@ -82,12 +86,14 @@
     const chosen = placementKey;
     let cancelled = false;
     if (!target || constant === null) {
+      editLoading = false;
       edited = [];
       placed = null;
       editError = target ? 'The edited value is not a constant in the graph that is shown.' : null;
       return;
     }
     const backend = model.backend;
+    editLoading = true;
     const draw = async (): Promise<Overlay[]> => {
       const own = await backend.literalOverlays(target.type, constant);
       const frames = [...new Set(own.map((overlay) => overlay.frame))];
@@ -104,12 +110,16 @@
     };
     draw().then(
       (overlays) => {
-        if (cancelled || dragged) return;
+        if (cancelled) return;
+        editLoading = false;
+        if (dragged) return;
         edited = overlays;
         editError = null;
       },
       (error: unknown) => {
-        if (!cancelled) editError = toBackendError(error).message;
+        if (cancelled) return;
+        editLoading = false;
+        editError = toBackendError(error).message;
       },
     );
     return () => {
@@ -196,15 +206,32 @@
     return () => observer.disconnect();
   });
 
+  // Device pixels per CSS pixel. Changes when the window moves to a
+  // display with another scale or the system scale changes; the canvas is
+  // then resized and redrawn at the new resolution.
+  let ratio = $state(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+  $effect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(`(resolution: ${ratio}dppx)`);
+    const changed = () => (ratio = window.devicePixelRatio || 1);
+    query.addEventListener('change', changed);
+    return () => query.removeEventListener('change', changed);
+  });
+
+  // Repaints so far; read by the test interface only.
+  let paints = 0;
+  let painted = false;
+
   // Redraw on any change of image, geometry or size.
   $effect(() => {
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
-    const ratio = window.devicePixelRatio || 1;
+    paints += 1;
     canvas.width = Math.max(1, Math.round(size.width * ratio));
     canvas.height = Math.max(1, Math.round(size.height * ratio));
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
+    painted = Boolean(loaded?.bitmap);
     if (!loaded?.bitmap) return;
     context.setTransform(view.scale * ratio, 0, 0, view.scale * ratio, view.x * ratio, view.y * ratio);
     // Show real pixels when magnified; smooth only when shrinking.
@@ -296,6 +323,49 @@
     const pixel = toImage(view, preview, point.x, point.y);
     sample = pixel ? samplePixel(preview, pixel.x, pixel.y) : null;
   }
+
+  // What the test interface reports about this viewer (`viewer/probe.ts`):
+  // read-only copies of its state, the handles in window coordinates.
+  const probeId = `image-viewer-${Math.random().toString(36).slice(2, 8)}`;
+  function snapshot(): ViewerSnapshot {
+    const info = current?.info ?? null;
+    const box = container?.getBoundingClientRect() ?? null;
+    const raster = preview ? { width: preview.width, height: preview.height } : null;
+    const target = model.editTarget;
+    return {
+      id: probeId,
+      ready: preview !== null && !moving && pendingMove === null && dragged === null && !editLoading,
+      drawn: painted,
+      paints,
+      image:
+        current && info
+          ? { node: current.node, port: current.port, frame: info.frame, width: info.width, height: info.height, origin_x: info.origin_x, origin_y: info.origin_y }
+          : null,
+      raster,
+      area: box ? { left: box.left, top: box.top, width: box.width, height: box.height } : null,
+      devicePixelRatio: ratio,
+      canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
+      view: { ...view },
+      mode: dragged ? 'drag-handle' : dragging ? 'pan' : 'idle',
+      editing: target
+        ? {
+            label: editLabel(target),
+            error: editError,
+            placement: placed?.used ? candidateKey(placed.used) : null,
+            frame: placed?.frame ?? null,
+          }
+        : null,
+      handles:
+        info && raster && box
+          ? handles.map((h) => {
+              const [x, y] = toScreen(view, info, raster, h.x, h.y);
+              return { id: h.id, name: h.name, x: h.x, y: h.y, screen: { x: box.left + x, y: box.top + y } };
+            })
+          : [],
+      overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
+    };
+  }
+  $effect(() => registerViewerProbe(probeId, snapshot));
 
   function zoomCentre(factor: number) {
     view = zoomAt(view, size.width / 2, size.height / 2, factor);

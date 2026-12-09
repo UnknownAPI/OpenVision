@@ -355,6 +355,73 @@ the [AI-native track](#ai-native-track) that agents need.
 | 29 | Remaining limitations are accurately documented | done | [mcp.md](mcp.md#limitations), [agent-permissions.md](agent-permissions.md#not-restricted-know-before-you-start-a-server), [agent-tools.md](agent-tools.md#not-in-the-contract-yet), [agent-evaluation.md](agent-evaluation.md#not-covered-yet), ADR 0026 open questions |
 | 30 | Verified work is committed and pushed to a feature branch | done | `claude/m4.5-agent-access`, draft PR #3; the remote branch head is checked against the local one at each push |
 
+## Milestone 5 — professional vision studio
+
+Specification: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md).
+Branch `claude/m5-vision-studio`, from `main` at `1638969` (PR #3 merged).
+Increments M5.0–M5.8 as in the specification. Status: `open`, `partial`
+(implemented, part of the evidence missing), `done`, `deferred` (with a
+justification and a later roadmap entry).
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Outstanding M4 ROI interaction criteria are verified | open | |
+| 2 | Actual desktop handle dragging is covered by end-to-end tests | open | |
+| 3 | Fixture-relative editing preserves original frame identity | open | |
+| 4 | Viewer coordinate mappings remain correct under zoom and pan | open | |
+| 5 | High-DPI coordinate behaviour is tested | open | |
+| 6 | Large images can be inspected within documented resource limits | open | |
+| 7 | Pixel inspection works | open | |
+| 8 | Multiple images can be inspected and compared | open | |
+| 9 | Synchronised view navigation works where spatially compatible | open | |
+| 10 | Intermediate images can be pinned | open | |
+| 11 | Image retention is bounded | open | |
+| 12 | Overlay layers can be managed | open | |
+| 13 | Overlay visibility and ordering work | open | |
+| 14 | Overlay styling is configurable | open | |
+| 15 | Overlays support appropriate fixture transformations | open | |
+| 16 | Overlay selection and hit testing work | open | |
+| 17 | Programmable overlay construction nodes work | open | |
+| 18 | Conditional overlay styling is possible | open | |
+| 19 | Interactive geometry creation works | open | |
+| 20 | Interactive geometry editing supports undo and redo | open | |
+| 21 | Custom visualisation contributions are demonstrated | open | |
+| 22 | Histograms use actual image data | open | |
+| 23 | Intensity profiles use actual image data | open | |
+| 24 | Exploratory measurements use the existing spatial and unit system | open | |
+| 25 | Nested execution values can be inspected | open | |
+| 26 | Local variables can be inspected where retained | open | |
+| 27 | Breakpoints and supported stepping use the real execution engine | open | |
+| 28 | Debugging does not duplicate side effects | open | |
+| 29 | Cancellation works during supported debug operations | open | |
+| 30 | Automatic recomputation follows explicit execution policies | open | |
+| 31 | Obsolete execution results cannot silently replace current results | open | |
+| 32 | Datasets can be created and populated | open | |
+| 33 | Dataset samples have stable identities | open | |
+| 34 | Dataset images can be browsed | open | |
+| 35 | Basic sample classification and tags work | open | |
+| 36 | Ground truth remains separate from predictions | open | |
+| 37 | Selected samples can supply workflow inputs | open | |
+| 38 | Dataset playback works with fixture-relative inspections | open | |
+| 39 | Lightweight batch execution works | open | |
+| 40 | Batch execution is cancellable | open | |
+| 41 | Accepted, rejected and invalid batch outcomes remain distinct | open | |
+| 42 | Visual node groups do not change execution semantics | open | |
+| 43 | Copy and paste preserves valid graph structure | open | |
+| 44 | Reusable functions are discoverable and navigable | open | |
+| 45 | New semantic operations use shared application services | open | |
+| 46 | Relevant new capabilities are accessible through MCP | open | |
+| 47 | Resource and permission restrictions remain effective | open | |
+| 48 | The end-to-end engineering demonstration succeeds | open | |
+| 49 | Existing workflows remain compatible | open | |
+| 50 | Existing regression tests pass | open | |
+| 51 | New backend and frontend tests pass | open | |
+| 52 | Actual desktop end-to-end scenarios pass in CI | open | |
+| 53 | Performance and memory measurements are documented | open | |
+| 54 | Platform-specific verification is accurately reported | open | |
+| 55 | Documentation reflects the actual implementation | open | |
+| 56 | Verified implementation increments are committed and pushed | open | |
+
 ## Later milestones
 
 Revised 2026-12-09; plans, not commitments. Outline:
@@ -364,7 +431,7 @@ Milestone numbers are product milestones; the increments inside one
 
 | Milestone | Content |
 | --- | --- |
-| 5 | Professional viewer and overlay tooling (overlay construction nodes; contours, masks, heatmaps; measurement annotations; conditional styling; layers with order, visibility, grouping, opacity; selection and hit testing; extension primitives and renderers; development, diagnostic and production categories; programmatic retrieval), debugging (breakpoints, stepping), basic dataset playback |
+| 5 | (now specified above) Professional viewer and overlay tooling (overlay construction nodes; contours, masks, heatmaps; measurement annotations; conditional styling; layers with order, visibility, grouping, opacity; selection and hit testing; extension primitives and renderers; development, diagnostic and production categories; programmatic retrieval), debugging (breakpoints, stepping), basic dataset playback |
 | 6 | Classical computer vision and OpenCV |
 | 6.5 | Portable AI inference: typed tensors, extensible inference backends, ONNX; classification, (oriented) detection, segmentation, anomaly detection, keypoints, pose, OCR, embeddings as ordinary nodes; model registry with metadata, checksums, processing specifications, licences; local and offline |
 | 7 | Calibration and precision metrology |

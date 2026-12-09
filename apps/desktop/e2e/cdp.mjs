@@ -169,10 +169,16 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await key('Enter', { keyCode: 13, text: '\r' });
   }
 
+  /** A mouse wheel turn at (x, y); negative `deltaY` zooms in. */
+  async function wheel(x, y, deltaY) {
+    await mouse('mouseMoved', x, y, { buttons: 0 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, buttons: 0 });
+  }
+
   async function screenshot() {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     return Buffer.from(data, 'base64');
   }
 
-  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, screenshot, close: () => socket.close() };
+  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, close: () => socket.close() };
 }

@@ -50,6 +50,7 @@ export const tauriBackend: Backend = {
   cancelRun: () => call<void>('cancel_run'),
   runProgress: () => call<RunProgressView | null>('run_progress'),
   getLastRun: () => call<RunView | null>('get_last_run'),
+  testInterface: () => call<boolean>('test_interface'),
 
   async fetchPreview(handle, maxDimension) {
     // `convertFileSrc` yields the platform's form of a custom-scheme URL

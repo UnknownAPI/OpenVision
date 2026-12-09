@@ -98,6 +98,11 @@ export interface Backend {
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
   confirm(message: string): Promise<boolean>;
+  /**
+   * Whether the read-only test interface is installed (`viewer/probe.ts`):
+   * true only in a debug build started for the end-to-end scenarios.
+   */
+  testInterface(): Promise<boolean>;
 }
 
 /** A structured failure reported by the backend. */

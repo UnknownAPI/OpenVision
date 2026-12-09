@@ -122,9 +122,9 @@ jobs:
         working-directory: apps/desktop
       # Drives the built application through WebView2 (debug builds open the
       # debugging port from OV_E2E_DEVTOOLS_PORT). Each scenario is its own
-      # step so one failure does not hide the others. Every scenario has
-      # passed on this runner and fails the build; only the diagnosis, which
-      # checks nothing, is continue-on-error.
+      # step so one failure does not hide the others. A scenario fails the
+      # build once it has passed on this runner; until then (and for the
+      # diagnosis, which checks nothing) it is continue-on-error.
       - name: Build the CLI for the end-to-end scenarios
         if: runner.os == 'Windows'
         run: cargo build -p ov-cli
@@ -179,6 +179,12 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/spatial.mjs
+      - name: End-to-end ROI editing
+        if: runner.os == 'Windows' && !cancelled()
+        continue-on-error: true
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/roi-editing.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

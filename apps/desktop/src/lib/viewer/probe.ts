@@ -1,0 +1,115 @@
+// The read-only test interface of the image viewers.
+//
+// The end-to-end scenarios drive the built application with real pointer
+// input, but handles and overlays are pixels on a canvas: a scenario
+// cannot find a handle in the DOM. Each viewer therefore registers a
+// function that describes what it shows right now — viewport, the mapping
+// from image to screen, the edited value, its handles in screen
+// coordinates, the interaction in progress and whether everything asked
+// for has been drawn. A scenario reads that description and then moves the
+// mouse like a person would; the viewer's own hit testing, the backend's
+// `move_handle` and the ordinary edit path do the rest.
+//
+// Nothing here can change the application: snapshots are copies, and the
+// interface exposes no function that edits, runs or selects. It is only
+// installed on `window` when the backend says so (`Backend.testInterface`:
+// a debug build started for the end-to-end scenarios).
+
+/** A handle of the value being edited. */
+export interface ProbeHandle {
+  id: string;
+  name: string;
+  /** Position in the image's frame. */
+  x: number;
+  y: number;
+  /** Position in CSS pixels of the window (what mouse input uses). */
+  screen: { x: number; y: number };
+}
+
+export interface ViewerSnapshot {
+  /** Which viewer: stable for the lifetime of the panel. */
+  id: string;
+  /**
+   * True when the image has arrived and nothing the viewer asked the
+   * backend for (an overlay, a moved handle, a finished drag) is
+   * outstanding.
+   */
+  ready: boolean;
+  /** True when the image's pixels have been painted on the canvas. */
+  drawn: boolean;
+  /** Incremented on every repaint of the canvas. */
+  paints: number;
+  /** The displayed image, or null. */
+  image: {
+    node: string;
+    port: string;
+    frame: string;
+    width: number;
+    height: number;
+    origin_x: number;
+    origin_y: number;
+  } | null;
+  /** Pixel size of the drawn raster (smaller than the image when subsampled). */
+  raster: { width: number; height: number } | null;
+  /** The drawing area in CSS pixels of the window. */
+  area: { left: number; top: number; width: number; height: number } | null;
+  devicePixelRatio: number;
+  /** Canvas backing store in device pixels. */
+  canvas: { width: number; height: number } | null;
+  /** `area = raster * scale + offset`. */
+  view: { scale: number; x: number; y: number };
+  /** What a pointer drag currently does. */
+  mode: "idle" | "pan" | "drag-handle";
+  /** The value edited in the image, or null. */
+  editing: {
+    label: string;
+    /** Error shown for the edit, if any. */
+    error: string | null;
+    /** The placement it is drawn through (`node.port`), if any. */
+    placement: string | null;
+    /** The frame of the edited value when it differs from the image's. */
+    frame: string | null;
+  } | null;
+  handles: ProbeHandle[];
+  overlays: { run: number; edited: number; hiddenFrames: string[] };
+}
+
+const probes = new Map<string, () => ViewerSnapshot>();
+
+/** Registers a viewer; returns the function that removes it again. */
+export function registerViewerProbe(
+  id: string,
+  snapshot: () => ViewerSnapshot,
+): () => void {
+  probes.set(id, snapshot);
+  return () => {
+    if (probes.get(id) === snapshot) probes.delete(id);
+  };
+}
+
+/** Copies of the snapshots of every registered viewer. */
+export function viewerSnapshots(): ViewerSnapshot[] {
+  return [...probes.values()].map((snapshot) => structuredClone(snapshot()));
+}
+
+export interface TestInterface {
+  readonly version: 1;
+  viewers(): ViewerSnapshot[];
+}
+
+export const TEST_INTERFACE = "__openvisionTest";
+
+/** Installs the interface on `target` (the window), once, read-only. */
+export function installTestInterface(target: object): void {
+  if (Object.prototype.hasOwnProperty.call(target, TEST_INTERFACE)) return;
+  const api: TestInterface = Object.freeze({
+    version: 1 as const,
+    viewers: viewerSnapshots,
+  });
+  Object.defineProperty(target, TEST_INTERFACE, {
+    value: api,
+    writable: false,
+    configurable: false,
+    enumerable: false,
+  });
+}

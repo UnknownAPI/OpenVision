@@ -234,6 +234,15 @@ fn run_progress(state: State<'_, AppState>) -> Option<RunProgressView> {
     state.session().run_progress()
 }
 
+/// Whether the frontend installs its read-only test interface
+/// (`window.__openvisionTest`, see `src/lib/viewer/probe.ts`): only in a
+/// debug build started for the end-to-end scenarios, i.e. with
+/// `OV_E2E_DEVTOOLS_PORT` set. Release builds always answer `false`.
+#[tauri::command]
+fn test_interface() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("OV_E2E_DEVTOOLS_PORT").is_some()
+}
+
 #[tauri::command(async)]
 fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
     state.session().last_run().cloned()
@@ -364,6 +373,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             cancel_run,
             run_progress,
             get_last_run,
+            test_interface,
         ])
         .run(context())?;
     Ok(())

@@ -245,4 +245,7 @@ export class FakeBackend implements Backend {
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
+  /** What `testInterface` answers. */
+  testInterfaceEnabled = false;
+  testInterface = () => Promise.resolve(this.testInterfaceEnabled);
 }

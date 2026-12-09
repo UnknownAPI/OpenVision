@@ -2,6 +2,7 @@
 // reports: the catalog, the current document snapshot and the last run.
 // Nothing here computes workflow semantics.
 
+import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
@@ -170,6 +171,9 @@ export class AppModel {
       this.run = await this.#backend.getLastRun();
       this.documentEpoch += 1;
     });
+    // The read-only test interface, in debug builds started for the
+    // end-to-end scenarios only.
+    if (await this.#backend.testInterface().catch(() => false)) installTestInterface(window);
   }
 
   /** Runs an operation, recording a failure instead of throwing. */

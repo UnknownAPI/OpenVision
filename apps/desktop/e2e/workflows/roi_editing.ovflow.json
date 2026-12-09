@@ -1,0 +1,28 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 3,
+  "name": "ROI editing",
+  "description": "Regions of interest of every editable kind over one image, for the end-to-end scenario e2e/roi-editing.mjs: an axis-aligned rectangle, a rotated rectangle and a circle bound to node inputs, and a rectangle held by a variable.",
+  "inputs": {},
+  "outputs": {},
+  "variables": {
+    "roi": {
+      "name": "Region",
+      "type": "std.rectangle",
+      "scope": "configuration",
+      "value": {"center": {"x": 110, "y": 90}, "width": 24, "height": 16},
+      "description": "A rectangle held by a variable."
+    }
+  },
+  "nodes": {
+    "load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "nominal.pgm"}}},
+    "box": {"type": "std.rectangle.fields", "type_version": 1,
+            "inputs": {"value": {"const": {"center": {"x": 40, "y": 40}, "width": 30, "height": 20}}}},
+    "tilted": {"type": "std.rotated_rectangle.fields", "type_version": 1,
+               "inputs": {"value": {"const": {"center": {"x": 110, "y": 40}, "width": 30, "height": 16,
+                                              "angle": {"value": 0, "unit": "deg"}}}}},
+    "spot": {"type": "std.circle.fields", "type_version": 1,
+             "inputs": {"value": {"const": {"center": {"x": 40, "y": 90}, "radius": 12}}}},
+    "zone": {"type": "std.rectangle.fields", "type_version": 1, "inputs": {"value": {"variable": "roi"}}}
+  }
+}
