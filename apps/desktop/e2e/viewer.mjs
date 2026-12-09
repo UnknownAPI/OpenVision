@@ -35,8 +35,12 @@ export function viewerTools(page) {
         editing: v.editing,
         handles: v.handles.length,
         analysis: v.analysis && { tool: v.analysis.tool, error: v.analysis.error },
+        image: v.image && { node: v.image.node, handle: v.image.handle },
+        sample: v.sample,
+        picked: v.picked,
+        layers: v.layers?.map((layer) => layer.key),
       };
-      const page_ = await page.evaluate('({ devicePixelRatio: window.devicePixelRatio, inner: [innerWidth, innerHeight] })').catch(() => null);
+      const page_ = await page.evaluate("({ devicePixelRatio: window.devicePixelRatio, inner: [innerWidth, innerHeight], status: document.querySelector('[data-testid=\"status-bar\"]')?.innerText.replace(/\\s+/g, ' ') })").catch(() => null);
       error.message += `\nviewer: ${JSON.stringify(state)}\npage: ${JSON.stringify(page_)}`;
       throw error;
     }
@@ -119,6 +123,28 @@ export function viewerTools(page) {
     editColourAt,
   };
 }
+
+/** Layout faults: a panel scrolled sideways, a clipped or wrapped status item. */
+export const layoutProblems = `(() => {
+  const problems = [];
+  const scroll = document.querySelector('[data-testid="workflow-scroll"]');
+  if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) {
+    const right = scroll.getBoundingClientRect().right;
+    const wide = [...scroll.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > right + 1 && e.getBoundingClientRect().width > 0);
+    const name = (e) => e.tagName.toLowerCase() + (e.getAttribute('data-testid') ? '[' + e.getAttribute('data-testid') + ']' : '') + (e.getAttribute('aria-label') ? '(' + e.getAttribute('aria-label') + ')' : '') + ' ' + Math.round(e.getBoundingClientRect().width);
+    problems.push('the workflow panel is ' + scroll.scrollWidth + ' px wide in ' + scroll.clientWidth + ', past its edge: ' + wide.slice(0, 6).map(name).join(', '));
+  }
+  if (scroll && scroll.scrollLeft !== 0) problems.push('the workflow panel is scrolled sideways');
+  for (const info of document.querySelectorAll('[data-testid="image-info"]')) {
+    if (info.scrollHeight > info.clientHeight + 1) problems.push('the viewer status line is clipped');
+    for (const item of info.children) {
+      const box = item.getBoundingClientRect();
+      if (box.height > 26) problems.push('a status item wraps: ' + item.textContent.trim().slice(0, 40));
+      if (box.right > info.getBoundingClientRect().right + 1) problems.push('a status item overflows: ' + item.textContent.trim().slice(0, 40));
+    }
+  }
+  return problems;
+})()`;
 
 /** Whether `actual` is within `tolerance` of `expected`. */
 export const near = (actual, expected, tolerance) => typeof actual === 'number' && Math.abs(actual - expected) <= tolerance;

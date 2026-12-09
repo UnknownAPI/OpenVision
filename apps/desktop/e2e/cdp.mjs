@@ -34,10 +34,19 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     if (message.error) waiter.reject(new Error(message.error.message));
     else waiter.resolve(message.result);
   });
+  // A closed connection (the web view went away) fails what is waiting,
+  // instead of leaving the scenario waiting for an answer that never comes.
+  let closed = null;
+  socket.addEventListener('close', (event) => {
+    closed = new Error(`the web view closed the DevTools connection (code ${event.code})`);
+    for (const waiter of pending.values()) waiter.reject(closed);
+    pending.clear();
+  });
 
   function send(method, params = {}) {
     const id = nextId++;
     return new Promise((resolve, reject) => {
+      if (closed) return reject(closed);
       pending.set(id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));
     });
@@ -46,10 +55,24 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   // The same layout on every machine: hosted runners have smaller screens
   // than the window asks for, which pushed nodes of larger graphs out of
   // view. OV_E2E_VIEWPORT=none keeps the window's own size.
+  //
+  // The device scale factor is 1 by default, so that results do not depend
+  // on the machine's display scaling. OV_E2E_SCALE=2 emulates a ratio of 2;
+  // OV_E2E_SCALE=native keeps the ratio the web view gets from the system
+  // (read `window.devicePixelRatio`: system scaling does not decide it alone).
   const viewport = process.env.OV_E2E_VIEWPORT ?? '1440x900';
-  if (viewport !== 'none') {
-    const [width, height] = viewport.split('x').map(Number);
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const scale = process.env.OV_E2E_SCALE ?? '1';
+  const size = viewport === 'none' ? { width: 0, height: 0 } : Object.fromEntries(viewport.split('x').map(Number).map((n, i) => [i ? 'height' : 'width', n]));
+  await emulate({ ...size, scale });
+
+  /**
+   * Sets the page's size in CSS pixels (0 × 0: the window's own) and its
+   * device scale factor: a number, or 'native' for the system's.
+   */
+  async function emulate({ width = 0, height = 0, scale: factor = '1' } = {}) {
+    const deviceScaleFactor = factor === 'native' ? 0 : Number(factor);
+    if (width === 0 && height === 0 && deviceScaleFactor === 0) await send('Emulation.clearDeviceMetricsOverride');
+    else await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
   }
 
   /** Evaluates an expression in the page and returns its JSON value. */
@@ -105,8 +128,24 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     })()`);
   }
 
+  /**
+   * The centre of `selector` once it has stopped moving: a panel that is
+   * still laying out (an inspector filling in what the backend returned)
+   * would otherwise move the target away between measuring and clicking.
+   */
+  async function settledCentre(selector) {
+    let point = await centre(selector);
+    for (let i = 0; i < 10; i++) {
+      await pause(50);
+      const next = await centre(selector);
+      if (Math.abs(next.x - point.x) < 0.5 && Math.abs(next.y - point.y) < 0.5) return next;
+      point = next;
+    }
+    return point;
+  }
+
   async function click(selector) {
-    let { x, y } = await centre(selector);
+    let { x, y } = await settledCentre(selector);
     let hit = await hitAt(selector, x, y);
     if (!hit.ok && hit.inCanvas && selector !== '.svelte-flow__controls-fitview') {
       // A node outside the visible part of the canvas: show the whole graph.
@@ -183,5 +222,5 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return Buffer.from(data, 'base64');
   }
 
-  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, close: () => socket.close() };
+  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
 }

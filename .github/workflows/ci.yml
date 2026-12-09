@@ -200,6 +200,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/vision-studio.mjs
+      - name: End-to-end device-pixel ratios and window sizes
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/hidpi.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

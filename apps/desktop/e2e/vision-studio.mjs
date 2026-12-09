@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
-import { viewerTools } from './viewer.mjs';
+import { layoutProblems, viewerTools } from './viewer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
@@ -122,6 +122,8 @@ async function main() {
       60_000,
     );
     await page.waitFor(`${q(tid('tab-dataset'))}?.getAttribute('aria-selected') === 'true'`, 'the dataset tab after the run');
+    const input = await page.evaluate(`${q('[aria-label="Run value of image_path"]')}?.value ?? ''`);
+    check(input.replaceAll('\\', '/').endsWith(`/${name}.pgm`), `the run input of the workflow is the file of sample ${name}`);
   };
   const saved = async () => {
     // An edit (a drag, an undo) reaches the backend asynchronously: save
@@ -206,6 +208,8 @@ async function main() {
   await page.click('[aria-label="Compare"]');
   await page.waitFor(`(window.__openvisionTest?.viewers() ?? []).filter((v) => v.image).length === 2`, 'a second pane with an image', 30_000);
   check(true, 'the comparison shows a second image beside the first');
+  const narrow = await page.evaluate(layoutProblems);
+  check(narrow.length === 0, `in the two narrow panes nothing is clipped or wraps inside an item${narrow.length ? `: ${narrow.join('; ')}` : ''}`);
   await shot('73-studio-compare');
   await page.click('[aria-label="Close comparison"]');
   await page.waitFor(`(window.__openvisionTest?.viewers() ?? []).filter((v) => v.image).length === 1`, 'the comparison to close');

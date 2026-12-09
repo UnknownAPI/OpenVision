@@ -214,7 +214,27 @@ region dragged off the block through the fixture is saved in frame `part`,
 rejects the part, and one undo restores it; a batch reports 3 accepted, 2
 rejected and 4 invalid with each invalid sample's reason; and a breakpoint
 inside the reusable function pauses once in the call for the block and once
-in the call for the ring.
+in the call for the ring. Every shown sample's file is checked to be the
+workflow's run input, and the two narrow comparison panes are checked for
+clipped or wrapped status items.
+
+`hidpi.mjs` runs the viewer at device-pixel ratios 1 and 2 (emulated) and at
+the ratio the web view gets from the system (`native`: the emulated factor
+is removed and `window.devicePixelRatio` is read and printed), each at an
+even (1440×900) and an odd (1441×901) window size. Over a generated 160×120
+image whose pixel (x, y) is (7x + 13y) mod 251 it checks that the canvas
+covers exactly the device pixels of its panel; that at 100 % the image
+starts on a device pixel and corners and centre show their source values;
+that the readout names the drawn pixel; that after wheel zoom and keyboard
+pan the pixel under the pointer is still the one drawn there; that after a
+panel resize the image stays exact and nothing is clipped or scrolled
+sideways; that handles are drawn where reported and a drag lands at the
+drop point and is undone in one step; and that a run overlay is drawn at its
+point and picked by a click. Over the vision-studio workflow it drags a
+part-frame region through the fixture at ratio 2 and at the native ratio.
+On a machine whose display is not scaled, `native` is ratio 1: which ratio
+was native is in the scenario's output, and only a run that reports 2 or
+more is evidence of a real high-DPI screen.
 
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
@@ -226,7 +246,9 @@ its own step that fails the build (a new scenario is `continue-on-error`
 until it has passed on the runner; none is at present); a debug build opens the debugging port
 from `OV_E2E_DEVTOOLS_PORT`, because wry replaces
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and the scenarios emulate a
-1440×900 viewport (`OV_E2E_VIEWPORT`). `diagnose.mjs` prints why the web
+1440×900 viewport (`OV_E2E_VIEWPORT`) at a device scale factor of 1
+(`OV_E2E_SCALE`: `1` by default, `2`, or `native` for the system's own; a
+scenario can change both with `page.emulate`). `diagnose.mjs` prints why the web
 view cannot be reached when it cannot. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.
 Every scenario starts the application with its own WebView2 profile

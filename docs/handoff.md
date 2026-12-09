@@ -110,17 +110,42 @@ Last updated: 2026-12-09.
   in a panel of odd size (`centered` snaps when given the ratio), and kept
   a stale readout when the view changed by key or button under a still
   pointer (it now re-reads the pixel under the pointer).
+- **Viewer accuracy, HiDPI and layout (increment after b743945).** The
+  canvas is sized from the observed device-pixel box (a fractional panel no
+  longer gets a rescaled canvas). `OV_E2E_SCALE` (`1` default, `2`,
+  `native`) and `page.emulate` in `e2e/cdp.mjs`; a closed DevTools
+  connection now fails the scenario instead of hanging it. New scenario
+  `e2e/hidpi.mjs` (fourteenth, 106 checks): ratios 1, 2 and native at
+  odd and even sizes. Native ratio 2 verified on the 200 % Windows machine.
+  Layout: structured fields stack their label (no sideways scroll in the
+  Workflow panel), the type picker is capped at the panel width, the
+  viewer's status line wraps between items. `layoutProblems` in
+  `e2e/viewer.mjs` checks this in `hidpi.mjs` and `vision-studio.mjs`;
+  the latter now asserts each shown sample's run input.
 
 ## Next task
 
-1. Confirm the CI run of the push that carries these fixes is green on
-   every job, and put its run id into rows 48 and 51.
-2. Continue M5 (partial rows: 9, 10, 12, 14, 16, 17, 24, 25, 26, 32, 35,
-   36, 40, 46, 53–56): drawing with modifiers and numeric entry, the rest of
-   the debugger (run to node, paused images in the viewer without pinning),
-   function categories and templates, layer grouping, built-app scenarios
-   for pins, linked views, dataset creation/classification and batch
-   cancel, macOS (document honestly). Rows still `open` are not started.
+Completion checklist (from the roadmap's M5 table, against the
+specification; partial rows and what each still lacks):
+
+- [ ] 9 linked views: built-app scenario; frames of different geometry.
+- [ ] 10 pins: built-app scenario.
+- [ ] 12 layers: grouping, locking, purposes, presets, filters.
+- [ ] 14 styling: fill, line style, styles from workflow values.
+- [ ] 16 selection: several selected objects, priority beyond layer order.
+- [ ] 17 overlay nodes: text, dimension, axes, mask, heatmap, transform,
+      filter, render into an image (a coherent subset).
+- [ ] 24 exploratory measurements: distance/angle tools, calibrated units.
+- [ ] 25/26 debugger: values of the graphs around a paused subgraph,
+      run to node, paused images in the viewer without pinning.
+- [ ] 19 (done, gaps): drawing modifiers, numeric entry; vertex editing.
+- [ ] 32, 35, 36, 40 datasets: built-app scenario for create, import,
+      classify, tag, filter, batch cancel, save and reopen; thumbnails.
+- [ ] 44 (done, gaps): function categories, templates.
+- [ ] 46 MCP: audit and gaps (batch cancel, sample images, overlays).
+- [ ] 53 performance and memory: the measurement list of spec §26.
+- [ ] 54 macOS: CI feasibility, honest documentation.
+- [ ] 55, 56: documentation and final acceptance review.
 
 ## Verification environment
 
@@ -131,8 +156,8 @@ libraries missing, not installed by policy), so `--workspace` commands and
 `pnpm e2e` run on Windows CI only. Rows verified only on Linux say so.
 
 Windows 11 development machine (2026-12-09): everything, including
-`--workspace`, the six example suites and all 13 e2e scenarios, passed
-locally at the commit that carries the fixes above.
+`--workspace`, the six example suites and all e2e scenarios (14 since `hidpi.mjs`), passed
+locally at each pushed commit of 2026-12-09.
 
 ## Unresolved issues
 
@@ -140,14 +165,15 @@ locally at the commit that carries the fixes above.
   `e2e-screenshots`): artifact downloads are blocked by the container's
   network policy. image-viewer.md describes how to review the viewer by eye.
   Rendering checks so far are automatic (canvas pixels).
-- HiDPI is verified by component tests and an emulated ratio only; no real
-  HiDPI screen. The scenarios force a device scale factor of 1
-  (`e2e/cdp.mjs`), so even the 200 % Windows machine ran them at ratio 1.
-- Screenshots 70–76 of `vision-studio.mjs` were looked at by Claude on
-  the Windows machine (not by a person). Seen: the Workflow panel on the
-  left scrolls sideways while a region variable is edited (its labels are
-  cut off on the left), and the viewer's status line wraps and is clipped
-  in a narrow pane (comparison, editing). Not fixed.
+- Native HiDPI is verified on one Windows machine (ratio 2); CI runners
+  report their own ratio (likely 1).
+- Twice in about eight local runs the DevTools connection closed in the
+  middle of a scenario (code 1006): once in `hidpi.mjs` (then a hang, now
+  an error), once in `roi-editing.mjs` during a full `pnpm e2e`; both passed
+  on rerun (roi-editing five times alone). Cause unknown; `roi-editing.mjs`
+  now reports whether the application was still running.
+- Screenshots 70–76 and 80–81 were looked at by Claude on the Windows
+  machine (not by a person). The two layout faults seen in 70–76 are fixed.
 - macOS is untested; the Tauri shell does not build in the Linux container.
 - Placing and converting regions costs 0.2–0.5 µs per vertex (structured
   values); compact storage deferred (benchmark-results.md).

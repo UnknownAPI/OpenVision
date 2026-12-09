@@ -268,6 +268,17 @@
   let container = $state<HTMLDivElement | null>(null);
   let canvas = $state<HTMLCanvasElement | null>(null);
   let size = $state({ width: 0, height: 0 });
+  /** Device pixels of the panel as the browser reports them, if it does. */
+  let devicePixels = $state<{ width: number; height: number } | null>(null);
+  /**
+   * Device pixels of the canvas along one side: those the browser reports
+   * while they agree with the current ratio (a ratio that changed without
+   * a new observation is not yet in them), else the CSS size times it.
+   */
+  function backing(css: number, reported: number | undefined): number {
+    const computed = css * ratio;
+    return Math.max(1, reported !== undefined && Math.abs(reported - computed) <= 1 ? reported : Math.round(computed));
+  }
   let loaded = $state.raw<{ preview: Preview; bitmap: HTMLCanvasElement | null } | null>(null);
   let view = $state<ViewTransform>({ scale: 1, x: 0, y: 0 });
   let loadError = $state<string | null>(null);
@@ -339,9 +350,17 @@
   $effect(() => {
     const element = container;
     if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries?: ResizeObserverEntry[]) => {
       const first = size.width === 0 && size.height === 0;
-      size = { width: element.clientWidth, height: element.clientHeight };
+      // The exact CSS size (a panel can be 299.38 px tall; clientHeight
+      // rounds it) and, where reported, the device pixels the canvas
+      // really covers: a backing store of another size would be rescaled
+      // by the browser and no longer show one source pixel per device pixel.
+      const entry = entries?.[0];
+      const box = entry?.contentRect;
+      size = box && box.width > 0 && box.height > 0 ? { width: box.width, height: box.height } : { width: element.clientWidth, height: element.clientHeight };
+      const device = entry?.devicePixelContentBoxSize?.[0];
+      devicePixels = device ? { width: device.inlineSize, height: device.blockSize } : null;
       // Observing the device-pixel box reports a change of the ratio too,
       // also where neither the media query nor a resize event does.
       ratio = window.devicePixelRatio || 1;
@@ -470,8 +489,8 @@
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
     paints += 1;
-    canvas.width = Math.max(1, Math.round(size.width * ratio));
-    canvas.height = Math.max(1, Math.round(size.height * ratio));
+    canvas.width = backing(size.width, devicePixels?.width);
+    canvas.height = backing(size.height, devicePixels?.height);
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
     painted = Boolean(loaded?.bitmap);
@@ -1224,7 +1243,11 @@
       </div>
     {/if}
   </div>
-  <div class="flex h-5 shrink-0 items-center gap-3 border-t px-2 font-mono text-[10px] text-muted-foreground" data-testid="image-info">
+  <!-- Wraps between items in a narrow pane; an item keeps to one line. -->
+  <div
+    class="flex min-h-5 shrink-0 flex-wrap items-center gap-x-3 border-t px-2 font-mono text-[10px] leading-5 text-muted-foreground [&>*]:max-w-full [&>*]:truncate"
+    data-testid="image-info"
+  >
     {#if current}
       <span>{current.info.width}×{current.info.height} {current.info.format}</span>
       <span title="The coordinate frame of the pixel coordinates" data-testid="image-frame"

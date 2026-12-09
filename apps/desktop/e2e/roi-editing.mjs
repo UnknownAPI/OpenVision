@@ -280,6 +280,9 @@ try {
   await main();
 } catch (error) {
   failure = error;
+  // Whether the application itself had ended when the scenario failed.
+  failure.message += `
+application: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode}, signal ${app.signalCode})`}`;
   if (page) writeFileSync(join(output, 'roi-failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
 }
 app.kill();

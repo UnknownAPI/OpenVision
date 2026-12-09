@@ -54,7 +54,7 @@
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="workflow-panel">
   <div class="ov-section">{inside === null ? 'Workflow' : `Subgraph ${inside}`}</div>
   {#if workflow}
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="min-h-0 flex-1 overflow-y-auto" data-testid="workflow-scroll">
       <div class="flex items-center gap-1.5 border-b p-1.5">
         <span class="text-[10px] text-muted-foreground">Name</span>
         <Input

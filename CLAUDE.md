@@ -207,9 +207,14 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs thirteen scenarios (`roi-editing.mjs` and `large-image.mjs`
+- `pnpm e2e` runs fourteen scenarios (`hidpi.mjs` covers device-pixel ratios 1, 2
+  and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;
   `debugging.mjs` pauses and steps a debug run; `vision-studio.mjs` is the
   M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.
+- On Windows a running `openvision-studio.exe` (one the user opened, too) locks
+  the file, and `pnpm tauri build` then fails with "Access is denied". Do not
+  close it; a running executable can be renamed aside before building.
+  Check build exit codes: piping a build through `tail` hides a failure.
