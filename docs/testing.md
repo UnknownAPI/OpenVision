@@ -164,12 +164,29 @@ that rejects one component; the saved file, `ov run --json` and
 `ov run --events --json` agree with the application; an invalid
 measurement, from the problem to the node that failed inside the loop.
 
-`spatial.mjs`, 14 checks, opens `examples/fixtured-inspection`: the
+`spatial.mjs`, 21 checks, opens `examples/fixtured-inspection`: the
 verdict of the nominal part, the fixture and the placed regions drawn over
 the loaded image, the part-frame `block_roi` edited over the image through
-the fixture the run found (`through locate.fixture`), a rejected part, a
-rotated part and debris with the same verdicts as `ov run --json`, and an
-image without a part reported as a failed inspection by both.
+the fixture the run found (`through locate.fixture`): its centre handle is
+dragged with the mouse, the saved value stays in frame `part` and equals
+the drop point mapped back through the inverse placement, size and angle
+are unchanged, the handle is drawn where it was dropped, one undo restores
+the value exactly, and a run on the rotated part draws the moved region
+through the new fixture; then a rejected part, a rotated part and debris
+with the same verdicts as `ov run --json`, and an image without a part
+reported as a failed inspection by both.
+
+`roi-editing.mjs` opens `e2e/workflows/roi_editing.ovflow.json` and drags
+handles with the mouse: a rectangle moved and resized, with undo and redo;
+a rotated rectangle turned to 45° and resized; a circle moved and its
+radius changed; the stored value of a `std.rectangle` variable resized;
+the wheel zooms about the pointer, a background drag pans, and a handle is
+dragged in the zoomed view; at a device-pixel ratio of 2 (emulated) the
+canvas has twice the resolution and a drag gives the same values. Each
+drag is checked in the saved workflow file and on the canvas (the edit
+colour where the handle now is). Handle positions come from the read-only
+test interface ([image-viewer.md](image-viewer.md#test-interface)); the
+input is real mouse and keyboard events.
 
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the

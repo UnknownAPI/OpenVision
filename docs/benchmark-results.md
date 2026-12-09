@@ -339,3 +339,56 @@ completed state (`part_pixels` 998 400, `block_area` 1.00 mm² with 2.5 µm
 pixels). Not measured: allocation counts, the desktop's preview encoding of
 large images, repeated runs in one session (the session's image store is
 released when the next run finishes, see [editing-session.md](editing-session.md#images)).
+
+## Milestone 5 (image viewer)
+
+Machine: a Linux cloud container (Intel Xeon @ 2.30 GHz, 4 cores, 15 GB),
+release profile; not comparable with the tables above.
+
+```sh
+cargo run --release -p ov-cli --example viewer_bench
+```
+
+What the backend spends to send an image to the viewer, median of 5–31
+repetitions. Synthetic images; the cost depends on size and format, not
+content. Until M5 the viewer fetched one preview of at most 4096 pixels
+(columns "max 4096"); since ADR 0027 it fetches an overview of at most 1024
+pixels and then 512 × 512-pixel tiles of what is visible.
+
+| Image | Format | Source | Preview (max 4096) | Bytes | Preview (max 1024) | Bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1920×1200 | Gray8 | 2.2 MiB | 4.7 ms | 8.8 MiB | 1.2 ms | 2.2 MiB |
+| 1920×1200 | Rgb8 | 6.6 MiB | 5.0 ms | 8.8 MiB | 1.2 ms | 2.2 MiB |
+| 4096×3000 | Gray8 | 11.7 MiB | 39.6 ms | 46.9 MiB | 1.5 ms | 2.9 MiB |
+| 4096×3000 | Rgb8 | 35.2 MiB | 43.5 ms | 46.9 MiB | 1.8 ms | 2.9 MiB |
+| 6000×4000 | Gray8 | 22.9 MiB | 12.2 ms | 22.9 MiB | 1.3 ms | 2.5 MiB |
+| 6000×4000 | Rgb8 | 68.7 MiB | 19.5 ms | 22.9 MiB | 1.8 ms | 2.5 MiB |
+| 8192×8192 | Gray8 | 64.0 MiB | 53.1 ms | 64.0 MiB | 2.1 ms | 4.0 MiB |
+| 8192×8192 | Rgb8 | 192.0 MiB | 69.2 ms | 64.0 MiB | 2.6 ms | 4.0 MiB |
+
+| Image | Format | Tile, level 0 | Bytes | Tile, level 2 | Bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1920×1200 | Gray8 | 0.01 ms | 256 KiB | 3.20 ms | 141 KiB |
+| 1920×1200 | Rgb8 | 0.03 ms | 768 KiB | 5.44 ms | 422 KiB |
+| 4096×3000 | Gray8 | 0.01 ms | 256 KiB | 5.80 ms | 256 KiB |
+| 4096×3000 | Rgb8 | 0.06 ms | 768 KiB | 10.81 ms | 768 KiB |
+| 6000×4000 | Gray8 | 0.01 ms | 256 KiB | 5.86 ms | 256 KiB |
+| 6000×4000 | Rgb8 | 0.03 ms | 768 KiB | 10.80 ms | 768 KiB |
+| 8192×8192 | Gray8 | 0.02 ms | 256 KiB | 5.91 ms | 256 KiB |
+| 8192×8192 | Rgb8 | 0.07 ms | 768 KiB | 10.79 ms | 768 KiB |
+
+Reading the tables:
+
+- The 4096 preview of 6000×4000 is cheaper than that of 4096×3000 because
+  6000 needs a reduction factor of 2 (3000 × 2000 output) while 4096 fits
+  unreduced; the old preview's size jumped with the integer factor.
+- The first frame of any image now costs at most ~2.6 ms and 4 MiB on the
+  backend, against up to 69 ms and 64 MiB before.
+- A level-0 tile is a row copy (~0.01–0.07 ms). A level-2 tile averages
+  2048² source pixels and costs 3–11 ms; level-1 and deeper tiles are only
+  fetched when the view is zoomed out below 50 % on images whose overview is
+  too coarse, i.e. images larger than ~2048 pixels.
+- Not measured here: the web view's receive, decode and draw time per tile,
+  and the time from opening a large image to its first frame in the
+  application. The Windows e2e runs on CI hardware whose timings vary; no
+  figure from it is recorded yet.

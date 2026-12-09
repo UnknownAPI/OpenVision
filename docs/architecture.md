@@ -92,14 +92,16 @@ optimisation passes and the exported production runtime attach.
 Svelte frontend ──invoke(command)──▶ ov-desktop ──▶ Session ──▶ ov-engine
    AppModel     ◀──DocumentState───              (ov-session)
    projectGraph ◀──RunView─────────
-   ImageViewer  ──GET ovimage://localhost/<handle>──▶ binary preview
+   ImageViewer  ──GET ovimage://localhost/<handle>[?region]──▶ binary overview / tiles
 ```
 
 The session holds the `Registry` and the authoritative `Workflow`. The
 frontend fetches the catalog (the same data as `ov nodes --json`), renders
 nodes generically from it, sends edit commands and replaces its state with
-the snapshot each one returns. Image previews use a dedicated binary channel
-keyed by handle, never JSON. Editor layout is stored in a sidecar file, not
+the snapshot each one returns. Image pixels use a dedicated binary channel
+keyed by handle, never JSON: an overview first, then tiles of the visible
+area at the level of detail the zoom needs ([image-viewer.md](image-viewer.md),
+ADR [0027](adr/0027-viewer-rendering.md)). Editor layout is stored in a sidecar file, not
 in the workflow. TypeScript types for everything crossing the boundary are
 generated from the Rust definitions.
 

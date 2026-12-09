@@ -1,0 +1,105 @@
+# Image viewer
+
+The desktop's image viewer (`apps/desktop/src/lib/panels/ImageViewer.svelte`,
+`src/lib/viewer/`) shows the images of the last run, draws overlays over
+them and edits values with handles. The rendering decision is
+[ADR 0027](adr/0027-viewer-rendering.md); the transport is described in
+[desktop.md](desktop.md#image-transport); overlays and handles in
+[ADR 0025](adr/0025-overlays-and-handles.md).
+
+## Status
+
+Implemented and covered by component tests, and run in the built
+application on Windows by the end-to-end scenarios named below:
+
+- **Tiled raster.** An overview of at most 1024 pixels, then 512-pixel tiles
+  of the visible area at the level of detail the zoom needs, from a bounded
+  LRU cache (256 MiB). No request transfers the whole image at full
+  resolution unless the image is smaller than a tile.
+- **Navigation.** Wheel zooms about the pointer; dragging the background
+  pans; double-click or **Fit** fits; **1:1** shows one source pixel per
+  device pixel. Keyboard, with the viewer focused (click it): arrows pan
+  40 px (Shift: 200 px), `+`/`=` and `-` zoom about the centre, `0` fits,
+  `1` shows 100 %, `Esc` cancels a handle drag and restores the value shown
+  before it.
+- **HiDPI.** The canvas has the device resolution and follows changes of the
+  device-pixel ratio (moving the window to another screen, browser zoom).
+  The zoom label is relative to device pixels.
+- **Pixel readout.** Coordinates in source pixels and the exact source value
+  under the pointer (`I` for grey, `R G B A` otherwise), read from level-0
+  data; "…" while the tile holding it is being fetched.
+- **Handles.** As in M4, plus Escape-to-cancel.
+
+Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
+frames other than the image's, display look-up tables and contrast,
+comparison and pinning of several images, the layer manager, measuring
+tools, histograms and profiles.
+
+## Coordinates
+
+`view = { scale, x, y }` maps *source* pixels to CSS pixels of the viewer:
+`screen = source · scale + (x, y)`. The overview and every tile are drawn
+into source coordinates, whatever their own resolution. The canvas backing
+store is `width · devicePixelRatio` device pixels and the context is scaled
+by the ratio. Zoom percentage = `scale · devicePixelRatio · 100`. Smoothing
+is enabled only when the view shrinks the image (`scale · ratio < 1`), so
+magnified pixels stay square.
+
+## Raster
+
+`viewer/raster.ts`:
+
+- `levelFor(deviceScale)`: the deepest level whose output pixels are no
+  smaller than a device pixel (`floor(log2(1 / deviceScale))`, 0 when
+  magnified, at most 12).
+- `visibleSource(view, size, source)`: the source rectangle in view.
+- `tilesCovering(level, rect, source)`: tiles of `512 · 2^level` source
+  pixels (512 output pixels) aligned on that grid, clipped at the image edge.
+- `TileCache`: LRU by bytes of RGBA, `retain(handles)` drops tiles of images
+  no longer shown.
+
+The viewer asks for tiles only when the overview is too coarse for the
+view, 30 ms after the view last moved, at most four requests in flight, and
+paints coarse to fine so that a tile still loading leaves the coarser image
+visible. A response for an image that is no longer shown is dropped.
+
+## Test interface
+
+Debug builds started with `OV_E2E_DEVTOOLS_PORT` (the end-to-end scenarios)
+install `window.__openvisionTest`, a frozen object with `version: 1` and
+`viewers()`, which returns copies of each viewer's state: readiness
+(`ready`: image loaded, nothing pending; `drawn`: pixels painted), the view
+transform, device-pixel ratio, canvas size, interaction mode (`idle`, `pan`,
+`drag-handle`, `commit`), the value being edited and its handles with their
+image and screen positions, the overlays drawn and the frames left out, the
+overview and tile cache state and the last pixel sample. It changes nothing:
+the scenarios still move the mouse and press keys through the web view's
+debugging protocol, and read results from the saved workflow file and from
+canvas pixels. Release builds and builds started without the variable do not
+have it (`test_interface` command, `probe.test.ts`).
+
+## Verification
+
+- Component tests (vitest): `raster.test.ts` (levels, visibility, tiles,
+  cache eviction, exact pixel reads), `probe.test.ts` (test interface,
+  snapshots, drag mode, ratio change), `spatial.test.ts`, `overlays.test.ts`.
+- Backend: `ov-session` region encoding tests and the shell's
+  `a_region_is_served_at_full_resolution_in_its_own_channels`.
+- End-to-end on Windows CI ([testing.md](testing.md#end-to-end-test-of-the-application)):
+  `roi-editing.mjs` drags handles of a rectangle, a rotated rectangle, a
+  circle and a variable, with undo/redo, after wheel zoom and pan and at a
+  device-pixel ratio of 2; `spatial.mjs` drags a region placed by a fixture;
+  `foreground-ratio.mjs` reads pixels and zooms.
+- Measurements: [benchmark-results.md](benchmark-results.md#milestone-5-image-viewer).
+
+### Looking at it yourself
+
+The end-to-end scenarios save screenshots next to their logs, uploaded by CI
+as the `e2e-screenshots` artifact. Automated checks read canvas pixels; they
+do not replace a person looking. To review by eye: build a debug binary
+(`pnpm tauri build --debug --no-bundle`), open
+`apps/desktop/e2e/workflows/roi_editing.ovflow.json`, run it, choose
+`load.image`, press **Edit in image** on `box.region` in the inspector and
+drag its handles at several zoom levels; then open a large image (for
+example a 6000 × 4000 PGM) and zoom from **Fit** to **1:1** while watching
+for blank tiles and seams.
