@@ -26,9 +26,11 @@ describe('AppModel', () => {
       if (inputs) inputs.threshold = { const: 200 };
     };
     const command = { op: 'set_binding', node: 'threshold', port: 'threshold', binding: { const: 200 } } as const;
+    const shown = model.doc!.revision;
     expect(await model.edit(command)).toBe(true);
 
-    expect(backend.callsTo('applyEdit')).toEqual([[command]]);
+    // With the revision of the document the edit was made on.
+    expect(backend.callsTo('applyEdit')).toEqual([[command, shown]]);
     expect(model.doc).toBe(backend.doc);
     expect(model.doc?.dirty).toBe(true);
     const row = model.graph.nodes.find((n) => n.id === 'threshold')?.data.inputs.find((p) => p.id === 'threshold');

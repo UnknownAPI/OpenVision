@@ -1,6 +1,7 @@
 <script lang="ts">
   // The node library. Lists whatever the backend registry contains; a node
   // contributed by an extension appears here without any frontend change.
+  import Group from '@lucide/svelte/icons/group';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import { Input } from '$lib/components/ui/input';
@@ -34,6 +35,12 @@
   });
 
   let newSubgraph = $state('');
+
+  async function extract() {
+    const id = newSubgraph.trim();
+    if (!id) return;
+    if (await model.extractSelection(id)) newSubgraph = '';
+  }
 
   async function create() {
     const id = newSubgraph.trim();
@@ -110,6 +117,18 @@
         disabled={!newSubgraph.trim()}
       >
         <Plus class="size-3.5" />
+      </button>
+      <button
+        type="button"
+        class="border p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+        title={model.selection.length === 0
+          ? 'Select nodes on the canvas to move them into a new subgraph with this id'
+          : `Move the ${model.selection.length} selected node(s) into a new subgraph with this id and call it in their place`}
+        aria-label="Extract selection into subgraph"
+        disabled={!newSubgraph.trim() || model.selection.length === 0}
+        onclick={extract}
+      >
+        <Group class="size-3.5" />
       </button>
     </form>
     {#if operations.length > 0}

@@ -149,6 +149,123 @@ impl Expr {
     }
 }
 
+/// One name in an expression that refers to something outside it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Reference {
+    /// `name`
+    Variable(String),
+    /// `@name`
+    Input(String),
+    /// `$node.port`
+    Output { node: String, port: String },
+}
+
+impl Reference {
+    /// The reference as it is written in an expression.
+    pub fn text(&self) -> String {
+        match self {
+            Reference::Variable(name) => quoted(name),
+            Reference::Input(name) => format!("@{}", quoted(name)),
+            Reference::Output { node, port } => format!("${}.{}", quoted(node), quoted(port)),
+        }
+    }
+}
+
+/// A name as a plain word where it is one, between backticks otherwise.
+fn quoted(name: &str) -> String {
+    const KEYWORDS: [&str; 9] = [
+        "true", "false", "none", "if", "then", "else", "and", "or", "not",
+    ];
+    let mut chars = name.chars();
+    let plain = chars
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !KEYWORDS.contains(&name);
+    if plain {
+        name.to_owned()
+    } else {
+        format!("`{name}`")
+    }
+}
+
+impl Expr {
+    /// The text of the expression with some of its references replaced.
+    /// `source` must be the text this expression was parsed from. `replace`
+    /// is asked once per occurrence and returns `None` to keep it; nothing
+    /// else in the text changes.
+    pub fn rewrite(
+        &self,
+        source: &str,
+        mut replace: impl FnMut(&Reference) -> Option<Reference>,
+    ) -> String {
+        let mut found = Vec::new();
+        occurrences(&self.root, &mut found);
+        found.sort_by_key(|(span, _)| span.start);
+        let mut text = String::with_capacity(source.len());
+        let mut at = 0;
+        for (span, reference) in found {
+            let Some(replacement) = replace(&reference) else {
+                continue;
+            };
+            let (Some(before), true) = (source.get(at..span.start), span.end <= source.len())
+            else {
+                // Not the text this expression was parsed from.
+                return source.to_owned();
+            };
+            text.push_str(before);
+            text.push_str(&replacement.text());
+            at = span.end;
+        }
+        text.push_str(source.get(at..).unwrap_or_default());
+        text
+    }
+}
+
+fn occurrences(node: &Node, into: &mut Vec<(TextSpan, Reference)>) {
+    match &node.kind {
+        Kind::Bool(_)
+        | Kind::Int(_)
+        | Kind::Float(_)
+        | Kind::Str(_)
+        | Kind::None
+        | Kind::Variant(_) => {}
+        Kind::Variable(name) => into.push((node.span, Reference::Variable(name.clone()))),
+        Kind::Input(name) => into.push((node.span, Reference::Input(name.clone()))),
+        Kind::Output { node: source, port } => into.push((
+            node.span,
+            Reference::Output {
+                node: source.clone(),
+                port: port.clone(),
+            },
+        )),
+        Kind::List(items) => items.iter().for_each(|item| occurrences(item, into)),
+        Kind::Struct(fields) => fields
+            .iter()
+            .for_each(|(_, _, value)| occurrences(value, into)),
+        Kind::Unary { operand, .. } => occurrences(operand, into),
+        Kind::Binary { left, right, .. } => {
+            occurrences(left, into);
+            occurrences(right, into);
+        }
+        Kind::If {
+            condition,
+            then,
+            otherwise,
+        } => {
+            occurrences(condition, into);
+            occurrences(then, into);
+            occurrences(otherwise, into);
+        }
+        Kind::Field { target, .. } => occurrences(target, into),
+        Kind::Index { target, index } => {
+            occurrences(target, into);
+            occurrences(index, into);
+        }
+        Kind::Call { args, .. } => args.iter().for_each(|arg| occurrences(arg, into)),
+    }
+}
+
 fn collect(node: &Node, into: &mut References) {
     match &node.kind {
         Kind::Bool(_)
@@ -708,6 +825,32 @@ impl Parser {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn references_are_rewritten_in_place_and_nothing_else_changes() {
+        let source =
+            "if  $a.value > limit then @x + $a.value else len(\"limit $a.value\") + `limit`";
+        let expr = super::parse(source).unwrap();
+        let text = expr.rewrite(source, |reference| match reference {
+            super::Reference::Output { node, port } if node == "a" => {
+                Some(super::Reference::Input(format!("{node}_{port}")))
+            }
+            super::Reference::Variable(name) if name == "limit" => {
+                Some(super::Reference::Input("upper-limit".into()))
+            }
+            _ => None,
+        });
+        assert_eq!(
+            text,
+            "if  @a_value > @`upper-limit` then @x + @a_value else len(\"limit $a.value\") + @`upper-limit`"
+        );
+        // The result is an expression again, with the new references.
+        let references = super::parse(&text).unwrap().references();
+        assert!(references.outputs.is_empty() && references.variables.is_empty());
+        assert_eq!(references.inputs.len(), 3);
+        // Keeping everything returns the text unchanged.
+        assert_eq!(expr.rewrite(source, |_| None), source);
+    }
 
     /// A fully parenthesised rendering, to check precedence and grouping.
     fn show(node: &Node) -> String {

@@ -136,7 +136,11 @@ async function main() {
   await shot('10-subgraphs-inside');
 
   console.log('create a second subgraph, then go back');
-  await page.fill('[aria-label="New subgraph id"]', 'extra');
+  // Typed without Enter: Enter creates the subgraph as well, the list
+  // grows, and a click that follows lands on whatever moved under it.
+  await page.click('[aria-label="New subgraph id"]');
+  await page.send('Input.insertText', { text: 'extra' });
+  await page.waitFor(`${q('[aria-label="Create subgraph"]')}?.disabled === false`, 'the id to arrive');
   await page.click('[aria-label="Create subgraph"]');
   await page.waitFor(`${q(tid('crumb-extra'))} !== null && ${count('.ov-node')} === 0`, 'the new, empty subgraph to open');
   check(await page.evaluate(`${q(tid('library-subgraph-extra'))} !== null`), 'the library lists the new subgraph');
@@ -144,6 +148,23 @@ async function main() {
   await page.waitFor(`${count('.ov-node')} === 2 && ${q(tid('crumb-extra'))} === null`, 'the workflow graph again');
   check((await page.evaluate(text(tid('node-first')))).includes('Scaling'), 'the calls show the new name of the subgraph');
   check((await status()).includes('0 errors'), 'the document is still valid');
+
+  console.log('extract a selected node into a new subgraph, undo');
+  await page.click(`${tid('node-again')} .truncate`);
+  // Typed without Enter, which would create an empty subgraph.
+  await page.click('[aria-label="New subgraph id"]');
+  await page.send('Input.insertText', { text: 'wrapped' });
+  await page.waitFor(`${q('[aria-label="Extract selection into subgraph"]')}?.disabled === false`, 'the selection to arrive');
+  await page.click('[aria-label="Extract selection into subgraph"]');
+  await page.waitFor(`${q(tid('node-wrapped'))} !== null && ${q(tid('node-again'))} === null`, 'the call that replaces the node');
+  check(await page.evaluate(`${q(tid('library-subgraph-wrapped'))} !== null`), 'the selected node became a subgraph of its own');
+  check((await status()).includes('0 errors'), 'the extracted workflow is valid');
+  await run();
+  await page.waitFor(`${value('result')} === '30' && !${text(tid('status-bar'))}.includes('out of date')`, 'the run after the extraction', 30_000);
+  check(true, 'and computes the same result');
+  await page.click('[aria-label="Undo"]');
+  await page.waitFor(`${q(tid('node-again'))} !== null && ${q(tid('library-subgraph-wrapped'))} === null`, 'the undo');
+  check((await status()).includes('0 errors'), 'one undo step takes the extraction back');
 
   console.log('save, then run the saved file with the CLI');
   await run();

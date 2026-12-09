@@ -18,7 +18,7 @@ pub use bench::{
 };
 pub use compile::{
     BindingDependencies, CompileResult, GraphAnalysis, NodeTypes, OperationBody, Plan,
-    binding_dependencies, compile, describe_diagnostic, operation_definition,
+    binding_dependencies, compile, describe_diagnostic, operation_definition, rewrite_expression,
 };
 pub use execute::{
     Budget, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport, NodeStatus,
@@ -26,6 +26,7 @@ pub use execute::{
 };
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
+pub use ov_expr::Reference as ExpressionReference;
 pub use ov_expr::position as expression_position;
 pub use ov_expr::{
     FormInfo as ExpressionForm, LanguageInfo as ExpressionLanguage,

@@ -125,6 +125,10 @@ is opened from the node; a loop is added from the library with its body and
 removed again by one undo; the saved file and `ov run --json` agree with
 the application.
 
+`subgraphs.mjs` also selects a node, extracts it into a new subgraph,
+checks that the workflow is valid and computes the same result, and undoes
+the extraction in one step.
+
 `effects.mjs`, 19 checks, opens `examples/guarded-log`: the `try` lists
 body and fallback and has the derived ports; a run in which the body
 succeeds and one in which the fallback takes over (a completed run, with

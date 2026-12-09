@@ -238,6 +238,20 @@ fn parse_expressions<'a>(workflow: Graph<'a>) -> Parsed<'a> {
     parsed
 }
 
+/// The text of an expression with some of its references replaced, or
+/// `None` if the text is not an expression. `replace` is asked once per
+/// occurrence of a variable, a workflow input or a node output and returns
+/// `None` to keep it. Used by refactorings that rename or move what an
+/// expression refers to.
+pub fn rewrite_expression(
+    text: &str,
+    replace: impl FnMut(&ov_expr::Reference) -> Option<ov_expr::Reference>,
+) -> Option<String> {
+    ov_expr::parse(text)
+        .ok()
+        .map(|expression| expression.rewrite(text, replace))
+}
+
 /// What a binding reads directly. Names that are not valid identifiers
 /// cannot refer to anything and are left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

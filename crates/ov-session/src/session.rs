@@ -308,6 +308,27 @@ impl From<&SessionError> for ErrorView {
     }
 }
 
+/// A change that has been worked out on a copy of the workflow and has not
+/// taken effect.
+pub(crate) struct Prepared {
+    pub workflow: Workflow,
+    pub effects: Vec<edit::EditEffect>,
+}
+
+impl Prepared {
+    /// Applies one more command; returns what it did.
+    pub fn apply(
+        &mut self,
+        registry: &Registry,
+        command: EditCommand,
+    ) -> Result<&edit::EditEffect, EditError> {
+        let effect = edit::apply(&mut self.workflow, registry, command)?;
+        self.effects.push(effect);
+        // Just pushed.
+        self.effects.last().ok_or(EditError::NotAGraphCommand)
+    }
+}
+
 /// A run that has been prepared but not executed. It owns everything it
 /// needs, so [`RunJob::execute`] can be called on another thread without
 /// holding the session.
@@ -843,40 +864,104 @@ impl Session {
                 });
             }
         }
-        let mut edited = self.workflow.clone();
-        let mut added = Vec::new();
+        let prepared = self.prepare(commands)?;
+        self.commit(prepared);
+        Ok(())
+    }
+
+    /// Applies commands to a copy of the workflow. Nothing of the session
+    /// changes; the result takes effect through [`Session::commit`].
+    pub(crate) fn prepare(&self, commands: Vec<EditCommand>) -> Result<Prepared, EditError> {
+        let mut prepared = Prepared {
+            workflow: self.workflow.clone(),
+            effects: Vec::new(),
+        };
         for command in commands {
-            let effect = edit::apply(&mut edited, &self.registry, command)?;
-            added.extend(effect.added);
+            prepared.apply(&self.registry, command)?;
         }
-        // Nothing was rejected: from here on the change takes effect.
-        // Nodes added without a position go below everything placed so far,
-        // including the nodes this batch has just placed.
-        for (subgraph, node, position) in added {
+        Ok(prepared)
+    }
+
+    /// Makes a prepared change the state of the document: one revision and
+    /// one undo step. Returns whether the workflow changed.
+    pub(crate) fn commit(&mut self, prepared: Prepared) -> bool {
+        let Prepared {
+            workflow: edited,
+            effects,
+        } = prepared;
+        for effect in effects {
+            if let Some((None, from, to)) = effect.renamed {
+                if let Some(value) = self.layout.run_variables.remove(&from) {
+                    self.layout.run_variables.insert(to, value);
+                }
+            }
+            let Some((subgraph, node, position)) = effect.added else {
+                continue;
+            };
             let exists = edited
                 .graph_of(subgraph.as_ref())
                 .is_some_and(|graph| graph.nodes.contains_key(&node));
             if !exists {
                 continue;
             }
-            let placed = match position {
-                Some(position) => to_node_layout(position),
-                None => self.free_position(&edited, subgraph.as_ref()),
+            // Extracted nodes keep their arrangement in the new subgraph,
+            // and the call takes the place of the topmost of them. Their
+            // old entries stay, so that an undo finds them where they were.
+            let mut taken_over = None;
+            if let Some((target, nodes)) = &effect.extracted {
+                let placed: Vec<(NodeId, NodeLayout)> = self
+                    .layout
+                    .nodes_of(subgraph.as_ref())
+                    .map(|layout| {
+                        nodes
+                            .iter()
+                            .filter_map(|id| Some((id.clone(), *layout.get(id)?)))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let left = placed.iter().map(|(_, node)| node.x).min();
+                let top = placed.iter().map(|(_, node)| node.y).min();
+                if let (Some(left), Some(top)) = (left, top) {
+                    let inside = self.layout.nodes_mut(Some(target));
+                    for (id, node) in placed {
+                        inside.insert(
+                            id,
+                            NodeLayout {
+                                x: node.x.saturating_sub(left),
+                                y: node.y.saturating_sub(top),
+                                collapsed: node.collapsed,
+                            },
+                        );
+                    }
+                    taken_over = Some(NodeLayout {
+                        x: left,
+                        y: top,
+                        collapsed: false,
+                    });
+                }
+            }
+            // Nodes added without a position go below everything placed so
+            // far, including the nodes this batch has just placed.
+            let placed = match (position, taken_over) {
+                (Some(position), _) => to_node_layout(position),
+                (None, Some(place)) => place,
+                (None, None) => self.free_position(&edited, subgraph.as_ref()),
             };
             self.layout
                 .nodes_mut(subgraph.as_ref())
                 .insert(node, placed);
         }
-        if edited != self.workflow {
-            let previous = std::mem::replace(&mut self.workflow, edited);
-            self.undo.push(previous);
-            if self.undo.len() > UNDO_LIMIT {
-                self.undo.remove(0);
-            }
-            self.redo.clear();
-            self.revision += 1;
+        if edited == self.workflow {
+            return false;
         }
-        Ok(())
+        let previous = std::mem::replace(&mut self.workflow, edited);
+        self.undo.push(previous);
+        if self.undo.len() > UNDO_LIMIT {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.revision += 1;
+        true
     }
 
     /// A position below everything already placed.

@@ -143,6 +143,34 @@ pub enum EditCommand {
     RemoveVariable {
         id: VariableId,
     },
+    /// Gives a variable another identifier and updates every binding,
+    /// expression and `set` node that names it. To change only what is
+    /// displayed, set `name` with `set_variable` instead.
+    RenameVariable {
+        id: VariableId,
+        to: VariableId,
+    },
+    /// Moves nodes into a new subgraph and puts a call of it in their
+    /// place. What the nodes read from outside becomes inputs of the
+    /// subgraph, what is read from them outside becomes its outputs, and
+    /// everything is reconnected; identifiers of the nodes are kept.
+    /// `within` is the subgraph whose graph the nodes are in (`null`: the
+    /// workflow's own); `node` is the id of the call (default: derived
+    /// from `subgraph`). Refused without any change when the result would
+    /// not be equivalent (see `docs/transactions.md`).
+    ExtractSubgraph {
+        nodes: Vec<NodeId>,
+        /// Identifier of the subgraph to create.
+        subgraph: SubgraphId,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        description: String,
+        #[serde(default)]
+        node: Option<NodeId>,
+        #[serde(default)]
+        within: Option<SubgraphId>,
+    },
     /// Changes the workflow's name and description.
     SetMetadata {
         name: String,
@@ -189,6 +217,12 @@ pub enum EditError {
     UnknownWorkflowOutput(InterfaceId),
     #[error("the workflow declares no variable `{0}`")]
     UnknownVariable(VariableId),
+    #[error("a variable named `{0}` already exists")]
+    DuplicateVariable(VariableId),
+    #[error("a subgraph named `{0}` already exists")]
+    DuplicateSubgraph(SubgraphId),
+    #[error("the nodes cannot be extracted: {reason}")]
+    NotExtractable { reason: String },
     #[error("there is no subgraph `{0}`")]
     UnknownSubgraph(SubgraphId),
     #[error("subgraph `{subgraph}` is still run by {user}")]
@@ -201,12 +235,44 @@ pub enum EditError {
     InvalidId(#[from] IdError),
 }
 
+impl EditError {
+    /// A stable identifier of the kind of error, for programs.
+    pub fn code(&self) -> &'static str {
+        match self {
+            EditError::UnknownNodeType(_) => "unknown-node-type",
+            EditError::DuplicateNode(_) => "duplicate-node",
+            EditError::UnknownNode(_) => "unknown-node",
+            EditError::UnknownInputPort { .. } => "unknown-input-port",
+            EditError::UnknownOutputPort { .. } => "unknown-output-port",
+            EditError::UnknownTypeParameter { .. } => "unknown-type-parameter",
+            EditError::UnknownWorkflowInput(_) => "unknown-input",
+            EditError::UnknownWorkflowOutput(_) => "unknown-output",
+            EditError::UnknownVariable(_) => "unknown-variable",
+            EditError::DuplicateVariable(_) => "duplicate-variable",
+            EditError::DuplicateSubgraph(_) => "duplicate-subgraph",
+            EditError::NotExtractable { .. } => "not-extractable",
+            EditError::UnknownSubgraph(_) => "unknown-subgraph",
+            EditError::SubgraphInUse { .. } => "subgraph-in-use",
+            EditError::UnknownOperation(_) => "unknown-operation",
+            EditError::NotAGraphCommand => "not-a-graph-command",
+            EditError::InvalidId(_) => "invalid-id",
+        }
+    }
+}
+
 /// What applying a command did beyond changing the workflow.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct EditEffect {
     /// A node that was created: the graph it is in and the position
     /// requested for it.
     pub added: Option<(Option<SubgraphId>, NodeId, Option<Position>)>,
+    /// Subgraphs created together with the node, by the role they have
+    /// for it (`body`, `then`, …).
+    pub created: Vec<(String, SubgraphId)>,
+    /// Nodes that were moved from the graph of `added` into a new subgraph.
+    pub extracted: Option<(SubgraphId, BTreeSet<NodeId>)>,
+    /// A variable of the workflow's own graph that got another identifier.
+    pub renamed: Option<(Option<SubgraphId>, VariableId, VariableId)>,
 }
 
 /// Applies `command` to `workflow`. On error the workflow may be partly
@@ -229,7 +295,10 @@ pub(crate) fn apply(
             workflow.subgraphs.insert(subgraph.clone(), edited);
             let mut effect = result?;
             if let Some(added) = &mut effect.added {
-                added.0 = Some(subgraph);
+                added.0 = Some(subgraph.clone());
+            }
+            if let Some(renamed) = &mut effect.renamed {
+                renamed.0 = Some(subgraph);
             }
             Ok(effect)
         }
@@ -293,6 +362,7 @@ pub(crate) fn apply(
                 None => fresh_id(nodes, &operation)?,
             };
             // One new subgraph per role, named after the node.
+            let mut created = Vec::new();
             let mut fresh = |role: &str| -> Result<SubgraphId, EditError> {
                 let base = format!("{id}_{role}");
                 let mut candidate = SubgraphId::new(base.as_str())?;
@@ -304,6 +374,7 @@ pub(crate) fn apply(
                 workflow
                     .subgraphs
                     .insert(candidate.clone(), Subgraph::default());
+                created.push((role.to_owned(), candidate.clone()));
                 Ok(candidate)
             };
             let kind = match operation.as_str() {
@@ -366,7 +437,7 @@ pub(crate) fn apply(
                 node: NodeInstance::of(kind),
                 position,
             };
-            apply(
+            let mut effect = apply(
                 workflow,
                 registry,
                 match within {
@@ -376,7 +447,36 @@ pub(crate) fn apply(
                     },
                     None => insert,
                 },
-            )
+            )?;
+            effect.created = created;
+            Ok(effect)
+        }
+        EditCommand::ExtractSubgraph {
+            nodes,
+            subgraph,
+            name,
+            description,
+            node,
+            within,
+        } => {
+            let selected: BTreeSet<NodeId> = nodes.into_iter().collect();
+            let call = crate::refactor::extract(
+                workflow,
+                registry,
+                crate::refactor::Extraction {
+                    nodes: selected.clone(),
+                    subgraph: subgraph.clone(),
+                    name,
+                    description,
+                    node,
+                    within: within.clone(),
+                },
+            )?;
+            Ok(EditEffect {
+                added: Some((within, call, None)),
+                extracted: Some((subgraph, selected)),
+                ..EditEffect::default()
+            })
         }
         EditCommand::SetMetadata { name, description } => {
             workflow.name = name;
@@ -619,7 +719,12 @@ fn apply_to_graph(
                 );
             }
         }
+        EditCommand::RenameVariable { id, to } => {
+            crate::refactor::rename_variable(workflow, &id, &to)?;
+            effect.renamed = Some((None, id, to));
+        }
         EditCommand::Within { .. }
+        | EditCommand::ExtractSubgraph { .. }
         | EditCommand::AddOperation { .. }
         | EditCommand::SetSubgraph { .. }
         | EditCommand::RemoveSubgraph { .. }

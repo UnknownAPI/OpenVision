@@ -204,7 +204,8 @@ state, everything else is read from `DocumentState`.
 - Run results on the canvas of a subgraph (status, values, timings of nested
   nodes). The run report contains them; the editor shows them for the
   workflow's own graph only.
-- Extracting selected nodes into a subgraph.
+- Inlining a call (the inverse of `extract_subgraph`,
+  [transactions.md](transactions.md#extracting-a-subgraph)).
 - Editing `after` in the desktop editor (the command exists).
 - Generic subgraphs, subgraphs shared between workflow files, and passing a
   subgraph as a value.

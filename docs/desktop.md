@@ -67,6 +67,11 @@ draws. Svelte Flow holds only transient interaction state (a drag in
 progress); an edge appears when the backend's snapshot contains the
 connection, not when the user releases the mouse.
 
+Changes of the document are sent one at a time, each with the revision the
+window shows. If the session is at another revision — something else
+changed the document — the edit is refused, the window loads the current
+document and shows the reason ([transactions.md](transactions.md)).
+
 ### The shell
 
 `ov-desktop` is an adapter. Each command locks the session, calls one method
@@ -289,7 +294,12 @@ Stated so that nothing here is mistaken for more than it is.
 - **Subgraphs show no run results.** A subgraph can be opened, edited,
   created and called ([subgraphs.md](subgraphs.md#in-the-desktop-editor)),
   but status, values and timings are shown on the workflow's own graph only.
-  Nodes cannot yet be extracted into a subgraph, and `after` cannot be edited.
+  Selected nodes are extracted into a new subgraph from the library
+  (*Extract selection into subgraph*,
+  [transactions.md](transactions.md#extracting-a-subgraph)); `after` cannot
+  be edited.
+- **Patches have no user interface.** They are applied through the session
+  API; the window would notice one only through the revision check.
 - **Layout changes are not undoable.**
 - **Constants exist for serializable types only.** Images and opaque
   extension values must be connected or bound to a workflow input.

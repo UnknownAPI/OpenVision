@@ -27,7 +27,7 @@ export const tauriBackend: Backend = {
   newDocument: () => call<DocumentState>('new_document'),
   openDocument: (path) => call<DocumentState>('open_document', { path }),
   saveDocument: (path) => call<DocumentState>('save_document', { path }),
-  applyEdit: (command) => call<DocumentState>('apply_edit', { command }),
+  applyEdit: (command, expectedRevision) => call<DocumentState>('apply_edit', { command, expectedRevision }),
   connectionCandidates: (subgraph, node, port, direction) =>
     call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
   checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),

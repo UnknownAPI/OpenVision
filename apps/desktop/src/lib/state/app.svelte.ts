@@ -223,9 +223,32 @@ export class AppModel {
       command.op === 'add_operation' ||
       command.op === 'within';
     const sent: EditCommand = scope === null || whole ? command : { op: 'within', subgraph: scope, command };
-    return this.#guard(async () => {
-      this.#accept(await this.#backend.applyEdit(sent));
+    return this.#inOrder(async () => {
+      const edited = await this.#guard(async () => {
+        this.#accept(await this.#backend.applyEdit(sent, this.doc?.revision ?? null));
+      });
+      // The document changed without this window knowing: show what it is
+      // now. The edit was not applied and the message says why.
+      if (!edited && this.error?.kind === 'stale_revision') {
+        const refused = this.error;
+        await this.#guard(async () => this.#accept(await this.#backend.getDocument()));
+        this.error = refused;
+      }
+      return edited;
     });
+  }
+
+  #changes: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs changes of the document one after the other. Each is sent with
+   * the revision the one before it produced, so that two edits made in
+   * quick succession are not taken for a conflict.
+   */
+  #inOrder<T>(change: () => Promise<T>): Promise<T> {
+    const result = this.#changes.then(change, change);
+    this.#changes = result.catch(() => undefined);
+    return result;
   }
 
   /** Shows the graph of a subgraph, opened from the graph that is shown. */
@@ -280,17 +303,44 @@ export class AppModel {
     return created;
   }
 
+  /**
+   * Moves the selected nodes of the graph that is shown into a new
+   * subgraph and puts a call of it in their place. The backend works out
+   * the interface and refuses, without any change, what cannot be done.
+   */
+  async extractSelection(id: SubgraphId): Promise<boolean> {
+    if (this.selection.length === 0) return false;
+    const extracted = await this.edit({
+      op: 'extract_subgraph',
+      nodes: this.selection,
+      subgraph: id,
+      name: '',
+      description: '',
+      node: null,
+      within: this.scope,
+    });
+    if (extracted) {
+      this.selection = [];
+      this.selectionEpoch += 1;
+    }
+    return extracted;
+  }
+
   async undo(): Promise<void> {
-    if (!this.doc?.can_undo) return;
-    await this.#guard(async () => {
-      this.#accept(await this.#backend.undo());
+    await this.#inOrder(async () => {
+      if (!this.doc?.can_undo) return;
+      await this.#guard(async () => {
+        this.#accept(await this.#backend.undo());
+      });
     });
   }
 
   async redo(): Promise<void> {
-    if (!this.doc?.can_redo) return;
-    await this.#guard(async () => {
-      this.#accept(await this.#backend.redo());
+    await this.#inOrder(async () => {
+      if (!this.doc?.can_redo) return;
+      await this.#guard(async () => {
+        this.#accept(await this.#backend.redo());
+      });
     });
   }
 

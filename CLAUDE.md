@@ -124,6 +124,16 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   the workflow. `ov-session` and `ov-engine` know no resource type.
 - A node that acquires something for a run releases it in `Node::end_run`;
   a structured operation passes `end_run` on to every `Body` it owns.
+- A patch operation is an `EditCommand`: never add an operation that only
+  patches have. `Session::check_patch` takes `&self` and must stay unable
+  to change the session; a patch has no default validation policy.
+- A command that changes what an identifier is called rewrites every
+  reference, including those inside expressions
+  (`ov_engine::rewrite_expression`); never edit expression text with
+  string replacement.
+- The frontend sends document changes one at a time, each with the
+  revision it shows (`AppModel.#inOrder`); do not call `applyEdit`, `undo`
+  or `redo` of the backend around it.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
 - Do not install system packages, push, or publish without being asked.

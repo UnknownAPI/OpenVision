@@ -36,7 +36,8 @@ session.save(None)?;
 | `new_document()`, `open(path)`, `close_document()` | Replace the document. History, run results and images are dropped. |
 | `save(path)` | Writes the workflow and the layout; `None` saves in place. |
 | `apply(command)` | One semantic edit. All-or-nothing. |
-| `transact(expected_revision, commands)` | Several edits as one change: one revision and one undo step, or — if any command is rejected — no change at all. Each command sees the result of those before it. With `Some(revision)` the batch is refused (`stale_revision`) unless the document is still at that revision; a client that edits from a state it read earlier passes it. The desktop application does not use this yet. |
+| `transact(expected_revision, commands)` | Several edits as one change: one revision and one undo step, or — if any command is rejected — no change at all. Each command sees the result of those before it. With `Some(revision)` the batch is refused (`stale_revision`) unless the document is still at that revision; a client that edits from a state it read earlier passes it; the desktop application does, with every edit ([transactions.md](transactions.md)). |
+| `apply_patch(patch)` / `check_patch(patch)` | A transaction as a versioned document with references to what it creates and a validation policy; `check_patch` evaluates it without changing anything ([transactions.md](transactions.md#patches)). |
 | `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
 | `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
 | `undo()`, `redo()` | Step through semantic edits. |
@@ -84,6 +85,11 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `within` | `subgraph`, `command` — a graph command applied inside a subgraph |
 | `replace_node` | `node`, `with` — replaces what a node is and its bindings, keeping id, position and references ([control-flow.md](control-flow.md#editing)) |
 | `add_operation` | `operation`, `within`, optional `id`, optional `position` — an `if`, `match`, `for_each`, `repeat` or `try` together with new subgraphs |
+| `rename_variable` | `id`, `to` — changes the identifier and every binding, expression and `set` node that names it ([transactions.md](transactions.md#renaming-a-variable)) |
+| `extract_subgraph` | `nodes`, `subgraph`, optional `name`, `description`, `node`, `within` — moves nodes into a new subgraph and calls it in their place ([transactions.md](transactions.md#extracting-a-subgraph)) |
+
+Every `EditError` has a stable `code()`
+([transactions.md](transactions.md#errors)).
 
 Commands are checked for *structural* sense — the node exists, the port
 exists on that node type, an identifier is well formed — and rejected with an

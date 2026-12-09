@@ -172,6 +172,61 @@ describe('navigating into a subgraph', () => {
     expect(backend.callsTo('applyEdit').at(-1)?.[0]).toEqual({ op: 'set_subgraph', id: 'check', name: '', description: '' });
   });
 
+  it('sends the revision it shows with every edit and catches up when it is stale', async () => {
+    const { model, backend } = await ready();
+    const shown = model.doc!.revision;
+    expect(await model.edit({ op: 'set_metadata', name: 'First', description: '' })).toBe(true);
+    expect(backend.callsTo('applyEdit').at(-1)?.[1]).toBe(shown);
+    expect(model.doc!.revision).toBe(shown + 1);
+
+    // Edits made in quick succession are not a conflict: each is sent
+    // with the revision the one before it produced.
+    const quick = [
+      model.edit({ op: 'set_metadata', name: 'A', description: '' }),
+      model.edit({ op: 'set_metadata', name: 'B', description: '' }),
+      model.undo(),
+      model.edit({ op: 'set_metadata', name: 'C', description: '' }),
+    ];
+    expect(await Promise.all(quick)).toEqual([true, true, undefined, true]);
+    expect(model.error).toBeNull();
+    expect(backend.callsTo('applyEdit').slice(-3).map(([, revision]) => revision)).toEqual([shown + 1, shown + 2, backend.doc.revision - 1]);
+    const settled = model.doc!.revision;
+
+    // Something else edits the document: a patch from another client.
+    backend.doc = { ...backend.doc, revision: backend.doc.revision + 1, workflow: { ...backend.doc.workflow, name: 'Changed elsewhere' } };
+    expect(await model.edit({ op: 'set_metadata', name: 'Second', description: '' })).toBe(false);
+    expect(model.error?.kind).toBe('stale_revision');
+    // The edit was refused, and the window shows the document as it is.
+    expect(model.doc!.workflow.name).toBe('Changed elsewhere');
+    expect(model.doc!.revision).toBe(settled + 1);
+    // From there editing continues.
+    expect(await model.edit({ op: 'set_metadata', name: 'Second', description: '' })).toBe(true);
+    expect(backend.callsTo('applyEdit').at(-1)?.[1]).toBe(settled + 1);
+  });
+
+  it('extracts the selected nodes with one command and leaves the work to the backend', async () => {
+    const { model, backend } = await ready();
+    render(NodeLibrary, { model });
+    const button = screen.getByLabelText('Extract selection into subgraph') as HTMLButtonElement;
+    await fireEvent.input(screen.getByLabelText('New subgraph id'), { target: { value: 'part' } });
+    expect(button.disabled).toBe(true);
+
+    const nodes = Object.keys(model.current!.nodes).slice(0, 2);
+    model.select(nodes);
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await fireEvent.click(button);
+    await waitFor(() => expect(model.selection).toEqual([]));
+    expect(backend.callsTo('applyEdit').at(-1)?.[0]).toEqual({
+      op: 'extract_subgraph',
+      nodes,
+      subgraph: 'part',
+      name: '',
+      description: '',
+      node: null,
+      within: null,
+    });
+  });
+
   it('shows the interface of the open subgraph in the workflow panel', async () => {
     const { model, backend } = await ready();
     model.enterSubgraph('scale');

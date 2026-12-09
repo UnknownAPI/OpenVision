@@ -74,9 +74,17 @@ fn save_document(state: State<'_, AppState>, path: Option<String>) -> CommandRes
 }
 
 #[tauri::command(async)]
-fn apply_edit(state: State<'_, AppState>, command: EditCommand) -> CommandResult<DocumentState> {
+fn apply_edit(
+    state: State<'_, AppState>,
+    command: EditCommand,
+    expected_revision: Option<u64>,
+) -> CommandResult<DocumentState> {
     let mut session = state.session();
-    session.apply(command).map_err(view)?;
+    // The window sends the revision of the document it shows, so that an
+    // edit made from an outdated view is refused instead of applied.
+    session
+        .transact(expected_revision, vec![command])
+        .map_err(view)?;
     Ok(session.state())
 }
 

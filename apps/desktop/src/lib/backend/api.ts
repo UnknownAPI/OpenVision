@@ -28,7 +28,12 @@ export interface Backend {
   openDocument(path: string): Promise<DocumentState>;
   /** `null` saves to the document's current path. */
   saveDocument(path: string | null): Promise<DocumentState>;
-  applyEdit(command: EditCommand): Promise<DocumentState>;
+  /**
+   * `expectedRevision` is the revision of the document the edit was made
+   * on; the backend refuses the edit (`stale_revision`) if the document
+   * has changed since.
+   */
+  applyEdit(command: EditCommand, expectedRevision: number | null): Promise<DocumentState>;
   /**
    * The ports a connection starting at this port could end at, judged by the
    * compiler. `subgraph` is the graph the port is in; `null` is the

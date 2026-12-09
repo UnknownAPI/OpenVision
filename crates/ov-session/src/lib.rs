@@ -10,6 +10,8 @@
 pub mod edit;
 pub mod images;
 pub mod layout;
+pub mod patch;
+mod refactor;
 pub mod session;
 
 pub use edit::{EditCommand, EditError, Position};
@@ -19,6 +21,11 @@ pub use images::{
 };
 pub use layout::{
     LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,
+};
+pub use patch::{
+    ChangeSummary, PATCH_FORMAT, PATCH_FORMAT_VERSION, PATCH_RESULT_SCHEMA,
+    PATCH_RESULT_SCHEMA_VERSION, Patch, PatchError, PatchErrorView, PatchOutcome, ValidationPolicy,
+    summarize,
 };
 pub use session::{
     Catalog, CatalogFunction, CatalogNode, CatalogOperation, DocumentState, ErrorView,

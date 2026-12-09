@@ -108,8 +108,15 @@ export class FakeBackend implements Backend {
   openDocument = (path: string) => this.#answer('openDocument', [path], () => this.doc);
   saveDocument = (path: string | null) =>
     this.#answer('saveDocument', [path], () => (this.doc = { ...this.doc, path: path ?? this.doc.path, dirty: false, layout_dirty: false }));
-  applyEdit = (command: unknown) =>
-    this.#answer('applyEdit', [command], () => {
+  applyEdit = (command: unknown, expectedRevision: number | null) =>
+    this.#answer('applyEdit', [command, expectedRevision], () => {
+      if (expectedRevision !== null && expectedRevision !== this.doc.revision) {
+        throw {
+          kind: 'stale_revision',
+          message: `the document is at revision ${this.doc.revision}, not ${expectedRevision}: it changed since it was read`,
+          diagnostics: [],
+        };
+      }
       const next = structuredClone(this.doc);
       next.revision += 1;
       next.dirty = true;

@@ -30,7 +30,7 @@ use ov_core::TextSpan;
 pub use check::{Checked, Missing, Scope, check};
 pub use eval::{Compiled, EvalError};
 pub use language::{FormInfo, LanguageInfo, LanguageLimits, OperatorInfo, language};
-pub use parser::{Expr, References, parse};
+pub use parser::{Expr, Reference, References, parse};
 
 /// Longest accepted expression text, in bytes.
 pub const MAX_SOURCE_LEN: usize = 4096;
