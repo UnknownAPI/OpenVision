@@ -1,0 +1,36 @@
+{
+  "format": "openvision.patch",
+  "format_version": 1,
+  "policy": "executable",
+  "description": "Publish twice the guarded result as a new output `doubled`.",
+  "operations": [
+    {
+      "op": "add_node",
+      "node_type": "std.math.multiply",
+      "id": null,
+      "position": null,
+      "ref": "double"
+    },
+    {
+      "op": "connect",
+      "from_node": "guard",
+      "from_port": "result",
+      "to_node": { "$ref": "double" },
+      "to_port": "a"
+    },
+    {
+      "op": "set_binding",
+      "node": { "$ref": "double" },
+      "port": "b",
+      "binding": { "const": 2.0 }
+    },
+    {
+      "op": "set_workflow_output",
+      "id": "doubled",
+      "output": {
+        "type": "core.float",
+        "source": { "node": { "$ref": "double" }, "port": "result" }
+      }
+    }
+  ]
+}

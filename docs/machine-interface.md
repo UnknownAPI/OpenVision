@@ -1,0 +1,224 @@
+# The command line for programs
+
+What `ov` offers a program — a script, a CI job, an agent — that works on
+workflow files without the graphical application: what it can ask, what it
+can change, and how the answers are shaped.
+
+The commands use the same registry, compiler, session and executor as the
+desktop application; there is no separate implementation behind them.
+Tests: `crates/ov-cli/tests/cli.rs`
+(`a_workflow_and_the_catalog_are_described_for_programs`,
+`a_patch_is_applied_to_a_workflow_file_or_refused_without_writing`),
+`crates/ov-engine/tests/projection.rs`.
+
+## Conventions
+
+- **`--json`**: stdout carries exactly one JSON document, also when the
+  command fails. Everything meant for people — the error message, the
+  reason a patch was refused — goes to stderr. Without `--json`, stdout is
+  text for people and its wording is not an interface.
+- **Schemas**: every document has `schema` and `schema_version`.
+  Fields are added without a new version; a field that is removed, renamed
+  or changes meaning gets one.
+- **Exit codes**:
+
+  | Code | Meaning |
+  | --- | --- |
+  | 0 | the command was carried out and the answer is yes |
+  | 1 | it was carried out and the answer is no: a run did not complete, a test failed, a patch was refused |
+  | 2 | it could not be carried out: bad arguments, an unreadable or invalid file, a workflow with errors where a valid one is needed |
+
+- **Errors** with exit code 2 and `--json`:
+
+  ```json
+  { "schema": "openvision.error", "schema_version": 1,
+    "error": { "code": "unreadable-file", "message": "cannot read …" } }
+  ```
+
+  Codes: `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
+  and `command-failed` for everything not yet told apart (invalid run
+  inputs, a workflow that does not compile, …; the message says which).
+  Errors in the arguments themselves are reported by the argument parser as
+  text, with exit code 2.
+- **Diagnostics** have stable codes ([execution-model.md](execution-model.md)).
+
+| Command | `schema` |
+| --- | --- |
+| `ov nodes --json` | `openvision.catalog` |
+| `ov types --json` | `openvision.types` |
+| `ov functions --json` | `openvision.functions` |
+| `ov inspect <workflow> --json` | `openvision.inspection` |
+| `ov validate <workflow> --json` | `openvision.validation` |
+| `ov patch <workflow> <patch> --json` | `openvision.patch-result` |
+| `ov run <workflow> --json` | `openvision.run` |
+| `ov test <suite> --json` | `openvision.test-report` |
+| `ov bench <workflow> --json` | `openvision.benchmark` |
+
+All at version 1.
+
+## Discovering what exists
+
+- `ov nodes --json`: extensions, types, node definitions with ports,
+  defaults and capabilities, functions, the expression language, the
+  structured operations.
+- `ov types --json`: the types alone (`types`).
+- `ov functions --json`: `functions` (with `signature`) and
+  `expression_language` (operators, forms, limits).
+
+## Describing a workflow: `ov inspect`
+
+```sh
+ov inspect <workflow> --json [--max-nodes N]
+ov inspect <workflow> --compact
+ov inspect <workflow>            # a summary and the compact text, for people
+```
+
+The JSON description (`ov_engine::inspect`):
+
+| Field | |
+| --- | --- |
+| `format_version`, `name`, `description` | of the workflow |
+| `content_hash` | see below |
+| `valid`, `diagnostics` | as `ov validate` |
+| `order` | the execution order of the workflow's own graph, `null` if invalid |
+| `counts` | `nodes`, `subgraphs`, `bindings`, `expressions`, over the whole workflow |
+| `sizes` | bytes of `canonical` (the file), `canonical_minified`, `compact` |
+| `inputs`, `outputs`, `variables` | as declared |
+| `nodes` | per node: `kind` (the node type, or `core.<operation>`), `operation` (for a structured operation, its part of the file), `inputs` (per port: resolved `type`, `binding` if bound), `outputs` (per port: resolved type), `after`, `bodies`, `capabilities` |
+| `nodes_omitted` | nodes left out by `--max-nodes` |
+| `subgraphs` | per subgraph: `name`, `description` and the same graph fields |
+
+Types are the ones the compiler resolved for this workflow: a generic port
+shows its concrete type, a structured operation the ports derived from its
+subgraphs. A node of an unregistered type is listed with its kind and
+nothing else.
+
+**Size limit.** `--max-nodes N` lists at most N nodes per graph, in the
+order of their identifiers, and reports the rest as `nodes_omitted`.
+Counts, sizes and diagnostics always cover the whole workflow. Run reports
+are bounded separately ([control-flow.md](control-flow.md#loops)).
+
+### Content hash
+
+`fnv1a64:` and 16 hexadecimal digits over the canonical JSON of the
+workflow (`ov_engine::content_hash`). Two files that differ only in
+formatting have the same hash; any difference in content gives another.
+`ov inspect`, `ov validate --json` and `ov patch` report it.
+
+It answers one question: *is this still the workflow I read?* It is not a
+cryptographic hash and says nothing about who wrote a file.
+
+### The compact projection
+
+```
+workflow "Guarded log"
+in value: core.float = 3.0
+state steps: core.int = 0
+begin = example.journal.append(entry="begin")
+count_begin = set steps(value={steps + 1})
+count_end = set steps(value={steps + 1}) after count_begin, guard
+end = example.journal.append(entry="end") after guard
+guard = try {"body":"root","fallback":"zero"}(value=@value) after begin
+out recovered: core.bool = $guard.recovered
+out result: core.float = $guard.result
+out steps: core.int = $count_end.value
+subgraph root
+  in value: core.float
+  positive = std.control.require(condition={@value >= 0.0}, message="no root of a negative value", value=@value)
+  root = std.math.abs(value={sqrt($positive.value)})
+  out result: core.float = $root.result
+subgraph zero
+  …
+```
+
+One line per input (`in`), variable (`const`, `config`, `let`, `state`),
+node and output (`out`), then the same per subgraph. A node is
+`id = type(port=binding, …)`, with ` after a, b` where an order is stated;
+a structured operation is written with its key in the file and its
+configuration (`call scale`, `set steps`, `try {…}`). A binding is written
+as in an expression — `$node.port`, `@input`, a variable by name — a
+constant as JSON, an expression between braces. Explicit type arguments
+follow the type in angle brackets.
+
+It is a **projection for reading**, by a person or in the context of a
+language model. It is derived from the workflow (`ov_engine::compact`),
+nothing parses it, and changes are made with patches
+([transactions.md](transactions.md)) against the canonical file.
+
+**Left out**: descriptions, display names and units of the workflow, its
+inputs, outputs, variables and subgraphs; the version of the node type an
+instance was written against; and, as in the file, everything about
+layout. Unbound ports are not listed — what their defaults are is in the
+catalog. Everything that decides what the workflow computes is there.
+
+**Measured** on the examples of this repository (bytes of UTF-8, from
+`ov inspect --json`, field `sizes`):
+
+| Workflow | Nodes | File | Minified | Compact | Compact / file | Compact / minified |
+| --- | --- | --- | --- | --- | --- | --- |
+| `foreground-ratio` | 7 | 3050 | 1843 | 626 | 21 % | 34 % |
+| `dimensional-inspection` | 9 | 5094 | 3433 | 1673 | 33 % | 49 % |
+| `width-tolerances` | 5 | 3851 | 2107 | 961 | 25 % | 46 % |
+| `guarded-log` | 9 | 3528 | 1906 | 890 | 25 % | 47 % |
+
+Bytes, not tokens: no tokenizer is part of the project. The ratio is worst
+where the content is in long expressions and string constants, which the
+projection keeps verbatim.
+
+## Changing a workflow: `ov patch`
+
+```sh
+ov patch <workflow> <patch> --dry-run [--json]
+ov patch <workflow> <patch> [--expect-hash HASH] [--output FILE] [--json]
+```
+
+Opens the workflow in an editing session, applies the patch
+([transactions.md](transactions.md#patches)) as one transaction and writes
+the workflow back. The answer is the `PatchOutcome` of the session plus
+`file` (what was or would be written) and `written`.
+
+- **`--dry-run`** evaluates the patch and writes nothing: whether it would
+  be accepted, the identifiers its references resolve to, what changes and
+  what is affected, the diagnostics and the content hash of the result.
+  Nothing is executed.
+- **Stale input.** A file has no revision; the guard is the content hash.
+  `--expect-hash` (or `expected_content_hash` in the patch) refuses the
+  patch with `stale-content` unless the workflow is the one that was read.
+  `expected_revision` in a patch refers to a session and is 0 for a file
+  that was just opened.
+- **Safe write.** Before writing, the file is read again; if its bytes
+  differ from what was opened, nothing is written (`file-changed`). The
+  result is written to a new file next to the target, which then replaces
+  it, so a crash leaves the old file or the new one, never part of one.
+  A patch that changes nothing writes nothing.
+- **A refused patch** is exit code 1 with
+  `{"applied": false, "written": false, "error": {code, message, operation, reason, diagnostics}}`
+  and the reason on stderr. The file is untouched.
+- **Layout is not written.** The sidecar with node positions is left as it
+  is; the desktop application places nodes it has no position for when it
+  opens the file. After an `extract_subgraph` from the command line the
+  nodes inside the new subgraph are therefore laid out afresh.
+
+Example: `examples/guarded-log/publish_doubled.ovpatch.json`.
+
+```sh
+ov inspect examples/guarded-log/guarded_log.ovflow.json --json   # → content_hash
+ov patch workflow.ovflow.json publish_doubled.ovpatch.json --dry-run --json
+ov patch workflow.ovflow.json publish_doubled.ovpatch.json --expect-hash fnv1a64:… --json
+ov run workflow.ovflow.json --json
+```
+
+## Not implemented
+
+- **No coordination with an open document.** `ov patch` works on the file.
+  If the workflow is open in the desktop application, the application
+  does not notice, and saving from it overwrites what the command wrote.
+  The check between reading and writing closes the window inside one
+  `ov patch`; it is not a lock. Live shared sessions belong to the
+  agent-accessibility milestone.
+- JSON Schema documents for these outputs; the Rust types are the
+  definition.
+- Queries for one element, or for what a node depends on; `ov inspect`
+  describes the whole workflow.
+- A parser for the compact projection.
+- An author or audit record for patches.

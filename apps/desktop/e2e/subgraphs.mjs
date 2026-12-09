@@ -110,7 +110,9 @@ async function main() {
   // Svelte Flow hides nodes until it has measured them; text is read after that.
   await page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
   check((await status()).includes('0 errors'), 'the document is valid');
-  check((await page.evaluate(text(tid('node-first')))).includes('Scale'), 'a call is titled after its subgraph');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-first'))}.includes('Scale')`, 'a call is titled after its subgraph');
+  check(true, 'a call is titled after its subgraph');
   check(
     await page.evaluate(`${q(`${tid('node-first')} ${tid('input-x')}`)} !== null && ${q(`${tid('node-first')} ${tid('output-y')}`)} !== null`),
     'its ports are the interface of the subgraph',
@@ -126,7 +128,8 @@ async function main() {
   console.log('open the subgraph and edit it');
   await page.click(`${tid('node-first')} [data-open-subgraph="scale"]`);
   await page.waitFor(`${q(tid('crumb-scale'))} !== null && ${count('.ov-node')} === 1`, 'the graph of the subgraph');
-  check((await page.evaluate(text(tid('node-times')))).includes('times'), 'the canvas shows the node inside the subgraph');
+  await page.waitFor(`${text(tid('node-times'))}.includes('times')`, 'the node inside the subgraph to be laid out');
+  check(true, 'the canvas shows the node inside the subgraph');
   check((await page.evaluate(text(tid('workflow-panel')))).toLowerCase().includes('subgraph scale'), 'the explorer shows the interface of the subgraph');
   check(await page.evaluate(`${q(tid('workflow-input-factor'))} !== null && ${q(tid('workflow-input-value'))} === null`), 'its inputs are its own, not those of the workflow');
   await page.fill('[aria-label="Subgraph name"]', 'Scaling');
@@ -146,7 +149,8 @@ async function main() {
   check(await page.evaluate(`${q(tid('library-subgraph-extra'))} !== null`), 'the library lists the new subgraph');
   await page.click(tid('crumb-root'));
   await page.waitFor(`${count('.ov-node')} === 2 && ${q(tid('crumb-extra'))} === null`, 'the workflow graph again');
-  check((await page.evaluate(text(tid('node-first')))).includes('Scaling'), 'the calls show the new name of the subgraph');
+  await page.waitFor(`${text(tid('node-first'))}.includes('Scaling')`, 'the calls to be laid out again');
+  check(true, 'the calls show the new name of the subgraph');
   check((await status()).includes('0 errors'), 'the document is still valid');
 
   console.log('extract a selected node into a new subgraph, undo');

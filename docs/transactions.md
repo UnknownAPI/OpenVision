@@ -9,7 +9,8 @@ Tests: `crates/ov-session/tests/transactions.rs`,
 `references_are_rewritten_in_place_and_nothing_else_changes` (`ov-expr`),
 `apps/desktop/e2e/subgraphs.mjs` (extraction in the application).
 
-The command-line form (`ov patch`) is part of M3.6 and not described here.
+From the command line a patch is applied with `ov patch`
+([machine-interface.md](machine-interface.md#changing-a-workflow-ov-patch)).
 
 ## Transactions
 
@@ -60,7 +61,8 @@ A patch is a transaction as a document.
 | Field | |
 | --- | --- |
 | `format`, `format_version` | `openvision.patch`, 1. Another version is refused (`unsupported-version`) |
-| `expected_revision` | optional; the revision the patch was written against |
+| `expected_revision` | optional; the revision of the session the patch was written against |
+| `expected_content_hash` | optional; the content hash of the workflow it was written against — the guard for a file, which has no revision ([machine-interface.md](machine-interface.md#content-hash)) |
 | `policy` | **required**: `structural` or `executable` (below) |
 | `description` | optional, for people |
 | `operations` | edit commands exactly as the session takes them, in order |
@@ -111,6 +113,7 @@ session refuses to run one in any case (`invalid_workflow`).
 | `changed` | whether the patch changes the workflow at all |
 | `policy` | the policy of the patch |
 | `revision_before`, `revision` | the revision before and with the patch |
+| `content_hash_before`, `content_hash` | the content hash before and with the patch |
 | `resolved` | reference → identifier |
 | `changes` | see below |
 | `diagnostics` | diagnostics of the resulting workflow |
@@ -147,6 +150,7 @@ unchanged.
 | `invalid-patch` | not JSON, or a field is missing or unknown |
 | `wrong-format`, `unsupported-version` | not a patch of this version |
 | `stale-revision` | the document is not at `expected_revision` |
+| `stale-content` | the workflow does not have `expected_content_hash` |
 | `invalid-reference-name`, `duplicate-reference`, `unknown-reference`, `nothing-to-reference` | see References |
 | `invalid-operation` | an operation is not an edit command |
 | `operation-rejected` | the session rejected an operation; `reason` is the code of the edit error |

@@ -9,6 +9,7 @@ pub mod bench;
 pub mod compile;
 pub mod execute;
 mod ops;
+pub mod projection;
 pub mod testing;
 pub mod workflow;
 
@@ -32,6 +33,10 @@ pub use ov_expr::{
     FormInfo as ExpressionForm, LanguageInfo as ExpressionLanguage,
     LanguageLimits as ExpressionLimits, OperatorInfo as ExpressionOperator,
     language as expression_language,
+};
+pub use projection::{
+    Counts, GraphInspection, INSPECTION_SCHEMA, INSPECTION_SCHEMA_VERSION, InputInspection,
+    Inspection, NodeInspection, Sizes, SubgraphInspection, compact, content_hash, inspect,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,

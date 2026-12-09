@@ -82,7 +82,9 @@ async function main() {
   // Svelte Flow hides nodes until it has measured them; text is read after that.
   await page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
   check((await status()).includes('0 errors'), 'the document is valid');
-  check((await page.evaluate(text(tid('node-safe')))).includes('If'), 'the if is drawn by the generic node renderer');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-safe'))}.includes('If')`, 'the if is drawn by the generic node renderer');
+  check(true, 'the if is drawn by the generic node renderer');
   check(
     await page.evaluate(`${q(`${tid('node-safe')} ${tid('input-condition')}`)} !== null && ${q(`${tid('node-safe')} ${tid('input-a')}`)} !== null && ${q(`${tid('node-safe')} ${tid('output-q')}`)} !== null`),
     'its ports are the condition and the interface of its branches',
@@ -113,7 +115,9 @@ async function main() {
   console.log('open a branch, add an if from the library, undo');
   await page.click(`${tid('node-safe')} [data-open-subgraph="divide"]`);
   await page.waitFor(`${q(tid('crumb-divide'))} !== null && ${count('.ov-node')} === 1`, 'the graph of the branch');
-  check((await page.evaluate(text(tid('node-op')))).includes('Divide'), 'the canvas shows the node inside the branch');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-op'))}.includes('Divide')`, 'the canvas shows the node inside the branch');
+  check(true, 'the canvas shows the node inside the branch');
   await page.click(tid('crumb-root'));
   await page.waitFor(`${count('.ov-node')} === 2`, 'the workflow graph again');
   await page.click('[aria-label="Add If"]');

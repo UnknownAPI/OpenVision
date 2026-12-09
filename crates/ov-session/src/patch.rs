@@ -48,6 +48,11 @@ pub struct Patch {
     /// document is at another one, the patch is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_revision: Option<u64>,
+    /// The content hash (`ov_engine::content_hash`) of the workflow the
+    /// patch was written against. The check for a workflow in a file,
+    /// where there is no revision to compare.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_content_hash: Option<String>,
     /// Required: whether a draft is acceptable is never assumed.
     pub policy: ValidationPolicy,
     /// For people; not interpreted.
@@ -65,6 +70,7 @@ impl Patch {
             format: PATCH_FORMAT.to_owned(),
             format_version: PATCH_FORMAT_VERSION,
             expected_revision: None,
+            expected_content_hash: None,
             policy,
             description: String::new(),
             operations: commands
@@ -103,6 +109,12 @@ pub enum PatchError {
     UnsupportedVersion(u64),
     #[error("the document is at revision {actual}, not {expected}: it changed since it was read")]
     StaleRevision { expected: u64, actual: u64 },
+    #[error(
+        "the workflow has the content hash {actual}, not {expected}: it changed since it was read"
+    )]
+    StaleContent { expected: String, actual: String },
+    #[error("the workflow cannot be written as a file: {0}")]
+    Unserializable(String),
     #[error("operation {operation}: `{name}` is not a valid reference name")]
     InvalidReferenceName { operation: usize, name: String },
     #[error("operation {operation}: the reference `{name}` is already defined")]
@@ -127,6 +139,8 @@ impl PatchError {
             PatchError::WrongFormat(_) => "wrong-format",
             PatchError::UnsupportedVersion(_) => "unsupported-version",
             PatchError::StaleRevision { .. } => "stale-revision",
+            PatchError::StaleContent { .. } => "stale-content",
+            PatchError::Unserializable(_) => "unserializable",
             PatchError::InvalidReferenceName { .. } => "invalid-reference-name",
             PatchError::DuplicateReference { .. } => "duplicate-reference",
             PatchError::UnknownReference { .. } => "unknown-reference",
@@ -220,6 +234,9 @@ pub struct PatchOutcome {
     pub revision_before: u64,
     /// The revision of the document with the patch applied.
     pub revision: u64,
+    pub content_hash_before: String,
+    /// The content hash of the workflow with the patch applied.
+    pub content_hash: String,
     /// The identifier every reference of the patch stands for.
     pub resolved: BTreeMap<String, String>,
     pub changes: ChangeSummary,
@@ -302,6 +319,19 @@ impl Session {
                 });
             }
         }
+        let hash = |workflow: &Workflow| {
+            ov_engine::content_hash(workflow)
+                .map_err(|error| PatchError::Unserializable(error.to_string()))
+        };
+        let content_hash_before = hash(self.workflow())?;
+        if let Some(expected) = &patch.expected_content_hash {
+            if *expected != content_hash_before {
+                return Err(PatchError::StaleContent {
+                    expected: expected.clone(),
+                    actual: content_hash_before,
+                });
+            }
+        }
         let mut prepared = self
             .prepare(Vec::new())
             .map_err(|source| PatchError::Rejected {
@@ -368,6 +398,8 @@ impl Session {
             policy: patch.policy,
             revision_before: revision,
             revision: if changed { revision + 1 } else { revision },
+            content_hash: hash(&prepared.workflow)?,
+            content_hash_before,
             resolved,
             changes: summarize(self.workflow(), &prepared.workflow),
             diagnostics,

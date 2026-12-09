@@ -13,14 +13,13 @@ path = "src/main.rs"
 [dependencies]
 ov-core.workspace = true
 ov-engine.workspace = true
+ov-session.workspace = true
 ov-std.workspace = true
 ov-ext-example.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
-[dev-dependencies]
-ov-session.workspace = true
 
 [lints]
 workspace = true

@@ -134,6 +134,13 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
 - The frontend sends document changes one at a time, each with the
   revision it shows (`AppModel.#inOrder`); do not call `applyEdit`, `undo`
   or `redo` of the backend around it.
+- `ov … --json` prints exactly one JSON document on stdout with `schema`
+  and `schema_version`, also on failure; text for people goes to stderr.
+  Exit codes: 0 yes, 1 carried out and the answer is no, 2 could not be
+  carried out. A new command follows this (`docs/machine-interface.md`).
+- The compact projection and `inspect` are derived and read-only: never
+  add a parser for them or let anything but the workflow file be written
+  back.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
 - Do not install system packages, push, or publish without being asked.

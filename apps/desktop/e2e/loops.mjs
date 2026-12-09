@@ -78,7 +78,9 @@ async function main() {
   // Svelte Flow hides nodes until it has measured them; text is read after that.
   await page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
   check((await status()).includes('0 errors'), 'the document is valid');
-  check((await page.evaluate(text(tid('node-each')))).includes('For Each'), 'the loop is drawn by the generic node renderer');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-each'))}.includes('For Each')`, 'the loop is drawn by the generic node renderer');
+  check(true, 'the loop is drawn by the generic node renderer');
   check(
     await page.evaluate(`${q(`${tid('node-each')} ${tid('input-items')}`)} !== null && ${q(`${tid('node-each')} ${tid('input-tolerance')}`)} !== null && ${q(`${tid('node-each')} ${tid('input-width')}`)} === null`),
     'its inputs are the list and what the body needs; the item is supplied by the loop',
@@ -110,12 +112,16 @@ async function main() {
   console.log('open the body, add a loop from the library, undo');
   await page.click(`${tid('node-each')} [data-open-subgraph="check_width"]`);
   await page.waitFor(`${q(tid('crumb-check_width'))} !== null && ${count('.ov-node')} === 3`, 'the graph of the body');
-  check((await page.evaluate(text(tid('node-deviation')))).includes('Absolute'), 'the canvas shows the nodes one iteration runs');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-deviation'))}.includes('Absolute')`, 'the canvas shows the nodes one iteration runs');
+  check(true, 'the canvas shows the nodes one iteration runs');
   await page.click(tid('crumb-root'));
   await page.waitFor(`${count('.ov-node')} === 2`, 'the workflow graph again');
   await page.click('[aria-label="Add For Each"]');
   await page.waitFor(`${count('.ov-node')} === 3 && ${q(tid('library-subgraph-for_each_body'))} !== null`, 'the new loop and its body');
-  check((await page.evaluate(text(tid('node-for_each')))).includes('For Each'), 'the new loop is on the canvas');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-for_each'))}.includes('For Each')`, 'the new loop is on the canvas');
+  check(true, 'the new loop is on the canvas');
   check((await status()).includes('1 error'), 'its unbound list is reported');
   await shot('15-loop-added');
   await page.click('[aria-label="Undo"]');

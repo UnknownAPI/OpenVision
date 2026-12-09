@@ -511,6 +511,19 @@ fn a_patch_creates_and_connects_nodes_without_knowing_their_ids() {
         "stale-revision"
     );
 
+    // The same check by content, for workflows that have no revision.
+    let mut by_content = patch(building("structural"));
+    by_content.expected_content_hash = Some(applied.content_hash_before.clone());
+    let error = s.check_patch(&by_content).unwrap_err();
+    assert_eq!(error.code(), "stale-content");
+    assert_eq!(
+        applied.content_hash,
+        ov_engine::content_hash(s.workflow()).unwrap()
+    );
+    assert_ne!(applied.content_hash, applied.content_hash_before);
+    by_content.expected_content_hash = Some(applied.content_hash.clone());
+    assert!(s.check_patch(&by_content).is_ok());
+
     // One undo step for the whole patch, and redo brings it back.
     let patched = s.workflow().clone();
     s.undo().unwrap();

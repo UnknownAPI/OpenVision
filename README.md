@@ -23,7 +23,8 @@ for the editor's limitations.
   output validity states.
 - A small standard library (arithmetic, logic, image load / grayscale /
   threshold / pixel count) and an independent example extension.
-- A CLI: `ov nodes | validate | run | test | bench`.
+- A CLI: `ov nodes | types | functions | inspect | validate | patch | run | test | bench | migrate`,
+  with JSON output for programs ([docs/machine-interface.md](docs/machine-interface.md)).
 - A headless editing session (`ov-session`): edit commands, undo/redo,
   validation, layout sidecar, runs with intermediate results.
 - OpenVision Studio, a desktop editor (Tauri 2, Svelte 5): node library,

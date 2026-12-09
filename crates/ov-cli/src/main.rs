@@ -1,8 +1,13 @@
 //! `ov` — the OpenVision headless command-line interface.
 //!
-//! Exit codes: 0 success; 1 the workflow ran but did not complete, or a test
-//! failed; 2 the command could not be carried out (bad arguments, unreadable
-//! or invalid files, validation errors).
+//! Exit codes: 0 success; 1 the command was carried out and the answer is
+//! no (the run did not complete, a test failed, a patch was refused); 2 the
+//! command could not be carried out (bad arguments, unreadable or invalid
+//! files, validation errors).
+//!
+//! With `--json`, stdout carries exactly one JSON document with `schema`
+//! and `schema_version`, also when the command fails; everything meant for
+//! people goes to stderr. See `docs/machine-interface.md`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,6 +37,50 @@ enum Command {
     /// List loaded extensions, types, node definitions and expression functions.
     Nodes {
         /// Print machine-readable JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the registered types.
+    Types {
+        /// Print machine-readable JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the functions and the syntax of expressions.
+    Functions {
+        /// Print machine-readable JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Describe a workflow: interface, nodes with resolved types, order,
+    /// diagnostics, content hash.
+    Inspect {
+        workflow: PathBuf,
+        /// Print the structured description as JSON.
+        #[arg(long, conflicts_with = "compact")]
+        json: bool,
+        /// Print only the compact text projection.
+        #[arg(long)]
+        compact: bool,
+        /// With `--json`: list at most this many nodes per graph.
+        #[arg(long, value_name = "N")]
+        max_nodes: Option<usize>,
+    },
+    /// Apply a patch (`openvision.patch`) to a workflow file as one
+    /// transaction. The layout file is not touched.
+    Patch {
+        workflow: PathBuf,
+        patch: PathBuf,
+        /// Evaluate the patch and report what it would do; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Refuse unless the workflow has this content hash (as printed by
+        /// `ov inspect`). Overrides `expected_content_hash` of the patch.
+        #[arg(long, value_name = "HASH")]
+        expect_hash: Option<String>,
+        /// Write the result here instead of replacing the workflow file.
+        #[arg(long, value_name = "FILE")]
+        output: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -107,8 +156,47 @@ struct RunArgs {
     max_collection_size: Option<usize>,
 }
 
+impl Command {
+    /// Whether stdout is read by a program.
+    fn json(&self) -> bool {
+        match self {
+            Command::Nodes { json }
+            | Command::Types { json }
+            | Command::Functions { json }
+            | Command::Inspect { json, .. }
+            | Command::Patch { json, .. }
+            | Command::Validate { json, .. }
+            | Command::Run { json, .. }
+            | Command::Test { json, .. }
+            | Command::Bench { json, .. } => *json,
+            Command::Migrate { .. } => false,
+        }
+    }
+}
+
 /// A failure that prevents the command from being carried out (exit code 2).
-struct Failure(String);
+struct Failure {
+    /// Stable identifier of the kind of failure.
+    code: &'static str,
+    message: String,
+}
+
+#[allow(non_snake_case)]
+fn Failure(message: String) -> Failure {
+    Failure {
+        code: "command-failed",
+        message,
+    }
+}
+
+impl Failure {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+}
 
 impl<E: std::error::Error> From<E> for Failure {
     fn from(error: E) -> Self {
@@ -116,15 +204,48 @@ impl<E: std::error::Error> From<E> for Failure {
     }
 }
 
+const SCHEMA_VERSION: u32 = 1;
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    let json = cli.command.json();
     match dispatch(cli.command) {
         Ok(code) => code,
-        Err(Failure(message)) => {
-            eprintln!("error: {message}");
+        Err(failure) => {
+            eprintln!("error: {}", failure.message);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "schema": "openvision.error",
+                        "schema_version": SCHEMA_VERSION,
+                        "error": { "code": failure.code, "message": failure.message },
+                    })
+                );
+            }
             ExitCode::from(2)
         }
     }
+}
+
+/// Reads a workflow file, telling an unreadable file from an invalid one.
+fn load(path: &Path) -> Result<Workflow, Failure> {
+    let text = read(path)?;
+    Workflow::from_json(&text).map_err(|error| {
+        Failure::new(
+            "invalid-workflow-file",
+            format!("{}: {error}", path.display()),
+        )
+    })
+}
+
+fn read(path: &Path) -> Result<String, Failure> {
+    std::fs::read_to_string(path).map_err(|error| {
+        Failure::new(
+            "unreadable-file",
+            format!("cannot read {}: {error}", path.display()),
+        )
+    })
 }
 
 /// Builds the registry of statically linked extensions. This composition is
@@ -140,6 +261,30 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
     let registry = build_registry()?;
     match command {
         Command::Nodes { json } => nodes(&registry, json),
+        Command::Types { json } => types(&registry, json),
+        Command::Functions { json } => functions(&registry, json),
+        Command::Inspect {
+            workflow,
+            json,
+            compact,
+            max_nodes,
+        } => inspect(&registry, &workflow, json, compact, max_nodes),
+        Command::Patch {
+            workflow,
+            patch,
+            dry_run,
+            expect_hash,
+            output,
+            json,
+        } => patch_file(
+            registry,
+            &workflow,
+            &patch,
+            dry_run,
+            expect_hash,
+            output.as_deref(),
+            json,
+        ),
         Command::Validate { workflow, json } => validate(&registry, &workflow, json),
         Command::Migrate { workflow, write } => migrate(&workflow, write),
         Command::Run {
@@ -158,9 +303,280 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
     }
 }
 
-fn print_json<T: Serialize>(value: &T) -> Result<(), Failure> {
-    println!("{}", serde_json::to_string_pretty(value)?);
+/// Prints the one JSON document of a command, with its schema.
+fn print_json<T: Serialize>(schema: &str, value: &T) -> Result<(), Failure> {
+    let mut document = serde_json::to_value(value)?;
+    if let Some(fields) = document.as_object_mut() {
+        fields.insert("schema".to_owned(), schema.into());
+        fields.insert("schema_version".to_owned(), SCHEMA_VERSION.into());
+    }
+    println!("{}", serde_json::to_string_pretty(&document)?);
     Ok(())
+}
+
+#[derive(Serialize)]
+struct FunctionEntry<'a> {
+    #[serde(flatten)]
+    definition: &'a ov_core::FunctionDefinition,
+    signature: String,
+    extension: &'a ov_core::ExtensionId,
+}
+
+fn function_entries(registry: &Registry) -> Vec<FunctionEntry<'_>> {
+    registry
+        .functions()
+        .map(|function| FunctionEntry {
+            definition: &function.definition,
+            signature: function.definition.signature(),
+            extension: &function.extension,
+        })
+        .collect()
+}
+
+fn types(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
+    if json {
+        #[derive(Serialize)]
+        struct Output<'a> {
+            types: Vec<&'a ov_core::TypeDefinition>,
+        }
+        print_json(
+            "openvision.types",
+            &Output {
+                types: registry.types().collect(),
+            },
+        )?;
+    } else {
+        for ty in registry.types() {
+            println!("{} — {}", ty.id, ty.display_name);
+            if !ty.description.is_empty() {
+                println!("    {}", ty.description);
+            }
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn functions(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
+    if json {
+        #[derive(Serialize)]
+        struct Output<'a> {
+            functions: Vec<FunctionEntry<'a>>,
+            expression_language: ov_engine::ExpressionLanguage,
+        }
+        print_json(
+            "openvision.functions",
+            &Output {
+                functions: function_entries(registry),
+                expression_language: ov_engine::expression_language(),
+            },
+        )?;
+    } else {
+        for function in registry.functions() {
+            println!(
+                "{} — {} [{}]",
+                function.definition.signature(),
+                function.definition.description,
+                function.extension
+            );
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn inspect(
+    registry: &Registry,
+    path: &Path,
+    json: bool,
+    compact: bool,
+    max_nodes: Option<usize>,
+) -> Result<ExitCode, Failure> {
+    let workflow = load(path)?;
+    if compact {
+        print!("{}", ov_engine::compact(&workflow));
+        return Ok(ExitCode::SUCCESS);
+    }
+    let inspection = ov_engine::inspect(&workflow, registry, max_nodes)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&inspection)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!("{} ({})", inspection.name, path.display());
+    println!("content hash: {}", inspection.content_hash);
+    println!(
+        "{} nodes, {} subgraphs, {} bindings ({} expressions)",
+        inspection.counts.nodes,
+        inspection.counts.subgraphs,
+        inspection.counts.bindings,
+        inspection.counts.expressions
+    );
+    match &inspection.order {
+        Some(order) => {
+            let order: Vec<&str> = order.iter().map(|id| id.as_str()).collect();
+            println!("valid — execution order: {}", order.join(" → "));
+        }
+        None => println!("invalid"),
+    }
+    for diagnostic in &inspection.diagnostics {
+        println!("{}", describe_diagnostic(&workflow, diagnostic));
+    }
+    println!();
+    print!("{}", ov_engine::compact(&workflow));
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Replaces `target` with `text` without ever leaving half a file: the
+/// text goes to a new file next to it, which then takes its place.
+fn write_replacing(target: &Path, text: &str) -> Result<(), Failure> {
+    let mut name = target
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
+    name.push(format!(".{}.tmp", std::process::id()));
+    let temporary = target.with_file_name(name);
+    let failed = |error: std::io::Error| {
+        Failure::new(
+            "unwritable-file",
+            format!("cannot write {}: {error}", target.display()),
+        )
+    };
+    std::fs::write(&temporary, text).map_err(failed)?;
+    std::fs::rename(&temporary, target).map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        failed(error)
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn patch_file(
+    registry: Registry,
+    path: &Path,
+    patch_path: &Path,
+    dry_run: bool,
+    expect_hash: Option<String>,
+    output: Option<&Path>,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    use ov_session::{PATCH_RESULT_SCHEMA, Patch, Session};
+
+    let read_before = read(path)?;
+    let mut session = Session::new(std::sync::Arc::new(registry));
+    session.open(path).map_err(|error| {
+        Failure::new(
+            "invalid-workflow-file",
+            format!("{}: {error}", path.display()),
+        )
+    })?;
+    let patch_text = read(patch_path)?;
+
+    // From here on the command can be carried out; a refusal is its answer.
+    let refused = |error: &ov_session::PatchError| -> Result<ExitCode, Failure> {
+        eprintln!("refused: {error}");
+        if json {
+            print_json(
+                PATCH_RESULT_SCHEMA,
+                &serde_json::json!({
+                    "applied": false,
+                    "written": false,
+                    "dry_run": dry_run,
+                    "file": path,
+                    "error": error.view(),
+                }),
+            )?;
+        }
+        Ok(ExitCode::from(1))
+    };
+    let mut patch = match Patch::from_json(&patch_text) {
+        Ok(patch) => patch,
+        Err(error) => return refused(&error),
+    };
+    if expect_hash.is_some() {
+        patch.expected_content_hash = expect_hash;
+    }
+    let outcome = if dry_run {
+        session.check_patch(&patch)
+    } else {
+        session.apply_patch(&patch)
+    };
+    let outcome = match outcome {
+        Ok(outcome) => outcome,
+        Err(error) => return refused(&error),
+    };
+
+    let target = output.unwrap_or(path);
+    let mut written = false;
+    if outcome.applied {
+        // Nothing may have happened to the file while the patch was
+        // worked out.
+        if read(path)? != read_before {
+            let message = format!(
+                "{} changed while the patch was applied; nothing was written",
+                path.display()
+            );
+            eprintln!("refused: {message}");
+            if json {
+                print_json(
+                    PATCH_RESULT_SCHEMA,
+                    &serde_json::json!({
+                        "applied": false,
+                        "written": false,
+                        "dry_run": false,
+                        "file": path,
+                        "error": { "code": "file-changed", "message": message,
+                                   "operation": null, "reason": null, "diagnostics": [] },
+                    }),
+                )?;
+            }
+            return Ok(ExitCode::from(1));
+        }
+        write_replacing(target, &session.workflow().to_json()?)?;
+        written = true;
+    }
+
+    if json {
+        let mut document = serde_json::to_value(&outcome)?;
+        if let Some(fields) = document.as_object_mut() {
+            fields.insert("file".to_owned(), serde_json::json!(target));
+            fields.insert("written".to_owned(), written.into());
+        }
+        println!("{}", serde_json::to_string_pretty(&document)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    println!(
+        "{}",
+        match (dry_run, outcome.changed) {
+            (true, true) => "the patch can be applied (dry run: nothing written)".to_owned(),
+            (true, false) => "the patch changes nothing".to_owned(),
+            (false, true) => format!("applied; wrote {}", target.display()),
+            (false, false) => "the patch changes nothing; nothing written".to_owned(),
+        }
+    );
+    for (name, id) in &outcome.resolved {
+        println!("  {name} = {id}");
+    }
+    let changes = &outcome.changes;
+    for (label, nodes) in [
+        ("added", &changes.nodes_added),
+        ("removed", &changes.nodes_removed),
+        ("changed", &changes.nodes_changed),
+        ("affected", &changes.affected),
+    ] {
+        if !nodes.is_empty() {
+            println!("{label}: {}", nodes.join(", "));
+        }
+    }
+    for diagnostic in &outcome.diagnostics {
+        println!("{}", describe_diagnostic(session.workflow(), diagnostic));
+    }
+    println!(
+        "{} — content hash {}",
+        if outcome.executable {
+            "valid"
+        } else {
+            "a draft: it has errors and cannot run"
+        },
+        outcome.content_hash
+    );
+    Ok(ExitCode::SUCCESS)
 }
 
 fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
@@ -172,13 +588,6 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             extension: &'a ov_core::ExtensionId,
         }
         #[derive(Serialize)]
-        struct FunctionEntry<'a> {
-            #[serde(flatten)]
-            definition: &'a ov_core::FunctionDefinition,
-            signature: String,
-            extension: &'a ov_core::ExtensionId,
-        }
-        #[derive(Serialize)]
         struct Catalog<'a> {
             extensions: Vec<&'a ov_core::ExtensionManifest>,
             types: Vec<&'a ov_core::TypeDefinition>,
@@ -187,27 +596,23 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             expression_language: ov_engine::ExpressionLanguage,
             operations: Vec<ov_engine::OperationDescription>,
         }
-        print_json(&Catalog {
-            extensions: registry.extensions().collect(),
-            types: registry.types().collect(),
-            nodes: registry
-                .nodes()
-                .map(|node| NodeEntry {
-                    definition: &node.definition,
-                    extension: &node.extension,
-                })
-                .collect(),
-            functions: registry
-                .functions()
-                .map(|function| FunctionEntry {
-                    definition: &function.definition,
-                    signature: function.definition.signature(),
-                    extension: &function.extension,
-                })
-                .collect(),
-            expression_language: ov_engine::expression_language(),
-            operations: ov_engine::operations(),
-        })?;
+        print_json(
+            "openvision.catalog",
+            &Catalog {
+                extensions: registry.extensions().collect(),
+                types: registry.types().collect(),
+                nodes: registry
+                    .nodes()
+                    .map(|node| NodeEntry {
+                        definition: &node.definition,
+                        extension: &node.extension,
+                    })
+                    .collect(),
+                functions: function_entries(registry),
+                expression_language: ov_engine::expression_language(),
+                operations: ov_engine::operations(),
+            },
+        )?;
         return Ok(ExitCode::SUCCESS);
     }
     println!("Extensions:");
@@ -263,18 +668,23 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
 }
 
 fn validate(registry: &Registry, path: &Path, json: bool) -> Result<ExitCode, Failure> {
-    let workflow = Workflow::load(path)?;
+    let workflow = load(path)?;
     let result = compile(&workflow, registry);
     if json {
         #[derive(Serialize)]
         struct Output<'a> {
             valid: bool,
+            content_hash: String,
             diagnostics: &'a [Diagnostic],
         }
-        print_json(&Output {
-            valid: result.plan.is_some(),
-            diagnostics: &result.diagnostics,
-        })?;
+        print_json(
+            "openvision.validation",
+            &Output {
+                valid: result.plan.is_some(),
+                content_hash: ov_engine::content_hash(&workflow)?,
+                diagnostics: &result.diagnostics,
+            },
+        )?;
     } else {
         for diagnostic in &result.diagnostics {
             println!("{}", describe_diagnostic(&workflow, diagnostic));
@@ -522,7 +932,7 @@ fn run_once(
     options.resources.insert(std::sync::Arc::clone(&journal));
     let report = executor.run(&inputs, &options);
     if json {
-        print_json(&report)?;
+        print_json("openvision.run", &report)?;
     } else {
         print_report(&report);
         let entries = journal.entries();
@@ -552,7 +962,7 @@ fn test(registry: &Registry, suite: &Path, json: bool) -> Result<ExitCode, Failu
         Err(error) => return Err(error.into()),
     };
     if json {
-        print_json(&report)?;
+        print_json("openvision.test-report", &report)?;
     } else {
         for case in &report.cases {
             println!(
@@ -607,10 +1017,13 @@ fn bench(
             report: &'a ov_engine::BenchReport,
             preparation: &'a Option<PreparationBench>,
         }
-        print_json(&Output {
-            report: &report,
-            preparation: &preparation,
-        })?;
+        print_json(
+            "openvision.benchmark",
+            &Output {
+                report: &report,
+                preparation: &preparation,
+            },
+        )?;
         return Ok(ExitCode::SUCCESS);
     }
     println!(

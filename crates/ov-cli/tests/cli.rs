@@ -1192,3 +1192,306 @@ fn state_handled_failures_and_effects_run_from_the_command_line() {
         + &String::from_utf8_lossy(&warned.stdout);
     assert!(said.contains("unordered-effects"), "{said}");
 }
+
+fn repo(path: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path)
+}
+
+#[test]
+fn a_workflow_and_the_catalog_are_described_for_programs() {
+    let workflow = repo("examples/guarded-log/guarded_log.ovflow.json");
+    let path = workflow.to_str().unwrap();
+    let inspected = ov(&["inspect", path, "--json"]);
+    assert!(inspected.status.success());
+    let inspection = stdout_json(&inspected);
+    assert_eq!(inspection["schema"], "openvision.inspection");
+    assert_eq!(inspection["schema_version"], 1);
+    assert_eq!(inspection["valid"], true);
+    assert_eq!(
+        inspection["order"],
+        serde_json::json!(["begin", "count_begin", "guard", "count_end", "end"])
+    );
+    assert_eq!(inspection["counts"]["nodes"], 9);
+    // Types the compiler resolved and the ports of a structured operation.
+    let guard = &inspection["nodes"]["guard"];
+    assert_eq!(guard["kind"], "core.try");
+    assert_eq!(guard["operation"]["fallback"], "zero");
+    assert_eq!(guard["outputs"]["recovered"], "core.bool");
+    assert_eq!(guard["inputs"]["value"]["binding"]["input"], "value");
+    assert_eq!(guard["capabilities"]["side_effects"], true);
+    assert_eq!(
+        inspection["subgraphs"]["root"]["nodes"]["positive"]["outputs"]["value"],
+        "core.float"
+    );
+
+    // The content hash is of what the file says, not of how it is written.
+    let hash = inspection["content_hash"].as_str().unwrap();
+    assert!(hash.starts_with("fnv1a64:") && hash.len() == 24, "{hash}");
+    let dir = std::env::temp_dir().join(format!("ov-cli-inspect-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let minified = dir.join("minified.ovflow.json");
+    let value: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&workflow).unwrap()).unwrap();
+    std::fs::write(&minified, serde_json::to_string(&value).unwrap()).unwrap();
+    let again = stdout_json(&ov(&["inspect", minified.to_str().unwrap(), "--json"]));
+    let validated = stdout_json(&ov(&["validate", minified.to_str().unwrap(), "--json"]));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(again["content_hash"], hash);
+    assert_eq!(validated["content_hash"], hash);
+    assert_eq!(validated["schema"], "openvision.validation");
+
+    // A limit leaves nodes out and says so; the counts stay whole.
+    let limited = stdout_json(&ov(&["inspect", path, "--json", "--max-nodes", "2"]));
+    assert_eq!(limited["nodes"].as_object().unwrap().len(), 2);
+    assert_eq!(limited["nodes_omitted"], 3);
+    assert_eq!(limited["counts"]["nodes"], 9);
+
+    // The compact projection: one line per thing, and much smaller.
+    let compact = ov(&["inspect", path, "--compact"]);
+    let text = String::from_utf8(compact.stdout).unwrap();
+    assert!(text.starts_with("workflow \"Guarded log\"\n"), "{text}");
+    assert!(
+        text.contains(
+            "\nguard = try {\"body\":\"root\",\"fallback\":\"zero\"}(value=@value) after begin\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("\n  root = std.math.abs(value={sqrt($positive.value)})\n"),
+        "{text}"
+    );
+    assert!(text.contains("\nstate steps: core.int = 0\n"), "{text}");
+    let sizes = &inspection["sizes"];
+    assert_eq!(sizes["compact"], text.len());
+    assert_eq!(
+        sizes["canonical"],
+        std::fs::read_to_string(&workflow).unwrap().len()
+    );
+    assert!(
+        sizes["compact"].as_u64().unwrap() * 2 < sizes["canonical_minified"].as_u64().unwrap(),
+        "{sizes}"
+    );
+
+    let types = stdout_json(&ov(&["types", "--json"]));
+    assert_eq!(types["schema"], "openvision.types");
+    assert!(
+        types["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["id"] == "core.float")
+    );
+    let functions = stdout_json(&ov(&["functions", "--json"]));
+    assert_eq!(functions["schema"], "openvision.functions");
+    assert!(
+        functions["functions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["id"] == "sqrt")
+    );
+    assert!(functions["expression_language"].is_object());
+    assert_eq!(
+        stdout_json(&ov(&["nodes", "--json"]))["schema"],
+        "openvision.catalog"
+    );
+    assert_eq!(
+        stdout_json(&ov(&["run", path, "--json"]))["schema"],
+        "openvision.run"
+    );
+}
+
+#[test]
+fn a_patch_is_applied_to_a_workflow_file_or_refused_without_writing() {
+    let dir = std::env::temp_dir().join(format!("ov-cli-patch-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let workflow = dir.join("guarded_log.ovflow.json");
+    let original =
+        std::fs::read_to_string(repo("examples/guarded-log/guarded_log.ovflow.json")).unwrap();
+    std::fs::write(&workflow, &original).unwrap();
+    let path = workflow.to_str().unwrap();
+    let patch = repo("examples/guarded-log/publish_doubled.ovpatch.json");
+    let patch = patch.to_str().unwrap();
+    let on_disk = || std::fs::read_to_string(&workflow).unwrap();
+    let hash = stdout_json(&ov(&["inspect", path, "--json"]))["content_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // A dry run answers everything and writes nothing.
+    let dry = ov(&[
+        "patch",
+        path,
+        patch,
+        "--dry-run",
+        "--expect-hash",
+        &hash,
+        "--json",
+    ]);
+    assert!(
+        dry.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    let dry = stdout_json(&dry);
+    assert_eq!(dry["schema"], "openvision.patch-result");
+    assert_eq!(
+        (
+            &dry["dry_run"],
+            &dry["applied"],
+            &dry["written"],
+            &dry["changed"]
+        ),
+        (&true.into(), &false.into(), &false.into(), &true.into())
+    );
+    assert_eq!(dry["resolved"]["double"], "multiply");
+    assert_eq!(
+        dry["changes"]["nodes_added"],
+        serde_json::json!(["multiply"])
+    );
+    assert_eq!(dry["content_hash_before"], hash.as_str());
+    assert_eq!(on_disk(), original);
+
+    // A patch that is refused: exit code 1, the reason as data, no write.
+    let refused = |args: &[&str], code: &str| {
+        let output = ov(args);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let result = stdout_json(&output);
+        assert_eq!(result["schema"], "openvision.patch-result");
+        assert_eq!(
+            (&result["applied"], &result["written"]),
+            (&false.into(), &false.into())
+        );
+        assert_eq!(result["error"]["code"], code);
+        assert!(!output.stderr.is_empty(), "people are told on stderr");
+        result
+    };
+    refused(
+        &[
+            "patch",
+            path,
+            patch,
+            "--expect-hash",
+            "fnv1a64:0000000000000000",
+            "--json",
+        ],
+        "stale-content",
+    );
+    let bad = dir.join("bad.ovpatch.json");
+    std::fs::write(&bad, r#"{"format": "openvision.patch", "format_version": 1, "policy": "executable",
+        "operations": [
+          {"op": "remove_nodes", "nodes": ["end"]},
+          {"op": "connect", "from_node": "nowhere", "from_port": "x", "to_node": "begin", "to_port": "entry"}]}"#).unwrap();
+    let result = refused(
+        &["patch", path, bad.to_str().unwrap(), "--json"],
+        "operation-rejected",
+    );
+    assert_eq!(
+        (&result["error"]["operation"], &result["error"]["reason"]),
+        (&1.into(), &"unknown-node".into())
+    );
+    // A draft where a workflow that runs is required.
+    std::fs::write(&bad, r#"{"format": "openvision.patch", "format_version": 1, "policy": "executable",
+        "operations": [{"op": "add_node", "node_type": "std.math.add", "id": null, "position": null}]}"#).unwrap();
+    let result = refused(
+        &["patch", path, bad.to_str().unwrap(), "--json"],
+        "not-executable",
+    );
+    assert_eq!(result["error"]["diagnostics"][0]["code"], "missing-input");
+    refused(&["patch", path, path, "--json"], "wrong-format");
+    assert_eq!(on_disk(), original);
+
+    // What cannot be carried out at all: exit code 2 and an error document.
+    let missing = ov(&[
+        "patch",
+        dir.join("none.json").to_str().unwrap(),
+        patch,
+        "--json",
+    ]);
+    assert_eq!(missing.status.code(), Some(2));
+    let error = stdout_json(&missing);
+    assert_eq!(error["schema"], "openvision.error");
+    assert_eq!(error["error"]["code"], "unreadable-file");
+    let invalid = ov(&["inspect", patch, "--json"]);
+    assert_eq!(invalid.status.code(), Some(2));
+    assert_eq!(
+        stdout_json(&invalid)["error"]["code"],
+        "invalid-workflow-file"
+    );
+
+    // To another file: the original stays.
+    let copy = dir.join("patched.ovflow.json");
+    let output = ov(&[
+        "patch",
+        path,
+        patch,
+        "--output",
+        copy.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(output.status.success());
+    assert_eq!(on_disk(), original);
+    assert!(copy.exists());
+
+    // In place, guarded by the hash that was read.
+    let applied = ov(&["patch", path, patch, "--expect-hash", &hash, "--json"]);
+    assert!(
+        applied.status.success(),
+        "{}",
+        String::from_utf8_lossy(&applied.stderr)
+    );
+    let applied = stdout_json(&applied);
+    assert_eq!(
+        (
+            &applied["applied"],
+            &applied["written"],
+            &applied["executable"]
+        ),
+        (&true.into(), &true.into(), &true.into())
+    );
+    assert_eq!(applied["changes"], dry["changes"]);
+    assert_eq!(applied["content_hash"], dry["content_hash"]);
+    assert_eq!(
+        on_disk(),
+        std::fs::read_to_string(&copy).unwrap(),
+        "the same patch, the same file"
+    );
+    let now = stdout_json(&ov(&["inspect", path, "--json"]));
+    assert_eq!(now["content_hash"], applied["content_hash"]);
+    assert!(on_disk().ends_with("}\n") && !on_disk().contains('\r'));
+    // Only the workflow was written: no layout, no temporary file.
+    let files: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(files.len(), 3, "{files:?}");
+
+    // The patched workflow runs.
+    let run = stdout_json(&ov(&["run", path, "--input", "value=16", "--json"]));
+    assert_eq!(run["outputs"]["doubled"]["value"], 8.0);
+
+    // The patch was written against the file as it was: applying it again
+    // with that hash is refused.
+    let patched = on_disk();
+    refused(
+        &["patch", path, patch, "--expect-hash", &hash, "--json"],
+        "stale-content",
+    );
+    assert_eq!(on_disk(), patched);
+
+    // Without --json the answer is for people.
+    let text = ov(&["patch", path, patch, "--dry-run"]);
+    let said = String::from_utf8_lossy(&text.stdout).into_owned();
+    assert!(
+        said.contains("dry run: nothing written") && said.contains("double = multiply_2"),
+        "{said}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

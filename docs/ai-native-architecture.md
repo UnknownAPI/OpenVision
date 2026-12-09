@@ -124,10 +124,10 @@ as a source of truth:
 | Representation | Purpose | Lossless | Milestone |
 | --- | --- | --- | --- |
 | Element queries | one node, one variable, one port with its resolved type and diagnostics | yes (a part of the model) | A1 |
-| Workflow summary | counts, interface, variables, node list with types, validity | no | A1 |
+| Workflow summary | counts, interface, variables, node list with resolved types, validity — **implemented** (Milestone 3): `ov inspect --json` | no | done |
 | Dependency and subgraph extraction | what a node reads and what reads it, transitively; the subgraph relevant to an output or a diagnostic | yes for the extracted part | A1 |
-| Structured patch | an ordered list of `EditCommand`s with an expected revision — exists as `Session::transact`; to be given a file form and a preview (the diff it would cause) | yes | A1 |
-| Compact graph form | a token-efficient listing of nodes and bindings for model context | yes, round-trips through the canonical model | A2 |
+| Structured patch | an ordered list of `EditCommand`s with an expected revision or content hash, references and a validation policy — **implemented** (Milestone 3): `Session::apply_patch` / `check_patch`, `ov patch` ([transactions.md](transactions.md)) | yes | done |
+| Compact graph form | a listing of nodes and bindings for model context — **implemented read-only** (Milestone 3): `ov inspect --compact` ([machine-interface.md](machine-interface.md#the-compact-projection)); it omits descriptions and is not parsed back | no | reading: done; round trip: A2 |
 | Textual DSL | a human-readable program text for whole workflows | yes, if adopted — **open** | after A2 |
 | Compact execution trace | per node: status, duration, summarised outputs, error | no | A1 |
 | JSON Schemas | for files, commands, reports and the catalog, generated from the Rust definitions like the TypeScript bindings | — | A1 |

@@ -80,14 +80,18 @@ async function main() {
   // Svelte Flow hides nodes until it has measured them; text is read after that.
   await page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
   check((await status()).includes('0 errors, 0 warnings'), 'the document is valid and its effects are ordered');
-  check((await page.evaluate(text(tid('node-guard')))).includes('Try'), 'the try is drawn by the generic node renderer');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-guard'))}.includes('Try')`, 'the try is drawn by the generic node renderer');
+  check(true, 'the try is drawn by the generic node renderer');
   const bodies = await page.evaluate(text(`${tid('node-guard')} ${tid('bodies')}`));
   check(bodies.includes('body') && bodies.includes('root') && bodies.includes('fallback') && bodies.includes('zero'), 'it lists its body and its fallback');
   check(
     await page.evaluate(`${q(`${tid('node-guard')} ${tid('input-value')}`)} !== null && ${q(`${tid('node-guard')} ${tid('input-error')}`)} === null && ${q(`${tid('node-guard')} ${tid('output-recovered')}`)} !== null`),
     'its ports: what the subgraphs need, without the failure the node supplies, and whether it recovered',
   );
-  check((await page.evaluate(text(tid('node-count_end')))).includes('Set'), 'a node that writes state is drawn like every other');
+  // The text of a node can be read once Svelte Flow has measured and shown it.
+  await page.waitFor(`${text(tid('node-count_end'))}.includes('Set')`, 'a node that writes state is drawn like every other');
+  check(true, 'a node that writes state is drawn like every other');
   check((await page.evaluate(`${q('[aria-label="Scope of steps"]')}?.value`)) === 'state', 'the variable is shown as state');
 
   console.log('run: the body succeeds');
