@@ -136,11 +136,12 @@ specification; partial rows and what each still lacks):
 
 - [ ] 9 linked views: built-app scenario; frames of different geometry.
 - [ ] 10 pins: built-app scenario.
-- [ ] 12 layers: grouping, locking, purposes, presets, filters.
-- [ ] 14 styling: fill, line style, styles from workflow values.
-- [ ] 16 selection: several selected objects, priority beyond layer order.
-- [ ] 17 overlay nodes: text, dimension, axes, mask, heatmap, transform,
-      filter, render into an image (a coherent subset).
+- [x] 12, 13, 14, 16 layers: groups, lock, filter, line style, fill,
+      multi-pick (built app). Purposes and presets: not done (free groups).
+- [~] 17 overlay nodes: text and dimension done; mask, heatmap,
+      transform/filter and rendering into an image not done.
+- Auto-layout now sizes nodes by every port of their definition (also
+      structured operations), so defaulted inputs no longer overlap.
 - [ ] 24 exploratory measurements: distance/angle tools, calibrated units.
 - [ ] 25/26 debugger: values of the graphs around a paused subgraph,
       run to node, paused images in the viewer without pinning.

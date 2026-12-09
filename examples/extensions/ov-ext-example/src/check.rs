@@ -6,7 +6,7 @@
 //! frontend needs code for it.
 
 use ov_core::{
-    FieldDefinition, FieldId, OverlayDefinition, OverlayStyle, Registrar, RegistryError,
+    FieldDefinition, FieldId, LineStyle, OverlayDefinition, OverlayStyle, Registrar, RegistryError,
     TypeDefinition, TypeId, Value, core_types,
 };
 
@@ -24,6 +24,13 @@ pub fn drawn(value: &Value) -> Result<(Vec<Value>, OverlayStyle), String> {
         OverlayStyle {
             color: Some(if passed { "green" } else { "red" }.into()),
             label: Some(if passed { "pass" } else { "fail" }.into()),
+            // A failed ring is also dashed: readable without colour.
+            line: Some(if passed {
+                LineStyle::Solid
+            } else {
+                LineStyle::Dashed
+            }),
+            fill: None,
         },
     ))
 }

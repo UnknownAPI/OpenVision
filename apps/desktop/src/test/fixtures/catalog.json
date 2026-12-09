@@ -2566,6 +2566,20 @@
             "display_name": "Label",
             "id": "label",
             "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "`solid`, `dashed` or `dotted`; empty keeps the line of what is drawn.",
+            "display_name": "Line",
+            "id": "line",
+            "type": "core.string"
+          },
+          {
+            "default": false,
+            "description": "Fills closed shapes, translucent; off keeps the fill of what is drawn.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.bool"
           }
         ],
         "outputs": [
@@ -2584,6 +2598,74 @@
             "id": "t"
           }
         ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "A dimension line between two points of one frame, with ticks at the ends and its length in pixels of the frame written at the middle.",
+        "display_name": "Draw Dimension",
+        "id": "std.draw.dimension",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Start",
+            "id": "start",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "End",
+            "id": "end",
+            "type": "std.point2d"
+          },
+          {
+            "default": "",
+            "description": "`#rgb`, `#rrggbb` or a colour name; empty keeps the colour of what is drawn. An expression gives conditional styling.",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "Text drawn next to it; empty for none.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "`solid`, `dashed` or `dotted`; empty keeps the line of what is drawn.",
+            "display_name": "Line",
+            "id": "line",
+            "type": "core.string"
+          },
+          {
+            "default": false,
+            "description": "Fills closed shapes, translucent; off keeps the fill of what is drawn.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -2625,6 +2707,88 @@
             "display_name": "Label",
             "id": "label",
             "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "`solid`, `dashed` or `dotted`; empty keeps the line of what is drawn.",
+            "display_name": "Line",
+            "id": "line",
+            "type": "core.string"
+          },
+          {
+            "default": false,
+            "description": "Fills closed shapes, translucent; off keeps the fill of what is drawn.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Text at a point of the point's frame: a note, a measured value. The label input adds a second text next to it.",
+        "display_name": "Draw Text",
+        "id": "std.draw.text",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "At",
+            "id": "at",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Text",
+            "id": "text",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "`#rgb`, `#rrggbb` or a colour name; empty keeps the colour of what is drawn. An expression gives conditional styling.",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "Text drawn next to it; empty for none.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "`solid`, `dashed` or `dotted`; empty keeps the line of what is drawn.",
+            "display_name": "Line",
+            "id": "line",
+            "type": "core.string"
+          },
+          {
+            "default": false,
+            "description": "Fills closed shapes, translucent; off keeps the fill of what is drawn.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.bool"
           }
         ],
         "outputs": [
@@ -10190,6 +10354,23 @@
       ],
       "kind": "struct",
       "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "Shapes made by an annotation node (text, dimension), drawn as they are. Held by a drawing.",
+      "display_name": "Sketch",
+      "id": "std.sketch",
+      "invariants": [],
+      "kind": "opaque",
+      "overlay": "drawn",
       "params": []
     },
     {

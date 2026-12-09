@@ -4,6 +4,7 @@
 // what a workflow computes. The overlays themselves come from the backend.
 
 import type { Overlay } from '$lib/bindings/Overlay';
+import type { LineStyle } from '$lib/bindings/LineStyle';
 import type { Shape } from '$lib/bindings/Shape';
 import type { RunValue } from './overlays';
 
@@ -14,6 +15,10 @@ export interface LayerStyle {
   width: number;
   /** 0 (invisible) to 1. */
   opacity: number;
+  /** How lines are stroked; a style the workflow set wins. */
+  line?: LineStyle;
+  /** Closed shapes are filled, translucent; a style the workflow set wins. */
+  fill?: boolean;
 }
 
 export interface Layer {
@@ -21,6 +26,10 @@ export interface Layer {
   key: string;
   visible: boolean;
   style: LayerStyle;
+  /** The group it belongs to (empty: none): a group is shown or hidden as a whole. */
+  group: string;
+  /** A locked layer is drawn but never picked by a click. */
+  locked: boolean;
 }
 
 /** Colours given to new layers in turn. */
@@ -33,7 +42,7 @@ export const SELECTION_STYLE: LayerStyle = { color: '#22d3ee', width: 1.5, opaci
 export function newLayer(key: string, existing: readonly Layer[]): Layer {
   const used = new Set(existing.map((layer) => layer.style.color));
   const color = PALETTE.find((c) => !used.has(c)) ?? PALETTE[existing.length % PALETTE.length]!;
-  return { key, visible: true, style: { color, width: 1.5, opacity: 1 } };
+  return { key, visible: true, style: { color, width: 1.5, opacity: 1 }, group: '', locked: false };
 }
 
 /** `layers` with the layer `key` moved `delta` places (positive: towards the top). */
@@ -56,6 +65,8 @@ export interface SceneLayer {
   overlays: Overlay[];
   /** Drawn because its node is selected, not because it is a layer. */
   selection: boolean;
+  /** Not picked by a click. */
+  locked: boolean;
 }
 
 export interface SceneOptions {
@@ -63,6 +74,8 @@ export interface SceneOptions {
   hidden: boolean;
   /** Multiplies every layer's opacity. */
   opacity: number;
+  /** Groups whose layers are not drawn. */
+  hiddenGroups?: readonly string[];
 }
 
 /**
@@ -73,18 +86,19 @@ export function sceneOf(values: readonly RunValue[], layers: readonly Layer[], s
   if (options.hidden) return [];
   const byKey = new Map(values.map((value) => [value.key, value]));
   const scene: SceneLayer[] = [];
-  const add = (value: RunValue, style: LayerStyle, selection: boolean) => {
+  const add = (value: RunValue, style: LayerStyle, selection: boolean, locked: boolean) => {
     const overlays = value.output.overlays ?? [];
     if (overlays.length === 0) return;
-    scene.push({ key: value.key, path: value.path, style: { ...style, opacity: style.opacity * options.opacity }, overlays, selection });
+    scene.push({ key: value.key, path: value.path, style: { ...style, opacity: style.opacity * options.opacity }, overlays, selection, locked });
   };
+  const hiddenGroups = new Set(options.hiddenGroups ?? []);
   for (const layer of layers) {
     const value = byKey.get(layer.key);
-    if (value && layer.visible) add(value, layer.style, false);
+    if (value && layer.visible && !hiddenGroups.has(layer.group)) add(value, layer.style, false, layer.locked);
   }
   const layered = new Set(layers.map((layer) => layer.key));
   for (const value of values) {
-    if (value.path === selectedPath && !layered.has(value.key)) add(value, SELECTION_STYLE, true);
+    if (value.path === selectedPath && !layered.has(value.key)) add(value, SELECTION_STYLE, true, false);
   }
   return scene;
 }
@@ -156,10 +170,33 @@ export function hitScene(
 ): SceneLayer | null {
   for (let i = scene.length - 1; i >= 0; i--) {
     const layer = scene[i]!;
+    if (layer.locked) continue;
     for (const overlay of layer.overlays) {
       if (!drawn(overlay)) continue;
       if (overlay.shapes.some((shape) => shapeDistance(shape, map, unit, px, py) <= tolerance)) return layer;
     }
   }
   return null;
+}
+
+/** The groups of `layers`, in the order they first appear; layers without a group are in none. */
+export function groupsOf(layers: readonly Layer[]): string[] {
+  return [...new Set(layers.map((layer) => layer.group).filter((group) => group !== ''))];
+}
+
+/** The layers whose key or group contains `text` (any letter case); all for empty text. */
+export function filterLayers(layers: readonly Layer[], text: string): Layer[] {
+  const wanted = text.trim().toLowerCase();
+  if (wanted === '') return [...layers];
+  return layers.filter((layer) => layer.key.toLowerCase().includes(wanted) || layer.group.toLowerCase().includes(wanted));
+}
+
+/**
+ * The picked layers after a click on `key` (`null`: on nothing). A click
+ * picks one; with `additive` (Ctrl or Cmd held) it adds or removes one.
+ */
+export function pickLayers(picked: readonly string[], key: string | null, additive: boolean): string[] {
+  if (!additive) return key === null ? [] : [key];
+  if (key === null) return [...picked];
+  return picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key];
 }

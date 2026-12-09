@@ -1029,7 +1029,9 @@ impl Session {
                 None,
             ),
         };
-        layout.place_missing_nodes(&workflow);
+        layout.place_missing_nodes(&workflow, &|node| {
+            defined_ports(&self.registry, &workflow, node)
+        });
         self.layout_warning = warning;
         self.migrated_from = migration.map(|migration| migration.from);
         self.replace_document(workflow, layout, Some(path.to_path_buf()));
@@ -1166,7 +1168,9 @@ impl Session {
         self.disk_hash = Some(ov_engine::fnv1a64(text.as_bytes()));
         self.migrated_from = migration.map(|migration| migration.from);
         self.baseline = workflow.clone();
-        self.layout.place_missing_nodes(&workflow);
+        let registry = self.registry.clone();
+        self.layout
+            .place_missing_nodes(&workflow, &|node| defined_ports(&registry, &workflow, node));
         if workflow == self.workflow {
             return Ok(false);
         }
@@ -1316,7 +1320,11 @@ impl Session {
             (Some(placed), Some(graph)) => placed
                 .iter()
                 .filter_map(|(id, node)| {
-                    let height = crate::layout::row_height(graph.nodes.get(id)?);
+                    let instance = graph.nodes.get(id)?;
+                    let height = crate::layout::row_height(
+                        instance,
+                        defined_ports(&self.registry, workflow, instance),
+                    );
                     Some(node.y.saturating_add(height))
                 })
                 .max(),
@@ -1988,5 +1996,28 @@ fn expression_problem(diagnostic: &Diagnostic, text: &str) -> ExpressionProblem 
         end: span.map(|span| utf16(span.end)),
         line: position.map(|(line, _)| narrow(line)),
         column: position.map(|(_, column)| narrow(column)),
+    }
+}
+
+/// The ports a node is drawn with: those of its registered definition or,
+/// for a structured operation, of the definition derived from the
+/// subgraphs it runs (0 for an unknown type or a missing subgraph).
+fn defined_ports(
+    registry: &Registry,
+    workflow: &Workflow,
+    node: &ov_engine::NodeInstance,
+) -> usize {
+    let ports = |d: &ov_core::NodeDefinition| d.inputs.len() + d.outputs.len();
+    match &node.kind {
+        ov_engine::NodeKind::Node { ty, .. } => {
+            registry.node(ty).map_or(0, |n| ports(&n.definition))
+        }
+        kind => ov_engine::operation_definition(
+            &workflow.subgraphs,
+            &workflow.variables,
+            registry,
+            kind,
+        )
+        .map_or(0, |d| ports(&d)),
     }
 }

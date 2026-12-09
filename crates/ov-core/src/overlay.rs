@@ -132,6 +132,39 @@ pub struct OverlayStyle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub label: Option<String>,
+    /// How lines are stroked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub line: Option<LineStyle>,
+    /// Closed shapes (closed polylines, circles) are filled, translucent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub fill: Option<bool>,
+}
+
+/// How the lines of an overlay are stroked.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineStyle {
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+impl LineStyle {
+    /// `solid`, `dashed` or `dotted`; the empty string is `None`.
+    pub fn parse(text: &str) -> Result<Option<LineStyle>, String> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "" => Ok(None),
+            "solid" => Ok(Some(LineStyle::Solid)),
+            "dashed" => Ok(Some(LineStyle::Dashed)),
+            "dotted" => Ok(Some(LineStyle::Dotted)),
+            other => Err(format!(
+                "`{other}` is not a line style: use solid, dashed or dotted"
+            )),
+        }
+    }
 }
 
 impl OverlayStyle {
@@ -147,11 +180,13 @@ impl OverlayStyle {
                 .label
                 .clone()
                 .or_else(|| inner.and_then(|s| s.label.clone())),
+            line: self.line.or_else(|| inner.and_then(|s| s.line)),
+            fill: self.fill.or_else(|| inner.and_then(|s| s.fill)),
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.color.is_none() && self.label.is_none()
+        self.color.is_none() && self.label.is_none() && self.line.is_none() && self.fill.is_none()
     }
 }
 

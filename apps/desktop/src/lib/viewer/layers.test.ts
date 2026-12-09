@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Overlay } from '$lib/bindings/Overlay';
 import type { OutputView } from '$lib/bindings/OutputView';
-import { PALETTE, SELECTION_STYLE, hitScene, moveLayer, newLayer, sceneOf, shapeDistance, type Layer } from './layers';
+import { PALETTE, SELECTION_STYLE, filterLayers, groupsOf, hitScene, moveLayer, newLayer, pickLayers, sceneOf, shapeDistance, type Layer } from './layers';
 import type { RunValue } from './overlays';
+import { dashes } from './draw';
 
 const overlay = (shapes: Overlay['shapes']): Overlay => ({ frame: 'camera', shapes });
 const value = (path: string, port: string, overlays: Overlay[]): RunValue => ({
@@ -29,8 +30,8 @@ describe('overlay layers', () => {
 
   it('draws visible layers in their order, then the selected node’s other outputs', () => {
     const layers: Layer[] = [
-      { key: box.key, visible: true, style: { color: '#f00', width: 3, opacity: 0.5 } },
-      { key: circle.key, visible: false, style: { color: '#0f0', width: 1, opacity: 1 } },
+      { key: box.key, visible: true, style: { color: '#f00', width: 3, opacity: 0.5 }, group: '', locked: false },
+      { key: circle.key, visible: false, style: { color: '#0f0', width: 1, opacity: 1 }, group: '', locked: false },
     ];
     const scene = sceneOf([circle, box, plain], layers, 'find', { hidden: false, opacity: 0.5 });
     expect(scene.map((l) => [l.key, l.selection, l.style])).toEqual([
@@ -75,5 +76,46 @@ describe('styles given by the workflow', () => {
     expect(workflowColor({ frame: 'camera', shapes: [] })).toBeNull();
     const [x, y] = labelAnchor(styled('red'), identity, 1)!;
     expect([x, y].map((v) => Math.round(v * 100) / 100)).toEqual([7.07, -7.07]);
+  });
+});
+
+describe('groups, locks, filters and picking', () => {
+  const ring = value('find', 'ring', [overlay([{ kind: 'circle', x: 50, y: 50, radius: 10 }])]);
+  const roi = value('roi', 'value', [overlay([{ kind: 'point', x: 50, y: 40 }])]);
+  const layer = (key: string, group: string, locked = false): Layer => ({ ...newLayer(key, []), group, locked });
+
+  it('hides a group as a whole and keeps each layer’s own visibility', () => {
+    const layers = [layer(ring.key, 'results'), layer(roi.key, 'setup')];
+    const shown = sceneOf([ring, roi], layers, null, { hidden: false, opacity: 1, hiddenGroups: ['setup'] });
+    expect(shown.map((l) => l.key)).toEqual([ring.key]);
+    expect(groupsOf([...layers, layer('x:y', 'results'), layer('a:b', '')])).toEqual(['results', 'setup']);
+  });
+
+  it('never picks a locked layer, and picks what lies under it', () => {
+    const layers = [layer(ring.key, ''), layer(roi.key, '', true)];
+    const scene = sceneOf([ring, roi], layers, null, { hidden: false, opacity: 1 });
+    // The point (on top, locked) and the circle are both within reach of (50, 40).
+    expect(hitScene(scene, () => true, identity, 1, 50, 40)?.key).toBe(ring.key);
+  });
+
+  it('filters by key or group', () => {
+    const layers = [layer(ring.key, 'results'), layer(roi.key, 'setup')];
+    expect(filterLayers(layers, 'RING').map((l) => l.key)).toEqual([ring.key]);
+    expect(filterLayers(layers, 'setup').map((l) => l.key)).toEqual([roi.key]);
+    expect(filterLayers(layers, ' ')).toHaveLength(2);
+  });
+
+  it('picks one layer per click, or adds and removes one with a modifier', () => {
+    expect(pickLayers(['a'], 'b', false)).toEqual(['b']);
+    expect(pickLayers(['a'], null, false)).toEqual([]);
+    expect(pickLayers(['a'], 'b', true)).toEqual(['a', 'b']);
+    expect(pickLayers(['a', 'b'], 'a', true)).toEqual(['b']);
+    expect(pickLayers(['a'], null, true)).toEqual(['a']);
+  });
+
+  it('dashes and dots lines in proportion to their width', () => {
+    expect(dashes('solid', 2)).toEqual([]);
+    expect(dashes('dashed', 2)).toEqual([12, 8]);
+    expect(dashes('dotted', 0.5)).toEqual([1, 2]);
   });
 });

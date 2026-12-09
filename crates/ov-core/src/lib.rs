@@ -37,7 +37,7 @@ pub use node::{
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,
 };
 pub use overlay::{
-    CreateFn, DrawFn, Gesture, Handle, HandleRole, MoveFn, Overlay, OverlayDefinition,
+    CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn, Overlay, OverlayDefinition,
     OverlayStyle, OverlaySupport, PartsFn, PlaceFn, Placement, Shape,
 };
 pub use quantity::{

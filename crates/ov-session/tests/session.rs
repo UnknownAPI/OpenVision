@@ -1936,6 +1936,30 @@ fn generated_positions_follow_expression_dependencies() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn generated_positions_leave_room_for_every_port_a_node_draws() {
+    // Two nodes of one column whose ports are unbound (defaults): each is
+    // drawn with a row per port, so the second must start below the first.
+    let mut s = session();
+    add(&mut s, "std.draw.dimension");
+    add(&mut s, "std.draw.dimension");
+    let ids: Vec<NodeId> = s.workflow().nodes.keys().cloned().collect();
+    let dir = std::env::temp_dir().join(format!("ov-session-portlayout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("w.ovflow.json");
+    s.save(Some(&path)).unwrap();
+    std::fs::remove_file(layout_path(&path)).unwrap();
+    let mut reopened = session();
+    reopened.open(&path).unwrap();
+    let layout = reopened.layout();
+    let (a, b) = (&layout.nodes[&ids[0]], &layout.nodes[&ids[1]]);
+    assert_eq!(a.x, b.x);
+    // Seven ports (start, end, colour, label, line, fill; drawing) of 20 px.
+    assert!((a.y - b.y).abs() >= 74 + 7 * 20, "{:?}", layout.nodes);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A problem's code, UTF-16 start, line and column.
 type Located<'a> = (&'a str, Option<u32>, Option<u32>, Option<u32>);
 

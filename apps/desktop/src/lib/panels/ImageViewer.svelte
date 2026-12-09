@@ -35,10 +35,10 @@
   import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
   import { Button } from '$lib/components/ui/button';
   import { editLabel, type AppModel } from '$lib/state/app.svelte';
-  import { drawOverlay } from '$lib/viewer/draw';
+  import { drawOverlay, labelAnchor } from '$lib/viewer/draw';
   import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
-  import { hitScene, sceneOf, type SceneLayer } from '$lib/viewer/layers';
+  import { hitScene, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import {
     cachedPixel,
@@ -104,11 +104,13 @@
     // A pinned image is from an earlier run: this run's overlays are not its own.
     if (current?.pinned) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity });
+    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups });
   });
   const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
   /** The layer whose overlay was clicked, highlighted until another click. */
-  let pickedLayer = $state<string | null>(null);
+  // Layers picked by clicks on their overlays; Ctrl or Cmd adds one.
+  let pickedLayers = $state.raw<string[]>([]);
+  const pickedLayer = $derived(pickedLayers[0] ?? null);
   let pressedAt: { x: number; y: number } | null = null;
   let showLayers = $state(false);
 
@@ -533,7 +535,7 @@
     const unit = view.scale;
     const extent = Math.hypot(size.width, size.height);
     for (const layer of drawnScene) {
-      const picked = layer.key === pickedLayer;
+      const picked = pickedLayers.includes(layer.key);
       const style = { ...layer.style, width: layer.style.width + (picked ? 2 : 0) };
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
@@ -560,14 +562,14 @@
    * highlights its layer and selects the node that produced it, if that
    * node is in the graph that is shown.
    */
-  function pick(point: { x: number; y: number }) {
+  function pick(point: { x: number; y: number }, additive = false) {
     if (!current || !source) return;
     const info = current.info;
     const raster = source;
     const map = (x: number, y: number) => toScreen(view, info, raster, x, y);
     const hit = hitScene(drawnScene, () => true, map, view.scale, point.x, point.y);
-    pickedLayer = hit?.key ?? null;
-    if (hit && pane === 'primary') {
+    pickedLayers = pickLayers(pickedLayers, hit?.key ?? null, additive);
+    if (hit && !additive && pane === 'primary') {
       const node = model.graph.nodes.find((n) => model.pathOf(n.id) === hit.path);
       if (node) model.focusNode(node.id);
     }
@@ -1008,8 +1010,21 @@
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
-      layers: drawnScene.map((layer) => ({ key: layer.key, selection: layer.selection, style: { ...layer.style }, overlays: layer.overlays.length })),
+      layers: drawnScene.map((layer) => {
+        // A point on the layer's first shape, in window coordinates: where a click picks it.
+        const first = layer.overlays[0];
+        const anchor = first && info && raster && box ? labelAnchor(first, (x, y) => toScreen(view, info, raster, x, y), view.scale) : null;
+        return {
+          key: layer.key,
+          selection: layer.selection,
+          locked: layer.locked,
+          style: { ...layer.style },
+          overlays: layer.overlays.length,
+          at: anchor && box ? { x: box.left + anchor[0], y: box.top + anchor[1] } : null,
+        };
+      }),
       picked: pickedLayer,
+      pickedAll: [...pickedLayers],
       wheels: { ...wheels },
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
@@ -1211,7 +1226,7 @@
     </Button>
   </div>
   {#if showLayers && pane === 'primary'}
-    <OverlayLayers {model} picked={pickedLayer} />
+    <OverlayLayers {model} picked={pickedLayers} />
   {/if}
   <!-- The viewer is a focusable surface: the keyboard pans and zooms it
        (see `key`), the pointer drags handles and the view. -->
@@ -1262,7 +1277,7 @@
     onpointerup={(event) => {
       // A click that did not pan picks the overlay under the pointer.
       const point = local(event);
-      if (pressedAt && Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) < 3) pick(point);
+      if (pressedAt && Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) < 3) pick(point, event.ctrlKey || event.metaKey);
       pressedAt = null;
       dragging = null;
       drawingLine = false;

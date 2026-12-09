@@ -132,6 +132,8 @@ export class AppModel {
   shownOverlays = $derived(this.layers.map((layer) => layer.key));
   /** Hides every overlay at once; the layers keep their own visibility. */
   overlaysHidden = $state(false);
+  /** Layer groups that are not drawn (`Layer.group`). */
+  hiddenGroups = $state.raw<string[]>([]);
   /** Multiplies the opacity of every layer. */
   overlayOpacity = $state(1);
   /** The constant edited in the image viewer, if any. */
@@ -844,11 +846,24 @@ export class AppModel {
       : [...this.layers, newLayer(key, this.layers)];
   }
 
-  /** Changes the visibility or style of a layer. */
-  setLayer(key: string, change: { visible?: boolean; style?: Partial<LayerStyle> }): void {
+  /** Changes the visibility, style, group or lock of a layer. */
+  setLayer(key: string, change: { visible?: boolean; style?: Partial<LayerStyle>; group?: string; locked?: boolean }): void {
     this.layers = this.layers.map((layer) =>
-      layer.key === key ? { ...layer, visible: change.visible ?? layer.visible, style: { ...layer.style, ...change.style } } : layer,
+      layer.key === key
+        ? {
+            ...layer,
+            visible: change.visible ?? layer.visible,
+            style: { ...layer.style, ...change.style },
+            group: change.group?.trim() ?? layer.group,
+            locked: change.locked ?? layer.locked,
+          }
+        : layer,
     );
+  }
+
+  /** Shows or hides every layer of a group at once; each keeps its own visibility. */
+  toggleGroup(group: string): void {
+    this.hiddenGroups = this.hiddenGroups.includes(group) ? this.hiddenGroups.filter((g) => g !== group) : [...this.hiddenGroups, group];
   }
 
   /** Moves a layer up (positive) or down in the drawing order. */

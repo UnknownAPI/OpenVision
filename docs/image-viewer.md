@@ -76,18 +76,26 @@ application on Windows by the end-to-end scenarios named below:
 - **Overlay layers.** The eye button of an output in the inspector adds
   that run value as a layer; the *Overlay layers* button of the viewer
   lists the layers top first. Each layer has visibility, colour, line width
-  (screen pixels, independent of zoom), opacity and an order (raise, lower);
-  *hide all* and a global opacity apply to every layer. The selected node's
-  outputs are drawn on top in the default style unless they are a layer.
-  Layers are presentation state of the window (`viewer/layers.ts`): they are
-  never saved and never sent to the backend, so they cannot change a
-  workflow. Component tests only (`layers.test.ts`); not yet driven in the
-  built application.
+  (screen pixels, independent of zoom), line style (solid, dashed,
+  dotted), fill (closed shapes, translucent), opacity and an order (raise,
+  lower); *hide all* and a global opacity apply to every layer. A layer can
+  belong to a group (any name): a group is shown or hidden as a whole and
+  each layer keeps its own visibility. A locked layer is drawn but never
+  picked. With more than three layers a filter narrows the list by name or
+  group. A click on an overlay picks its layer (and selects its node);
+  Ctrl+click (Cmd on macOS) adds or removes a layer from the picked ones.
+  The selected node's outputs are drawn on top in the default style unless
+  they are a layer. Layers are presentation state of the window
+  (`viewer/layers.ts`): they are never saved and never sent to the backend,
+  so they cannot change a workflow. `layers.test.ts` (components) and, in
+  the built app, `vision-studio.mjs` (grouping, style, lock, multi-pick,
+  revision unchanged).
 - **Styles from the workflow.** A drawing made with `std.draw` (or an
   extension's composite overlay) carries a colour and a label: the colour
   replaces the layer's (checked against the same list the backend
-  accepts), the label is drawn next to the first shape; the layer's width
-  and opacity still apply ([ADR 0028](adr/0028-workflow-drawings.md)).
+  accepts), the label is drawn next to the first shape, and a line style or
+  fill the workflow sets wins over the layer's; the layer's width and
+  opacity still apply ([ADR 0028](adr/0028-workflow-drawings.md)).
 - **Picking.** A click (a press and release without panning) on an overlay
   picks the topmost layer with a shape within 5 screen pixels: its lines are
   drawn thicker, its row is marked in the layer list, and the node that

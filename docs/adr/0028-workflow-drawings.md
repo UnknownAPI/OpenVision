@@ -53,10 +53,21 @@ visualisations.
 - A drawing of a value in another frame is drawn through a placement like
   any overlay (layers of other frames, row 15).
 
+## Amendment (M5): line, fill, text and dimensions
+
+`OverlayStyle` gained `line` (`LineStyle`: solid, dashed, dotted) and
+`fill`, set by the `line` and `fill` inputs of every Draw node and merged
+like colour and label (an outer drawing's wins). Text and dimension lines
+are nodes (`std.draw.text`, `std.draw.dimension`) that make a
+`std.sketch`: shapes in a frame, drawn as they are and held by a drawing,
+so they are styled and published like any drawing. The example extension
+dashes a failed ring. Frontends treat a style the workflow sets as winning
+over a layer's.
+
 ## Open questions
 
-- Line style, fill, opacity and visibility as workflow style fields.
-- Text, dimension, mask and heatmap primitives; transforming, filtering
+- Opacity and visibility as workflow style fields.
+- Mask and heatmap primitives (raster overlays); transforming, filtering
   and rendering overlays into an image.
 - Whether `std.drawing` should become a structured type that can be
   written as a constant.

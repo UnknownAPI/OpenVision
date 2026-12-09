@@ -50,8 +50,11 @@ const app = spawn(APP, [workflowPath, datasetPath], {
   // Its own WebView2 profile: with a shared one, a running instance of the
   // application would make WebView2 ignore the debugging port.
   env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`, OV_E2E_DEVTOOLS_PORT: String(PORT) },
-  stdio: 'ignore',
+  // The application's own error output (a panic) is kept for a failure report.
+  stdio: ['ignore', 'ignore', 'pipe'],
 });
+let appErrors = '';
+app.stderr.on('data', (chunk) => (appErrors = (appErrors + chunk).slice(-4000)));
 
 let passed = 0;
 function check(condition, description) {
@@ -191,6 +194,57 @@ async function main() {
   check(v.layers.filter((l) => l.key.includes('draw_')).length === 3, 'the part, block and ring drawings are three layers over the image');
   await shot('71-studio-layers');
 
+  console.log('grouping, styling, locking and picking layers');
+  const three = `['draw_part', 'draw_block', 'draw_ring'].every((n) => v.layers.some((l) => l.key === n + ':drawing'))`;
+  const revisionShown = `document.querySelector('[data-testid="status-bar"]').innerText.match(/Revision (\\d+)/)[1]`;
+  const revisionBefore = await page.evaluate(revisionShown);
+  await page.click('[aria-label="Overlay layers"]');
+  for (const node of ['draw_block', 'draw_ring']) await page.fill(`[aria-label="Group of ${node}:drawing"]`, 'results');
+  await page.waitFor(`${q(tid('group-results'))} !== null`, 'the group results');
+  await page.click(tid('group-results'));
+  v = await viewer.settled('the results group hidden', `v.layers.filter((l) => l.key.startsWith('draw_')).map((l) => l.key).join() === 'draw_part:drawing'`);
+  check(true, 'hiding the group results hides its two layers and keeps the third');
+  await page.click(tid('group-results'));
+  v = await viewer.settled('the group shown again', three);
+  check(true, 'showing the group draws all three layers again');
+  await choose('[aria-label="Line style of draw_part:drawing"]', 'dashed');
+  await page.click('[aria-label="Fill draw_part:drawing"]');
+  v = await viewer.settled('the dashed, filled part', `v.layers.some((l) => l.key === 'draw_part:drawing' && l.style.line === 'dashed' && l.style.fill === true)`);
+  check(true, 'a layer is drawn dashed and filled');
+  await shot('77-studio-layer-styles');
+  const clickAt = async (point, modifiers = 0) => {
+    await page.mouse('mouseMoved', point.x - 4, point.y - 4, { buttons: 0 });
+    await page.mouse('mouseMoved', point.x, point.y, { buttons: 0 });
+    await page.mouse('mousePressed', point.x, point.y, { modifiers });
+    await page.mouse('mouseReleased', point.x, point.y, { modifiers });
+  };
+  const layerOf = (key) => v.layers.find((l) => l.key === key);
+  // The panel takes room from the image: close it before clicking overlays.
+  const panel = async (open) => {
+    await page.click('[aria-label="Overlay layers"]');
+    await page.waitFor(`(${q(tid('overlay-layers'))} !== null) === ${open}`, open ? 'the layer panel' : 'the layer panel to close');
+    v = await viewer.settled('the viewer at its size', 'true');
+  };
+  await panel(false);
+  // The ring is the top layer: a click on its circle picks it.
+  await clickAt(layerOf('draw_ring:drawing').at);
+  v = await viewer.settled('the ring picked', `v.picked === 'draw_ring:drawing'`);
+  check(v.pickedAll.length === 1, 'a click on the ring picks its layer alone');
+  await clickAt(layerOf('draw_part:drawing').at, 2);
+  v = await viewer.settled('a second layer picked', 'v.pickedAll.length === 2');
+  check(v.pickedAll[0] === 'draw_ring:drawing', 'Ctrl+click adds the layer under the pointer to the picked ones');
+  await panel(true);
+  await page.click('[aria-label="Lock draw_ring:drawing"]');
+  v = await viewer.settled('the ring locked', `v.layers.some((l) => l.key === 'draw_ring:drawing' && l.locked)`);
+  await panel(false);
+  await clickAt(layerOf('draw_ring:drawing').at);
+  v = await viewer.settled('a click on the locked ring', `!v.pickedAll.includes('draw_ring:drawing')`);
+  check(true, 'a click on a locked layer never picks it');
+  check((await page.evaluate(revisionShown)) === revisionBefore, 'grouping, styling, locking and picking layers change nothing in the workflow');
+  await panel(true);
+  await page.click('[aria-label="Unlock draw_ring:drawing"]');
+  await panel(false);
+
   console.log('histogram and profile from the source pixels');
   await page.click('[aria-label="Histogram"]');
   v = await viewer.settled('the histogram', 'v.analysis.histogram !== null', 30_000);
@@ -294,6 +348,11 @@ try {
   await main();
 } catch (error) {
   failure = error;
+  failure.message += `
+application: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode}, signal ${app.signalCode})`}`;
+  if (appErrors) failure.message += `
+application errors:
+${appErrors}`;
   if (page) {
     writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     // What the window showed, since the screenshot is not always at hand.

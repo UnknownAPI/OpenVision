@@ -81,8 +81,18 @@ export interface ViewerSnapshot {
   } | null;
   handles: ProbeHandle[];
   overlays: { run: number; edited: number; hiddenFrames: string[] };
+  /** Every layer picked (Ctrl or Cmd adds one); `picked` is the first. */
+  pickedAll: string[];
   /** The overlay layers drawn, bottom first (`viewer/layers.ts`). */
-  layers: { key: string; selection: boolean; style: { color: string; width: number; opacity: number }; overlays: number }[];
+  layers: {
+    key: string;
+    selection: boolean;
+    locked: boolean;
+    style: { color: string; width: number; opacity: number; line?: string; fill?: boolean };
+    overlays: number;
+    /** A point on its first shape in window coordinates (where a click picks it), if drawn. */
+    at: { x: number; y: number } | null;
+  }[];
   /** The layer whose overlay was last clicked. */
   picked: string | null;
   /** Wheel events the viewer received, and those it zoomed with. */

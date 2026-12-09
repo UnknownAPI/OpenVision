@@ -345,13 +345,20 @@ impl Layout {
     /// Gives every node of `workflow` and of its subgraphs that has no
     /// position one, arranged in columns by dependency depth. Existing
     /// positions are kept.
-    pub fn place_missing_nodes(&mut self, workflow: &Workflow) {
-        place_missing(&mut self.nodes, workflow.graph());
+    ///
+    /// `ports` is the number of ports a node's definition has (0 when
+    /// unknown): a node is drawn with a row for each, bound or not.
+    pub fn place_missing_nodes(
+        &mut self,
+        workflow: &Workflow,
+        ports: &dyn Fn(&ov_engine::NodeInstance) -> usize,
+    ) {
+        place_missing(&mut self.nodes, workflow.graph(), ports);
         for (id, subgraph) in &workflow.subgraphs {
             if subgraph.nodes.is_empty() {
                 continue;
             }
-            place_missing(self.nodes_mut(Some(id)), subgraph.graph());
+            place_missing(self.nodes_mut(Some(id)), subgraph.graph(), ports);
         }
     }
 }
@@ -366,10 +373,10 @@ fn kept_groups(
         .collect()
 }
 
-/// The room a node needs below its position, estimated from what the
-/// workflow says about it: at least one ordinary row.
-pub(crate) fn row_height(node: &ov_engine::NodeInstance) -> i32 {
-    let rows = node.inputs.len() + 1 + node.kind.bodies().len();
+/// The room a node needs below its position, estimated from its bound
+/// inputs and the `ports` of its definition: at least one ordinary row.
+pub(crate) fn row_height(node: &ov_engine::NodeInstance, ports: usize) -> i32 {
+    let rows = (node.inputs.len() + 1).max(ports) + node.kind.bodies().len();
     let drawn = 74_i32.saturating_add(
         i32::try_from(rows)
             .unwrap_or(i32::MAX / 20)
@@ -378,7 +385,11 @@ pub(crate) fn row_height(node: &ov_engine::NodeInstance) -> i32 {
     drawn.max(ROW_SPACING)
 }
 
-fn place_missing(placed: &mut BTreeMap<NodeId, NodeLayout>, workflow: Graph<'_>) {
+fn place_missing(
+    placed: &mut BTreeMap<NodeId, NodeLayout>,
+    workflow: Graph<'_>,
+    ports: &dyn Fn(&ov_engine::NodeInstance) -> usize,
+) {
     if workflow.nodes.keys().all(|id| placed.contains_key(id)) {
         return;
     }
@@ -388,7 +399,10 @@ fn place_missing(placed: &mut BTreeMap<NodeId, NodeLayout>, workflow: Graph<'_>)
     let mut rows_used: BTreeMap<usize, i32> = BTreeMap::new();
     for (id, depth) in &depths {
         let row = rows_used.entry(*depth).or_insert(0);
-        let height = workflow.nodes.get(*id).map_or(ROW_SPACING, row_height);
+        let height = workflow
+            .nodes
+            .get(*id)
+            .map_or(ROW_SPACING, |node| row_height(node, ports(node)));
         if !placed.contains_key(*id) {
             let column = i32::try_from(*depth).unwrap_or(i32::MAX / COLUMN_SPACING);
             placed.insert(
