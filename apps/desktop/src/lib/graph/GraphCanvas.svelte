@@ -23,6 +23,8 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
   import GroupFrameView from './GroupFrame.svelte';
+  import CommentNote from './CommentNote.svelte';
+  import { arrange, type Arrangement } from './arrange';
   import { groupFrames } from './groups';
 
   let { model }: { model: AppModel } = $props();
@@ -41,6 +43,43 @@
 
   async function group() {
     if (await model.groupSelection(groupLabel)) groupLabel = '';
+  }
+
+  const comments = $derived(Object.entries(model.current?.comments ?? {}).flatMap(([id, c]) => (c ? [{ id, comment: c }] : [])));
+  const GROUP_COLOURS = ['#0ea5e9', '#f59e0b', '#22c55e', '#ef4444', '#a855f7'];
+
+  /** A note in the middle of the visible part of the canvas. */
+  function addComment() {
+    const bounds = document.querySelector('[aria-label="Workflow graph"]')?.getBoundingClientRect();
+    const centre = bounds ? { x: bounds.left + bounds.width / 2 - 110, y: bounds.top + bounds.height / 2 - 40 } : { x: 0, y: 0 };
+    void model.addComment(flow.screenToFlowPosition(centre));
+  }
+
+  /** Aligns or distributes the selected nodes (one layout step). */
+  function arrangeSelection(how: Arrangement) {
+    const selected = new Set(model.selection);
+    const positions = arrange(nodes.filter((n) => selected.has(n.id)), how);
+    if (Object.keys(positions).length > 0) void model.updateLayout({ op: 'move_nodes', positions });
+  }
+
+  function fitSelection() {
+    void flow.fitView({ nodes: model.selection.map((id) => ({ id })), duration: 200, maxZoom: 1.5, padding: 0.3 });
+  }
+
+  // Finding a node by id or title: it is selected and shown.
+  let query = $state('');
+  const found = $derived.by(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return [];
+    return nodes.filter((n) => `${n.id} ${(n.data as { title?: string } | undefined)?.title ?? ''}`.toLowerCase().includes(needle)).map((n) => n.id);
+  });
+  let foundIndex = $state(0);
+  function findNext() {
+    if (found.length === 0) return;
+    const id = found[foundIndex % found.length]!;
+    foundIndex += 1;
+    model.focusNode(id);
+    void flow.fitView({ nodes: [{ id }], duration: 200, maxZoom: 1.2, padding: 0.5 });
   }
 
   // Redraw from backend state, keeping what Svelte Flow measured and the
@@ -185,9 +224,42 @@
   >
     <ViewportPortal target="back">
       {#each frames as frame (frame.id)}
-        <GroupFrameView {frame} onselect={() => model.selectGroup(frame.id)} onremove={() => void model.ungroup(frame.id)} />
+        {@const color = model.current?.groups[frame.id]?.color ?? null}
+        <GroupFrameView
+          {frame}
+          {color}
+          onselect={() => model.selectGroup(frame.id)}
+          onremove={() => void model.ungroup(frame.id)}
+          onrecolour={() => void model.setGroupColor(frame.id, GROUP_COLOURS[(GROUP_COLOURS.indexOf(color ?? GROUP_COLOURS[0]!) + 1) % GROUP_COLOURS.length]!)}
+        />
       {/each}
     </ViewportPortal>
+    <!-- Notes are drawn over the nodes, so that a new one is never hidden under a node. -->
+    <ViewportPortal target="front">
+      {#each comments as { id, comment } (id)}
+        <CommentNote {id} {comment} zoom={viewport.zoom} onchange={(next) => void model.setComment(id, next)} onremove={() => void model.setComment(id, null)} />
+      {/each}
+    </ViewportPortal>
+    <Panel position="top-right">
+      <form
+        class="flex items-center gap-1 rounded-md border bg-background/90 p-1 text-xs shadow-sm"
+        onsubmit={(event) => {
+          event.preventDefault();
+          findNext();
+        }}
+      >
+        <input
+          class="h-6 w-36 rounded border bg-background px-1.5"
+          placeholder="Find node (Enter: next)"
+          aria-label="Find node"
+          data-testid="find-node"
+          bind:value={query}
+          oninput={() => (foundIndex = 0)}
+        />
+        {#if query.trim()}<span class="text-muted-foreground" data-testid="find-count">{found.length}</span>{/if}
+        <button type="button" class="h-6 rounded border px-2 hover:bg-accent" title="Add a note to the canvas (layout only)" data-testid="add-comment" onclick={addComment}>Note</button>
+      </form>
+    </Panel>
     {#if model.selection.length > 0}
       <Panel position="top-left">
         <form
@@ -209,6 +281,12 @@
             title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)"
             data-testid="group-selection">Group</button
           >
+          <button type="button" class="h-6 rounded border px-1.5 hover:bg-accent" title="Show the selected nodes" data-testid="fit-selection" onclick={fitSelection}>Fit</button>
+          {#if model.selection.length > 1}
+            {#each [['left', 'Align left edges', '⇤'], ['top', 'Align top edges', '⤒'], ['center-x', 'Align centres vertically', '↔'], ['center-y', 'Align centres horizontally', '↕'], ['distribute-x', 'Distribute horizontally (equal gaps)', '⋯'], ['distribute-y', 'Distribute vertically (equal gaps)', '⋮']] as const as [how, title, label] (how)}
+              <button type="button" class="h-6 w-6 rounded border hover:bg-accent" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => arrangeSelection(how)}>{label}</button>
+            {/each}
+          {/if}
         </form>
       </Panel>
     {/if}

@@ -3,6 +3,7 @@
 // Nothing here computes workflow semantics.
 
 import { untrack } from 'svelte';
+import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import { DatasetModel } from './datasets.svelte';
 import { DebugModel } from './debug.svelte';
@@ -668,6 +669,29 @@ export class AppModel {
     return this.current?.groups[id] ? id : null;
   }
 
+  /** Gives a group a frame colour (`null`: the default). */
+  async setGroupColor(id: string, color: string | null): Promise<void> {
+    const group = this.current?.groups[id];
+    if (!group) return;
+    await this.updateLayout({ op: 'set_group', id, group: { ...group, color: color ?? undefined } });
+  }
+
+  /** Adds a note to the canvas shown at `position` (canvas units); returns its id. */
+  async addComment(position: { x: number; y: number }, text = 'Comment'): Promise<string | null> {
+    const graph = this.current;
+    if (!graph) return null;
+    let n = 1;
+    while (graph.comments[`c${n}`]) n += 1;
+    const id = `c${n}`;
+    await this.updateLayout({ op: 'set_comment', id, comment: { text, x: Math.round(position.x), y: Math.round(position.y) } });
+    return this.current?.comments[id] ? id : null;
+  }
+
+  /** Changes (or with `null` removes) a note of the canvas shown. */
+  async setComment(id: string, comment: CanvasComment | null): Promise<void> {
+    await this.updateLayout({ op: 'set_comment', id, comment });
+  }
+
   /** Removes a group; its nodes stay where they are. */
   async ungroup(id: string): Promise<void> {
     await this.updateLayout({ op: 'set_group', id, group: null });
@@ -740,7 +764,8 @@ export class AppModel {
   /** A change of node positions or of the viewport applies to the graph that is shown. */
   async updateLayout(update: LayoutUpdate): Promise<void> {
     const scope = this.scope;
-    const canvas = update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed' || update.op === 'set_group';
+    const canvas =
+      update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed' || update.op === 'set_group' || update.op === 'set_comment';
     const sent: LayoutUpdate = scope !== null && canvas ? { op: 'within', subgraph: scope, update } : update;
     await this.#guard(async () => {
       this.doc = await this.#backend.updateLayout(sent);

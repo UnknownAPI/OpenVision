@@ -5,11 +5,19 @@
   import X from '@lucide/svelte/icons/x';
   import type { GroupFrame } from './groups';
 
-  let { frame, onselect, onremove }: { frame: GroupFrame; onselect: () => void; onremove: () => void } = $props();
+  let {
+    frame,
+    color = null,
+    onselect,
+    onremove,
+    onrecolour,
+  }: { frame: GroupFrame; color?: string | null; onselect: () => void; onremove: () => void; onrecolour?: () => void } = $props();
 </script>
 
 <div
   class="pointer-events-none absolute rounded-md border border-dashed border-sky-500/60 bg-sky-500/5"
+  style:border-color={color ?? undefined}
+  style:background-color={color ? `color-mix(in srgb, ${color} 8%, transparent)` : undefined}
   style:left="{frame.x}px"
   style:top="{frame.y}px"
   style:width="{frame.width}px"
@@ -23,6 +31,16 @@
       data-testid="group-select-{frame.id}"
       onclick={onselect}>{frame.label}</button
     >
+    {#if onrecolour}
+      <button
+        class="size-3 rounded-full border border-black/20"
+        style:background={color ?? '#0ea5e9'}
+        title="Change the colour of the group"
+        aria-label="Change the colour of {frame.label}"
+        data-testid="group-colour-{frame.id}"
+        onclick={onrecolour}
+      ></button>
+    {/if}
     <button class="opacity-60 hover:opacity-100" title="Remove the group (its nodes stay)" aria-label="Ungroup {frame.label}" onclick={onremove}
       ><X class="size-3" /></button
     >

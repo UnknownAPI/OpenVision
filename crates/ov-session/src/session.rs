@@ -20,7 +20,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::edit::{self, EditCommand, EditError, Position};
 use crate::images::{ImageHandle, ImageInfo, ImageStore};
-use crate::layout::{Layout, LayoutLoad, NodeGroup, NodeLayout, Viewport, layout_path};
+use crate::layout::{
+    CanvasComment, Layout, LayoutLoad, NodeGroup, NodeLayout, Viewport, layout_path,
+};
 
 /// Number of undo steps kept.
 pub const UNDO_LIMIT: usize = 200;
@@ -230,12 +232,41 @@ pub enum LayoutUpdate {
         id: String,
         group: Option<NodeGroup>,
     },
-    /// Applies `MoveNodes`, `SetViewport`, `SetCollapsed` or `SetGroup` to
-    /// the canvas of a subgraph. Other updates are ignored.
+    /// Creates, replaces or (with `null`) removes a note on the canvas. A
+    /// comment without text is removed. Never changes the workflow.
+    SetComment {
+        id: String,
+        comment: Option<CanvasComment>,
+    },
+    /// Applies `MoveNodes`, `SetViewport`, `SetCollapsed`, `SetGroup` or
+    /// `SetComment` to the canvas of a subgraph. Other updates are ignored.
     Within {
         subgraph: SubgraphId,
         update: Box<LayoutUpdate>,
     },
+}
+
+impl LayoutUpdate {
+    /// Whether the change is a step of the undo history.
+    fn is_recorded(&self) -> bool {
+        match self {
+            LayoutUpdate::MoveNodes { .. }
+            | LayoutUpdate::SetCollapsed { .. }
+            | LayoutUpdate::SetGroup { .. }
+            | LayoutUpdate::SetComment { .. } => true,
+            LayoutUpdate::Within { update, .. } => update.is_recorded(),
+            LayoutUpdate::SetViewport { .. }
+            | LayoutUpdate::SetRunInput { .. }
+            | LayoutUpdate::SetRunVariable { .. } => false,
+        }
+    }
+}
+
+/// A step of the undo history: what the document or the layout was.
+#[derive(Clone, Debug)]
+enum Step {
+    Document(Box<Workflow>),
+    Layout(Box<Layout>),
 }
 
 /// One output value of an executed node.
@@ -638,8 +669,10 @@ pub struct Session {
     revision: u64,
     /// Incremented whenever a different document becomes current.
     document: u64,
-    undo: Vec<Workflow>,
-    redo: Vec<Workflow>,
+    /// One history for the person: document edits and deliberate layout
+    /// changes (moves, collapsing, groups, comments), most recent last.
+    undo: Vec<Step>,
+    redo: Vec<Step>,
     images: ImageStore,
     /// Handles of the images of the last [`PauseView`].
     pause_images: Vec<ImageHandle>,
@@ -1228,7 +1261,7 @@ impl Session {
             return Ok(false);
         }
         let previous = std::mem::replace(&mut self.workflow, workflow);
-        self.undo.push(previous);
+        self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
@@ -1358,7 +1391,7 @@ impl Session {
             return false;
         }
         let previous = std::mem::replace(&mut self.workflow, edited);
-        self.undo.push(previous);
+        self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
@@ -1390,26 +1423,53 @@ impl Session {
         }
     }
 
-    /// Reverts the most recent edit. Undo covers the workflow only; node
-    /// positions are kept, so an undone removal reappears where it was.
+    /// Reverts the most recent change: a document edit, or a deliberate
+    /// layout change (moving nodes, collapsing one, a group, a comment).
+    /// Undoing an edit keeps node positions, so an undone removal reappears
+    /// where it was; only a document step changes the revision.
     pub fn undo(&mut self) -> Result<(), SessionError> {
         let previous = self.undo.pop().ok_or(SessionError::NothingToUndo)?;
-        self.redo
-            .push(std::mem::replace(&mut self.workflow, previous));
-        self.revision += 1;
+        let current = self.swap(previous);
+        self.redo.push(current);
         Ok(())
     }
 
     pub fn redo(&mut self) -> Result<(), SessionError> {
         let next = self.redo.pop().ok_or(SessionError::NothingToRedo)?;
-        self.undo.push(std::mem::replace(&mut self.workflow, next));
-        self.revision += 1;
+        let current = self.swap(next);
+        self.undo.push(current);
         Ok(())
     }
 
+    /// Puts `step` in place and returns what it replaced.
+    fn swap(&mut self, step: Step) -> Step {
+        match step {
+            Step::Document(workflow) => {
+                self.revision += 1;
+                Step::Document(Box::new(std::mem::replace(&mut self.workflow, *workflow)))
+            }
+            Step::Layout(layout) => {
+                Step::Layout(Box::new(std::mem::replace(&mut self.layout, *layout)))
+            }
+        }
+    }
+
     /// Applies an editor-only change. Entries for unknown nodes are ignored.
+    /// Moving nodes, collapsing one, groups and comments are steps of the
+    /// undo history; the viewport and run values are not.
     pub fn update_layout(&mut self, update: LayoutUpdate) {
+        let recorded = update.is_recorded();
+        let before = recorded.then(|| self.layout.clone());
         self.update_layout_in(None, update);
+        if let Some(before) = before
+            && before != self.layout
+        {
+            self.undo.push(Step::Layout(Box::new(before)));
+            if self.undo.len() > UNDO_LIMIT {
+                self.undo.remove(0);
+            }
+            self.redo.clear();
+        }
     }
 
     fn update_layout_in(&mut self, subgraph: Option<&SubgraphId>, update: LayoutUpdate) {
@@ -1424,6 +1484,7 @@ impl Session {
                         | LayoutUpdate::SetViewport { .. }
                         | LayoutUpdate::SetCollapsed { .. }
                         | LayoutUpdate::SetGroup { .. }
+                        | LayoutUpdate::SetComment { .. }
                 ) {
                     return;
                 }
@@ -1469,6 +1530,18 @@ impl Session {
                     }
                     _ => {
                         groups.remove(&id);
+                    }
+                }
+            }
+            LayoutUpdate::SetComment { id, comment } => {
+                let kept = comment.and_then(|c| c.kept());
+                let comments = self.layout.comments_mut(subgraph);
+                match kept {
+                    Some(comment) if !id.is_empty() => {
+                        comments.insert(id, comment);
+                    }
+                    _ => {
+                        comments.remove(&id);
                     }
                 }
             }

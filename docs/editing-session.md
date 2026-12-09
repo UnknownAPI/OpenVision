@@ -43,8 +43,8 @@ session.save(None)?;
 | `apply_patch(patch)` / `check_patch(patch)` | A transaction as a versioned document with references to what it creates and a validation policy; `check_patch` evaluates it without changing anything ([transactions.md](transactions.md#patches)). |
 | `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
 | `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
-| `undo()`, `redo()` | Step through semantic edits. |
-| `update_layout(update)` | Editor-only state. Never touches the workflow. |
+| `undo()`, `redo()` | Step through one history of semantic edits and deliberate layout changes. |
+| `update_layout(update)` | Editor-only state (positions, collapsing, groups, notes, viewport, run values). Never touches the workflow. |
 | `run()` / `begin_run()` + `finish_run()` | Execute the current workflow. |
 | `cancel_run()` | Requests cancellation of the run in progress. |
 | `last_run()` | The stored `RunView`, if any. |
@@ -131,8 +131,10 @@ of the document, not a refused command.
   the document clean again.
 - Undo is snapshot based: each step stores the previous workflow. History is
   bounded (200 steps). Redo is cleared by a new edit.
-- Layout changes are not undoable and do not change the revision. Positions
-  of nodes deleted and restored by undo are kept.
+- Moving nodes, collapsing one, groups and notes (`SetComment`) are steps
+  of the same history ([ADR 0031](adr/0031-layout-undo-and-canvas-notes.md));
+  the viewport and run values are not. Layout steps never change the
+  revision. Positions of nodes deleted and restored by undo are kept.
 
 ## Copy and paste
 

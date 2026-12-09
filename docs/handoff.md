@@ -41,7 +41,12 @@ Last updated: 2026-12-09.
   `paste_commands`: ordinary edit commands with fresh ids, applied as one
   batch; Ctrl+C/Ctrl+V on the canvas) and visual node groups (layout
   sidecar `groups`, `set_group`; version 3 only when a group exists; frames
-  on the canvas). Headless tests for both; desktop by component tests only.
+  on the canvas). Notes on the canvas (`CanvasComment`, `set_comment`),
+  group colours, align/distribute, fit selection, find node, and one undo
+  history for edits and layout steps (ADR 0031; layout version 4 only with
+  a note or a coloured group). `e2e/graph-editing.mjs` (sixteenth scenario,
+  16 checks, local Windows 11) drives moves with undo/redo, multi-select,
+  align, a coloured group, a note, find, copy/paste and the saved layout.
 - **Overlay layers.** Layer list in the viewer (visibility, order, colour,
   width, opacity, hide all, global opacity) and click-to-pick
   (`viewer/layers.ts`, `OverlayLayers.svelte`). Presentation state only.
@@ -160,6 +165,8 @@ specification; partial rows and what each still lacks):
       stamped 4), a workflow from a template (session, Tauri, MCP
       `new_from_template`, toolbar). Still open: importing a function from
       another workflow; cross-project libraries.
+- [x] 42, 43 graph productivity: notes, colours, arrange, find, layout
+      undo; built-app scenario `graph-editing.mjs`.
 - [ ] 46 MCP: audit and gaps (batch cancel, sample images, overlays).
 - [ ] 53 performance and memory: the measurement list of spec §26.
 - [ ] 54 macOS: CI feasibility, honest documentation.
@@ -200,5 +207,7 @@ locally at each pushed commit of 2026-12-09.
 - macOS is untested; the Tauri shell does not build in the Linux container.
 - Placing and converting regions costs 0.2–0.5 µs per vertex (structured
   values); compact storage deferred (benchmark-results.md).
+- CI run 48370443775 on `8cbc780`: `roi-editing.mjs` timed out waiting for
+  the five nodes (0 checks) — a start-up flake; the next run passed.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).

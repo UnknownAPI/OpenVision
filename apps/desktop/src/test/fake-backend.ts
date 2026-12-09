@@ -3,6 +3,7 @@
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
 import { readFileSync } from 'node:fs';
+import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import { resolve } from 'node:path';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
@@ -297,17 +298,23 @@ export class FakeBackend implements Backend {
     this.#answer('updateLayout', [update], () => {
       const next = { ...this.doc, layout: structuredClone(this.doc.layout), layout_dirty: true };
       // Groups are kept, so that what the canvas draws from them can be tested.
-      let u = update as { op: string; subgraph?: string; update?: unknown; id?: string; group?: NodeGroup | null };
+      let u = update as { op: string; subgraph?: string; update?: unknown; id?: string; group?: NodeGroup | null; comment?: CanvasComment | null };
       let groups = (next.layout.groups ??= {});
+      let comments = (next.layout.comments ??= {});
       if (u.op === 'within' && u.subgraph) {
         const graph = ((next.layout.subgraphs ??= {})[u.subgraph] ??= { viewport: { x: 0, y: 0, zoom: 1 }, nodes: {} });
         groups = graph.groups ??= {};
+        comments = graph.comments ??= {};
         u = u.update as typeof u;
       }
       if (u.op === 'set_run_input' || u.op === 'set_run_variable') next.inputs_revision += 1;
       if (u.op === 'set_group' && u.id !== undefined) {
         if (u.group) groups[u.id] = u.group;
         else delete groups[u.id];
+      }
+      if (u.op === 'set_comment' && u.id !== undefined) {
+        if (u.comment && u.comment.text.trim()) comments[u.id] = u.comment;
+        else delete comments[u.id];
       }
       return (this.doc = next);
     });

@@ -6,4 +6,8 @@ import type { NodeId } from "./NodeId";
  * they live in the layout, never in the workflow, so they cannot change
  * what a workflow computes. A node may be in several groups.
  */
-export type NodeGroup = { label: string, nodes: Array<NodeId>, };
+export type NodeGroup = { label: string, nodes: Array<NodeId>, 
+/**
+ * A CSS colour name or `#rrggbb` for the frame.
+ */
+color?: string, };

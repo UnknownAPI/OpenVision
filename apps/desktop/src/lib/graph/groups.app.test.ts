@@ -57,3 +57,50 @@ describe('node groups', () => {
     expect(model.current?.groups.g1?.label).toBe('Group 1');
   });
 });
+
+describe('canvas notes and arranging', () => {
+  it('adds, edits and removes a note as layout only', async () => {
+    const { model, backend } = await ready();
+    render(App, { model });
+    const revision = model.doc!.revision;
+    await fireEvent.click(screen.getByTestId('add-comment'));
+    await tick();
+    const added = backend.callsTo('updateLayout')[0]![0] as { op: string; id: string };
+    expect(added).toMatchObject({ op: 'set_comment', id: 'c1', comment: { text: 'Comment' } });
+    const text = screen.getByTestId('comment-text-c1') as HTMLTextAreaElement;
+    await fireEvent.input(text, { target: { value: 'Tuned on batch 7' } });
+    await fireEvent.blur(text);
+    await tick();
+    expect(model.current?.comments.c1?.text).toBe('Tuned on batch 7');
+    await fireEvent.click(screen.getByLabelText('Remove the comment'));
+    await tick();
+    expect(screen.queryByTestId('comment-c1')).toBeNull();
+    expect(backend.callsTo('applyEdit')).toEqual([]);
+    expect(model.doc!.revision).toBe(revision);
+  });
+
+  it('colours a group', async () => {
+    const { model, backend } = await ready();
+    render(App, { model });
+    model.focusNode('threshold');
+    await tick();
+    await fireEvent.click(screen.getByTestId('group-selection'));
+    await tick();
+    await fireEvent.click(screen.getByTestId('group-colour-g1'));
+    await tick();
+    expect(backend.callsTo('updateLayout').at(-1)).toEqual([
+      { op: 'set_group', id: 'g1', group: { label: 'Group 1', nodes: ['threshold'], color: '#f59e0b' } },
+    ]);
+  });
+
+  it('finds a node by title and selects it', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    await tick();
+    await fireEvent.input(screen.getByTestId('find-node'), { target: { value: 'thresh' } });
+    await tick();
+    expect(screen.getByTestId('find-count').textContent).toBe('1');
+    await fireEvent.submit(screen.getByTestId('find-node').closest('form')!);
+    expect(model.selection).toEqual(['threshold']);
+  });
+});

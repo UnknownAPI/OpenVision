@@ -250,6 +250,12 @@ view: a debug build started with `OV_E2E_DEVTOOLS_PORT` and
 from that list instead (`e2e_dialog_answer`); release builds always show
 the dialog.
 
+`graph-editing.mjs` moves a node and undoes and redoes the move, selects two
+nodes with Ctrl+click and aligns them (one undo step), frames them as a
+group and colours it, adds a note, writes in it and drags it, finds a node
+by name, copies and pastes it (and undoes the paste), and saves: groups and
+notes are in the layout (version 4) and the workflow file is unchanged.
+
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).

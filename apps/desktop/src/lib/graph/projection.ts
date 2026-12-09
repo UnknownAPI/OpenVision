@@ -6,6 +6,7 @@
 // there is no per-node-type code here or anywhere else in the frontend.
 
 import type { BreakWhen } from '$lib/bindings/BreakWhen';
+import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -204,6 +205,8 @@ export interface GraphContent {
   positions: { [id: string]: NodeLayout | undefined };
   /** Visual groups of the graph's nodes (layout only). */
   groups: { [id: string]: NodeGroup | undefined };
+  /** Notes on the graph's canvas (layout only). */
+  comments: { [id: string]: CanvasComment | undefined };
   viewport: Viewport;
 }
 
@@ -224,6 +227,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       bodyChoices: doc.body_choices,
       positions: doc.layout.nodes,
       groups: doc.layout.groups ?? {},
+      comments: doc.layout.comments ?? {},
       viewport: doc.layout.viewport,
     };
   }
@@ -245,6 +249,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     bodyChoices: analysis?.body_choices ?? {},
     positions: layout?.nodes ?? {},
     groups: layout?.groups ?? {},
+    comments: layout?.comments ?? {},
     viewport: layout?.viewport ?? { x: 0, y: 0, zoom: 1 },
   };
 }

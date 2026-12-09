@@ -44,8 +44,8 @@ pub use images::{
     parse_preview_request,
 };
 pub use layout::{
-    LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_GROUP_LABEL, NodeGroup,
-    NodeLayout, Viewport, layout_path,
+    CanvasComment, LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_COMMENT_TEXT,
+    MAX_GROUP_LABEL, NodeGroup, NodeLayout, Viewport, layout_path,
 };
 /// The debugger of `ov-engine`, as a frontend drives it through a session.
 pub use ov_engine::{BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, PauseReason};

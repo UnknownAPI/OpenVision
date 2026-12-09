@@ -170,10 +170,26 @@ needs backquotes and which sigil a workflow input or node output takes.
 
 With nodes selected, the canvas offers a label field and **Group**: the
 selection is framed as a labelled group (`set_group`, layout only — no
-revision, no undo step, the workflow file unchanged). The frame is drawn
+revision, the workflow file unchanged, one undo step). The frame is drawn
 behind the nodes and follows them while they are dragged; clicking its label
-selects its nodes, × removes the group and leaves the nodes where they are.
-A node may belong to several groups.
+selects its nodes, the dot changes its colour, × removes the group and
+leaves the nodes where they are. A node may belong to several groups.
+
+### Notes, arranging and finding
+
+- **Note** (top right of the canvas) adds a note in the middle of the view
+  (`set_comment`, layout only). It is drawn over the nodes, dragged by its
+  bar, edited in place (saved when the text field loses the focus),
+  recoloured with the dot and removed with ×.
+- With nodes selected, **Fit** shows them; with two or more, the buttons
+  next to it align left edges, top edges or centres, and (three or more)
+  distribute them with equal gaps (`src/lib/graph/arrange.ts`). Each is one
+  `move_nodes`.
+- **Find node** selects the first node whose id or title contains the text
+  and shows it; Enter goes to the next match.
+- Ctrl+Z / Ctrl+Y undo and redo moves, collapsing, groups and notes in the
+  same history as edits ([ADR 0031](adr/0031-layout-undo-and-canvas-notes.md)).
+- Ctrl+click adds a node to the selection; Shift+drag selects a rectangle.
 
 ### Copy and paste
 
@@ -405,9 +421,8 @@ Stated so that nothing here is mistaken for more than it is.
   end-to-end test cannot drive. The logic around them is unit tested with a
   test double.
 - **One document, one window.** No tabs, no recent files.
-- **No visual grouping, comments, copy/paste, node renaming or alignment
-  tools.** The layout format stores positions, viewport, collapsed state and
-  run inputs only.
+- **No node renaming.** Notes are not attached to nodes and do not move
+  with them.
 - **Expressions draw no wires.** A node output read by an expression orders
   execution but is not shown as an edge; the editor lists what is read.
   There is no syntax highlighting.
@@ -424,7 +439,8 @@ Stated so that nothing here is mistaken for more than it is.
   reloaded, with them a banner offers *Reload* (undoable), *Overwrite* and
   *Keep editing*; an ordinary save never replaces the changed file
   ([transactions.md](transactions.md#files-changed-by-other-programs)).
-- **Layout changes are not undoable.**
+- **The viewport is not undoable**, and undoing a layout step does not move
+  the view to it.
 - **Constants exist for serializable types only.** Images and opaque
   extension values must be connected or bound to a workflow input.
 - **Structure types come from extensions.** They cannot be defined in the

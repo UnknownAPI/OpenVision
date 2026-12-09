@@ -950,7 +950,18 @@ fn layout_changes_never_touch_the_workflow_file() {
     let state = s.state();
     assert!(state.layout_dirty && !state.dirty);
     assert_eq!(state.revision, revision, "layout changes are not revisions");
-    assert!(!state.can_undo, "layout changes are not undo steps");
+    // Moving and collapsing are undo steps (the viewport is not); undoing
+    // them changes no revision either.
+    s.undo().unwrap();
+    assert!(!s.layout().nodes[&node("gray")].collapsed);
+    s.undo().unwrap();
+    assert_ne!(s.layout().nodes[&node("load")].x, 42);
+    assert!(matches!(s.undo(), Err(SessionError::NothingToUndo)));
+    s.redo().unwrap();
+    s.redo().unwrap();
+    assert_eq!(s.layout().nodes[&node("load")].x, 42);
+    assert!(s.layout().nodes[&node("gray")].collapsed);
+    assert_eq!(s.state().revision, revision);
 
     s.save(None).unwrap();
     #[allow(clippy::permissions_set_readonly_false)]
@@ -997,6 +1008,7 @@ fn node_groups_are_layout_and_never_change_what_the_workflow_computes() {
     let group = |label: &str, ids: &[&str]| ov_session::NodeGroup {
         label: label.to_owned(),
         nodes: ids.iter().map(|id| node(id)).collect(),
+        color: None,
     };
     s.update_layout(LayoutUpdate::SetGroup {
         id: "pre".to_owned(),
@@ -1010,7 +1022,7 @@ fn node_groups_are_layout_and_never_change_what_the_workflow_computes() {
     let state = s.state();
     assert!(state.layout_dirty && !state.dirty);
     assert_eq!(state.revision, revision, "groups are not revisions");
-    assert!(!state.can_undo, "groups are not undo steps");
+    assert!(state.can_undo, "a group is an undo step");
     assert_eq!(
         s.layout().groups.keys().collect::<Vec<_>>(),
         vec!["pre"],
@@ -2319,4 +2331,68 @@ fn a_workflow_from_a_template_is_a_new_file_and_the_template_is_never_written() 
         Some(target.as_path()),
         "a refused template leaves the document open"
     );
+}
+
+#[test]
+fn comments_and_layout_steps_share_one_history_with_document_edits() {
+    let project = TempProject::new("comments");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let workflow_before = std::fs::read(project.workflow()).unwrap();
+    let revision = s.state().revision;
+    let comment = |text: &str| ov_session::CanvasComment {
+        text: text.to_owned(),
+        x: 10,
+        y: -20,
+        width: Some(10),
+        color: Some("#ffcc00".into()),
+    };
+    // 1: a comment (layout), 2: an edit (document), 3: a move (layout).
+    s.update_layout(LayoutUpdate::SetComment {
+        id: "c1".into(),
+        comment: Some(comment("Threshold chosen on the 2026 samples")),
+    });
+    assert_eq!(
+        s.layout().comments["c1"].width,
+        Some(80),
+        "the width is bounded"
+    );
+    add(&mut s, "std.math.add");
+    let mut positions = BTreeMap::new();
+    positions.insert(node("load"), Position { x: 500.0, y: 500.0 });
+    s.update_layout(LayoutUpdate::MoveNodes { positions });
+    assert_eq!(s.state().revision, revision + 1);
+
+    // Undo goes back through them in the opposite order.
+    s.undo().unwrap();
+    assert_ne!(s.layout().nodes[&node("load")].x, 500, "the move first");
+    assert_eq!(s.state().revision, revision + 1);
+    s.undo().unwrap();
+    assert_eq!(s.state().revision, revision + 2, "then the edit");
+    assert!(s.layout().comments.contains_key("c1"));
+    s.undo().unwrap();
+    assert!(s.layout().comments.is_empty(), "then the comment");
+    s.redo().unwrap();
+    assert!(s.layout().comments.contains_key("c1"));
+    // A new change after an undo drops what could be redone.
+    s.update_layout(LayoutUpdate::SetComment {
+        id: "c1".into(),
+        comment: Some(comment("Changed")),
+    });
+    assert!(!s.state().can_redo);
+
+    // An empty comment is removed; comments are saved in the layout
+    // (version 4) and never in the workflow file.
+    s.update_layout(LayoutUpdate::SetComment {
+        id: "c2".into(),
+        comment: Some(comment("  ")),
+    });
+    assert!(!s.layout().comments.contains_key("c2"));
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), workflow_before);
+    let layout = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(layout.contains("\"format_version\": 4") && layout.contains("Changed"));
+    let mut again = session();
+    again.open(&project.workflow()).unwrap();
+    assert_eq!(again.layout().comments["c1"].text, "Changed");
 }
