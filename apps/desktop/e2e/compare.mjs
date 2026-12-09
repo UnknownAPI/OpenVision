@@ -75,7 +75,8 @@ async function main() {
         .waitFor(`(${VIEWERS}.find((v) => v.pane === '${which}')?.wheels.received ?? 0) > ${before}`, 'the wheel event', 2_000)
         .then(() => true, () => false);
       if (arrived) return;
-      console.log(`  (the wheel event did not arrive, attempt ${attempt + 1}; sending it again)`);
+      const target = await page.evaluate(`(() => { const e = document.elementFromPoint(${x}, ${y}); return e ? e.tagName + '.' + String(e.className).slice(0, 80) : 'nothing'; })()`);
+      console.log(`  (the wheel event did not arrive, attempt ${attempt + 1}, at (${Math.round(x)}, ${Math.round(y)}) over ${target}; sending it again)`);
     }
     throw new Error(`no wheel event reached the ${which} pane in three attempts`);
   };
@@ -134,7 +135,21 @@ async function main() {
   const linked = await page.evaluate(`${pane(0)}.querySelector('[aria-label="Link views"]')?.getAttribute('aria-pressed')`);
   check(linked === 'true', 'views are linked by default while comparing');
   let p = await of('primary');
-  const middle = { x: p.area.left + p.area.width / 2, y: p.area.top + p.area.height / 2 };
+  // A point over the image itself: in a narrow pane something may be drawn
+  // over its middle (reported, then a free point of the image is taken).
+  const middle = await page.evaluate(`(() => {
+    const box = ${pane(0)}.querySelector('[role="application"]');
+    const r = box.getBoundingClientRect();
+    const free = (x, y) => box.contains(document.elementFromPoint(x, y));
+    const at = (x, y) => { const e = document.elementFromPoint(x, y); return e ? e.tagName.toLowerCase() + (e.getAttribute('data-testid') ? '[' + e.getAttribute('data-testid') + ']' : '') + '.' + String(e.className).slice(0, 60) : 'nothing'; };
+    const [mx, my] = [r.left + r.width / 2, r.top + r.height / 2];
+    if (free(mx, my)) return { x: mx, y: my };
+    for (let fy = 0.5; fy > 0.05; fy -= 0.05)
+      for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8])
+        if (free(r.left + r.width * fx, r.top + r.height * fy)) return { x: r.left + r.width * fx, y: r.top + r.height * fy, covered: at(mx, my) };
+    return { x: mx, y: my, covered: at(mx, my), none: true };
+  })()`);
+  if (middle.covered) console.log(`  (the middle of the pane is covered by ${middle.covered}; using (${Math.round(middle.x)}, ${Math.round(middle.y)}))`);
   await wheelInto('primary', middle.x, middle.y, -240);
   p = await settled('primary', `v.view.scale > ${p.view.scale}`, 'the primary pane to zoom in');
   c = await settled('compare', `Math.abs(v.view.scale - ${p.view.scale}) < 1e-9`, 'the linked pane to follow the zoom');
