@@ -185,11 +185,22 @@ async function main() {
   const at = viewer.toScreen(v, 30, 30);
   const under = viewer.toImage(v, at.x, at.y);
   const scale = v.view.scale;
+  // Observation only: what the page receives for each wheel event, printed
+  // to diagnose a wheel that does not zoom.
+  await page.evaluate(`(() => {
+    window.__wheelSeen = [];
+    window.addEventListener('wheel', (e) => window.__wheelSeen.push({
+      target: e.target.tagName + (e.target.className && typeof e.target.className === 'string' ? '.' + e.target.className.split(' ')[0] : ''),
+      deltaY: e.deltaY, mode: e.deltaMode, prevented: e.defaultPrevented, x: e.clientX, y: e.clientY,
+    }), { capture: false });
+  })()`);
+  const hit = await page.evaluate(`(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); return e ? e.tagName + '.' + (e.getAttribute('class') ?? '').split(' ')[0] : 'nothing'; })()`);
   for (let i = 0; i < 3; i++) {
     await page.wheel(at.x, at.y, -100);
     await page.pause(50);
     console.log(`      after wheel step ${i + 1}: scale ${(await viewer.snapshot()).view.scale}`);
   }
+  console.log(`      element under the pointer: ${hit}; wheel events seen: ${JSON.stringify(await page.evaluate('window.__wheelSeen'))}`);
   v = await viewer.settled('the zoomed view', `v.view.scale > ${scale * 1.5}`);
   const still = viewer.toImage(v, at.x, at.y);
   check(near(v.view.scale, scale * 1.2 ** 3, 1e-6), 'three wheel steps zoom in by 1.2 each');

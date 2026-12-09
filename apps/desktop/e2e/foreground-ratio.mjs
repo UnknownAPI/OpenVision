@@ -258,19 +258,30 @@ async function main() {
   console.log('image transport');
   const transport = await page.evaluate(`(async () => {
     const entries = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('ovimage'));
-    const response = await fetch(entries[entries.length - 1], { cache: 'no-store' });
+    // The last overview (a preview) and the last region (a tile, here the
+    // one the pixel readout fetched).
+    const previews = entries.filter((n) => !n.includes('x='));
+    const regions = entries.filter((n) => n.includes('x='));
+    const response = await fetch(previews[previews.length - 1], { cache: 'no-store' });
     const bytes = new Uint8Array(await response.arrayBuffer());
+    const tile = regions.length ? new Uint8Array(await (await fetch(regions[regions.length - 1], { cache: 'no-store' })).arrayBuffer()) : new Uint8Array();
     const stale = await fetch(entries[0].replace(/\\/\\d+(\\?.*)?$/, '/999999'), { cache: 'no-store' });
     return {
       requests: entries.length,
       type: response.headers.get('content-type'),
       magic: String.fromCharCode(...bytes.slice(0, 4)),
       length: bytes.length,
+      tileMagic: String.fromCharCode(...tile.slice(0, 4)),
+      tileLength: tile.length,
       stale: stale.status,
     };
   })()`);
   check(transport.requests >= 2 && transport.type === 'application/octet-stream', 'pixels were fetched as binary data over the image channel');
   check(transport.magic === 'OVIM' && transport.length === 24 + 4 * 4 * 4, 'a preview is a 24-byte header plus raw RGBA, nothing else');
+  check(
+    transport.tileMagic === 'OVRG' && transport.tileLength === 48 + 4 * 4,
+    `a full-resolution region of the grey image is a 48-byte header plus one byte per pixel (${transport.tileMagic}, ${transport.tileLength} bytes)`,
+  );
   check(transport.stale === 404, 'an unknown image handle is refused');
   await shot('2-run-dark');
 
