@@ -149,6 +149,7 @@ fn main() {
             shapes,
             handles: Vec::new(),
             style: None,
+            rasters: Vec::new(),
         }];
         let place = median(31, || {
             ov_session::place_overlays(&overlays, &placement).unwrap();

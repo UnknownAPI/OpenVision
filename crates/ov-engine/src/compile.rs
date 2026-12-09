@@ -38,6 +38,8 @@ pub struct Plan {
     pub(crate) outputs: Vec<PlanOutput>,
     /// Every declared variable, in identifier order.
     pub(crate) variables: Vec<PlanVariable>,
+    /// How values are drawn, for nodes that render overlays.
+    pub(crate) overlays: ov_core::OverlayResolver,
 }
 
 impl Plan {
@@ -2200,6 +2202,7 @@ fn compile_graph(
             inputs: plan_inputs,
             outputs,
             variables: plan_variables,
+            overlays: registry.overlay_resolver(),
         }),
         diagnostics: diags,
         analysis: GraphAnalysis {

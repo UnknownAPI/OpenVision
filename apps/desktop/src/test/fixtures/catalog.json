@@ -1237,6 +1237,87 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Image/Example",
+        "description": "Local contrast of an 8-bit gray image (largest difference to the right and lower neighbour), drawn as a raster overlay.",
+        "display_name": "Contrast Map",
+        "id": "example.contrast_map",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Map",
+            "id": "map",
+            "type": "example.contrast_map"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Example",
+        "description": "How many shapes and raster overlays a value is drawn with: resolved through the overlay definitions of every loaded extension.",
+        "display_name": "Count Drawn",
+        "id": "example.count_drawn",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Shapes",
+            "id": "shapes",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Rasters",
+            "id": "rasters",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value counted.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Dimensions/Example",
         "description": "The fields of a Dimension Report.",
         "display_name": "Dimension Report Fields",
@@ -2416,6 +2497,67 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Overlays",
+        "description": "A colour map for Draw Raster: one colour, a palette of classes (`1 #e41a1c scratch; 2 #377eb8 dent`) or a gradient.",
+        "display_name": "Create Color Map",
+        "id": "std.color_map.make",
+        "inputs": [
+          {
+            "default": "heat",
+            "description": "",
+            "display_name": "Kind",
+            "id": "kind",
+            "type": "std.color_map.kind"
+          },
+          {
+            "default": "#ff0000",
+            "description": "The single colour, or the high end of two colours.",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": "#00000000",
+            "description": "The low end of two colours.",
+            "display_name": "Low colour",
+            "id": "low",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "For a palette: `value colour name` per class, separated by `;`.",
+            "display_name": "Classes",
+            "id": "classes",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "Colour of values not listed; empty leaves them transparent.",
+            "display_name": "Other classes",
+            "id": "other",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Colour map",
+            "id": "color_map",
+            "type": "std.color_map"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Control flow",
         "description": "Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition.",
         "display_name": "Assert",
@@ -2704,6 +2846,177 @@
           "stateful": false
         },
         "category": "Overlays",
+        "description": "Keeps only the shapes or only the rasters of a drawing.",
+        "display_name": "Filter Overlays",
+        "id": "std.draw.filter",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": "shapes",
+            "description": "",
+            "display_name": "Keep",
+            "id": "keep",
+            "type": "std.draw.keep"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value drawn.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Draws a scalar field (8-bit or float; NaN is no value, drawn transparent) through a gradient over a value range. The values stay readable at the pointer.",
+        "display_name": "Draw Heatmap",
+        "id": "std.draw.heatmap",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Field",
+            "id": "field",
+            "type": "core.image"
+          },
+          {
+            "default": "heat",
+            "description": "heat, gray or diverging.",
+            "display_name": "Map",
+            "id": "map",
+            "type": "std.color_map.kind"
+          },
+          {
+            "default": 0.6,
+            "description": "0 (invisible) to 1 (opaque).",
+            "display_name": "Opacity",
+            "id": "opacity",
+            "type": "core.float"
+          },
+          {
+            "default": "bilinear",
+            "description": "How the raster is sampled when shown larger or smaller. Bilinear only for fields: a mask or label image is always shown nearest, so no class is invented.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          },
+          {
+            "default": true,
+            "description": "Colours over the field's own finite minimum and maximum; off uses Min and Max.",
+            "display_name": "Automatic range",
+            "id": "auto_range",
+            "type": "core.bool"
+          },
+          {
+            "default": 0.0,
+            "description": "The value given the first colour (values below take it too).",
+            "display_name": "Min",
+            "id": "min",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "The value given the last colour (values above take it too).",
+            "display_name": "Max",
+            "id": "max",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Draws a binary mask (non-zero inside) in one translucent colour over images of its frame. The mask is placed by its own pixel mapping, so a mask at another resolution or of a crop lines up.",
+        "display_name": "Draw Mask",
+        "id": "std.draw.mask",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "default": "#ff0000",
+            "description": "",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": 0.5,
+            "description": "0 (invisible) to 1 (opaque).",
+            "display_name": "Opacity",
+            "id": "opacity",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
         "description": "One drawing of several: each keeps its own style unless a colour or label is given here.",
         "display_name": "Merge Drawings",
         "id": "std.draw.merge",
@@ -2758,6 +3071,211 @@
           }
         ],
         "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Sets the opacity of a drawing's rasters and fills. Draw sets the other style properties (colour, label, line, fill).",
+        "display_name": "Set Overlay Opacity",
+        "id": "std.draw.opacity",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": 0.5,
+            "description": "0 (invisible) to 1 (opaque).",
+            "display_name": "Opacity",
+            "id": "opacity",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value drawn.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Draws an image of values through a colour map made with Create Color Map: a mask, class labels (never interpolated) or a field.",
+        "display_name": "Draw Raster",
+        "id": "std.draw.raster",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Values",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": "categories",
+            "description": "",
+            "display_name": "Kind",
+            "id": "kind",
+            "type": "std.raster.kind"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Colour map",
+            "id": "color_map",
+            "type": "std.color_map"
+          },
+          {
+            "default": 0.6,
+            "description": "0 (invisible) to 1 (opaque).",
+            "display_name": "Opacity",
+            "id": "opacity",
+            "type": "core.float"
+          },
+          {
+            "default": "nearest",
+            "description": "How the raster is sampled when shown larger or smaller. Bilinear only for fields: a mask or label image is always shown nearest, so no class is invented.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          },
+          {
+            "default": true,
+            "description": "Colours over the field's own finite minimum and maximum; off uses Min and Max.",
+            "display_name": "Automatic range",
+            "id": "auto_range",
+            "type": "core.bool"
+          },
+          {
+            "default": 0.0,
+            "description": "The value given the first colour (values below take it too).",
+            "display_name": "Min",
+            "id": "min",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "The value given the last colour (values above take it too).",
+            "display_name": "Max",
+            "id": "max",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Draws a value's overlays (shapes and rasters) into a new RGB image of the same size and pixel mapping: explicit and deterministic, the input image is not changed. Text cannot be rendered: it fails with `overlay-not-renderable` unless Omit text is on, and an overlay of another frame or acquisition always fails.",
+        "display_name": "Render Overlays into Image",
+        "id": "std.draw.render",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": "#00ff00",
+            "description": "For shapes whose drawing gives no colour.",
+            "display_name": "Colour",
+            "id": "color",
+            "type": "core.string"
+          },
+          {
+            "default": false,
+            "description": "Renders without labels instead of failing; they are listed in Omitted.",
+            "display_name": "Omit text",
+            "id": "omit_text",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "description": "",
+            "display_name": "Omitted",
+            "id": "omitted",
+            "type": {
+              "args": [
+                "core.string"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value drawn.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
         "version": 1
       },
       "extension": "openvision.std"
@@ -2826,6 +3344,90 @@
           }
         ],
         "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
+        "description": "Moves a drawing from one frame into another by a similarity (shift, rotation, scale): shapes and rasters alike. A raster keeps its pixels; only its mapping changes.",
+        "display_name": "Transform Overlay",
+        "id": "std.draw.transform",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Value",
+            "id": "value",
+            "type": {
+              "var": "t"
+            }
+          },
+          {
+            "default": "",
+            "description": "The frame the drawing is in.",
+            "display_name": "From frame",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": "",
+            "description": "The frame it is drawn in.",
+            "display_name": "To frame",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "default": 0.0,
+            "description": "Where the origin of From lies in To.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "Where the origin of From lies in To.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "Rotation of From in To, degrees.",
+            "display_name": "Angle (°)",
+            "id": "angle",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "Units of To per unit of From.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "The type of the value drawn.",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ],
         "version": 1
       },
       "extension": "openvision.std"
@@ -9361,6 +9963,23 @@
     {
       "capabilities": {
         "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "Local contrast of an image as a float field, drawn as a raster through the extension's own colour map (transparent where flat).",
+      "display_name": "Contrast Map",
+      "id": "example.contrast_map",
+      "invariants": [],
+      "kind": "opaque",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -9932,6 +10551,100 @@
         "quantity": false,
         "serializable": false
       },
+      "description": "How the values of a raster become colours: one colour, a palette of classes or a gradient over a value range. Made with Create Color Map.",
+      "display_name": "Colour Map",
+      "id": "std.color_map",
+      "invariants": [],
+      "kind": "opaque",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "single",
+      "description": "Which colour map to make.",
+      "display_name": "Colour Map Kind",
+      "id": "std.color_map.kind",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Non-zero values in one colour (a binary mask).",
+          "display_name": "Single colour",
+          "id": "single"
+        },
+        {
+          "description": "Each class value in its own colour (labels).",
+          "display_name": "Palette",
+          "id": "palette"
+        },
+        {
+          "description": "Black to white over the value range.",
+          "display_name": "Gray",
+          "id": "gray"
+        },
+        {
+          "description": "Sequential: dark purple through red and orange to pale yellow.",
+          "display_name": "Heat",
+          "id": "heat"
+        },
+        {
+          "description": "Blue below the middle of the range, white at it, red above.",
+          "display_name": "Diverging",
+          "id": "diverging"
+        },
+        {
+          "description": "From the Low colour to the Colour over the range.",
+          "display_name": "Two colours",
+          "id": "two_colors"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "shapes",
+      "description": "Which part of a drawing to keep.",
+      "display_name": "Overlay Kind",
+      "id": "std.draw.keep",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Vector shapes only.",
+          "display_name": "Shapes",
+          "id": "shapes"
+        },
+        {
+          "description": "Raster overlays only.",
+          "display_name": "Rasters",
+          "id": "rasters"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
       "description": "Values drawn over an image in one style, made with the Draw nodes. Published like any value; it never changes pixels.",
       "display_name": "Drawing",
       "id": "std.drawing",
@@ -10404,6 +11117,57 @@
       "kind": "struct",
       "overlay": "editable",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "An image of values (a mask, class labels, a scalar field) drawn over images of its frame through a colour map. Its values stay what they are; held by a drawing.",
+      "display_name": "Raster Overlay",
+      "id": "std.raster",
+      "invariants": [],
+      "kind": "opaque",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "mask",
+      "description": "What the values of a raster are.",
+      "display_name": "Raster Kind",
+      "id": "std.raster.kind",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Non-zero is inside.",
+          "display_name": "Mask",
+          "id": "mask"
+        },
+        {
+          "description": "Each value is a class.",
+          "display_name": "Categories",
+          "id": "categories"
+        },
+        {
+          "description": "A continuous quantity (anomaly, confidence, distance).",
+          "display_name": "Field",
+          "id": "field"
+        }
+      ]
     },
     {
       "capabilities": {

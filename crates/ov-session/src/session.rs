@@ -19,7 +19,7 @@ use ov_engine::{
 use serde::{Deserialize, Serialize};
 
 use crate::edit::{self, EditCommand, EditError, Position};
-use crate::images::{ImageHandle, ImageInfo, ImageStore};
+use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS};
 use crate::layout::{
     CanvasComment, Layout, LayoutLoad, NodeGroup, NodeLayout, Viewport, layout_path,
 };
@@ -683,6 +683,9 @@ pub struct Session {
     images: ImageStore,
     /// Handles of the images of the last [`PauseView`].
     pause_images: Vec<ImageHandle>,
+    /// Raster overlays stored for the current run or pause (count, bytes):
+    /// bounded by [`MAX_RASTER_OVERLAYS`] and [`MAX_RASTER_BYTES`].
+    raster_budget: (usize, usize),
     last_run: Option<RunView>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
@@ -713,6 +716,7 @@ impl Session {
             redo: Vec::new(),
             images: ImageStore::default(),
             pause_images: Vec::new(),
+            raster_budget: (0, 0),
             last_run: None,
             cancel: None,
             progress: None,
@@ -1723,6 +1727,7 @@ impl Session {
         self.progress = None;
         self.images.clear();
         self.pause_images.clear();
+        self.raster_budget = (0, 0);
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let view = self.output_view(port, &value);
@@ -1750,6 +1755,7 @@ impl Session {
         for handle in std::mem::take(&mut self.pause_images) {
             self.images.remove(handle);
         }
+        self.raster_budget = (0, 0);
         let (node_outputs, variables) = self.paused_graph(point.values, point.variables);
         let around = point
             .around
@@ -1786,6 +1792,15 @@ impl Session {
             if let Some(image) = &view.image {
                 self.pause_images.push(image.handle);
             }
+            for raster in view.overlays.iter().flat_map(|o| &o.rasters) {
+                self.pause_images.extend(
+                    raster
+                        .values
+                        .iter()
+                        .chain(&raster.display)
+                        .map(|h| ImageHandle(*h)),
+                );
+            }
             node_outputs.entry(node).or_default().push(view);
         }
         let variables = variables
@@ -1803,10 +1818,13 @@ impl Session {
             Value::Image(image) => Some(self.images.insert(image.clone())),
             _ => None,
         };
-        let (overlays, overlay_error) = match self.registry.overlays_of(value) {
+        let (mut overlays, overlay_error) = match self.registry.overlays_of(value) {
             Ok(overlays) => (overlays, None),
             Err(error) => (Vec::new(), Some(error)),
         };
+        for raster in overlays.iter_mut().flat_map(|o| o.rasters.iter_mut()) {
+            self.store_raster(raster);
+        }
         // A placement that cannot be worked out is reported like an
         // overlay that cannot be drawn.
         let (placement, overlay_error) = match self.registry.placement_of(value) {
@@ -1822,6 +1840,55 @@ impl Session {
             overlay_error,
             placement,
         }
+    }
+
+    /// Stores a raster overlay's values and its coloured raster with the
+    /// images of this run (or pause), so frontends fetch them as binary
+    /// like any image and they are released with the run. Over the run's
+    /// budget, or invalid, it is not stored and says why (`problem`): it
+    /// is listed, never silently dropped.
+    fn store_raster(&mut self, raster: &mut ov_core::RasterOverlay) {
+        let Some(image) = raster.image.take() else {
+            raster
+                .problem
+                .get_or_insert_with(|| "the raster has no image".into());
+            return;
+        };
+        if let Some(problem) = raster.problem() {
+            raster.problem = Some(format!("invalid-raster-overlay: {problem}"));
+            return;
+        }
+        let bytes = image.pixel_count() * (image.format().bytes_per_pixel() + 4);
+        let (count, used) = self.raster_budget;
+        if count >= MAX_RASTER_OVERLAYS || used + bytes > MAX_RASTER_BYTES {
+            raster.problem = Some(format!(
+                "raster-overlay-limit: a run shows at most {MAX_RASTER_OVERLAYS} raster overlays and {} MiB of them",
+                MAX_RASTER_BYTES >> 20
+            ));
+            return;
+        }
+        raster.image = Some(image.clone());
+        let Some(display) = raster.colorize() else {
+            raster.problem = Some("the raster could not be coloured".into());
+            raster.image = None;
+            return;
+        };
+        raster.image = None;
+        self.raster_budget = (count + 1, used + bytes);
+        raster.values = Some(self.images.insert(image).handle.0);
+        raster.display = Some(self.images.insert(display).handle.0);
+    }
+
+    /// Exact values of an image (a raster overlay's values, a float field)
+    /// at pixel `(x, y)`: one number per channel, NaN for no value. `None`
+    /// outside the image.
+    pub fn sample_values(
+        &self,
+        handle: ImageHandle,
+        x: u32,
+        y: u32,
+    ) -> Result<Option<Vec<f64>>, SessionError> {
+        Ok(crate::images::sample_values(&self.image(handle)?, x, y))
     }
 
     /// Moves the values kept in the subgraph runs of `node` (whose path

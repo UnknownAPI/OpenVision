@@ -60,11 +60,15 @@ pub const COLOR_NAMES: &[&str] = &[
     "white", "yellow",
 ];
 
-/// Values drawn together in one style.
-#[derive(Debug)]
+/// Values drawn together in one style; optionally moved into another
+/// frame or reduced to shapes or rasters (Transform and Filter Overlays).
+#[derive(Debug, Default)]
 pub struct Drawing {
     pub parts: Vec<Value>,
     pub style: OverlayStyle,
+    pub placement: Option<ov_core::Placement>,
+    pub without_shapes: bool,
+    pub without_rasters: bool,
 }
 
 impl CustomValue for Drawing {
@@ -133,6 +137,7 @@ fn style(ctx: &ExecContext<'_>) -> Result<OverlayStyle, NodeError> {
         label: (!label.is_empty()).then(|| label.chars().take(MAX_LABEL).collect()),
         line,
         fill: fill.then_some(true),
+        opacity: None,
     })
 }
 
@@ -144,6 +149,7 @@ fn sketch(frame: &str, shapes: Vec<Shape>, style: OverlayStyle) -> Value {
             shapes,
         }))],
         style,
+        ..Drawing::default()
     }))
 }
 
@@ -211,7 +217,7 @@ pub(crate) fn register(r: &mut Registrar) {
         overlay.shapes = sketch.shapes.clone();
         Ok(overlay)
     }));
-    r.register_overlay(OverlayDefinition::composite(DRAWING, |value| {
+    r.register_overlay(OverlayDefinition::composed(DRAWING, |value| {
         let Value::Custom(custom) = value else {
             return Err("not a drawing".into());
         };
@@ -219,7 +225,13 @@ pub(crate) fn register(r: &mut Registrar) {
             .as_any()
             .downcast_ref::<Drawing>()
             .ok_or("not a drawing")?;
-        Ok((drawing.parts.clone(), drawing.style.clone()))
+        Ok(ov_core::Composition {
+            parts: drawing.parts.clone(),
+            style: drawing.style.clone(),
+            placement: drawing.placement.clone(),
+            without_shapes: drawing.without_shapes,
+            without_rasters: drawing.without_rasters,
+        })
     }));
     r.register_node(
         style_inputs(
@@ -243,6 +255,7 @@ pub(crate) fn register(r: &mut Registrar) {
                 Value::Custom(std::sync::Arc::new(Drawing {
                     parts: vec![value],
                     style,
+                    ..Drawing::default()
                 })),
             )
         }),
@@ -270,7 +283,11 @@ pub(crate) fn register(r: &mut Registrar) {
             let style = style(ctx)?;
             ctx.set_output(
                 "drawing",
-                Value::Custom(std::sync::Arc::new(Drawing { parts, style })),
+                Value::Custom(std::sync::Arc::new(Drawing {
+                    parts,
+                    style,
+                    ..Drawing::default()
+                })),
             )
         }),
     );

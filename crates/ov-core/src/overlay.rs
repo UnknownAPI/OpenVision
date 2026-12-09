@@ -7,6 +7,7 @@
 //! kept apart from images: nothing here touches pixels, and a frontend
 //! draws them on top of an image whose frame matches.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::id::TypeId;
+use crate::raster::RasterOverlay;
 use crate::value::Value;
 
 /// One drawing primitive, in the coordinates of the overlay's frame.
@@ -116,13 +118,18 @@ pub struct Overlay {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub style: Option<OverlayStyle>,
+    /// Images of values drawn through colour maps (masks, labels, fields;
+    /// ADR 0033), below the shapes. Their pixels are not serialized.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<RasterOverlay>>", optional))]
+    pub rasters: Vec<RasterOverlay>,
 }
 
 /// Presentation a workflow gives an overlay: what a frontend uses in place
 /// of its own default. Every field is optional; one that is set wins over
 /// the frontend's layer style.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OverlayStyle {
     /// A CSS colour: `#rgb`, `#rrggbb` or a name such as `green`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -140,6 +147,10 @@ pub struct OverlayStyle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub fill: Option<bool>,
+    /// 0 (invisible) to 1, for raster overlays and fills.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub opacity: Option<f64>,
 }
 
 /// How the lines of an overlay are stroked.
@@ -182,11 +193,16 @@ impl OverlayStyle {
                 .or_else(|| inner.and_then(|s| s.label.clone())),
             line: self.line.or_else(|| inner.and_then(|s| s.line)),
             fill: self.fill.or_else(|| inner.and_then(|s| s.fill)),
+            opacity: self.opacity.or_else(|| inner.and_then(|s| s.opacity)),
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.color.is_none() && self.label.is_none() && self.line.is_none() && self.fill.is_none()
+        self.color.is_none()
+            && self.label.is_none()
+            && self.line.is_none()
+            && self.fill.is_none()
+            && self.opacity.is_none()
     }
 }
 
@@ -197,6 +213,7 @@ impl Overlay {
             shapes: Vec::new(),
             handles: Vec::new(),
             style: None,
+            rasters: Vec::new(),
         }
     }
 
@@ -420,11 +437,22 @@ impl Placement {
                 }
             })
             .collect();
+        // Rasters keep their pixels; only their mapping into the frame moves.
+        let map = crate::image::Affine2::similarity(self.scale, self.angle, self.x, self.y);
+        let rasters = overlay
+            .rasters
+            .iter()
+            .map(|raster| crate::raster::RasterOverlay {
+                to_frame: raster.to_frame.then(&map),
+                ..raster.clone()
+            })
+            .collect();
         Ok(Overlay {
             frame: self.to.clone(),
             shapes,
             handles,
             style: overlay.style.clone(),
+            rasters,
         })
     }
 }
@@ -446,10 +474,29 @@ pub type CreateFn = dyn Fn(&str, &[[f64; 2]]) -> Result<Value, String> + Send + 
 /// the drawing, and the style given to all of them.
 pub type PartsFn = dyn Fn(&Value) -> Result<(Vec<Value>, OverlayStyle), String> + Send + Sync;
 
+/// What a composed overlay is made of ([`OverlayDefinition::composed`]):
+/// the values drawn, the style given to them, optionally a placement that
+/// moves all of them into another frame (shapes and rasters alike), and
+/// which kinds of overlay are kept.
+#[derive(Clone, Debug, Default)]
+pub struct Composition {
+    pub parts: Vec<Value>,
+    pub style: OverlayStyle,
+    pub placement: Option<Placement>,
+    /// Drop the shapes of the parts (keep their rasters only).
+    pub without_shapes: bool,
+    /// Drop the rasters of the parts (keep their shapes only).
+    pub without_rasters: bool,
+}
+
+/// The signature of a composed overlay.
+pub type ComposeFn = dyn Fn(&Value) -> Result<Composition, String> + Send + Sync;
+
 #[derive(Clone)]
 enum Drawing {
     Shapes(Arc<DrawFn>),
     Parts(Arc<PartsFn>),
+    Composed(Arc<ComposeFn>),
 }
 
 /// The overlay registered for a type.
@@ -495,13 +542,42 @@ impl OverlayDefinition {
         }
     }
 
+    /// A composite that can also move its parts into another frame and
+    /// keep only some kinds of overlay (a transformed or filtered drawing).
+    pub fn composed<F>(ty: TypeId, compose: F) -> Self
+    where
+        F: Fn(&Value) -> Result<Composition, String> + Send + Sync + 'static,
+    {
+        Self {
+            ty,
+            draw: Drawing::Composed(Arc::new(compose)),
+            move_handle: None,
+            place: None,
+            create: None,
+        }
+    }
+
     /// The parts and style of a composite overlay; `None` for one drawn
     /// from shapes. Contained like [`OverlayDefinition::draw`].
     pub fn parts(&self, value: &Value) -> Option<Result<(Vec<Value>, OverlayStyle), String>> {
-        let Drawing::Parts(parts) = &self.draw else {
-            return None;
+        Some(self.composition(value)?.map(|c| (c.parts, c.style)))
+    }
+
+    /// The composition of a composite or composed overlay; `None` for one
+    /// drawn from shapes. Contained like [`OverlayDefinition::draw`].
+    pub fn composition(&self, value: &Value) -> Option<Result<Composition, String>> {
+        let result = match &self.draw {
+            Drawing::Shapes(_) => return None,
+            Drawing::Parts(parts) => catch_unwind(AssertUnwindSafe(|| {
+                parts(value).map(|(parts, style)| Composition {
+                    parts,
+                    style,
+                    ..Composition::default()
+                })
+            })),
+            Drawing::Composed(compose) => catch_unwind(AssertUnwindSafe(|| compose(value))),
         };
-        Some(match catch_unwind(AssertUnwindSafe(|| parts(value))) {
+        Some(match result {
             Ok(result) => result,
             Err(_) => Err(format!("the overlay of `{}` panicked", self.ty)),
         })
@@ -1023,5 +1099,111 @@ mod tests {
 
     fn registry_with_core() -> Registry {
         Registry::with_core().unwrap()
+    }
+}
+
+/// Resolves the overlays of values from the overlay definitions of a
+/// registry ([`Registry::overlay_resolver`]): kept by compiled plans so that
+/// a node can draw values (render them into an image) without the registry.
+///
+/// [`Registry::overlay_resolver`]: crate::Registry::overlay_resolver
+#[derive(Clone, Default)]
+pub struct OverlayResolver {
+    definitions: Arc<BTreeMap<TypeId, OverlayDefinition>>,
+}
+
+impl fmt::Debug for OverlayResolver {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OverlayResolver")
+            .field("types", &self.definitions.len())
+            .finish()
+    }
+}
+
+impl OverlayResolver {
+    pub(crate) fn new(definitions: Arc<BTreeMap<TypeId, OverlayDefinition>>) -> Self {
+        Self { definitions }
+    }
+
+    /// The overlays of a value: its type's own, or else those of the values
+    /// inside it (list items, an optional's value, structure fields), at
+    /// most [`MAX_OVERLAYS`](crate::MAX_OVERLAYS). The first error of a
+    /// draw function is returned instead.
+    pub fn overlays_of(&self, value: &Value) -> Result<Vec<Overlay>, String> {
+        let mut found = Vec::new();
+        self.collect(value, &mut found, 0)?;
+        Ok(found)
+    }
+
+    fn collect(&self, value: &Value, found: &mut Vec<Overlay>, depth: usize) -> Result<(), String> {
+        let max = crate::registry::MAX_OVERLAYS;
+        if found.len() >= max || depth > crate::types::MAX_TYPE_DEPTH {
+            return Ok(());
+        }
+        if let Some(overlay) = value
+            .value_type()
+            .id()
+            .and_then(|id| self.definitions.get(id))
+        {
+            if let Some(composition) = overlay.composition(value) {
+                let composition = composition?;
+                let style = &composition.style;
+                let mut inner = Vec::new();
+                for part in &composition.parts {
+                    self.collect(part, &mut inner, depth + 1)?;
+                }
+                for mut drawn in inner {
+                    if found.len() >= max {
+                        break;
+                    }
+                    if let Some(placement) = &composition.placement {
+                        drawn = placement.place(&drawn)?;
+                    }
+                    if composition.without_shapes {
+                        drawn.shapes.clear();
+                    }
+                    if composition.without_rasters {
+                        drawn.rasters.clear();
+                    }
+                    if drawn.shapes.is_empty() && drawn.rasters.is_empty() {
+                        continue;
+                    }
+                    let styled = style.over(drawn.style.as_ref());
+                    // An opacity set on a drawing is the opacity of its rasters.
+                    if let Some(opacity) = style.opacity {
+                        for raster in &mut drawn.rasters {
+                            raster.opacity = opacity.clamp(0.0, 1.0);
+                        }
+                    }
+                    drawn.style = (!styled.is_empty()).then_some(styled);
+                    // A composite only restyles: its parts keep their handles
+                    // out of it, since it has no move function of its own.
+                    drawn.handles.clear();
+                    found.push(drawn);
+                }
+                return Ok(());
+            }
+            found.push(overlay.draw(value)?);
+            return Ok(());
+        }
+        match value {
+            Value::List(list) => {
+                for item in list.items() {
+                    self.collect(item, found, depth + 1)?;
+                }
+            }
+            Value::Optional(optional) => {
+                if let Some(inner) = optional.value() {
+                    self.collect(inner, found, depth + 1)?;
+                }
+            }
+            Value::Struct(structure) => {
+                for (_, field) in structure.fields() {
+                    self.collect(field, found, depth + 1)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
     }
 }

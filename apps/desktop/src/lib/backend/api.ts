@@ -158,6 +158,8 @@ export interface Backend {
   relateImages(a: ImageHandle, b: ImageHandle): Promise<ImageRelation>;
   /** Whether an image is calibrated and what can be measured physically in it. */
   imageCalibration(handle: ImageHandle): Promise<CalibrationQuery>;
+  /** Exact values of pixel (x, y), one per channel (NaN: no value); `null` outside the image. */
+  sampleValues(handle: ImageHandle, x: number, y: number): Promise<number[] | null>;
   /** Measures a shape in pixel coordinates, in pixels and where possible in `unit` (exploratory). */
   measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null): Promise<Measurement>;
   /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */

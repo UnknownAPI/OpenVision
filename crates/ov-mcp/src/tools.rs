@@ -455,6 +455,22 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "sample_values",
+            "Exact values of an image pixel",
+            Permission::Read,
+            true,
+            "The exact values of pixel (x, y) of an image of the last run: one number per channel; null for no value (NaN in a float field) and `values: null` outside the image. Raster overlays of a run list the handle of their values (`overlays[].rasters[].values`): this reads a mask, class label or field value without transferring the raster.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "An image handle (an image of the run, or a raster overlay's `values`)."},
+                    "x": {"type": "integer", "minimum": 0, "description": "Pixel column."},
+                    "y": {"type": "integer", "minimum": 0, "description": "Pixel row."}
+                }),
+                &["document", "image", "x", "y"],
+            ),
+        ),
+        spec(
             "image_calibration",
             "Calibration of an image",
             Permission::Read,

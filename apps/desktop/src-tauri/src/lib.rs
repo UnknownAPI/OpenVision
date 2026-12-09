@@ -300,6 +300,16 @@ fn relate_images(
 }
 
 #[tauri::command(async)]
+fn sample_values(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    x: u32,
+    y: u32,
+) -> CommandResult<Option<Vec<f64>>> {
+    state.session().sample_values(image, x, y).map_err(view)
+}
+
+#[tauri::command(async)]
 fn image_calibration(
     state: State<'_, AppState>,
     image: ImageHandle,
@@ -805,6 +815,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             image_profile,
             relate_images,
             image_calibration,
+            sample_values,
             measure_image,
             pin_image,
             unpin_image,

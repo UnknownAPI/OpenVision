@@ -97,6 +97,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `image_profile` | read | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples), with the segment's length and angle (degrees, counter-clockwise from +x, y down) as an uncalibrated measurement. |
 | `relate_images` | read | How two images relate in space (ADR 0032): `same_acquisition`, `shared_frame` or `unrelated` with a coded problem; the pixel map from one to the other and what linked views can show exactly. |
 | `image_calibration` | read | Whether an image carries a valid calibration (identity, version, metres per frame unit), how its pixels map into its frame, which measurements can be physical, the length units. |
+| `sample_values` | read | The exact values of one pixel of an image of the last run (one per channel, null for no value): a raster overlay's mask, class or field value at a point, read through the handle of its values without transferring the raster. |
 | `measure_image` | read | Measures a segment, circle, rectangle or polygon given in pixel coordinates: pixel values always, physical values where the calibration and mapping make them exact, `limitation` otherwise. Exploratory: changes nothing. |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
 | `new_workflow` | edit | Opens an empty document (to be edited; nothing is written). |
@@ -308,6 +309,7 @@ presentation. No handler reimplements one.
 | Intensity profile | `Session::image_profile` | `image_profile` | `image_profile` | — |
 | Spatial relation of two images (linked views) | `ov_session::relate` / `Session::relate_images` | `relate_images` | `relate_images` | — |
 | Calibration of an image | `ov_session::calibration_of` / `Session::image_calibration` | `image_calibration` | `image_calibration` | — |
+| Value at a point (raster overlays, float fields) | `Session::sample_values` | `sample_values` | `sample_values` | — |
 | Exploratory measurement | `ov_session::measure` / `Session::measure_image` | `measure_image` | `measure_image` | — |
 | Pin an image across runs | `Session::pin_image` / `unpin_image` | `pin_image`, `unpin_image` | `pin_image` (pins released with the session) | — |
 | Move a handle of a value | `Session::move_handle` | `move_handle` | `move_handle` | — |

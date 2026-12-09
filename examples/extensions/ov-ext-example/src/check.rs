@@ -31,6 +31,7 @@ pub fn drawn(value: &Value) -> Result<(Vec<Value>, OverlayStyle), String> {
                 LineStyle::Dashed
             }),
             fill: None,
+            ..OverlayStyle::default()
         },
     ))
 }

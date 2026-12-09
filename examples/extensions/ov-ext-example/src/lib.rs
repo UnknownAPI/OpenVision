@@ -6,6 +6,7 @@
 
 pub mod annulus;
 pub mod check;
+pub mod contrast;
 pub mod dimensions;
 pub mod force;
 pub mod journal;
@@ -93,6 +94,7 @@ impl Extension for ExampleExtension {
             stateless(flip),
         );
         journal::register(registrar);
+        contrast::register(registrar);
         force::register(registrar)?;
         dimensions::register(registrar)
     }

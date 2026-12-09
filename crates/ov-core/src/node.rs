@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::cancel::CancellationToken;
 use crate::id::{NodeId, NodeTypeId, PortId, SubgraphId};
+use crate::overlay::{Overlay, OverlayResolver};
 use crate::resources::Resources;
 use crate::types::{Type, TypeParameter};
 use crate::value::{FromValue, Literal, Value};
@@ -332,6 +333,7 @@ pub struct ExecContext<'a> {
     host: Option<&'a dyn Any>,
     resources: Option<&'a Resources>,
     resources_refused: bool,
+    overlays: Option<&'a OverlayResolver>,
 }
 
 impl<'a> ExecContext<'a> {
@@ -352,7 +354,26 @@ impl<'a> ExecContext<'a> {
             host: None,
             resources: None,
             resources_refused: false,
+            overlays: None,
         }
+    }
+
+    /// Lets the node resolve how values are drawn ([`ExecContext::overlays_of`]).
+    pub fn with_overlays(mut self, overlays: &'a OverlayResolver) -> Self {
+        self.overlays = Some(overlays);
+        self
+    }
+
+    /// The overlays of a value, as a frontend would draw them: what a node
+    /// that renders overlays into an image draws. Fails when the host gave
+    /// the node no overlay definitions.
+    pub fn overlays_of(&self, value: &Value) -> Result<Vec<Overlay>, NodeError> {
+        let resolver = self
+            .overlays
+            .ok_or_else(|| NodeError::internal("this host does not resolve overlays"))?;
+        resolver
+            .overlays_of(value)
+            .map_err(NodeError::invalid_input)
     }
 
     /// Supplies what the run can reach outside the workflow. See

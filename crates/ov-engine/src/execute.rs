@@ -919,6 +919,7 @@ impl Executor {
             let result = gathered.and_then(|gathered| {
                 let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
+                    .with_overlays(&self.plan.overlays)
                     .with_host(host);
                 // Host resources are reachable only by nodes that declare
                 // side effects: what recomputation and effect ordering rely

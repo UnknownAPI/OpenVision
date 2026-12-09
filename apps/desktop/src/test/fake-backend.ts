@@ -489,6 +489,14 @@ export class FakeBackend implements Backend {
         problem: null,
       };
     });
+  /** Values as set by a test (`fakeValues`), else 0 inside the image. */
+  fakeValues = new Map<string, number[]>();
+  sampleValues = (handle: number, x: number, y: number) =>
+    this.#answer('sampleValues', [handle, x, y], (): number[] | null => {
+      const info = this.#info(handle);
+      if (x < 0 || y < 0 || x >= info.width || y >= info.height) return null;
+      return this.fakeValues.get(`${handle}:${x}:${y}`) ?? [0];
+    });
   imageCalibration = (handle: number) =>
     this.#answer('imageCalibration', [handle], (): CalibrationQuery => {
       const info = this.#info(handle);

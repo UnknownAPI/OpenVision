@@ -22,4 +22,8 @@ line?: LineStyle,
 /**
  * Closed shapes (closed polylines, circles) are filled, translucent.
  */
-fill?: boolean, };
+fill?: boolean, 
+/**
+ * 0 (invisible) to 1, for raster overlays and fills.
+ */
+opacity?: number, };

@@ -15,13 +15,13 @@
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Pixel layout of an [`Image`]. Interleaved, 8 bits per channel, except
 /// `Gray32F`: one 32-bit float per pixel (little endian), a scalar field
 /// such as a heat map, distance or gradient magnitude; NaN means "no value".
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PixelFormat {
     Gray8,
@@ -85,7 +85,7 @@ pub const DEFAULT_IMAGE_FRAME: &str = "image";
 /// unit square with top-left corner `(i, j)`, so its centre is
 /// `(i + ½, j + ½)` before mapping.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Affine2 {
     pub a: f64,
     pub b: f64,

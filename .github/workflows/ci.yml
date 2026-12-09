@@ -45,6 +45,7 @@ jobs:
           cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
           cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
           cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
+          cargo run -p ov-cli -- test examples/raster-overlays/raster_overlays.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |

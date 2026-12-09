@@ -17,7 +17,7 @@ use crate::core_types::{self, CoreExtension};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
-use crate::overlay::{Overlay, OverlayDefinition, Placement};
+use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -487,7 +487,7 @@ pub struct Registry {
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
-    overlays: BTreeMap<TypeId, OverlayDefinition>,
+    overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
 }
 
@@ -582,7 +582,7 @@ impl Registry {
                 definition.overlay = overlay.support();
                 definition.placement = overlay.places();
                 definition.creation = overlay.creation();
-                staged.overlays.insert(definition.id.clone(), overlay);
+                Arc::make_mut(&mut staged.overlays).insert(definition.id.clone(), overlay);
             }
             // Field defaults are decoded during validation; the type's own
             // invariants are known before then.
@@ -1044,62 +1044,13 @@ impl Registry {
     /// most [`MAX_OVERLAYS`]. The first error of a draw function is
     /// returned instead.
     pub fn overlays_of(&self, value: &Value) -> Result<Vec<Overlay>, String> {
-        let mut found = Vec::new();
-        self.collect_overlays(value, &mut found, 0)?;
-        Ok(found)
+        self.overlay_resolver().overlays_of(value)
     }
 
-    fn collect_overlays(
-        &self,
-        value: &Value,
-        found: &mut Vec<Overlay>,
-        depth: usize,
-    ) -> Result<(), String> {
-        if found.len() >= MAX_OVERLAYS || depth > crate::types::MAX_TYPE_DEPTH {
-            return Ok(());
-        }
-        if let Some(overlay) = value.value_type().id().and_then(|id| self.overlays.get(id)) {
-            if let Some(parts) = overlay.parts(value) {
-                let (parts, style) = parts?;
-                let mut inner = Vec::new();
-                for part in &parts {
-                    self.collect_overlays(part, &mut inner, depth + 1)?;
-                }
-                for mut drawn in inner {
-                    if found.len() >= MAX_OVERLAYS {
-                        break;
-                    }
-                    let styled = style.over(drawn.style.as_ref());
-                    drawn.style = (!styled.is_empty()).then_some(styled);
-                    // A composite only restyles: its parts keep their handles
-                    // out of it, since it has no move function of its own.
-                    drawn.handles.clear();
-                    found.push(drawn);
-                }
-                return Ok(());
-            }
-            found.push(overlay.draw(value)?);
-            return Ok(());
-        }
-        match value {
-            Value::List(list) => {
-                for item in list.items() {
-                    self.collect_overlays(item, found, depth + 1)?;
-                }
-            }
-            Value::Optional(optional) => {
-                if let Some(inner) = optional.value() {
-                    self.collect_overlays(inner, found, depth + 1)?;
-                }
-            }
-            Value::Struct(structure) => {
-                for (_, field) in structure.fields() {
-                    self.collect_overlays(field, found, depth + 1)?;
-                }
-            }
-            _ => {}
-        }
-        Ok(())
+    /// What resolves overlays without the registry: the compiled plan gives
+    /// it to nodes that draw values (rendering overlays into an image).
+    pub fn overlay_resolver(&self) -> OverlayResolver {
+        OverlayResolver::new(self.overlays.clone())
     }
 
     /// The placement a value stands for, when its own type registered one

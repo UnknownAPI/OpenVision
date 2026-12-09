@@ -76,6 +76,7 @@ export const tauriBackend: Backend = {
   imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
   relateImages: (a, b) => call<ImageRelation>('relate_images', { a, b }),
   imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
+  sampleValues: (image, x, y) => call<number[] | null>('sample_values', { image, x, y }),
   measureImage: (image, shape, unit) => call<Measurement>('measure_image', { image, shape, unit }),
   pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
   unpinImage: (image) => call<void>('unpin_image', { image }),

@@ -302,6 +302,7 @@ impl AgentService {
             "image_profile" => json(self.image_profile(&args)?),
             "relate_images" => json(self.relate_images(&args)?),
             "image_calibration" => json(self.image_calibration(&args)?),
+            "sample_values" => json(self.sample_values(&args)?),
             "measure_image" => json(self.measure_image(&args)?),
             "pin_image" => json(self.pin_image(&args)?),
             "read_dataset" => json(self.read_dataset(&args)?),
@@ -1260,7 +1261,9 @@ impl AgentService {
                     .find(|pin| pin.info.handle == handle)
                     .map(|pin| pin.info)
             })
-            .ok_or(ov_session::SessionError::StaleImage(handle))?;
+            // Any other image the session holds (a raster overlay's values
+            // or coloured raster).
+            .map_or_else(|| session.image_info(handle), Ok)?;
         let bytes = encode_preview(&image, max_dimension);
         // The same reduction `encode_preview` applies.
         let step = image
@@ -1712,6 +1715,31 @@ impl AgentService {
         ))
     }
 
+    fn sample_values(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let handle = ImageHandle(
+            optional_u64(args, "image")?
+                .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
+        );
+        let coordinate = |name: &str| -> Result<u32, ToolError> {
+            optional_u64(args, name)?
+                .and_then(|v| u32::try_from(v).ok())
+                .ok_or_else(|| ToolError::invalid_arguments(format!("`{name}` is required")))
+        };
+        let (x, y) = (coordinate("x")?, coordinate("y")?);
+        let (_, session) = self.document_ref(args)?;
+        let values = session.sample_values(handle, x, y)?;
+        // NaN (no value) is not JSON: it is reported as null.
+        let values = values.map(|v| {
+            v.into_iter()
+                .map(|v| if v.is_finite() { json!(v) } else { Value::Null })
+                .collect::<Vec<_>>()
+        });
+        Ok(result(
+            "sample_values",
+            json!({"image": handle, "x": x, "y": y, "values": values}),
+        ))
+    }
+
     fn image_calibration(&mut self, args: &Args) -> Result<Value, ToolError> {
         let handle = ImageHandle(
             optional_u64(args, "image")?
@@ -1902,9 +1930,14 @@ fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
             if !output.overlays.is_empty() || output.overlay_error.is_some() {
                 let frames: std::collections::BTreeSet<&str> =
                     output.overlays.iter().map(|o| o.frame.as_str()).collect();
+                // Raster overlays are described, never transferred: their
+                // values and coloured raster are images of the run, read with
+                // `sample_values` and `get_image` (a bounded preview).
+                let rasters: Vec<&ov_core::RasterOverlay> =
+                    output.overlays.iter().flat_map(|o| &o.rasters).collect();
                 overlays.push(json!({
                     "node": node, "port": output.port, "overlays": output.overlays.len(),
-                    "frames": frames, "error": output.overlay_error,
+                    "frames": frames, "error": output.overlay_error, "rasters": rasters,
                 }));
             }
             if let Some(placement) = &output.placement {

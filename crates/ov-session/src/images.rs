@@ -51,6 +51,30 @@ pub struct ImageInfo {
     pub source: u64,
 }
 
+/// Exact values of pixel `(x, y)`: one per channel (a float field's value,
+/// NaN for no value). `None` outside the image.
+pub fn sample_values(image: &Image, x: u32, y: u32) -> Option<Vec<f64>> {
+    if x >= image.width() || y >= image.height() {
+        return None;
+    }
+    if image.format() == PixelFormat::Gray32F {
+        return image.float_at(x, y).map(|v| vec![f64::from(v)]);
+    }
+    let n = image.format().bytes_per_pixel();
+    let row = image.row(y as usize);
+    Some(
+        row[x as usize * n..(x as usize + 1) * n]
+            .iter()
+            .map(|v| f64::from(*v))
+            .collect(),
+    )
+}
+
+/// Most raster overlays a run (or a pause) stores for display.
+pub const MAX_RASTER_OVERLAYS: usize = 32;
+/// Most bytes of raster overlays (values and coloured raster) a run stores.
+pub const MAX_RASTER_BYTES: usize = 256 << 20;
+
 /// Most images a session keeps pinned.
 pub const MAX_PINNED_IMAGES: usize = 16;
 /// Most pixel bytes a session keeps pinned (images shared by several pins

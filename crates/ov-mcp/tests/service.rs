@@ -20,6 +20,7 @@ fn workspace(name: &str) -> PathBuf {
         "guarded-log",
         "foreground-ratio",
         "vision-studio",
+        "raster-overlays",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -1109,4 +1110,103 @@ fn a_workflow_from_a_template_is_written_under_a_root_and_the_template_is_kept()
     );
     assert_ne!(outside.code, "file-exists");
     assert!(!root.join("../escape.ovflow.json").exists());
+}
+
+#[test]
+fn raster_overlays_are_described_and_read_through_handles() {
+    let root = workspace("rasters");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "raster-overlays/raster_overlays.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let overlays = run["spatial"]["overlays"].as_array().unwrap();
+    let mask = overlays
+        .iter()
+        .find(|o| o["node"] == "mask_overlay")
+        .expect("the mask overlay");
+    let raster = &mask["rasters"][0];
+    assert_eq!(raster["kind"], "mask");
+    assert_eq!(raster["color_map"]["kind"], "single");
+    assert!(raster.get("image").is_none(), "no pixels in JSON: {raster}");
+    let values = raster["values"].as_u64().unwrap();
+    let display = raster["display"].as_u64().unwrap();
+
+    // The value at a point, without the raster.
+    let sampled = call(
+        &mut s,
+        "sample_values",
+        json!({"document": doc, "image": values, "x": 0, "y": 0}),
+    );
+    assert_eq!(sampled["values"].as_array().unwrap().len(), 1);
+    let outside = call(
+        &mut s,
+        "sample_values",
+        json!({"document": doc, "image": values, "x": 5000, "y": 0}),
+    );
+    assert!(outside["values"].is_null());
+
+    // The coloured raster as a bounded preview.
+    let preview = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": display, "max_dimension": 40}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(preview.images.len(), 1);
+    assert!(preview.json["mapping"]["preview_width"].as_u64().unwrap() <= 40);
+
+    // The raster's values relate to the image they were computed from, and
+    // the mask at half resolution at half scale.
+    let image = run["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["node"] == "load")
+        .expect("the loaded image")["image"]
+        .as_u64()
+        .unwrap();
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": image, "b": values}),
+    );
+    assert_eq!(
+        relation["relation"]["kind"], "same_acquisition",
+        "{relation}"
+    );
+    let half = overlays
+        .iter()
+        .find(|o| o["node"] == "half_overlay")
+        .unwrap()["rasters"][0]["values"]
+        .as_u64()
+        .unwrap();
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": image, "b": half}),
+    );
+    let scale = relation["relation"]["view"]["scale"].as_f64().unwrap();
+    assert!(
+        (scale - 0.5).abs() < 1e-9 || (scale - 2.0).abs() < 1e-9,
+        "{relation}"
+    );
+
+    // Uncalibrated: measurements are in pixels, and say so.
+    let calibration = call(
+        &mut s,
+        "image_calibration",
+        json!({"document": doc, "image": image}),
+    );
+    assert_eq!(calibration["calibration"]["status"], "uncalibrated");
+    let measured = call(
+        &mut s,
+        "measure_image",
+        json!({"document": doc, "image": image,
+               "shape": {"shape": "segment", "from": [0.0, 0.0], "to": [3.0, 4.0]}}),
+    );
+    assert_eq!(
+        measured["measurement"]["values"][0]["pixels"], 5.0,
+        "{measured}"
+    );
 }

@@ -39,10 +39,10 @@ pub use edit::{EditCommand, EditError, Position};
 pub use functions::{FunctionSummary, FunctionUse, function_index};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,
-    MAX_PINNED_BYTES, MAX_PINNED_IMAGES, MAX_REGION_LEVEL, MAX_REGION_PIXELS, PREVIEW_HEADER_LEN,
-    PREVIEW_MAGIC, PREVIEW_VERSION, PinError, PinnedImage, REGION_HEADER_LEN, REGION_MAGIC,
-    REGION_VERSION, RegionError, RegionRequest, encode_preview, encode_region, parse_image_request,
-    parse_preview_request,
+    MAX_PINNED_BYTES, MAX_PINNED_IMAGES, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS, MAX_REGION_LEVEL,
+    MAX_REGION_PIXELS, PREVIEW_HEADER_LEN, PREVIEW_MAGIC, PREVIEW_VERSION, PinError, PinnedImage,
+    REGION_HEADER_LEN, REGION_MAGIC, REGION_VERSION, RegionError, RegionRequest, encode_preview,
+    encode_region, float_range, parse_image_request, parse_preview_request, sample_values,
 };
 pub use layout::{
     CanvasComment, LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_COMMENT_TEXT,

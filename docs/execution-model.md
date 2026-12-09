@@ -166,6 +166,9 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `analysis-too-long` | (session) | `Session::image_profile` (over 100 000 samples), MCP `image_profile` (over 4096) | the profile has too many samples |
 | `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is a float field (`gray32f`): read its values instead |
 | `pixel-mapping-unsupported` | invalid_input | `std.image.crop`, ROI nodes, `std.fixture.locate` | the image's pixels are rotated, sheared or scaled in its frame in a way the node does not handle (ADR 0032) |
+| `invalid-raster-overlay` | invalid_input | `std.draw.mask`, `std.draw.heatmap`, `std.draw.raster`, `std.color_map.make` | a raster overlay that cannot be drawn as asked: wrong pixel format for its kind, a mask or label image interpolated, an empty value range, a malformed palette (ADR 0033) |
+| `overlay-not-renderable` | invalid_input | `std.draw.render` | an overlay cannot be rendered into the image: text (unless omitted explicitly), another frame, a raster of another acquisition, a float image (ADR 0033) |
+| `raster-overlay-limit` | (problem of a raster overlay, not an error) | session presenting a run | more raster overlays than a run stores (32, 256 MiB); the raster is listed without handles (ADR 0033) |
 | `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
 | `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a float field |
 | `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
