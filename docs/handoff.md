@@ -37,26 +37,40 @@ Last updated: 2026-12-09.
 - **Pins and comparison.** `Session::pin_image` (bounded, new handles,
   survives runs), MCP `pin_image`, viewer *Pin*/*Unpin*, a *Compare* pane
   with *Link views* for images of the same geometry. Component tests only.
+- **Graph productivity.** Copy/paste (`Session::copy_nodes`,
+  `paste_commands`: ordinary edit commands with fresh ids, applied as one
+  batch; Ctrl+C/Ctrl+V on the canvas) and visual node groups (layout
+  sidecar `groups`, `set_group`; version 3 only when a group exists; frames
+  on the canvas). Headless tests for both; desktop by component tests only.
+- **Overlay layers.** Layer list in the viewer (visibility, order, colour,
+  width, opacity, hide all, global opacity) and click-to-pick
+  (`viewer/layers.ts`, `OverlayLayers.svelte`). Presentation state only.
+  Component tests only.
 - CI on `f693af2` (run 48299699461): all five jobs green; the nine M1–M4
   scenarios and `large-image.mjs` (23 checks) pass and gate the build.
-  `roi-editing.mjs` is still `continue-on-error`: it passed 26 checks in
-  run 48298545560 (then the ratio-2 step timed out); in run 48299699461
-  the first wheel step did not reach the viewer. The latest push adds a
-  pause between pointer move and wheel, and the viewer re-reads the ratio
-  on resize; its result is pending.
+  `roi-editing.mjs` is still `continue-on-error`. Its runs so far: 26
+  checks then a ratio-2 timeout (48298545560, 48300598918: the page's
+  devicePixelRatio stayed 1 after `Emulation.setDeviceMetricsOverride`),
+  and 21 checks then wheel events lost (48301709882). Since then the
+  viewer also reads the ratio from a device-pixel-box ResizeObserver, a
+  timeout prints the page's own `devicePixelRatio`, and a wheel event that
+  changed nothing is resent (logged). Results pending.
 
 ## Next task
 
-1. Read the CI result of the latest push. When `roi-editing.mjs` passes
-   on the runner in full, remove its `continue-on-error` and update roadmap
-   M5 rows 5 and 52. If the ratio-2 step still times out, the scenario now
-   prints the viewer's snapshot: start from that.
-2. Continue M5 in the order of the specification: graph productivity
-   (groups that do not change semantics, copy/paste as an edit command with
-   fresh ids), overlay layer manager and styling, interactive geometry
-   creation, debugger, recomputation policies, datasets and batch
-   execution, functions and templates, the end-to-end demonstration.
-   Rows still `open` in the roadmap are not started.
+1. Read the CI result of the latest push for `roi-editing.mjs`. If the
+   page's own `devicePixelRatio` stays 1 under the emulation, WebView2 does
+   not apply `deviceScaleFactor` through CDP: then test ratio 2 another way
+   (e.g. `Emulation.setPageScaleFactor` is not the same thing; consider
+   documenting ratio 2 as component-tested only) and do not claim it. When
+   the scenario passes in full, remove its `continue-on-error` and update
+   M5 rows 5 and 52.
+2. Continue M5: overlays of other frames through placements (row 15),
+   styles carried by values and overlay construction nodes (rows 17–18),
+   interactive geometry creation (19–20), debugger (25–29), recomputation
+   policies (30–31), datasets and batch execution (32–41), functions and
+   templates (44), MCP for the new capabilities (46), the end-to-end
+   demonstration (48). Rows still `open` in the roadmap are not started.
 
 ## Verification environment
 
