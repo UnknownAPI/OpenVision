@@ -114,6 +114,11 @@ impl ImageStore {
             .or_else(|| self.pinned.get(&handle).map(|(image, _)| image))
     }
 
+    /// Releases one image of the last run; its handle becomes stale.
+    pub fn remove(&mut self, handle: ImageHandle) {
+        self.images.remove(&handle);
+    }
+
     /// Releases the images of the last run; pinned images stay. Their
     /// handles become stale.
     pub fn clear(&mut self) {

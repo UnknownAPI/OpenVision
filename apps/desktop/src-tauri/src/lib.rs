@@ -13,11 +13,12 @@ use ov_core::{
     CancellationToken, Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type,
 };
 use ov_session::{
-    BatchProgress, BatchReport, BatchRequest, Catalog, DatasetEdit, DatasetView, DiskStatus,
-    DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram,
-    ImageHandle, ImageRequest, LayoutUpdate, OpenDataset, PinnedImage, PixelRect,
-    PlacementCandidate, PortDirection, PortRef, Position, Profile, RunProgressView, RunView,
-    Session, SessionError, encode_preview, encode_region, parse_image_request,
+    BatchProgress, BatchReport, BatchRequest, Breakpoint, Catalog, DatasetEdit, DatasetView,
+    DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck,
+    ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRequest, LayoutUpdate, OpenDataset,
+    PauseView, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
+    Profile, RunProgressView, RunView, Session, SessionError, encode_preview, encode_region,
+    parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -31,6 +32,15 @@ struct AppState {
     dataset: Mutex<Option<OpenDataset>>,
     /// The batch in progress: its cancellation and the results so far.
     batch: Mutex<Option<BatchRun>>,
+    /// The debug run in progress, if any.
+    debug: Mutex<Option<DebugRun>>,
+}
+
+struct DebugRun {
+    control: Arc<DebugControl>,
+    /// The view of the current pause, so that polling it does not give
+    /// its images new handles each time.
+    shown: Option<PauseView>,
 }
 
 struct BatchRun {
@@ -44,6 +54,7 @@ impl AppState {
             session: Mutex::new(session),
             dataset: Mutex::new(None),
             batch: Mutex::new(None),
+            debug: Mutex::new(None),
         }
     }
 
@@ -59,6 +70,10 @@ impl AppState {
 
     fn batch(&self) -> MutexGuard<'_, Option<BatchRun>> {
         self.batch.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn debug(&self) -> MutexGuard<'_, Option<DebugRun>> {
+        self.debug.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -326,6 +341,79 @@ fn run_workflow(state: State<'_, AppState>) -> CommandResult<RunView> {
     state.session().finish_run(outcome).map_err(view)
 }
 
+/// Runs the workflow under the debugger (`docs/debugging.md`): the one
+/// real run, paused at `breakpoints` (and before its first node with
+/// `pause_at_start`). Returns when the run ends; meanwhile `debug_state`
+/// shows where it waits, `debug_command` moves it on and `cancel_run`
+/// stops it.
+#[tauri::command(async)]
+fn debug_workflow(
+    state: State<'_, AppState>,
+    breakpoints: Vec<Breakpoint>,
+    pause_at_start: bool,
+) -> CommandResult<RunView> {
+    let control = DebugControl::new(breakpoints, pause_at_start);
+    let job = state
+        .session()
+        .begin_run_with(&ov_session::RunRequest {
+            debug: Some(Arc::clone(&control)),
+            ..Default::default()
+        })
+        .map_err(view)?;
+    *state.debug() = Some(DebugRun {
+        control: Arc::clone(&control),
+        shown: None,
+    });
+    let outcome = job.execute();
+    {
+        // A newer debug run replaced this one's control: leave it alone.
+        let mut debug = state.debug();
+        if debug
+            .as_ref()
+            .is_some_and(|run| Arc::ptr_eq(&run.control, &control))
+        {
+            *debug = None;
+        }
+    }
+    state.session().finish_run(outcome).map_err(view)
+}
+
+/// Where the debug run waits, with the values of its graph; `None` while
+/// it runs or when there is none.
+#[tauri::command(async)]
+fn debug_state(state: State<'_, AppState>) -> Option<PauseView> {
+    let mut debug = state.debug();
+    let run = debug.as_mut()?;
+    let Some(point) = run.control.paused() else {
+        run.shown = None;
+        return None;
+    };
+    if let Some(shown) = run.shown.as_ref().filter(|s| s.sequence == point.sequence) {
+        return Some(shown.clone());
+    }
+    let shown = state.session().pause_view(point);
+    run.shown = Some(shown.clone());
+    Some(shown)
+}
+
+/// Continues, steps or pauses the debug run; false when the command does
+/// not apply (no debug run, or a step while it is running).
+#[tauri::command(async)]
+fn debug_command(state: State<'_, AppState>, command: DebugCommand) -> bool {
+    state
+        .debug()
+        .as_ref()
+        .is_some_and(|run| run.control.command(command))
+}
+
+/// Replaces the breakpoints of the debug run in progress, if any.
+#[tauri::command(async)]
+fn set_breakpoints(state: State<'_, AppState>, breakpoints: Vec<Breakpoint>) {
+    if let Some(run) = state.debug().as_ref() {
+        run.control.set_breakpoints(breakpoints);
+    }
+}
+
 fn dataset_error(error: ov_session::DatasetError) -> ErrorView {
     view(SessionError::Dataset(error))
 }
@@ -587,6 +675,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             cancel_run,
             run_progress,
             get_last_run,
+            debug_workflow,
+            debug_state,
+            debug_command,
+            set_breakpoints,
             new_dataset,
             open_dataset,
             close_dataset,

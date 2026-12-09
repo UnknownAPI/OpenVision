@@ -12,7 +12,7 @@ use ov_core::{
 };
 use ov_engine::{
     Binding, BodyChoices, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
-    OperationBody, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
+    OperationBody, PausePoint, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
     WorkflowFileError, backup_path, binding_dependencies, compile, expression_language,
     expression_position,
 };
@@ -258,6 +258,34 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub placement: Option<Placement>,
+}
+
+/// A run waiting in the debugger, as presented to a frontend
+/// ([`Session::pause_view`], `docs/debugging.md`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct PauseView {
+    /// Counts the pauses of the run, from 1.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub sequence: u64,
+    /// The subgraph runs the node is inside, outermost first; empty for a
+    /// node of the workflow's graph.
+    pub frames: Vec<ov_engine::DebugFrame>,
+    pub node: NodeId,
+    pub when: ov_engine::BreakWhen,
+    pub reason: ov_engine::PauseReason,
+    /// Outputs of the nodes of the paused node's graph that have run.
+    pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
+    /// Variables of that graph that hold a value.
+    pub variables: Vec<PausedVariable>,
+}
+
+/// The value of a variable while the run is paused.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct PausedVariable {
+    pub variable: VariableId,
+    pub value: ValueSummary,
 }
 
 /// A run output that could place values of one frame over an image of
@@ -563,6 +591,9 @@ pub struct RunRequest {
     pub budget: Budget,
     /// Stops the run when cancelled; a new token when absent.
     pub cancel: Option<CancellationToken>,
+    /// Runs under a debugger: breakpoints, pause and stepping
+    /// (`docs/debugging.md`).
+    pub debug: Option<Arc<ov_engine::DebugControl>>,
 }
 
 /// One open workflow document with its layout, history and last run.
@@ -592,6 +623,8 @@ pub struct Session {
     undo: Vec<Workflow>,
     redo: Vec<Workflow>,
     images: ImageStore,
+    /// Handles of the images of the last [`PauseView`].
+    pause_images: Vec<ImageHandle>,
     last_run: Option<RunView>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
@@ -621,6 +654,7 @@ impl Session {
             undo: Vec::new(),
             redo: Vec::new(),
             images: ImageStore::default(),
+            pause_images: Vec::new(),
             last_run: None,
             cancel: None,
             progress: None,
@@ -1531,6 +1565,7 @@ impl Session {
                 },
                 resources: self.resources.clone(),
                 progress: Some(progress),
+                debug: request.debug.clone(),
             },
         ))
     }
@@ -1546,6 +1581,7 @@ impl Session {
         self.cancel = None;
         self.progress = None;
         self.images.clear();
+        self.pause_images.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let view = self.output_view(port, &value);
@@ -1565,6 +1601,38 @@ impl Session {
         };
         self.last_run = Some(view.clone());
         Ok(view)
+    }
+
+    /// Presents a paused debug run. Images of the previous pause view are
+    /// released; those of this one get handles until the next pause or run.
+    pub fn pause_view(&mut self, point: PausePoint) -> PauseView {
+        for handle in std::mem::take(&mut self.pause_images) {
+            self.images.remove(handle);
+        }
+        let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
+        for (node, port, value) in point.values {
+            let view = self.output_view(port, &value);
+            if let Some(image) = &view.image {
+                self.pause_images.push(image.handle);
+            }
+            node_outputs.entry(node).or_default().push(view);
+        }
+        PauseView {
+            sequence: point.sequence,
+            frames: point.frames,
+            node: point.node,
+            when: point.when,
+            reason: point.reason,
+            node_outputs,
+            variables: point
+                .variables
+                .into_iter()
+                .map(|(variable, value)| PausedVariable {
+                    variable,
+                    value: value.summary(),
+                })
+                .collect(),
+        }
     }
 
     fn output_view(&mut self, port: PortId, value: &Value) -> OutputView {

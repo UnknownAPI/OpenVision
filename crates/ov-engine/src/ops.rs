@@ -75,9 +75,13 @@ impl Body {
                 "subgraphs are nested more than {limit} levels deep"
             )));
         }
-        let report = self
-            .executor
-            .run_nested(inputs, host, ctx.cancellation(), ctx.base_dir());
+        let report = self.executor.run_nested(
+            inputs,
+            host,
+            (&self.subgraph, label, iteration),
+            ctx.cancellation(),
+            ctx.base_dir(),
+        );
         let failure = match report.status {
             RunStatus::Completed => None,
             RunStatus::Cancelled => Some(NodeError::cancelled()),

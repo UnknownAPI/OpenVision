@@ -1,0 +1,285 @@
+//! Debug execution: breakpoints, pausing and stepping inside one real run,
+//! verified through public APIs only.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod structured;
+
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ov_core::{CancellationToken, NodeId, SubgraphId, Value};
+use ov_engine::{
+    BreakWhen, Breakpoint, Budget, DebugCommand, DebugControl, ExecutionReport, NodeStatus,
+    PausePoint, PauseReason, RunOptions, RunStatus, Validity, Workflow,
+};
+use serde_json::json;
+use structured::*;
+
+/// `first` records 1, `call` runs `add_two` (whose node is `sum`), `last`
+/// records 2. Both records are side effects.
+fn traced() -> Workflow {
+    workflow(json!({
+        "inputs": {"start": {"type": "core.int"}},
+        "outputs": {"y": {"type": "core.int", "source": {"node": "last", "port": "x"}}},
+        "subgraphs": {"add_two": add_two()},
+        "nodes": {
+            "first": {"type": "test.record", "type_version": 1,
+                      "inputs": {"n": {"const": 1}, "x": {"input": "start"}}},
+            "call": {"call": "add_two",
+                     "inputs": {"x": {"connection": {"node": "first", "port": "x"}}}},
+            "last": {"type": "test.record", "type_version": 1,
+                     "inputs": {"n": {"const": 2},
+                                "x": {"connection": {"node": "call", "port": "total"}}}}
+        }
+    }))
+}
+
+struct Debugged {
+    control: Arc<DebugControl>,
+    cancel: CancellationToken,
+    log: Log,
+    run: thread::JoinHandle<ExecutionReport>,
+}
+
+fn debug(
+    workflow: &Workflow,
+    breakpoints: Vec<Breakpoint>,
+    pause_at_start: bool,
+    budget: Budget,
+) -> Debugged {
+    let (registry, log) = registry_with_log();
+    let mut executor = executor(workflow, &registry);
+    let control = DebugControl::new(breakpoints, pause_at_start);
+    let cancel = CancellationToken::new();
+    let options = RunOptions {
+        cancel: cancel.clone(),
+        budget,
+        debug: Some(Arc::clone(&control)),
+        ..RunOptions::default()
+    };
+    let inputs = inputs(&[("start", Value::Int(5))]);
+    let run = thread::spawn(move || executor.run(&inputs, &options));
+    Debugged {
+        control,
+        cancel,
+        log,
+        run,
+    }
+}
+
+/// Waits until the run pauses for the `sequence`th time.
+fn paused(control: &DebugControl, sequence: u64) -> PausePoint {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        if let Some(point) = control.paused().filter(|p| p.sequence == sequence) {
+            return point;
+        }
+        assert!(Instant::now() < deadline, "the run did not pause");
+        thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn breakpoint(node: &'static str, when: BreakWhen) -> Breakpoint {
+    Breakpoint {
+        subgraph: None,
+        node: NodeId::from_static(node),
+        when,
+    }
+}
+
+fn value_of<'a>(point: &'a PausePoint, node: &str, port: &str) -> Option<&'a Value> {
+    point
+        .values
+        .iter()
+        .find(|(n, p, _)| n.as_str() == node && p.as_str() == port)
+        .map(|(_, _, value)| value)
+}
+
+#[test]
+fn a_breakpoint_pauses_the_one_real_run_and_shows_the_values_computed_so_far() {
+    let wf = traced();
+    let d = debug(
+        &wf,
+        vec![
+            breakpoint("call", BreakWhen::Before),
+            breakpoint("call", BreakWhen::After),
+        ],
+        false,
+        Budget::default(),
+    );
+    let before = paused(&d.control, 1);
+    assert_eq!(before.node.as_str(), "call");
+    assert_eq!(before.when, BreakWhen::Before);
+    assert_eq!(before.reason, PauseReason::Breakpoint);
+    assert!(before.frames.is_empty() && before.subgraph().is_none());
+    assert!(matches!(
+        value_of(&before, "first", "x"),
+        Some(Value::Int(5))
+    ));
+    assert!(value_of(&before, "call", "total").is_none(), "not run yet");
+    // The node before it has executed exactly once; the one after not yet.
+    assert_eq!(d.log.lock().unwrap().clone(), ["1"]);
+
+    assert!(d.control.command(DebugCommand::Continue));
+    let after = paused(&d.control, 2);
+    assert_eq!(after.when, BreakWhen::After);
+    assert!(matches!(
+        value_of(&after, "call", "total"),
+        Some(Value::Int(7))
+    ));
+    assert_eq!(d.log.lock().unwrap().clone(), ["1"]);
+
+    assert!(d.control.command(DebugCommand::Continue));
+    let report = d.run.join().unwrap();
+    assert_eq!(report.status, RunStatus::Completed);
+    assert_eq!(int(&report, "y"), 7);
+    // Every side effect happened once: nothing was re-run for the debugger.
+    assert_eq!(d.log.lock().unwrap().clone(), ["1", "2"]);
+    assert!(d.control.paused().is_none());
+}
+
+#[test]
+fn stepping_over_into_and_out_of_a_subgraph_moves_forward_through_the_run() {
+    let wf = traced();
+    let d = debug(&wf, Vec::new(), true, Budget::default());
+    let start = paused(&d.control, 1);
+    assert_eq!(
+        (start.node.as_str(), start.reason),
+        ("first", PauseReason::Pause)
+    );
+    // A step or continue applies only while paused; pause always does.
+    assert!(d.control.command(DebugCommand::StepOver));
+    assert!(!d.control.command(DebugCommand::StepOver));
+
+    let over = paused(&d.control, 2);
+    assert_eq!(
+        (over.node.as_str(), over.reason),
+        ("call", PauseReason::Step)
+    );
+    assert!(d.control.command(DebugCommand::StepInto));
+
+    let inside = paused(&d.control, 3);
+    assert_eq!(inside.node.as_str(), "sum");
+    assert_eq!(inside.frames.len(), 1);
+    assert_eq!(inside.frames[0].node.as_str(), "call");
+    assert_eq!(inside.subgraph(), Some(&SubgraphId::from_static("add_two")));
+    assert!(d.control.command(DebugCommand::StepOut));
+
+    let out = paused(&d.control, 4);
+    assert_eq!(out.node.as_str(), "last");
+    assert!(out.frames.is_empty());
+    assert!(matches!(
+        value_of(&out, "call", "total"),
+        Some(Value::Int(7))
+    ));
+    // Stepping out of the outermost graph runs to the end.
+    assert!(d.control.command(DebugCommand::StepOut));
+    let report = d.run.join().unwrap();
+    assert_eq!(report.status, RunStatus::Completed);
+    assert_eq!(d.log.lock().unwrap().clone(), ["1", "2"]);
+}
+
+#[test]
+fn step_over_runs_a_subgraph_without_pausing_inside_it_and_breakpoints_hold_in_subgraphs() {
+    let wf = traced();
+    let inner = Breakpoint {
+        subgraph: Some(SubgraphId::from_static("add_two")),
+        node: NodeId::from_static("sum"),
+        when: BreakWhen::After,
+    };
+    let d = debug(&wf, vec![inner], true, Budget::default());
+    paused(&d.control, 1);
+    assert!(d.control.command(DebugCommand::StepOver));
+    paused(&d.control, 2);
+    // Stepping over `call` still stops at the breakpoint inside it.
+    assert!(d.control.command(DebugCommand::StepOver));
+    let hit = paused(&d.control, 3);
+    assert_eq!(
+        (hit.node.as_str(), hit.when, hit.reason),
+        ("sum", BreakWhen::After, PauseReason::Breakpoint)
+    );
+    assert!(matches!(value_of(&hit, "sum", "sum"), Some(Value::Int(7))));
+    // Breakpoints change while paused; without any, the run goes to its end.
+    d.control.set_breakpoints(Vec::new());
+    assert!(d.control.breakpoints().is_empty());
+    assert!(d.control.command(DebugCommand::Continue));
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Completed);
+}
+
+#[test]
+fn cancelling_a_paused_run_ends_it_invalid_without_running_the_paused_node() {
+    let wf = traced();
+    let d = debug(
+        &wf,
+        vec![breakpoint("last", BreakWhen::Before)],
+        false,
+        Budget::default(),
+    );
+    paused(&d.control, 1);
+    d.cancel.cancel();
+    let report = d.run.join().unwrap();
+    assert_eq!(report.status, RunStatus::Cancelled);
+    assert!(matches!(
+        report.outputs[&ov_core::InterfaceId::from_static("y")].validity,
+        Validity::Invalid { .. }
+    ));
+    assert_ne!(node_report(&report, "last").status, NodeStatus::Ok);
+    assert_eq!(d.log.lock().unwrap().clone(), ["1"]);
+    assert!(d.control.paused().is_none());
+}
+
+#[test]
+fn time_spent_paused_does_not_count_against_the_budget_or_the_durations() {
+    let wf = traced();
+    let budget = Budget {
+        max_duration: Some(Duration::from_millis(500)),
+        ..Budget::default()
+    };
+    let d = debug(&wf, Vec::new(), true, budget);
+    paused(&d.control, 1);
+    assert!(d.control.command(DebugCommand::StepInto));
+    paused(&d.control, 2);
+    assert!(d.control.command(DebugCommand::StepInto));
+    paused(&d.control, 3);
+    thread::sleep(Duration::from_millis(700));
+    assert!(d.control.command(DebugCommand::Continue));
+    let report = d.run.join().unwrap();
+    assert_eq!(report.status, RunStatus::Completed, "{report:?}");
+    assert!(report.total_duration < Duration::from_millis(500));
+    assert!(node_report(&report, "call").duration < Duration::from_millis(500));
+}
+
+#[test]
+fn a_pause_asked_for_while_running_stops_before_the_next_node() {
+    let wf = traced();
+    let d = debug(
+        &wf,
+        vec![breakpoint("first", BreakWhen::After)],
+        false,
+        Budget::default(),
+    );
+    paused(&d.control, 1);
+    // Pause while paused changes nothing; a continue then a pause stops at
+    // the next node.
+    assert!(d.control.command(DebugCommand::Pause));
+    assert!(d.control.command(DebugCommand::Continue));
+    // The run may already be past `call` by the time the pause is asked;
+    // whatever it stops at, it stops before a node.
+    let report = if d.control.command(DebugCommand::Pause) {
+        let deadline = Instant::now() + Duration::from_millis(200);
+        while d.control.paused().is_none() && !d.run.is_finished() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+        if let Some(point) = d.control.paused() {
+            assert_eq!(point.when, BreakWhen::Before);
+            assert_eq!(point.reason, PauseReason::Pause);
+            d.control.command(DebugCommand::Continue);
+        }
+        d.run.join().unwrap()
+    } else {
+        d.run.join().unwrap()
+    };
+    assert_eq!(report.status, RunStatus::Completed);
+}

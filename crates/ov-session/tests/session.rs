@@ -2194,3 +2194,64 @@ fn pasted_expressions_follow_the_copied_nodes() {
     // Unknown nodes are refused, and nothing is copied.
     assert!(s.copy_nodes(None, &[node("nowhere")]).is_err());
 }
+
+/// A debug run through the session pauses in the one real run; the paused
+/// view carries the values computed so far, images with handles, and the
+/// finished run is stored like any other.
+#[test]
+fn a_debug_run_pauses_and_presents_the_values_computed_so_far() {
+    use ov_engine::{BreakWhen, Breakpoint, DebugCommand, DebugControl};
+    let project = TempProject::new("debug-run");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let control = DebugControl::new(
+        [Breakpoint {
+            subgraph: None,
+            node: node("threshold"),
+            when: BreakWhen::Before,
+        }],
+        false,
+    );
+    let request = ov_session::RunRequest {
+        inputs: [(
+            interface("image_path"),
+            Literal::String("sample.ppm".into()),
+        )]
+        .into_iter()
+        .collect(),
+        debug: Some(std::sync::Arc::clone(&control)),
+        ..Default::default()
+    };
+    let job = s.begin_run_with(&request).unwrap();
+    let worker = std::thread::spawn(move || job.execute());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let point = loop {
+        if let Some(point) = control.paused() {
+            break point;
+        }
+        assert!(std::time::Instant::now() < deadline, "no pause");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    let view = s.pause_view(point.clone());
+    assert_eq!(view.node, node("threshold"));
+    assert!(view.frames.is_empty());
+    assert!(!view.node_outputs.contains_key(&node("threshold")));
+    let gray = &view.node_outputs[&node("gray")][0];
+    let handle = gray.image.as_ref().expect("an image").handle;
+    assert!(s.image(handle).is_ok(), "the paused image can be fetched");
+    // A newer view of the pause releases the images of the previous one.
+    let again = s.pause_view(point);
+    assert!(s.image(handle).is_err());
+    let newer = again.node_outputs[&node("gray")][0]
+        .image
+        .as_ref()
+        .unwrap()
+        .handle;
+    assert!(s.image(newer).is_ok());
+
+    assert!(control.command(DebugCommand::Continue));
+    let run = s.finish_run(worker.join().unwrap()).unwrap();
+    assert_eq!(run.report.status, ov_engine::RunStatus::Completed);
+    assert!(run.node_outputs.contains_key(&node("threshold")));
+    assert!(s.image(newer).is_err(), "a finished run replaces the pause");
+}
