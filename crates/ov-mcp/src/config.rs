@@ -1,0 +1,196 @@
+//! What the server may do: the permission profile and the directories it
+//! may read and write.
+
+use std::path::{Component, Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::error::ToolError;
+
+/// What a tool needs. Profiles are cumulative: each allows what the one
+/// before it allows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Permission {
+    /// Read the catalog, workflow files under the roots and the documents
+    /// the server has open; compute without running (validation, dry runs,
+    /// overlays, extension agent tools).
+    Read,
+    /// Change open documents in memory (edits, undo, redo). Nothing is
+    /// written to disk.
+    Edit,
+    /// Execute workflows, test suites and benchmarks. Nodes that run may
+    /// read the files the workflow names (see `docs/agent-permissions.md`).
+    Run,
+    /// Write workflow files under the roots.
+    Write,
+}
+
+impl Permission {
+    pub fn name(self) -> &'static str {
+        match self {
+            Permission::Read => "read",
+            Permission::Edit => "edit",
+            Permission::Run => "run",
+            Permission::Write => "write",
+        }
+    }
+
+    /// The profile of that name: everything up to and including it.
+    pub fn parse_profile(name: &str) -> Option<Self> {
+        match name {
+            "read" => Some(Permission::Read),
+            "edit" => Some(Permission::Edit),
+            "run" => Some(Permission::Run),
+            "write" | "full" => Some(Permission::Write),
+            _ => None,
+        }
+    }
+}
+
+/// Limits and policy of one server.
+#[derive(Clone, Debug, Serialize)]
+pub struct Config {
+    /// Canonical directories; every path a tool names must lie inside one.
+    pub roots: Vec<PathBuf>,
+    /// The highest permission granted.
+    pub profile: Permission,
+    pub max_documents: usize,
+    /// The longest side of an image preview.
+    pub max_preview_dimension: u32,
+    /// Applied to every run that does not ask for less.
+    pub max_run_duration_ms: u64,
+    pub max_run_operations: u64,
+    pub max_benchmark_iterations: u32,
+    /// The most items one page of a listing holds.
+    pub max_page: usize,
+}
+
+impl Config {
+    /// A configuration with default limits for `roots`, which must exist.
+    pub fn new(roots: &[PathBuf], profile: Permission) -> Result<Self, String> {
+        if roots.is_empty() {
+            return Err("at least one root directory is needed".into());
+        }
+        let mut canonical = Vec::new();
+        for root in roots {
+            let path = root
+                .canonicalize()
+                .map_err(|e| format!("root {}: {e}", root.display()))?;
+            if !path.is_dir() {
+                return Err(format!("root {} is not a directory", path.display()));
+            }
+            canonical.push(path);
+        }
+        Ok(Self {
+            roots: canonical,
+            profile,
+            max_documents: 8,
+            max_preview_dimension: 1024,
+            max_run_duration_ms: 60_000,
+            max_run_operations: 10_000_000,
+            max_benchmark_iterations: 1000,
+            max_page: 100,
+        })
+    }
+
+    pub fn allows(&self, permission: Permission) -> bool {
+        permission <= self.profile
+    }
+
+    pub fn require(&self, permission: Permission, tool: &str) -> Result<(), ToolError> {
+        if self.allows(permission) {
+            return Ok(());
+        }
+        Err(ToolError::new(
+            "permission-denied",
+            format!(
+                "`{tool}` needs the `{}` permission; this server runs with the `{}` profile",
+                permission.name(),
+                self.profile.name()
+            ),
+        ))
+    }
+
+    /// An existing file or directory under a root. Relative paths are
+    /// taken from the first root; links are followed before the check.
+    pub fn existing(&self, path: &str) -> Result<PathBuf, ToolError> {
+        let candidate = self.join(path)?;
+        let resolved = candidate
+            .canonicalize()
+            .map_err(|e| ToolError::new("not-found", format!("{}: {e}", self.shown(&candidate))))?;
+        self.inside(&resolved, path)?;
+        Ok(resolved)
+    }
+
+    /// A file that may not exist yet, in an existing directory under a root.
+    pub fn writable(&self, path: &str) -> Result<PathBuf, ToolError> {
+        let candidate = self.join(path)?;
+        let (Some(parent), Some(name)) = (candidate.parent(), candidate.file_name()) else {
+            return Err(ToolError::invalid_arguments(format!(
+                "`{path}` names no file"
+            )));
+        };
+        let parent = parent
+            .canonicalize()
+            .map_err(|e| ToolError::new("not-found", format!("the directory of `{path}`: {e}")))?;
+        let resolved = parent.join(name);
+        self.inside(&resolved, path)?;
+        if resolved.is_dir() {
+            return Err(ToolError::invalid_arguments(format!(
+                "`{path}` is a directory"
+            )));
+        }
+        Ok(resolved)
+    }
+
+    fn join(&self, path: &str) -> Result<PathBuf, ToolError> {
+        if path.is_empty() || path.contains('\0') {
+            return Err(ToolError::invalid_arguments("an empty or invalid path"));
+        }
+        let given = Path::new(path);
+        let joined = if given.is_absolute() {
+            given.to_path_buf()
+        } else {
+            self.roots[0].join(given)
+        };
+        // `..` is resolved by canonicalisation; a parent of a file that does
+        // not exist yet is canonicalised too, so it cannot escape a root.
+        if joined
+            .components()
+            .any(|c| matches!(c, Component::Prefix(_)))
+            && !given.is_absolute()
+        {
+            return Err(ToolError::invalid_arguments(format!(
+                "`{path}` is not a plain path"
+            )));
+        }
+        Ok(joined)
+    }
+
+    fn inside(&self, resolved: &Path, given: &str) -> Result<(), ToolError> {
+        if self.roots.iter().any(|root| resolved.starts_with(root)) {
+            Ok(())
+        } else {
+            Err(ToolError::new(
+                "path-outside-roots",
+                format!("`{given}` is outside the directories this server may use"),
+            ))
+        }
+    }
+
+    /// A path as tools report it: relative to the root that holds it.
+    pub fn shown(&self, path: &Path) -> String {
+        for root in &self.roots {
+            if let Ok(relative) = path.strip_prefix(root) {
+                let text = relative.to_string_lossy().replace('\\', "/");
+                return if self.roots.len() == 1 {
+                    text
+                } else {
+                    format!("{}/{text}", root.display())
+                };
+            }
+        }
+        path.display().to_string()
+    }
+}

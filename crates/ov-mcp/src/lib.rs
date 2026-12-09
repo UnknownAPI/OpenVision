@@ -1,0 +1,35 @@
+//! The OpenVision MCP server: the catalog, the editing session and the
+//! engine offered to AI agents and other programs as Model Context
+//! Protocol tools (ADR 0026).
+//!
+//! [`AgentService`] holds the tools and is independent of MCP; [`McpServer`]
+//! adapts it to the protocol (rmcp, stdio). The service only uses
+//! `ov-session` and `ov-engine`: it neither validates nor executes
+//! workflows itself.
+
+pub mod config;
+pub mod error;
+pub mod png;
+pub mod server;
+pub mod service;
+pub mod tools;
+
+use std::sync::Arc;
+
+pub use config::{Config, Permission};
+pub use error::ToolError;
+pub use server::McpServer;
+pub use service::{AgentService, ToolOutput};
+
+/// The version of every result schema (`openvision.mcp.*`).
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// The registry of statically linked extensions, as the CLI and the
+/// desktop compose it.
+pub fn registry() -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
+    let mut registry = ov_core::Registry::with_core()?;
+    registry.load(&ov_std::StdExtension)?;
+    registry.load(&ov_ext_example::ExampleExtension)?;
+    registry.load(&ov_ext_example::ExampleSpatialExtension)?;
+    Ok(Arc::new(registry))
+}
