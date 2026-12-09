@@ -87,7 +87,17 @@ are not in the manifest yet because nothing would enforce them.
   `processing`, `cancelled`, `internal`. (`budget` is raised by the engine
   when a run exceeds its limits; `NodeError::path` is filled in by the engine
   when the node ran inside a subgraph.)
-- Never mutate inputs. Images are immutable; produce a new one.
+- Never mutate inputs. Images are immutable; produce a new one. If every
+  output pixel stays where its input pixel was (a filter, a threshold),
+  finish with `.derived_from(&input)` so the result keeps the input's frame,
+  origin and source; for a crop, also move the origin with `with_spatial`.
+  An image built without it is a new acquisition in frame `image`, which
+  fixtures found in the input refuse (see
+  [ADR 0023](adr/0023-fixtures-and-image-metadata.md); `example.image.invert`
+  keeps the metadata, `example.image.flip`, which moves pixels, does not).
+- Give a failure a stable code with `NodeError::with_code` when callers or
+  tests should tell it apart (listed in
+  [execution-model.md](execution-model.md#node-error-codes)).
 - Resolve relative file paths with `ctx.resolve_path`.
 - Declare capabilities truthfully. A node that reads a file or device is not
   `deterministic`; one that writes anything has `side_effects`.

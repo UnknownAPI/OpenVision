@@ -2090,6 +2090,275 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Fixtures",
+        "description": "The fields of a Fixture.",
+        "display_name": "Fixture Fields",
+        "id": "std.fixture.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fixture",
+            "id": "value",
+            "type": "std.fixture"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "From the fixture frame to the image frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "description": "The acquisition the pose was found in; none for a static fixture.",
+            "display_name": "Source",
+            "id": "source",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "A dynamic fixture from a pose found in an image (for example built from features with `std.transform.from_points`): the pose must map into the image's frame, and the fixture fits only images of the same acquisition.",
+        "display_name": "Fixture from Pose",
+        "id": "std.fixture.found_in",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "A dynamic fixture from the foreground (non-zero) pixels of a mask: the origin of the fixture frame is their centroid, its x axis their principal axis, pointing towards the longer tail of the part. Fails with `localization-failed` when there are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` when Orient is set and the region has no distinct axis (a disc). There is no fallback to an earlier pose.",
+        "display_name": "Locate Part",
+        "id": "std.fixture.locate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "default": "part",
+            "description": "The name of the frame the fixture defines.",
+            "display_name": "Fixture Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": 1,
+            "description": "The fewest foreground pixels that count as a part.",
+            "display_name": "Minimum Area",
+            "id": "min_area",
+            "type": "core.int"
+          },
+          {
+            "default": true,
+            "description": "Take the orientation from the region; otherwise the fixture is only translated.",
+            "display_name": "Orient",
+            "id": "orient",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          },
+          {
+            "description": "The number of foreground pixels.",
+            "display_name": "Area",
+            "id": "area",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "Builds a Fixture from its fields.",
+        "display_name": "Make Fixture",
+        "id": "std.fixture.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "From the fixture frame to the image frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "The acquisition the pose was found in; none for a static fixture.",
+            "display_name": "Source",
+            "id": "source",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "value",
+            "type": "std.fixture"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "A fixture placed relative to another: Pose maps the child frame into the parent fixture's frame. The result maps the child frame into the image and keeps the parent's source, so it is as static or dynamic as the parent. Fails with `frame-mismatch` unless Pose maps into the parent's fixture frame.",
+        "display_name": "Nest Fixture",
+        "id": "std.fixture.nest",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Parent",
+            "id": "parent",
+            "type": "std.fixture"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fixtures",
+        "description": "The transform from the fixture frame into the frame of the image, after checking that the fixture belongs to the image: the image must be in the fixture's image frame (`frame-mismatch`) and, for a dynamic fixture, of the same acquisition (`stale-fixture`).",
+        "display_name": "Fixture Pose in Image",
+        "id": "std.fixture.pose_for",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": "std.fixture"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Frames",
         "description": "The fields of a Frame Tree.",
         "display_name": "Frame Tree Fields",
@@ -2996,6 +3265,46 @@
     {
       "definition": {
         "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "The pixels whose centres lie inside an axis-aligned rectangle given in the image's frame, clipped to the image. The crop keeps the frame and source and records its offset as its origin, so positions found in it are in the frame's coordinates. Fails with `roi-outside-image` when no pixel is covered and `frame-mismatch` when the rectangle is in another frame.",
+        "display_name": "Crop Image",
+        "id": "std.image.crop",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "rectangle",
+            "type": "std.rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
           "deterministic": false,
           "side_effects": false,
           "stateful": false
@@ -3010,6 +3319,13 @@
             "description": "File to load.",
             "display_name": "Path",
             "id": "path",
+            "type": "core.string"
+          },
+          {
+            "default": "image",
+            "description": "The coordinate frame of the pixel coordinates. Each loaded image is its own source for fixtures.",
+            "display_name": "Frame",
+            "id": "frame",
             "type": "core.string"
           }
         ],
@@ -3034,7 +3350,92 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0.",
+        "description": "Where an image is: the frame of its pixel coordinates, the position of the corner of pixel (0, 0) in it, and the source (the identity of the acquisition the pixels came from, shared by images derived from it).",
+        "display_name": "Image Placement",
+        "id": "std.image.placement",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "description": "",
+            "display_name": "Source",
+            "id": "source",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "The same pixels (shared, not copied) declared to be in another coordinate frame, for example the name of the camera that took them. Origin and source are kept.",
+        "display_name": "Set Image Frame",
+        "id": "std.image.set_frame",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
         "display_name": "Threshold",
         "id": "std.image.threshold",
         "inputs": [
@@ -3081,7 +3482,7 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored.",
+        "description": "Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. Frame, origin and source are kept.",
         "display_name": "Convert to Grayscale",
         "id": "std.image.to_grayscale",
         "inputs": [
@@ -7738,6 +8139,44 @@
       "invariants": [
         "All its points are in one frame.",
         "The radius is a finite number and not negative."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The pose of a part in an image: the transform from the fixture frame (`pose.from`) to the image frame (`pose.to`), and the source of the image it was found in (none for a static fixture, which fits every image of that frame).",
+      "display_name": "Fixture",
+      "fields": [
+        {
+          "description": "From the fixture frame to the image frame.",
+          "display_name": "Pose",
+          "id": "pose",
+          "type": "std.transform2d"
+        },
+        {
+          "default": null,
+          "description": "The acquisition the pose was found in; none for a static fixture.",
+          "display_name": "Source",
+          "id": "source",
+          "type": {
+            "args": [
+              "core.int"
+            ],
+            "type": "core.optional"
+          }
+        }
+      ],
+      "id": "std.fixture",
+      "invariants": [
+        "The fixture frame differs from the image frame and the source is not negative."
       ],
       "kind": "struct",
       "params": []

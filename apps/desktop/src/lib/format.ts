@@ -51,7 +51,10 @@ export function formatValue(value: ValueSummary | null | undefined, types?: Type
         return `${formatNumber(value.value)} ${value.symbol}`;
     }
   }
-  if ('width' in value) return `image ${value.width}×${value.height} ${value.format}`;
+  if ('width' in value) {
+    const origin = value.origin_x !== 0 || value.origin_y !== 0 ? ` at (${formatNumber(value.origin_x)}, ${formatNumber(value.origin_y)})` : '';
+    return `image ${value.width}×${value.height} ${value.format} in ${value.frame}${origin}`;
+  }
   return value.display;
 }
 

@@ -95,6 +95,7 @@
     "load": {
       "expressions": {},
       "inputs": {
+        "frame": "core.string",
         "path": "core.string"
       },
       "outputs": {

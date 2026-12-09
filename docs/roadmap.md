@@ -269,11 +269,11 @@ desktop e2e suite needs Windows and was not run for them). Status values: **done
 | 15 | Valid transformations compose correctly | done | `std.transform.compose` equals stepwise application for several points; chaining in the wrong order fails: std `transforms_compose_in_order_and_invert` |
 | 16 | Valid transformations invert correctly | done | `std.transform.invert` reverses direction and maps points back; a round trip is exactly the identity: std `transforms_compose_in_order_and_invert` |
 | 17 | Invalid transformations produce structured errors | done | invariants reject zero/negative scale, non-identity self-transforms and invalid names; nodes fail with stable codes (`degenerate-transform`, `frame-unknown`, `frame-unreachable`, `inconsistent-frames`); `NodeError.code` survives subgraph calls and is checkable by test suites: std `invalid_transforms_are_rejected_with_reasons`; engine `a_node_error_code_survives_a_subgraph_call_and_can_be_expected_by_a_test` |
-| 18 | Static fixtures work | open | |
-| 19 | Dynamic fixtures work | open | |
-| 20 | Nested fixtures work | open | |
-| 21 | Invalid fixtures cannot silently reuse stale poses | open | |
-| 22 | Spatial metadata propagates through supported image operations | open | |
+| 18 | Static fixtures work | done | a constant `std.fixture` (no source) fits every image of its frame and is refused for another frame (`frame-mismatch`); invariant requires its own frame ([ADR 0023](adr/0023-fixtures-and-image-metadata.md)): std `a_static_fixture_fits_every_image_of_its_frame` |
+| 19 | Dynamic fixtures work | done | `std.fixture.locate` finds centroid and principal axis (direction from the third moment) on synthetic parts; a point fixed to the part follows a 35 px / 30° move within 0.5 px, and a half turn is told apart: std `a_dynamic_fixture_follows_the_part` |
+| 20 | Nested fixtures work | done | `std.fixture.nest` composes a child pose with a dynamic parent, keeps the parent's source, refuses a pose into another frame: std `a_nested_fixture_is_placed_relative_to_its_parent` |
+| 21 | Invalid fixtures cannot silently reuse stale poses | done | fixtures record the source (pixel hash) of their image; `pose_for` on another acquisition fails with `stale-fixture`, derived images of the same acquisition pass; no part fails with `localization-failed` instead of keeping a pose: std `a_fixture_cannot_be_reused_on_another_acquisition_or_without_a_part`. Repeated runs of one workflow are covered by the M4.7 example (row 47) |
+| 22 | Spatial metadata propagates through supported image operations | done | frame, origin and source in `ov-core` `Image`; load sets the frame, grayscale/threshold keep it, crop moves the origin so a fixture found in a crop equals the one in the full image; metadata changes share pixels: std `spatial_metadata_propagates_through_image_operations`; core `spatial_metadata_changes_without_copying_pixels`, `the_source_identifies_the_acquisition_and_survives_derivation`; image frame shown in the desktop viewer and inspector (`format.test.ts`) |
 | 23 | ROI types can be registered and inspected | open | |
 | 24 | ROIs can bind to variables and upstream values | open | |
 | 25 | Fixture-relative ROIs follow component translation | open | |

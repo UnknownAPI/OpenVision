@@ -208,7 +208,10 @@ selector, recursively), so a type from a new extension needs no frontend code. S
 See [ADR 0005](adr/0005-image-ownership.md). `Image` is an immutable,
 reference-counted buffer with width, height, `PixelFormat` (`gray8`, `rgb8`,
 `rgba8`, interleaved) and stride. Cloning shares pixels. Serializing a `Value`
-holding an image yields metadata only, at any nesting depth.
+holding an image yields metadata only, at any nesting depth. Each image also
+carries spatial metadata — its coordinate frame, the position of pixel (0, 0)
+in that frame and the source (acquisition identity) — which can change
+without copying pixels ([ADR 0023](adr/0023-fixtures-and-image-metadata.md)).
 
 ## Planned
 

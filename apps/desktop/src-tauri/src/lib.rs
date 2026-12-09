@@ -326,7 +326,7 @@ mod tests {
         run.node_outputs
             .values()
             .flatten()
-            .find_map(|output| output.image)
+            .find_map(|output| output.image.clone())
             .expect("the example produces images")
     }
 

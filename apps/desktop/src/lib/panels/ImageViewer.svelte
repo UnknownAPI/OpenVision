@@ -215,6 +215,10 @@
   <div class="flex h-5 shrink-0 items-center gap-3 border-t px-2 font-mono text-[10px] text-muted-foreground" data-testid="image-info">
     {#if current}
       <span>{current.info.width}×{current.info.height} {current.info.format}</span>
+      <span title="The coordinate frame of the pixel coordinates" data-testid="image-frame"
+        >frame {current.info.frame}{#if current.info.origin_x !== 0 || current.info.origin_y !== 0}
+          at ({current.info.origin_x}, {current.info.origin_y}){/if}</span
+      >
       {#if preview && preview.width !== preview.sourceWidth}
         <span title="The preview was subsampled for display">preview {preview.width}×{preview.height}</span>
       {/if}

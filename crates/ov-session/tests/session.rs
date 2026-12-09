@@ -1096,7 +1096,7 @@ fn example_run_exposes_intermediate_images_through_handles() {
     assert!(run.report.nodes.iter().all(|n| n.status == NodeStatus::Ok));
 
     let image_of =
-        |run: &ov_session::RunView, id: &str| run.node_outputs[&node(id)][0].image.unwrap();
+        |run: &ov_session::RunView, id: &str| run.node_outputs[&node(id)][0].image.clone().unwrap();
     let loaded = image_of(&run, "load");
     assert_eq!(
         (loaded.width, loaded.height, loaded.format),

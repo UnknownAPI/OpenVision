@@ -460,6 +460,9 @@ impl Value {
                 width: image.width(),
                 height: image.height(),
                 format: image.format(),
+                frame: image.frame().to_owned(),
+                origin_x: image.spatial().origin_x,
+                origin_y: image.spatial().origin_y,
             },
             Value::Enum(value) => ValueSummary::Composite(CompositeSummary::Enum {
                 ty: value.ty.clone(),
@@ -632,6 +635,11 @@ pub enum ValueSummary {
         width: u32,
         height: u32,
         format: PixelFormat,
+        /// The coordinate frame of the pixel coordinates.
+        frame: String,
+        /// The position of pixel (0, 0) in `frame`.
+        origin_x: f64,
+        origin_y: f64,
     },
     Opaque {
         #[serde(rename = "type")]
@@ -807,7 +815,7 @@ mod tests {
         let json = serde_json::to_string(&Value::Image(image)).unwrap();
         assert_eq!(
             json,
-            r#"{"type":"core.image","width":2,"height":1,"format":"gray8"}"#
+            r#"{"type":"core.image","width":2,"height":1,"format":"gray8","frame":"image","origin_x":0.0,"origin_y":0.0}"#
         );
     }
 

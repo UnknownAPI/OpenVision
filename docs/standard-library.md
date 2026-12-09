@@ -23,6 +23,12 @@ parameter resolved per node instance
 | `std.control.assert` | condition: Bool, message: String = "the assertion does not hold" | passed: Bool | Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition. |
 | `std.control.fail` | message: String = "this must not be reached", like: T | value: T | Always fails with the message (a processing failure) and never produces its output. For the branch of an If or Match that must not be reached: the output has the type the branch has to produce. |
 | `std.control.require` | condition: Bool, value: T, message: String = "the requirement is not met" | value: T | Passes the value on when the condition is true and fails with the message when it is false (an invalid-input failure). |
+| `std.fixture.fields` | value: std.fixture | pose: std.transform2d, source: Optional<Int> | The fields of a Fixture. |
+| `std.fixture.found_in` | pose: std.transform2d, image: Image | fixture: std.fixture | A dynamic fixture from a pose found in an image (for example built from features with `std.transform.from_points`): the pose must map into the image's frame, and the fixture fits only images of the same acquisition. |
+| `std.fixture.locate` | mask: Image, frame: String = "part", min_area: Int = 1, orient: Bool = true | fixture: std.fixture, area: Int | A dynamic fixture from the foreground (non-zero) pixels of a mask: the origin of the fixture frame is their centroid, its x axis their principal axis, pointing towards the longer tail of the part. Fails with `localization-failed` when there are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` when Orient is set and the region has no distinct axis (a disc). There is no fallback to an earlier pose. |
+| `std.fixture.make` | pose: std.transform2d, source: Optional<Int> | value: std.fixture | Builds a Fixture from its fields. |
+| `std.fixture.nest` | parent: std.fixture, pose: std.transform2d | fixture: std.fixture | A fixture placed relative to another: Pose maps the child frame into the parent fixture's frame. The result maps the child frame into the image and keeps the parent's source, so it is as static or dynamic as the parent. Fails with `frame-mismatch` unless Pose maps into the parent's fixture frame. |
+| `std.fixture.pose_for` | fixture: std.fixture, image: Image | transform: std.transform2d | The transform from the fixture frame into the frame of the image, after checking that the fixture belongs to the image: the image must be in the fixture's image frame (`frame-mismatch`) and, for a dynamic fixture, of the same acquisition (`stale-fixture`). |
 | `std.frame_tree.fields` | value: std.frame_tree | transforms: List<std.transform2d> | The fields of a Frame Tree. |
 | `std.frame_tree.make` | transforms: List<std.transform2d> | value: std.frame_tree | Builds a Frame Tree from its fields. |
 | `std.frames.resolve` | tree: std.frame_tree, from: String, to: String | transform: std.transform2d | The transform from frame From to frame To through their nearest common ancestor in the tree (the identity when they are the same frame). Fails with `frame-unknown` for a frame the tree does not have and `frame-unreachable` when the two frames have no common ancestor. |
@@ -45,7 +51,10 @@ parameter resolved per node instance
 | `std.geometry.translate` | point: std.point2d, offset: std.vector2d | point: std.point2d | The point moved by a vector. |
 | `std.geometry.vector_between` | from: std.point2d, to: std.point2d | vector: std.vector2d | The displacement from one point to another. |
 | `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
-| `std.image.load` | path: String | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
+| `std.image.crop` | image: Image, rectangle: std.rectangle | image: Image | The pixels whose centres lie inside an axis-aligned rectangle given in the image's frame, clipped to the image. The crop keeps the frame and source and records its offset as its origin, so positions found in it are in the frame's coordinates. Fails with `roi-outside-image` when no pixel is covered and `frame-mismatch` when the rectangle is in another frame. |
+| `std.image.load` | path: String, frame: String = "image" | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
+| `std.image.placement` | image: Image | frame: String, origin: std.point2d, source: Int | Where an image is: the frame of its pixel coordinates, the position of the corner of pixel (0, 0) in it, and the source (the identity of the acquisition the pixels came from, shared by images derived from it). |
+| `std.image.set_frame` | image: Image, frame: String | image: Image | The same pixels (shared, not copied) declared to be in another coordinate frame, for example the name of the camera that took them. Origin and source are kept. |
 | `std.image.threshold` | image: Image, threshold: Int = 128, mode: std.image.threshold_mode = "binary" | image: Image | Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. |
 | `std.image.to_grayscale` | image: Image | image: Image | Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. |
 | `std.length.convert` | value: std.length, unit: std.length.unit = "m" | value: std.length | The same Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
@@ -258,3 +267,16 @@ fails when a signature is missing from this table.
   frames through their nearest common ancestor. Failures carry the codes
   `frame-mismatch`, `frame-unknown`, `frame-unreachable`,
   `degenerate-transform`, `inconsistent-frames` and `invalid-transform`.
+- **Image metadata and fixtures** ([ADR 0023](adr/0023-fixtures-and-image-metadata.md)).
+  Every image carries the frame of its pixel coordinates (default `image`),
+  the position of the corner of pixel (0, 0) in it (non-zero for a crop) and
+  a source identifying the acquisition (a hash of its pixels). Grayscale and
+  threshold keep all three; crop keeps frame and source and moves the
+  origin, so positions found in a crop are in the full image's coordinates;
+  an image made by an operation that does not pass them on is a new source.
+  `std.fixture` is the pose of a part frame in an image frame plus the
+  source it was found in (none for a static fixture). `locate` takes the
+  centroid and principal axis of a mask's foreground, pointing towards the
+  heavier tail; `nest` places a frame relative to a fixture;
+  `pose_for(fixture, image)` is the checked way to a transform and fails
+  with `stale-fixture` for another acquisition.

@@ -23,14 +23,20 @@
       {
         "image": {
           "format": "gray8",
+          "frame": "image",
           "handle": 2,
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "width": 4
         },
         "port": "image",
         "value": {
           "format": "gray8",
+          "frame": "image",
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "type": "core.image",
           "width": 4
         }
@@ -40,14 +46,20 @@
       {
         "image": {
           "format": "gray8",
+          "frame": "image",
           "handle": 3,
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "width": 4
         },
         "port": "image",
         "value": {
           "format": "gray8",
+          "frame": "image",
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "type": "core.image",
           "width": 4
         }
@@ -57,14 +69,20 @@
       {
         "image": {
           "format": "rgb8",
+          "frame": "image",
           "handle": 1,
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "width": 4
         },
         "port": "image",
         "value": {
           "format": "rgb8",
+          "frame": "image",
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "type": "core.image",
           "width": 4
         }
@@ -81,14 +99,20 @@
       {
         "image": {
           "format": "gray8",
+          "frame": "image",
           "handle": 4,
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "width": 4
         },
         "port": "image",
         "value": {
           "format": "gray8",
+          "frame": "image",
           "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
           "type": "core.image",
           "width": 4
         }
@@ -104,7 +128,7 @@
         "node": "load",
         "node_type": "std.image.load",
         "outputs": {
-          "image": "Image(4x4 rgb8)"
+          "image": "Image(4x4 rgb8 in `image`)"
         },
         "status": "ok"
       },
@@ -114,7 +138,7 @@
         "node": "gray",
         "node_type": "std.image.to_grayscale",
         "outputs": {
-          "image": "Image(4x4 gray8)"
+          "image": "Image(4x4 gray8 in `image`)"
         },
         "status": "ok"
       },
@@ -124,7 +148,7 @@
         "node": "invert",
         "node_type": "example.image.invert",
         "outputs": {
-          "image": "Image(4x4 gray8)"
+          "image": "Image(4x4 gray8 in `image`)"
         },
         "status": "ok"
       },
@@ -134,7 +158,7 @@
         "node": "threshold",
         "node_type": "std.image.threshold",
         "outputs": {
-          "image": "Image(4x4 gray8)"
+          "image": "Image(4x4 gray8 in `image`)"
         },
         "status": "ok"
       },

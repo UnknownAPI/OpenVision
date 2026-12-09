@@ -28,7 +28,7 @@ pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
     TypeId, TypeVarId, UnitId, VariableId, VariantId,
 };
-pub use image::{Image, ImageError, PixelFormat};
+pub use image::{DEFAULT_IMAGE_FRAME, Image, ImageError, ImageSpatial, PixelFormat};
 pub use node::{
     Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,
