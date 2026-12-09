@@ -472,7 +472,7 @@ fn output(id: &'static str, name: &str, ty: impl Into<Type>) -> OutputDefinition
     OutputDefinition::new(PortId::from_static(id), name, ty)
 }
 
-fn roi_inputs(definition: NodeDefinition) -> NodeDefinition {
+pub(crate) fn roi_inputs(definition: NodeDefinition) -> NodeDefinition {
     definition
         .with_input(input("image", "Image", core_types::IMAGE))
         .with_input(

@@ -18,6 +18,8 @@ parameter resolved per node instance
 | `std.area.convert` | value: std.area, unit: std.area.unit = "m2" | value: std.area | The same Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
 | `std.area.from_number` | number: Float, unit: std.area.unit = "m2" | value: std.area | Attaches a unit to a number, giving a Area. |
 | `std.area.to_number` | value: std.area, unit: std.area.unit = "m2" | number: Float | The magnitude of a Area in the chosen unit, as a plain number. |
+| `std.calibration.fields` | value: std.calibration | frame: String, pixel_size: std.length | The fields of a Calibration. |
+| `std.calibration.make` | frame: String = "image", pixel_size: std.length | value: std.calibration | Builds a Calibration from its fields. |
 | `std.circle.fields` | value: std.circle | center: std.point2d, radius: Float | The fields of a Circle. |
 | `std.circle.make` | center: std.point2d, radius: Float | value: std.circle | Builds a Circle from its fields. |
 | `std.control.assert` | condition: Bool, message: String = "the assertion does not hold" | passed: Bool | Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition. |
@@ -101,6 +103,12 @@ parameter resolved per node instance
 | `std.math.multiply` | a: Float, b: Float | result: Float | A × B. |
 | `std.math.round` | value: Float | result: Int | The nearest integer; halves round away from zero. Fails when the value is not finite or outside the integer range. |
 | `std.math.subtract` | a: Float, b: Float | result: Float | A − B. |
+| `std.measure.area` | roi: std.region, calibration: std.calibration | area: std.area | The physical area of a region through the calibration of its frame, in the square of the pixel size's unit (square metres where there is none). Fails with `calibration-mismatch` when the calibration is for another frame. |
+| `std.measure.distance` | a: std.point2d, b: std.point2d, calibration: std.calibration | distance: std.length | The physical distance between two points of one frame, through the calibration of that frame, in the unit of its pixel size. Fails with `calibration-mismatch` when the calibration is for another frame. |
+| `std.measure.foreground_area` | image: Image, roi: std.region, fixture: Optional<std.fixture>, clipping: std.roi.clipping = "clip", calibration: std.calibration | area: std.area, pixels: std.pixel_area | The area of the foreground (non-zero pixels) of a gray8 mask inside a region, through the calibration of the image's frame: the pixel count times the square of the pixel size. The region is placed through the fixture if one is given. Fails with `calibration-mismatch` when the calibration is for another frame than the image's. |
+| `std.measure.pixel_area` | roi: std.region | area: std.pixel_area | The area of a region (even-odd rule) in square units of its frame (square pixels for an image frame). Geometric, not a pixel count: see `std.roi.statistics`. |
+| `std.measure.pixel_distance` | a: std.point2d, b: std.point2d | distance: std.pixel_length | The distance between two points of one frame, in units of that frame (pixels for an image frame). Fails with `frame-mismatch` for points in different frames. |
+| `std.measure.within_tolerance` | value: Q, nominal: Q, below: Q, above: Q | ok: Bool, deviation: Q where Q: quantity | Whether a measured quantity lies in [nominal − below, nominal + above], and its deviation from the nominal value in the unit of the measurement. Outside is `false`, a rejected part; a measurement that failed makes this node fail, an invalid inspection. Negative tolerances fail with `invalid-tolerance`. |
 | `std.optional.is_present` | optional: Optional<T> | result: Bool | True when the optional holds a value. |
 | `std.optional.none` |  | optional: Optional<T> | An optional that holds nothing. Choose the value type in the inspector. |
 | `std.optional.require` | optional: Optional<T> | value: T | The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected. |
@@ -311,3 +319,15 @@ fails when a signature is missing from this table.
   centre and sets width and height in the rectangle's own axes); a rotated
   rectangle adds `rotate` (turns its x axis towards the handle and sets the
   width; the angle is written in degrees); polygons `v0`, `v1`, ….
+- **Measurements.** Measurements say what they are: a distance or area in
+  the units of a frame is a pixel quantity (`std.pixel_length` in `px`,
+  `std.pixel_area` in `px2`), a physical one a `std.length` or `std.area`.
+  There is deliberately no conversion between the two: the only way from
+  pixels to millimetres is a `std.calibration` (`frame`, `pixel_size`, a
+  positive length), and the physical nodes fail with `calibration-mismatch`
+  when its frame is not the frame of the points, region or image measured.
+  A calibration is square pixels of one size, without lens distortion or
+  perspective; the result is in the unit of `pixel_size` (its square for
+  areas). `std.measure.within_tolerance` returns `ok = false` for a value
+  outside its tolerance, a rejected part, and fails only when it cannot
+  decide (a failed input, `invalid-tolerance`), an invalid inspection.

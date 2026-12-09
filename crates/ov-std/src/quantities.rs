@@ -37,7 +37,7 @@ const FACTOR: PortId = PortId::from_static("factor");
 const DIVISOR: PortId = PortId::from_static("divisor");
 const RESULT: PortId = PortId::from_static("result");
 
-fn unit(id: &'static str, symbol: &str, name: &str, factor: f64) -> UnitDefinition {
+pub(crate) fn unit(id: &'static str, symbol: &str, name: &str, factor: f64) -> UnitDefinition {
     UnitDefinition::new(UnitId::from_static(id), symbol, name, factor)
 }
 
@@ -132,11 +132,11 @@ pub(crate) fn input_radians(ctx: &ExecContext<'_>, port: &str) -> Result<f64, No
         .ok_or_else(|| NodeError::internal(format!("input `{port}` is not an angle")))
 }
 
-fn q() -> Type {
+pub(crate) fn q() -> Type {
     Type::var(TypeVarId::from_static("q"))
 }
 
-fn quantity_param() -> TypeParameter {
+pub(crate) fn quantity_param() -> TypeParameter {
     TypeParameter::new(TypeVarId::from_static("q"), "Quantity")
         .with_constraint(Capability::Quantity)
         .with_description("Any quantity type, e.g. a length or an angle.")

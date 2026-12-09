@@ -2010,6 +2010,85 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Measurement",
+        "description": "The fields of a Calibration.",
+        "display_name": "Calibration Fields",
+        "id": "std.calibration.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "value",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame whose units it calibrates.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "The length of one unit of the frame.",
+            "display_name": "Pixel Size",
+            "id": "pixel_size",
+            "type": "std.length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "Builds a Calibration from its fields.",
+        "display_name": "Make Calibration",
+        "id": "std.calibration.make",
+        "inputs": [
+          {
+            "default": "image",
+            "description": "The frame whose units it calibrates.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The length of one unit of the frame.",
+            "display_name": "Pixel Size",
+            "id": "pixel_size",
+            "type": "std.length"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Calibration",
+            "id": "value",
+            "type": "std.calibration"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Geometry",
         "description": "The fields of a Circle.",
         "display_name": "Circle Fields",
@@ -5653,6 +5732,317 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Measurement",
+        "description": "The physical area of a region through the calibration of its frame, in the square of the pixel size's unit (square metres where there is none). Fails with `calibration-mismatch` when the calibration is for another frame.",
+        "display_name": "Area",
+        "id": "std.measure.area",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The physical distance between two points of one frame, through the calibration of that frame, in the unit of its pixel size. Fails with `calibration-mismatch` when the calibration is for another frame.",
+        "display_name": "Distance",
+        "id": "std.measure.distance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "std.length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The area of the foreground (non-zero pixels) of a gray8 mask inside a region, through the calibration of the image's frame: the pixel count times the square of the pixel size. The region is placed through the fixture if one is given. Fails with `calibration-mismatch` when the calibration is for another frame than the image's.",
+        "display_name": "Foreground Area",
+        "id": "std.measure.foreground_area",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "In the image's frame, or in the fixture's frame.",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          },
+          {
+            "default": null,
+            "description": "Places a region given in the fixture's frame; checked against the image.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "clip",
+            "description": "",
+            "display_name": "Clipping",
+            "id": "clipping",
+            "type": "std.roi.clipping"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "std.calibration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.area"
+          },
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "std.pixel_area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The area of a region (even-odd rule) in square units of its frame (square pixels for an image frame). Geometric, not a pixel count: see `std.roi.statistics`.",
+        "display_name": "Area in Pixels",
+        "id": "std.measure.pixel_area",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "roi",
+            "type": "std.region"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.pixel_area"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "The distance between two points of one frame, in units of that frame (pixels for an image frame). Fails with `frame-mismatch` for points in different frames.",
+        "display_name": "Distance in Pixels",
+        "id": "std.measure.pixel_distance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "std.pixel_length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Measurement",
+        "description": "Whether a measured quantity lies in [nominal − below, nominal + above], and its deviation from the nominal value in the unit of the measurement. Outside is `false`, a rejected part; a measurement that failed makes this node fail, an invalid inspection. Negative tolerances fail with `invalid-tolerance`.",
+        "display_name": "Within Tolerance",
+        "id": "std.measure.within_tolerance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Measured",
+            "id": "value",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Nominal",
+            "id": "nominal",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Tolerance Below",
+            "id": "below",
+            "type": {
+              "var": "q"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Tolerance Above",
+            "id": "above",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Within",
+            "id": "ok",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Deviation",
+            "id": "deviation",
+            "type": {
+              "var": "q"
+            }
+          }
+        ],
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "Any quantity type, e.g. a length or an angle.",
+            "display_name": "Quantity",
+            "id": "q"
+          }
+        ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Collections/Optional",
         "description": "True when the optional holds a value.",
         "display_name": "Is Present",
@@ -8665,6 +9055,39 @@
           "id": "um2"
         }
       ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The physical size of one unit of a coordinate frame: in an image frame, the size a pixel covers on the part. Uniform and without lens distortion.",
+      "display_name": "Calibration",
+      "fields": [
+        {
+          "default": "image",
+          "description": "The frame whose units it calibrates.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        },
+        {
+          "description": "The length of one unit of the frame.",
+          "display_name": "Pixel Size",
+          "id": "pixel_size",
+          "type": "std.length"
+        }
+      ],
+      "id": "std.calibration",
+      "invariants": [
+        "The frame is a valid frame name and the pixel size is a positive, finite length."
+      ],
+      "kind": "struct",
+      "params": []
     },
     {
       "capabilities": {
