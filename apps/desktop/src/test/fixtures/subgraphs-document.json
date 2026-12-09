@@ -105,6 +105,29 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "scale": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.math.multiply"
+      ],
+      "nodes": 1,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "again",
+          "role": "body",
+          "scope": null
+        },
+        {
+          "node": "first",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
   "inputs_revision": 0,
   "layout": {
     "nodes": {

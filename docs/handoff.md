@@ -77,20 +77,27 @@ Last updated: 2026-12-09.
   `Session::create_geometry` (through a placement too), Tauri
   `create_geometry`; viewer draw tool (click, drag, clicks) with backend
   previews, one edit per drawing; std geometry and the example annulus
-  (ADR 0030). Component tests on Linux; `roi-editing.mjs` draws a circle
-  (Windows CI).
-- CI run 48312297247 on `3232bc0` (debugger): green, all twelve scenarios.
+  (ADR 0030). Component tests on Linux; `roi-editing.mjs` draws, undoes
+  and redoes a circle with real mouse input (CI run 48313891776 on
+  `a3b2722`, 33 checks). MCP `create_geometry` and the gesture in
+  `search_catalog`.
+- **Functions.** `DocumentState::functions` (`ov_session::function_index`):
+  where each subgraph is used at any depth, what it runs, recursion, node
+  types; `duplicate_subgraph`; MCP view `functions`; the node library
+  shows uses (opening one goes to its graph and selects the node),
+  dependencies and a duplicate button. Headless and component tests only.
+- CI run 48313891776 on `a3b2722` (drawing): green, all twelve scenarios.
+  CI run 48312297247 on `3232bc0` (debugger): green, all twelve scenarios.
   CI run 48309559437 on `00bd64d` (recomputation): green. CI run
   48308538123 on `3ecbe97`: all eleven scenarios passed, `roi-editing.mjs`
   with 29 checks; every scenario gates the build.
 
 ## Next task
 
-1. Read the CI result of the latest push (first run of the drawing step
-   of `roi-editing.mjs`).
+1. Read the CI result of the latest push.
 2. Continue M5: drawing with modifiers and numeric entry, the rest of the
    debugger (run to node, paused images in the viewer without pinning),
-   functions and templates (44), shared services and restrictions (45, 47),
+   function categories and templates, shared services and restrictions (45, 47),
    the end-to-end demonstration (48), compatibility and test rows (49, 51).
    A built-app scenario for the Dataset tab would need a way to open a
    dataset without the native dialog. Rows still `open` in the roadmap are

@@ -13,6 +13,7 @@ import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { Fragment } from '$lib/bindings/Fragment';
+import type { FunctionUse } from '$lib/bindings/FunctionUse';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
@@ -449,6 +450,7 @@ export class AppModel {
         command.op === 'set_metadata' ||
         command.op === 'set_subgraph' ||
         command.op === 'remove_subgraph' ||
+        command.op === 'duplicate_subgraph' ||
         command.op === 'add_operation' ||
         command.op === 'within';
       return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
@@ -579,6 +581,36 @@ export class AppModel {
     const created = await this.edit({ op: 'set_subgraph', id, name: '', description: '' });
     if (created) this.enterSubgraph(id);
     return created;
+  }
+
+  /**
+   * Copies a subgraph under the first free id `<id>_copy`, `<id>_copy_2`, …
+   * and returns that id, or null when the backend refused.
+   */
+  async duplicateSubgraph(id: SubgraphId): Promise<SubgraphId | null> {
+    const taken = this.doc?.workflow.subgraphs ?? {};
+    let to = `${id}_copy`;
+    for (let n = 2; taken[to] !== undefined; n++) to = `${id}_copy_${n}`;
+    const name = taken[id]?.name;
+    const copied = await this.edit({ op: 'duplicate_subgraph', from: id, to, name: name ? `${name} (copy)` : null });
+    return copied ? to : null;
+  }
+
+  /**
+   * Shows the node that uses a subgraph, in the graph it is in. The way
+   * there follows the first use of each enclosing subgraph, as the
+   * backend's function index lists them.
+   */
+  openUse(use: FunctionUse): void {
+    const functions = this.doc?.functions ?? {};
+    const path: SubgraphId[] = [];
+    for (let scope = use.scope; scope !== null && !path.includes(scope); ) {
+      path.unshift(scope);
+      scope = functions[scope]?.used_by[0]?.scope ?? null;
+    }
+    this.leaveTo(0);
+    for (const subgraph of path) this.enterSubgraph(subgraph);
+    this.focusNode(use.node);
   }
 
   /**

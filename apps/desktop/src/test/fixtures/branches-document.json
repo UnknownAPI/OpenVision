@@ -132,6 +132,50 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "divide": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.math.divide"
+      ],
+      "nodes": 1,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "by_mode",
+          "role": "default",
+          "scope": null
+        },
+        {
+          "node": "safe",
+          "role": "then",
+          "scope": null
+        }
+      ]
+    },
+    "multiply": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.math.multiply"
+      ],
+      "nodes": 1,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "by_mode",
+          "role": "case binary",
+          "scope": null
+        },
+        {
+          "node": "safe",
+          "role": "else",
+          "scope": null
+        }
+      ]
+    }
+  },
   "inputs_revision": 0,
   "layout": {
     "nodes": {

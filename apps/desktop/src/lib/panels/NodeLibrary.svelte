@@ -7,6 +7,7 @@
   import { Input } from '$lib/components/ui/input';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Copy from '@lucide/svelte/icons/copy';
   import { NODE_MIME, SUBGRAPH_MIME } from '$lib/graph/dnd';
   import { groupLibrary } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -35,6 +36,11 @@
   });
 
   let newSubgraph = $state('');
+
+  // The subgraph whose uses and dependencies are shown, from the backend's
+  // function index.
+  let expanded = $state<string | null>(null);
+  const functions = $derived(model.doc?.functions ?? {});
 
   async function extract() {
     const id = newSubgraph.trim();
@@ -74,6 +80,45 @@
         <div class="min-w-0 flex-1">
           <div class="truncate text-xs">{subgraph.name}</div>
           <div class="line-clamp-2 text-[10px] text-muted-foreground">{subgraph.description || subgraph.id}</div>
+          <button
+            class="text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            title="Show where this subgraph is used and what it depends on"
+            aria-expanded={expanded === subgraph.id}
+            data-testid="function-uses-{subgraph.id}"
+            onclick={() => (expanded = expanded === subgraph.id ? null : subgraph.id)}
+          >
+            {(functions[subgraph.id]?.used_by.length ?? 0) === 1 ? '1 use' : `${functions[subgraph.id]?.used_by.length ?? 0} uses`}
+            {#if functions[subgraph.id]?.recursive}· recursive{/if}
+          </button>
+          {#if expanded === subgraph.id && functions[subgraph.id]}
+            {@const info = functions[subgraph.id]!}
+            <ul class="mt-0.5 space-y-0.5" data-testid="function-details-{subgraph.id}">
+              {#each info.used_by as use (`${use.scope ?? ''}/${use.node}/${use.role}`)}
+                <li>
+                  <button
+                    class="truncate font-mono text-[10px] hover:text-foreground hover:underline"
+                    title="Show this node in its graph"
+                    data-testid="function-use-{subgraph.id}-{use.node}"
+                    onclick={() => model.openUse(use)}
+                  >
+                    {use.scope ?? 'workflow'} › {use.node}{use.role === 'body' ? '' : ` (${use.role})`}
+                  </button>
+                </li>
+              {:else}
+                <li class="text-[10px] text-muted-foreground">Not used</li>
+              {/each}
+              {#if info.depends_on.length > 0}
+                <li class="text-[10px] text-muted-foreground" data-testid="function-depends-{subgraph.id}">
+                  Runs: {info.depends_on.join(', ')}
+                </li>
+              {/if}
+              {#if info.node_types.length > 0}
+                <li class="text-[10px] text-muted-foreground" data-testid="function-node-types-{subgraph.id}">
+                  Nodes: {info.node_types.join(', ')}
+                </li>
+              {/if}
+            </ul>
+          {/if}
         </div>
         <button
           class="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
@@ -90,6 +135,14 @@
           onclick={() => model.addCall(subgraph.id)}
         >
           <Plus class="size-3.5" />
+        </button>
+        <button
+          class="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+          title="Copy this subgraph under a new id (nothing runs the copy yet)"
+          aria-label="Duplicate subgraph {subgraph.id}"
+          onclick={() => model.duplicateSubgraph(subgraph.id)}
+        >
+          <Copy class="size-3" />
         </button>
         <button
           class="mt-0.5 p-0.5 text-muted-foreground hover:text-destructive"

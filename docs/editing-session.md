@@ -87,7 +87,7 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_metadata` | `name`, `description` |
 | `insert_node` | optional `id`, `node` (as in the file: of a `type` or a `call`), optional `position` |
 | `set_order` | `node`, `after` — the nodes it must run after |
-| `set_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `id` ([subgraphs.md](subgraphs.md#editing)) |
+| `set_subgraph` / `duplicate_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `from`, `to`, `name` / `id` ([subgraphs.md](subgraphs.md#editing)) |
 | `within` | `subgraph`, `command` — a graph command applied inside a subgraph |
 | `replace_node` | `node`, `with` — replaces what a node is and its bindings, keeping id, position and references ([control-flow.md](control-flow.md#editing)) |
 | `set_body` | `node`, `role` (`"then"`, `"else"`, `"body"`, `"fallback"`, `"default"` or `{"case": <value>}`), `subgraph` — the subgraph a structured operation runs in that role; `null` leaves an optional role empty or removes a case; a new case value adds one. Refused with `invalid-body` (unknown role, a required role left empty, a case that does not exist), `invalid-case` (a value not of the matched type), `unknown-subgraph` |

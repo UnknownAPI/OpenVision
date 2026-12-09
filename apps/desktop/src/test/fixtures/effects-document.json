@@ -124,6 +124,42 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "root": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.control.require",
+        "std.math.abs"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "guard",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    },
+    "zero": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "example.journal.append",
+        "std.math.abs"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "guard",
+          "role": "fallback",
+          "scope": null
+        }
+      ]
+    }
+  },
   "inputs_revision": 2,
   "layout": {
     "nodes": {

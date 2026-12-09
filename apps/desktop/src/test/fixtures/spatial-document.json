@@ -35,6 +35,25 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "inner": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.circle.make",
+        "std.image.load"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "call",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
   "inputs_revision": 0,
   "layout": {
     "nodes": {

@@ -399,6 +399,23 @@ fn inspection_views_are_derived_from_the_document() {
     );
     assert_eq!(only["result"]["nodes"].as_object().unwrap().len(), 1);
 
+    // Subgraphs as functions: who runs them and what they use.
+    let functions = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "functions"}),
+    );
+    let measure = &functions["result"]["functions"]["measure"];
+    let users: Vec<&str> = measure["used_by"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["node"].as_str().unwrap())
+        .collect();
+    assert_eq!(users, ["block", "ring"], "{functions}");
+    assert!(measure["used_by"][0]["scope"].is_null());
+    assert!(!measure["node_types"].as_array().unwrap().is_empty());
+
     let unknown = fail(
         &mut s,
         "inspect_workflow",

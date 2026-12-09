@@ -163,6 +163,7 @@ Edit commands ([editing-session.md](editing-session.md)):
 | `op` | Fields |
 | --- | --- |
 | `set_subgraph` | `id`, `name`, `description` — creates an empty subgraph or renames one |
+| `duplicate_subgraph` | `from`, `to`, optional `name` — copies interface, variables and nodes (node ids kept) under a new id; refused (`duplicate-subgraph`) when `to` exists. Nothing runs the copy yet |
 | `remove_subgraph` | `id` — refused (`subgraph_in_use`) while a node calls it |
 | `insert_node` | optional `id`, `node` (a node as in the file: `{"call": "scale", …}` or `{"type": …}`), optional `position` |
 | `set_order` | `node`, `after` |
@@ -181,11 +182,30 @@ The layout sidecar (format version 2) stores positions and a viewport per
 subgraph under `subgraphs`; `{"op": "within", "subgraph": …, "update": …}`
 moves nodes, sets the viewport or collapses a node there.
 
+## Subgraphs as reusable functions
+
+`DocumentState::functions` (`ov_session::function_index`, derived on every
+state, never stored) describes every subgraph as a function:
+
+- `used_by`: every node that runs it, at any depth, as `scope` (the graph
+  the node is in, `null` for the workflow's own), `node` and `role`
+  (`body`, `then`, `case 0`, …);
+- `calls`: the subgraphs its own nodes run; `depends_on`: every subgraph it
+  runs at any depth; `recursive`: it runs itself (a compile error);
+- `node_types`: the registered node types its nodes are instances of;
+  `nodes`: how many nodes it has.
+
+MCP offers the same index as the `functions` view of `inspect_workflow`.
+
 ## In the desktop editor
 
 - The node library lists the subgraphs of the open workflow. From there a
-  subgraph is opened, called (button or drag onto the canvas), removed or
-  created.
+  subgraph is opened, called (button or drag onto the canvas), duplicated,
+  removed or created. The search filters by id, name and description.
+  Each entry shows how many nodes use it; expanded, it lists the uses
+  (clicking one opens the graph the node is in and selects it, following
+  the first use of each enclosing subgraph), the subgraphs it runs and the
+  node types it uses.
 - A node that calls a subgraph is drawn from the derived definition by the
   generic node renderer and has a button that opens the subgraph. The
   inspector offers the same.

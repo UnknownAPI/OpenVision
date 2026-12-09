@@ -412,3 +412,97 @@ fn an_order_between_nodes_is_set_and_follows_removals() {
     let codes: Vec<_> = s.diagnostics().iter().map(|d| d.code).collect();
     assert!(codes.contains(&"cycle"), "{codes:?}");
 }
+
+#[test]
+fn subgraphs_are_indexed_as_functions_with_their_uses_and_dependencies() {
+    let mut s = session();
+    build(&mut s);
+    // `twice` runs `scale` inside its own graph.
+    s.transact(
+        None,
+        vec![
+            command(json!({"op": "set_subgraph", "id": "twice", "name": "Twice",
+                "description": ""})),
+            within(
+                "twice",
+                json!({"op": "insert_node", "id": "inner", "position": null,
+                    "node": {"call": "scale", "inputs": {"x": {"const": 1.0}}}}),
+            ),
+            command(json!({"op": "insert_node", "id": "outer", "position": null,
+                "node": {"call": "twice", "inputs": {}}})),
+        ],
+    )
+    .unwrap();
+    let state = s.state();
+    let scale = &state.functions[&subgraph("scale")];
+    let uses: Vec<(Option<&str>, &str, &str)> = scale
+        .used_by
+        .iter()
+        .map(|u| {
+            (
+                u.scope.as_ref().map(SubgraphId::as_str),
+                u.node.as_str(),
+                u.role.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        uses,
+        [
+            (None, "again", "body"),
+            (None, "scale", "body"),
+            (Some("twice"), "inner", "body"),
+        ],
+        "every node that runs it, at any depth"
+    );
+    assert!(scale.calls.is_empty() && scale.depends_on.is_empty());
+    assert_eq!(scale.node_types.len(), 1);
+    assert_eq!(scale.node_types[0].as_str(), "std.math.multiply");
+    assert_eq!(scale.nodes, 1);
+    assert!(!scale.recursive);
+
+    let twice = &state.functions[&subgraph("twice")];
+    assert_eq!(twice.calls, [subgraph("scale")]);
+    assert_eq!(twice.depends_on, [subgraph("scale")]);
+    assert_eq!(twice.used_by.len(), 1);
+    assert!(twice.node_types.is_empty());
+
+    // A copy has the same contents, is used by nothing and is one change.
+    let revision = s.revision();
+    s.apply(command(
+        json!({"op": "duplicate_subgraph", "from": "scale", "to": "scale_copy",
+        "name": "Scale (copy)"}),
+    ))
+    .unwrap();
+    assert_eq!(s.revision(), revision + 1);
+    let state = s.state();
+    let copy = &state.workflow.subgraphs[&subgraph("scale_copy")];
+    let original = &state.workflow.subgraphs[&subgraph("scale")];
+    assert_eq!(copy.name, "Scale (copy)");
+    assert_eq!(copy.nodes, original.nodes);
+    assert_eq!(copy.inputs, original.inputs);
+    assert!(state.functions[&subgraph("scale_copy")].used_by.is_empty());
+    assert!(state.valid, "{:?}", state.diagnostics);
+    assert!(s.undo().is_ok());
+    assert!(!s.workflow().subgraphs.contains_key(&subgraph("scale_copy")));
+
+    // An existing id is never replaced; an unknown source is refused.
+    let edit = |s: &mut Session, value: serde_json::Value| match s.apply(command(value)) {
+        Err(SessionError::Edit(error)) => error,
+        other => panic!("expected an edit error, got {other:?}"),
+    };
+    assert_eq!(
+        edit(
+            &mut s,
+            json!({"op": "duplicate_subgraph", "from": "scale", "to": "twice"})
+        ),
+        EditError::DuplicateSubgraph(subgraph("twice"))
+    );
+    assert_eq!(
+        edit(
+            &mut s,
+            json!({"op": "duplicate_subgraph", "from": "ghost", "to": "new"})
+        ),
+        EditError::UnknownSubgraph(subgraph("ghost"))
+    );
+}

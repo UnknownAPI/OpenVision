@@ -12,6 +12,7 @@ pub mod batch;
 pub mod clipboard;
 pub mod dataset;
 pub mod edit;
+pub mod functions;
 pub mod images;
 pub mod layout;
 pub mod patch;
@@ -34,6 +35,7 @@ pub use dataset::{
     dataset_folder,
 };
 pub use edit::{EditCommand, EditError, Position};
+pub use functions::{FunctionSummary, FunctionUse, function_index};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,
     MAX_PINNED_BYTES, MAX_PINNED_IMAGES, MAX_REGION_LEVEL, MAX_REGION_PIXELS, PREVIEW_HEADER_LEN,

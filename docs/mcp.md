@@ -122,6 +122,7 @@ input.
 | `compact` | The compact text projection; it names what it omits. |
 | `diagnostics` | Validity and diagnostics only. |
 | `interface` | Inputs, outputs and variables. |
+| `functions` | Every subgraph as a reusable function: the nodes that run it, the subgraphs it runs, the node types it uses ([subgraphs.md](subgraphs.md#subgraphs-as-reusable-functions)). |
 | `node` | One node (`node`, optionally `subgraph`). |
 | `neighbourhood` | One node, its neighbours up to `depth` (default 1, at most 10), the connections between them and `nodes_omitted`. |
 | `subgraph` | One subgraph's inspection. |

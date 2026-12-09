@@ -165,6 +165,9 @@ pub struct DocumentState {
     /// `node_types`, `variable_expressions`, `definitions` and `bodies` of
     /// every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
+    /// Every subgraph as a reusable function: where it is used and what it
+    /// depends on ([`crate::function_index`]).
+    pub functions: BTreeMap<SubgraphId, crate::FunctionSummary>,
     /// Set when the file was written in an older format version and has
     /// been upgraded in memory. Saving writes the current version and keeps
     /// the original as a backup next to it.
@@ -949,6 +952,7 @@ impl Session {
             bodies: compiled.bodies,
             body_choices: compiled.body_choices,
             subgraphs: compiled.subgraphs,
+            functions: crate::function_index(&self.workflow),
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,

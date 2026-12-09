@@ -109,6 +109,26 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "check_width": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.logic.and",
+        "std.math.abs",
+        "std.math.max"
+      ],
+      "nodes": 3,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "each",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
   "inputs_revision": 0,
   "layout": {
     "nodes": {

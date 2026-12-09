@@ -188,11 +188,11 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Inspect a workflow",
             Permission::Read,
             true,
-            "A view of a document: `summary` (default), `full` (every node with types and bindings), `compact` (a short read-only text), `diagnostics`, `interface`, `node` or `neighbourhood` (a node and the nodes within `depth` connections), `subgraph`, `spatial` (spatial variables, and overlays and placements of the last run). Large views can be limited with `max_nodes`.",
+            "A view of a document: `summary` (default), `full` (every node with types and bindings), `compact` (a short read-only text), `diagnostics`, `interface`, `functions` (where each subgraph is used and what it depends on), `node` or `neighbourhood` (a node and the nodes within `depth` connections), `subgraph`, `spatial` (spatial variables, and overlays and placements of the last run). Large views can be limited with `max_nodes`.",
             object(
                 json!({
                     "document": document(),
-                    "view": {"type": "string", "enum": ["summary", "full", "compact", "diagnostics", "interface", "node", "neighbourhood", "subgraph", "spatial"]},
+                    "view": {"type": "string", "enum": ["summary", "full", "compact", "diagnostics", "interface", "functions", "node", "neighbourhood", "subgraph", "spatial"]},
                     "node": {"type": "string"},
                     "subgraph": {"type": "string"},
                     "depth": {"type": "integer", "minimum": 0, "maximum": 10},

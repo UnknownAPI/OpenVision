@@ -254,6 +254,111 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "every_within": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.list.all",
+        "std.logic.and"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "verdict",
+          "role": "case every",
+          "scope": null
+        }
+      ]
+    },
+    "inspect_component": {
+      "calls": [
+        "judge"
+      ],
+      "depends_on": [
+        "judge"
+      ],
+      "node_types": [
+        "std.control.require",
+        "std.math.max"
+      ],
+      "nodes": 3,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "each",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    },
+    "judge": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.value.identity"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "judge",
+          "role": "body",
+          "scope": "inspect_component"
+        }
+      ]
+    },
+    "mean_within": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.value.identity"
+      ],
+      "nodes": 1,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "verdict",
+          "role": "case mean",
+          "scope": null
+        }
+      ]
+    },
+    "no_statistics": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.value.identity"
+      ],
+      "nodes": 1,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "stats",
+          "role": "fallback",
+          "scope": null
+        }
+      ]
+    },
+    "statistics": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.optional.require",
+        "std.value.identity"
+      ],
+      "nodes": 3,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "stats",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
   "inputs_revision": 0,
   "layout": {
     "nodes": {

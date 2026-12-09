@@ -172,6 +172,38 @@ describe('navigating into a subgraph', () => {
     expect(backend.callsTo('applyEdit').at(-1)?.[0]).toEqual({ op: 'set_subgraph', id: 'check', name: '', description: '' });
   });
 
+  it('shows where a subgraph is used, opens a use and duplicates it', async () => {
+    const { model, backend } = await ready();
+    render(NodeLibrary, { model });
+    const uses = screen.getByTestId('function-uses-scale');
+    expect(uses.textContent).toContain('2 uses');
+    await fireEvent.click(uses);
+    const details = screen.getByTestId('function-details-scale');
+    expect(details.textContent).toContain('workflow › again');
+    expect(screen.getByTestId('function-node-types-scale').textContent).toContain('std.math.multiply');
+
+    // A use in the workflow's own graph: that graph is shown, the node selected.
+    model.enterSubgraph('scale');
+    await fireEvent.click(screen.getByTestId('function-use-scale-again'));
+    expect(model.scope).toBeNull();
+    expect(model.selection).toEqual(['again']);
+
+    // A use inside a subgraph opens the way there, from the index.
+    model.openUse({ scope: 'scale', node: 'times', role: 'body' });
+    expect(model.scopePath).toEqual(['scale']);
+    expect(model.selection).toEqual(['times']);
+
+    await fireEvent.click(screen.getByLabelText('Duplicate subgraph scale'));
+    await waitFor(() =>
+      expect(backend.callsTo('applyEdit').at(-1)?.[0]).toEqual({
+        op: 'duplicate_subgraph',
+        from: 'scale',
+        to: 'scale_copy',
+        name: 'Scale (copy)',
+      }),
+    );
+  });
+
   it('sends the revision it shows with every edit and catches up when it is stale', async () => {
     const { model, backend } = await ready();
     const shown = model.doc!.revision;

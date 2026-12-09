@@ -787,6 +787,13 @@ impl AgentService {
             "interface" => {
                 json!({"inputs": full["inputs"], "outputs": full["outputs"], "variables": full["variables"]})
             }
+            "functions" => json!({
+                "functions": ov_session::function_index(&workflow),
+                "note": "Every subgraph as a reusable function: the nodes that run it \
+                         (`used_by`, by the graph they are in, `null` for the workflow's own), \
+                         the subgraphs it runs and the node types it uses. Copy one with the \
+                         `duplicate_subgraph` operation of `edit_workflow`."
+            }),
             "node" | "neighbourhood" => {
                 let node = string(args, "node")?;
                 let graph = match optional_string(args, "subgraph")? {

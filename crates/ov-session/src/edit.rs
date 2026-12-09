@@ -194,6 +194,16 @@ pub enum EditCommand {
         name: String,
         description: String,
     },
+    /// Copies a subgraph under a new identifier: its interface, variables
+    /// and nodes, which keep their identifiers. Nothing runs the copy yet.
+    /// Refused when `to` exists.
+    DuplicateSubgraph {
+        from: SubgraphId,
+        to: SubgraphId,
+        /// Display name of the copy (default: that of `from`).
+        #[serde(default)]
+        name: Option<String>,
+    },
     /// Removes a subgraph that no node runs any more.
     RemoveSubgraph {
         id: SubgraphId,
@@ -327,6 +337,21 @@ pub(crate) fn apply(
             let subgraph = workflow.subgraphs.entry(id).or_default();
             subgraph.name = name;
             subgraph.description = description;
+            Ok(EditEffect::default())
+        }
+        EditCommand::DuplicateSubgraph { from, to, name } => {
+            if workflow.subgraphs.contains_key(&to) {
+                return Err(EditError::DuplicateSubgraph(to));
+            }
+            let mut copy = workflow
+                .subgraphs
+                .get(&from)
+                .cloned()
+                .ok_or(EditError::UnknownSubgraph(from))?;
+            if let Some(name) = name {
+                copy.name = name;
+            }
+            workflow.subgraphs.insert(to, copy);
             Ok(EditEffect::default())
         }
         EditCommand::RemoveSubgraph { id } => {
@@ -774,6 +799,7 @@ fn apply_to_graph(
         | EditCommand::ExtractSubgraph { .. }
         | EditCommand::AddOperation { .. }
         | EditCommand::SetSubgraph { .. }
+        | EditCommand::DuplicateSubgraph { .. }
         | EditCommand::RemoveSubgraph { .. }
         | EditCommand::SetMetadata { .. } => return Err(EditError::NotAGraphCommand),
     }
