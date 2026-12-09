@@ -168,3 +168,94 @@ Not measured: memory use and allocations; images inside loops; `repeat`
 and `try` on their own; deeply nested calls; workflows of more than 1000
 nodes; the desktop application's round trip per edit; anything on another
 machine or operating system.
+
+## Milestone 4 (spatial operations)
+
+**Another machine:** a Linux cloud container (Intel Xeon @ 2.30 GHz, 4
+vCPUs, rustc 1.97.0, release profile), at commit `9e6063f` plus the
+benchmark program. These figures are not comparable with the Windows
+figures above; nothing earlier was re-measured here.
+
+### Spatial nodes and the demonstration
+
+```sh
+cargo run --release -p ov-cli --example m4_bench
+```
+
+(`crates/ov-cli/examples/m4_bench.rs`; the images and workflows are
+generated there.) Each operation runs as a workflow of one node, so every
+figure includes the engine's cost of a node (first row). Each figure is a
+median of 200 to 20 000 runs after a tenth as many unmeasured ones; the
+second column is the lowest and highest median of three invocations, the
+note is from the last one.
+
+| Measure | Median: lowest – highest of three invocations | Note |
+| --- | ---: | --- |
+| One node on a 1×1 image (`count_nonzero`): engine cost per node | 474 ns – 478 ns |  |
+| `count_nonzero` over 1000×1000 (reading every pixel, for comparison) | 379.77 µs – 384.25 µs | 0.38 ns per pixel |
+| `std.roi.statistics`, rectangle 800×600, on 1000×1000 | 324.82 µs – 327.17 µs | 0.68 ns per pixel inside |
+| `std.roi.mask`, rectangle 800×600, on 1000×1000 | 72.09 µs – 75.58 µs | 0.15 ns per pixel inside |
+| `std.roi.statistics`, rotated rectangle 800×600 at 30°, on 1000×1000 | 342.87 µs – 354.23 µs | 0.74 ns per pixel inside |
+| `std.roi.mask`, rotated rectangle 800×600 at 30°, on 1000×1000 | 97.74 µs – 100.05 µs | 0.21 ns per pixel inside |
+| `std.roi.statistics`, circle r = 400 (256 vertices), on 1000×1000 | 695.15 µs – 713.15 µs | 1.42 ns per pixel inside |
+| `std.roi.mask`, circle r = 400 (256 vertices), on 1000×1000 | 444.04 µs – 446.79 µs | 0.89 ns per pixel inside |
+| `std.roi.statistics`, annulus r = 200–400 (extension, two contours), on 1000×1000 | 957.52 µs – 1.00 ms | 2.64 ns per pixel inside |
+| `std.roi.mask`, annulus r = 200–400 (extension, two contours), on 1000×1000 | 822.30 µs – 1.17 ms | 2.18 ns per pixel inside |
+| `std.fixture.locate` on 160×160 | 54.68 µs – 54.72 µs | 623 foreground pixels; 2.14 ns per image pixel |
+| `std.fixture.locate` on 1000×1000 | 2.03 ms – 2.06 ms | 62399 foreground pixels; 2.03 ns per image pixel |
+| `std.transform.apply_point` (one node) | 640 ns – 658 ns |  |
+| `std.transform.compose` (one node) | 943 ns – 967 ns |  |
+| `std.transform.invert` (one node) | 861 ns – 863 ns |  |
+| `std.roi.place`, circle of 256 vertices through a static fixture | 110.06 µs – 110.81 µs | includes the conversion of the circle to a region |
+| `std.roi.place`, rectangle (4 vertices) through a static fixture | 3.10 µs – 3.17 µs | includes the conversion of the rectangle to a region |
+| `fixtured-inspection` run, `nominal.pgm` (160×120) | 445.49 µs – 450.86 µs | load (file read), threshold, locate, two calls of 4 nodes, logic |
+| `fixtured-inspection` run, `rotated.pgm` (160×120) | 448.62 µs – 450.22 µs | load (file read), threshold, locate, two calls of 4 nodes, logic |
+
+Reading the figures:
+
+- **Rasterization** is linear in the pixels covered. A mask costs 0.15–0.9
+  ns per covered pixel for 4- to 256-vertex outlines: it writes spans, and
+  regions are turned into row spans first (`Raster`), never into a
+  full-image intermediate. `std.roi.statistics` also reads every covered
+  pixel and is slower than writing a mask. Contours with many edges cost
+  more per pixel (the circle, the annulus with 512 edges).
+- **Localization** (`std.fixture.locate`) reads the image three times
+  (count, second moments, skew): about 2 ns per image pixel, independent of
+  the size of the part.
+- **Transforms** on single values cost about as much as the engine's
+  handling of one node (0.6–1 µs in total).
+- **Geometry with many vertices is slow**: `std.roi.place` costs about
+  0.42 µs per vertex (110 µs for 256 vertices, 3 µs for 4). Regions are
+  ordinary structured values (`std.polygon` of `std.point2d` structures,
+  ADR 0024); building and converting them per vertex dominates, not the
+  arithmetic. In the demonstration this is most of the run: `ov bench`
+  (2000 runs, `nominal.pgm`) gives medians of 200 µs for `ring` (an annulus
+  of 2 × 256 vertices, placed and rasterized), 12 µs for `block` (4
+  vertices), 42 µs for `locate`, 29 µs for `threshold` and 125 µs of engine
+  overhead, which includes converting the region variables to
+  `std.region` in every run. Not broken down further; a compact
+  representation of regions or converting configuration variables once per
+  plan would remove most of it. Recorded as an open performance issue.
+
+### Memory
+
+Peak resident set size of `ov run` (release), read with `getrusage` of the
+child process. The image is a synthetic 4000 × 4000 gray PGM (16 MB, 15.3
+MiB) with the demonstration's part scaled by 40, inspected with regions and
+a calibration scaled to match (block 400 × 400 px, ring 1120–1360 px).
+
+| Run | Peak RSS |
+| --- | ---: |
+| `ov nodes --json` (process, registry, no workflow) | 13.1 MiB |
+| `fixtured-inspection`, `nominal.pgm` (160 × 120) | 13.1 MiB |
+| Load the 4000 × 4000 image only | 37.7 MiB |
+| The whole inspection of it (load, threshold, locate, two regions) | 38.6 MiB |
+
+The inspection raises the peak by 0.9 MiB over loading the image alone,
+although `threshold` produces a second full-size image: the peak is set by
+loading, and the measurement nodes allocate per row of the region (spans),
+not per pixel of the image. The run returns the pass/fail result in
+completed state (`part_pixels` 998 400, `block_area` 1.00 mm² with 2.5 µm
+pixels). Not measured: allocation counts, the desktop's preview encoding of
+large images, repeated runs in one session (the session's image store is
+released when the next run finishes, see [editing-session.md](editing-session.md#images)).

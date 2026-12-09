@@ -5,13 +5,18 @@ programming IDE, a headless execution engine and an extension SDK. The goal is
 a tool comparable in purpose to commercial vision suites, in which users are
 never limited to the functionality the original developers shipped.
 
-**Status: three milestones in.** A headless engine with a CLI, and a desktop
-editor that builds, validates and runs workflows on top of it, with
-reusable subgraphs, branches, bounded loops, state, handled failures,
-patches and nested traces. Both are small and real; there is no camera,
-no geometry and no production runtime yet: see [docs/roadmap.md](docs/roadmap.md) for exactly what is
-and is not implemented, and [docs/desktop.md](docs/desktop.md#limitations)
-for the editor's limitations.
+**Status: three milestones done, the fourth (spatial foundations)
+implemented and verified headless.** A headless engine with a CLI, and a
+desktop editor that builds, validates and runs workflows on top of it,
+with reusable subgraphs, branches, bounded loops, state, handled failures,
+patches and nested traces, and now units, geometry, coordinate frames,
+fixtures, regions of interest, overlays and calibrated measurements. Both
+are small and real; there is no camera, no lens calibration and no
+production runtime yet: see [docs/roadmap.md](docs/roadmap.md) for exactly
+what is and is not implemented (including which Milestone 4 criteria still
+await a check in the desktop on Windows), and
+[docs/desktop.md](docs/desktop.md#limitations) for the editor's
+limitations.
 
 ## What works today
 
@@ -31,8 +36,15 @@ for the editor's limitations.
   runs, extracting nodes into a subgraph; a content hash guards files.
 - Traces of nested runs at three levels, bounded, with inclusive and own
   time.
-- A small standard library (arithmetic, logic, image load / grayscale /
-  threshold / pixel count) and an independent example extension.
+- Spatial foundations: quantities with explicit units, planar geometry
+  with invariants, named coordinate frames and transforms, fixtures found
+  in the image (and checked against the acquisition they belong to),
+  regions of interest with explicit clipping, overlays and handle editing,
+  and measurements that need a calibration to become millimetres.
+- A standard library (arithmetic, logic, collections, image load /
+  grayscale / threshold / crop, geometry, frames, fixtures, regions,
+  measurements) and an independent example extension that adds its own
+  types, functions and an annulus region with overlay and handles.
 - A CLI: `ov nodes | types | functions | inspect | validate | patch | run | test | bench | migrate`,
   with JSON output for programs ([docs/machine-interface.md](docs/machine-interface.md)).
 - A headless editing session (`ov-session`): edit commands, undo/redo,

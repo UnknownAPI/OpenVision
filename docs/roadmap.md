@@ -236,7 +236,8 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 
 ## Milestone 4 — spatial vision foundations
 
-In progress. Geometry, physical quantities, coordinate frames, fixtures,
+Implemented; acceptance in the desktop on Windows is open (rows 29–32,
+34–36, 48, 53 are `partial`). Geometry, physical quantities, coordinate frames, fixtures,
 regions of interest, transformations and overlays as platform concepts.
 Increments: M4.0 M3 closure and baseline · M4.1 quantities and geometry ·
 M4.2 frames and transformations · M4.3 fixtures and image spatial
@@ -300,12 +301,12 @@ desktop e2e suite needs Windows and was not run for them). Status values: **done
 | 46 | Translated and rotated component cases are tested | done | suite cases `translated.pgm` (+40, +22 px) and `rotated.pgm` (+20, +10 px, 35°): block area 1.00 mm² ± 0.03, ring clear |
 | 47 | Missing localization and invalid ROI cases are tested | done | suite: no part → failed, `localization-failed`, every output invalid; a part at the edge → failed, `roi-outside-image` (`require_inside`), the block still valid; a calibration of another frame → `calibration-mismatch`; rejected parts (short block, debris) complete with `pass` false. Repeated runs: one session runs eight images in turn (including after failures) and each result equals that of a fresh `ov run`; no fixture of an earlier image is reused: CLI `one_session_inspects_image_after_image_like_the_cli` |
 | 48 | CLI and desktop produce equivalent semantic results | partial | the session (the desktop's backend) and `ov run` give identical status and outputs for every example image, and the session derives image-frame overlays of the placed regions: CLI `one_session_inspects_image_after_image_like_the_cli`. Open: the same run in the built desktop (Windows) |
-| 49 | Image ownership remains correct | open | |
-| 50 | Relevant performance and memory measurements are documented | open | |
-| 51 | Previous automated tests remain passing | open | |
-| 52 | New backend and frontend tests pass | open | |
-| 53 | Desktop end-to-end scenarios pass on available platforms | open | |
-| 54 | Documentation reflects actual behavior and limitations | open | |
+| 49 | Image ownership remains correct | done | every std node that takes an image leaves its pixels, frame, origin and source untouched; metadata-only outputs share the buffer; new pixels (mask, crop, threshold) keep the acquisition so the input's fixture still fits: std `spatial_nodes_never_change_their_input_images_and_share_pixels_where_they_can`; earlier: core `spatial_metadata_changes_without_copying_pixels`, std `spatial_metadata_propagates_through_image_operations`. Peak memory of a 4000 × 4000 inspection stays within 1 MiB of loading the image ([benchmark-results.md](benchmark-results.md#memory)) |
+| 50 | Relevant performance and memory measurements are documented | done | [benchmark-results.md](benchmark-results.md#milestone-4-spatial-operations), measured in the Linux container with `crates/ov-cli/examples/m4_bench.rs`: rasterization (0.15–2.6 ns per covered pixel), localization (about 2 ns per image pixel), transforms (under 1 µs per node), placing regions (about 0.42 µs per vertex: an open performance issue, most of the demonstration's 0.45 ms), peak RSS. Not measured: allocation counts, the Windows machine of the earlier figures |
+| 51 | Previous automated tests remain passing | done | at the M4.8 commit (Linux): `cargo test` (headless crates), the four earlier example suites, `pnpm test`; `cargo clippy --all-targets -- -D warnings`. `--workspace` (Tauri shell) not built here |
+| 52 | New backend and frontend tests pass | done | at the M4.8 commit (Linux): new tests of ov-core, ov-std, ov-engine, ov-session, ov-cli and the example extension in `cargo test`; the fixtured-inspection suite (10 of 10); `pnpm check`, `pnpm test` (183 tests), `pnpm build` |
+| 53 | Desktop end-to-end scenarios pass on available platforms | partial | the e2e suite needs WebView2 (Windows); not run for any M4.1+ change. `e2e/spatial.mjs` was written for the spatial features and has not been run (it skips on Linux). Open: `pnpm e2e` and `pnpm e2e:spatial` on Windows |
+| 54 | Documentation reflects actual behavior and limitations | done | README status and feature list, the example's README, standard-library (Measurements), execution-model codes, desktop (variable handles, what is not drawn), testing, benchmarking and benchmark results, ADR 0025 open questions, handoff; the desktop rows say which platform verified what |
 
 ## Later milestones
 

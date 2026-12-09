@@ -14,6 +14,8 @@ mod logic;
 mod math;
 pub mod measure;
 mod overlays;
+#[cfg(test)]
+mod ownership_tests;
 pub mod quantities;
 pub mod regions;
 

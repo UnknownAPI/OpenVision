@@ -164,6 +164,14 @@ that rejects one component; the saved file, `ov run --json` and
 `ov run --events --json` agree with the application; an invalid
 measurement, from the problem to the node that failed inside the loop.
 
+`spatial.mjs` (`pnpm e2e:spatial`, **not yet run**: written in the Linux
+container, where the application cannot be built; not part of `pnpm e2e`
+until it has passed on Windows) opens `examples/fixtured-inspection`: the
+verdict of the nominal part, the fixture and the placed regions drawn over
+the loaded image, a rejected part, a rotated part and debris with the same
+verdicts as `ov run --json`, and an image without a part reported as a
+failed inspection.
+
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).

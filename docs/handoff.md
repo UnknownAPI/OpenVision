@@ -16,29 +16,33 @@ Nothing is merged into `main`; merging needs the user's approval.
 
 ## Where things stand
 
-- Milestones 1–3 are done; Milestone 4 rows 1–28 are done (M4.1 quantities
-  and geometry, M4.2 frames and transforms, M4.3 fixtures and image
-  metadata, M4.4 regions of interest), rows 37–40 (M4.6 measurements,
-  calibration, tolerances, the annulus extension proof) and rows 41–47
-  (M4.7, the `examples/fixtured-inspection` demonstration; row 48 is
-  partial until the desktop runs it on Windows). M4.V (rows 29–36, overlays and
-  handles) is implemented and tested headless and with vitest; rows that
-  need the running desktop are `partial` until checked on Windows
+- Milestones 1–3 are done. Milestone 4 is implemented: rows 1–28 and
+  37–47, 49–52 and 54 are done; rows 29–32, 34–36, 48 and 53 are `partial`
+  because they need the built desktop, which only runs on Windows
   ([roadmap](roadmap.md#milestone-4--spatial-vision-foundations)).
-- The plan for the rest of M4 is
+- The plan for M4 was
   [specifications/m4-spatial-vision-foundations.md](specifications/m4-spatial-vision-foundations.md).
 
 ## Next task
 
-M4.8 — hardening and acceptance (rows 49–54): image ownership tests for
-the new operations (masks, placed regions, crops sharing pixels), benchmark
-figures for rasterization, localization and transforms in
-`docs/benchmark-results.md`, all suites, documentation pass.
+Acceptance of M4 on Windows:
 
-On Windows: build the desktop, run `pnpm e2e`, and try handle editing of a
-rectangle, rotated rectangle and circle (constant and variable) in the
-running app, and open `examples/fixtured-inspection` (rows 29–32, 34–36
-and 48 are `partial` until then).
+1. `pnpm build`, then `cargo clippy --workspace --all-targets -- -D
+   warnings` and `cargo test --workspace` (the Tauri shell was edited
+   without being compiled: `literal_overlays`/`move_handle` commands,
+   `ExampleSpatialExtension`).
+2. `pnpm tauri build --debug --no-bundle`, `cargo build -p ov-cli`,
+   `pnpm e2e` (eight scenarios) and `pnpm e2e:spatial` (new, never run:
+   fix its selectors if needed, then add it to `pnpm e2e`).
+3. By hand: drag the handles of a rectangle, rotated rectangle and circle
+   (constants in the inspector, a variable in the Variables panel), undo
+   and redo; open `examples/fixtured-inspection`, show `block.placed` and
+   `ring.placed` over the image.
+4. Update rows 29–32, 34–36, 48 and 53 with what was seen.
+
+Then the next milestone per the roadmap. Open performance issue: regions
+are structured values, about 0.42 µs per vertex per operation
+([benchmark-results.md](benchmark-results.md#milestone-4-spatial-operations)).
 
 ## Verification environment
 
@@ -52,6 +56,11 @@ libraries missing, not installed by policy), so `--workspace` commands and
 
 - `--workspace` clippy/test and the desktop e2e suite have not been run for
   any M4.1+ change. `apps/desktop/src-tauri/src/lib.rs` was edited (image
-  info clone, loading `ExampleSpatialExtension`) without compiling it.
+  info clone, loading `ExampleSpatialExtension`, the `literal_overlays` and
+  `move_handle` commands) without compiling it.
+- `apps/desktop/e2e/spatial.mjs` has never run; its selectors were taken
+  from the components and the other scenarios but not tried.
+- Placing and converting regions costs about 0.42 µs per vertex (regions
+  are structured values); most of the example's 0.45 ms run.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).
