@@ -230,3 +230,170 @@ async fn cancelling_a_request_stops_the_run() {
     assert_eq!(last["status"], "cancelled", "{listed:?}");
     client.cancel().await.unwrap();
 }
+
+/// The tools Milestone 5 added, over the real protocol: listed with a
+/// description and an object schema, limited by the profile, and answering
+/// with structured content or an `isError` result with a stable code.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_milestone_5_tools_answer_over_stdio_within_their_profiles() {
+    let root = workspace("m5");
+    let dataset = "fixtured-inspection/parts.ovdata.json";
+
+    // Read: dataset reading, analysis and pins are listed; batches, dataset
+    // edits and new files are not, and calling them is refused.
+    let read = connect(&root, &["--profile", "read"]).await;
+    let tools = read.list_all_tools().await.unwrap();
+    for tool in &tools {
+        assert!(
+            tool.description.as_deref().is_some_and(|d| !d.is_empty()),
+            "{} has a description",
+            tool.name
+        );
+        assert_eq!(tool.input_schema["type"], "object", "{}", tool.name);
+    }
+    let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
+    for present in [
+        "read_dataset",
+        "image_histogram",
+        "image_profile",
+        "pin_image",
+        "create_geometry",
+        "sample_image",
+    ] {
+        assert!(names.contains(&present), "{present} in {names:?}");
+    }
+    for absent in ["run_batch", "edit_dataset", "new_from_template"] {
+        assert!(!names.contains(&absent), "{absent} not in {names:?}");
+    }
+    let listed = call(&read, "read_dataset", json!({"dataset": dataset})).await;
+    assert_ne!(listed.is_error, Some(true), "{listed:?}");
+    assert_eq!(structured(&listed)["total"], 7);
+    let first = structured(&listed)["samples"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let seen = call(
+        &read,
+        "sample_image",
+        json!({"dataset": dataset, "sample": first, "max_dimension": 48}),
+    )
+    .await;
+    assert_ne!(seen.is_error, Some(true), "{seen:?}");
+    assert!(structured(&seen)["preview_width"].as_u64().unwrap() <= 48);
+    assert!(seen.content.iter().any(
+        |block| matches!(block, ContentBlock::Image(image) if image.mime_type == "image/png")
+    ));
+    let unknown = call(
+        &read,
+        "sample_image",
+        json!({"dataset": dataset, "sample": "s999999"}),
+    )
+    .await;
+    assert_eq!(unknown.is_error, Some(true));
+    let refused = call(
+        &read,
+        "new_from_template",
+        json!({"template": "guarded-log/guarded_log.ovflow.json", "path": "copy.ovflow.json"}),
+    )
+    .await;
+    assert_eq!(structured(&refused)["code"], "permission-denied");
+    read.cancel().await.unwrap();
+
+    // Write: everything, end to end.
+    let client = connect(&root, &["--profile", "write"]).await;
+    let opened = call(
+        &client,
+        "open_workflow",
+        json!({"path": "fixtured-inspection/fixtured_inspection.ovflow.json"}),
+    )
+    .await;
+    let doc = structured(&opened)["document"].as_str().unwrap().to_owned();
+    let run = call(&client, "run_workflow", json!({"document": doc})).await;
+    let handle = structured(&run)["images"][0]["image"].as_u64().unwrap();
+
+    let histogram = call(
+        &client,
+        "image_histogram",
+        json!({"document": doc, "image": handle, "x": 0, "y": 0, "width": 4, "height": 5}),
+    )
+    .await;
+    assert_eq!(
+        structured(&histogram)["histogram"]["pixels"],
+        20,
+        "{histogram:?}"
+    );
+    let profile = call(
+        &client,
+        "image_profile",
+        json!({"document": doc, "image": handle, "x0": 0.5, "y0": 0.5, "x1": 10.5, "y1": 0.5}),
+    )
+    .await;
+    assert_eq!(
+        structured(&profile)["profile"]["samples"]
+            .as_array()
+            .unwrap()
+            .len(),
+        11
+    );
+    let too_long = call(
+        &client,
+        "image_profile",
+        json!({"document": doc, "image": handle, "x0": 0, "y0": 0, "x1": 5000, "y1": 0}),
+    )
+    .await;
+    assert_eq!(too_long.is_error, Some(true));
+    assert_eq!(structured(&too_long)["code"], "analysis-too-long");
+    let pinned = call(
+        &client,
+        "pin_image",
+        json!({"document": doc, "image": handle, "label": "before"}),
+    )
+    .await;
+    let pin = structured(&pinned)["pinned"]["info"]["handle"]
+        .as_u64()
+        .unwrap();
+    // The pinned image is served after another run.
+    call(&client, "run_workflow", json!({"document": doc})).await;
+    let image = call(
+        &client,
+        "get_image",
+        json!({"document": doc, "image": pin, "max_dimension": 32}),
+    )
+    .await;
+    assert_eq!(structured(&image)["format"], "image/png", "{image:?}");
+
+    let batch = call(
+        &client,
+        "run_batch",
+        json!({"document": doc, "dataset": dataset, "input": "image_path", "verdict": "pass"}),
+    )
+    .await;
+    assert_eq!(
+        structured(&batch)["report"]["counts"],
+        json!({"accepted": 3, "rejected": 2, "invalid": 2, "cancelled": 0})
+    );
+    let created = call(
+        &client,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "create": "Two",
+               "edits": [{"op": "import_files", "files": ["nominal.pgm"]}]}),
+    )
+    .await;
+    assert_eq!(structured(&created)["total"], 1, "{created:?}");
+    let template = call(
+        &client,
+        "new_from_template",
+        json!({"template": "guarded-log/guarded_log.ovflow.json", "path": "copy.ovflow.json"}),
+    )
+    .await;
+    assert_ne!(template.is_error, Some(true), "{template:?}");
+    assert!(root.join("copy.ovflow.json").exists());
+    let again = call(
+        &client,
+        "new_from_template",
+        json!({"template": "guarded-log/guarded_log.ovflow.json", "path": "copy.ovflow.json"}),
+    )
+    .await;
+    assert_eq!(structured(&again)["code"], "file-exists");
+    client.cancel().await.unwrap();
+}

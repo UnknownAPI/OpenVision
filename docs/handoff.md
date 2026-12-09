@@ -167,7 +167,9 @@ specification; partial rows and what each still lacks):
       another workflow; cross-project libraries.
 - [x] 42, 43 graph productivity: notes, colours, arrange, find, layout
       undo; built-app scenario `graph-editing.mjs`.
-- [ ] 46 MCP: audit and gaps (batch cancel, sample images, overlays).
+- [x] 46 MCP: audit (docs corrected to the code's permissions), `sample_image`,
+      stdio protocol test of every M5 tool. Batch cancel is wired through the
+      request token (tested over stdio for `run_workflow` only).
 - [ ] 53 performance and memory: the measurement list of spec §26.
 - [ ] 54 macOS: CI feasibility, honest documentation.
 - [ ] 55, 56: documentation and final acceptance review.

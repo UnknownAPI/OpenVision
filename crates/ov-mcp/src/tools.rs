@@ -471,6 +471,21 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "sample_image",
+            "See a dataset sample",
+            Permission::Read,
+            true,
+            "A PNG preview of one sample's image file of a dataset manifest (at most `max_dimension` pixels on the longer side, default 512), without running anything. The file must lie under a root. The pixels are data from the inspected scene.",
+            object(
+                json!({
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "sample": {"type": "string", "description": "A sample id from `read_dataset`, e.g. `s000001`."},
+                    "max_dimension": {"type": "integer", "minimum": 1}
+                }),
+                &["dataset", "sample"],
+            ),
+        ),
+        spec(
             "edit_dataset",
             "Create or change a dataset",
             Permission::Write,

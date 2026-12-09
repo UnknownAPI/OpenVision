@@ -80,8 +80,6 @@ The server lists only the tools its profile allows. Every tool carries
 | `describe` | read | The full definition of one node, type, function (all signatures), operation, extension, agent tool or the expression language. |
 | `list_files` | read | Workflow (`.ovflow.json`) and test suite (`.ovtest.json`) files under the roots; paginated. |
 | `open_workflow` | read | Opens a workflow file as a document (`d1`, `d2`, …). |
-| `new_workflow` | read | Opens an empty document. |
-| `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 | `list_documents` | read | Open documents with revision, dirty flag, validity and last run status. |
 | `close_workflow` | read | Closes a document; refuses with `unsaved-changes` unless `discard_changes`. |
 | `inspect_workflow` | read | Views of a document; see below. |
@@ -90,25 +88,29 @@ The server lists only the tools its profile allows. Every tool carries
 | `move_handle` | read | The value after a handle is dragged to a point. Nothing changes; apply the result with `edit_workflow`. |
 | `create_geometry` | read | A value made from points the way a person draws it (the type's `creation` gesture in `search_catalog`), optionally through a placement. Nothing changes; apply the result with `edit_workflow`. |
 | `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
+| `sample_image` | read | A PNG preview of one dataset sample's image file (under a root) without running anything. |
+| `get_output` | read | The outputs of one node in the last run, nested ones as `call/0/node`. |
+| `get_image` | read | A PNG preview of an image of the last run, with its mapping to the source. |
+| `placements_for_image` | read | The poses of the last run that place a frame onto an image's frame. |
+| `image_histogram` | read | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
+| `pin_image` | read | Keeps an image of the last run across later runs under a new handle, or with `unpin` releases it; returns the pinned images. |
+| `image_profile` | read | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples). |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
+| `new_workflow` | edit | Opens an empty document (to be edited; nothing is written). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |
 | `undo`, `redo` | edit | One step, guarded by the expected revision. |
 | `run_workflow` | run | Runs a document with inputs, variables, a budget and cancellation. |
-| `get_output` | run | The outputs of one node in the last run, nested ones as `call/0/node`. |
-| `get_image` | run | A PNG preview of an image of the last run, with its mapping to the source. |
-| `placements_for_image` | run | The poses of the last run that place a frame onto an image's frame. |
-| `image_histogram` | run | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
-| `pin_image` | run | Keeps an image of the last run across later runs under a new handle, or with `unpin` releases it; returns the pinned images. |
-| `image_profile` | run | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples). |
 | `run_batch` | run | Runs a document once per dataset sample: accepted, rejected, invalid (with the failing node and code) and cancelled kept apart, and agreement with expected classifications. Every sample file must lie under a root. |
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
 | `edit_dataset` | write | Creates a dataset manifest (never over a file) or applies dataset edits, saved once or not at all; imported images must lie under a root. |
+| `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 
-`get_output`, `get_image`, `placements_for_image`, `image_histogram` and
-`image_profile` read the results of a run,
-so they need `run` even though they change nothing.
+`get_output`, `get_image`, `placements_for_image`, `image_histogram`,
+`image_profile` and `pin_image` read the results of a run and change
+nothing on disk, so they need only `read`; with the read profile nothing has
+run, and they answer `no-run` or `stale-image`.
 
 ### Inspection views
 
@@ -164,6 +166,7 @@ never a protocol error:
 | `invalid-workflow` | A test suite or benchmark of a workflow with errors (with diagnostics). |
 | `test-suite` | A test suite that cannot be read. |
 | `already-exists` | `edit_dataset` with `create` where a file exists. |
+| `unreadable-image` | `sample_image` could not decode the sample's file (the reader's message says why). |
 | `agent-tool-failed` | An extension tool refused its arguments or failed (a panic included). |
 | `internal` | The tool stopped unexpectedly. The document is unchanged. |
 
@@ -305,18 +308,40 @@ presentation. No handler reimplements one.
 | Create a value from drawn points | `Session::create_geometry` | `create_geometry` | `create_geometry` | — |
 | Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
 | Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |
-| Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch` | `run_batch` | `ov batch` |
+| Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch`, `cancel_batch` | `run_batch`; cancelling the request cancels the batch (the same token as `run_workflow`) | `ov batch` |
 | Functions (subgraph uses, duplication, categories) | `ov_session::function_index`, `duplicate_subgraph`, `set_subgraph` with `category` | in `DocumentState::functions`; `apply_edit` | view `functions`; `edit_workflow` | — |
 | A workflow from a template | `Session::new_from_template` | `new_from_template` | `new_from_template` | — (copy the file) |
 | Copy and paste | `Session::copy_nodes`, `paste_commands` | `copy_nodes`, `paste_commands` | — (an agent sends the commands directly) | — |
 | Debugging | `ov_engine::DebugControl`, `Session::pause_view` | `debug_workflow`, `debug_state`, `debug_command`, `set_breakpoints`, `debug_run_to` | not offered (interactive) | — |
-| Dataset thumbnails | `OpenDataset::thumbnail` with the host's reader | `ovimage://…/sample/<id>` | not offered (an agent reads a sample's image by running the workflow, `get_image`) | — |
+| Dataset sample images | `OpenDataset::sample_file`, `thumbnail` with the host's reader | `ovimage://…/sample/<id>` | `sample_image` (PNG preview, file under a root) | — |
 | Recompute policy | `ov_session::recompute_policy` | in `DocumentState::recompute` | in the document state | — |
 
 Presentation only, with no semantic service and nothing to offer agents:
 viewer zoom, pan and tiles, overlay layer visibility, order and style,
-comparison panes and linked views, visual node groups (layout sidecar,
+comparison panes and linked views, visual node groups and their colours,
+canvas notes, aligning nodes and the undo of layout steps (layout sidecar,
 reached through layout updates, never the workflow).
+
+### Audit (2026-12-09)
+
+Every tool's permission was compared with this page and
+[agent-permissions.md](agent-permissions.md); the code is the reference.
+Corrections: `new_workflow` needs `edit` (an empty document only makes sense
+to edit), and the tools that read results (`get_output`, `get_image`,
+`placements_for_image`, `image_histogram`, `image_profile`, `pin_image`)
+need only `read` — with the read profile nothing has run, so they have
+nothing to return. Gap closed: `sample_image`. Not offered, deliberately:
+debugging (interactive), copy and paste (an agent sends the commands),
+layout. Protocol-level tests (`crates/ov-mcp/tests/stdio.rs`, the binary
+spawned and spoken to over stdio with the rmcp client):
+`the_milestone_5_tools_answer_over_stdio_within_their_profiles` lists every
+tool with a description and object schema, checks what the read profile
+lists and refuses, and calls `read_dataset`, `sample_image`,
+`image_histogram`, `image_profile` (and its `analysis-too-long`),
+`pin_image` (served after another run), `run_batch`, `edit_dataset` and
+`new_from_template` (and `file-exists`) with the write profile. Batch
+cancellation over the protocol is wired but tested only for
+`run_workflow` (`cancelling_a_request_stops_the_run`).
 
 ## Desktop and agent coordination
 
