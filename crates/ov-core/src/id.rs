@@ -202,6 +202,11 @@ define_id!(
     /// within one workflow.
     SubgraphId
 );
+define_id!(
+    /// Identifies a unit of a quantity type, e.g. `mm` or `deg`. Unique
+    /// within its quantity type and stored in constants.
+    UnitId
+);
 
 #[cfg(test)]
 mod tests {

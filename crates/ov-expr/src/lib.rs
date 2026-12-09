@@ -53,6 +53,8 @@ pub enum ErrorKind {
     UnknownField,
     /// The types do not fit.
     Type,
+    /// Quantities of different physical dimensions are combined.
+    Dimension,
     /// A literal whose type depends on its context has none
     /// (`none`, `#variant`, `[]`, `{…}`).
     Untyped,
@@ -71,6 +73,7 @@ impl ErrorKind {
             ErrorKind::UnknownFunction => "unknown-function",
             ErrorKind::UnknownField => "unknown-field",
             ErrorKind::Type => "type-mismatch",
+            ErrorKind::Dimension => "dimension-mismatch",
             ErrorKind::Untyped => "untyped-expression",
         }
     }

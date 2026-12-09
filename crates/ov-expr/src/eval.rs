@@ -14,6 +14,21 @@ pub(crate) enum ArithmeticOp {
     Remainder,
 }
 
+/// Arithmetic that involves quantities. The checker has made sure the
+/// operands have the shape the operation names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum QuantityOp {
+    /// Two values of one quantity type; the result is in the left unit.
+    Add,
+    Subtract,
+    /// A quantity (left) times a number (right).
+    Scale,
+    /// A quantity (left) divided by a number (right).
+    Divide,
+    /// Two values of one quantity type: a plain number.
+    Ratio,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CompareOp {
     Less,
@@ -53,6 +68,12 @@ pub(crate) enum Typed {
         op: ArithmeticOp,
         /// Computed in floating point; otherwise both sides are integers.
         float: bool,
+        left: Box<Typed>,
+        right: Box<Typed>,
+        span: TextSpan,
+    },
+    Quantity {
+        op: QuantityOp,
         left: Box<Typed>,
         right: Box<Typed>,
         span: TextSpan,
@@ -261,6 +282,9 @@ impl<R> Context<'_, R> {
                     .map(Value::Int)
                     .ok_or_else(|| EvalError::at(*span, "integer overflow")),
                 Value::Float(value) => Ok(Value::Float(-value)),
+                Value::Quantity(value) => Ok(Value::Quantity(std::sync::Arc::new(
+                    value.with_magnitude(-value.magnitude()),
+                ))),
                 _ => Err(EvalError::internal("negation of a non-number")),
             },
             Typed::Not(operand) => match self.eval(operand)? {
@@ -276,6 +300,15 @@ impl<R> Context<'_, R> {
             } => {
                 let (left, right) = (self.eval(left)?, self.eval(right)?);
                 arithmetic(*op, *float, &left, &right, *span)
+            }
+            Typed::Quantity {
+                op,
+                left,
+                right,
+                span,
+            } => {
+                let (left, right) = (self.eval(left)?, self.eval(right)?);
+                quantity_arithmetic(*op, &left, &right, *span)
             }
             Typed::Concat(left, right) => match (self.eval(left)?, self.eval(right)?) {
                 (Value::String(left), Value::String(right)) => {
@@ -427,6 +460,48 @@ impl<R> Context<'_, R> {
             }
         }
     }
+}
+
+fn quantity_arithmetic(
+    op: QuantityOp,
+    left: &Value,
+    right: &Value,
+    span: TextSpan,
+) -> Result<Value, EvalError> {
+    let Some(quantity) = left.as_quantity() else {
+        return Err(EvalError::internal(
+            "quantity arithmetic without a quantity",
+        ));
+    };
+    let magnitude = match op {
+        QuantityOp::Add | QuantityOp::Subtract | QuantityOp::Ratio => {
+            let other = right
+                .as_quantity()
+                .and_then(|other| quantity.magnitude_of(other))
+                .ok_or_else(|| EvalError::internal("quantities of different types"))?;
+            match op {
+                QuantityOp::Add => quantity.magnitude() + other,
+                QuantityOp::Subtract => quantity.magnitude() - other,
+                _ if other == 0.0 => return Err(EvalError::at(span, "division by zero")),
+                _ => return finite(quantity.magnitude() / other, span),
+            }
+        }
+        QuantityOp::Scale | QuantityOp::Divide => {
+            let factor =
+                as_float(right).ok_or_else(|| EvalError::internal("scaling by a non-number"))?;
+            match op {
+                QuantityOp::Scale => quantity.magnitude() * factor,
+                _ if factor == 0.0 => return Err(EvalError::at(span, "division by zero")),
+                _ => quantity.magnitude() / factor,
+            }
+        }
+    };
+    if !magnitude.is_finite() {
+        return Err(EvalError::at(span, "the result is not a finite number"));
+    }
+    Ok(Value::Quantity(std::sync::Arc::new(
+        quantity.with_magnitude(magnitude),
+    )))
 }
 
 fn arithmetic(

@@ -18,9 +18,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::core_types;
-use crate::id::{FieldId, TypeId, VariantId};
+use crate::id::{FieldId, TypeId, UnitId, VariantId};
 use crate::image::{Image, PixelFormat};
-use crate::types::Type;
+use crate::types::{Type, UnitDefinition};
 
 /// Lists longer than this are truncated in a [`ValueSummary`].
 pub const SUMMARY_LIST_LIMIT: usize = 64;
@@ -143,6 +143,75 @@ impl StructValue {
     }
 }
 
+/// A value of a quantity type: a magnitude in one of the type's units.
+///
+/// The unit is kept as written, so a constant entered in millimetres is
+/// still in millimetres when it is written back. Equality and ordering
+/// compare the values in the base unit. Converting between units is a
+/// floating-point multiplication and rounds (`1 in` is not exactly `25.4 mm`
+/// in binary), so measurements should be compared with a tolerance.
+#[derive(Clone, Debug)]
+pub struct QuantityValue {
+    ty: Type,
+    magnitude: f64,
+    unit: Arc<UnitDefinition>,
+}
+
+impl QuantityValue {
+    pub fn quantity_type(&self) -> &Type {
+        &self.ty
+    }
+    /// The number written before the unit.
+    pub fn magnitude(&self) -> f64 {
+        self.magnitude
+    }
+    pub fn unit(&self) -> &UnitDefinition {
+        &self.unit
+    }
+    pub fn unit_id(&self) -> &UnitId {
+        &self.unit.id
+    }
+    /// The magnitude in the base unit of the type.
+    pub fn base_value(&self) -> f64 {
+        self.magnitude * self.unit.factor
+    }
+    /// The magnitude in another unit of the same type. Exact when the unit
+    /// is the value's own.
+    pub fn in_unit(&self, unit: &UnitDefinition) -> f64 {
+        if unit.id == self.unit.id {
+            self.magnitude
+        } else {
+            self.magnitude * (self.unit.factor / unit.factor)
+        }
+    }
+    /// The same quantity expressed in another unit of its type.
+    pub fn converted(&self, unit: &UnitDefinition) -> QuantityValue {
+        QuantityValue {
+            ty: self.ty.clone(),
+            magnitude: self.in_unit(unit),
+            unit: Arc::new(unit.clone()),
+        }
+    }
+    /// A value of the same type and unit with another magnitude.
+    pub fn with_magnitude(&self, magnitude: f64) -> QuantityValue {
+        QuantityValue {
+            ty: self.ty.clone(),
+            magnitude,
+            unit: Arc::clone(&self.unit),
+        }
+    }
+    /// `other` in this value's unit; `None` for a value of another type.
+    pub fn magnitude_of(&self, other: &QuantityValue) -> Option<f64> {
+        (self.ty == other.ty).then(|| other.in_unit(&self.unit))
+    }
+}
+
+impl fmt::Display for QuantityValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {}", self.magnitude, self.unit.symbol)
+    }
+}
+
 /// Why a composite value could not be constructed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ValueError {
@@ -166,6 +235,7 @@ pub enum Value {
     List(Arc<ListValue>),
     Optional(Arc<OptionalValue>),
     Struct(Arc<StructValue>),
+    Quantity(Arc<QuantityValue>),
     Custom(Arc<dyn CustomValue>),
 }
 
@@ -182,6 +252,7 @@ impl Value {
             Value::List(value) => value.ty.clone(),
             Value::Optional(value) => value.ty.clone(),
             Value::Struct(value) => value.ty.clone(),
+            Value::Quantity(value) => value.ty.clone(),
             Value::Custom(custom) => custom.value_type(),
         }
     }
@@ -198,6 +269,7 @@ impl Value {
             Value::List(value) => &value.ty == ty,
             Value::Optional(value) => &value.ty == ty,
             Value::Struct(value) => &value.ty == ty,
+            Value::Quantity(value) => &value.ty == ty,
             Value::Custom(custom) => &custom.value_type() == ty,
         }
     }
@@ -253,6 +325,16 @@ impl Value {
         }))
     }
 
+    /// A value of the quantity type `ty` in `unit`. Whether `unit` belongs
+    /// to the type is checked by the registry or the engine.
+    pub fn quantity(ty: TypeId, magnitude: f64, unit: &UnitDefinition) -> Self {
+        Value::Quantity(Arc::new(QuantityValue {
+            ty: ty.into(),
+            magnitude,
+            unit: Arc::new(unit.clone()),
+        }))
+    }
+
     /// Wraps an extension-defined value.
     pub fn custom(value: impl CustomValue) -> Self {
         Value::Custom(Arc::new(value))
@@ -294,6 +376,13 @@ impl Value {
         }
     }
 
+    pub fn as_quantity(&self) -> Option<&QuantityValue> {
+        match self {
+            Value::Quantity(value) => Some(value),
+            _ => None,
+        }
+    }
+
     /// Equality, where the value's type defines it. `None` for images and
     /// for values of different types. Floats compare by IEEE-754 (`NaN` is
     /// not equal to itself).
@@ -328,6 +417,11 @@ impl Value {
                 }
                 Some(equal)
             }
+            // Always in the base unit, so that equality is symmetric and
+            // transitive; across units this includes conversion rounding.
+            (Value::Quantity(a), Value::Quantity(b)) if a.ty == b.ty => {
+                Some(a.base_value() == b.base_value())
+            }
             (Value::Custom(a), Value::Custom(b)) if a.value_type() == b.value_type() => {
                 a.equals(b.as_ref())
             }
@@ -342,6 +436,9 @@ impl Value {
             (Value::Int(a), Value::Int(b)) => Some(a.cmp(b)),
             (Value::Float(a), Value::Float(b)) => Some(a.total_cmp(b)),
             (Value::String(a), Value::String(b)) => Some(a.cmp(b)),
+            (Value::Quantity(a), Value::Quantity(b)) if a.ty == b.ty => {
+                Some(a.base_value().total_cmp(&b.base_value()))
+            }
             (Value::Custom(a), Value::Custom(b)) if a.value_type() == b.value_type() => {
                 a.compare(b.as_ref())
             }
@@ -392,6 +489,12 @@ impl Value {
                         value: field.summary(),
                     })
                     .collect(),
+            }),
+            Value::Quantity(value) => ValueSummary::Composite(CompositeSummary::Quantity {
+                ty: value.ty.clone(),
+                value: value.magnitude,
+                unit: value.unit.id.clone(),
+                symbol: value.unit.symbol.clone(),
             }),
             Value::Custom(custom) => ValueSummary::Opaque {
                 ty: custom.value_type(),
@@ -446,6 +549,7 @@ impl fmt::Display for Value {
                 }
                 f.write_str("}")
             }
+            Value::Quantity(value) => write!(f, "{value}"),
             Value::Custom(custom) => f.write_str(&custom.display()),
         }
     }
@@ -503,6 +607,15 @@ pub enum CompositeSummary {
         #[serde(rename = "type")]
         ty: Type,
         fields: Vec<SummaryField>,
+    },
+    Quantity {
+        #[serde(rename = "type")]
+        ty: Type,
+        /// The magnitude, in `unit`.
+        value: f64,
+        unit: UnitId,
+        /// The unit's symbol, for display.
+        symbol: String,
     },
 }
 

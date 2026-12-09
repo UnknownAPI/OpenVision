@@ -5,6 +5,7 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod dimensions;
+pub mod force;
 pub mod journal;
 
 pub use journal::Journal;
@@ -88,6 +89,7 @@ impl Extension for ExampleExtension {
             stateless(flip),
         );
         journal::register(registrar);
+        force::register(registrar)?;
         dimensions::register(registrar)
     }
 }

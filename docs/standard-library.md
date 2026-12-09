@@ -12,13 +12,44 @@ parameter resolved per node instance
 
 | Node | Inputs | Outputs | Behaviour |
 | --- | --- | --- | --- |
+| `std.angle.convert` | value: std.angle, unit: std.angle.unit = "rad" | value: std.angle | The same Angle expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.angle.from_number` | number: Float, unit: std.angle.unit = "rad" | value: std.angle | Attaches a unit to a number, giving a Angle. |
+| `std.angle.to_number` | value: std.angle, unit: std.angle.unit = "rad" | number: Float | The magnitude of a Angle in the chosen unit, as a plain number. |
+| `std.area.convert` | value: std.area, unit: std.area.unit = "m2" | value: std.area | The same Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.area.from_number` | number: Float, unit: std.area.unit = "m2" | value: std.area | Attaches a unit to a number, giving a Area. |
+| `std.area.to_number` | value: std.area, unit: std.area.unit = "m2" | number: Float | The magnitude of a Area in the chosen unit, as a plain number. |
+| `std.circle.fields` | value: std.circle | center: std.point2d, radius: Float | The fields of a Circle. |
+| `std.circle.make` | center: std.point2d, radius: Float | value: std.circle | Builds a Circle from its fields. |
 | `std.control.assert` | condition: Bool, message: String = "the assertion does not hold" | passed: Bool | Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition. |
 | `std.control.fail` | message: String = "this must not be reached", like: T | value: T | Always fails with the message (a processing failure) and never produces its output. For the branch of an If or Match that must not be reached: the output has the type the branch has to produce. |
 | `std.control.require` | condition: Bool, value: T, message: String = "the requirement is not met" | value: T | Passes the value on when the condition is true and fails with the message when it is false (an invalid-input failure). |
+| `std.geometry.angle_between_lines` | a: std.line2d, b: std.line2d | angle: std.angle | The angle from the direction of A to the direction of B, in [0°, 180°]. For undirected lines, the acute angle is the smaller of it and 180° minus it. |
+| `std.geometry.circle_properties` | circle: std.circle | diameter: Float, circumference: Float, area: Float | The diameter, circumference and area of a circle. |
+| `std.geometry.circle_through_points` | a: std.point2d, b: std.point2d, c: std.point2d | circle: std.circle | The circle through three points. Fails when they are collinear. |
+| `std.geometry.distance` | a: std.point2d, b: std.point2d | distance: Float | The distance between two points. |
+| `std.geometry.fit_circle` | points: List<std.point2d> | circle: std.circle, rms: Float | The circle that best fits the points (algebraic least squares) and the root mean square of the radial distances. Needs at least three points that are not collinear. |
+| `std.geometry.fit_line` | points: List<std.point2d> | line: std.line2d, rms: Float | The line that best fits the points, minimising the squared perpendicular distances, and the root mean square of those distances. Needs at least two distinct points. |
+| `std.geometry.intersect_lines` | a: std.line2d, b: std.line2d | point: Optional<std.point2d> | The point where two lines cross; none when they are parallel. |
+| `std.geometry.line_through` | a: std.point2d, b: std.point2d | line: std.line2d | The line through A towards B. Fails when the points coincide. |
+| `std.geometry.midpoint` | a: std.point2d, b: std.point2d | point: std.point2d | The point halfway between A and B. |
+| `std.geometry.point_line_distance` | point: std.point2d, line: std.line2d | distance: Float | The signed distance of a point from a line: positive on the left of its direction (counter-clockwise side), negative on the right. |
+| `std.geometry.polygon_properties` | polygon: std.polygon | area: Float, perimeter: Float, centroid: std.point2d | The area, perimeter and centroid of a polygon. The area is positive whatever the orientation of the vertices. For a polygon without area the centroid is the mean of its vertices. |
+| `std.geometry.project_point` | point: std.point2d, line: std.line2d | point: std.point2d | The point of the line closest to the given point. |
+| `std.geometry.rectangle_corners` | rectangle: std.rectangle | polygon: std.polygon | The rectangle as a polygon of its four corners, counter-clockwise. |
+| `std.geometry.rotate` | point: std.point2d, center: std.point2d, angle: std.angle | point: std.point2d | The point rotated about a center by an angle, counter-clockwise. |
+| `std.geometry.rotated_rectangle_corners` | rectangle: std.rotated_rectangle | polygon: std.polygon | The rotated rectangle as a polygon of its four corners, counter-clockwise. |
+| `std.geometry.segment_properties` | segment: std.segment2d | length: Float, angle: std.angle, midpoint: std.point2d | The length of a segment, the angle of its direction from start to end (in (−180°, 180°]) and its midpoint. |
+| `std.geometry.translate` | point: std.point2d, offset: std.vector2d | point: std.point2d | The point moved by a vector. |
+| `std.geometry.vector_between` | from: std.point2d, to: std.point2d | vector: std.vector2d | The displacement from one point to another. |
 | `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
 | `std.image.load` | path: String | image: Image | Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. |
 | `std.image.threshold` | image: Image, threshold: Int = 128, mode: std.image.threshold_mode = "binary" | image: Image | Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. |
 | `std.image.to_grayscale` | image: Image | image: Image | Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. |
+| `std.length.convert` | value: std.length, unit: std.length.unit = "m" | value: std.length | The same Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.length.from_number` | number: Float, unit: std.length.unit = "m" | value: std.length | Attaches a unit to a number, giving a Length. |
+| `std.length.to_number` | value: std.length, unit: std.length.unit = "m" | number: Float | The magnitude of a Length in the chosen unit, as a plain number. |
+| `std.line2d.fields` | value: std.line2d | origin: std.point2d, direction: std.vector2d | The fields of a Line. |
+| `std.line2d.make` | origin: std.point2d, direction: std.vector2d | value: std.line2d | Builds a Line from its fields. |
 | `std.list.all` | list: List<Bool> | result: Bool | True when every item is true (also for an empty list). |
 | `std.list.any` | list: List<Bool> | result: Bool | True when at least one item is true. |
 | `std.list.append` | list: List<T>, item: T | result: List<T> | The list with one more item at its end. |
@@ -63,7 +94,34 @@ parameter resolved per node instance
 | `std.optional.require` | optional: Optional<T> | value: T | The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected. |
 | `std.optional.some` | value: T | optional: Optional<T> | An optional that holds the value. |
 | `std.optional.unwrap_or` | optional: Optional<T>, fallback: T | value: T | The held value, or Fallback when there is none. |
+| `std.pixel_area.convert` | value: std.pixel_area, unit: std.pixel_area.unit = "px2" | value: std.pixel_area | The same Pixel Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.pixel_area.from_number` | number: Float, unit: std.pixel_area.unit = "px2" | value: std.pixel_area | Attaches a unit to a number, giving a Pixel Area. |
+| `std.pixel_area.to_number` | value: std.pixel_area, unit: std.pixel_area.unit = "px2" | number: Float | The magnitude of a Pixel Area in the chosen unit, as a plain number. |
+| `std.pixel_length.convert` | value: std.pixel_length, unit: std.pixel_length.unit = "px" | value: std.pixel_length | The same Pixel Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.pixel_length.from_number` | number: Float, unit: std.pixel_length.unit = "px" | value: std.pixel_length | Attaches a unit to a number, giving a Pixel Length. |
+| `std.pixel_length.to_number` | value: std.pixel_length, unit: std.pixel_length.unit = "px" | number: Float | The magnitude of a Pixel Length in the chosen unit, as a plain number. |
+| `std.point2d.fields` | value: std.point2d | x: Float, y: Float | The fields of a Point. |
+| `std.point2d.make` | x: Float, y: Float | value: std.point2d | Builds a Point from its fields. |
+| `std.polygon.fields` | value: std.polygon | vertices: List<std.point2d> | The fields of a Polygon. |
+| `std.polygon.make` | vertices: List<std.point2d> | value: std.polygon | Builds a Polygon from its fields. |
+| `std.quantity.abs` | value: Q | result: Q where Q: quantity | The magnitude of the quantity without its sign, in the same unit. |
+| `std.quantity.add` | a: Q, b: Q | result: Q where Q: quantity | A + B, in the unit of A. Both have the same quantity type. |
+| `std.quantity.divide` | value: Q, divisor: Float | result: Q where Q: quantity | The quantity divided by a plain number, in the same unit. Fails when the divisor is zero. |
+| `std.quantity.ratio` | a: Q, b: Q | result: Float where Q: quantity | A ÷ B as a plain number; both have the same quantity type, so the units cancel. Fails when B is zero. |
+| `std.quantity.scale` | value: Q, factor: Float | result: Q where Q: quantity | The quantity multiplied by a plain number, in the same unit. |
+| `std.quantity.subtract` | a: Q, b: Q | result: Q where Q: quantity | A − B, in the unit of A. Both have the same quantity type. |
+| `std.rectangle.fields` | value: std.rectangle | center: std.point2d, width: Float, height: Float | The fields of a Rectangle. |
+| `std.rectangle.make` | center: std.point2d, width: Float, height: Float | value: std.rectangle | Builds a Rectangle from its fields. |
+| `std.rotated_rectangle.fields` | value: std.rotated_rectangle | center: std.point2d, width: Float, height: Float, angle: std.angle | The fields of a Rotated Rectangle. |
+| `std.rotated_rectangle.make` | center: std.point2d, width: Float, height: Float, angle: std.angle = {"unit": "deg", "value": 0.0} | value: std.rotated_rectangle | Builds a Rotated Rectangle from its fields. |
+| `std.segment2d.fields` | value: std.segment2d | start: std.point2d, end: std.point2d | The fields of a Segment. |
+| `std.segment2d.make` | start: std.point2d, end: std.point2d | value: std.segment2d | Builds a Segment from its fields. |
+| `std.time.convert` | value: std.time, unit: std.time.unit = "s" | value: std.time | The same Time expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
+| `std.time.from_number` | number: Float, unit: std.time.unit = "s" | value: std.time | Attaches a unit to a number, giving a Time. |
+| `std.time.to_number` | value: std.time, unit: std.time.unit = "s" | number: Float | The magnitude of a Time in the chosen unit, as a plain number. |
 | `std.value.identity` | value: T | result: T | Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published. |
+| `std.vector2d.fields` | value: std.vector2d | x: Float, y: Float | The fields of a Vector. |
+| `std.vector2d.make` | x: Float, y: Float | value: std.vector2d | Builds a Vector from its fields. |
 
 ## Expression functions
 
@@ -142,4 +200,29 @@ fails when a signature is missing from this table.
 - **Structures.** Field access and construction nodes are generated per
   structure type by the extension that owns the type
   (`Registrar::register_struct_nodes`: `<type id>.make`, `<type id>.fields`).
-  The standard library defines no structure types itself.
+  `<type id>.make` checks the invariants of the type and fails with an
+  invalid-input error when the fields violate one.
+- **Quantities** ([ADR 0021](adr/0021-quantities-and-geometry.md),
+  [type-system.md](type-system.md#quantities-and-units)). The library
+  registers `std.length` (m, cm, mm, µm, nm, in), `std.area` (m², cm², mm²,
+  µm²), `std.angle` (rad, °, mrad), `std.time` (s, ms, µs, min),
+  `std.pixel_length` (px) and `std.pixel_area` (px²). Each has a unit
+  enumeration `<type id>.unit` and the generated nodes `from_number`,
+  `to_number` and `convert`. The `std.quantity` nodes work on any quantity
+  type, including those of other extensions, and keep the unit of their
+  first operand. Products of different quantities (length × length) are not
+  provided yet. A pixel length is a different dimension from a length:
+  converting between them needs a calibration, which is a later milestone.
+- **Geometry.** `std.point2d`, `std.vector2d`, `std.segment2d`, `std.line2d`,
+  `std.circle`, `std.rectangle` (axis-aligned), `std.rotated_rectangle` and
+  `std.polygon` are structure types with invariants (finite coordinates, a
+  non-zero line direction, no negative radius or size, at least three
+  polygon vertices), listed in the catalog with each type. Coordinates and
+  lengths are floats in the units of the coordinate system they are given
+  in; angles are `std.angle` quantities, counter-clockwise from the x axis
+  for a y axis pointing up (clockwise on screen in image coordinates, where
+  y points down). Coordinate frames that name the system and its unit are
+  the next increment. `fit_line` minimises perpendicular distances;
+  `fit_circle` is the algebraic (Kåsa) fit, which is unbiased for points
+  spread around the whole circle and biased towards smaller radii for short
+  arcs.

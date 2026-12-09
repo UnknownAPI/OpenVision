@@ -12,7 +12,7 @@ use ov_core::{
     TypeKind, TypeVarId, Value, VariantId, core_types,
 };
 
-use crate::eval::{ArithmeticOp, CompareOp, Compiled, Typed};
+use crate::eval::{ArithmeticOp, CompareOp, Compiled, QuantityOp, Typed};
 use crate::parser::{BinaryOp, Expr, Kind, Node, UnaryOp};
 use crate::{ErrorKind, ExprError};
 
@@ -131,6 +131,98 @@ impl<R> Checker<'_, R> {
 
     fn mismatch(&mut self, span: TextSpan, message: impl Into<String>) -> Out {
         self.error(ErrorKind::Type, span, message)
+    }
+
+    fn is_quantity(&self, ty: &Type) -> bool {
+        self.registry.capabilities(ty).has(Capability::Quantity)
+    }
+
+    /// Two types that must be the same quantity type and are not: a
+    /// dimension error if the dimensions differ, a type error otherwise.
+    fn different_quantities(&mut self, span: TextSpan, what: &str, a: &Type, b: &Type) -> Out {
+        match self.registry.dimension_conflict(b, a) {
+            Some(conflict) => self.error(
+                ErrorKind::Dimension,
+                span,
+                format!("{what} needs quantities of one dimension: {conflict}"),
+            ),
+            None => self.mismatch(
+                span,
+                format!(
+                    "{what} needs values of one quantity type, but these are `{a}` and `{b}`; \
+                     convert one of them explicitly"
+                ),
+            ),
+        }
+    }
+
+    /// `+ - * /` where at least one side is a quantity.
+    fn quantity_arithmetic(
+        &mut self,
+        op: BinaryOp,
+        (left, left_ty): (Typed, Type),
+        (right, right_ty): (Typed, Type),
+        span: TextSpan,
+    ) -> Out {
+        let what = format!("`{}`", op.symbol());
+        let (left_quantity, right_quantity) =
+            (self.is_quantity(&left_ty), self.is_quantity(&right_ty));
+        let typed = |op, left, right| Typed::Quantity {
+            op,
+            left: Box::new(left),
+            right: Box::new(right),
+            span,
+        };
+        match op {
+            BinaryOp::Add | BinaryOp::Subtract => {
+                if left_quantity && right_quantity {
+                    if left_ty != right_ty {
+                        return self.different_quantities(span, &what, &left_ty, &right_ty);
+                    }
+                    let op = if op == BinaryOp::Add {
+                        QuantityOp::Add
+                    } else {
+                        QuantityOp::Subtract
+                    };
+                    return Some((typed(op, left, right), left_ty));
+                }
+                let (quantity, other) = if left_quantity {
+                    (&left_ty, &right_ty)
+                } else {
+                    (&right_ty, &left_ty)
+                };
+                self.mismatch(
+                    span,
+                    format!(
+                        "{what} cannot combine the quantity `{quantity}` with `{other}`, which has \
+                         no unit"
+                    ),
+                )
+            }
+            BinaryOp::Multiply if left_quantity && is_number(&right_ty) => {
+                Some((typed(QuantityOp::Scale, left, right), left_ty))
+            }
+            BinaryOp::Multiply if right_quantity && is_number(&left_ty) => {
+                Some((typed(QuantityOp::Scale, right, left), right_ty))
+            }
+            BinaryOp::Divide if left_quantity && is_number(&right_ty) => {
+                Some((typed(QuantityOp::Divide, left, right), left_ty))
+            }
+            BinaryOp::Divide if left_quantity && right_quantity => {
+                if left_ty != right_ty {
+                    return self.different_quantities(span, &what, &left_ty, &right_ty);
+                }
+                Some((typed(QuantityOp::Ratio, left, right), float_type()))
+            }
+            _ => self.mismatch(
+                span,
+                format!(
+                    "{what} is not defined for `{left_ty}` and `{right_ty}`: quantities can be \
+                     added and subtracted within one type, multiplied or divided by a number, \
+                     and divided by a quantity of the same type"
+                ),
+            ),
+        }
     }
 
     fn implicit(&self, from: &Type, to: &Type) -> bool {
@@ -266,9 +358,16 @@ impl<R> Checker<'_, R> {
                         };
                         Some((typed, ty))
                     }
+                    UnaryOp::Negate if self.is_quantity(&ty) => Some((
+                        Typed::Negate {
+                            operand: Box::new(typed),
+                            span,
+                        },
+                        ty,
+                    )),
                     UnaryOp::Negate => self.mismatch(
                         operand.span,
-                        format!("`-` needs a number but this is `{ty}`"),
+                        format!("`-` needs a number or a quantity but this is `{ty}`"),
                     ),
                     UnaryOp::Not if ty.is(&core_types::BOOL) => {
                         Some((Typed::Not(Box::new(typed)), ty))
@@ -695,6 +794,14 @@ impl<R> Checker<'_, R> {
                 let left_out = self.check(left, None);
                 let right_out = self.check(right, None);
                 let ((left_typed, left_ty), (right_typed, right_ty)) = (left_out?, right_out?);
+                if self.is_quantity(&left_ty) || self.is_quantity(&right_ty) {
+                    return self.quantity_arithmetic(
+                        op,
+                        (left_typed, left_ty),
+                        (right_typed, right_ty),
+                        span,
+                    );
+                }
                 if op == BinaryOp::Add
                     && left_ty.is(&core_types::STRING)
                     && right_ty.is(&core_types::STRING)
@@ -754,6 +861,18 @@ impl<R> Checker<'_, R> {
                     (first_typed, second_typed)
                 } else {
                     let Some(ty) = self.common(&first_ty, &second_ty) else {
+                        if self
+                            .registry
+                            .dimension_conflict(&second_ty, &first_ty)
+                            .is_some()
+                        {
+                            return self.different_quantities(
+                                span,
+                                &format!("`{}`", op.symbol()),
+                                &first_ty,
+                                &second_ty,
+                            );
+                        }
                         return self.mismatch(
                             span,
                             format!(
@@ -789,6 +908,19 @@ impl<R> Checker<'_, R> {
                 let ((left_typed, left_ty), (right_typed, right_ty)) = (left_out?, right_out?);
                 let numeric = is_number(&left_ty) && is_number(&right_ty);
                 if !numeric {
+                    if left_ty != right_ty
+                        && self
+                            .registry
+                            .dimension_conflict(&right_ty, &left_ty)
+                            .is_some()
+                    {
+                        return self.different_quantities(
+                            span,
+                            &format!("`{}`", op.symbol()),
+                            &left_ty,
+                            &right_ty,
+                        );
+                    }
                     if left_ty != right_ty {
                         return self.mismatch(
                             span,

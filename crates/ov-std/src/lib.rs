@@ -6,9 +6,11 @@
 mod collections;
 mod control;
 mod functions;
+pub mod geometry;
 mod image;
 mod logic;
 mod math;
+pub mod quantities;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
@@ -21,10 +23,13 @@ impl Extension for StdExtension {
         ExtensionManifest {
             id: ExtensionId::from_static("openvision.std"),
             name: "OpenVision Standard Library".into(),
-            version: Version::new(0, 2, 0),
+            version: Version::new(0, 3, 0),
             sdk_version: SDK_VERSION,
             license: "Apache-2.0".into(),
-            description: "Arithmetic, logic, collection and basic image-processing nodes.".into(),
+            description:
+                "Arithmetic, logic, collections, quantities and units, planar geometry and basic \
+                 image-processing nodes."
+                    .into(),
         }
     }
 
@@ -35,6 +40,8 @@ impl Extension for StdExtension {
         collections::register(registrar);
         control::register(registrar);
         functions::register(registrar);
+        quantities::register(registrar)?;
+        geometry::register(registrar)?;
         Ok(())
     }
 }

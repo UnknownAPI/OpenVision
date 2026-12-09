@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -17,6 +18,7 @@ use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId}
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
+    UnitDefinition,
 };
 use crate::value::{Literal, Value};
 
@@ -58,7 +60,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 2, 0);
+pub const SDK_VERSION: Version = Version::new(0, 3, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -110,6 +112,50 @@ impl fmt::Debug for Conversion {
     }
 }
 
+/// The signature of an invariant check: `Err` says what is wrong.
+pub type InvariantFn = dyn Fn(&Value) -> Result<(), String> + Send + Sync;
+
+/// A documented condition every value of a structure type satisfies.
+/// Registered with [`Registrar::register_invariant`].
+#[derive(Clone)]
+pub struct Invariant {
+    pub ty: TypeId,
+    /// Shown in the catalog: "The radius is finite and not negative."
+    pub description: String,
+    check: Arc<InvariantFn>,
+}
+
+impl Invariant {
+    /// Runs the check. A check that panics is reported as a violation,
+    /// never propagated.
+    pub fn check(&self, value: &Value) -> Result<(), String> {
+        match catch_unwind(AssertUnwindSafe(|| (self.check)(value))) {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(reason)) => Err(format!(
+                "`{}` requires: {} ({reason})",
+                self.ty, self.description
+            )),
+            Err(_) => Err(format!(
+                "the invariant check of `{}` ({}) panicked",
+                self.ty, self.description
+            )),
+        }
+    }
+}
+
+impl fmt::Debug for Invariant {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Invariant({}: {})", self.ty, self.description)
+    }
+}
+
+/// Runs every check in order and returns the first violation.
+pub(crate) fn check_all(invariants: &[Invariant], value: &Value) -> Result<(), String> {
+    invariants
+        .iter()
+        .try_for_each(|invariant| invariant.check(value))
+}
+
 /// Result of asking whether a value of one type may be used as another.
 #[derive(Clone, Debug)]
 pub enum Compatibility {
@@ -126,6 +172,7 @@ pub struct Registrar {
     conversions: Vec<Conversion>,
     nodes: Vec<(NodeDefinition, Arc<dyn NodeFactory>)>,
     functions: Vec<(FunctionDefinition, crate::function::FunctionImpl)>,
+    invariants: Vec<Invariant>,
 }
 
 impl Registrar {
@@ -143,6 +190,32 @@ impl Registrar {
             implicit,
             function: Arc::new(function),
         });
+    }
+
+    /// Attaches a documented invariant to a structure type registered by
+    /// the same extension. It is checked whenever a constant of the type is
+    /// decoded, by the generated `<type>.make` node, and on every node
+    /// output and workflow input of the type. Register invariants before
+    /// [`Registrar::register_struct_nodes`] so the generated node checks
+    /// them. The check must be pure and fast.
+    pub fn register_invariant<F>(&mut self, ty: TypeId, description: impl Into<String>, check: F)
+    where
+        F: Fn(&Value) -> Result<(), String> + Send + Sync + 'static,
+    {
+        self.invariants.push(Invariant {
+            ty,
+            description: description.into(),
+            check: Arc::new(check),
+        });
+    }
+
+    /// The invariants registered so far for `ty`.
+    pub(crate) fn invariants_of(&self, ty: &TypeId) -> Vec<Invariant> {
+        self.invariants
+            .iter()
+            .filter(|invariant| &invariant.ty == ty)
+            .cloned()
+            .collect()
     }
 
     pub fn register_node(&mut self, definition: NodeDefinition, factory: Arc<dyn NodeFactory>) {
@@ -278,6 +351,10 @@ pub enum ValueCheck {
     Struct(Arc<[(FieldId, Type, ValueCheck)]>),
     List(Box<ValueCheck>),
     Optional(Box<ValueCheck>),
+    /// The unit must be one of the type's, with the registered factor.
+    Quantity(Arc<[UnitDefinition]>),
+    /// The shape check, then the registered invariants of the type.
+    Invariants(Box<ValueCheck>, Arc<[Invariant]>),
 }
 
 impl ValueCheck {
@@ -332,6 +409,21 @@ impl ValueCheck {
                 Some(value) => inner.check(value, optional.inner_type()),
                 None => Ok(()),
             },
+            (ValueCheck::Quantity(units), Value::Quantity(quantity)) => {
+                let unit = quantity.unit();
+                match units.iter().find(|known| known.id == unit.id) {
+                    Some(known) if known.factor == unit.factor => Ok(()),
+                    Some(_) => Err(format!(
+                        "unit `{}` of `{expected}` has another factor than registered",
+                        unit.id
+                    )),
+                    None => Err(format!("`{}` is not a unit of `{expected}`", unit.id)),
+                }
+            }
+            (ValueCheck::Invariants(shape, invariants), value) => {
+                shape.check(value, expected)?;
+                check_all(invariants, value)
+            }
             _ => Err(format!("the value does not have the shape of `{expected}`")),
         }
     }
@@ -354,6 +446,8 @@ pub struct Registry {
     nodes: BTreeMap<NodeTypeId, RegisteredNode>,
     /// Every signature of every function, in registration order.
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
+    /// The invariants of structure types, in registration order.
+    invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
 }
 
 impl Registry {
@@ -389,9 +483,40 @@ impl Registry {
 
         // Stage into a copy so a late failure cannot leave partial state.
         let mut staged = self.clone();
-        for definition in registrar.types {
+        let own_types: BTreeSet<TypeId> = registrar.types.iter().map(|t| t.id.clone()).collect();
+        let mut invariants: BTreeMap<TypeId, Vec<Invariant>> = BTreeMap::new();
+        for invariant in registrar.invariants {
+            if !own_types.contains(&invariant.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: invariant.ty,
+                    reason: "an invariant can only be registered by the extension that registers \
+                             the type"
+                        .into(),
+                });
+            }
+            invariants
+                .entry(invariant.ty.clone())
+                .or_default()
+                .push(invariant);
+        }
+        for mut definition in registrar.types {
             if staged.types.contains_key(&definition.id) {
                 return Err(RegistryError::DuplicateType(definition.id));
+            }
+            let own = invariants.remove(&definition.id).unwrap_or_default();
+            if !own.is_empty() && !matches!(definition.kind, TypeKind::Struct { .. }) {
+                return Err(RegistryError::InvalidType {
+                    ty: definition.id,
+                    reason: "invariants can only be registered for structure types".into(),
+                });
+            }
+            definition.invariants = own.iter().map(|i| i.description.clone()).collect();
+            // Field defaults are decoded during validation; the type's own
+            // invariants are known before then.
+            if !own.is_empty() {
+                staged
+                    .invariants
+                    .insert(definition.id.clone(), Arc::from(own));
             }
             let definition = staged.validate_type(definition)?;
             staged.types.insert(definition.id.clone(), definition);
@@ -528,7 +653,65 @@ impl Registry {
                 if definition.capabilities.numeric {
                     return Err(invalid("only the core numbers are numeric".into()));
                 }
+                if definition.capabilities.quantity {
+                    return Err(invalid(
+                        "only quantity types have the quantity capability".into(),
+                    ));
+                }
                 definition.capabilities
+            }
+            TypeKind::Quantity {
+                dimension,
+                base_unit,
+                units,
+            } => {
+                if !definition.params.is_empty() {
+                    return Err(invalid(
+                        "a quantity type cannot have type parameters".into(),
+                    ));
+                }
+                if !dimension.is_canonical() {
+                    return Err(invalid("a dimension exponent is zero".into()));
+                }
+                if units.is_empty() {
+                    return Err(invalid("a quantity type needs at least one unit".into()));
+                }
+                let mut seen = BTreeSet::new();
+                for unit in units {
+                    if !seen.insert(&unit.id) {
+                        return Err(invalid(format!("duplicate unit `{}`", unit.id)));
+                    }
+                    if !(unit.factor.is_finite() && unit.factor > 0.0) {
+                        return Err(invalid(format!(
+                            "the factor of unit `{}` must be positive and finite",
+                            unit.id
+                        )));
+                    }
+                    if unit.symbol.trim().is_empty() {
+                        return Err(invalid(format!("unit `{}` has no symbol", unit.id)));
+                    }
+                }
+                match units.iter().find(|unit| &unit.id == base_unit) {
+                    Some(unit) if unit.factor == 1.0 => {}
+                    Some(_) => {
+                        return Err(invalid(format!(
+                            "the base unit `{base_unit}` must have the factor 1"
+                        )));
+                    }
+                    None => {
+                        return Err(invalid(format!(
+                            "the base unit `{base_unit}` is not one of the units"
+                        )));
+                    }
+                }
+                TypeCapabilities {
+                    equatable: true,
+                    comparable: true,
+                    serializable: true,
+                    quantity: true,
+                    hashable: false,
+                    numeric: false,
+                }
             }
             TypeKind::Enum { variants, default } => {
                 if !definition.params.is_empty() {
@@ -554,6 +737,7 @@ impl Registry {
                     serializable: true,
                     comparable: false,
                     numeric: false,
+                    quantity: false,
                 }
             }
             TypeKind::Struct { fields } => {
@@ -567,6 +751,7 @@ impl Registry {
                     serializable: true,
                     comparable: false,
                     numeric: false,
+                    quantity: false,
                 };
                 for field in fields {
                     if !seen.insert(&field.id) {
@@ -730,6 +915,37 @@ impl Registry {
     /// Looks up a conversion, implicit or explicit.
     pub fn conversion(&self, from: &TypeId, to: &TypeId) -> Option<&Conversion> {
         self.conversions.get(&(from.clone(), to.clone()))
+    }
+
+    /// The invariants registered for a type, in registration order.
+    pub fn invariants(&self, ty: &TypeId) -> &[Invariant] {
+        self.invariants.get(ty).map(|i| &i[..]).unwrap_or(&[])
+    }
+
+    /// Checks the registered invariants of the value's own type (not of
+    /// the values inside it).
+    pub fn check_invariants(&self, value: &Value) -> Result<(), String> {
+        match value.value_type().id() {
+            Some(id) => check_all(self.invariants(id), value),
+            None => Ok(()),
+        }
+    }
+
+    /// Why `from` cannot be used as `to` when both are quantity types of
+    /// different dimensions; `None` otherwise. Compilers report this as
+    /// `dimension-mismatch` rather than as an ordinary type mismatch.
+    pub fn dimension_conflict(&self, from: &Type, to: &Type) -> Option<String> {
+        let dimension = |ty: &Type| {
+            ty.id()
+                .and_then(|id| self.types.get(id))
+                .and_then(TypeDefinition::dimension)
+        };
+        let (Some(a), Some(b)) = (dimension(from), dimension(to)) else {
+            return None;
+        };
+        (a != b).then(|| {
+            format!("`{from}` is a quantity of dimension {a}, but `{to}` is of dimension {b}")
+        })
     }
 
     /// Checks that a concrete type refers to registered definitions with
@@ -931,7 +1147,84 @@ impl Registry {
                     .map_err(|e| e.inside(field.id.as_str()))?;
                     values.push((field.id.clone(), value));
                 }
-                Ok(Value::structure(definition.id.clone(), values))
+                let value = Value::structure(definition.id.clone(), values);
+                check_all(self.invariants(&definition.id), &value).map_err(LiteralError::new)?;
+                Ok(value)
+            }
+            (
+                TypeKind::Quantity {
+                    units, base_unit, ..
+                },
+                Literal::Map(map),
+            ) => {
+                for key in map.keys() {
+                    if key != "value" && key != "unit" {
+                        return Err(LiteralError::new(format!(
+                            "a quantity constant has the fields `value` and `unit`, not `{key}`"
+                        )));
+                    }
+                }
+                let magnitude = match map.get("value") {
+                    Some(Literal::Float(v)) => *v,
+                    Some(Literal::Int(v)) => *v as f64,
+                    Some(other) => {
+                        return Err(LiteralError::new(format!(
+                            "the value must be a number, not {}",
+                            other.describe()
+                        ))
+                        .inside("value"));
+                    }
+                    None => return Err(LiteralError::new("the value is missing").inside("value")),
+                };
+                if !magnitude.is_finite() {
+                    return Err(LiteralError::new("the value must be finite").inside("value"));
+                }
+                let known = || {
+                    units
+                        .iter()
+                        .map(|unit| unit.id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let unit = match map.get("unit") {
+                    Some(Literal::String(id)) => units
+                        .iter()
+                        .find(|unit| unit.id.as_str() == id)
+                        .ok_or_else(|| {
+                        LiteralError::new(format!(
+                            "`{id}` is not a unit of `{ty}` (expected one of: {})",
+                            known()
+                        ))
+                        .inside("unit")
+                    })?,
+                    Some(other) => {
+                        return Err(LiteralError::new(format!(
+                            "the unit must be a string, not {}",
+                            other.describe()
+                        ))
+                        .inside("unit"));
+                    }
+                    None => {
+                        return Err(LiteralError::new(format!(
+                            "the unit is missing; write it explicitly, e.g. `\"{base_unit}\"` \
+                             (one of: {})",
+                            known()
+                        ))
+                        .inside("unit"));
+                    }
+                };
+                Ok(Value::quantity(definition.id.clone(), magnitude, unit))
+            }
+            (TypeKind::Quantity { base_unit, .. }, Literal::Int(_) | Literal::Float(_)) => {
+                Err(LiteralError::new(format!(
+                    "`{ty}` is a quantity: write the unit with the number, e.g. \
+                     {{\"value\": {}, \"unit\": \"{base_unit}\"}}",
+                    match literal {
+                        Literal::Int(v) => v.to_string(),
+                        Literal::Float(v) => v.to_string(),
+                        _ => String::new(),
+                    }
+                )))
             }
             (TypeKind::Opaque, _) => Err(LiteralError::new(format!(
                 "`{ty}` values cannot be written as constants"
@@ -972,6 +1265,13 @@ impl Registry {
                     .map(|(id, field)| Some((id.to_string(), self.literal_from_value(field)?)))
                     .collect::<Option<_>>()?,
             ),
+            Value::Quantity(value) => Literal::Map(BTreeMap::from([
+                ("value".to_owned(), Literal::Float(value.magnitude())),
+                (
+                    "unit".to_owned(),
+                    Literal::String(value.unit_id().to_string()),
+                ),
+            ])),
             Value::Image(_) | Value::Custom(_) => return None,
         })
     }
@@ -987,18 +1287,27 @@ impl Registry {
             TypeKind::Enum { variants, .. } => {
                 ValueCheck::Enum(variants.iter().map(|v| v.id.clone()).collect())
             }
-            TypeKind::Struct { fields } => ValueCheck::Struct(
-                fields
-                    .iter()
-                    .map(|field| {
-                        (
-                            field.id.clone(),
-                            field.ty.clone(),
-                            self.value_check(&field.ty),
-                        )
-                    })
-                    .collect(),
-            ),
+            TypeKind::Struct { fields } => {
+                let shape = ValueCheck::Struct(
+                    fields
+                        .iter()
+                        .map(|field| {
+                            (
+                                field.id.clone(),
+                                field.ty.clone(),
+                                self.value_check(&field.ty),
+                            )
+                        })
+                        .collect(),
+                );
+                match self.invariants.get(&definition.id) {
+                    Some(invariants) => {
+                        ValueCheck::Invariants(Box::new(shape), Arc::clone(invariants))
+                    }
+                    None => shape,
+                }
+            }
+            TypeKind::Quantity { units, .. } => ValueCheck::Quantity(Arc::from(units.as_slice())),
             TypeKind::List | TypeKind::Optional => {
                 let inner = ty
                     .args()

@@ -44,6 +44,7 @@ impl Extension for CoreExtension {
             serializable: true,
             comparable: false,
             numeric: false,
+            quantity: false,
         };
         registrar.register_type(scalar(
             BOOL,

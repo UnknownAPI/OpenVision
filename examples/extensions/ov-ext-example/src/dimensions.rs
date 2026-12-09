@@ -347,6 +347,20 @@ fn register_nodes(r: &mut Registrar) {
 pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     let tolerance = tolerance_type();
     let report = report_type();
+    // Before the generated nodes, so that `example.tolerance.make` checks it.
+    r.register_invariant(
+        TOLERANCE,
+        "The permitted deviations are finite and not negative.",
+        |value| {
+            for part in ["nominal", "minus", "plus"] {
+                let v = struct_float(value, part).map_err(|e| e.to_string())?;
+                if !v.is_finite() || (part != "nominal" && v < 0.0) {
+                    return Err(format!("{part} is {v}"));
+                }
+            }
+            Ok(())
+        },
+    );
     r.register_struct_nodes(&tolerance, CATEGORY)?;
     r.register_struct_nodes(&report, CATEGORY)?;
     r.register_type(tolerance);
@@ -467,8 +481,33 @@ mod tests {
         let spec = tolerance(&registry, 10.0, 0.1, 0.1);
         let error = call(&registry, "example.limits", &[spec, Value::Float(0.2)]).unwrap_err();
         assert!(error.to_string().contains("guard band"), "{error}");
-        let negative = tolerance(&registry, 10.0, -0.1, 0.1);
-        assert!(call(&registry, "example.limits", &[negative, Value::Float(0.0)]).is_err());
+        // A negative deviation cannot even be written: the invariant of the
+        // type rejects the constant, and `example.tolerance.make` fails.
+        let literal = Literal::Map(
+            [
+                ("nominal".to_owned(), Literal::Float(10.0)),
+                ("minus".to_owned(), Literal::Float(-0.1)),
+            ]
+            .into(),
+        );
+        let error = registry
+            .value_from_literal(&literal, &TOLERANCE.into())
+            .unwrap_err();
+        assert!(error.to_string().contains("not negative"), "{error}");
+        assert_eq!(
+            registry.type_def(&TOLERANCE).unwrap().invariants,
+            ["The permitted deviations are finite and not negative."]
+        );
+        // The function still refuses one built by other means.
+        let forged = Value::structure(
+            TOLERANCE,
+            vec![
+                (FieldId::from_static("nominal"), Value::Float(10.0)),
+                (FieldId::from_static("minus"), Value::Float(-0.1)),
+                (FieldId::from_static("plus"), Value::Float(0.1)),
+            ],
+        );
+        assert!(call(&registry, "example.limits", &[forged, Value::Float(0.0)]).is_err());
     }
 
     #[test]
