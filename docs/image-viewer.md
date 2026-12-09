@@ -29,11 +29,25 @@ application on Windows by the end-to-end scenarios named below:
   under the pointer (`I` for grey, `R G B A` otherwise), read from level-0
   data; "…" while the tile holding it is being fetched.
 - **Handles.** As in M4, plus Escape-to-cancel.
+- **Histogram.** The *Histogram* button shows the histogram of every channel
+  of the visible part of the image (min, max, mean, σ), recomputed 120 ms
+  after the view settles. The backend counts the source pixels
+  (`Session::image_histogram`, `ov_session::histogram`), never the display.
+- **Intensity profile.** With the *Profile tool* on, dragging over the image
+  draws a segment; on release the backend returns the source values along
+  it, one sample per pixel of length, nearest pixel, no interpolation
+  (`Session::image_profile`). The caption gives the end points in the
+  image's frame and the length in pixels. `Esc` clears the segment; the
+  segment is cleared when another image is shown.
+
+The same histograms and profiles are offered to agents as the MCP tools
+`image_histogram` and `image_profile` ([mcp.md](mcp.md)).
 
 Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
 frames other than the image's, display look-up tables and contrast,
-comparison and pinning of several images, the layer manager, measuring
-tools, histograms and profiles.
+comparison and pinning of several images, the layer manager, measurements
+in calibrated units (the profile length is in pixels of the image's
+frame).
 
 ## Coordinates
 
@@ -55,8 +69,9 @@ magnified pixels stay square.
 - `visibleSource(view, size, source)`: the source rectangle in view.
 - `tilesCovering(level, rect, source)`: tiles of `512 · 2^level` source
   pixels (512 output pixels) aligned on that grid, clipped at the image edge.
-- `TileCache`: LRU by bytes of RGBA, `retain(handles)` drops tiles of images
-  no longer shown.
+- `TileCache`: LRU by bytes (each tile's drawn RGBA surface plus its source
+  bytes: 1.25 MiB for a grey 512 × 512 tile), `retain(handles)` drops tiles
+  of images no longer shown.
 
 The viewer asks for tiles only when the overview is too coarse for the
 view, 30 ms after the view last moved, at most four requests in flight, and
@@ -70,7 +85,8 @@ install `window.__openvisionTest`, a frozen object with `version: 1` and
 `viewers()`, which returns copies of each viewer's state: readiness
 (`ready`: image loaded, nothing pending; `drawn`: pixels painted), the view
 transform, device-pixel ratio, canvas size, interaction mode (`idle`, `pan`,
-`drag-handle`, `commit`), the value being edited and its handles with their
+`drag-handle`, `commit`, `draw-line`), the analysis (tool, drawn segment,
+histogram and profile summaries), the value being edited and its handles with their
 image and screen positions, the overlays drawn and the frames left out, the
 overview and tile cache state and the last pixel sample. It changes nothing:
 the scenarios still move the mouse and press keys through the web view's
@@ -89,7 +105,12 @@ have it (`test_interface` command, `probe.test.ts`).
   `roi-editing.mjs` drags handles of a rectangle, a rotated rectangle, a
   circle and a variable, with undo/redo, after wheel zoom and pan and at a
   device-pixel ratio of 2; `spatial.mjs` drags a region placed by a fixture;
-  `foreground-ratio.mjs` reads pixels and zooms.
+  `foreground-ratio.mjs` reads pixels and zooms; `large-image.mjs` shows a
+  6000 × 4000 image from an overview and tiles, reads exact values at 100 %,
+  and compares the histogram and a profile drawn with the mouse with the
+  image's known pixel values.
+- Component tests: `analysis.test.ts` (histogram of the visible part,
+  profile tool, refusals).
 - Measurements: [benchmark-results.md](benchmark-results.md#milestone-5-image-viewer).
 
 ### Looking at it yourself

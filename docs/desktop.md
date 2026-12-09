@@ -278,7 +278,9 @@ Details:
 - **Memory.** The shell keeps no copy: a response is encoded from the shared
   buffer on a worker thread and dropped after sending. The frontend holds the
   overview of the image on screen and a tile cache bounded by bytes
-  (256 MiB).
+  (256 MiB). Histograms and profiles are computed by the backend from the
+  source image (`image_histogram`, `image_profile` commands) and cross as
+  small JSON results: statistics, not pixels.
 
 The same bytes are asserted on both sides: `preview_encoding_matches_…` in
 Rust and `decodes the documented byte layout` in TypeScript.

@@ -260,8 +260,9 @@ async function main() {
     const entries = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('ovimage'));
     // The last overview (a preview) and the last region (a tile, here the
     // one the pixel readout fetched).
-    const previews = entries.filter((n) => !n.includes('x='));
-    const regions = entries.filter((n) => n.includes('x='));
+    const isRegion = (n) => new URL(n).searchParams.has('x');
+    const previews = entries.filter((n) => !isRegion(n));
+    const regions = entries.filter(isRegion);
     const response = await fetch(previews[previews.length - 1], { cache: 'no-store' });
     const bytes = new Uint8Array(await response.arrayBuffer());
     const tile = regions.length ? new Uint8Array(await (await fetch(regions[regions.length - 1], { cache: 'no-store' })).arrayBuffer()) : new Uint8Array();

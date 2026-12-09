@@ -11,6 +11,9 @@ import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Histogram } from '$lib/bindings/Histogram';
+import type { PixelRect } from '$lib/bindings/PixelRect';
+import type { Profile } from '$lib/bindings/Profile';
 import type { Literal } from '$lib/bindings/Literal';
 import type { Overlay } from '$lib/bindings/Overlay';
 import type { Placement } from '$lib/bindings/Placement';
@@ -266,6 +269,42 @@ export class FakeBackend implements Backend {
       }
       const header = { ...request, width, height, outWidth, outHeight, channels: 4 as const, sourceWidth: preview.sourceWidth, sourceHeight: preview.sourceHeight };
       return decodeRegion(encodeRegion(header, data));
+    });
+  /**
+   * A histogram of the preview fixture's red channel as `I` (the fixture
+   * is a grey image), over the clipped rectangle.
+   */
+  imageHistogram = (handle: number, region: PixelRect | null): Promise<Histogram> =>
+    this.#answer('imageHistogram', [handle, region], () => {
+      const preview = decodePreview(fixtures.previewBytes());
+      const r = region ?? { x: 0, y: 0, width: preview.width, height: preview.height };
+      const width = Math.min(r.width, preview.width - r.x);
+      const height = Math.min(r.height, preview.height - r.y);
+      if (width <= 0 || height <= 0) throw { kind: 'analysis', message: 'the rectangle is empty', diagnostics: [] };
+      const bins = new Array<number>(256).fill(0);
+      for (let y = r.y; y < r.y + height; y++) for (let x = r.x; x < r.x + width; x++) bins[preview.pixels[(y * preview.width + x) * 4] ?? 0]! += 1;
+      const pixels = width * height;
+      const mean = bins.reduce((sum, n, v) => sum + n * v, 0) / pixels;
+      const std_dev = Math.sqrt(bins.reduce((sum, n, v) => sum + n * (v - mean) ** 2, 0) / pixels);
+      const min = bins.findIndex((n) => n > 0);
+      const max = 255 - [...bins].reverse().findIndex((n) => n > 0);
+      return { region: { x: r.x, y: r.y, width, height }, pixels, channels: [{ name: 'I', bins, min, max, mean, std_dev }] };
+    });
+  /** Samples of the preview fixture's red channel along the segment, one per pixel of length. */
+  imageProfile = (handle: number, from: [number, number], to: [number, number]): Promise<Profile> =>
+    this.#answer('imageProfile', [handle, from, to], () => {
+      const preview = decodePreview(fixtures.previewBytes());
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const distances = Array.from({ length: Math.floor(length) + 1 }, (_, i) => i);
+      if (length > Math.floor(length)) distances.push(length);
+      const samples = distances.flatMap((distance) => {
+        const t = length > 0 ? distance / length : 0;
+        const x = Math.floor(from[0] + (to[0] - from[0]) * t);
+        const y = Math.floor(from[1] + (to[1] - from[1]) * t);
+        if (x < 0 || y < 0 || x >= preview.width || y >= preview.height) return [];
+        return [{ distance, x, y, values: [preview.pixels[(y * preview.width + x) * 4] ?? 0] }];
+      });
+      return { from, to, length, channels: ['I'], samples };
     });
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);

@@ -8,12 +8,17 @@
   // constant of another frame is edited through a placement (a fixture)
   // when the last run found one from its frame to the image's.
   import { untrack } from 'svelte';
+  import ChartColumn from '@lucide/svelte/icons/chart-column';
   import Maximize from '@lucide/svelte/icons/maximize';
+  import Spline from '@lucide/svelte/icons/spline';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import { toBackendError } from '$lib/backend/api';
   import type { Preview } from '$lib/backend/preview';
   import type { Handle } from '$lib/bindings/Handle';
+  import type { Histogram } from '$lib/bindings/Histogram';
+  import type { Profile } from '$lib/bindings/Profile';
+  import ImageAnalysis from './ImageAnalysis.svelte';
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
@@ -165,6 +170,18 @@
   /** The pixel under the pointer, with its exact values once they have arrived. */
   let sample = $state.raw<{ x: number; y: number; values: number[] | null; channels: number } | null>(null);
   let dragging: { x: number; y: number } | null = null;
+
+  // Exploratory analysis from source pixels (`ImageAnalysis.svelte`): the
+  // profile tool draws a segment in source pixels, the histogram covers the
+  // visible part of the image. Both are computed by the backend.
+  let tool = $state<'navigate' | 'profile'>('navigate');
+  let line = $state<{ from: [number, number]; to: [number, number] } | null>(null);
+  let drawingLine = $state(false);
+  let showHistogram = $state(false);
+  let histogram = $state.raw<Histogram | null>(null);
+  let profile = $state.raw<Profile | null>(null);
+  let analysisError = $state<string | null>(null);
+  let analysing = 0;
 
   const preview = $derived(loaded?.preview ?? null);
   // The coordinate space of `view`: source pixels of the displayed image.
@@ -360,7 +377,20 @@
     const extent = Math.hypot(size.width, size.height);
     for (const overlay of shownRunOverlays.drawn) drawOverlay(context, overlay, map, unit, extent, overlayColor, false);
     for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, editColor, true);
+    if (line) {
+      context.save();
+      context.strokeStyle = lineColor;
+      context.lineWidth = 1.5;
+      context.setLineDash([6, 3]);
+      context.beginPath();
+      context.moveTo(line.from[0] * view.scale + view.x, line.from[1] * view.scale + view.y);
+      context.lineTo(line.to[0] * view.scale + view.x, line.to[1] * view.scale + view.y);
+      context.stroke();
+      context.restore();
+    }
   });
+
+  const lineColor = '#e879f9';
 
   const overlayColor = '#22d3ee';
   const editColor = '#facc15';
@@ -422,6 +452,11 @@
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
+  /** The point of the source raster under a viewer position, unrounded. */
+  function sourcePoint(point: { x: number; y: number }): [number, number] {
+    return [(point.x - view.x) / view.scale, (point.y - view.y) / view.scale];
+  }
+
   function wheel(event: WheelEvent) {
     if (!preview) return;
     event.preventDefault();
@@ -436,6 +471,7 @@
       requestMove(x, y);
       return;
     }
+    if (drawingLine && line) line = { from: line.from, to: sourcePoint(point) };
     if (dragging) {
       view = { ...view, x: view.x + point.x - dragging.x, y: view.y + point.y - dragging.y };
       dragging = point;
@@ -480,6 +516,78 @@
     return () => element.removeEventListener('wheel', wheel);
   });
 
+  // The histogram of the visible part, shortly after the view settles.
+  let histogramTimer: ReturnType<typeof setTimeout> | null = null;
+  $effect(() => {
+    const shown = handle;
+    const wanted = showHistogram && source ? visibleSource(view, size, source) : null;
+    if (shown === undefined || !wanted) {
+      histogram = null;
+      return;
+    }
+    const region = { x: wanted.x0, y: wanted.y0, width: wanted.x1 - wanted.x0, height: wanted.y1 - wanted.y0 };
+    let cancelled = false;
+    histogramTimer = setTimeout(() => {
+      histogramTimer = null;
+      analysing += 1;
+      model.backend
+        .imageHistogram(shown, region)
+        .then(
+          (result) => {
+            if (cancelled) return;
+            histogram = result;
+            analysisError = null;
+          },
+          (error: unknown) => {
+            if (!cancelled) analysisError = toBackendError(error).message;
+          },
+        )
+        .finally(() => (analysing -= 1));
+    }, 120);
+    return () => {
+      cancelled = true;
+      if (histogramTimer) clearTimeout(histogramTimer);
+      histogramTimer = null;
+    };
+  });
+
+  // The profile along the drawn segment, once it is drawn.
+  $effect(() => {
+    const shown = handle;
+    const segment = line;
+    if (shown === undefined || !segment || drawingLine) {
+      if (!segment) profile = null;
+      return;
+    }
+    let cancelled = false;
+    analysing += 1;
+    model.backend
+      .imageProfile(shown, segment.from, segment.to)
+      .then(
+        (result) => {
+          if (cancelled) return;
+          profile = result;
+          analysisError = null;
+        },
+        (error: unknown) => {
+          if (!cancelled) analysisError = toBackendError(error).message;
+        },
+      )
+      .finally(() => (analysing -= 1));
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  // A new image clears the segment drawn over the previous one.
+  $effect(() => {
+    void handle;
+    untrack(() => {
+      line = null;
+      profile = null;
+    });
+  });
+
   // What the test interface reports about this viewer (`viewer/probe.ts`):
   // read-only copies of its state, the handles in window coordinates.
   const probeId = `image-viewer-${Math.random().toString(36).slice(2, 8)}`;
@@ -499,7 +607,10 @@
         !editLoading &&
         tileTimer === null &&
         queued.size === 0 &&
-        inFlight.size === 0,
+        inFlight.size === 0 &&
+        analysing === 0 &&
+        histogramTimer === null &&
+        !drawingLine,
       drawn: painted,
       paints,
       image:
@@ -511,7 +622,7 @@
       devicePixelRatio: ratio,
       canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       view: { ...view },
-      mode: dragged ? 'drag-handle' : committing ? 'commit' : dragging ? 'pan' : 'idle',
+      mode: dragged ? 'drag-handle' : committing ? 'commit' : drawingLine ? 'draw-line' : dragging ? 'pan' : 'idle',
       editing: target
         ? {
             label: editLabel(target),
@@ -531,6 +642,15 @@
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
       sample: sample ? { ...sample, values: sample.values ? [...sample.values] : null } : null,
+      analysis: {
+        tool,
+        line: line ? { from: [...line.from], to: [...line.to] } : null,
+        histogram: histogram
+          ? { region: { ...histogram.region }, pixels: histogram.pixels, channels: histogram.channels.map((c) => ({ name: c.name, min: c.min, max: c.max, mean: c.mean })) }
+          : null,
+        profile: profile ? { length: profile.length, samples: profile.samples.length, values: profile.samples.map((s) => s.values[0] ?? 0) } : null,
+        error: analysisError,
+      },
     };
   }
   $effect(() => registerViewerProbe(probeId, snapshot));
@@ -554,7 +674,10 @@
     else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
     else if (event.key === '0') view = fit(size, source);
     else if (event.key === '1') view = centered(size, source, 1 / ratio);
-    else if (event.key === 'Escape' && dragged) {
+    else if (event.key === 'Escape' && !dragged && line) {
+      line = null;
+      drawingLine = false;
+    } else if (event.key === 'Escape' && dragged) {
       edited = dragged.before;
       dragged = null;
       pendingMove = null;
@@ -583,6 +706,28 @@
         <option value="">no images</option>
       {/each}
     </select>
+    <Button
+      variant={tool === 'profile' ? 'secondary' : 'ghost'}
+      size="icon-xs"
+      title="Profile tool: drag over the image to plot the values along a line (Esc clears it)"
+      aria-label="Profile tool"
+      aria-pressed={tool === 'profile'}
+      disabled={!preview}
+      onclick={() => (tool = tool === 'profile' ? 'navigate' : 'profile')}
+    >
+      <Spline />
+    </Button>
+    <Button
+      variant={showHistogram ? 'secondary' : 'ghost'}
+      size="icon-xs"
+      title="Histogram of the visible part of the image, from its source pixels"
+      aria-label="Histogram"
+      aria-pressed={showHistogram}
+      disabled={!preview}
+      onclick={() => (showHistogram = !showHistogram)}
+    >
+      <ChartColumn />
+    </Button>
     <Button variant="ghost" size="icon-xs" title="Zoom out" aria-label="Zoom out" disabled={!preview} onclick={() => zoomCentre(1 / 1.5)}>
       <ZoomOut />
     </Button>
@@ -602,7 +747,8 @@
   <div
     bind:this={container}
     class="relative min-h-0 flex-1 overflow-hidden bg-background"
-    class:cursor-grab={preview !== null}
+    class:cursor-grab={preview !== null && tool === 'navigate'}
+    class:cursor-crosshair={preview !== null && tool === 'profile'}
     role="application"
     tabindex="0"
     aria-roledescription="image viewer"
@@ -615,12 +761,17 @@
       const base = model.editedValue;
       const grabbed = current && source && base !== null ? hitHandle(handles, view, current.info, source, point.x, point.y) : null;
       if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null, before: edited };
-      else dragging = point;
+      else if (tool === 'profile' && source) {
+        const at = sourcePoint(point);
+        line = { from: at, to: at };
+        drawingLine = true;
+      } else dragging = point;
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }}
     onpointermove={pointerMove}
     onpointerup={() => {
       dragging = null;
+      drawingLine = false;
       if (dragged) void finishDrag();
     }}
     onpointerleave={() => (sample = null)}
@@ -699,4 +850,7 @@
       {/if}
     {/if}
   </div>
+  {#if current && (histogram || profile || analysisError)}
+    <ImageAnalysis {histogram} {profile} frame={current.info.frame} origin={{ x: current.info.origin_x, y: current.info.origin_y }} error={analysisError} />
+  {/if}
 </section>

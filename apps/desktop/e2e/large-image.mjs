@@ -155,6 +155,58 @@ async function main() {
   const readout = await page.evaluate(`document.querySelector('[data-testid="pixel-values"]')?.innerText ?? ''`);
   check(readout.replace(/\s+/g, ' ').includes(`I ${value(sx, sy)}`), `the status line shows "${readout.trim()}"`);
 
+  console.log('histogram and profile from the source pixels');
+  await page.click('[aria-label="Histogram"]');
+  v = await viewer.settled('the histogram of the visible part', 'v.analysis.histogram !== null', 30_000);
+  const counted = v.analysis.histogram;
+  // The same statistics from the formula, over the rectangle the backend counted.
+  let total = 0;
+  let low = 255;
+  let high = 0;
+  for (let y = counted.region.y; y < counted.region.y + counted.region.height; y++) {
+    for (let x = counted.region.x; x < counted.region.x + counted.region.width; x++) {
+      const p = value(x, y);
+      total += p;
+      low = Math.min(low, p);
+      high = Math.max(high, p);
+    }
+  }
+  const pixelsCounted = counted.region.width * counted.region.height;
+  check(
+    counted.pixels === pixelsCounted && Math.abs(counted.region.width - v.area.width / v.view.scale) <= 2,
+    `the histogram counts the ${counted.region.width}×${counted.region.height} visible source pixels`,
+  );
+  const intensity = counted.channels[0];
+  check(
+    intensity.name === 'I' && intensity.min === low && intensity.max === high && Math.abs(intensity.mean - total / pixelsCounted) < 1e-9,
+    `its minimum, maximum and mean are those of the source (${intensity.min}, ${intensity.max}, ${intensity.mean.toFixed(3)})`,
+  );
+  check((await page.evaluate(`document.querySelector('[data-testid="histogram-I"]')?.innerText ?? ''`)).includes(`min ${low} max ${high}`), 'the histogram is shown with its statistics');
+  await page.click('[aria-label="Profile tool"]');
+  // Along a row through pixel centres, 120 pixels long, drawn with the mouse.
+  const start = viewer.toScreen(v, sx - 60 + 0.5, sy + 0.5);
+  const end = viewer.toScreen(v, sx + 60 + 0.5, sy + 0.5);
+  await page.drag({ x: Math.round(start.x), y: Math.round(start.y) }, { x: Math.round(end.x), y: Math.round(end.y) }, 10);
+  v = await viewer.settled('the profile along the drawn line', 'v.analysis.profile !== null', 30_000);
+  const [x0, y0] = v.analysis.line.from;
+  const [x1, y1] = v.analysis.line.to;
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  check(Math.abs(v.analysis.profile.length - length) < 1e-9 && Math.abs(length - 120) <= 2, `the profile is as long as the drawn line (${length.toFixed(2)} px)`);
+  const expected = [];
+  for (let d = 0; d <= Math.floor(length); d++) {
+    const t = length > 0 ? d / length : 0;
+    expected.push(value(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t)));
+  }
+  if (length > Math.floor(length)) expected.push(value(Math.floor(x1), Math.floor(y1)));
+  check(
+    JSON.stringify(v.analysis.profile.values) === JSON.stringify(expected),
+    `its ${expected.length} values are the source values along the line`,
+  );
+  check((await page.evaluate(`document.querySelector('[data-testid="profile-caption"]')?.innerText ?? ''`)).includes(`${expected.length} samples`), 'the profile is shown with its length');
+  await shot('52-large-analysis');
+  await page.click('[aria-label="Profile tool"]');
+  await page.click('[aria-label="Histogram"]');
+
   console.log('keyboard: pan and fit');
   const before = v.view;
   for (let i = 0; i < 5; i++) await key('ArrowRight', 'ArrowRight', 39);
@@ -166,8 +218,8 @@ async function main() {
   check(v.view.x >= 0 && v.view.y >= 0 && v.view.scale * WIDTH <= v.area.width + 1, 'the `0` key fits the whole image');
 
   all = await page.evaluate(requests);
-  const total = all.reduce((sum, r) => sum + r.bytes, 0);
-  console.log(`      image requests: ${all.length}; bytes reported by the web view: ${total > 0 ? `${(total / 2 ** 20).toFixed(2)} MiB` : 'not reported for this scheme'}`);
+  const transferred = all.reduce((sum, r) => sum + r.bytes, 0);
+  console.log(`      image requests: ${all.length}; bytes reported by the web view: ${transferred > 0 ? `${(transferred / 2 ** 20).toFixed(2)} MiB` : 'not reported for this scheme'}`);
   check(all.length <= 1 + 64, `the whole session made ${all.length} image requests, not one per pixel row or repaint`);
   page.close();
 }

@@ -34,6 +34,7 @@ const blank = (id: string): ViewerSnapshot => ({
   overview: null,
   tiles: { level: null, cached: 0, bytes: 0, budget: 0, pending: 0, errors: 0 },
   sample: null,
+  analysis: { tool: 'navigate', line: null, histogram: null, profile: null, error: null },
 });
 
 describe('the viewer test interface', () => {

@@ -12,7 +12,9 @@ import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Histogram } from '$lib/bindings/Histogram';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
+import type { PixelRect } from '$lib/bindings/PixelRect';
 import type { Placement } from '$lib/bindings/Placement';
 import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
@@ -22,6 +24,7 @@ import type { Overlay } from '$lib/bindings/Overlay';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
@@ -101,6 +104,16 @@ export interface Backend {
    * large image and exact pixel values.
    */
   fetchRegion(handle: ImageHandle, region: RegionRequest): Promise<Region>;
+  /**
+   * Histograms of every channel of an image of the last run, from its
+   * source pixels, over a rectangle of pixels (`null`: the whole image).
+   */
+  imageHistogram(handle: ImageHandle, region: PixelRect | null): Promise<Histogram>;
+  /**
+   * The source values along a segment in pixel coordinates, one sample per
+   * pixel of length (nearest pixel).
+   */
+  imageProfile(handle: ImageHandle, from: [number, number], to: [number, number]): Promise<Profile>;
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
   confirm(message: string): Promise<boolean>;

@@ -7,6 +7,7 @@
 //! It depends on no GUI toolkit and is tested without one. See
 //! `docs/editing-session.md`.
 
+pub mod analysis;
 pub mod edit;
 pub mod images;
 pub mod layout;
@@ -14,6 +15,10 @@ pub mod patch;
 mod refactor;
 pub mod session;
 
+pub use analysis::{
+    AnalysisError, ChannelHistogram, Histogram, MAX_PROFILE_SAMPLES, PixelRect, Profile,
+    ProfileSample, histogram, profile,
+};
 pub use edit::{EditCommand, EditError, Position};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,

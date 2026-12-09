@@ -94,11 +94,14 @@ The server lists only the tools its profile allows. Every tool carries
 | `get_output` | run | The outputs of one node in the last run, nested ones as `call/0/node`. |
 | `get_image` | run | A PNG preview of an image of the last run, with its mapping to the source. |
 | `placements_for_image` | run | The poses of the last run that place a frame onto an image's frame. |
+| `image_histogram` | run | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
+| `image_profile` | run | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples). |
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
 
-`get_output`, `get_image` and `placements_for_image` read the results of a run,
+`get_output`, `get_image`, `placements_for_image`, `image_histogram` and
+`image_profile` read the results of a run,
 so they need `run` even though they change nothing.
 
 ### Inspection views

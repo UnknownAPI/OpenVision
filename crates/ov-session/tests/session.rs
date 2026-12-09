@@ -1122,6 +1122,35 @@ fn example_run_exposes_intermediate_images_through_handles() {
         .count();
     assert_eq!(white, 12);
 
+    // The histogram and a profile of the mask come from its source pixels:
+    // 12 white pixels of 16, and a row read pixel by pixel.
+    let histogram = s.image_histogram(mask.handle, None).unwrap();
+    assert_eq!((histogram.pixels, histogram.channels.len()), (16, 1));
+    assert_eq!(histogram.channels[0].bins[255], 12);
+    assert_eq!(histogram.channels[0].bins.iter().sum::<u64>(), 16);
+    let source = s.image(mask.handle).unwrap();
+    let profile = s
+        .image_profile(mask.handle, [0.5, 1.5], [3.5, 1.5])
+        .unwrap();
+    let row: Vec<u8> = source.rows().nth(1).unwrap().to_vec();
+    assert_eq!(
+        profile
+            .samples
+            .iter()
+            .map(|p| p.values[0])
+            .collect::<Vec<_>>(),
+        row
+    );
+    let empty = ov_session::PixelRect {
+        x: 9,
+        y: 0,
+        width: 1,
+        height: 1,
+    };
+    let error = ErrorView::from(&s.image_histogram(mask.handle, Some(empty)).unwrap_err());
+    assert_eq!(error.kind, "analysis");
+    assert_eq!(error.diagnostics[0].code, "analysis-empty-region");
+
     // A second run replaces the images: old handles are stale, and the
     // number retained does not grow.
     let second = s.run().unwrap();
@@ -1133,6 +1162,10 @@ fn example_run_exposes_intermediate_images_through_handles() {
     assert!(s.image(image_of(&second, "threshold").handle).is_ok());
     assert!(matches!(
         s.image(ImageHandle(u64::MAX)),
+        Err(SessionError::StaleImage(_))
+    ));
+    assert!(matches!(
+        s.image_histogram(mask.handle, None),
         Err(SessionError::StaleImage(_))
     ));
 

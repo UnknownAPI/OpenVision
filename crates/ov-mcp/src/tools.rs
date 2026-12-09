@@ -377,6 +377,38 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "image_histogram",
+            "Histogram of an image",
+            Permission::Read,
+            true,
+            "Per-channel histograms (256 bins, min, max, mean, standard deviation) of an image of the last run, from its source pixels, over the whole image or a rectangle of pixels (`x`, `y`, `width`, `height`, in pixel coordinates: subtract the image's origin from frame coordinates).",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`."},
+                    "x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0},
+                    "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
+            "image_profile",
+            "Intensity profile",
+            Permission::Read,
+            true,
+            "The values of an image of the last run along the segment from (`x0`, `y0`) to (`x1`, `y1`), in pixel coordinates (pixel (i, j) covers [i, i+1) × [j, j+1)): one sample per pixel of length, nearest pixel, no interpolation; at most 4096 samples.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`."},
+                    "x0": {"type": "number"}, "y0": {"type": "number"},
+                    "x1": {"type": "number"}, "y1": {"type": "number"}
+                }),
+                &["document", "image", "x0", "y0", "x1", "y1"],
+            ),
+        ),
+        spec(
             "placements_for_image",
             "Placements for an image",
             Permission::Read,

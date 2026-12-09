@@ -330,6 +330,9 @@ pub enum SessionError {
     /// `stale-fixture` (the placement was found in another acquisition).
     #[error("{message}")]
     Placement { code: &'static str, message: String },
+    /// A histogram or profile could not be computed.
+    #[error(transparent)]
+    Analysis(#[from] crate::analysis::AnalysisError),
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -362,11 +365,15 @@ impl From<&SessionError> for ErrorView {
             SessionError::DiskRead { .. } => "disk_read",
             SessionError::Overlay(_) => "overlay",
             SessionError::Placement { .. } => "placement",
+            SessionError::Analysis(_) => "analysis",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
             SessionError::Placement { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
+            }
+            SessionError::Analysis(analysis) => {
+                vec![Diagnostic::error(analysis.code(), analysis.to_string())]
             }
             _ => Vec::new(),
         };
@@ -1667,6 +1674,27 @@ impl Session {
             .get(handle)
             .cloned()
             .ok_or(SessionError::StaleImage(handle))
+    }
+
+    /// The histograms of an image of the last run over a rectangle of its
+    /// pixels (the whole image when `None`), from the source pixels.
+    pub fn image_histogram(
+        &self,
+        handle: ImageHandle,
+        region: Option<crate::analysis::PixelRect>,
+    ) -> Result<crate::analysis::Histogram, SessionError> {
+        Ok(crate::analysis::histogram(&self.image(handle)?, region)?)
+    }
+
+    /// The values of an image of the last run along a segment, in pixel
+    /// coordinates, from the source pixels.
+    pub fn image_profile(
+        &self,
+        handle: ImageHandle,
+        from: [f64; 2],
+        to: [f64; 2],
+    ) -> Result<crate::analysis::Profile, SessionError> {
+        Ok(crate::analysis::profile(&self.image(handle)?, from, to)?)
     }
 
     /// Number of images currently kept alive for the frontend.

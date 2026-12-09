@@ -61,7 +61,8 @@ Canvas 2D, with a tiled raster:
   than a device pixel (`levelFor`), only for the visible area, at most four
   at a time, debounced by 30 ms while the view moves. Finer tiles are drawn
   over coarser ones, so the image is never blank while tiles arrive.
-- Tiles live in an LRU cache with a byte budget (256 MiB of RGBA by default)
+- Tiles live in an LRU cache with a byte budget (256 MiB by default,
+  counting each tile's RGBA surface and its source bytes)
   and are dropped for images that are no longer shown.
 - The pixel readout reads exact values from level-0 tiles (fetching the one
   under the pointer if needed), never from a reduced level.

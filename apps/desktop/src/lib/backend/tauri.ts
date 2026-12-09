@@ -7,10 +7,12 @@ import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { Histogram } from '$lib/bindings/Histogram';
 import type { Literal } from '$lib/bindings/Literal';
 import type { Overlay } from '$lib/bindings/Overlay';
 import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend } from './api';
@@ -43,6 +45,8 @@ export const tauriBackend: Backend = {
   moveHandle: (type, literal, handle, x, y, placement = null) =>
     call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
   placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
+  imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
+  imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
   undo: () => call<DocumentState>('undo'),
   redo: () => call<DocumentState>('redo'),
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),

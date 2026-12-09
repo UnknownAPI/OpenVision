@@ -188,6 +188,17 @@ colour where the handle now is). Handle positions come from the read-only
 test interface ([image-viewer.md](image-viewer.md#test-interface)); the
 input is real mouse and keyboard events.
 
+`large-image.mjs` generates a 6000 × 4000 grey image whose pixel (x, y) is
+(7x + 13y) mod 251 and checks, in the built application: the first frame is
+an overview of at most 1024 pixels with no tiles; the `1` key shows 100 %
+from level-0 tiles of the visible area only (at most 512 × 512 pixels each,
+no request for the whole image); the canvas shows a source pixel's exact
+value; the readout gives the pixel under the pointer and its value; the
+histogram of the visible part has the minimum, maximum and mean of the
+formula over the same rectangle; a profile drawn with the mouse has the
+formula's values along the line; the arrows pan and `0` fits. It prints the
+times it observed (debug build, polling included: indications only).
+
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).

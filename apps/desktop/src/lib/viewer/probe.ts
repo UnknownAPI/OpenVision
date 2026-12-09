@@ -59,7 +59,7 @@ export interface ViewerSnapshot {
   /** `area = raster * scale + offset`. */
   view: { scale: number; x: number; y: number };
   /** What a pointer drag currently does; `commit` while a finished drag is applied. */
-  mode: 'idle' | 'pan' | 'drag-handle' | 'commit';
+  mode: 'idle' | 'pan' | 'drag-handle' | 'commit' | 'draw-line';
   /** The value edited in the image, or null. */
   editing: {
     label: string;
@@ -82,6 +82,19 @@ export interface ViewerSnapshot {
   tiles: { level: number | null; cached: number; bytes: number; budget: number; pending: number; errors: number };
   /** The pixel under the pointer; `values` null until its full-resolution tile has arrived. */
   sample: { x: number; y: number; values: number[] | null; channels: number } | null;
+  /**
+   * Exploratory analysis: the active tool, the segment drawn with the
+   * profile tool (source pixels), and summaries of what the backend
+   * computed for it and for the visible part.
+   */
+  analysis: {
+    tool: 'navigate' | 'profile';
+    line: { from: number[]; to: number[] } | null;
+    histogram: { region: { x: number; y: number; width: number; height: number }; pixels: number; channels: { name: string; min: number; max: number; mean: number }[] } | null;
+    /** Length in pixels, number of samples, and the first channel's values. */
+    profile: { length: number; samples: number; values: number[] } | null;
+    error: string | null;
+  };
 }
 
 const probes = new Map<string, () => ViewerSnapshot>();

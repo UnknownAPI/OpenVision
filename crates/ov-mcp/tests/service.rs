@@ -480,6 +480,52 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         "{placements}"
     );
 
+    // Histogram and profile from the source pixels: every pixel counted
+    // once; a profile across the image, one sample per pixel of length.
+    let histogram = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": handle}),
+    );
+    let channel = &histogram["histogram"]["channels"][0];
+    let total: u64 = channel["bins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b.as_u64().unwrap())
+        .sum();
+    assert_eq!(total, w * h, "{histogram}");
+    assert_eq!(histogram["histogram"]["pixels"].as_u64(), Some(w * h));
+    let part = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": handle, "x": 10, "y": 10, "width": 4, "height": 5}),
+    );
+    assert_eq!(part["histogram"]["pixels"], 20, "{part}");
+    let half = fail(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": handle, "x": 10}),
+    );
+    assert_eq!(half.code, "invalid-arguments", "{}", half.to_json());
+    let profile = call(
+        &mut s,
+        "image_profile",
+        json!({"document": doc, "image": handle, "x0": 0.5, "y0": 60.5, "x1": 100.5, "y1": 60.5}),
+    );
+    let samples = profile["profile"]["samples"].as_array().unwrap();
+    assert_eq!(samples.len(), 101, "{profile}");
+    assert_eq!(
+        (samples[100]["x"].as_u64(), samples[100]["y"].as_u64()),
+        (Some(100), Some(60))
+    );
+    let long = fail(
+        &mut s,
+        "image_profile",
+        json!({"document": doc, "image": handle, "x0": 0, "y0": 0, "x1": 5000, "y1": 0}),
+    );
+    assert_eq!(long.code, "analysis-too-long", "{}", long.to_json());
+
     // A node's outputs.
     let node = run["images"][0]["node"].as_str().unwrap().to_owned();
     let outputs = call(&mut s, "get_output", json!({"document": doc, "node": node}));

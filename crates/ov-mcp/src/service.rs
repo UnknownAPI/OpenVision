@@ -296,6 +296,8 @@ impl AgentService {
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
             "placements_for_image" => json(self.placements_for_image(&args)?),
+            "image_histogram" => json(self.image_histogram(&args)?),
+            "image_profile" => json(self.image_profile(&args)?),
             _ => match tools::agent_tool_id(&self.registry, name) {
                 Some(id) => json(self.call_agent_tool(name, &id, args)?),
                 None => Err(ToolError::new(
@@ -1348,6 +1350,68 @@ impl AgentService {
         Ok(result(
             "placements_for_image",
             json!({"frame": frame, "candidates": candidates}),
+        ))
+    }
+
+    fn image_histogram(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let handle = ImageHandle(
+            optional_u64(args, "image")?
+                .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
+        );
+        let corner = [
+            optional_u64(args, "x")?,
+            optional_u64(args, "y")?,
+            optional_u64(args, "width")?,
+            optional_u64(args, "height")?,
+        ];
+        let region = match corner {
+            [None, None, None, None] => None,
+            [Some(x), Some(y), Some(width), Some(height)] => {
+                let fit = |v: u64| {
+                    u32::try_from(v)
+                        .map_err(|_| ToolError::invalid_arguments("a coordinate is too large"))
+                };
+                Some(ov_session::PixelRect {
+                    x: fit(x)?,
+                    y: fit(y)?,
+                    width: fit(width)?,
+                    height: fit(height)?,
+                })
+            }
+            _ => {
+                return Err(ToolError::invalid_arguments(
+                    "give all of `x`, `y`, `width`, `height`, or none",
+                ));
+            }
+        };
+        let (_, session) = self.document_ref(args)?;
+        let histogram = session.image_histogram(handle, region)?;
+        Ok(result(
+            "image_histogram",
+            json!({"image": handle, "histogram": histogram}),
+        ))
+    }
+
+    fn image_profile(&mut self, args: &Args) -> Result<Value, ToolError> {
+        /// What one answer may carry: a profile is data for a model to read.
+        const MAX_SAMPLES: f64 = 4096.0;
+        let handle = ImageHandle(
+            optional_u64(args, "image")?
+                .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
+        );
+        let from = [number(args, "x0")?, number(args, "y0")?];
+        let to = [number(args, "x1")?, number(args, "y1")?];
+        if (to[0] - from[0]).hypot(to[1] - from[1]) >= MAX_SAMPLES {
+            return Err(ToolError::new(
+                "analysis-too-long",
+                "a profile through this server has at most 4096 samples: split the segment",
+            ));
+        }
+        let (_, session) = self.document_ref(args)?;
+        let profile = session.image_profile(handle, from, to)?;
+        Ok(result(
+            "image_profile",
+            json!({"image": handle, "profile": profile}),
         ))
     }
 

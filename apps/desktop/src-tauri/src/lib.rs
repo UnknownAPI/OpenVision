@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    ImageHandle, ImageRequest, LayoutUpdate, PlacementCandidate, PortDirection, PortRef,
-    RunProgressView, RunView, Session, SessionError, encode_preview, encode_region,
-    parse_image_request,
+    Histogram, ImageHandle, ImageRequest, LayoutUpdate, PixelRect, PlacementCandidate,
+    PortDirection, PortRef, Profile, RunProgressView, RunView, Session, SessionError,
+    encode_preview, encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -191,6 +191,25 @@ fn move_handle(
         .session()
         .move_handle(&ty, &literal, &handle, x, y, placement.as_ref())
         .map_err(view)
+}
+
+#[tauri::command(async)]
+fn image_histogram(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    region: Option<PixelRect>,
+) -> CommandResult<Histogram> {
+    state.session().image_histogram(image, region).map_err(view)
+}
+
+#[tauri::command(async)]
+fn image_profile(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    from: [f64; 2],
+    to: [f64; 2],
+) -> CommandResult<Profile> {
+    state.session().image_profile(image, from, to).map_err(view)
 }
 
 #[tauri::command(async)]
@@ -380,6 +399,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             literal_overlays,
             placements_for,
             move_handle,
+            image_histogram,
+            image_profile,
             undo,
             redo,
             update_layout,
