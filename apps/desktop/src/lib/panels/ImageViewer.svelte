@@ -262,10 +262,17 @@
     const observer = new ResizeObserver(() => {
       const first = size.width === 0 && size.height === 0;
       size = { width: element.clientWidth, height: element.clientHeight };
+      // Observing the device-pixel box reports a change of the ratio too,
+      // also where neither the media query nor a resize event does.
+      ratio = window.devicePixelRatio || 1;
       // An image that arrived before the panel had a size is fitted now.
       if (first && source && preview) view = fit(size, source);
     });
-    observer.observe(element);
+    try {
+      observer.observe(element, { box: 'device-pixel-content-box' });
+    } catch {
+      observer.observe(element);
+    }
     return () => observer.disconnect();
   });
 

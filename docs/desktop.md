@@ -163,6 +163,17 @@ The frontend contains no parser and no typing rules for the language. What
 it knows is how names are spelled (`src/lib/expression.ts`): when a name
 needs backquotes and which sigil a workflow input or node output takes.
 
+### Copy and paste
+
+Ctrl+C copies the selected nodes of the graph that is shown
+(`Session::copy_nodes`); Ctrl+V pastes them into the graph that is shown,
+which may be another subgraph or another document. Neither key acts inside a
+text field, and Ctrl+C leaves selected page text to the system. The window
+keeps the copied nodes itself — the system clipboard is not used yet. The
+backend prepares the paste (`Session::paste_commands`) and the window applies
+its commands as one batch: one revision, one undo step. Each further paste
+of the same nodes lands 40 px further away; the pasted nodes are selected.
+
 ### Editors and inspectors from type definitions
 
 The frontend never decides what a type is. The catalog carries every

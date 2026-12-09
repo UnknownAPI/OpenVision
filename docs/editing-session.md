@@ -134,6 +134,24 @@ of the document, not a refused command.
 - Layout changes are not undoable and do not change the revision. Positions
   of nodes deleted and restored by undo are kept.
 
+## Copy and paste
+
+`Session::copy_nodes(subgraph, ids)` returns a `Fragment`: the node
+instances, unchanged, and their canvas positions. `paste_commands(subgraph,
+fragment, offset)` turns a fragment into ordinary `EditCommand`s for a graph
+— `insert_node` per node, then `replace_node` for nodes that read other
+pasted nodes — wrapped in `within` for a subgraph. Neither changes the
+session: the caller applies the commands as one batch, so a paste is one
+revision and one undo step, validated like any other edit.
+
+- Every pasted node gets a fresh id: its own if free, else `<id>_2`, `<id>_3`, ….
+- Connections, ordering (`after`) and expression references between pasted
+  nodes follow the new ids; expressions are rewritten with
+  `rewrite_expression`, never by text replacement.
+- A reference to a node outside the fragment is kept when that node exists
+  in the target graph and dropped otherwise (the port is then unbound and
+  diagnosed like any unbound port).
+
 ## Layout sidecar
 
 Editor state lives next to the workflow: `name.ovflow.json` →

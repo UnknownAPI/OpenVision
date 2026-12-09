@@ -10,7 +10,11 @@ import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Fragment } from '$lib/bindings/Fragment';
+import type { NodeInstance } from '$lib/bindings/NodeInstance';
+import type { Position } from '$lib/bindings/Position';
 import type { Histogram } from '$lib/bindings/Histogram';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
@@ -324,6 +328,16 @@ export class FakeBackend implements Backend {
       this.pins = this.pins.filter((pin) => pin.info.handle !== handle);
     });
   pinnedImages = () => this.#answer('pinnedImages', [], () => this.pins);
+  /** What `copyNodes` answers: the copied ids with no positions. Tests may replace it. */
+  copyNodes = (subgraph: string | null, nodes: string[]) =>
+    this.#answer('copyNodes', [subgraph, nodes], (): Fragment => ({ nodes: Object.fromEntries(nodes.map((id) => [id, this.copied(id)])), positions: {} }));
+  /** The instance `copyNodes` puts in a fragment for a node id. */
+  copied = (_id: string): NodeInstance => ({ type: 'std.threshold', version: 1, bindings: {} }) as unknown as NodeInstance;
+  /** What `pasteCommands` answers: one `insert_node` per copied node, named `<id>_2`. Tests may replace it. */
+  pasteCommands = (subgraph: string | null, fragment: Fragment, offset: Position) =>
+    this.#answer('pasteCommands', [subgraph, fragment, offset], (): EditCommand[] =>
+      Object.entries(fragment.nodes).map(([id, node]) => ({ op: 'insert_node', id: `${id}_2`, node, position: null }) as unknown as EditCommand),
+    );
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);

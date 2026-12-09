@@ -37,6 +37,41 @@ describe('AppModel', () => {
     expect(row).toMatchObject({ kind: 'const', detail: '200' });
   });
 
+  it('copies the selected nodes and pastes them as one change, further away each time', async () => {
+    const { model, backend } = await ready();
+    expect(await model.paste()).toBe(false);
+    model.selection = ['threshold'];
+    expect(await model.copySelection()).toBe(true);
+    expect(backend.callsTo('copyNodes')).toEqual([[null, ['threshold']]]);
+
+    const shown = model.doc!.revision;
+    expect(await model.paste()).toBe(true);
+    const [[, fragment, offset]] = backend.callsTo('pasteCommands') as [[unknown, unknown, unknown]];
+    expect(fragment).toBe(model.clipboard);
+    expect(offset).toEqual({ x: 40, y: 40 });
+    // The backend's commands go unchanged, in one batch: one undo step.
+    expect(backend.callsTo('applyEdits')).toEqual([[[{ op: 'insert_node', id: 'threshold_2', node: backend.copied('threshold'), position: null }], shown]]);
+    expect(model.selection).toEqual(['threshold_2']);
+
+    await model.paste();
+    expect(backend.callsTo('pasteCommands')[1]?.[2]).toEqual({ x: 80, y: 80 });
+  });
+
+  it('pastes into the subgraph that is shown without wrapping the commands again', async () => {
+    const { model, backend } = await ready();
+    model.clipboard = { nodes: { a: backend.copied('a') }, positions: {} };
+    backend.pasteCommands = async (subgraph, fragment, offset) => {
+      backend.calls.push(['pasteCommands', subgraph, fragment, offset]);
+      return [{ op: 'within', subgraph: 'body', command: { op: 'insert_node', id: 'a', node: backend.copied('a'), position: null } }];
+    };
+    model.scopePath = ['body'];
+    expect(await model.paste()).toBe(true);
+    expect(backend.callsTo('pasteCommands')[0]?.[0]).toBe('body');
+    const [[commands]] = backend.callsTo('applyEdits') as [[{ op: string; command: { op: string } }[]]];
+    expect(commands[0]).toMatchObject({ op: 'within', subgraph: 'body', command: { op: 'insert_node' } });
+    expect(model.selection).toEqual(['a']);
+  });
+
   it('keeps the document and reports the error when an edit is rejected', async () => {
     const { model, backend } = await ready();
     const before = model.doc;

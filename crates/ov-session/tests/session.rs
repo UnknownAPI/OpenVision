@@ -2022,3 +2022,93 @@ fn a_run_request_sets_inputs_budget_and_cancellation_for_one_run() {
         Err(SessionError::RunInput { .. })
     ));
 }
+
+#[test]
+fn copied_nodes_paste_with_fresh_ids_and_their_connections_as_one_change() {
+    let project = TempProject::new("clipboard");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let before = s.run().unwrap();
+    let nodes_before = s.workflow().nodes.len();
+
+    // `count` reads `threshold` (not copied); `ratio` reads `count` (copied).
+    let fragment = s.copy_nodes(None, &[node("count"), node("ratio")]).unwrap();
+    assert_eq!(fragment.nodes.len(), 2);
+    // A fragment is plain data: it survives a round trip through JSON.
+    let json = serde_json::to_string(&fragment).unwrap();
+    let fragment: ov_session::Fragment = serde_json::from_str(&json).unwrap();
+    let commands = s
+        .paste_commands(None, &fragment, ov_session::Position { x: 40.0, y: 40.0 })
+        .unwrap();
+    let revision = s.revision();
+    s.transact(Some(revision), commands).unwrap();
+    assert_eq!(s.revision(), revision + 1, "one change");
+    assert_eq!(s.workflow().nodes.len(), nodes_before + 2);
+    let ratio = &s.workflow().nodes[&node("ratio_2")];
+    // The copy of `ratio` reads the copy of `count`, which reads the
+    // original `threshold`: the graph stays connected and valid.
+    assert!(matches!(
+        &ratio.inputs[&port("a")],
+        ov_engine::Binding::Connection { node: n, .. } if *n == node("count_2")
+    ));
+    assert!(matches!(
+        &s.workflow().nodes[&node("count_2")].inputs[&port("image")],
+        ov_engine::Binding::Connection { node: n, .. } if *n == node("threshold")
+    ));
+    assert!(
+        s.diagnostics()
+            .iter()
+            .all(|d| d.severity != ov_core::Severity::Error),
+        "{:?}",
+        s.diagnostics()
+    );
+    // Pasting does not change what the workflow computes.
+    let after = s.run().unwrap();
+    assert_eq!(published(&after, "ratio"), published(&before, "ratio"));
+    // One undo removes both nodes.
+    s.undo().unwrap();
+    assert_eq!(s.workflow().nodes.len(), nodes_before);
+
+    // Pasted into a new document, connections to nodes that are not there
+    // are dropped: the inputs fall back to their defaults.
+    s.new_document();
+    let commands = s
+        .paste_commands(None, &fragment, ov_session::Position { x: 0.0, y: 0.0 })
+        .unwrap();
+    s.transact(None, commands).unwrap();
+    let count = &s.workflow().nodes[&node("count")];
+    assert!(!count.inputs.contains_key(&port("image")));
+    assert!(matches!(
+        &s.workflow().nodes[&node("ratio")].inputs[&port("b")],
+        ov_engine::Binding::Connection { node: n, .. } if *n == node("count")
+    ));
+}
+
+#[test]
+fn pasted_expressions_follow_the_copied_nodes() {
+    let project = TempProject::new("clipboard-expressions");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    s.apply(EditCommand::SetBinding {
+        node: node("ratio"),
+        port: port("a"),
+        binding: Some(ov_engine::Binding::Expression("$count.count + 0".into())),
+    })
+    .unwrap();
+    let fragment = s.copy_nodes(None, &[node("count"), node("ratio")]).unwrap();
+    let commands = s
+        .paste_commands(None, &fragment, ov_session::Position { x: 0.0, y: 0.0 })
+        .unwrap();
+    s.transact(None, commands).unwrap();
+    assert_eq!(
+        s.workflow().nodes[&node("ratio_2")].inputs[&port("a")],
+        ov_engine::Binding::Expression("$count_2.count + 0".into())
+    );
+    // The original still reads the original.
+    assert_eq!(
+        s.workflow().nodes[&node("ratio")].inputs[&port("a")],
+        ov_engine::Binding::Expression("$count.count + 0".into())
+    );
+    // Unknown nodes are refused, and nothing is copied.
+    assert!(s.copy_nodes(None, &[node("nowhere")]).is_err());
+}

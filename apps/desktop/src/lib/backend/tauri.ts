@@ -7,6 +7,8 @@ import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { EditCommand } from '$lib/bindings/EditCommand';
+import type { Fragment } from '$lib/bindings/Fragment';
 import type { Histogram } from '$lib/bindings/Histogram';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { Literal } from '$lib/bindings/Literal';
@@ -51,6 +53,8 @@ export const tauriBackend: Backend = {
   pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
   unpinImage: (image) => call<void>('unpin_image', { image }),
   pinnedImages: () => call<PinnedImage[]>('pinned_images'),
+  copyNodes: (subgraph, nodes) => call<Fragment>('copy_nodes', { subgraph, nodes }),
+  pasteCommands: (subgraph, fragment, offset) => call<EditCommand[]>('paste_commands', { subgraph, fragment, offset }),
   undo: () => call<DocumentState>('undo'),
   redo: () => call<DocumentState>('redo'),
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),

@@ -12,7 +12,9 @@ import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Fragment } from '$lib/bindings/Fragment';
 import type { Histogram } from '$lib/bindings/Histogram';
+import type { Position } from '$lib/bindings/Position';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PixelRect } from '$lib/bindings/PixelRect';
@@ -119,6 +121,14 @@ export interface Backend {
   pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;
   unpinImage(handle: ImageHandle): Promise<void>;
   pinnedImages(): Promise<PinnedImage[]>;
+  /** The nodes `nodes` of the graph `subgraph` (`null`: the workflow's), as a fragment to paste. Changes nothing. */
+  copyNodes(subgraph: SubgraphId | null, nodes: NodeId[]): Promise<Fragment>;
+  /**
+   * The commands that paste `fragment` into a graph with fresh ids,
+   * `offset` away from where its nodes were. Changes nothing: apply them
+   * as one batch.
+   */
+  pasteCommands(subgraph: SubgraphId | null, fragment: Fragment, offset: Position): Promise<EditCommand[]>;
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
   confirm(message: string): Promise<boolean>;

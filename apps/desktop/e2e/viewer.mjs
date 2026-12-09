@@ -36,7 +36,8 @@ export function viewerTools(page) {
         handles: v.handles.length,
         analysis: v.analysis && { tool: v.analysis.tool, error: v.analysis.error },
       };
-      error.message += `\nviewer: ${JSON.stringify(state)}`;
+      const page_ = await page.evaluate('({ devicePixelRatio: window.devicePixelRatio, inner: [innerWidth, innerHeight] })').catch(() => null);
+      error.message += `\nviewer: ${JSON.stringify(state)}\npage: ${JSON.stringify(page_)}`;
       throw error;
     }
     return snapshot();

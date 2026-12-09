@@ -8,6 +8,7 @@
 //! `docs/editing-session.md`.
 
 pub mod analysis;
+pub mod clipboard;
 pub mod edit;
 pub mod images;
 pub mod layout;
@@ -19,6 +20,7 @@ pub use analysis::{
     AnalysisError, ChannelHistogram, Histogram, MAX_PROFILE_SAMPLES, PixelRect, Profile,
     ProfileSample, histogram, profile,
 };
+pub use clipboard::Fragment;
 pub use edit::{EditCommand, EditError, Position};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,

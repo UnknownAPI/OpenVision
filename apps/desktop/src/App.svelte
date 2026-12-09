@@ -25,6 +25,11 @@
     );
   }
 
+  /** Text the person selected on the page keeps its native copy. */
+  function hasTextSelection(): boolean {
+    return (window.getSelection()?.toString() ?? '') !== '';
+  }
+
   function keydown(event: KeyboardEvent) {
     if (event.key === 'F5') {
       event.preventDefault();
@@ -55,6 +60,12 @@
       } else if (key === 'y') {
         event.preventDefault();
         void model.redo();
+      } else if (key === 'c' && model.selection.length > 0 && !hasTextSelection()) {
+        event.preventDefault();
+        void model.copySelection();
+      } else if (key === 'v' && model.clipboard !== null) {
+        event.preventDefault();
+        void model.paste();
       }
     }
   }

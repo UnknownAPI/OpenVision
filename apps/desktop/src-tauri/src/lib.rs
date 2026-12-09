@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    Histogram, ImageHandle, ImageRequest, LayoutUpdate, PinnedImage, PixelRect, PlacementCandidate,
-    PortDirection, PortRef, Profile, RunProgressView, RunView, Session, SessionError,
-    encode_preview, encode_region, parse_image_request,
+    Fragment, Histogram, ImageHandle, ImageRequest, LayoutUpdate, PinnedImage, PixelRect,
+    PlacementCandidate, PortDirection, PortRef, Position, Profile, RunProgressView, RunView,
+    Session, SessionError, encode_preview, encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -232,6 +232,31 @@ fn pinned_images(state: State<'_, AppState>) -> Vec<PinnedImage> {
 }
 
 #[tauri::command(async)]
+fn copy_nodes(
+    state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
+    nodes: Vec<NodeId>,
+) -> CommandResult<Fragment> {
+    state
+        .session()
+        .copy_nodes(subgraph.as_ref(), &nodes)
+        .map_err(view)
+}
+
+#[tauri::command(async)]
+fn paste_commands(
+    state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
+    fragment: Fragment,
+    offset: Position,
+) -> CommandResult<Vec<EditCommand>> {
+    state
+        .session()
+        .paste_commands(subgraph.as_ref(), &fragment, offset)
+        .map_err(view)
+}
+
+#[tauri::command(async)]
 fn undo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.undo().map_err(view)?;
@@ -423,6 +448,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             pin_image,
             unpin_image,
             pinned_images,
+            copy_nodes,
+            paste_commands,
             undo,
             redo,
             update_layout,

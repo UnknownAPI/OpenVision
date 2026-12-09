@@ -9,6 +9,7 @@ import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
+import type { Fragment } from '$lib/bindings/Fragment';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
@@ -67,6 +68,12 @@ export type EditTarget =
     };
 
 /** How the status line names an edit target. */
+/** The node a paste command inserts, looking through `within`. */
+function insertedNode(command: EditCommand): NodeId[] {
+  if (command.op === 'within') return insertedNode(command.command);
+  return command.op === 'insert_node' && command.id !== null ? [command.id] : [];
+}
+
 export function editLabel(target: EditTarget): string {
   return target.kind === 'input' ? `${target.node}.${target.port}` : `variable ${target.id}`;
 }
@@ -82,6 +89,13 @@ export class AppModel {
   imageSelection = $state.raw<ImageSelection | null>(null);
   /** Images kept across runs (`pinImage`); released with the document. */
   pins = $state.raw<PinnedImage[]>([]);
+  /**
+   * Nodes copied with `copySelection`. Kept by this window, not the system
+   * clipboard, and across documents: a fragment pastes into any graph.
+   */
+  clipboard = $state.raw<Fragment | null>(null);
+  /** How often the clipboard was pasted: each paste lands further away. */
+  #pastes = 0;
   /** A pinned image shown instead of a run image, by its handle. */
   pinSelection = $state<number | null>(null);
   /** Whether the image viewer shows a second pane for comparison. */
@@ -515,6 +529,44 @@ export class AppModel {
       this.selectionEpoch += 1;
     }
     return extracted;
+  }
+
+  /** Copies the selected nodes of the graph that is shown. */
+  async copySelection(): Promise<boolean> {
+    if (this.selection.length === 0) return false;
+    const nodes = this.selection;
+    const scope = this.scope;
+    let copied = false;
+    await this.#guard(async () => {
+      this.clipboard = await this.#backend.copyNodes(scope, nodes);
+      this.#pastes = 0;
+      copied = true;
+    });
+    return copied;
+  }
+
+  /**
+   * Pastes the clipboard into the graph that is shown, with fresh ids, as
+   * one change (one undo step), and selects the pasted nodes.
+   */
+  async paste(): Promise<boolean> {
+    const fragment = this.clipboard;
+    if (fragment === null || Object.keys(fragment.nodes).length === 0) return false;
+    const scope = this.scope;
+    const step = 40 * (this.#pastes + 1);
+    let commands: EditCommand[] = [];
+    const prepared = await this.#guard(async () => {
+      commands = await this.#backend.pasteCommands(scope, fragment, { x: step, y: step });
+    });
+    if (!prepared || commands.length === 0) return false;
+    // The commands already name the graph they apply to (`within`).
+    const pasted = await this.edit(commands);
+    if (pasted) {
+      this.#pastes += 1;
+      this.selection = commands.flatMap(insertedNode);
+      this.selectionEpoch += 1;
+    }
+    return pasted;
   }
 
   async undo(): Promise<void> {
