@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
@@ -116,6 +117,41 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Create a dataset manifest (`*.ovdata.json`) or add image files to
+    /// one. Images are referenced, not copied.
+    Dataset {
+        dataset: PathBuf,
+        /// Add the image files directly in this folder. Repeatable.
+        #[arg(long = "import", value_name = "FOLDER")]
+        import: Vec<PathBuf>,
+        /// Name of a new dataset [default: the file name].
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a workflow once per dataset sample and report accepted, rejected
+    /// and invalid samples (`openvision.batch`). Exit code 1 when a sample
+    /// is invalid or disagrees with its expected classification.
+    Batch {
+        workflow: PathBuf,
+        dataset: PathBuf,
+        /// The `core.string` workflow input that receives each sample's path.
+        #[arg(long, value_name = "ID")]
+        input: String,
+        /// The `core.bool` output that accepts (true) or rejects (false) a
+        /// part [default: the only `core.bool` output].
+        #[arg(long, value_name = "ID")]
+        verdict: Option<String>,
+        /// Run only this sample. Repeatable; default: every sample.
+        #[arg(long = "sample", value_name = "ID")]
+        samples: Vec<String>,
+        /// Fail a sample's run when it has taken longer than this.
+        #[arg(long, value_name = "MS")]
+        max_duration_ms: Option<u64>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Execute a workflow repeatedly and report timing statistics.
     Bench {
         workflow: PathBuf,
@@ -188,6 +224,8 @@ impl Command {
             | Command::Validate { json, .. }
             | Command::Run { json, .. }
             | Command::Test { json, .. }
+            | Command::Dataset { json, .. }
+            | Command::Batch { json, .. }
             | Command::Bench { json, .. } => *json,
             Command::Migrate { .. } => false,
         }
@@ -315,6 +353,32 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             json,
         } => run_once(&registry, &workflow, &run, events, json),
         Command::Test { suite, json } => test(&registry, &suite, json),
+        Command::Dataset {
+            dataset,
+            import,
+            name,
+            json,
+        } => dataset_file(&dataset, &import, name.as_deref(), json),
+        Command::Batch {
+            workflow,
+            dataset,
+            input,
+            verdict,
+            samples,
+            max_duration_ms,
+            json,
+        } => batch(
+            registry,
+            &workflow,
+            &dataset,
+            BatchArgs {
+                input,
+                verdict,
+                samples,
+                max_duration_ms,
+            },
+            json,
+        ),
         Command::Bench {
             workflow,
             run,
@@ -323,6 +387,153 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             json,
         } => bench(&registry, &workflow, &run, iterations, warmup, json),
     }
+}
+
+struct BatchArgs {
+    input: String,
+    verdict: Option<String>,
+    samples: Vec<String>,
+    max_duration_ms: Option<u64>,
+}
+
+fn dataset_folder(path: &Path) -> PathBuf {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn dataset_failure(error: ov_session::DatasetError) -> Failure {
+    Failure::new(error.code(), error.to_string())
+}
+
+fn dataset_file(
+    path: &Path,
+    import: &[PathBuf],
+    name: Option<&str>,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    use ov_session::Dataset;
+    let folder = dataset_folder(path);
+    let mut dataset = if path.exists() {
+        Dataset::load(path).map_err(dataset_failure)?
+    } else {
+        let stem = path
+            .file_name()
+            .map(|n| {
+                n.to_string_lossy()
+                    .trim_end_matches(ov_session::DATASET_SUFFIX)
+                    .to_owned()
+            })
+            .unwrap_or_default();
+        Dataset::new(name.unwrap_or(&stem))
+    };
+    let mut added = Vec::new();
+    for source in import {
+        added.extend(
+            dataset
+                .import_folder(&folder, source)
+                .map_err(dataset_failure)?,
+        );
+    }
+    dataset.save(path).map_err(dataset_failure)?;
+    let check = dataset.check_files(&folder);
+    eprintln!(
+        "{}: {} samples ({} added, {} missing, {} changed)",
+        path.display(),
+        dataset.samples.len(),
+        added.len(),
+        check.missing.len(),
+        check.changed.len()
+    );
+    if json {
+        print_json(
+            "openvision.dataset-summary",
+            &serde_json::json!({
+                "dataset": dataset.name,
+                "samples": dataset.samples.len(),
+                "added": added,
+                "files": check,
+            }),
+        )?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn batch(
+    registry: Registry,
+    workflow: &Path,
+    dataset_path: &Path,
+    args: BatchArgs,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    use ov_session::{BatchRequest, Dataset, Outcome, SampleId, Session};
+    let interface = |id: &str| {
+        InterfaceId::new(id).map_err(|e| Failure::new("invalid-argument", e.to_string()))
+    };
+    let dataset = Dataset::load(dataset_path).map_err(dataset_failure)?;
+    let mut session = Session::new(Arc::new(registry));
+    session
+        .open(workflow)
+        .map_err(|e| Failure::new("invalid-workflow-file", e.to_string()))?;
+    let request = BatchRequest {
+        input: interface(&args.input)?,
+        verdict: args.verdict.as_deref().map(interface).transpose()?,
+        samples: args.samples.into_iter().map(SampleId).collect(),
+    };
+    let budget = Budget {
+        max_duration: args.max_duration_ms.map(Duration::from_millis),
+        ..Budget::default()
+    };
+    let job = session
+        .begin_batch(&dataset, &dataset_folder(dataset_path), &request, budget)
+        .map_err(|e| {
+            let view = ov_session::session::ErrorView::from(&e);
+            Failure::new(
+                match view.kind.as_str() {
+                    "dataset" => "dataset",
+                    "run_input" => "invalid-input",
+                    "invalid_workflow" => "invalid-workflow",
+                    _ => "batch-refused",
+                },
+                e.to_string(),
+            )
+        })?;
+    let report = job.execute(&ov_core::CancellationToken::new(), |result| {
+        let outcome = match result.outcome {
+            Outcome::Accepted => "accepted",
+            Outcome::Rejected => "rejected",
+            Outcome::Invalid => "INVALID",
+            Outcome::Cancelled => "cancelled",
+        };
+        let reason = result
+            .reason
+            .as_deref()
+            .map(|r| format!(" ({r})"))
+            .unwrap_or_default();
+        let disagrees = if result.agrees == Some(false) {
+            " DISAGREES with expected"
+        } else {
+            ""
+        };
+        eprintln!("{:<10} {}{disagrees}{reason}", outcome, result.name);
+    });
+    let counts = &report.counts;
+    eprintln!(
+        "{} accepted, {} rejected, {} invalid, {} cancelled",
+        counts.accepted, counts.rejected, counts.invalid, counts.cancelled
+    );
+    let all_good = counts.invalid == 0
+        && counts.cancelled == 0
+        && report.results.iter().all(|r| r.agrees != Some(false));
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    }
+    Ok(if all_good {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 /// Prints the one JSON document of a command, with its schema.

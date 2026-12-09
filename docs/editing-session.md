@@ -255,13 +255,19 @@ the session's `ImageStore` and are fetched separately by handle.
 `encode_preview(image, max_dimension)` turns an image into the binary preview
 format a frontend draws; see [desktop.md](desktop.md#image-transport).
 
+## Datasets and batches
+
+`Session::begin_batch` runs the current workflow over samples of a dataset
+without changing the document or its last run; see
+[datasets.md](datasets.md).
+
 ## Errors
 
 Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
 is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
 `workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
 `nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`,
-`overlay`, `placement`, `analysis`, `pin_limit`), a
+`overlay`, `placement`, `analysis`, `pin_limit`, `dataset`, `batch`), a
 human-readable `message` and any `diagnostics`.
 
 ## Generated TypeScript types

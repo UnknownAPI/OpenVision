@@ -175,6 +175,9 @@ Errors of tools rather than nodes have codes too:
 
 - the editing session and patches: [editing-session.md](editing-session.md)
   and [transactions.md](transactions.md);
+- datasets and batches (`dataset-io`, `dataset-format`, `unknown-sample`,
+  `dataset-too-large`, `dataset-invalid`; session error kinds `dataset`
+  and `batch`): [datasets.md](datasets.md);
 - the MCP server (`invalid-arguments`, `permission-denied`,
   `path-outside-roots`, `unknown-document`, `agent-tool-failed`, …):
   [mcp.md](mcp.md#conventions).

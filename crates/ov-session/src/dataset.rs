@@ -1,0 +1,450 @@
+//! Datasets: named collections of image files with stable sample
+//! identities, tags and an expected classification.
+//!
+//! A dataset is its own file (`name.ovdata.json`), independent of any
+//! workflow: a workflow never holds images or sample lists. The manifest
+//! refers to image files; it never copies them. A path inside the
+//! manifest's folder is stored relative to it (the folder can be moved or
+//! shared as a whole), any other path is stored absolute (a linked external
+//! file, not portable). A file that is gone stays a sample and is reported
+//! as missing.
+//!
+//! Sample ids (`s000001`, …) are given once and never reused, also after a
+//! sample is removed, so results, ground truth and later annotations can
+//! refer to them. The expected classification is ground truth entered by a
+//! person; nothing a run produces is written into it.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+pub const DATASET_FORMAT: &str = "openvision.dataset";
+pub const DATASET_FORMAT_VERSION: u32 = 1;
+/// File name suffix of dataset manifests.
+pub const DATASET_SUFFIX: &str = ".ovdata.json";
+/// Most samples a dataset holds.
+pub const MAX_SAMPLES: usize = 100_000;
+/// Longest tag, name or metadata entry kept.
+pub const MAX_TEXT: usize = 200;
+/// File extensions imported from a folder (lower case).
+pub const IMAGE_EXTENSIONS: &[&str] = &[
+    "bmp", "jpeg", "jpg", "pbm", "pgm", "png", "pnm", "ppm", "tif", "tiff",
+];
+
+/// A sample's stable identity within its dataset.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SampleId(pub String);
+
+impl SampleId {
+    fn numbered(n: u64) -> Self {
+        Self(format!("s{n:06}"))
+    }
+}
+
+impl std::fmt::Display for SampleId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// What a person says a sample is: ground truth, never a prediction.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Expected {
+    #[default]
+    Unknown,
+    Good,
+    Defective,
+}
+
+impl Expected {
+    fn is_unknown(&self) -> bool {
+        *self == Expected::Unknown
+    }
+}
+
+/// One image of a dataset.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sample {
+    pub id: SampleId,
+    /// Relative to the manifest's folder, with `/`; absolute for a linked
+    /// file outside it.
+    pub path: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub tags: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Expected::is_unknown")]
+    pub expected: Expected,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub metadata: BTreeMap<String, String>,
+    /// [`ov_engine::fnv1a64`] of the file when it was imported: tells that
+    /// the file was replaced since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub checksum: Option<String>,
+}
+
+/// A dataset manifest.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dataset {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// In import order.
+    pub samples: Vec<Sample>,
+    /// The number the next sample id gets; ids are never reused.
+    pub next_id: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DatasetFile {
+    format: String,
+    format_version: u32,
+    name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    description: String,
+    next_id: u64,
+    samples: Vec<Sample>,
+}
+
+/// Why a dataset could not be read, written or changed.
+#[derive(Debug, thiserror::Error)]
+pub enum DatasetError {
+    #[error("cannot read or write `{path}`: {message}")]
+    Io { path: PathBuf, message: String },
+    #[error("`{path}` is not a dataset: {message}")]
+    Format { path: PathBuf, message: String },
+    #[error("there is no sample `{0}`")]
+    UnknownSample(SampleId),
+    #[error("a dataset holds at most {MAX_SAMPLES} samples")]
+    TooManySamples,
+    #[error("{0}")]
+    Invalid(String),
+}
+
+impl DatasetError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            DatasetError::Io { .. } => "dataset-io",
+            DatasetError::Format { .. } => "dataset-format",
+            DatasetError::UnknownSample(_) => "unknown-sample",
+            DatasetError::TooManySamples => "dataset-too-large",
+            DatasetError::Invalid(_) => "dataset-invalid",
+        }
+    }
+}
+
+/// Which samples to list ([`Dataset::filter`]); every condition given must hold.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SampleFilter {
+    /// Samples carrying this tag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub expected: Option<Expected>,
+    /// Case-insensitive text in the name or path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub text: Option<String>,
+}
+
+fn bounded(text: &str) -> String {
+    text.trim().chars().take(MAX_TEXT).collect()
+}
+
+/// `path` as a manifest stores it: relative to `folder` with `/` when it
+/// lies inside it, absolute otherwise.
+pub fn stored_path(folder: &Path, path: &Path) -> String {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        folder.join(path)
+    };
+    match absolute.strip_prefix(folder) {
+        Ok(relative) => relative
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/"),
+        Err(_) => absolute.to_string_lossy().replace('\\', "/"),
+    }
+}
+
+impl Dataset {
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: bounded(name),
+            description: String::new(),
+            samples: Vec::new(),
+            next_id: 1,
+        }
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let file: DatasetFile = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        if file.format != DATASET_FORMAT {
+            return Err(format!(
+                "expected format `{DATASET_FORMAT}`, found `{}`",
+                file.format
+            ));
+        }
+        if file.format_version != DATASET_FORMAT_VERSION {
+            return Err(format!(
+                "dataset format version {} is not supported (this build reads version {DATASET_FORMAT_VERSION})",
+                file.format_version
+            ));
+        }
+        if file.samples.len() > MAX_SAMPLES {
+            return Err(format!("more than {MAX_SAMPLES} samples"));
+        }
+        let mut seen = BTreeSet::new();
+        for sample in &file.samples {
+            if !seen.insert(&sample.id) {
+                return Err(format!("sample id `{}` appears twice", sample.id));
+            }
+        }
+        Ok(Self {
+            name: file.name,
+            description: file.description,
+            samples: file.samples,
+            next_id: file.next_id.max(1),
+        })
+    }
+
+    /// Deterministic: fields in a fixed order, samples in import order,
+    /// LF and a trailing newline.
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        let file = DatasetFile {
+            format: DATASET_FORMAT.to_owned(),
+            format_version: DATASET_FORMAT_VERSION,
+            name: self.name.clone(),
+            description: self.description.clone(),
+            next_id: self.next_id,
+            samples: self.samples.clone(),
+        };
+        let mut text = serde_json::to_string_pretty(&file)?;
+        text.push('\n');
+        Ok(text)
+    }
+
+    pub fn load(path: &Path) -> Result<Self, DatasetError> {
+        let text = std::fs::read_to_string(path).map_err(|e| DatasetError::Io {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+        Self::from_json(&text).map_err(|message| DatasetError::Format {
+            path: path.to_path_buf(),
+            message,
+        })
+    }
+
+    /// Writes the manifest; the file is replaced, never left half written.
+    pub fn save(&self, path: &Path) -> Result<(), DatasetError> {
+        let io = |e: std::io::Error| DatasetError::Io {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        };
+        let text = self
+            .to_json()
+            .map_err(|e| DatasetError::Invalid(e.to_string()))?;
+        ov_engine::write_replacing(path, &text).map_err(io)
+    }
+
+    pub fn sample(&self, id: &SampleId) -> Result<&Sample, DatasetError> {
+        self.samples
+            .iter()
+            .find(|sample| &sample.id == id)
+            .ok_or_else(|| DatasetError::UnknownSample(id.clone()))
+    }
+
+    fn sample_mut(&mut self, id: &SampleId) -> Result<&mut Sample, DatasetError> {
+        self.samples
+            .iter_mut()
+            .find(|sample| &sample.id == id)
+            .ok_or_else(|| DatasetError::UnknownSample(id.clone()))
+    }
+
+    /// Where a sample's file is: its stored path resolved against `folder`,
+    /// the manifest's folder.
+    pub fn resolve(folder: &Path, sample: &Sample) -> PathBuf {
+        let path = Path::new(&sample.path);
+        if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            folder.join(path)
+        }
+    }
+
+    /// Adds image files as samples, in the order given. A file already in
+    /// the dataset (same stored path) is skipped. Files are not copied; a
+    /// file that cannot be read is still added, without a checksum.
+    /// Returns the ids of the new samples.
+    pub fn import_files(
+        &mut self,
+        folder: &Path,
+        files: &[PathBuf],
+    ) -> Result<Vec<SampleId>, DatasetError> {
+        let mut known: BTreeSet<String> = self.samples.iter().map(|s| s.path.clone()).collect();
+        let mut added = Vec::new();
+        for file in files {
+            let path = stored_path(folder, file);
+            if !known.insert(path.clone()) {
+                continue;
+            }
+            if self.samples.len() >= MAX_SAMPLES {
+                return Err(DatasetError::TooManySamples);
+            }
+            let id = SampleId::numbered(self.next_id);
+            self.next_id += 1;
+            let resolved = if file.is_absolute() {
+                file.clone()
+            } else {
+                folder.join(file)
+            };
+            let name = resolved
+                .file_stem()
+                .map(|stem| bounded(&stem.to_string_lossy()))
+                .unwrap_or_else(|| id.0.clone());
+            let checksum = ov_engine::file_hash(&resolved).ok().flatten();
+            self.samples.push(Sample {
+                id: id.clone(),
+                path,
+                name,
+                tags: BTreeSet::new(),
+                expected: Expected::Unknown,
+                metadata: BTreeMap::new(),
+                checksum,
+            });
+            added.push(id);
+        }
+        Ok(added)
+    }
+
+    /// Adds the image files directly in `source` (not in its subfolders),
+    /// sorted by file name, as [`Dataset::import_files`] does.
+    pub fn import_folder(
+        &mut self,
+        folder: &Path,
+        source: &Path,
+    ) -> Result<Vec<SampleId>, DatasetError> {
+        let entries = std::fs::read_dir(source).map_err(|e| DatasetError::Io {
+            path: source.to_path_buf(),
+            message: e.to_string(),
+        })?;
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file())
+            .filter(|path| {
+                path.extension()
+                    .map(|e| e.to_string_lossy().to_ascii_lowercase())
+                    .is_some_and(|e| IMAGE_EXTENSIONS.contains(&e.as_str()))
+            })
+            .collect();
+        files.sort();
+        self.import_files(folder, &files)
+    }
+
+    /// Removes samples. Their ids are not given again.
+    pub fn remove(&mut self, ids: &[SampleId]) -> Result<(), DatasetError> {
+        for id in ids {
+            self.sample(id)?;
+        }
+        self.samples.retain(|sample| !ids.contains(&sample.id));
+        Ok(())
+    }
+
+    /// Sets what a person says a sample is.
+    pub fn set_expected(&mut self, id: &SampleId, expected: Expected) -> Result<(), DatasetError> {
+        self.sample_mut(id)?.expected = expected;
+        Ok(())
+    }
+
+    /// Adds (`present`) or removes a tag. Tags are trimmed and non-empty.
+    pub fn set_tag(&mut self, id: &SampleId, tag: &str, present: bool) -> Result<(), DatasetError> {
+        let tag = bounded(tag);
+        if tag.is_empty() {
+            return Err(DatasetError::Invalid("a tag cannot be empty".into()));
+        }
+        let sample = self.sample_mut(id)?;
+        if present {
+            sample.tags.insert(tag);
+        } else {
+            sample.tags.remove(&tag);
+        }
+        Ok(())
+    }
+
+    pub fn rename(&mut self, id: &SampleId, name: &str) -> Result<(), DatasetError> {
+        let name = bounded(name);
+        if name.is_empty() {
+            return Err(DatasetError::Invalid("a name cannot be empty".into()));
+        }
+        self.sample_mut(id)?.name = name;
+        Ok(())
+    }
+
+    /// The samples `filter` selects, in dataset order.
+    pub fn filter(&self, filter: &SampleFilter) -> Vec<&Sample> {
+        let text = filter.text.as_ref().map(|t| t.to_lowercase());
+        self.samples
+            .iter()
+            .filter(|s| filter.tag.as_ref().is_none_or(|tag| s.tags.contains(tag)))
+            .filter(|s| filter.expected.is_none_or(|e| s.expected == e))
+            .filter(|s| {
+                text.as_ref().is_none_or(|t| {
+                    s.name.to_lowercase().contains(t) || s.path.to_lowercase().contains(t)
+                })
+            })
+            .collect()
+    }
+
+    /// The sample `step` places after (positive) or before `id` in dataset
+    /// order, stopping at the ends.
+    pub fn neighbour(&self, id: &SampleId, step: isize) -> Result<&Sample, DatasetError> {
+        let at = self
+            .samples
+            .iter()
+            .position(|s| &s.id == id)
+            .ok_or_else(|| DatasetError::UnknownSample(id.clone()))?;
+        let last = self.samples.len().saturating_sub(1);
+        let to = at.saturating_add_signed(step).min(last);
+        Ok(&self.samples[to])
+    }
+
+    /// Samples whose file is gone, and those whose file changed since it
+    /// was imported.
+    pub fn check_files(&self, folder: &Path) -> FileCheck {
+        let mut check = FileCheck::default();
+        for sample in &self.samples {
+            match ov_engine::file_hash(&Self::resolve(folder, sample)) {
+                Ok(Some(hash)) => {
+                    if sample.checksum.as_ref().is_some_and(|c| c != &hash) {
+                        check.changed.push(sample.id.clone());
+                    }
+                }
+                Ok(None) | Err(_) => check.missing.push(sample.id.clone()),
+            }
+        }
+        check
+    }
+}
+
+/// What [`Dataset::check_files`] found.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct FileCheck {
+    pub missing: Vec<SampleId>,
+    pub changed: Vec<SampleId>,
+}

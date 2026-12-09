@@ -1,0 +1,298 @@
+//! Datasets and batch execution through the public session API.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ov_core::{CancellationToken, InterfaceId, Registry};
+use ov_engine::Budget;
+use ov_session::{
+    BATCH_SCHEMA, BatchRequest, Dataset, Expected, Outcome, SampleFilter, SampleId, Session,
+    SessionError,
+};
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(test: &str) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("ov-session-batch-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Scratch(dir)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn example() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/fixtured-inspection")
+}
+
+/// The fixtured inspection and its images, copied to a scratch folder.
+fn fixtured(test: &str) -> (Session, Scratch) {
+    let scratch = Scratch::new(test);
+    for entry in std::fs::read_dir(example()).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if name.ends_with(".pgm") || name.ends_with(".ovflow.json") {
+            std::fs::copy(&path, scratch.0.join(&name)).unwrap();
+        }
+    }
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    registry
+        .load(&ov_ext_example::ExampleSpatialExtension)
+        .unwrap();
+    let mut session = Session::new(Arc::new(registry));
+    session
+        .open(&scratch.0.join("fixtured_inspection.ovflow.json"))
+        .unwrap();
+    (session, scratch)
+}
+
+fn id(name: &str) -> InterfaceId {
+    InterfaceId::new(name).unwrap()
+}
+
+fn expected(dataset: &mut Dataset) {
+    for sample in dataset.samples.clone() {
+        let expected = match sample.name.as_str() {
+            "nominal" | "translated" | "rotated" => Expected::Good,
+            "short_block" | "debris" => Expected::Defective,
+            _ => continue,
+        };
+        dataset.set_expected(&sample.id, expected).unwrap();
+    }
+}
+
+fn dataset_of(folder: &Path) -> Dataset {
+    let mut dataset = Dataset::new("fixtured parts");
+    let added = dataset.import_folder(folder, folder).unwrap();
+    assert_eq!(added.len(), 7);
+    expected(&mut dataset);
+    dataset
+}
+
+#[test]
+fn a_dataset_keeps_stable_ids_relative_paths_and_survives_a_round_trip() {
+    let scratch = Scratch::new("round-trip");
+    let folder = scratch.0.as_path();
+    for name in ["b.png", "a.pgm", "c.txt"] {
+        std::fs::write(folder.join(name), name).unwrap();
+    }
+    let mut dataset = Dataset::new("parts");
+    let added = dataset.import_folder(folder, folder).unwrap();
+    // Sorted by file name; only image files.
+    assert_eq!(
+        added,
+        [SampleId("s000001".into()), SampleId("s000002".into())]
+    );
+    assert_eq!(dataset.samples[0].path, "a.pgm");
+    assert_eq!(dataset.samples[0].name, "a");
+    assert!(dataset.samples[0].checksum.is_some());
+    // Importing again adds nothing.
+    assert!(dataset.import_folder(folder, folder).unwrap().is_empty());
+
+    // A removed id is never given again.
+    dataset.remove(&[added[1].clone()]).unwrap();
+    let again = dataset
+        .import_files(folder, &[folder.join("b.png")])
+        .unwrap();
+    assert_eq!(again, [SampleId("s000003".into())]);
+
+    dataset.set_tag(&added[0], "night shift", true).unwrap();
+    dataset
+        .set_expected(&added[0], Expected::Defective)
+        .unwrap();
+    dataset.rename(&added[0], "first part").unwrap();
+    let file = folder.join("parts.ovdata.json");
+    dataset.save(&file).unwrap();
+    let loaded = Dataset::load(&file).unwrap();
+    assert_eq!(loaded, dataset);
+
+    let tagged = loaded.filter(&SampleFilter {
+        tag: Some("night shift".into()),
+        ..Default::default()
+    });
+    assert_eq!(tagged.len(), 1);
+    assert_eq!(
+        loaded
+            .filter(&SampleFilter {
+                expected: Some(Expected::Good),
+                ..Default::default()
+            })
+            .len(),
+        0
+    );
+    assert_eq!(loaded.neighbour(&added[0], 1).unwrap().id, again[0]);
+    assert!(matches!(
+        loaded.sample(&added[1]),
+        Err(e) if e.code() == "unknown-sample"
+    ));
+
+    // Changed and missing files are reported, never silently replaced.
+    std::fs::write(folder.join("a.pgm"), "changed").unwrap();
+    std::fs::remove_file(folder.join("b.png")).unwrap();
+    let check = loaded.check_files(folder);
+    assert_eq!(check.changed, [added[0].clone()]);
+    assert_eq!(check.missing, [again[0].clone()]);
+
+    // Not a dataset: a structured error.
+    std::fs::write(&file, r#"{"format":"something.else","format_version":1}"#).unwrap();
+    assert!(matches!(Dataset::load(&file), Err(e) if e.code() == "dataset-format"));
+}
+
+#[test]
+fn a_batch_keeps_rejected_parts_and_invalid_inspections_apart() {
+    let (session, scratch) = fixtured("outcomes");
+    let folder = scratch.0.clone();
+    let dataset = dataset_of(&folder);
+    let request = BatchRequest {
+        input: id("image_path"),
+        verdict: Some(id("pass")),
+        samples: Vec::new(),
+    };
+    let job = session
+        .begin_batch(&dataset, &folder, &request, Budget::default())
+        .unwrap();
+    assert_eq!(job.len(), 7);
+    let mut seen = Vec::new();
+    let report = job.execute(&CancellationToken::new(), |result| {
+        seen.push(result.sample.clone())
+    });
+    assert_eq!(report.schema, BATCH_SCHEMA);
+    assert_eq!(seen.len(), 7);
+    let outcome = |name: &str| {
+        report
+            .results
+            .iter()
+            .find(|r| r.name == name)
+            .map(|r| r.outcome)
+            .unwrap()
+    };
+    assert_eq!(outcome("nominal"), Outcome::Accepted);
+    assert_eq!(outcome("translated"), Outcome::Accepted);
+    assert_eq!(outcome("rotated"), Outcome::Accepted);
+    assert_eq!(outcome("short_block"), Outcome::Rejected);
+    assert_eq!(outcome("debris"), Outcome::Rejected);
+    // No part: the inspection says nothing about it.
+    assert_eq!(outcome("missing"), Outcome::Invalid);
+    let missing = report.results.iter().find(|r| r.name == "missing").unwrap();
+    assert!(
+        missing
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("(localization-failed)"),
+        "{missing:?}"
+    );
+    assert_eq!(report.counts.accepted, 3);
+    assert_eq!(report.counts.rejected, 2);
+    assert_eq!(
+        report.counts.invalid + report.counts.accepted + report.counts.rejected,
+        7
+    );
+    assert_eq!(report.agreement.good_accepted, 3);
+    assert_eq!(report.agreement.defective_rejected, 2);
+    assert_eq!(report.agreement.good_rejected, 0);
+    assert_eq!(report.agreement.defective_accepted, 0);
+    // The batch does not change the document or mark a run as in progress.
+    assert!(!session.is_dirty());
+}
+
+#[test]
+fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
+    let (session, scratch) = fixtured("cancel");
+    let folder = scratch.0.clone();
+    let dataset = dataset_of(&folder);
+    std::fs::remove_file(folder.join("debris.pgm")).unwrap();
+    let request = BatchRequest {
+        input: id("image_path"),
+        verdict: None,
+        samples: Vec::new(),
+    };
+    // The workflow has several boolean outputs: the verdict must be chosen.
+    let error = session
+        .begin_batch(&dataset, &folder, &request, Budget::default())
+        .err()
+        .unwrap();
+    assert!(matches!(error, SessionError::Batch(_)), "{error}");
+
+    let debris = dataset
+        .samples
+        .iter()
+        .find(|s| s.name == "debris")
+        .unwrap()
+        .id
+        .clone();
+    let nominal = dataset
+        .samples
+        .iter()
+        .find(|s| s.name == "nominal")
+        .unwrap()
+        .id
+        .clone();
+    let request = BatchRequest {
+        input: id("image_path"),
+        verdict: Some(id("pass")),
+        samples: vec![debris.clone(), nominal.clone()],
+    };
+    let report = session
+        .begin_batch(&dataset, &folder, &request, Budget::default())
+        .unwrap()
+        .execute(&CancellationToken::new(), |_| {});
+    assert_eq!(report.results[0].sample, debris);
+    assert_eq!(report.results[0].outcome, Outcome::Invalid);
+    assert!(
+        report.results[0]
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("missing")
+    );
+    // An invalid inspection does not count against the expectation.
+    assert_eq!(report.results[0].agrees, None);
+    assert_eq!(report.results[1].agrees, Some(true));
+
+    let cancel = CancellationToken::new();
+    let report = session
+        .begin_batch(&dataset, &folder, &request, Budget::default())
+        .unwrap()
+        .execute(&cancel, |_| cancel.cancel());
+    assert_eq!(report.results[0].outcome, Outcome::Invalid);
+    assert_eq!(report.results[1].outcome, Outcome::Cancelled);
+    assert_eq!(report.counts.cancelled, 1);
+
+    // Requests that cannot be carried out change nothing.
+    let wrong_input = BatchRequest {
+        input: id("threshold"),
+        ..request.clone()
+    };
+    assert!(matches!(
+        session.begin_batch(&dataset, &folder, &wrong_input, Budget::default()),
+        Err(SessionError::RunInput { .. })
+    ));
+    let wrong_verdict = BatchRequest {
+        verdict: Some(id("block_area")),
+        ..request.clone()
+    };
+    assert!(matches!(
+        session.begin_batch(&dataset, &folder, &wrong_verdict, Budget::default()),
+        Err(SessionError::Batch(_))
+    ));
+    let unknown = BatchRequest {
+        samples: vec![SampleId("s999999".into())],
+        ..request
+    };
+    assert!(matches!(
+        session.begin_batch(&dataset, &folder, &unknown, Budget::default()),
+        Err(SessionError::Dataset(e)) if e.code() == "unknown-sample"
+    ));
+}

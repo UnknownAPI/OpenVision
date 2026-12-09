@@ -1,0 +1,56 @@
+{
+  "format": "openvision.dataset",
+  "format_version": 1,
+  "name": "Fixtured parts",
+  "description": "The fixtured-inspection images: three good parts, two defective ones, and two images the inspection cannot judge (no part, a part at the edge).",
+  "next_id": 8,
+  "samples": [
+    {
+      "id": "s000001",
+      "path": "at_edge.pgm",
+      "name": "at_edge",
+      "checksum": "fnv1a64:2e5964e56fc0168c"
+    },
+    {
+      "id": "s000002",
+      "path": "debris.pgm",
+      "name": "debris",
+      "expected": "defective",
+      "checksum": "fnv1a64:15fc280c911278d2"
+    },
+    {
+      "id": "s000003",
+      "path": "missing.pgm",
+      "name": "missing",
+      "checksum": "fnv1a64:e86977e10d9bbfec"
+    },
+    {
+      "id": "s000004",
+      "path": "nominal.pgm",
+      "name": "nominal",
+      "expected": "good",
+      "checksum": "fnv1a64:74b57c192c404f8c"
+    },
+    {
+      "id": "s000005",
+      "path": "rotated.pgm",
+      "name": "rotated",
+      "expected": "good",
+      "checksum": "fnv1a64:e37c032e760fb5a0"
+    },
+    {
+      "id": "s000006",
+      "path": "short_block.pgm",
+      "name": "short_block",
+      "expected": "defective",
+      "checksum": "fnv1a64:350d4aa851d52214"
+    },
+    {
+      "id": "s000007",
+      "path": "translated.pgm",
+      "name": "translated",
+      "expected": "good",
+      "checksum": "fnv1a64:0669194aeba4058c"
+    }
+  ]
+}

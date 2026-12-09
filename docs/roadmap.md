@@ -396,16 +396,16 @@ justification and a later roadmap entry).
 | 29 | Cancellation works during supported debug operations | open | |
 | 30 | Automatic recomputation follows explicit execution policies | open | |
 | 31 | Obsolete execution results cannot silently replace current results | open | |
-| 32 | Datasets can be created and populated | open | |
-| 33 | Dataset samples have stable identities | open | |
+| 32 | Datasets can be created and populated | partial | `ov_session::Dataset` (`*.ovdata.json`, [datasets.md](datasets.md)): create, import files or a folder (sorted, image extensions only, duplicates skipped), remove, rename; `ov dataset <file> --import <folder>`; session `a_dataset_keeps_stable_ids_relative_paths_and_survives_a_round_trip`; the example dataset `examples/fixtured-inspection/parts.ovdata.json`. Open: the desktop dataset panel |
+| 33 | Dataset samples have stable identities | done | ids `s000001`… from `next_id`, never reused after removal; relative paths inside the folder; checksums at import, missing and changed files reported by `check_files`: session `a_dataset_keeps_stable_ids_relative_paths_and_survives_a_round_trip` (Linux) |
 | 34 | Dataset images can be browsed | open | |
-| 35 | Basic sample classification and tags work | open | |
-| 36 | Ground truth remains separate from predictions | open | |
+| 35 | Basic sample classification and tags work | partial | `expected` (unknown/good/defective), tags, metadata, filters by tag, expectation and text, neighbours: session `a_dataset_keeps_stable_ids_relative_paths_and_survives_a_round_trip`. Open: the desktop |
+| 36 | Ground truth remains separate from predictions | partial | `expected` is set by a person only; batch results are a separate `openvision.batch` report and `agrees` compares them: session `a_missing_file_is_invalid_and_a_cancelled_batch_says_so`, CLI `the_example_dataset_runs_as_a_batch_with_rejected_parts_and_invalid_inspections_apart` (Linux). Open: the desktop |
 | 37 | Selected samples can supply workflow inputs | open | |
-| 38 | Dataset playback works with fixture-relative inspections | open | |
-| 39 | Lightweight batch execution works | open | |
-| 40 | Batch execution is cancellable | open | |
-| 41 | Accepted, rejected and invalid batch outcomes remain distinct | open | |
+| 38 | Dataset playback works with fixture-relative inspections | partial | the fixtured inspection (fixture-relative regions) runs over its dataset as a batch: nominal/translated/rotated accepted, short block/debris rejected, no part/at edge invalid: session `a_batch_keeps_rejected_parts_and_invalid_inspections_apart`, CLI test (Linux). Open: stepping through samples in the desktop |
+| 39 | Lightweight batch execution works | partial | `Session::begin_batch` → `BatchJob::execute(cancel, on_result)`, compiled once, executor reset per sample, no change to the document: session `a_batch_keeps_rejected_parts_and_invalid_inspections_apart`; `ov batch … --json` (`openvision.batch`): CLI test (Linux). Open: the desktop |
+| 40 | Batch execution is cancellable | partial | cancellation stops the sample in progress and reports the rest `cancelled`: session `a_missing_file_is_invalid_and_a_cancelled_batch_says_so` (Linux). Open: the desktop |
+| 41 | Accepted, rejected and invalid batch outcomes remain distinct | done | `accepted`/`rejected` only for a completed run with a valid boolean verdict; a failed run, an invalid verdict or a missing file is `invalid` with the failing node and code; cancelled apart; invalid never counts in `agreement`: session `a_batch_keeps_rejected_parts_and_invalid_inspections_apart`, `a_missing_file_is_invalid_and_a_cancelled_batch_says_so`; CLI exit code 1 when a sample is invalid (Linux) |
 | 42 | Visual node groups do not change execution semantics | done | Groups are layout (`NodeGroup`, `LayoutUpdate::SetGroup`, sidecar version 3 only when a group exists): `node_groups_are_layout_and_never_change_what_the_workflow_computes` (same run values, no revision, workflow file byte-identical); canvas frames, select and ungroup — `groups.test.ts`, `groups.app.test.ts` (Linux, component tests; not yet driven in the built app) |
 | 43 | Copy and paste preserves valid graph structure | done | `Session::copy_nodes`/`paste_commands` (`crates/ov-session/src/clipboard.rs`): fresh ids, internal connections, `after` and expressions rewritten, outside references kept only if present — `copied_nodes_paste_with_fresh_ids_and_their_connections_as_one_change`, `pasted_expressions_follow_the_copied_nodes`; desktop Ctrl+C/Ctrl+V as one batch — `app.test.ts` (Linux, component tests; not yet driven in the built app) |
 | 44 | Reusable functions are discoverable and navigable | open | |

@@ -406,3 +406,74 @@ fn a_list_of_regions_is_measured_in_a_loop() {
         assert_eq!(pixels[2], 0, "{name}: {pixels:?}");
     }
 }
+
+#[test]
+fn the_example_dataset_runs_as_a_batch_with_rejected_parts_and_invalid_inspections_apart() {
+    let dataset = example_dir().join("parts.ovdata.json");
+    let output = ov(&[
+        "batch",
+        workflow().to_str().unwrap(),
+        dataset.to_str().unwrap(),
+        "--input",
+        "image_path",
+        "--verdict",
+        "pass",
+        "--json",
+    ]);
+    // Carried out; two samples could not be judged: the answer is no.
+    assert_eq!(output.status.code(), Some(1));
+    let report = stdout_json(&output);
+    assert_eq!(report["schema"], "openvision.batch");
+    assert_eq!(report["counts"]["accepted"], 3);
+    assert_eq!(report["counts"]["rejected"], 2);
+    assert_eq!(report["counts"]["invalid"], 2);
+    assert_eq!(report["agreement"]["good_accepted"], 3);
+    assert_eq!(report["agreement"]["defective_rejected"], 2);
+    let outcome = |name: &str| {
+        report["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["name"] == name)
+            .unwrap()["outcome"]
+            .clone()
+    };
+    assert_eq!(outcome("missing"), "invalid");
+    assert_eq!(outcome("at_edge"), "invalid");
+    assert_eq!(outcome("debris"), "rejected");
+
+    // Only the samples that can be judged: every answer agrees.
+    let workflow = workflow();
+    let mut args = vec![
+        "batch",
+        workflow.to_str().unwrap(),
+        dataset.to_str().unwrap(),
+        "--input",
+        "image_path",
+        "--verdict",
+        "pass",
+        "--json",
+    ];
+    for sample in ["s000002", "s000004", "s000005", "s000006", "s000007"] {
+        args.extend(["--sample", sample]);
+    }
+    let output = ov(&args);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    // A verdict that is not a boolean output cannot be carried out.
+    let output = ov(&[
+        "batch",
+        workflow.to_str().unwrap(),
+        dataset.to_str().unwrap(),
+        "--input",
+        "image_path",
+        "--json",
+    ]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "batch-refused");
+}

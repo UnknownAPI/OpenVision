@@ -303,6 +303,10 @@ pub enum SessionError {
     Instantiate(#[from] ov_engine::InstantiateError),
     #[error("the workflow has never been saved; a file path is required")]
     NoPath,
+    #[error(transparent)]
+    Dataset(#[from] crate::dataset::DatasetError),
+    #[error("batch: {0}")]
+    Batch(String),
     #[error("cannot write layout `{path}`: {message}")]
     LayoutWrite { path: PathBuf, message: String },
     #[error("the document is at revision {actual}, not {expected}: it changed since it was read")]
@@ -365,6 +369,8 @@ impl From<&SessionError> for ErrorView {
             SessionError::RunVariable { .. } => "run_variable",
             SessionError::Instantiate(_) => "instantiate",
             SessionError::NoPath => "no_path",
+            SessionError::Dataset(_) => "dataset",
+            SessionError::Batch(_) => "batch",
             SessionError::LayoutWrite { .. } => "layout_write",
             SessionError::StaleRevision { .. } => "stale_revision",
             SessionError::NothingToUndo => "nothing_to_undo",
@@ -385,6 +391,9 @@ impl From<&SessionError> for ErrorView {
             }
             SessionError::Analysis(analysis) => {
                 vec![Diagnostic::error(analysis.code(), analysis.to_string())]
+            }
+            SessionError::Dataset(dataset) => {
+                vec![Diagnostic::error(dataset.code(), dataset.to_string())]
             }
             _ => Vec::new(),
         };
@@ -1370,6 +1379,27 @@ impl Session {
     /// `request.cancel` when one is given. Used by programs and agents that
     /// run a document without changing what the editor shows as run inputs.
     pub fn begin_run_with(&mut self, request: &RunRequest) -> Result<RunJob, SessionError> {
+        let (executor, inputs, options) = self.prepare_run(request)?;
+        self.cancel = Some(options.cancel.clone());
+        self.progress = options
+            .progress
+            .as_ref()
+            .map(|progress| (std::time::Instant::now(), Arc::clone(progress)));
+        Ok(RunJob {
+            document: self.document,
+            revision: self.revision,
+            executor,
+            inputs,
+            options,
+        })
+    }
+
+    /// Everything a run needs, without marking a run as in progress: the
+    /// executor of the compiled plan, the decoded inputs and the options.
+    pub(crate) fn prepare_run(
+        &self,
+        request: &RunRequest,
+    ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), SessionError> {
         let compiled = compile(&self.workflow, &self.registry);
         let Some(plan) = compiled.plan else {
             return Err(SessionError::Invalid {
@@ -1437,21 +1467,17 @@ impl Session {
             variables.insert(id.clone(), value);
         }
         let cancel = request.cancel.clone().unwrap_or_default();
-        self.cancel = Some(cancel.clone());
         let progress = Arc::new(ov_engine::RunProgress::default());
-        self.progress = Some((std::time::Instant::now(), Arc::clone(&progress)));
         let base_dir = self
             .path
             .as_deref()
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .unwrap_or_default();
-        Ok(RunJob {
-            document: self.document,
-            revision: self.revision,
-            executor: Executor::new(plan)?,
+        Ok((
+            Executor::new(plan)?,
             inputs,
-            options: RunOptions {
+            RunOptions {
                 base_dir,
                 cancel,
                 variables,
@@ -1465,7 +1491,7 @@ impl Session {
                 resources: self.resources.clone(),
                 progress: Some(progress),
             },
-        })
+        ))
     }
 
     /// Stores the outcome of a run as the session's last run. Images of the

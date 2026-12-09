@@ -8,7 +8,9 @@
 //! `docs/editing-session.md`.
 
 pub mod analysis;
+pub mod batch;
 pub mod clipboard;
+pub mod dataset;
 pub mod edit;
 pub mod images;
 pub mod layout;
@@ -20,7 +22,15 @@ pub use analysis::{
     AnalysisError, ChannelHistogram, Histogram, MAX_PROFILE_SAMPLES, PixelRect, Profile,
     ProfileSample, histogram, profile,
 };
+pub use batch::{
+    Agreement, BATCH_SCHEMA, BATCH_SCHEMA_VERSION, BatchCounts, BatchJob, BatchReport,
+    BatchRequest, Outcome, SampleResult,
+};
 pub use clipboard::Fragment;
+pub use dataset::{
+    DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetError, Expected,
+    FileCheck, MAX_SAMPLES, Sample, SampleFilter, SampleId,
+};
 pub use edit::{EditCommand, EditError, Position};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,
