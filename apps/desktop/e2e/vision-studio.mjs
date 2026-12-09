@@ -261,7 +261,20 @@ try {
   await main();
 } catch (error) {
   failure = error;
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) {
+    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    // What the window showed, since the screenshot is not always at hand.
+    const state = await page
+      .evaluate(`JSON.stringify({
+        status: ${text(tid('status-bar'))},
+        tab: document.querySelector('[role="tab"][aria-selected="true"]')?.innerText ?? null,
+        bottom: ${text(tid('bottom-panel'))}.slice(0, 1500),
+        runInput: document.querySelector('[aria-label="Run value of image_path"]')?.value ?? null,
+        error: document.querySelector('[role="alert"]')?.innerText ?? null,
+      })`)
+      .catch((e) => `unavailable: ${e.message}`);
+    failure.message += `\nwindow: ${state}`;
+  }
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));

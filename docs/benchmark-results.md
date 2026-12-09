@@ -392,3 +392,36 @@ Reading the tables:
   and the time from opening a large image to its first frame in the
   application. The Windows e2e runs on CI hardware whose timings vary; no
   figure from it is recorded yet.
+
+### The vision-studio demonstration
+
+Same machine as above (Linux cloud container, Intel Xeon @ 2.30 GHz,
+4 cores), release build, measured on 2026-12-09.
+
+```sh
+cd examples/vision-studio
+../../target/release/ov bench part_check.ovflow.json -i image_path=nominal.pgm --iterations 2000 --warmup 200
+```
+
+One run of `part_check` on the 160 × 120 nominal part (medians):
+
+| Node | Median |
+| --- | ---: |
+| `load` (a 19 KB PGM) | 0.004 ms |
+| `mask` | 0.023 ms |
+| `locate` | 0.040 ms |
+| `block` (the `measure` function) | 0.011 ms |
+| `ring` (the `measure` function; the annulus is rasterized) | 0.153 ms |
+| three `std.draw` nodes and `pass` | < 0.001 ms each |
+| engine overhead | 0.118 ms |
+| **total** | **0.357 ms** |
+
+Parsing the document took 0.078 ms and validating and planning it 0.067 ms
+(medians, once per document, not per run).
+
+The whole batch over the nine samples of `parts.ovdata.json`, as a process
+(`ov batch … --json`, started 23 times from a Python script, the first two
+discarded): median 8.67 ms wall-clock (5.50–9.17 ms), process start,
+compilation and report included. The largest resident set of those
+processes was 13.4 MiB (`getrusage` of the children). A batch keeps only the
+published outputs per sample, not images or traces.
