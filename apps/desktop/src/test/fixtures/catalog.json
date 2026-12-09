@@ -8954,6 +8954,9 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "drag"
+      },
       "description": "A ring between two concentric circles; a region of interest for round parts (seals, bearings, holes with a chamfer).",
       "display_name": "Annulus",
       "fields": [
@@ -9507,6 +9510,9 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "drag"
+      },
       "description": "A circle given by its center and radius.",
       "display_name": "Circle",
       "fields": [
@@ -9913,6 +9919,9 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "click"
+      },
       "description": "A position in the plane.",
       "display_name": "Point",
       "fields": [
@@ -9953,6 +9962,11 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "clicks",
+        "max": 10000,
+        "min": 3
+      },
       "description": "A closed polygon through its vertices in order; the last vertex connects to the first.",
       "display_name": "Polygon",
       "fields": [
@@ -9985,6 +9999,9 @@
         "numeric": false,
         "quantity": false,
         "serializable": true
+      },
+      "creation": {
+        "kind": "drag"
       },
       "description": "A rectangle whose sides are parallel to the axes, given by its center and size.",
       "display_name": "Rectangle",
@@ -10094,6 +10111,9 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "drag"
+      },
       "description": "A rectangle given by its center, its size and the angle of its width axis.",
       "display_name": "Rotated Rectangle",
       "fields": [
@@ -10144,6 +10164,9 @@
         "numeric": false,
         "quantity": false,
         "serializable": true
+      },
+      "creation": {
+        "kind": "drag"
       },
       "description": "The straight piece between two points. The points may coincide.",
       "display_name": "Segment",

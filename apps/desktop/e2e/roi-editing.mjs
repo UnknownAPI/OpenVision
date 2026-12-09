@@ -4,7 +4,8 @@
 // Opens `e2e/workflows/roi_editing.ovflow.json` (an axis-aligned
 // rectangle, a rotated rectangle and a circle bound to node inputs and a
 // rectangle held by a variable, over one image) and drags their handles
-// with real mouse input: translation, resizing, rotation, the radius, a
+// with real mouse input: translation, resizing, rotation, the radius, drawing
+// a new circle with the draw tool, a
 // variable's region, one undo and one redo per drag, editing after zooming
 // with the wheel and panning, and editing at a device-pixel ratio of 2.
 // After each drag it checks what the viewer draws (the edit colour on the
@@ -168,6 +169,25 @@ async function main() {
   check(near(spot.center.x, 45, tol) && near(spot.center.y, 85, tol), 'dragging the centre moves the circle');
   check(near(spot.radius, 20, 2 * tol), 'dragging the radius handle sets the radius');
   check(await viewer.editColourAt(viewer.handle(v, 'radius').screen), 'the radius handle is drawn where it was dropped');
+
+  console.log('drawing a new circle with the draw tool');
+  await page.click(tid('draw-tool'));
+  {
+    const before = await viewer.settled('the draw tool', `v.analysis?.tool === 'draw'`);
+    await page.drag(viewer.toScreen(before, 100, 30), viewer.toScreen(before, 115, 30), 12);
+    v = await viewer.settled('the drawn circle', `v.analysis?.tool === 'navigate' && ${viewer.handleAt('center', 100, 30, 2 * viewer.pixel(before))} && ${viewer.handleAt('radius', 115, 30, 3 * viewer.pixel(before))}`);
+  }
+  file = await saved();
+  const drawn = file.nodes.spot.inputs.value.const;
+  check(near(drawn.center.x, 100, tol) && near(drawn.center.y, 30, tol), 'dragging with the draw tool creates a circle centred where the drag began');
+  check(near(drawn.radius, 15, 2 * tol), 'and reaching to where it ended');
+  await shot('43-circle-drawn');
+  await page.click('[aria-label="Undo"]');
+  v = await viewer.settled('the undone drawing', viewer.handleAt('center', 45, 85, tol));
+  check(true, 'one undo step removes the drawn circle and restores the previous one');
+  await page.click('[aria-label="Redo"]');
+  v = await viewer.settled('the redone drawing', viewer.handleAt('center', 100, 30, tol));
+  check(true, 'redo draws it again');
 
   console.log('a region held by a variable');
   await page.click(tid('edit-variable-in-image-roi'));

@@ -22,6 +22,17 @@ application on Windows by the end-to-end scenarios named below:
   40 px (Shift: 200 px), `+`/`=` and `-` zoom about the centre, `0` fits,
   `1` shows 100 %, `Esc` cancels a handle drag and restores the value shown
   before it.
+- **Drawing values.** While a value is edited in the image (or an input
+  without a constant is chosen with *Draw in image*), the draw tool creates
+  a new value with the gesture its type declares (`TypeDefinition.creation`):
+  a click for a point; a drag for a segment, circle (centre to edge),
+  rectangle and rotated rectangle (corner to corner) and the example
+  annulus; clicks for a polygon, finished with Enter or a double-click.
+  Every preview is the backend's `create_geometry` answer for the points so
+  far, drawn through the value's own overlay; a value the type refuses is
+  reported, not applied. The finished value is applied as one edit (one
+  undo step); `Esc` cancels. Through a placement (a fixture) the value is
+  created in the placement's own frame.
 - **HiDPI.** The canvas has the device resolution and follows changes of the
   device-pixel ratio (moving the window to another screen, browser zoom).
   The zoom label is relative to device pixels.
@@ -127,7 +138,7 @@ install `window.__openvisionTest`, a frozen object with `version: 1` and
 `viewers()`, which returns copies of each viewer's state: readiness
 (`ready`: image loaded, nothing pending; `drawn`: pixels painted), the view
 transform, device-pixel ratio, canvas size, interaction mode (`idle`, `pan`,
-`drag-handle`, `commit`, `draw-line`), the analysis (tool, drawn segment,
+`drag-handle`, `commit`, `draw-line`, `create`), the analysis (tool, drawn segment,
 histogram and profile summaries), the value being edited and its handles with their
 image and screen positions, the overlays drawn and the frames left out, the
 overview and tile cache state and the last pixel sample. It changes nothing:
@@ -145,7 +156,7 @@ have it (`test_interface` command, `probe.test.ts`).
   `a_region_is_served_at_full_resolution_in_its_own_channels`.
 - End-to-end on Windows CI ([testing.md](testing.md#end-to-end-test-of-the-application)):
   `roi-editing.mjs` drags handles of a rectangle, a rotated rectangle, a
-  circle and a variable, with undo/redo, after wheel zoom and pan and at a
+  circle and a variable, draws a new circle with the draw tool, with undo/redo, after wheel zoom and pan and at a
   device-pixel ratio of 2; `spatial.mjs` drags a region placed by a fixture;
   `foreground-ratio.mjs` reads pixels and zooms; `large-image.mjs` shows a
   6000 × 4000 image from an overview and tiles, reads exact values at 100 %,

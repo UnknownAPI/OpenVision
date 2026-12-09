@@ -149,7 +149,12 @@ export class FakeBackend implements Backend {
       this.failures.delete(method);
       return Promise.reject(failure);
     }
-    return Promise.resolve(value());
+    // As over IPC, a failure is a rejected promise, never a throw.
+    try {
+      return Promise.resolve(value());
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   callsTo(method: string): unknown[][] {
@@ -271,6 +276,18 @@ export class FakeBackend implements Backend {
       const moved = this.moves.get(JSON.stringify([literal, handle]));
       if (moved === undefined) throw { kind: 'overlay', message: `no answer for handle ${handle}`, diagnostics: [] };
       return moved;
+    });
+  /** What `createGeometry` answers: by default a rectangle spanning the first two points. */
+  create: ((type: Type, frame: string, points: [number, number][]) => Literal) | null = null;
+  createGeometry = (type: Type, frame: string, points: [number, number][], placement: Placement | null = null) =>
+    this.#answer('createGeometry', [type, frame, points, placement], () => {
+      if (this.create) return this.create(type, frame, points);
+      const [[ax, ay] = [0, 0], [bx, by] = [0, 0]] = points;
+      return {
+        center: { x: (ax + bx) / 2, y: (ay + by) / 2, frame },
+        width: Math.abs(bx - ax),
+        height: Math.abs(by - ay),
+      } as Literal;
     });
   undo = () => this.#answer('undo', [], () => this.doc);
   redo = () => this.#answer('redo', [], () => this.doc);

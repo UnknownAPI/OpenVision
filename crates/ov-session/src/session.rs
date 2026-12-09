@@ -1748,6 +1748,52 @@ impl Session {
             .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
     }
 
+    /// Creates a value of type `ty` from the points of its creation
+    /// gesture (`TypeDefinition::creation`), given in frame `frame` of the
+    /// image pointed at. With a placement, the points are in the image's
+    /// frame (`placement.to`) and the value is created in `placement.from`:
+    /// a region of the part frame drawn over the camera image. Changes
+    /// nothing; the frontend applies the literal as one edit.
+    pub fn create_geometry(
+        &self,
+        ty: &Type,
+        frame: &str,
+        points: &[[f64; 2]],
+        placement: Option<&Placement>,
+    ) -> Result<Literal, SessionError> {
+        let Some(id) = ty.id() else {
+            return Err(SessionError::Overlay(format!(
+                "values of `{ty}` cannot be created by pointing"
+            )));
+        };
+        let (frame, points) = match placement {
+            Some(placement) => {
+                if placement.to != frame {
+                    return Err(SessionError::Overlay(format!(
+                        "the placement draws `{}` over images of `{}`, not of `{frame}`",
+                        placement.from, placement.to
+                    )));
+                }
+                let points = points
+                    .iter()
+                    .map(|[x, y]| {
+                        let (x, y) = placement.unapply(*x, *y);
+                        [x, y]
+                    })
+                    .collect();
+                (placement.from.as_str(), points)
+            }
+            None => (frame, points.to_vec()),
+        };
+        let created = self
+            .registry
+            .create_value(id, frame, &points)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&created)
+            .ok_or_else(|| SessionError::Overlay("the created value has no literal form".into()))
+    }
+
     /// The outputs of the last run (top level) that place frame `frame` in
     /// the frame of image `image`: the poses a value of `frame` can be
     /// drawn and edited through over that image. A candidate found in

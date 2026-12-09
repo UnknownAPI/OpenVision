@@ -101,6 +101,13 @@ export interface Backend {
    * `image` (fixtures, transforms); a stale one carries a problem.
    */
   placementsFor(image: ImageHandle, frame: string): Promise<PlacementCandidate[]>;
+  /**
+   * The literal of a value of `type` created from the points of its
+   * creation gesture (`TypeDefinition.creation`), in image frame `frame`;
+   * through a placement it is created in the placement's own frame.
+   * Changes nothing: the caller applies it as one edit.
+   */
+  createGeometry(type: Type, frame: string, points: [number, number][], placement?: Placement | null): Promise<Literal>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;

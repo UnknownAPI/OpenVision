@@ -240,6 +240,22 @@ fn move_handle(
         .map_err(view)
 }
 
+/// The literal of a value created by pointing at an image of `frame`
+/// (`Session::create_geometry`); changes nothing.
+#[tauri::command(async)]
+fn create_geometry(
+    state: State<'_, AppState>,
+    ty: Type,
+    frame: String,
+    points: Vec<[f64; 2]>,
+    placement: Option<Placement>,
+) -> CommandResult<Literal> {
+    state
+        .session()
+        .create_geometry(&ty, &frame, &points, placement.as_ref())
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn image_histogram(
     state: State<'_, AppState>,
@@ -660,6 +676,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             literal_overlays,
             placements_for,
             move_handle,
+            create_geometry,
             image_histogram,
             image_profile,
             pin_image,

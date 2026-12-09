@@ -53,6 +53,8 @@ export const tauriBackend: Backend = {
   placeOverlays: (overlays, placement) => call<Overlay[]>('place_overlays', { overlays, placement }),
   moveHandle: (type, literal, handle, x, y, placement = null) =>
     call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
+  createGeometry: (type, frame, points, placement = null) =>
+    call<Literal>('create_geometry', { ty: type, frame, points, placement }),
   placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
   imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
   imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),

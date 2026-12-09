@@ -321,6 +321,10 @@ fails when a signature is missing from this table.
   centre and sets width and height in the rectangle's own axes); a rotated
   rectangle adds `rotate` (turns its x axis towards the handle and sets the
   width; the angle is written in degrees); polygons `v0`, `v1`, ….
+  Drawing new values ([ADR 0030](adr/0030-geometry-creation.md)): a point
+  is a click; a segment, circle (centre to edge), rectangle and rotated
+  rectangle (corner to corner, angle 0) are drags; a polygon is 3 to
+  10 000 clicks. Lines have no gesture.
 - **Measurements.** Measurements say what they are: a distance or area in
   the units of a frame is a pixel quantity (`std.pixel_length` in `px`,
   `std.pixel_area` in `px2`), a physical one a `std.length` or `std.area`.

@@ -167,6 +167,64 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
     assert!(error.to_string().contains("std.circle"), "{error}");
 }
 
+/// A shape drawn over an image is created by the backend from the points
+/// of its gesture, then applied as one edit: one revision, one undo step.
+#[test]
+fn geometry_drawn_over_an_image_is_created_and_applied_as_one_edit() {
+    let (mut session, _scratch) = open("create", SHAPES);
+    let rectangle = ty("std.rectangle");
+    let before = constant(&session, "rect", "value");
+    let revision = session.revision();
+    let created = session
+        .create_geometry(&rectangle, "image", &[[2.0, 3.0], [12.0, 9.0]], None)
+        .unwrap();
+    assert_eq!(session.revision(), revision, "asking changes nothing");
+    assert_eq!(
+        (number(&created, &["width"]), number(&created, &["height"])),
+        (10.0, 6.0)
+    );
+    session
+        .apply(set("rect", "value", created.clone()))
+        .unwrap();
+    assert_eq!(session.revision(), revision + 1);
+    assert_eq!(constant(&session, "rect", "value"), created);
+    session.undo().unwrap();
+    assert_eq!(constant(&session, "rect", "value"), before);
+    session.redo().unwrap();
+    assert_eq!(constant(&session, "rect", "value"), created);
+
+    // A polygon is clicked vertex by vertex; too few clicks are refused,
+    // like an extension type without a creation gesture would be.
+    let polygon = ty("std.polygon");
+    let triangle = session
+        .create_geometry(
+            &polygon,
+            "image",
+            &[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]],
+            None,
+        )
+        .unwrap();
+    let Literal::Map(fields) = &triangle else {
+        panic!()
+    };
+    assert!(matches!(&fields["vertices"], Literal::List(v) if v.len() == 3));
+    let error = session
+        .create_geometry(&polygon, "image", &[[0.0, 0.0]], None)
+        .unwrap_err();
+    assert_eq!(ov_session::ErrorView::from(&error).kind, "overlay");
+    // The example extension's annulus is dragged from its centre.
+    let ring = session
+        .create_geometry(
+            &ty("example.annulus"),
+            "image",
+            &[[5.0, 5.0], [5.0, 9.0]],
+            None,
+        )
+        .unwrap();
+    assert_eq!(number(&ring, &["outer_radius"]), 4.0);
+    assert_eq!(number(&ring, &["inner_radius"]), 2.0);
+}
+
 #[test]
 fn rotated_rectangles_and_circles_are_edited_by_handles() {
     let (mut session, _scratch) = open("rotated", SHAPES);
@@ -458,6 +516,31 @@ fn a_part_frame_region_is_edited_over_the_image_through_its_fixture() {
         .unwrap();
     session.undo().unwrap();
     assert_eq!(session.workflow().variables[&id], declared);
+
+    // A region dragged over the image is created in the part frame: the
+    // corners where the fixture puts (2, -1) and (6, 3) of the part.
+    let (ax, ay) = fixture.apply(2.0, -1.0);
+    let (bx, by) = fixture.apply(6.0, 3.0);
+    let created = session
+        .create_geometry(&rectangle, "image", &[[ax, ay], [bx, by]], Some(&fixture))
+        .unwrap();
+    assert!((number(&created, &["center", "x"]) - 4.0).abs() < 1e-9);
+    assert!((number(&created, &["center", "y"]) - 1.0).abs() < 1e-9);
+    let Literal::Map(center) = &moved_center(&created) else {
+        panic!()
+    };
+    assert_eq!(center["frame"], Literal::String("part".into()));
+    // Points of another image than the placement's are refused.
+    assert!(
+        session
+            .create_geometry(
+                &rectangle,
+                "other",
+                &[[0.0, 0.0], [1.0, 1.0]],
+                Some(&fixture)
+            )
+            .is_err()
+    );
 
     // A shape of another frame is not moved by the fixture.
     let elsewhere: Literal = serde_json::from_str(

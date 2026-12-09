@@ -177,6 +177,11 @@
     return typeof type === 'string' && model.types.get(type)?.overlay === 'editable';
   }
 
+  /** Values of the type can be drawn over an image (a creation gesture). */
+  function creatable(type: Type | null): boolean {
+    return typeof type === 'string' && model.types.get(type)?.creation !== undefined;
+  }
+
   function editingInImage(port: PortId): boolean {
     const target = model.editTarget;
     return (
@@ -323,6 +328,20 @@
                 {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
               </select>
               <div class="min-w-0 flex-1">
+                {#if mode !== 'const' && mode !== 'expression' && creatable(row.type)}
+                  {@const active = editingInImage(row.id)}
+                  <Button
+                    class="mb-1"
+                    variant={active ? 'secondary' : 'outline'}
+                    size="xs"
+                    aria-pressed={active}
+                    data-testid="draw-in-image-{row.id}"
+                    title="Draw a value in the image viewer; it replaces the binding as a constant"
+                    onclick={() => (active ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type))}
+                  >
+                    <Move />{active ? 'Drawing in image' : 'Draw in image'}
+                  </Button>
+                {/if}
                 {#if mode === 'const'}
                   <ValueField
                     value={constValue(row.id)}

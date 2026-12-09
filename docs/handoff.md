@@ -70,16 +70,25 @@ Last updated: 2026-12-09.
   `Session::pause_view`; Tauri `debug_workflow`, `debug_state`,
   `debug_command`, `set_breakpoints`; desktop inspector breakpoints,
   toolbar controls (Ctrl+F5, F8, F10, F11, Shift+F11), Debug tab. Component
-  tests on Linux; `e2e/debugging.mjs` added as the twelfth scenario (runs
-  on Windows CI only).
-- CI run 48309559437 on `00bd64d` (recomputation): green. CI run
+  tests on Linux; `e2e/debugging.mjs` (twelfth scenario) passed with 9
+  checks in CI run 48312297247 on `3232bc0`.
+- **Drawing geometry.** `OverlayDefinition::with_creation(Gesture, …)`,
+  `Registry::create_value`, `TypeDefinition::creation`,
+  `Session::create_geometry` (through a placement too), Tauri
+  `create_geometry`; viewer draw tool (click, drag, clicks) with backend
+  previews, one edit per drawing; std geometry and the example annulus
+  (ADR 0030). Component tests on Linux; `roi-editing.mjs` draws a circle
+  (Windows CI).
+- CI run 48312297247 on `3232bc0` (debugger): green, all twelve scenarios.
+  CI run 48309559437 on `00bd64d` (recomputation): green. CI run
   48308538123 on `3ecbe97`: all eleven scenarios passed, `roi-editing.mjs`
   with 29 checks; every scenario gates the build.
 
 ## Next task
 
-1. Read the CI result of the latest push (first run of `e2e/debugging.mjs`).
-2. Continue M5: interactive geometry creation (19–20), the rest of the
+1. Read the CI result of the latest push (first run of the drawing step
+   of `roi-editing.mjs`).
+2. Continue M5: drawing with modifiers and numeric entry, the rest of the
    debugger (run to node, paused images in the viewer without pinning),
    functions and templates (44), shared services and restrictions (45, 47),
    the end-to-end demonstration (48), compatibility and test rows (49, 51).

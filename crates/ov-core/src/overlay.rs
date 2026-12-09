@@ -167,6 +167,32 @@ pub enum OverlaySupport {
     Editable,
 }
 
+/// How a person creates a value of a type by pointing at an image, as
+/// registered with [`OverlayDefinition::with_creation`] and listed in the
+/// catalog. The points are in the frame of the image pointed at.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Gesture {
+    /// One click: one point.
+    Click,
+    /// A press, drag and release: two points, where it began and ended.
+    Drag,
+    /// Clicks until the person finishes: `min` to `max` points.
+    Clicks { min: u32, max: u32 },
+}
+
+impl Gesture {
+    /// Whether `count` points complete the gesture.
+    pub fn accepts(&self, count: usize) -> bool {
+        match *self {
+            Gesture::Click => count == 1,
+            Gesture::Drag => count == 2,
+            Gesture::Clicks { min, max } => (min as usize..=max as usize).contains(&count),
+        }
+    }
+}
+
 impl OverlaySupport {
     pub fn is_none(&self) -> bool {
         *self == OverlaySupport::None
@@ -340,6 +366,10 @@ pub type MoveFn = dyn Fn(&Value, &str, f64, f64) -> Result<Value, String> + Send
 /// The signature of a placement function: the placement a value stands for.
 pub type PlaceFn = dyn Fn(&Value) -> Result<Placement, String> + Send + Sync;
 
+/// Creates a value in a frame from the points of a [`Gesture`]
+/// ([`OverlayDefinition::with_creation`]).
+pub type CreateFn = dyn Fn(&str, &[[f64; 2]]) -> Result<Value, String> + Send + Sync;
+
 /// The signature of a composite overlay: the values whose overlays make up
 /// the drawing, and the style given to all of them.
 pub type PartsFn = dyn Fn(&Value) -> Result<(Vec<Value>, OverlayStyle), String> + Send + Sync;
@@ -357,6 +387,7 @@ pub struct OverlayDefinition {
     draw: Drawing,
     move_handle: Option<Arc<MoveFn>>,
     place: Option<Arc<PlaceFn>>,
+    create: Option<(Gesture, Arc<CreateFn>)>,
 }
 
 impl OverlayDefinition {
@@ -369,6 +400,7 @@ impl OverlayDefinition {
             draw: Drawing::Shapes(Arc::new(draw)),
             move_handle: None,
             place: None,
+            create: None,
         }
     }
 
@@ -387,6 +419,7 @@ impl OverlayDefinition {
             draw: Drawing::Parts(Arc::new(parts)),
             move_handle: None,
             place: None,
+            create: None,
         }
     }
 
@@ -439,6 +472,49 @@ impl OverlayDefinition {
     {
         self.move_handle = Some(Arc::new(move_handle));
         self
+    }
+
+    /// Lets a person create values by pointing at an image: `create` makes
+    /// a value in the given frame from the points of `gesture`, which the
+    /// caller has checked to complete it. The registry checks the type's
+    /// invariants on what it returns.
+    pub fn with_creation<F>(mut self, gesture: Gesture, create: F) -> Self
+    where
+        F: Fn(&str, &[[f64; 2]]) -> Result<Value, String> + Send + Sync + 'static,
+    {
+        self.create = Some((gesture, Arc::new(create)));
+        self
+    }
+
+    /// The gesture that creates a value, if values can be created.
+    pub fn creation(&self) -> Option<Gesture> {
+        self.create.as_ref().map(|(gesture, _)| *gesture)
+    }
+
+    /// Creates a value in `frame` from `points`. Points that do not
+    /// complete the gesture, or are not finite, are refused before the
+    /// function is called; a function that panics is an error.
+    pub fn create(&self, frame: &str, points: &[[f64; 2]]) -> Result<Value, String> {
+        let Some((gesture, function)) = &self.create else {
+            return Err(format!(
+                "values of `{}` cannot be created by pointing",
+                self.ty
+            ));
+        };
+        if !gesture.accepts(points.len()) {
+            return Err(format!(
+                "{} point(s) do not complete the gesture that creates a `{}`",
+                points.len(),
+                self.ty
+            ));
+        }
+        if points.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("a value can only be created at finite positions".into());
+        }
+        match catch_unwind(AssertUnwindSafe(|| function(frame, points))) {
+            Ok(result) => result,
+            Err(_) => Err(format!("creating a `{}` panicked", self.ty)),
+        }
     }
 
     pub fn support(&self) -> OverlaySupport {
@@ -576,10 +652,18 @@ mod tests {
                     .with_handle("centre", "Centre", x, y))
             });
             let overlay = match self.editable {
-                true => overlay.with_handles(|_, handle, x, y| match handle {
-                    "centre" => Ok(dot(x, y)),
-                    _ => Err(format!("no handle `{handle}`")),
-                }),
+                // An editable dot is also created with a click; one at
+                // x = 77 panics.
+                true => overlay
+                    .with_handles(|_, handle, x, y| match handle {
+                        "centre" => Ok(dot(x, y)),
+                        _ => Err(format!("no handle `{handle}`")),
+                    })
+                    .with_creation(Gesture::Click, |_frame, points| {
+                        let [x, y] = points[0];
+                        assert!(x != 77.0, "broken creation");
+                        Ok(dot(x, y))
+                    }),
                 false => overlay,
             };
             // A non-editable dot doubles as a pose: frame `part` moved to
@@ -614,6 +698,48 @@ mod tests {
             })
             .unwrap();
         registry
+    }
+
+    #[test]
+    fn values_are_created_by_their_gesture_checked_and_contained() {
+        let registry = dots(true, false);
+        assert_eq!(
+            registry.type_def(&DOT).unwrap().creation,
+            Some(Gesture::Click)
+        );
+        let catalog = serde_json::to_string(registry.type_def(&DOT).unwrap()).unwrap();
+        assert!(
+            catalog.contains(r#""creation":{"kind":"click"}"#),
+            "{catalog}"
+        );
+        let created = registry.create_value(&DOT, "image", &[[3.0, 4.0]]).unwrap();
+        assert_eq!(xy(&created).unwrap(), (3.0, 4.0));
+        // Two points do not complete a click; nothing is created.
+        let error = registry
+            .create_value(&DOT, "image", &[[1.0, 1.0], [2.0, 2.0]])
+            .unwrap_err();
+        assert!(error.contains("do not complete"), "{error}");
+        assert!(
+            registry
+                .create_value(&DOT, "image", &[[f64::NAN, 0.0]])
+                .is_err()
+        );
+        // The type's invariant holds for created values too.
+        let error = registry
+            .create_value(&DOT, "image", &[[-1.0, 0.0]])
+            .unwrap_err();
+        assert!(error.contains("negative"), "{error}");
+        // A panicking create function is an error, not an unwinding.
+        let error = registry
+            .create_value(&DOT, "image", &[[77.0, 0.0]])
+            .unwrap_err();
+        assert!(error.contains("panicked"), "{error}");
+        // Values of a type without creation cannot be created.
+        let fixed = dots(false, false);
+        assert_eq!(fixed.type_def(&DOT).unwrap().creation, None);
+        assert!(fixed.create_value(&DOT, "image", &[[1.0, 1.0]]).is_err());
+        assert!(Gesture::Clicks { min: 3, max: 5 }.accepts(4));
+        assert!(!Gesture::Clicks { min: 3, max: 5 }.accepts(2));
     }
 
     #[test]

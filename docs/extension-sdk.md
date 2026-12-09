@@ -93,6 +93,17 @@ panics, and never touch pixels. `example.annulus` in the example crate
 draws both circles and has `center`, `inner` and `outer` handles
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
 
+`.with_creation(gesture, create)` lets a person draw new values over an
+image: `gesture` is `Gesture::Click` (one point), `Gesture::Drag` (where a
+drag began and ended) or `Gesture::Clicks { min, max }` (points clicked one
+by one); `create(frame, points)` returns the value in that frame. The
+registry refuses points that do not complete the gesture or are not finite
+before calling it, contains a panic, and checks the type's invariants on
+the result (`Registry::create_value`). The catalog lists the gesture as the
+type's `creation`, so frontends offer a draw tool without knowing the type.
+`example.annulus` is dragged from its centre out to its outer circle
+([ADR 0030](adr/0030-geometry-creation.md)).
+
 `register_overlay(OverlayDefinition::composite(ty, parts))` draws a value
 as *other* values: `parts` returns the values to draw (any type with an
 overlay, the extension's own or another's) and an `OverlayStyle` (colour,

@@ -64,7 +64,7 @@ export interface ViewerSnapshot {
   /** `area = raster * scale + offset`. */
   view: { scale: number; x: number; y: number };
   /** What a pointer drag currently does; `commit` while a finished drag is applied. */
-  mode: 'idle' | 'pan' | 'drag-handle' | 'commit' | 'draw-line';
+  mode: 'idle' | 'pan' | 'drag-handle' | 'commit' | 'draw-line' | 'create';
   /** The value edited in the image, or null. */
   editing: {
     label: string;
@@ -99,7 +99,7 @@ export interface ViewerSnapshot {
    * computed for it and for the visible part.
    */
   analysis: {
-    tool: 'navigate' | 'profile';
+    tool: 'navigate' | 'profile' | 'draw';
     line: { from: number[]; to: number[] } | null;
     histogram: { region: { x: number; y: number; width: number; height: number }; pixels: number; channels: { name: string; min: number; max: number; mean: number }[] } | null;
     /** Length in pixels, number of samples, and the first channel's values. */

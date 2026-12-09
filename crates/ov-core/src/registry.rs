@@ -581,6 +581,7 @@ impl Registry {
             if let Some(overlay) = overlays.remove(&definition.id) {
                 definition.overlay = overlay.support();
                 definition.placement = overlay.places();
+                definition.creation = overlay.creation();
                 staged.overlays.insert(definition.id.clone(), overlay);
             }
             // Field defaults are decoded during validation; the type's own
@@ -1127,6 +1128,24 @@ impl Registry {
         let moved = overlay.move_handle(value, handle, x, y)?;
         self.value_check(&ty).check(&moved, &ty)?;
         Ok(moved)
+    }
+
+    /// Creates a value of type `ty` in `frame` from the points of its
+    /// creation gesture ([`OverlayDefinition::with_creation`]), checked
+    /// against the type and its invariants.
+    pub fn create_value(
+        &self,
+        ty: &TypeId,
+        frame: &str,
+        points: &[[f64; 2]],
+    ) -> Result<Value, String> {
+        let Some(overlay) = self.overlays.get(ty) else {
+            return Err(format!("values of `{ty}` have no overlay"));
+        };
+        let created = overlay.create(frame, points)?;
+        let declared = Type::from(ty.clone());
+        self.value_check(&declared).check(&created, &declared)?;
+        Ok(created)
     }
 
     /// Checks the registered invariants of the value's own type (not of

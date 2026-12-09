@@ -16,6 +16,7 @@
   import PinOff from '@lucide/svelte/icons/pin-off';
   import X from '@lucide/svelte/icons/x';
   import Spline from '@lucide/svelte/icons/spline';
+  import SquareDashedMousePointer from '@lucide/svelte/icons/square-dashed-mouse-pointer';
   import Layers from '@lucide/svelte/icons/layers';
   import OverlayLayers from './OverlayLayers.svelte';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
@@ -27,6 +28,7 @@
   import type { Profile } from '$lib/bindings/Profile';
   import ImageAnalysis from './ImageAnalysis.svelte';
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
+  import type { Gesture } from '$lib/bindings/Gesture';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
   import type { Placement } from '$lib/bindings/Placement';
@@ -145,7 +147,9 @@
       editLoading = false;
       edited = [];
       placed = null;
-      editError = target ? 'The edited value is not a constant in the graph that is shown.' : null;
+      // With no constant yet, a value can still be drawn when the type has
+      // a creation gesture.
+      editError = target && !untrack(() => gesture) ? 'The edited value is not a constant in the graph that is shown.' : null;
       return;
     }
     const backend = model.backend;
@@ -274,7 +278,7 @@
   // Exploratory analysis from source pixels (`ImageAnalysis.svelte`): the
   // profile tool draws a segment in source pixels, the histogram covers the
   // visible part of the image. Both are computed by the backend.
-  let tool = $state<'navigate' | 'profile'>('navigate');
+  let tool = $state<'navigate' | 'profile' | 'draw'>('navigate');
   let line = $state<{ from: [number, number]; to: [number, number] } | null>(null);
   let drawingLine = $state(false);
   let showHistogram = $state(false);
@@ -589,6 +593,80 @@
     }
   }
 
+  // Drawing a new value of the edited type (its gesture comes from the
+  // catalog). Every preview is the backend's answer for the points so far,
+  // so a value the type refuses is never shown as if it were valid; the
+  // value is applied once, as one edit, when the gesture is complete.
+  const gesture = $derived.by<Gesture | null>(() => {
+    const type = editTarget?.type;
+    const id = typeof type === 'string' ? type : type && 'type' in type ? type.type : null;
+    return (id ? model.types.get(id)?.creation : null) ?? null;
+  });
+  let creating = $state.raw<{ points: [number, number][]; preview: Literal | null } | null>(null);
+  // Previews asked for and not answered (test interface only).
+  let previewing = 0;
+
+  function imagePoint(point: { x: number; y: number }): [number, number] | null {
+    if (!current || !source) return null;
+    const [x, y] = fromScreen(view, current.info, source, point.x, point.y);
+    return [x, y];
+  }
+
+  /** Asks the backend for the value the points make, and draws it. */
+  function previewCreation(points: [number, number][]) {
+    const target = editTarget;
+    const info = current?.info;
+    if (!target || !info) return;
+    const placement = placed?.used?.placement ?? null;
+    previewing += 1;
+    const backend = model.backend;
+    backend
+      .createGeometry(target.type, info.frame, points, placement)
+      .then(async (literal) => {
+        const overlays = await backend.literalOverlays(target.type, literal, placement);
+        if (creating?.points !== points) return;
+        creating = { points, preview: literal };
+        edited = overlays;
+        editError = null;
+      })
+      .catch((error: unknown) => {
+        if (creating?.points === points) editError = toBackendError(error).message;
+      })
+      .finally(() => (previewing -= 1));
+  }
+
+  /** Applies the drawn value as one edit; the tool goes back to navigating. */
+  async function commitCreation(points: [number, number][]) {
+    const target = editTarget;
+    const info = current?.info;
+    creating = null;
+    if (!target || !info) return;
+    committing = true;
+    try {
+      const literal = await model.backend.createGeometry(target.type, info.frame, points, placed?.used?.placement ?? null);
+      await model.setEditedValue(literal);
+      tool = 'navigate';
+      editError = null;
+    } catch (error) {
+      editError = toBackendError(error).message;
+    } finally {
+      committing = false;
+    }
+  }
+
+  function cancelCreation() {
+    creating = null;
+    editError = null;
+    // The value as the document has it is drawn again.
+    const restore = editedValue;
+    const target = editTarget;
+    if (target && restore !== null) {
+      void model.backend.literalOverlays(target.type, restore, placed?.used?.placement ?? null).then((overlays) => {
+        if (!creating) edited = overlays;
+      });
+    } else edited = [];
+  }
+
   function local(event: MouseEvent): { x: number; y: number } {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -619,6 +697,15 @@
       return;
     }
     if (drawingLine && line) line = { from: line.from, to: sourcePoint(point) };
+    if (creating && gesture?.kind === 'drag' && creating.points.length === 2) {
+      const at = imagePoint(point);
+      const [start] = creating.points;
+      if (at && start) {
+        const points: [number, number][] = [start, at];
+        creating = { points, preview: creating.preview };
+        if (previewing === 0) previewCreation(points);
+      }
+    }
     if (dragging) {
       view = { ...view, x: view.x + point.x - dragging.x, y: view.y + point.y - dragging.y };
       dragging = point;
@@ -798,7 +885,8 @@
         inFlight.size === 0 &&
         analysing === 0 &&
         histogramTimer === null &&
-        !drawingLine,
+        !drawingLine &&
+        previewing === 0,
       drawn: painted,
       paints,
       image:
@@ -820,7 +908,17 @@
       devicePixelRatio: ratio,
       canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       view: { ...view },
-      mode: dragged ? 'drag-handle' : committing ? 'commit' : drawingLine ? 'draw-line' : dragging ? 'pan' : 'idle',
+      mode: dragged
+        ? 'drag-handle'
+        : committing
+          ? 'commit'
+          : creating
+            ? 'create'
+            : drawingLine
+              ? 'draw-line'
+              : dragging
+                ? 'pan'
+                : 'idle',
       editing: target
         ? {
             label: editLabel(target),
@@ -875,6 +973,9 @@
     else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
     else if (event.key === '0') view = fit(size, source);
     else if (event.key === '1') view = centered(size, source, 1 / ratio);
+    else if (event.key === 'Escape' && creating) cancelCreation();
+    else if (event.key === 'Escape' && tool === 'draw') tool = 'navigate';
+    else if (event.key === 'Enter' && creating && gesture?.kind === 'clicks') void commitCreation(creating.points);
     else if (event.key === 'Escape' && !dragged && line) {
       line = null;
       drawingLine = false;
@@ -956,6 +1057,27 @@
         <X />
       </Button>
     {/if}
+    {#if editTarget && gesture}
+      <Button
+        variant={tool === 'draw' ? 'secondary' : 'ghost'}
+        size="icon-xs"
+        title={gesture.kind === 'click'
+          ? 'Draw: click where the new value goes (Esc cancels)'
+          : gesture.kind === 'drag'
+            ? 'Draw: drag over the image to create a new value (Esc cancels)'
+            : 'Draw: click each point, then Enter or double-click (Esc cancels)'}
+        aria-label="Draw a new value"
+        aria-pressed={tool === 'draw'}
+        disabled={!preview}
+        data-testid="draw-tool"
+        onclick={() => {
+          if (creating) cancelCreation();
+          tool = tool === 'draw' ? 'navigate' : 'draw';
+        }}
+      >
+        <SquareDashedMousePointer />
+      </Button>
+    {/if}
     <Button
       variant={tool === 'profile' ? 'secondary' : 'ghost'}
       size="icon-xs"
@@ -1013,7 +1135,7 @@
     bind:this={container}
     class="relative min-h-0 flex-1 overflow-hidden bg-background"
     class:cursor-grab={preview !== null && tool === 'navigate'}
-    class:cursor-crosshair={preview !== null && tool === 'profile'}
+    class:cursor-crosshair={preview !== null && (tool === 'profile' || tool === 'draw')}
     role="application"
     tabindex="0"
     aria-roledescription="image viewer"
@@ -1025,7 +1147,17 @@
       const point = local(event);
       const base = editedValue;
       const grabbed = current && source && base !== null ? hitHandle(handles, view, current.info, source, point.x, point.y) : null;
-      if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null, before: edited };
+      if (tool === 'draw' && gesture && editTarget) {
+        const at = imagePoint(point);
+        if (at && gesture.kind === 'click') void commitCreation([at]);
+        else if (at && gesture.kind === 'drag') creating = { points: [at, at], preview: null };
+        else if (at && gesture.kind === 'clicks') {
+          const points: [number, number][] = [...(creating?.points ?? []), at];
+          creating = { points, preview: creating?.preview ?? null };
+          if (points.length >= gesture.min) previewCreation(points);
+          if (points.length >= gesture.max) void commitCreation(points);
+        }
+      } else if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null, before: edited };
       else if (tool === 'profile' && source) {
         const at = sourcePoint(point);
         line = { from: at, to: at };
@@ -1045,9 +1177,24 @@
       dragging = null;
       drawingLine = false;
       if (dragged) void finishDrag();
+      // A drag is complete when released, if it moved.
+      if (creating && gesture?.kind === 'drag') {
+        const [start, end] = creating.points;
+        if (start && end && (start[0] !== end[0] || start[1] !== end[1])) void commitCreation(creating.points);
+        else cancelCreation();
+      }
     }}
     onpointerleave={() => (sample = null)}
-    ondblclick={() => source && (view = fit(size, source))}
+    ondblclick={() => {
+      // A double-click finishes a shape clicked point by point.
+      if (tool === 'draw' && creating && gesture?.kind === 'clicks') {
+        // Its two clicks added the last point twice.
+        const points = creating.points.slice(0, -1);
+        if (points.length >= gesture.min) void commitCreation(points);
+        return;
+      }
+      if (source) view = fit(size, source);
+    }}
   >
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
     {#if loadError}
