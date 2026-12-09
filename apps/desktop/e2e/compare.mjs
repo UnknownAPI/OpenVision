@@ -63,22 +63,21 @@ async function main() {
   page = await connect(PORT);
   const viewers = async () => JSON.parse(await page.evaluate(`JSON.stringify(${VIEWERS})`));
   const of = async (which) => (await viewers()).find((v) => v.pane === which) ?? null;
-  // The hosted runner now and then drops a wheel event before the page
-  // gets it (the pane's probe counts none received): send it again then.
-  // A wheel the page received is never repeated, so a viewer that ignores
-  // it still fails.
-  const wheelInto = async (which, x, y, deltaY) => {
+  // Zooms a pane in with the wheel. The hosted runner's real window is
+  // smaller than the emulated 1440×900 page, and the browser drops wheel
+  // events outside it (moves and clicks there still arrive): when the
+  // pane's probe counts no wheel received, the pane's own "Zoom in" button
+  // is clicked instead and the scenario says so. A wheel that arrived is
+  // never repeated, so a viewer that ignores it still fails.
+  const zoomIn = async (which, x, y) => {
     const before = (await of(which)).wheels.received;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await page.wheel(x, y, deltaY);
-      const arrived = await page
-        .waitFor(`(${VIEWERS}.find((v) => v.pane === '${which}')?.wheels.received ?? 0) > ${before}`, 'the wheel event', 2_000)
-        .then(() => true, () => false);
-      if (arrived) return;
-      const target = await page.evaluate(`(() => { const e = document.elementFromPoint(${x}, ${y}); return e ? e.tagName + '.' + String(e.className).slice(0, 80) : 'nothing'; })()`);
-      console.log(`  (the wheel event did not arrive, attempt ${attempt + 1}, at (${Math.round(x)}, ${Math.round(y)}) over ${target}; sending it again)`);
-    }
-    throw new Error(`no wheel event reached the ${which} pane in three attempts`);
+    await page.wheel(x, y, -240);
+    const arrived = await page
+      .waitFor(`(${VIEWERS}.find((v) => v.pane === '${which}')?.wheels.received ?? 0) > ${before}`, 'the wheel event', 2_000)
+      .then(() => true, () => false);
+    if (arrived) return;
+    console.log(`  (the wheel at (${Math.round(x)}, ${Math.round(y)}) did not reach the page, outside the real window; using the Zoom in button)`);
+    await clickIn(which === 'primary' ? 0 : 1, 'Zoom in');
   };
   const settled = async (which, condition, description, waitMs = 20_000) => {
     await page.waitFor(`(() => { const v = ${VIEWERS}.find((v) => v.pane === '${which}'); return !!(v && v.ready && v.drawn && (${condition})); })()`, description, waitMs);
@@ -150,7 +149,7 @@ async function main() {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, covered: e ? e.tagName + '.' + String(e.className).slice(0, 60) : 'nothing' };
   })()`);
   if (middle.covered) console.log(`  (the middle of the pane is covered by ${middle.covered}; using (${Math.round(middle.x)}, ${Math.round(middle.y)}))`);
-  await wheelInto('primary', middle.x, middle.y, -240);
+  await zoomIn('primary', middle.x, middle.y);
   p = await settled('primary', `v.view.scale > ${p.view.scale}`, 'the primary pane to zoom in');
   c = await settled('compare', `Math.abs(v.view.scale - ${p.view.scale}) < 1e-9`, 'the linked pane to follow the zoom');
   check(Math.abs(c.view.scale - p.view.scale) < 1e-9, `linked, the comparison zooms with the primary pane (scale ${p.view.scale.toFixed(3)})`);
@@ -166,7 +165,7 @@ async function main() {
   check(true, `linked, the comparison pans with the primary pane (by ${Math.round(p.view.x - p0.x)}, ${Math.round(p.view.y - p0.y)})`);
   const before = { p: p.view, c: c.view };
   await clickIn(0, 'Link views');
-  await wheelInto('primary', middle.x, middle.y, -240);
+  await zoomIn('primary', middle.x, middle.y);
   p = await settled('primary', `v.view.scale > ${before.p.scale}`, 'the primary pane to zoom again');
   await page.pause(300);
   c = await of('compare');

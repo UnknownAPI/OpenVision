@@ -218,9 +218,12 @@ locally at each pushed commit of 2026-12-09.
 - `compare.mjs` timed out in CI waiting for the main pane to zoom while two
   panes are linked (runs 48414602234 on `db8ed9e`, 48417228286 on
   `a457174`, 48421753652 on `dd1935a`; windows-latest). The added
-  diagnostics showed the cause: the pane's probe had received no wheel
-  event, i.e. the runner dropped the input (cdp.mjs already noted dropped
-  wheels). The scenario now sends a wheel again only when none arrived;
-  one that arrived is never repeated. `cancel-and-conflict.mjs` once timed
+  diagnostics showed the cause: the pane's canvas was topmost at the
+  point and received no wheel event, three times in a row, also higher in
+  the pane, while moves and clicks there arrive. The runner's real window
+  is smaller than the emulated 1440×900 page and the browser drops wheel
+  events outside it. When no wheel arrives, the scenario now zooms with the
+  pane's *Zoom in* button and says so; locally the wheel is used.
+  `cancel-and-conflict.mjs` once timed
   out at start waiting 10 s for the first node (same run); it now waits
   30 s like `compare.mjs`.
