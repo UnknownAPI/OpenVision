@@ -16,6 +16,7 @@ use crate::core_types::{self, CoreExtension};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
+use crate::overlay::{Overlay, OverlayDefinition};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -180,6 +181,7 @@ pub struct Registrar {
     nodes: Vec<(NodeDefinition, Arc<dyn NodeFactory>)>,
     functions: Vec<(FunctionDefinition, crate::function::FunctionImpl)>,
     invariants: Vec<Invariant>,
+    overlays: Vec<OverlayDefinition>,
 }
 
 impl Registrar {
@@ -223,6 +225,14 @@ impl Registrar {
             .filter(|invariant| &invariant.ty == ty)
             .cloned()
             .collect()
+    }
+
+    /// Attaches an overlay to a type registered by the same extension:
+    /// how its values are drawn over an image of their frame and, with
+    /// [`OverlayDefinition::with_handles`], how they are edited there. One
+    /// overlay per type. Drawing and moving must be pure and fast.
+    pub fn register_overlay(&mut self, overlay: OverlayDefinition) {
+        self.overlays.push(overlay);
     }
 
     pub fn register_node(&mut self, definition: NodeDefinition, factory: Arc<dyn NodeFactory>) {
@@ -451,6 +461,9 @@ pub struct RegisteredNode {
     pub extension: ExtensionId,
 }
 
+/// The most overlays [`Registry::overlays_of`] returns for one value.
+pub const MAX_OVERLAYS: usize = 1000;
+
 /// The set of loaded extensions and everything they registered.
 #[derive(Clone, Default)]
 pub struct Registry {
@@ -462,6 +475,7 @@ pub struct Registry {
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
+    overlays: BTreeMap<TypeId, OverlayDefinition>,
 }
 
 impl Registry {
@@ -521,6 +535,24 @@ impl Registry {
                 .or_default()
                 .push(invariant);
         }
+        let mut overlays: BTreeMap<TypeId, OverlayDefinition> = BTreeMap::new();
+        for overlay in registrar.overlays {
+            if !own_types.contains(&overlay.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: overlay.ty,
+                    reason: "an overlay can only be registered by the extension that registers \
+                             the type"
+                        .into(),
+                });
+            }
+            if overlays.contains_key(&overlay.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: overlay.ty,
+                    reason: "a type has at most one overlay".into(),
+                });
+            }
+            overlays.insert(overlay.ty.clone(), overlay);
+        }
         for mut definition in registrar.types {
             if staged.types.contains_key(&definition.id) {
                 return Err(RegistryError::DuplicateType(definition.id));
@@ -533,6 +565,10 @@ impl Registry {
                 });
             }
             definition.invariants = own.iter().map(|i| i.description.clone()).collect();
+            if let Some(overlay) = overlays.remove(&definition.id) {
+                definition.overlay = overlay.support();
+                staged.overlays.insert(definition.id.clone(), overlay);
+            }
             // Field defaults are decoded during validation; the type's own
             // invariants are known before then.
             if !own.is_empty() {
@@ -942,6 +978,74 @@ impl Registry {
     /// The invariants registered for a type, in registration order.
     pub fn invariants(&self, ty: &TypeId) -> &[Invariant] {
         self.invariants.get(ty).map(|i| &i[..]).unwrap_or(&[])
+    }
+
+    /// The overlay registered for a type.
+    pub fn overlay(&self, ty: &TypeId) -> Option<&OverlayDefinition> {
+        self.overlays.get(ty)
+    }
+
+    /// The overlays of a value: its type's own, or else those of the values
+    /// inside it (list items, an optional's value, structure fields), at
+    /// most [`MAX_OVERLAYS`]. The first error of a draw function is
+    /// returned instead.
+    pub fn overlays_of(&self, value: &Value) -> Result<Vec<Overlay>, String> {
+        let mut found = Vec::new();
+        self.collect_overlays(value, &mut found, 0)?;
+        Ok(found)
+    }
+
+    fn collect_overlays(
+        &self,
+        value: &Value,
+        found: &mut Vec<Overlay>,
+        depth: usize,
+    ) -> Result<(), String> {
+        if found.len() >= MAX_OVERLAYS || depth > crate::types::MAX_TYPE_DEPTH {
+            return Ok(());
+        }
+        if let Some(overlay) = value.value_type().id().and_then(|id| self.overlays.get(id)) {
+            found.push(overlay.draw(value)?);
+            return Ok(());
+        }
+        match value {
+            Value::List(list) => {
+                for item in list.items() {
+                    self.collect_overlays(item, found, depth + 1)?;
+                }
+            }
+            Value::Optional(optional) => {
+                if let Some(inner) = optional.value() {
+                    self.collect_overlays(inner, found, depth + 1)?;
+                }
+            }
+            Value::Struct(structure) => {
+                for (_, field) in structure.fields() {
+                    self.collect_overlays(field, found, depth + 1)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Moves handle `handle` of a value of a type with an editable overlay
+    /// to (x, y) in the value's frame, and checks the result against the
+    /// type's shape and invariants.
+    pub fn move_handle(
+        &self,
+        value: &Value,
+        handle: &str,
+        x: f64,
+        y: f64,
+    ) -> Result<Value, String> {
+        let ty = value.value_type();
+        let Some(overlay) = ty.id().and_then(|id| self.overlays.get(id)) else {
+            return Err(format!("values of `{ty}` have no overlay"));
+        };
+        let moved = overlay.move_handle(value, handle, x, y)?;
+        self.value_check(&ty).check(&moved, &ty)?;
+        Ok(moved)
     }
 
     /// Checks the registered invariants of the value's own type (not of

@@ -1,0 +1,99 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { registerBuiltins } from '$lib/extensibility/builtins';
+import { AppModel } from '$lib/state/app.svelte';
+import { FakeBackend, fixtures } from '../../test/fake-backend';
+import ImageViewer from './ImageViewer.svelte';
+import Inspector from './Inspector.svelte';
+
+beforeAll(registerBuiltins);
+
+async function spatial() {
+  const backend = new FakeBackend();
+  backend.doc = fixtures.spatialDocument();
+  backend.nextRun = fixtures.spatialRun();
+  const model = new AppModel(backend);
+  await model.init();
+  return { model, backend };
+}
+
+describe('spatial values in the image viewer', () => {
+  it('offers images of subgraph runs and draws overlays of the selected node in the image frame', async () => {
+    const { model } = await spatial();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    const select = screen.getByLabelText('Image output') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value).sort()).toEqual(['call/0/load:image', 'load:image']);
+    await fireEvent.change(select, { target: { value: 'load:image' } });
+    expect(screen.queryByTestId('overlay-count')).toBeNull();
+
+    model.select(['ring']);
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    // A value in another frame is not drawn, and the viewer says why.
+    model.select(['part']);
+    await waitFor(() => expect(screen.getByTestId('overlay-hidden').textContent).toContain('frame part ≠ image'));
+    expect(screen.queryByTestId('overlay-count')).toBeNull();
+    // The nested image can be shown, and its run's values drawn over it.
+    await fireEvent.change(select, { target: { value: 'call/0/load:image' } });
+    model.toggleOverlay('call/0/spot', 'value');
+    model.select([]);
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+  });
+
+  it('shows the outputs of the subgraph run the canvas shows, with their images and overlays', async () => {
+    const { model } = await spatial();
+    render(Inspector, { model });
+    await model.runWorkflow();
+    model.enterSubgraph('inner', 'call');
+    expect(model.pathOf('spot')).toBe('call/0/spot');
+    model.select(['spot']);
+    const toggle = await screen.findByTestId('overlay-toggle-value');
+    await fireEvent.click(toggle);
+    expect(model.shownOverlays).toEqual(['call/0/spot:value']);
+    model.select(['load']);
+    await fireEvent.click(await screen.findByRole('button', { name: /View/ }));
+    expect(model.imageSelection).toEqual({ node: 'call/0/load', port: 'image' });
+  });
+
+  it('edits a rectangle by dragging a handle: one edit, undone as one', async () => {
+    const { model, backend } = await spatial();
+    const answers = fixtures.spatialHandles();
+    render(Inspector, { model });
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    model.select(['box']);
+    await fireEvent.click(await screen.findByTestId('edit-in-image-value'));
+    expect(model.editTarget).toMatchObject({ node: 'box', port: 'value', type: 'std.rectangle' });
+    const constant = model.editedConstant;
+    backend.overlays.set(JSON.stringify(constant), answers.overlays);
+    backend.moves.set(JSON.stringify([constant, 'corner']), answers.moved);
+    backend.overlays.set(JSON.stringify(answers.moved), answers.moved_overlays);
+    // The viewer asks the backend how the constant is drawn.
+    model.editInImage(null);
+    model.editInImage('box', 'value', 'std.rectangle');
+    await waitFor(() => expect(screen.getByTestId('overlay-editing').textContent).toContain('box.value'));
+    await waitFor(() => expect(backend.callsTo('literalOverlays').length).toBeGreaterThan(0));
+
+    // The panel has no size in the test: the 4×4 image is fitted at scale
+    // 0.25 at (-0.5, -0.5), so frame point (x, y) is at screen (x/4 - ½, y/4 - ½).
+    const area = screen.getByRole('img');
+    const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+    await fireEvent.pointerDown(area, at(6, 4));
+    await fireEvent.pointerMove(area, at(answers.x, answers.y));
+    await waitFor(() => expect(backend.callsTo('moveHandle')).toHaveLength(1));
+    const [type, literal, handle, x, y] = backend.callsTo('moveHandle')[0] ?? [];
+    expect([type, literal, handle, x, y]).toEqual(['std.rectangle', constant, 'corner', answers.x, answers.y]);
+    expect(backend.callsTo('applyEdit')).toHaveLength(0);
+    await fireEvent.pointerUp(area, at(answers.x, answers.y));
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({
+      op: 'set_binding',
+      node: 'box',
+      port: 'value',
+      binding: { const: answers.moved },
+    });
+    await model.undo();
+    expect(backend.callsTo('undo')).toHaveLength(1);
+  });
+});

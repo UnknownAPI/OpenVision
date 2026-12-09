@@ -11,6 +11,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::id::{FieldId, TypeId, TypeVarId, UnitId, VariantId};
+use crate::overlay::OverlaySupport;
 use crate::value::Literal;
 
 /// Maximum nesting depth of a type expression.
@@ -588,6 +589,12 @@ pub struct TypeDefinition {
     /// documented by the checks registered with
     /// `Registrar::register_invariant`. Filled in by the registry.
     pub invariants: Vec<String>,
+    /// Whether values are drawn over images and edited there, as
+    /// registered with `Registrar::register_overlay`. Filled in by the
+    /// registry.
+    #[serde(skip_serializing_if = "OverlaySupport::is_none")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<OverlaySupport>", optional))]
+    pub overlay: OverlaySupport,
 }
 
 impl TypeDefinition {
@@ -605,6 +612,7 @@ impl TypeDefinition {
             kind: TypeKind::Opaque,
             capabilities: TypeCapabilities::NONE,
             invariants: Vec::new(),
+            overlay: OverlaySupport::None,
         }
     }
 

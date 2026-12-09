@@ -1,0 +1,378 @@
+{
+  "nested_outputs": {
+    "call/0/load": [
+      {
+        "image": {
+          "format": "rgb8",
+          "frame": "image",
+          "handle": 2,
+          "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
+          "width": 4
+        },
+        "port": "image",
+        "value": {
+          "format": "rgb8",
+          "frame": "image",
+          "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
+          "type": "core.image",
+          "width": 4
+        }
+      }
+    ],
+    "call/0/spot": [
+      {
+        "image": null,
+        "overlays": [
+          {
+            "frame": "image",
+            "handles": [
+              {
+                "id": "center",
+                "name": "Centre",
+                "x": 2.0,
+                "y": 2.0
+              },
+              {
+                "id": "radius",
+                "name": "Radius",
+                "x": 3.0,
+                "y": 2.0
+              }
+            ],
+            "shapes": [
+              {
+                "kind": "circle",
+                "radius": 1.0,
+                "x": 2.0,
+                "y": 2.0
+              }
+            ]
+          }
+        ],
+        "port": "value",
+        "value": {
+          "fields": [
+            {
+              "name": "center",
+              "value": {
+                "fields": [
+                  {
+                    "name": "x",
+                    "value": 2.0
+                  },
+                  {
+                    "name": "y",
+                    "value": 2.0
+                  },
+                  {
+                    "name": "frame",
+                    "value": "image"
+                  }
+                ],
+                "kind": "struct",
+                "type": "std.point2d"
+              }
+            },
+            {
+              "name": "radius",
+              "value": 1.0
+            }
+          ],
+          "kind": "struct",
+          "type": "std.circle"
+        }
+      }
+    ]
+  },
+  "node_outputs": {
+    "box": [
+      {
+        "image": null,
+        "overlays": [
+          {
+            "frame": "image",
+            "handles": [
+              {
+                "id": "point",
+                "name": "Point",
+                "x": 4.0,
+                "y": 3.0
+              }
+            ],
+            "shapes": [
+              {
+                "kind": "point",
+                "x": 4.0,
+                "y": 3.0
+              }
+            ]
+          }
+        ],
+        "port": "center",
+        "value": {
+          "fields": [
+            {
+              "name": "x",
+              "value": 4.0
+            },
+            {
+              "name": "y",
+              "value": 3.0
+            },
+            {
+              "name": "frame",
+              "value": "image"
+            }
+          ],
+          "kind": "struct",
+          "type": "std.point2d"
+        }
+      },
+      {
+        "image": null,
+        "port": "width",
+        "value": 4.0
+      },
+      {
+        "image": null,
+        "port": "height",
+        "value": 2.0
+      }
+    ],
+    "load": [
+      {
+        "image": {
+          "format": "rgb8",
+          "frame": "image",
+          "handle": 1,
+          "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
+          "width": 4
+        },
+        "port": "image",
+        "value": {
+          "format": "rgb8",
+          "frame": "image",
+          "height": 4,
+          "origin_x": 0.0,
+          "origin_y": 0.0,
+          "type": "core.image",
+          "width": 4
+        }
+      }
+    ],
+    "part": [
+      {
+        "image": null,
+        "overlays": [
+          {
+            "frame": "part",
+            "handles": [
+              {
+                "id": "point",
+                "name": "Point",
+                "x": 0.0,
+                "y": 0.0
+              }
+            ],
+            "shapes": [
+              {
+                "kind": "point",
+                "x": 0.0,
+                "y": 0.0
+              }
+            ]
+          }
+        ],
+        "port": "center",
+        "value": {
+          "fields": [
+            {
+              "name": "x",
+              "value": 0.0
+            },
+            {
+              "name": "y",
+              "value": 0.0
+            },
+            {
+              "name": "frame",
+              "value": "part"
+            }
+          ],
+          "kind": "struct",
+          "type": "std.point2d"
+        }
+      },
+      {
+        "image": null,
+        "port": "width",
+        "value": 1.0
+      },
+      {
+        "image": null,
+        "port": "height",
+        "value": 1.0
+      }
+    ],
+    "ring": [
+      {
+        "image": null,
+        "overlays": [
+          {
+            "frame": "image",
+            "handles": [
+              {
+                "id": "center",
+                "name": "Centre",
+                "x": 3.0,
+                "y": 3.0
+              },
+              {
+                "id": "radius",
+                "name": "Radius",
+                "x": 5.0,
+                "y": 3.0
+              }
+            ],
+            "shapes": [
+              {
+                "kind": "circle",
+                "radius": 2.0,
+                "x": 3.0,
+                "y": 3.0
+              }
+            ]
+          }
+        ],
+        "port": "value",
+        "value": {
+          "fields": [
+            {
+              "name": "center",
+              "value": {
+                "fields": [
+                  {
+                    "name": "x",
+                    "value": 3.0
+                  },
+                  {
+                    "name": "y",
+                    "value": 3.0
+                  },
+                  {
+                    "name": "frame",
+                    "value": "image"
+                  }
+                ],
+                "kind": "struct",
+                "type": "std.point2d"
+              }
+            },
+            {
+              "name": "radius",
+              "value": 2.0
+            }
+          ],
+          "kind": "struct",
+          "type": "std.circle"
+        }
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "box",
+        "node_type": "std.rectangle.fields",
+        "outputs": {
+          "center": "{x: 4, y: 3, frame: \"image\"}",
+          "height": "2",
+          "width": "4"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "load",
+                "node_type": "std.image.load",
+                "outputs": {
+                  "image": "Image(4x4 rgb8 in `image`)"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "spot",
+                "node_type": "std.circle.make",
+                "outputs": {
+                  "value": "{center: {x: 2, y: 2, frame: \"image\"}, radius: 1}"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "inner"
+          }
+        ],
+        "node": "call",
+        "node_type": "core.call",
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "load",
+        "node_type": "std.image.load",
+        "outputs": {
+          "image": "Image(4x4 rgb8 in `image`)"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "part",
+        "node_type": "std.rectangle.fields",
+        "outputs": {
+          "center": "{x: 0, y: 0, frame: \"part\"}",
+          "height": "1",
+          "width": "1"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "ring",
+        "node_type": "std.circle.make",
+        "outputs": {
+          "value": "{center: {x: 3, y: 3, frame: \"image\"}, radius: 2}"
+        },
+        "status": "ok"
+      }
+    ],
+    "outputs": {},
+    "status": "completed",
+    "total_duration_ns": 0,
+    "trace_level": "debug"
+  },
+  "revision": 1
+}

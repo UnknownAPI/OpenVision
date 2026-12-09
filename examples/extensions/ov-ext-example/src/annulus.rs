@@ -13,8 +13,9 @@ use std::f64::consts::TAU;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId, InputDefinition,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PortId, Registrar, RegistryError,
-    SDK_VERSION, Type, TypeDefinition, TypeId, Value, Version, core_types, stateless,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition, PortId,
+    Registrar, RegistryError, SDK_VERSION, Shape, Type, TypeDefinition, TypeId, Value, Version,
+    core_types, stateless,
 };
 
 pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
@@ -63,6 +64,69 @@ impl Ring {
             inner: float(value, "inner_radius")?,
             outer: float(value, "outer_radius")?,
         })
+    }
+
+    /// The ring as it is drawn over an image of its frame: both circles,
+    /// a handle at the centre and one on each circle.
+    pub fn overlay(&self) -> Overlay {
+        let mut overlay = Overlay::new(self.frame.clone()).with_shape(Shape::Circle {
+            x: self.x,
+            y: self.y,
+            radius: self.outer,
+        });
+        if self.inner > 0.0 {
+            overlay = overlay.with_shape(Shape::Circle {
+                x: self.x,
+                y: self.y,
+                radius: self.inner,
+            });
+        }
+        overlay
+            .with_handle("center", "Centre", self.x, self.y)
+            .with_handle("inner", "Inner radius", self.x + self.inner, self.y)
+            .with_handle("outer", "Outer radius", self.x + self.outer, self.y)
+    }
+
+    /// The ring with a handle moved to (x, y). The registry checks the
+    /// invariant on the result, so an inner circle dragged past the outer
+    /// one is refused.
+    pub fn moved(&self, handle: &str, x: f64, y: f64) -> Result<Value, String> {
+        let distance = (x - self.x).hypot(y - self.y);
+        let ring = match handle {
+            "center" => Ring {
+                x,
+                y,
+                ..self.clone()
+            },
+            "inner" => Ring {
+                inner: distance,
+                ..self.clone()
+            },
+            "outer" => Ring {
+                outer: distance,
+                ..self.clone()
+            },
+            other => return Err(format!("there is no handle `{other}`")),
+        };
+        Ok(ring.value())
+    }
+
+    /// The `example.annulus` value.
+    pub fn value(&self) -> Value {
+        Value::structure(
+            ANNULUS,
+            vec![
+                (FieldId::from_static("center"), self.point(self.x, self.y)),
+                (
+                    FieldId::from_static("inner_radius"),
+                    Value::Float(self.inner),
+                ),
+                (
+                    FieldId::from_static("outer_radius"),
+                    Value::Float(self.outer),
+                ),
+            ],
+        )
     }
 
     fn point(&self, x: f64, y: f64) -> Value {
@@ -178,6 +242,10 @@ impl Extension for ExampleSpatialExtension {
             check,
         );
         registrar.register_struct_nodes(&definition, "Regions/Example")?;
+        registrar.register_overlay(
+            OverlayDefinition::new(ANNULUS, |value| Ok(Ring::read(value)?.overlay()))
+                .with_handles(|value, handle, x, y| Ring::read(value)?.moved(handle, x, y)),
+        );
         registrar.register_conversion(ANNULUS, STD_REGION, true, |value| {
             Ring::read(value).map_err(NodeError::internal)?.region()
         });
@@ -270,5 +338,27 @@ mod tests {
             .and_then(Value::as_list)
             .unwrap();
         assert_eq!(contours.len(), 1, "a disc has no hole");
+    }
+
+    #[test]
+    fn an_annulus_is_drawn_and_edited_with_handles() {
+        let overlay = ring(2.0).overlay();
+        assert_eq!(overlay.frame, "part");
+        assert_eq!(overlay.shapes.len(), 2);
+        let outer = overlay.handles.iter().find(|h| h.id == "outer").unwrap();
+        assert_eq!((outer.x, outer.y), (15.0, 20.0));
+        // Dragging the outer handle sets the outer radius; the frame stays.
+        let moved = Ring::read(&ring(2.0).moved("outer", 10.0, 28.0).unwrap()).unwrap();
+        assert_eq!(
+            (moved.outer, moved.inner, moved.frame.as_str()),
+            (8.0, 2.0, "part")
+        );
+        let moved = Ring::read(&ring(2.0).moved("center", 1.0, 2.0).unwrap()).unwrap();
+        assert_eq!((moved.x, moved.y, moved.outer), (1.0, 2.0, 5.0));
+        // An inner circle dragged past the outer one breaks the invariant,
+        // which the registry checks on every moved value.
+        let crossed = ring(2.0).moved("inner", 17.0, 20.0).unwrap();
+        assert!(check(&crossed).is_err());
+        assert!(ring(2.0).moved("rim", 0.0, 0.0).is_err());
     }
 }

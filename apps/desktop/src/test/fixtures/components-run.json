@@ -1,4 +1,201 @@
 {
+  "nested_outputs": {
+    "each/0/judge": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": 0.0
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": true
+      }
+    ],
+    "each/0/judge/0/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ],
+    "each/0/judge/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/0/measured": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 10.0
+      }
+    ],
+    "each/0/worst": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ],
+    "each/1/judge": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": 0.09999999999999964
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": true
+      }
+    ],
+    "each/1/judge/0/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.09999999999999964
+      }
+    ],
+    "each/1/judge/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/1/measured": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 10.1
+      }
+    ],
+    "each/1/worst": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.09999999999999964
+      }
+    ],
+    "each/2/judge": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": -0.09999999999999964
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": true
+      }
+    ],
+    "each/2/judge/0/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": -0.09999999999999964
+      }
+    ],
+    "each/2/judge/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/2/measured": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 9.9
+      }
+    ],
+    "each/2/worst": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.09999999999999964
+      }
+    ],
+    "each/3/judge": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": 0.05000000000000071
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": true
+      }
+    ],
+    "each/3/judge/0/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.05000000000000071
+      }
+    ],
+    "each/3/judge/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/3/measured": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 10.05
+      }
+    ],
+    "each/3/worst": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.09999999999999964
+      }
+    ],
+    "stats/0/high": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 10.1
+      }
+    ],
+    "stats/0/low": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 9.9
+      }
+    ],
+    "stats/0/mean": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 10.0125
+      }
+    ],
+    "verdict/0/all": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "verdict/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ]
+  },
   "node_outputs": {
     "accepted": [
       {

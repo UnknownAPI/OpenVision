@@ -856,3 +856,48 @@ fn a_node_error_code_survives_a_subgraph_call_and_can_be_expected_by_a_test() {
         result.cases[1].failures
     );
 }
+
+#[test]
+fn values_of_nested_runs_are_kept_on_request_and_bounded_like_the_report() {
+    let wf = structured::workflow(serde_json::json!({
+        "inputs": {"x": {"type": "core.int"}},
+        "outputs": {"y": {"type": "core.int", "source": {"node": "call", "port": "y"}}},
+        "subgraphs": {"check": {
+            "inputs": {"x": {"type": "core.int"}},
+            "outputs": {"y": {"type": "core.int", "source": {"node": "positive", "port": "x"}}},
+            "nodes": {"positive": {"type": "test.positive", "type_version": 1,
+                                   "inputs": {"x": {"input": "x"}}}}
+        }},
+        "nodes": {"call": {"call": "check", "inputs": {"x": {"input": "x"}}}}
+    }));
+    let registry = structured::registry();
+    let mut executor = structured::executor(&wf, &registry);
+    let inputs = structured::inputs(&[("x", Value::Int(4))]);
+
+    // Off by default: nothing beyond the report.
+    let report = executor.run(&inputs, &RunOptions::default());
+    let call = structured::node_report(&report, "call");
+    assert!(call.values.is_empty());
+    assert!(call.nested[0].nodes[0].values.is_empty());
+
+    let mut options = RunOptions::default();
+    options.trace.keep_nested_values = true;
+    let report = executor.run(&inputs, &options);
+    let call = structured::node_report(&report, "call");
+    assert!(
+        call.values.is_empty(),
+        "top-level values go to the observer"
+    );
+    let inner = &call.nested[0].nodes[0];
+    assert_eq!(inner.values.len(), 1);
+    assert_eq!(inner.values[0].0.as_str(), "x");
+    assert!(matches!(inner.values[0].1, Value::Int(4)));
+    // Never serialized.
+    let json = serde_json::to_string(&report).unwrap();
+    assert!(!json.contains("\"values\""), "{json}");
+
+    // A run the report does not keep keeps no values either.
+    options.trace.level = ov_engine::TraceLevel::Minimal;
+    let report = executor.run(&inputs, &options);
+    assert!(report.nodes.iter().all(|node| node.nested.is_empty()));
+}

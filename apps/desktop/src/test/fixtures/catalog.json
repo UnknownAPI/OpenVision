@@ -8261,6 +8261,7 @@
         "The radii are finite and 0 ≤ inner radius < outer radius."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -8696,6 +8697,7 @@
         "The radius is a finite number and not negative."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -8734,6 +8736,7 @@
         "The fixture frame differs from the image frame and the source is not negative."
       ],
       "kind": "struct",
+      "overlay": "drawn",
       "params": []
     },
     {
@@ -8944,6 +8947,7 @@
         "The direction is not the zero vector."
       ],
       "kind": "struct",
+      "overlay": "drawn",
       "params": []
     },
     {
@@ -9087,6 +9091,7 @@
         "The coordinates are finite numbers and the frame is a valid frame name."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -9119,6 +9124,7 @@
         "There are at least three vertices."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -9158,6 +9164,7 @@
         "Width and height are finite numbers and not negative."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -9196,6 +9203,7 @@
         "The frame is a valid frame name and every contour is in it."
       ],
       "kind": "struct",
+      "overlay": "drawn",
       "params": []
     },
     {
@@ -9275,6 +9283,7 @@
         "The angle is a finite number."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -9307,6 +9316,7 @@
         "All its points are in one frame."
       ],
       "kind": "struct",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -9455,6 +9465,7 @@
         "The frames are valid frame names, the numbers are finite, the scale is positive, and a transform from a frame to itself is the identity."
       ],
       "kind": "struct",
+      "overlay": "drawn",
       "params": []
     },
     {

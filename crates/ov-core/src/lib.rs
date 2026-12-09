@@ -12,6 +12,7 @@ pub mod function;
 pub mod id;
 pub mod image;
 pub mod node;
+pub mod overlay;
 pub mod quantity;
 pub mod registry;
 pub mod resources;
@@ -33,14 +34,15 @@ pub use node::{
     Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,
 };
+pub use overlay::{DrawFn, Handle, MoveFn, Overlay, OverlayDefinition, OverlaySupport, Shape};
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,
     quantity_from_number_node_id, quantity_to_number_node_id, quantity_unit_type_id,
 };
 pub use registry::{
     CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, Invariant, InvariantFn,
-    LiteralError, RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION, TypeError,
-    ValueCheck, Version,
+    LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION,
+    TypeError, ValueCheck, Version,
 };
 pub use resources::Resources;
 pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};

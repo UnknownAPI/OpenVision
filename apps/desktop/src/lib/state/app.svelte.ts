@@ -9,8 +9,10 @@ import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
+import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
+import type { OutputView } from '$lib/bindings/OutputView';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
@@ -23,18 +25,30 @@ import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
+import type { Type } from '$lib/bindings/Type';
 import type { TypeId } from '$lib/bindings/TypeId';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
+import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
 
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
 export type BottomTab = string;
 
 export interface ImageSelection {
+  /** The node, or its path inside subgraph runs (`call/0/load`). */
+  node: string;
+  port: PortId;
+}
+
+/** A constant input whose handles the image viewer shows for dragging. */
+export interface EditTarget {
+  /** The graph the node is in; `null` for the workflow's own. */
+  scope: SubgraphId | null;
   node: NodeId;
   port: PortId;
+  type: Type;
 }
 
 export class AppModel {
@@ -46,6 +60,10 @@ export class AppModel {
   error = $state.raw<BackendError | null>(null);
   selection = $state.raw<NodeId[]>([]);
   imageSelection = $state.raw<ImageSelection | null>(null);
+  /** Run values (`valueKey`) whose overlays the viewer draws besides the selected node's. */
+  shownOverlays = $state.raw<string[]>([]);
+  /** The constant edited in the image viewer, if any. */
+  editTarget = $state.raw<EditTarget | null>(null);
   bottomTab = $state<BottomTab>('problems');
   theme = $state<Theme>('dark');
   /** Increases whenever a different document becomes current. */
@@ -154,6 +172,8 @@ export class AppModel {
     this.run = null;
     this.selection = [];
     this.imageSelection = null;
+    this.shownOverlays = [];
+    this.editTarget = null;
     this.diskConflict = false;
     this.notice = null;
     this.documentEpoch += 1;
@@ -524,9 +544,49 @@ export class AppModel {
   /** Image handles change with every run; re-resolve the selection by name. */
   #keepImageSelection(): void {
     const selected = this.imageSelection;
-    const outputs = this.run?.node_outputs ?? {};
-    if (selected && outputs[selected.node]?.some((o) => o.port === selected.port && o.image)) return;
+    if (selected && outputsAt(this.run, selected.node).some((o) => o.port === selected.port && o.image)) return;
     this.imageSelection = null;
+  }
+
+  /**
+   * Where the outputs of `node` of the graph that is shown are in the run
+   * the canvas shows: its id at the top level, a path inside a subgraph
+   * run; `null` when the canvas shows no run of this graph.
+   */
+  pathOf(node: NodeId): string | null {
+    if (this.scope === null) return node;
+    return this.nestedRun ? outputPath(this.shownRun, node) : null;
+  }
+
+  /** The outputs of `node` in the run the canvas shows. */
+  outputsOf(node: NodeId): OutputView[] {
+    return outputsAt(this.run, this.pathOf(node));
+  }
+
+  /** Draws, or stops drawing, the overlays of one output over the image. */
+  toggleOverlay(path: string, port: PortId): void {
+    const key = valueKey(path, port);
+    this.shownOverlays = this.shownOverlays.includes(key)
+      ? this.shownOverlays.filter((shown) => shown !== key)
+      : [...this.shownOverlays, key];
+  }
+
+  /** Shows the handles of a constant input in the image viewer; `null` stops. */
+  editInImage(node: NodeId | null, port: PortId | null = null, type: Type | null = null): void {
+    this.editTarget = node !== null && port !== null && type !== null ? { scope: this.scope, node, port, type } : null;
+  }
+
+  /** The constant of the edit target, as the document has it now. */
+  editedConstant = $derived.by<Literal | null>(() => {
+    const target = this.editTarget;
+    if (!target || target.scope !== this.scope) return null;
+    const binding = this.current?.nodes[target.node]?.inputs?.[target.port];
+    return binding && 'const' in binding ? binding.const : null;
+  });
+
+  /** Replaces the constant of an input: one change, undone as one. */
+  setConstant(node: NodeId, port: PortId, value: Literal): Promise<boolean> {
+    return this.edit({ op: 'set_binding', node, port, binding: { const: value } });
   }
 
   select(nodes: NodeId[]): void {

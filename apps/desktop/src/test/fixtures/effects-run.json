@@ -1,4 +1,20 @@
 {
+  "nested_outputs": {
+    "guard/1/note": [
+      {
+        "image": null,
+        "port": "count",
+        "value": 2
+      }
+    ],
+    "guard/1/zero": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ]
+  },
   "node_outputs": {
     "begin": [
       {

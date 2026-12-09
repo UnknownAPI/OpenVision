@@ -18,19 +18,24 @@ Nothing is merged into `main`; merging needs the user's approval.
 
 - Milestones 1–3 are done; Milestone 4 rows 1–28 are done (M4.1 quantities
   and geometry, M4.2 frames and transforms, M4.3 fixtures and image
-  metadata, M4.4 regions of interest)
+  metadata, M4.4 regions of interest). M4.V (rows 29–36, overlays and
+  handles) is implemented and tested headless and with vitest; rows that
+  need the running desktop are `partial` until checked on Windows
   ([roadmap](roadmap.md#milestone-4--spatial-vision-foundations)).
 - The plan for the rest of M4 is
   [specifications/m4-spatial-vision-foundations.md](specifications/m4-spatial-vision-foundations.md).
 
 ## Next task
 
-M4.V — overlays and the spatial desktop (rows 29–36): an overlay mechanism
-that extensions register (`register_overlay`, primitives and handles, see
-the specification), session queries for a node's overlays and for moving a
-handle (an `EditCommand`, so undo/redo come for free), the viewer's overlay
-layer in the desktop, inspection of frames and fixtures, and images of
-nested runs.
+M4.6 — measurements and the extension proof (rows 37–40): `std.measure.*`
+with pixel quantities, `std.calibration` and `calibration-mismatch`,
+`std.measure.within_tolerance` (rejected vs invalid); the annulus overlay
+and node already exist in the example crate. Then M4.7 (the
+`examples/fixtured-inspection` demonstration) and M4.8.
+
+On Windows: build the desktop, run `pnpm e2e`, and try handle editing of a
+rectangle, rotated rectangle and circle in the running app (rows 29–32,
+34–36 are `partial` until then).
 
 ## Verification environment
 

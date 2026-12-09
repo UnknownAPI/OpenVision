@@ -65,6 +65,7 @@ library `crates/ov-std` is a larger one.
 | Conversions (implicit or explicit) | `register_conversion` | implemented |
 | Nodes | `register_node` | implemented |
 | Functions for expressions | `register_function` | implemented |
+| Overlays and edit handles of a type | `register_overlay` | implemented |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -77,6 +78,19 @@ example crate) requires `openvision.std` and adds a ring-shaped region type,
 `example.annulus`, with an implicit conversion to `std.region`. Versions of
 required extensions and declared permissions are planned; nothing would
 enforce them yet.
+
+### Overlays
+
+`register_overlay(OverlayDefinition::new(ty, draw))` tells frontends how a
+value of a type the extension registers is drawn over an image: `draw`
+returns an `Overlay` — a frame and primitives (`Shape::Point`, `Polyline`,
+`Circle`, `Line`, `Axes`, `Label`) in that frame's coordinates — and
+optionally `Handle`s. `.with_handles(move)` makes values editable: `move`
+returns the value with a handle moved to (x, y); the registry checks the
+result against the type's invariants. Both are pure, contained against
+panics, and never touch pixels. `example.annulus` in the example crate
+draws both circles and has `center`, `inner` and `outer` handles
+([ADR 0025](adr/0025-overlays-and-handles.md)).
 
 ## Node contract
 

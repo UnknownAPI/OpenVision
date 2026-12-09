@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
-    InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry, Resources, SubgraphId, Type,
-    TypeDefinition, Value, ValueSummary, VariableId,
+    InterfaceId, Literal, NodeDefinition, NodeId, Overlay, PortId, Registry, Resources, SubgraphId,
+    Type, TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
     Binding, BodyChoices, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
@@ -227,6 +227,15 @@ pub struct OutputView {
     pub value: ValueSummary,
     /// Present when the value is an image; fetch pixels with the handle.
     pub image: Option<ImageInfo>,
+    /// How the value is drawn over an image of its frame
+    /// (`Registry::overlays_of`): empty for a value without overlays.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Overlay>>", optional))]
+    pub overlays: Vec<Overlay>,
+    /// Why the overlays could not be drawn, if a draw function failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub overlay_error: Option<String>,
 }
 
 /// The result of a run, as presented to a frontend.
@@ -240,6 +249,11 @@ pub struct RunView {
     /// Output values of every successfully executed node, including
     /// unpublished intermediate ones.
     pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
+    /// Output values of nodes inside subgraph runs that the report kept,
+    /// keyed by their path through [`NodeReport::nested`]: node id and
+    /// index into `nested`, alternating, then the node id, joined by `/`
+    /// (`call/0/threshold`, `rows/2/cells/0/add`).
+    pub nested_outputs: BTreeMap<String, Vec<OutputView>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -284,6 +298,9 @@ pub enum SessionError {
     },
     #[error("cannot read {}: {message}", path.display())]
     DiskRead { path: PathBuf, message: String },
+    /// A value could not be drawn or a handle not moved.
+    #[error("{0}")]
+    Overlay(String),
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -314,6 +331,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Superseded => "superseded",
             SessionError::ExternallyModified { .. } => "externally_modified",
             SessionError::DiskRead { .. } => "disk_read",
+            SessionError::Overlay(_) => "overlay",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
@@ -1298,6 +1316,7 @@ impl Session {
                 // An editor shows values inside subgraphs as well.
                 trace: TraceOptions {
                     level: ov_engine::TraceLevel::Debug,
+                    keep_nested_values: true,
                     ..TraceOptions::default()
                 },
                 resources: self.resources.clone(),
@@ -1317,23 +1336,105 @@ impl Session {
         self.images.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
-            let image = match &value {
-                Value::Image(image) => Some(self.images.insert(image.clone())),
-                _ => None,
-            };
-            node_outputs.entry(node).or_default().push(OutputView {
-                port,
-                value: value.summary(),
-                image,
-            });
+            let view = self.output_view(port, &value);
+            node_outputs.entry(node).or_default().push(view);
+        }
+        let mut report = outcome.report;
+        let mut nested_outputs = BTreeMap::new();
+        for node in &mut report.nodes {
+            self.collect_nested(node, String::new(), &mut nested_outputs);
         }
         let view = RunView {
             revision: outcome.revision,
-            report: outcome.report,
+            report,
             node_outputs,
+            nested_outputs,
         };
         self.last_run = Some(view.clone());
         Ok(view)
+    }
+
+    fn output_view(&mut self, port: PortId, value: &Value) -> OutputView {
+        let image = match value {
+            Value::Image(image) => Some(self.images.insert(image.clone())),
+            _ => None,
+        };
+        let (overlays, overlay_error) = match self.registry.overlays_of(value) {
+            Ok(overlays) => (overlays, None),
+            Err(error) => (Vec::new(), Some(error)),
+        };
+        OutputView {
+            port,
+            value: value.summary(),
+            image,
+            overlays,
+            overlay_error,
+        }
+    }
+
+    /// Moves the values kept in the subgraph runs of `node` (whose path
+    /// so far is `prefix`) into `found`.
+    fn collect_nested(
+        &mut self,
+        node: &mut NodeReport,
+        prefix: String,
+        found: &mut BTreeMap<String, Vec<OutputView>>,
+    ) {
+        let path = format!("{prefix}{}", node.node);
+        let values = std::mem::take(&mut node.values);
+        if !values.is_empty() {
+            let views = values
+                .into_iter()
+                .map(|(port, value)| self.output_view(port, &value))
+                .collect();
+            found.insert(path.clone(), views);
+        }
+        for (index, run) in node.nested.iter_mut().enumerate() {
+            for inner in &mut run.nodes {
+                self.collect_nested(inner, format!("{path}/{index}/"), found);
+            }
+        }
+    }
+
+    /// How a constant of type `ty` is drawn over an image of its frame.
+    /// Empty when the type has no overlay.
+    pub fn literal_overlays(
+        &self,
+        ty: &Type,
+        literal: &Literal,
+    ) -> Result<Vec<Overlay>, SessionError> {
+        let value = self
+            .registry
+            .value_from_literal(literal, ty)
+            .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        self.registry
+            .overlays_of(&value)
+            .map_err(SessionError::Overlay)
+    }
+
+    /// The constant `literal` of type `ty` with handle `handle` of its
+    /// overlay moved to (x, y) in its frame. Changes nothing: the caller
+    /// applies the result with an [`EditCommand`], which is what makes the
+    /// change undoable.
+    pub fn move_handle(
+        &self,
+        ty: &Type,
+        literal: &Literal,
+        handle: &str,
+        x: f64,
+        y: f64,
+    ) -> Result<Literal, SessionError> {
+        let value = self
+            .registry
+            .value_from_literal(literal, ty)
+            .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        let moved = self
+            .registry
+            .move_handle(&value, handle, x, y)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&moved)
+            .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
     }
 
     /// Prepares, executes and stores a run on the calling thread.

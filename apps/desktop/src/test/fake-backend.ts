@@ -11,6 +11,9 @@ import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Literal } from '$lib/bindings/Literal';
+import type { Overlay } from '$lib/bindings/Overlay';
+import type { Type } from '$lib/bindings/Type';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
@@ -36,6 +39,9 @@ import expressionsDocumentJson from './fixtures/expressions-document.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
 import runJson from './fixtures/run.json';
+import spatialDocumentJson from './fixtures/spatial-document.json';
+import spatialHandlesJson from './fixtures/spatial-handles.json';
+import spatialRunJson from './fixtures/spatial-run.json';
 import variablesDocumentJson from './fixtures/variables-document.json';
 
 const clone = <T>(value: unknown): T => structuredClone(value) as T;
@@ -71,6 +77,21 @@ export const fixtures = {
   subgraphsBrokenDocument: () => clone<DocumentState>(subgraphsBrokenDocumentJson),
   subgraphsRun: () => clone<RunView>(subgraphsRunJson),
   run: () => clone<RunView>(runJson),
+  /** Geometry constants, a value in another frame, an image and overlays in a subgraph run. */
+  spatialDocument: () => clone<DocumentState>(spatialDocumentJson),
+  spatialRun: () => clone<RunView>(spatialRunJson),
+  /** What the backend answers while the rectangle of `box` is dragged by its corner. */
+  spatialHandles: () =>
+    clone<{
+      type: Type;
+      literal: Literal;
+      overlays: Overlay[];
+      handle: string;
+      x: number;
+      y: number;
+      moved: Literal;
+      moved_overlays: Overlay[];
+    }>(spatialHandlesJson),
   failedRun: () => clone<RunView>(failedRunJson),
   /** The encoded preview of the first image of `run`, as served by the app. */
   previewBytes: (): ArrayBuffer => {
@@ -185,6 +206,18 @@ export class FakeBackend implements Backend {
       const key = JSON.stringify(target);
       const known = this.checks.find((check) => check.text === text && JSON.stringify(check.target) === key);
       return known?.result ?? { valid: true, ty: null, expected: null, problems: [], variables: [], inputs: [], nodes: [] };
+    });
+  /** Overlays of constants, by the JSON of the literal. Tests may add answers. */
+  overlays = new Map<string, Overlay[]>();
+  /** Moved constants, by the JSON of `[literal, handle]`. Tests may add answers. */
+  moves = new Map<string, Literal>();
+  literalOverlays = (type: Type, literal: Literal) =>
+    this.#answer('literalOverlays', [type, literal], () => this.overlays.get(JSON.stringify(literal)) ?? []);
+  moveHandle = (type: Type, literal: Literal, handle: string, x: number, y: number) =>
+    this.#answer('moveHandle', [type, literal, handle, x, y], () => {
+      const moved = this.moves.get(JSON.stringify([literal, handle]));
+      if (moved === undefined) throw { kind: 'overlay', message: `no answer for handle ${handle}`, diagnostics: [] };
+      return moved;
     });
   undo = () => this.#answer('undo', [], () => this.doc);
   redo = () => this.#answer('redo', [], () => this.doc);

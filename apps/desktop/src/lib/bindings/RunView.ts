@@ -16,4 +16,11 @@ revision: number, report: ExecutionReport,
  * Output values of every successfully executed node, including
  * unpublished intermediate ones.
  */
-node_outputs: { [key in NodeId]: Array<OutputView> }, };
+node_outputs: { [key in NodeId]: Array<OutputView> }, 
+/**
+ * Output values of nodes inside subgraph runs that the report kept,
+ * keyed by their path through [`NodeReport::nested`]: node id and
+ * index into `nested`, alternating, then the node id, joined by `/`
+ * (`call/0/threshold`, `rows/2/cells/0/add`).
+ */
+nested_outputs: { [key in string]: Array<OutputView> }, };

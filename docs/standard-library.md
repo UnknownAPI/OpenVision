@@ -303,3 +303,11 @@ fails when a signature is missing from this table.
   `roi-outside-image` unless every pixel is in the image. A region with no
   pixel at all is `roi-empty`; a region off the image is always
   `roi-outside-image`, never an empty result.
+- **Overlays** ([ADR 0025](adr/0025-overlays-and-handles.md)). Points,
+  segments, lines, circles, rectangles, rotated rectangles, polygons and
+  regions are drawn in their own frame; a transform or fixture is drawn as
+  the axes of its `from` frame in its `to` frame. Handles: `point`;
+  `start`/`end`; `center`/`radius`; `center`/`corner` (the corner keeps the
+  centre and sets width and height in the rectangle's own axes); a rotated
+  rectangle adds `rotate` (turns its x axis towards the handle and sets the
+  width; the angle is written in degrees); polygons `v0`, `v1`, ….

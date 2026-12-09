@@ -2,6 +2,7 @@
 import type { Dimension } from "./Dimension";
 import type { EnumVariant } from "./EnumVariant";
 import type { FieldDefinition } from "./FieldDefinition";
+import type { OverlaySupport } from "./OverlaySupport";
 import type { ScalarRepr } from "./ScalarRepr";
 import type { TypeCapabilities } from "./TypeCapabilities";
 import type { TypeId } from "./TypeId";
@@ -28,7 +29,13 @@ capabilities: TypeCapabilities,
  * documented by the checks registered with
  * `Registrar::register_invariant`. Filled in by the registry.
  */
-invariants: Array<string>, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
+invariants: Array<string>, 
+/**
+ * Whether values are drawn over images and edited there, as
+ * registered with `Registrar::register_overlay`. Filled in by the
+ * registry.
+ */
+overlay?: OverlaySupport, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
 /**
  * The variant a new constant starts with.
  */

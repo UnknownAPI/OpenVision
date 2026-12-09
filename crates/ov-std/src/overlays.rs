@@ -1,0 +1,502 @@
+//! Overlays of the standard spatial types: how geometry, regions,
+//! transforms and fixtures are drawn over an image, and the handles that
+//! edit points, segments, circles, rectangles and polygons.
+//!
+//! Every coordinate is in the value's own frame; a frontend draws an
+//! overlay only over an image of that frame. Handles are identified by
+//! stable names (`center`, `corner`, `radius`, `rotate`, `start`, `end`,
+//! `v0`, `v1`, …).
+
+use ov_core::{Overlay, OverlayDefinition, Registrar, Shape, Value};
+
+use crate::fixtures::{FIXTURE, Fixture};
+use crate::frames::{TRANSFORM, Tf};
+use crate::geometry::{
+    CIRCLE, DEFAULT_FRAME, LINE, P, POINT, POLYGON, RECTANGLE, ROTATED_RECTANGLE, SEGMENT, corners,
+    frame_of, number,
+};
+use crate::quantities::degrees_value;
+use crate::regions::{REGION, Region};
+
+/// The length of drawn frame axes, in units of the frame they are drawn in.
+const AXIS_LENGTH: f64 = 25.0;
+
+fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, String> {
+    value
+        .as_struct()
+        .and_then(|s| s.field(name))
+        .ok_or_else(|| format!("there is no `{name}`"))
+}
+
+fn p(value: &Value) -> Result<P, String> {
+    Ok(P {
+        x: number(value, "x")?,
+        y: number(value, "y")?,
+    })
+}
+
+fn frame(value: &Value) -> String {
+    frame_of(value).unwrap_or(DEFAULT_FRAME).to_owned()
+}
+
+fn radians(value: &Value) -> Result<f64, String> {
+    field(value, "angle")?
+        .as_quantity()
+        .map(|angle| angle.base_value())
+        .ok_or_else(|| "there is no angle".into())
+}
+
+/// `value` with some fields replaced; every other field, the frame
+/// included, is kept.
+fn replaced(value: &Value, changes: &[(&str, Value)]) -> Result<Value, String> {
+    let s = value.as_struct().ok_or("not a structure")?;
+    let ty = value.value_type().id().cloned().ok_or("not a named type")?;
+    let fields = s
+        .fields()
+        .iter()
+        .map(|(id, old)| {
+            let new = changes
+                .iter()
+                .find(|(name, _)| *name == id.as_str())
+                .map_or_else(|| old.clone(), |(_, new)| new.clone());
+            (id.clone(), new)
+        })
+        .collect();
+    Ok(Value::structure(ty, fields))
+}
+
+/// A point value moved to `to`, keeping its frame.
+fn moved(point: &Value, to: P) -> Result<Value, String> {
+    replaced(
+        point,
+        &[("x", Value::Float(to.x)), ("y", Value::Float(to.y))],
+    )
+}
+
+fn closed(points: &[P]) -> Shape {
+    Shape::Polyline {
+        points: points.iter().map(|p| [p.x, p.y]).collect(),
+        closed: true,
+    }
+}
+
+fn axes(t: &Tf) -> Overlay {
+    Overlay::new(t.to.clone()).with_shape(Shape::Axes {
+        x: t.x,
+        y: t.y,
+        angle: t.theta,
+        length: AXIS_LENGTH,
+        name: t.from.clone(),
+    })
+}
+
+struct Rect {
+    center: P,
+    width: f64,
+    height: f64,
+    radians: f64,
+}
+
+impl Rect {
+    fn read(value: &Value, rotated: bool) -> Result<Rect, String> {
+        Ok(Rect {
+            center: p(field(value, "center")?)?,
+            width: number(value, "width")?,
+            height: number(value, "height")?,
+            radians: if rotated { radians(value)? } else { 0.0 },
+        })
+    }
+
+    /// The unit vectors of the rectangle's own axes.
+    fn axes(&self) -> (P, P) {
+        let (sin, cos) = self.radians.sin_cos();
+        (P { x: cos, y: sin }, P { x: -sin, y: cos })
+    }
+
+    fn overlay(&self, frame: String, rotated: bool) -> Overlay {
+        let (u, v) = self.axes();
+        let corner = self
+            .center
+            .add(u.scale(self.width / 2.0))
+            .add(v.scale(self.height / 2.0));
+        let mut overlay = Overlay::new(frame)
+            .with_shape(closed(&corners(
+                self.center,
+                self.width,
+                self.height,
+                self.radians,
+            )))
+            .with_handle("center", "Centre", self.center.x, self.center.y)
+            .with_handle("corner", "Size", corner.x, corner.y);
+        if rotated {
+            let edge = self.center.add(u.scale(self.width / 2.0));
+            overlay = overlay.with_handle("rotate", "Angle and width", edge.x, edge.y);
+        }
+        overlay
+    }
+
+    /// The rectangle with a handle moved to `to`. A corner keeps the
+    /// centre and sets the size; `rotate` turns the x axis towards `to`
+    /// and sets the width.
+    fn moved(&self, value: &Value, handle: &str, to: P) -> Result<Value, String> {
+        let (u, v) = self.axes();
+        let d = to.sub(self.center);
+        match handle {
+            "center" => replaced(value, &[("center", moved(field(value, "center")?, to)?)]),
+            "corner" => replaced(
+                value,
+                &[
+                    ("width", Value::Float(2.0 * d.dot(u).abs())),
+                    ("height", Value::Float(2.0 * d.dot(v).abs())),
+                ],
+            ),
+            "rotate" if d.norm() > 0.0 => replaced(
+                value,
+                &[
+                    ("width", Value::Float(2.0 * d.norm())),
+                    ("angle", degrees_value(d.y.atan2(d.x))),
+                ],
+            ),
+            "rotate" => Err("the angle needs a handle away from the centre".into()),
+            other => Err(format!("there is no handle `{other}`")),
+        }
+    }
+}
+
+fn register_geometry(r: &mut Registrar) {
+    r.register_overlay(
+        OverlayDefinition::new(POINT, |value| {
+            let at = p(value)?;
+            Ok(Overlay::new(frame(value))
+                .with_shape(Shape::Point { x: at.x, y: at.y })
+                .with_handle("point", "Point", at.x, at.y))
+        })
+        .with_handles(|value, handle, x, y| match handle {
+            "point" => moved(value, P { x, y }),
+            other => Err(format!("there is no handle `{other}`")),
+        }),
+    );
+    r.register_overlay(
+        OverlayDefinition::new(SEGMENT, |value| {
+            let (a, b) = (p(field(value, "start")?)?, p(field(value, "end")?)?);
+            Ok(Overlay::new(frame(value))
+                .with_shape(Shape::Polyline {
+                    points: vec![[a.x, a.y], [b.x, b.y]],
+                    closed: false,
+                })
+                .with_handle("start", "Start", a.x, a.y)
+                .with_handle("end", "End", b.x, b.y))
+        })
+        .with_handles(|value, handle, x, y| match handle {
+            "start" | "end" => replaced(
+                value,
+                &[(handle, moved(field(value, handle)?, P { x, y })?)],
+            ),
+            other => Err(format!("there is no handle `{other}`")),
+        }),
+    );
+    r.register_overlay(OverlayDefinition::new(LINE, |value| {
+        let (o, d) = (p(field(value, "origin")?)?, p(field(value, "direction")?)?);
+        Ok(Overlay::new(frame(value))
+            .with_shape(Shape::Line {
+                x: o.x,
+                y: o.y,
+                dx: d.x,
+                dy: d.y,
+            })
+            .with_shape(Shape::Point { x: o.x, y: o.y }))
+    }));
+    r.register_overlay(
+        OverlayDefinition::new(CIRCLE, |value| {
+            let c = p(field(value, "center")?)?;
+            let radius = number(value, "radius")?;
+            Ok(Overlay::new(frame(value))
+                .with_shape(Shape::Circle {
+                    x: c.x,
+                    y: c.y,
+                    radius,
+                })
+                .with_handle("center", "Centre", c.x, c.y)
+                .with_handle("radius", "Radius", c.x + radius, c.y))
+        })
+        .with_handles(|value, handle, x, y| {
+            let to = P { x, y };
+            match handle {
+                "center" => replaced(value, &[("center", moved(field(value, "center")?, to)?)]),
+                "radius" => {
+                    let c = p(field(value, "center")?)?;
+                    replaced(value, &[("radius", Value::Float(to.sub(c).norm()))])
+                }
+                other => Err(format!("there is no handle `{other}`")),
+            }
+        }),
+    );
+    r.register_overlay(
+        OverlayDefinition::new(RECTANGLE, |value| {
+            Ok(Rect::read(value, false)?.overlay(frame(value), false))
+        })
+        .with_handles(|value, handle, x, y| match handle {
+            "rotate" => Err("an axis-aligned rectangle has no angle".into()),
+            _ => Rect::read(value, false)?.moved(value, handle, P { x, y }),
+        }),
+    );
+    r.register_overlay(
+        OverlayDefinition::new(ROTATED_RECTANGLE, |value| {
+            Ok(Rect::read(value, true)?.overlay(frame(value), true))
+        })
+        .with_handles(|value, handle, x, y| {
+            Rect::read(value, true)?.moved(value, handle, P { x, y })
+        }),
+    );
+    r.register_overlay(
+        OverlayDefinition::new(POLYGON, |value| {
+            let vertices = vertices(value)?;
+            let mut overlay = Overlay::new(frame(value)).with_shape(closed(&vertices));
+            for (i, v) in vertices.iter().enumerate() {
+                overlay = overlay.with_handle(&format!("v{i}"), &format!("Vertex {i}"), v.x, v.y);
+            }
+            Ok(overlay)
+        })
+        .with_handles(|value, handle, x, y| {
+            let list = field(value, "vertices")?.as_list().ok_or("no vertices")?;
+            let index: usize = handle
+                .strip_prefix('v')
+                .and_then(|i| i.parse().ok())
+                .filter(|i| *i < list.len())
+                .ok_or_else(|| format!("there is no handle `{handle}`"))?;
+            let items = list
+                .items()
+                .iter()
+                .enumerate()
+                .map(|(i, item)| match i == index {
+                    true => moved(item, P { x, y }),
+                    false => Ok(item.clone()),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let list = Value::list(POINT.into(), items).map_err(|e| e.to_string())?;
+            replaced(value, &[("vertices", list)])
+        }),
+    );
+}
+
+fn vertices(value: &Value) -> Result<Vec<P>, String> {
+    field(value, "vertices")?
+        .as_list()
+        .ok_or("no vertices")?
+        .items()
+        .iter()
+        .map(p)
+        .collect()
+}
+
+fn register_spatial(r: &mut Registrar) {
+    r.register_overlay(OverlayDefinition::new(REGION, |value| {
+        let region = Region::read(value)?;
+        let mut overlay = Overlay::new(region.frame.clone());
+        for contour in &region.contours {
+            overlay = overlay.with_shape(closed(contour));
+        }
+        Ok(overlay)
+    }));
+    r.register_overlay(OverlayDefinition::new(TRANSFORM, |value| {
+        Ok(axes(&Tf::read(value)?))
+    }));
+    r.register_overlay(OverlayDefinition::new(FIXTURE, |value| {
+        Ok(axes(&Fixture::read(value)?.pose))
+    }));
+}
+
+pub fn register(registrar: &mut Registrar) {
+    register_geometry(registrar);
+    register_spatial(registrar);
+}
+
+/// The type ids with an overlay, for the catalog test.
+#[cfg(test)]
+const DRAWN: [ov_core::TypeId; 10] = [
+    POINT,
+    SEGMENT,
+    LINE,
+    CIRCLE,
+    RECTANGLE,
+    ROTATED_RECTANGLE,
+    POLYGON,
+    REGION,
+    TRANSFORM,
+    FIXTURE,
+];
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use ov_core::{Literal, OverlaySupport, Registry, Type, TypeId};
+
+    use super::*;
+    use crate::StdExtension;
+
+    fn registry() -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&StdExtension).unwrap();
+        registry
+    }
+
+    fn value(registry: &Registry, ty: TypeId, json: &str) -> Value {
+        let literal: Literal = serde_json::from_str(json).unwrap();
+        registry
+            .value_from_literal(&literal, &Type::from(ty))
+            .unwrap()
+    }
+
+    fn handle(overlay: &Overlay, id: &str) -> (f64, f64) {
+        let h = overlay.handles.iter().find(|h| h.id == id).unwrap();
+        (h.x, h.y)
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-9
+    }
+
+    #[test]
+    fn spatial_types_are_drawn_in_their_frame() {
+        let registry = registry();
+        for ty in DRAWN {
+            assert_ne!(
+                registry.type_def(&ty).unwrap().overlay,
+                OverlaySupport::None,
+                "{ty}"
+            );
+        }
+        let circle = value(
+            &registry,
+            CIRCLE,
+            r#"{"center": {"x": 10, "y": 20, "frame": "part"}, "radius": 5}"#,
+        );
+        let overlay = &registry.overlays_of(&circle).unwrap()[0];
+        assert_eq!(overlay.frame, "part");
+        assert_eq!(
+            overlay.shapes,
+            [Shape::Circle {
+                x: 10.0,
+                y: 20.0,
+                radius: 5.0
+            }]
+        );
+        assert_eq!(handle(overlay, "radius"), (15.0, 20.0));
+        // A rotated rectangle's outline follows its angle.
+        let rect = value(
+            &registry,
+            ROTATED_RECTANGLE,
+            r#"{"center": {"x": 0, "y": 0}, "width": 4, "height": 2, "angle": {"value": 90, "unit": "deg"}}"#,
+        );
+        let overlay = &registry.overlays_of(&rect).unwrap()[0];
+        let Shape::Polyline { points, closed } = &overlay.shapes[0] else {
+            panic!()
+        };
+        assert!(closed);
+        assert!(
+            close(points[0][0], 1.0) && close(points[0][1], -2.0),
+            "{points:?}"
+        );
+        let (x, y) = handle(overlay, "rotate");
+        assert!(close(x, 0.0) && close(y, 2.0));
+        // A fixture is drawn as the axes of the part frame in the image.
+        let fixture = value(
+            &registry,
+            FIXTURE,
+            r#"{"pose": {"from": "part", "to": "image", "x": 30, "y": 40, "angle": {"value": 0, "unit": "deg"}}}"#,
+        );
+        let overlay = &registry.overlays_of(&fixture).unwrap()[0];
+        assert_eq!(overlay.frame, "image");
+        assert!(
+            matches!(&overlay.shapes[0], Shape::Axes { x, y, name, .. } if *x == 30.0 && *y == 40.0 && name == "part")
+        );
+        assert!(overlay.handles.is_empty());
+        // A region draws each contour; a list draws each item.
+        let region = value(
+            &registry,
+            REGION,
+            r#"{"contours": [{"vertices": [{"x": 0, "y": 0}, {"x": 4, "y": 0}, {"x": 0, "y": 3}]}]}"#,
+        );
+        assert_eq!(registry.overlays_of(&region).unwrap()[0].shapes.len(), 1);
+        let list = Value::list(CIRCLE.into(), vec![circle.clone(), circle]).unwrap();
+        assert_eq!(registry.overlays_of(&list).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn rectangles_circles_and_polygons_are_edited_with_handles() {
+        let registry = registry();
+        // Rectangle: the corner sets the size around the centre.
+        let rect = value(
+            &registry,
+            RECTANGLE,
+            r#"{"center": {"x": 10, "y": 10}, "width": 4, "height": 2}"#,
+        );
+        let resized = registry.move_handle(&rect, "corner", 13.0, 14.0).unwrap();
+        assert_eq!(
+            (
+                number(&resized, "width").unwrap(),
+                number(&resized, "height").unwrap()
+            ),
+            (6.0, 8.0)
+        );
+        let moved = registry.move_handle(&rect, "center", 1.0, 2.0).unwrap();
+        assert_eq!(
+            p(field(&moved, "center").unwrap()).unwrap(),
+            P { x: 1.0, y: 2.0 }
+        );
+        assert!(registry.move_handle(&rect, "rotate", 1.0, 2.0).is_err());
+        // Rotated rectangle: rotate sets the angle and the width.
+        let rotated = value(
+            &registry,
+            ROTATED_RECTANGLE,
+            r#"{"center": {"x": 0, "y": 0, "frame": "part"}, "width": 4, "height": 2}"#,
+        );
+        let turned = registry.move_handle(&rotated, "rotate", 0.0, 3.0).unwrap();
+        assert!(close(
+            radians(&turned).unwrap(),
+            std::f64::consts::FRAC_PI_2
+        ));
+        assert!(close(number(&turned, "width").unwrap(), 6.0));
+        assert_eq!(frame_of(&turned), Some("part"), "the frame is kept");
+        // In the turned rectangle's axes the corner sets width and height.
+        let sized = registry.move_handle(&turned, "corner", -1.0, 5.0).unwrap();
+        assert!(close(number(&sized, "width").unwrap(), 10.0));
+        assert!(close(number(&sized, "height").unwrap(), 2.0));
+        // Circle: the radius handle sets the distance from the centre.
+        let circle = value(
+            &registry,
+            CIRCLE,
+            r#"{"center": {"x": 0, "y": 0}, "radius": 1}"#,
+        );
+        let grown = registry.move_handle(&circle, "radius", 3.0, 4.0).unwrap();
+        assert_eq!(number(&grown, "radius").unwrap(), 5.0);
+        // Polygon: one vertex moves.
+        let polygon = value(
+            &registry,
+            POLYGON,
+            r#"{"vertices": [{"x": 0, "y": 0}, {"x": 4, "y": 0}, {"x": 0, "y": 3}]}"#,
+        );
+        let edited = registry.move_handle(&polygon, "v1", 8.0, 1.0).unwrap();
+        assert_eq!(vertices(&edited).unwrap()[1], P { x: 8.0, y: 1.0 });
+        assert!(registry.move_handle(&polygon, "v3", 0.0, 0.0).is_err());
+        // Segments and points.
+        let segment = value(
+            &registry,
+            SEGMENT,
+            r#"{"start": {"x": 0, "y": 0}, "end": {"x": 1, "y": 0}}"#,
+        );
+        let edited = registry.move_handle(&segment, "end", 5.0, 5.0).unwrap();
+        assert_eq!(
+            p(field(&edited, "end").unwrap()).unwrap(),
+            P { x: 5.0, y: 5.0 }
+        );
+        // Drawn-only types refuse to move.
+        let line = value(
+            &registry,
+            LINE,
+            r#"{"origin": {"x": 0, "y": 0}, "direction": {"x": 1, "y": 0}}"#,
+        );
+        assert!(registry.move_handle(&line, "origin", 1.0, 1.0).is_err());
+    }
+}

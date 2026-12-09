@@ -12,6 +12,7 @@ pub mod geometry;
 mod image;
 mod logic;
 mod math;
+mod overlays;
 pub mod quantities;
 pub mod regions;
 
@@ -48,6 +49,7 @@ impl Extension for StdExtension {
         frames::register(registrar)?;
         fixtures::register(registrar)?;
         regions::register(registrar)?;
+        overlays::register(registrar);
         Ok(())
     }
 }

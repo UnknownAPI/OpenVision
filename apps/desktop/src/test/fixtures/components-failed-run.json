@@ -1,4 +1,46 @@
 {
+  "nested_outputs": {
+    "each/0/judge": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": 0.0
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": true
+      }
+    ],
+    "each/0/judge/0/deviation": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ],
+    "each/0/judge/0/ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "each/0/measured": [
+      {
+        "image": null,
+        "port": "value",
+        "value": 10.0
+      }
+    ],
+    "each/0/worst": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0.0
+      }
+    ]
+  },
   "node_outputs": {
     "count_ok": [
       {
