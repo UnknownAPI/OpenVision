@@ -277,7 +277,27 @@ describe('navigating into a subgraph', () => {
       id: 'scale',
       name: 'Scaling',
       description: 'Multiplies by a factor.',
+      category: '',
     });
+    // The category is edited beside the name and description.
+    const category = screen.getByLabelText('Subgraph category') as HTMLInputElement;
+    await fireEvent.input(category, { target: { value: 'Arithmetic' } });
+    await fireEvent.blur(category);
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
+    expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ op: 'set_subgraph', id: 'scale', category: 'Arithmetic' });
+  });
+
+  it('lists functions by category and finds them by it', async () => {
+    const doc = fixtures.subgraphsDocument();
+    const scale = doc.workflow.subgraphs!.scale!;
+    doc.workflow.subgraphs = { scale: { ...scale, category: 'Arithmetic' }, plain: { ...scale, name: 'Plain' }, aaa: { ...scale, name: 'Area', category: 'Measurement/Regions' } };
+    const { model } = await ready(doc);
+    render(NodeLibrary, { model });
+    const order = [...document.querySelectorAll('[data-testid^="library-subgraph-"], [data-testid^="function-category-"]')].map((e) => e.getAttribute('data-testid'));
+    expect(order).toEqual(['function-category-Arithmetic', 'library-subgraph-scale', 'function-category-Measurement/Regions', 'library-subgraph-aaa', 'function-category-none', 'library-subgraph-plain']);
+    await fireEvent.input(screen.getByLabelText('Search nodes'), { target: { value: 'regions' } });
+    expect(screen.getByTestId('library-subgraph-aaa')).toBeTruthy();
+    expect(screen.queryByTestId('library-subgraph-scale')).toBeNull();
   });
 
   it('names the subgraph of a problem and goes there', async () => {

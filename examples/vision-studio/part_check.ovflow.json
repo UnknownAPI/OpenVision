@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Part check",
   "description": "The vision studio demonstration: a fixtured part inspection with a reusable measuring function, regions in the part frame, measurements in mm\u00b2, and three drawing layers. Rejected parts and invalid inspections stay apart.",
   "inputs": {

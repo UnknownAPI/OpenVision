@@ -141,7 +141,7 @@
   "workflow": {
     "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "image_path": {
         "description": "Image to inspect.",

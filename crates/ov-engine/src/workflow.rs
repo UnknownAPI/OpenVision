@@ -26,7 +26,10 @@ pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 /// - 3: milestone 3. Subgraphs, structured operations on nodes (`call`),
 ///   explicit ordering (`after`). Every version-2 document is a valid
 ///   version-3 document, so the migration only restamps the version.
-pub const WORKFLOW_FORMAT_VERSION: u32 = 3;
+/// - 4: milestone 5. A subgraph's `category` (where a library lists the
+///   function). Every version-3 document is a valid version-4 document, so
+///   the migration only restamps the version.
+pub const WORKFLOW_FORMAT_VERSION: u32 = 4;
 /// The oldest format version this build can still read.
 pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
 
@@ -72,6 +75,10 @@ pub struct Subgraph {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Where a library lists the subgraph as a function, `/`-separated
+    /// (`Measurement/Regions`); documentation only, never affects a run.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub category: String,
     #[serde(default)]
     pub inputs: BTreeMap<InterfaceId, WorkflowInput>,
     #[serde(default)]
@@ -963,6 +970,7 @@ fn migrate_one(document: &mut serde_json::Value, version: u32) {
     // type identifier was the only form, composite constants, `type_args`).
     // 2 -> 3: version 3 only adds to version 2 (`subgraphs`, operations on
     // nodes, `after`).
+    // 3 -> 4: version 4 only adds a subgraph's `category`.
     // Nothing has to be rewritten.
     if let Some(object) = document.as_object_mut() {
         object.insert("format_version".into(), (version + 1).into());

@@ -12,7 +12,7 @@ produces the same bytes for the same content.
 ```json
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Dark Area Ratio",
   "description": "…",
   "inputs":  { "<input id>":  { "type": "core.float", "description": "…", "default": 0.8 } },
@@ -65,13 +65,16 @@ Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
 | --- | --- | --- |
 | 1 | Milestone 1 | — |
 | 2 | Milestone 2 | structured type expressions, composite constants, `type_args`, `variables` and variable bindings |
+| 3 | Milestone 3 | subgraphs, structured operations on nodes, `after` |
+| 4 | Milestone 5 | a subgraph's `category` |
 
 `Workflow::from_json` reads every version from 1 to the current one and
 upgrades older documents step by step **in memory**
 (`Workflow::from_json_migrating` also reports that it did). Version 1 → 2
 changes nothing but the version number: every version 1 document is a valid
 version 2 document. Version 2 → 3 (subgraphs, `call`, `after`) likewise only
-adds: every version 2 document is a valid version 3 document. A file from a
+adds: every version 2 document is a valid version 3 document, and version
+3 → 4 (a subgraph's `category`) too. A file from a
 newer version is refused with a specific
 error before anything else is parsed.
 

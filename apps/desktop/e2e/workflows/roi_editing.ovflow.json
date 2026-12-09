@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "ROI editing",
   "description": "Regions of interest of every editable kind over one image, for the end-to-end scenario e2e/roi-editing.mjs: an axis-aligned rectangle, a rotated rectangle and a circle bound to node inputs, and a rectangle held by a variable.",
   "inputs": {},

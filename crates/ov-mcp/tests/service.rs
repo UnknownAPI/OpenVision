@@ -1067,3 +1067,46 @@ fn the_vision_studio_demonstration_is_inspected_and_run_by_an_agent() {
     assert_eq!(run["valid_inspection"], false, "{run}");
     assert!(run.to_string().contains("localization-ambiguous"), "{run}");
 }
+
+#[test]
+fn a_workflow_from_a_template_is_written_under_a_root_and_the_template_is_kept() {
+    let root = workspace("template");
+    let template = root.join("vision-studio/part_check.ovflow.json");
+    let original = std::fs::read(&template).unwrap();
+    // Writing a file needs the write profile.
+    let mut edit = service(&root, Permission::Edit);
+    let denied = fail(
+        &mut edit,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "line7.ovflow.json"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+
+    let mut write = service(&root, Permission::Write);
+    let created = call(
+        &mut write,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "line7.ovflow.json"}),
+    );
+    assert_eq!(created["schema"], "openvision.mcp.new_from_template");
+    assert!(root.join("line7.ovflow.json").exists());
+    assert_eq!(
+        std::fs::read(&template).unwrap(),
+        original,
+        "the template is not written"
+    );
+    // An existing file is never replaced; outside the roots is refused.
+    let exists = fail(
+        &mut write,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "line7.ovflow.json"}),
+    );
+    assert_eq!(exists.code, "file-exists");
+    let outside = fail(
+        &mut write,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "../escape.ovflow.json"}),
+    );
+    assert_ne!(outside.code, "file-exists");
+    assert!(!root.join("../escape.ovflow.json").exists());
+}

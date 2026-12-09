@@ -397,6 +397,9 @@ pub enum SessionError {
     /// An image could not be pinned (`pin-limit`).
     #[error(transparent)]
     Pin(#[from] crate::images::PinError),
+    /// A new file would replace one that exists (a workflow from a template).
+    #[error("{} exists already; choose another file", .0.display())]
+    FileExists(PathBuf),
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -433,6 +436,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Placement { .. } => "placement",
             SessionError::Analysis(_) => "analysis",
             SessionError::Pin(_) => "pin_limit",
+            SessionError::FileExists(_) => "file_exists",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
@@ -1054,6 +1058,44 @@ impl Session {
             None => Layout::default(),
         };
         Ok(())
+    }
+
+    /// Starts a workflow from a template: the workflow file `template` (and
+    /// its layout sidecar, if any) is read, never written, and its content
+    /// is saved as `target`, a file that must not exist yet, which becomes
+    /// the open document. Identifiers are those of the template; relative
+    /// paths in it now resolve against `target`'s folder. An older template
+    /// is migrated in memory and the new file is in the current format.
+    ///
+    /// Nothing changes when the template cannot be read or `target`
+    /// exists (`file_exists`). If writing `target` fails, the template's
+    /// content stays open as an unsaved document.
+    pub fn new_from_template(
+        &mut self,
+        template: &Path,
+        target: &Path,
+    ) -> Result<(), SessionError> {
+        if target.exists() {
+            return Err(SessionError::FileExists(target.to_path_buf()));
+        }
+        let text = std::fs::read_to_string(template).map_err(|source| WorkflowFileError::Read {
+            path: template.to_path_buf(),
+            source,
+        })?;
+        let (workflow, _) = Workflow::from_json_migrating(&text)?;
+        let mut layout = match Layout::load(&layout_path(template)) {
+            LayoutLoad::Loaded(layout) => layout,
+            LayoutLoad::Missing | LayoutLoad::Unusable(_) => Layout::default(),
+        };
+        layout.place_missing_nodes(&workflow, &|node| {
+            defined_ports(&self.registry, &workflow, node)
+        });
+        self.layout_warning = None;
+        self.migrated_from = None;
+        self.disk_hash = None;
+        self.replace_document(workflow, layout, None);
+        self.layout_baseline = Layout::default();
+        self.save(Some(target))
     }
 
     /// Saves the workflow and its layout. With `path`, saves under a new

@@ -165,6 +165,8 @@ export class FakeBackend implements Backend {
   getDocument = () => this.#answer('getDocument', [], () => this.doc);
   newDocument = () => this.#answer('newDocument', [], () => (this.doc = fixtures.emptyDocument()));
   openDocument = (path: string) => this.#answer('openDocument', [path], () => this.doc);
+  newFromTemplate = (template: string, target: string) =>
+    this.#answer('newFromTemplate', [template, target], () => (this.doc = { ...this.doc, path: target, dirty: false }));
   /** What `diskStatus` answers: tests set `modified` to simulate another program. */
   disk: DiskStatus = { status: 'unchanged' };
   /** The file's version `reloadDocument` shows; by default the document itself. */

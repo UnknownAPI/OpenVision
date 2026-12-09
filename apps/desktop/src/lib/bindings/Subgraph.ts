@@ -20,7 +20,12 @@ export type Subgraph = {
 /**
  * Display name. References use the identifier.
  */
-name?: string, description?: string, inputs: { [key in InterfaceId]: WorkflowInput }, outputs: { [key in InterfaceId]: WorkflowOutput }, 
+name?: string, description?: string, 
+/**
+ * Where a library lists the subgraph as a function, `/`-separated
+ * (`Measurement/Regions`); documentation only, never affects a run.
+ */
+category?: string, inputs: { [key in InterfaceId]: WorkflowInput }, outputs: { [key in InterfaceId]: WorkflowOutput }, 
 /**
  * Constant and execution variables local to the subgraph.
  */

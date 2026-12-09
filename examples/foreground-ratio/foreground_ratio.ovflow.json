@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Dark Area Ratio",
   "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
   "inputs": {

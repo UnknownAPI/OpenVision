@@ -114,6 +114,21 @@ fn open_document(state: State<'_, AppState>, path: String) -> CommandResult<Docu
     Ok(session.state())
 }
 
+/// Starts a workflow from a template: `template` is read, never written, and
+/// its content is saved as the new file `target`, which becomes the document.
+#[tauri::command(async)]
+fn new_from_template(
+    state: State<'_, AppState>,
+    template: String,
+    target: String,
+) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session
+        .new_from_template(Path::new(&template), Path::new(&target))
+        .map_err(view)?;
+    Ok(session.state())
+}
+
 /// Saves the document. An ordinary save is refused (`externally_modified`)
 /// when another program changed the file; `overwrite` is the person's
 /// explicit decision to replace it anyway.
@@ -775,6 +790,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_state,
             debug_command,
             debug_run_to,
+            new_from_template,
             e2e_dialog_answer,
             set_breakpoints,
             new_dataset,

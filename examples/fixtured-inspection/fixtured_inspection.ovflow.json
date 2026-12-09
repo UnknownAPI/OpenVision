@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Fixtured inspection",
   "description": "Locates a part in the image, places two regions of interest defined in the part's own frame (a rectangle on the block, a ring around the part) and measures the foreground area inside each in square millimetres. The part passes when the block is complete and the ring is clear. Translation and rotation of the part are followed by the fixture; no part is an invalid inspection, not a rejected part.",
   "inputs": {

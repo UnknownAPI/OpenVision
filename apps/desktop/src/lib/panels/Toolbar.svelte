@@ -9,6 +9,7 @@
   import CircleX from '@lucide/svelte/icons/circle-x';
   import FilePlus from '@lucide/svelte/icons/file-plus';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Moon from '@lucide/svelte/icons/moon';
@@ -39,6 +40,15 @@
   </Button>
   <Button variant="ghost" size="icon-sm" title="Open… (Ctrl+O)" aria-label="Open" onclick={() => model.open()}>
     <FolderOpen />
+  </Button>
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    title="New from template…: a copy of a workflow file as a new file (the template is never changed)"
+    aria-label="New from template"
+    onclick={() => model.newFromTemplate()}
+  >
+    <LayoutTemplate />
   </Button>
   <Button
     variant="ghost"

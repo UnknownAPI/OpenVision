@@ -53,6 +53,7 @@ export const tauriBackend: Backend = {
   getDocument: () => call<DocumentState>('get_document'),
   newDocument: () => call<DocumentState>('new_document'),
   openDocument: (path) => call<DocumentState>('open_document', { path }),
+  newFromTemplate: (template, target) => call<DocumentState>('new_from_template', { template, target }),
   saveDocument: (path, overwrite = false) => call<DocumentState>('save_document', { path, overwrite }),
   diskStatus: () => call<DiskStatus>('disk_status'),
   reloadDocument: () => call<DocumentState>('reload_document'),
@@ -128,6 +129,8 @@ export const tauriBackend: Backend = {
   },
 
   async pickOpenPath() {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
     const selected = await open({ multiple: false, directory: false, filters: WORKFLOW_FILTER });
     return typeof selected === 'string' ? selected : null;
   },
@@ -159,7 +162,10 @@ export const tauriBackend: Backend = {
     }
     return decodePreview(await response.arrayBuffer());
   },
-  pickSavePath: (suggested) =>
-    save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' }),
+  async pickSavePath(suggested) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
+    return save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' });
+  },
   confirm: (message) => ask(message, { title: 'OpenVision Studio', kind: 'warning' }),
 };

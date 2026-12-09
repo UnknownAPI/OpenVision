@@ -359,6 +359,21 @@ export class AppModel {
     await this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target)));
   }
 
+  /**
+   * Starts a workflow from a template: a workflow file chosen as the
+   * template is copied to a new file chosen next, which is opened. The
+   * template itself is never written.
+   */
+  async newFromTemplate(): Promise<void> {
+    if (!(await this.#confirmDiscard())) return;
+    const template = await this.#backend.pickOpenPath();
+    if (!template) return;
+    const name = (template.split(/[\\/]/).pop() ?? 'workflow.ovflow.json').replace(/\.ovflow\.json$/, '');
+    const target = await this.#backend.pickSavePath(`${name}-copy.ovflow.json`);
+    if (!target) return;
+    await this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target)));
+  }
+
   async save(): Promise<void> {
     if (!this.doc) return;
     if (this.doc.path === null) return this.saveAs();

@@ -188,11 +188,14 @@ pub enum EditCommand {
         description: String,
     },
     /// Creates an empty subgraph, or changes the name and description of an
-    /// existing one.
+    /// existing one (and its category, when given; otherwise it is kept).
     SetSubgraph {
         id: SubgraphId,
         name: String,
         description: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        category: Option<String>,
     },
     /// Copies a subgraph under a new identifier: its interface, variables
     /// and nodes, which keep their identifiers. Nothing runs the copy yet.
@@ -333,10 +336,14 @@ pub(crate) fn apply(
             id,
             name,
             description,
+            category,
         } => {
             let subgraph = workflow.subgraphs.entry(id).or_default();
             subgraph.name = name;
             subgraph.description = description;
+            if let Some(category) = category {
+                subgraph.category = normalise_category(&category);
+            }
             Ok(EditEffect::default())
         }
         EditCommand::DuplicateSubgraph { from, to, name } => {
@@ -804,6 +811,16 @@ fn apply_to_graph(
         | EditCommand::SetMetadata { .. } => return Err(EditError::NotAGraphCommand),
     }
     Ok(effect)
+}
+
+/// A category as stored: trimmed parts joined by `/`, empty parts dropped.
+fn normalise_category(category: &str) -> String {
+    category
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 type Nodes = BTreeMap<NodeId, NodeInstance>;

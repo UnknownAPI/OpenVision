@@ -178,7 +178,7 @@
   },
   "layout_dirty": true,
   "layout_warning": null,
-  "migrated_from": null,
+  "migrated_from": 3,
   "node_types": {
     "again": {
       "expressions": {},
@@ -234,7 +234,7 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "value": {
         "default": 1.5,

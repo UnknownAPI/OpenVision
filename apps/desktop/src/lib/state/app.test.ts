@@ -20,6 +20,20 @@ describe('AppModel', () => {
     expect(model.documentEpoch).toBe(1);
   });
 
+  it('starts a workflow from a template as a new file, suggesting a name next to it', async () => {
+    const { model, backend } = await ready();
+    backend.openPath = 'C:\\lib\\part_check.ovflow.json';
+    backend.savePath = 'D:/work/line7.ovflow.json';
+    await model.newFromTemplate();
+    expect(backend.callsTo('pickSavePath')).toEqual([['part_check-copy.ovflow.json']]);
+    expect(backend.callsTo('newFromTemplate')).toEqual([['C:\\lib\\part_check.ovflow.json', 'D:/work/line7.ovflow.json']]);
+    expect(model.doc?.path).toBe('D:/work/line7.ovflow.json');
+    // A cancelled choice of the new file creates nothing.
+    backend.savePath = null;
+    await model.newFromTemplate();
+    expect(backend.callsTo('newFromTemplate')).toHaveLength(1);
+  });
+
   it('sends edits as commands and replaces its document with the answer', async () => {
     const { model, backend } = await ready();
     backend.onEdit = (doc) => {

@@ -165,6 +165,20 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             object(json!({"name": {"type": "string"}}), &[]),
         ),
         spec(
+            "new_from_template",
+            "New workflow from a template",
+            Permission::Write,
+            false,
+            "Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it as a document. The template is read, never written. An existing `path` is refused (`file-exists`).",
+            object(
+                json!({
+                    "template": {"type": "string", "description": "A workflow file under a root."},
+                    "path": {"type": "string", "description": "The new workflow file, under a root."}
+                }),
+                &["template", "path"],
+            ),
+        ),
+        spec(
             "list_documents",
             "List open documents",
             Permission::Read,

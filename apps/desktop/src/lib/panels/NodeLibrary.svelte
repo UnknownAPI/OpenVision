@@ -22,8 +22,10 @@
   const subgraphs = $derived.by(() => {
     const needle = search.trim().toLowerCase();
     return Object.entries(model.doc?.workflow.subgraphs ?? {})
-      .flatMap(([id, subgraph]) => (subgraph ? [{ id, name: subgraph.name || id, description: subgraph.description ?? '' }] : []))
-      .filter((entry) => !needle || `${entry.id} ${entry.name} ${entry.description}`.toLowerCase().includes(needle));
+      .flatMap(([id, subgraph]) => (subgraph ? [{ id, name: subgraph.name || id, description: subgraph.description ?? '', category: subgraph.category ?? '' }] : []))
+      .filter((entry) => !needle || `${entry.id} ${entry.name} ${entry.description} ${entry.category}`.toLowerCase().includes(needle))
+      // By category (uncategorised last), then by name.
+      .sort((a, b) => (a.category === '') !== (b.category === '') ? (a.category === '' ? 1 : -1) : a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   });
 
   // The structured operations the backend can add together with empty
@@ -63,7 +65,12 @@
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto">
     <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Subgraphs of this workflow</div>
-    {#each subgraphs as subgraph (subgraph.id)}
+    {#each subgraphs as subgraph, index (subgraph.id)}
+      {#if subgraph.category !== (subgraphs[index - 1]?.category ?? '') || (index === 0 && subgraph.category)}
+        <div class="px-2 pt-1 text-[10px] text-muted-foreground italic" data-testid="function-category-{subgraph.category || 'none'}">
+          {subgraph.category || 'Other'}
+        </div>
+      {/if}
       <div
         class="group flex cursor-grab items-start gap-1 px-2 py-1 hover:bg-accent"
         class:bg-accent={model.scope === subgraph.id}

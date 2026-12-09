@@ -399,7 +399,7 @@ fn subgraphs_and_operations_round_trip_through_the_file_format() {
 }
 
 #[test]
-fn files_of_both_earlier_format_versions_are_migrated() {
+fn files_of_every_earlier_format_version_are_migrated() {
     let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("data");
@@ -411,6 +411,7 @@ fn files_of_both_earlier_format_versions_are_migrated() {
         ("milestone-1", "foreground_ratio.ovflow.json", 1),
         ("milestone-2", "foreground_ratio.ovflow.json", 2),
         ("milestone-2", "dimensional_inspection.ovflow.json", 2),
+        ("milestone-3", "foreground_ratio.ovflow.json", 3),
     ] {
         let (migrated, migration) = read(folder, file);
         assert_eq!(
@@ -431,10 +432,32 @@ fn files_of_both_earlier_format_versions_are_migrated() {
         assert_eq!(migration, None);
         assert_eq!(again, migrated);
     }
-    // Both versions of the same workflow migrate to the same nodes.
+    // Every version of the same workflow migrates to the same nodes.
     assert_eq!(
         read("milestone-1", "foreground_ratio.ovflow.json").0.nodes,
         read("milestone-2", "foreground_ratio.ovflow.json").0.nodes
+    );
+    assert_eq!(
+        read("milestone-2", "foreground_ratio.ovflow.json").0.nodes,
+        read("milestone-3", "foreground_ratio.ovflow.json").0.nodes
+    );
+    // A version-3 file with subgraphs: only the version changes (3 -> 4
+    // adds the optional ).
+    let text = std::fs::read_to_string(
+        data.join("milestone-3")
+            .join("component_inspection.ovflow.json"),
+    )
+    .unwrap();
+    let (migrated, migration) = Workflow::from_json_migrating(&text).unwrap();
+    assert_eq!(migration.map(|m| m.from), Some(3));
+    assert!(!migrated.subgraphs.is_empty());
+    assert!(migrated.subgraphs.values().all(|s| s.category.is_empty()));
+    let restamped =
+        Workflow::from_json(&text.replacen("\"format_version\": 3", "\"format_version\": 4", 1))
+            .unwrap();
+    assert_eq!(
+        migrated, restamped,
+        "the migration only restamps the version"
     );
 }
 

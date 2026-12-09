@@ -506,3 +506,48 @@ fn subgraphs_are_indexed_as_functions_with_their_uses_and_dependencies() {
         EditError::UnknownSubgraph(subgraph("ghost"))
     );
 }
+
+#[test]
+fn a_function_category_is_set_normalised_kept_and_never_changes_a_run() {
+    let mut s = session();
+    build(&mut s);
+    let before = s.run().unwrap().report.outputs.clone();
+    s.transact(
+        None,
+        vec![command(
+            json!({"op": "set_subgraph", "id": "scale", "name": "Scale",
+            "description": "Multiplies by a factor.", "category": " Arithmetic / / Scaling "}),
+        )],
+    )
+    .unwrap();
+    assert_eq!(
+        s.state().workflow.subgraphs[&subgraph("scale")].category,
+        "Arithmetic/Scaling"
+    );
+    // Without a category the command keeps the one there is.
+    s.transact(
+        None,
+        vec![command(
+            json!({"op": "set_subgraph", "id": "scale", "name": "Scaled",
+            "description": ""}),
+        )],
+    )
+    .unwrap();
+    let state = s.state();
+    assert_eq!(
+        state.workflow.subgraphs[&subgraph("scale")].category,
+        "Arithmetic/Scaling"
+    );
+    let text = state.workflow.to_json().unwrap();
+    assert!(text.contains("\"category\": \"Arithmetic/Scaling\""));
+    assert!(text.contains("\"format_version\": 4"));
+    let after = s.run().unwrap().report.outputs.clone();
+    assert_eq!(format!("{before:?}"), format!("{after:?}"));
+    // One undo step each.
+    s.undo().unwrap();
+    s.undo().unwrap();
+    assert_eq!(
+        s.state().workflow.subgraphs[&subgraph("scale")].category,
+        ""
+    );
+}

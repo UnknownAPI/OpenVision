@@ -281,6 +281,7 @@ impl AgentService {
             "list_files" => json(self.list_files(&args)?),
             "open_workflow" => json(self.open_workflow(&args)?),
             "new_workflow" => json(self.new_workflow(&args)?),
+            "new_from_template" => json(self.new_from_template(&args)?),
             "list_documents" => json(self.list_documents()),
             "close_workflow" => json(self.close_workflow(&args)?),
             "inspect_workflow" => json(self.inspect_workflow(&args)?),
@@ -720,6 +721,22 @@ impl AgentService {
         let id = self.add_document(session)?;
         let summary = self.summary_of(&id, &self.documents[&id].session);
         Ok(result("new_workflow", summary))
+    }
+
+    fn new_from_template(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let template = self.config.existing(string(args, "template")?)?;
+        let path = string(args, "path")?;
+        if !path.ends_with(".ovflow.json") {
+            return Err(ToolError::invalid_arguments(
+                "a workflow file name ends in `.ovflow.json`",
+            ));
+        }
+        let target = self.config.writable(path)?;
+        let mut session = self.session();
+        session.new_from_template(&template, &target)?;
+        let id = self.add_document(session)?;
+        let summary = self.summary_of(&id, &self.documents[&id].session);
+        Ok(result("new_from_template", summary))
     }
 
     fn list_documents(&self) -> Value {

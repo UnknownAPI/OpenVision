@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Width tolerances",
   "description": "Checks every measured width against a nominal value: a loop over a list that maps (deviations), filters (the widths within tolerance) and reduces (the worst deviation).",
   "inputs": {

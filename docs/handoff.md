@@ -155,7 +155,11 @@ specification; partial rows and what each still lacks):
       checks, local Windows): create, import folder and files, thumbnails,
       classify, tag, filter, run a sample, batch, batch cancel, reopen.
       File dialogs answered through `OV_E2E_DIALOG_ANSWERS` (debug only).
-- [ ] 44 (done, gaps): function categories, templates.
+- [x] 44 (done, gaps): function categories (workflow format 4: a
+      subgraph's `category`, migrated from 3 by restamping; examples
+      stamped 4), a workflow from a template (session, Tauri, MCP
+      `new_from_template`, toolbar). Still open: importing a function from
+      another workflow; cross-project libraries.
 - [ ] 46 MCP: audit and gaps (batch cancel, sample images, overlays).
 - [ ] 53 performance and memory: the measurement list of spec §26.
 - [ ] 54 macOS: CI feasibility, honest documentation.

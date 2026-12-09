@@ -2280,3 +2280,43 @@ fn a_debug_run_pauses_and_presents_the_values_computed_so_far() {
     assert!(run.node_outputs.contains_key(&node("threshold")));
     assert!(s.image(newer).is_err(), "a finished run replaces the pause");
 }
+
+#[test]
+fn a_workflow_from_a_template_is_a_new_file_and_the_template_is_never_written() {
+    let project = TempProject::new("template");
+    let template = project.workflow();
+    let template_bytes = std::fs::read(&template).unwrap();
+    let layout_bytes = std::fs::read(project.layout()).unwrap();
+    let target = project.0.join("line_7.ovflow.json");
+    let mut s = session();
+    s.new_from_template(&template, &target).unwrap();
+    assert_eq!(s.path(), Some(target.as_path()));
+    assert!(!s.is_dirty(), "the new file holds the document");
+    let state = s.state();
+    let from =
+        ov_engine::Workflow::from_json(std::str::from_utf8(&template_bytes).unwrap()).unwrap();
+    assert_eq!(
+        state.workflow.nodes.keys().collect::<Vec<_>>(),
+        from.nodes.keys().collect::<Vec<_>>(),
+        "identifiers are kept"
+    );
+    assert!(
+        layout_path(&target).exists(),
+        "the layout is copied with it"
+    );
+    // Editing and saving the new document never touches the template.
+    add(&mut s, "std.math.add");
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(&template).unwrap(), template_bytes);
+    assert_eq!(std::fs::read(project.layout()).unwrap(), layout_bytes);
+    // An existing file is never replaced, the template included.
+    for existing in [&target, &template] {
+        let error = s.new_from_template(&template, existing).unwrap_err();
+        assert_eq!(ov_session::ErrorView::from(&error).kind, "file_exists");
+    }
+    assert_eq!(
+        s.path(),
+        Some(target.as_path()),
+        "a refused template leaves the document open"
+    );
+}

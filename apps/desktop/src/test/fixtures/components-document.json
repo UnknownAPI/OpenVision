@@ -949,7 +949,7 @@
   "workflow": {
     "description": "Inspects every detected component of a part with one reusable subgraph and judges the part: the expected number of components, each width against its tolerance, statistics of the accepted ones. The detections are supplied as data; detecting them in an image is not part of this example.",
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "expected_count": {
         "default": 4,

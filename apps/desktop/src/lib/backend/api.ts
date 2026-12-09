@@ -47,6 +47,8 @@ export interface Backend {
   getDocument(): Promise<DocumentState>;
   newDocument(): Promise<DocumentState>;
   openDocument(path: string): Promise<DocumentState>;
+  /** A new workflow file `target` with the content of `template`, which is never written. */
+  newFromTemplate(template: string, target: string): Promise<DocumentState>;
   /**
    * `null` saves to the document's current path. Refused with
    * `externally_modified` when another program changed the file, unless

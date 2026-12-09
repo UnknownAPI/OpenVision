@@ -27,7 +27,7 @@ position: Position | null, } | { "op": "insert_node", id: NodeId | null, node: N
 /**
  * Identifier of the subgraph to create.
  */
-subgraph: SubgraphId, name: string, description: string, node: NodeId | null, within: SubgraphId | null, } | { "op": "set_metadata", name: string, description: string, } | { "op": "set_subgraph", id: SubgraphId, name: string, description: string, } | { "op": "duplicate_subgraph", from: SubgraphId, to: SubgraphId, 
+subgraph: SubgraphId, name: string, description: string, node: NodeId | null, within: SubgraphId | null, } | { "op": "set_metadata", name: string, description: string, } | { "op": "set_subgraph", id: SubgraphId, name: string, description: string, category?: string, } | { "op": "duplicate_subgraph", from: SubgraphId, to: SubgraphId, 
 /**
  * Display name of the copy (default: that of `from`).
  */

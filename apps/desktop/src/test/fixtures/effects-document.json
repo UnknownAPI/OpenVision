@@ -391,7 +391,7 @@
   "workflow": {
     "description": "A square root that cannot fail: a `try` around a requirement with a fallback, a state variable that counts steps, and journal entries (an effect) in a stated order.",
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "value": {
         "default": 3.0,

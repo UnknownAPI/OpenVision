@@ -81,6 +81,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `list_files` | read | Workflow (`.ovflow.json`) and test suite (`.ovtest.json`) files under the roots; paginated. |
 | `open_workflow` | read | Opens a workflow file as a document (`d1`, `d2`, …). |
 | `new_workflow` | read | Opens an empty document. |
+| `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 | `list_documents` | read | Open documents with revision, dirty flag, validity and last run status. |
 | `close_workflow` | read | Closes a document; refuses with `unsaved-changes` unless `discard_changes`. |
 | `inspect_workflow` | read | Views of a document; see below. |
@@ -305,9 +306,11 @@ presentation. No handler reimplements one.
 | Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
 | Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |
 | Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch` | `run_batch` | `ov batch` |
-| Functions (subgraph uses, duplication) | `ov_session::function_index`, `duplicate_subgraph` | in `DocumentState::functions`; `apply_edit` | view `functions`; `edit_workflow` | — |
+| Functions (subgraph uses, duplication, categories) | `ov_session::function_index`, `duplicate_subgraph`, `set_subgraph` with `category` | in `DocumentState::functions`; `apply_edit` | view `functions`; `edit_workflow` | — |
+| A workflow from a template | `Session::new_from_template` | `new_from_template` | `new_from_template` | — (copy the file) |
 | Copy and paste | `Session::copy_nodes`, `paste_commands` | `copy_nodes`, `paste_commands` | — (an agent sends the commands directly) | — |
-| Debugging | `ov_engine::DebugControl`, `Session::pause_view` | `debug_workflow`, `debug_state`, `debug_command`, `set_breakpoints` | not offered (interactive) | — |
+| Debugging | `ov_engine::DebugControl`, `Session::pause_view` | `debug_workflow`, `debug_state`, `debug_command`, `set_breakpoints`, `debug_run_to` | not offered (interactive) | — |
+| Dataset thumbnails | `OpenDataset::thumbnail` with the host's reader | `ovimage://…/sample/<id>` | not offered (an agent reads a sample's image by running the workflow, `get_image`) | — |
 | Recompute policy | `ov_session::recompute_policy` | in `DocumentState::recompute` | in the document state | — |
 
 Presentation only, with no semantic service and nothing to offer agents:
