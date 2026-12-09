@@ -385,8 +385,11 @@ The `arguments` of a few tools:
 - `demonstration.rs` and `evaluation.rs` run the demonstration and the
   evaluation harness.
 
-All of them ran on Linux. Windows CI runs the headless test job, which includes
-them. macOS has not been tested.
+All of them pass in the Linux container and in the headless CI job on
+`windows-latest` (GitHub Actions, run 48288303511 on `da53074`: 13 of the 14
+`service.rs` tests, as the symbolic-link test is Unix-only, and all of
+`stdio.rs`, `demonstration.rs` and `evaluation.rs`). macOS has not been
+tested.
 
 ## Limitations
 
