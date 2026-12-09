@@ -124,7 +124,9 @@
   function opened(event: MouseEvent) {
     const control = (event.target as Element | null)?.closest('[data-open-subgraph]');
     const subgraph = control?.getAttribute('data-open-subgraph');
-    if (subgraph) model.enterSubgraph(subgraph);
+    // Opened from the node that runs it, the canvas shows that node's run.
+    const node = control?.closest('[data-id]')?.getAttribute('data-id') ?? null;
+    if (subgraph) model.enterSubgraph(subgraph, node);
   }
 </script>
 

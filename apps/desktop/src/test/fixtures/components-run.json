@@ -1,0 +1,661 @@
+{
+  "node_outputs": {
+    "accepted": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "count_ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": true
+      }
+    ],
+    "defects": [
+      {
+        "image": null,
+        "port": "result",
+        "value": 0
+      }
+    ],
+    "each": [
+      {
+        "image": null,
+        "port": "deviation",
+        "value": {
+          "items": [
+            0.0,
+            0.09999999999999964,
+            -0.09999999999999964,
+            0.05000000000000071
+          ],
+          "kind": "list",
+          "len": 4,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "image": null,
+        "port": "ok",
+        "value": {
+          "items": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "kind": "list",
+          "len": 4,
+          "type": {
+            "args": [
+              "core.bool"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "image": null,
+        "port": "worst",
+        "value": 0.09999999999999964
+      },
+      {
+        "image": null,
+        "port": "kept",
+        "value": {
+          "items": [
+            10.0,
+            10.1,
+            9.9,
+            10.05
+          ],
+          "kind": "list",
+          "len": 4,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      }
+    ],
+    "report": [
+      {
+        "image": null,
+        "port": "value",
+        "value": {
+          "fields": [
+            {
+              "name": "count",
+              "value": 4
+            },
+            {
+              "name": "mean",
+              "value": 10.0125
+            },
+            {
+              "name": "smallest",
+              "value": 9.9
+            },
+            {
+              "name": "largest",
+              "value": 10.1
+            },
+            {
+              "name": "worst_deviation",
+              "value": 0.09999999999999964
+            }
+          ],
+          "kind": "struct",
+          "type": "example.dimension_report"
+        }
+      }
+    ],
+    "stats": [
+      {
+        "image": null,
+        "port": "largest",
+        "value": 10.1
+      },
+      {
+        "image": null,
+        "port": "mean",
+        "value": 10.0125
+      },
+      {
+        "image": null,
+        "port": "smallest",
+        "value": 9.9
+      },
+      {
+        "image": null,
+        "port": "recovered",
+        "value": false
+      }
+    ],
+    "verdict": [
+      {
+        "image": null,
+        "port": "ok",
+        "value": true
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "count_ok",
+        "node_type": "std.logic.equal",
+        "outputs": {
+          "result": "true"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "iteration": 0,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "measured",
+                "node_type": "std.control.require",
+                "outputs": {
+                  "value": "10"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "nested": [
+                  {
+                    "duration_ns": 0,
+                    "nodes": [
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "deviation",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "0"
+                        },
+                        "status": "ok"
+                      },
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "ok",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "true"
+                        },
+                        "status": "ok"
+                      }
+                    ],
+                    "status": "completed",
+                    "subgraph": "judge"
+                  }
+                ],
+                "node": "judge",
+                "node_type": "core.call",
+                "outputs": {
+                  "deviation": "0",
+                  "ok": "true"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "worst",
+                "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "inspect_component"
+          },
+          {
+            "duration_ns": 0,
+            "iteration": 1,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "measured",
+                "node_type": "std.control.require",
+                "outputs": {
+                  "value": "10.1"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "nested": [
+                  {
+                    "duration_ns": 0,
+                    "nodes": [
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "deviation",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "0.09999999999999964"
+                        },
+                        "status": "ok"
+                      },
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "ok",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "true"
+                        },
+                        "status": "ok"
+                      }
+                    ],
+                    "status": "completed",
+                    "subgraph": "judge"
+                  }
+                ],
+                "node": "judge",
+                "node_type": "core.call",
+                "outputs": {
+                  "deviation": "0.09999999999999964",
+                  "ok": "true"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "worst",
+                "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0.09999999999999964"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "inspect_component"
+          },
+          {
+            "duration_ns": 0,
+            "iteration": 2,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "measured",
+                "node_type": "std.control.require",
+                "outputs": {
+                  "value": "9.9"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "nested": [
+                  {
+                    "duration_ns": 0,
+                    "nodes": [
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "deviation",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "-0.09999999999999964"
+                        },
+                        "status": "ok"
+                      },
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "ok",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "true"
+                        },
+                        "status": "ok"
+                      }
+                    ],
+                    "status": "completed",
+                    "subgraph": "judge"
+                  }
+                ],
+                "node": "judge",
+                "node_type": "core.call",
+                "outputs": {
+                  "deviation": "-0.09999999999999964",
+                  "ok": "true"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "worst",
+                "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0.09999999999999964"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "inspect_component"
+          },
+          {
+            "duration_ns": 0,
+            "iteration": 3,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "measured",
+                "node_type": "std.control.require",
+                "outputs": {
+                  "value": "10.05"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "nested": [
+                  {
+                    "duration_ns": 0,
+                    "nodes": [
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "deviation",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "0.05000000000000071"
+                        },
+                        "status": "ok"
+                      },
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "ok",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "true"
+                        },
+                        "status": "ok"
+                      }
+                    ],
+                    "status": "completed",
+                    "subgraph": "judge"
+                  }
+                ],
+                "node": "judge",
+                "node_type": "core.call",
+                "outputs": {
+                  "deviation": "0.05000000000000071",
+                  "ok": "true"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "worst",
+                "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0.09999999999999964"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "inspect_component"
+          }
+        ],
+        "node": "each",
+        "node_type": "core.for_each",
+        "outputs": {
+          "deviation": "[0, 0.09999999999999964, -0.09999999999999964, 0.05000000000000071]",
+          "kept": "[10, 10.1, 9.9, 10.05]",
+          "ok": "[true, true, true, true]",
+          "worst": "0.09999999999999964"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "defects",
+        "node_type": "std.value.identity",
+        "outputs": {
+          "result": "0"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "label": "body",
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "high",
+                "node_type": "std.optional.require",
+                "outputs": {
+                  "value": "10.1"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "low",
+                "node_type": "std.optional.require",
+                "outputs": {
+                  "value": "9.9"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "mean",
+                "node_type": "std.value.identity",
+                "outputs": {
+                  "result": "10.0125"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "statistics"
+          }
+        ],
+        "node": "stats",
+        "node_type": "core.try",
+        "outputs": {
+          "largest": "10.1",
+          "mean": "10.0125",
+          "recovered": "false",
+          "smallest": "9.9"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "report",
+        "node_type": "example.dimension_report.make",
+        "outputs": {
+          "value": "{count: 4, mean: 10.0125, smallest: 9.9, largest: 10.1, worst_deviation: 0.09999999999999964}"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "label": "case every",
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "all",
+                "node_type": "std.list.all",
+                "outputs": {
+                  "result": "true"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "ok",
+                "node_type": "std.logic.and",
+                "outputs": {
+                  "result": "true"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "every_within"
+          }
+        ],
+        "node": "verdict",
+        "node_type": "core.match",
+        "outputs": {
+          "ok": "true"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "accepted",
+        "node_type": "std.logic.and",
+        "outputs": {
+          "result": "true"
+        },
+        "status": "ok"
+      }
+    ],
+    "outputs": {
+      "accepted": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": true
+      },
+      "count_ok": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": true
+      },
+      "defects": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": 0
+      },
+      "deviations": {
+        "unit": "mm",
+        "validity": {
+          "state": "valid"
+        },
+        "value": {
+          "items": [
+            0.0,
+            0.09999999999999964,
+            -0.09999999999999964,
+            0.05000000000000071
+          ],
+          "kind": "list",
+          "len": 4,
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      "report": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": {
+          "fields": [
+            {
+              "name": "count",
+              "value": 4
+            },
+            {
+              "name": "mean",
+              "value": 10.0125
+            },
+            {
+              "name": "smallest",
+              "value": 9.9
+            },
+            {
+              "name": "largest",
+              "value": 10.1
+            },
+            {
+              "name": "worst_deviation",
+              "value": 0.09999999999999964
+            }
+          ],
+          "kind": "struct",
+          "type": "example.dimension_report"
+        }
+      },
+      "statistics_recovered": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": false
+      }
+    },
+    "status": "completed",
+    "total_duration_ns": 0,
+    "trace_level": "debug"
+  },
+  "revision": 1
+}

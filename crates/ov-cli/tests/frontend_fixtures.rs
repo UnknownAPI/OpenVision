@@ -405,6 +405,32 @@ fn frontend_fixtures_match_the_backend() {
         &mut stale,
     );
 
+    // Calls inside iterations: three levels of nested runs, once with every
+    // component good and once with a width that is not a measurement.
+    let mut components = self::session();
+    components
+        .open(&repo(
+            "examples/component-inspection/component_inspection.ovflow.json",
+        ))
+        .unwrap();
+    let mut document = serde_json::to_value(components.state()).unwrap();
+    document["path"] = Value::from("component_inspection.ovflow.json");
+    check("components-document.json", &json(&document), &mut stale);
+    check(
+        "components-run.json",
+        &json(&components.run().unwrap()),
+        &mut stale,
+    );
+    components.update_layout(LayoutUpdate::SetRunInput {
+        id: ov_core::InterfaceId::new("widths").unwrap(),
+        value: Some(serde_json::from_str("[10.0, -1.0, 9.875]").unwrap()),
+    });
+    check(
+        "components-failed-run.json",
+        &json(&components.run().unwrap()),
+        &mut stale,
+    );
+
     // A run in which a node fails: later nodes are skipped and the published
     // outputs are invalid, which is not the same as a rejected part.
     let mut failing = self::session();

@@ -1495,3 +1495,189 @@ fn a_patch_is_applied_to_a_workflow_file_or_refused_without_writing() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+// ------------------------------------------ the component inspection example
+
+const COMPONENTS: &str = "examples/component-inspection/component_inspection.ovflow.json";
+
+#[test]
+fn the_component_inspection_suite_passes() {
+    let suite = repo("examples/component-inspection/component_inspection.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 10);
+}
+
+#[test]
+fn a_test_case_states_the_kind_of_error_it_expects() {
+    let dir = std::env::temp_dir().join(format!("ov-cli-kind-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(
+        repo(COMPONENTS),
+        dir.join("component_inspection.ovflow.json"),
+    )
+    .unwrap();
+    let suite = dir.join("kind.ovtest.json");
+    std::fs::write(
+        &suite,
+        r#"{"format": "openvision.test", "format_version": 1,
+            "workflow": "component_inspection.ovflow.json",
+            "cases": [{"name": "stopped by the budget", "status": "failed",
+                       "budget": {"max_loop_iterations": 2}, "error_kind": "cancelled"}]}"#,
+    )
+    .unwrap();
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let report = stdout_json(&output);
+    let failure = report["cases"][0]["failures"][0].as_str().unwrap();
+    assert!(
+        failure.contains("`cancelled`") && failure.contains("budget"),
+        "{failure}"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_nested_run_is_reported_as_a_tree_and_as_events_at_the_level_asked_for() {
+    let workflow = repo(COMPONENTS);
+    let path = workflow.to_str().unwrap();
+
+    let report = stdout_json(&ov(&["run", path, "--json"]));
+    assert_eq!(report["schema"], "openvision.run");
+    assert_eq!(report["trace_level"], "normal");
+    let each = report["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["node"] == "each")
+        .unwrap();
+    assert_eq!(each["nested"].as_array().unwrap().len(), 4);
+    assert!(each["exclusive_duration_ns"].as_u64() <= each["duration_ns"].as_u64());
+    // A call inside an iteration: three levels.
+    let judge = &each["nested"][2]["nodes"][1];
+    assert_eq!(judge["node"], "judge");
+    assert_eq!(judge["nested"][0]["subgraph"], "judge");
+    assert!(judge.get("outputs").is_none(), "values only at level debug");
+
+    let debug = stdout_json(&ov(&["run", path, "--trace", "debug", "--json"]));
+    let each = debug["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["node"] == "each")
+        .unwrap();
+    assert_eq!(each["nested"][1]["nodes"][1]["outputs"]["ok"], "true");
+
+    let minimal = stdout_json(&ov(&["run", path, "--trace", "minimal", "--json"]));
+    assert_eq!(minimal["status"], "completed");
+    assert_eq!(minimal["nodes"].as_array().unwrap().len(), 0);
+    assert_eq!(minimal["outputs"]["accepted"]["value"], true);
+
+    let trace = stdout_json(&ov(&["run", path, "--events", "--json"]));
+    assert_eq!(trace["schema"], "openvision.trace");
+    let events = trace["events"].as_array().unwrap();
+    let at = |path: &str| {
+        events
+            .iter()
+            .find(|event| event["path"] == path)
+            .unwrap_or_else(|| panic!("no event at {path}"))
+    };
+    let inner = at("each[2]/judge[judge]/ok");
+    assert_eq!(inner["kind"], "node");
+    assert_eq!(inner["depth"], 2);
+    assert_eq!(inner["parent"], at("each[2]/judge[judge]")["id"]);
+    assert_eq!(
+        at("each[2]/judge[judge]")["parent"],
+        at("each[2]/judge")["id"]
+    );
+    assert_eq!(at("verdict[case every]")["subgraph"], "every_within");
+    assert_eq!(at("stats[body]")["status"], "completed");
+
+    // The bound on the trace is set from the command line and reported.
+    let bounded = stdout_json(&ov(&["run", path, "--max-trace-entries", "6", "--json"]));
+    assert_eq!(bounded["status"], "completed");
+    assert_eq!(bounded["trace_truncated"], true);
+}
+
+#[test]
+fn the_component_inspection_is_patched_validated_and_rerun_without_a_gui() {
+    let dir = std::env::temp_dir().join(format!("ov-cli-components-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let workflow = dir.join("component_inspection.ovflow.json");
+    std::fs::copy(repo(COMPONENTS), &workflow).unwrap();
+    let path = workflow.to_str().unwrap();
+    let patch = repo("examples/component-inspection/publish_inspected.ovpatch.json");
+    let patch = patch.to_str().unwrap();
+
+    let before = stdout_json(&ov(&["run", path, "--json"]));
+    assert!(before["outputs"].get("inspected").is_none());
+    let hash = stdout_json(&ov(&["inspect", path, "--json"]))["content_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let applied = ov(&["patch", path, patch, "--expect-hash", &hash, "--json"]);
+    assert!(
+        applied.status.success(),
+        "{}",
+        String::from_utf8_lossy(&applied.stderr)
+    );
+    let applied = stdout_json(&applied);
+    assert_eq!(
+        (&applied["applied"], &applied["written"]),
+        (&true.into(), &true.into())
+    );
+    let node = applied["resolved"]["count"].as_str().unwrap().to_owned();
+
+    let validation = stdout_json(&ov(&["validate", path, "--json"]));
+    assert_eq!(validation["valid"], true);
+    assert_eq!(validation["content_hash"], applied["content_hash"]);
+
+    let after = stdout_json(&ov(&["run", path, "--json"]));
+    assert_eq!(after["status"], "completed");
+    assert_eq!(after["outputs"]["inspected"]["value"], 4);
+    assert_eq!(after["outputs"]["accepted"], before["outputs"]["accepted"]);
+    assert!(
+        after["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n["node"] == node.as_str()),
+        "the node the patch added ran"
+    );
+
+    // The patch was written against the workflow as it was: applying it
+    // again with the hash that was read then is refused.
+    let again = ov(&["patch", path, patch, "--expect-hash", &hash, "--json"]);
+    assert_eq!(again.status.code(), Some(1));
+    assert_eq!(stdout_json(&again)["error"]["code"], "stale-content");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_cancelled_component_inspection_is_invalid_and_says_so() {
+    use ov_engine::{Executor, RunOptions, RunStatus, Validity, Workflow, compile};
+
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    let text = std::fs::read_to_string(repo(COMPONENTS)).unwrap();
+    let workflow = Workflow::from_json(&text).unwrap();
+    let mut executor = Executor::new(compile(&workflow, &registry).plan.unwrap()).unwrap();
+
+    let options = RunOptions::default();
+    options.cancel.cancel();
+    let report = executor.run(&Default::default(), &options);
+    assert_eq!(report.status, RunStatus::Cancelled);
+    for (id, output) in &report.outputs {
+        assert!(
+            matches!(output.validity, Validity::Invalid { .. }),
+            "`{id}` of a cancelled run is not a result"
+        );
+    }
+
+    // The same executor runs again once nothing asks it to stop.
+    let report = executor.run(&Default::default(), &RunOptions::default());
+    assert_eq!(report.status, RunStatus::Completed);
+}

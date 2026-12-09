@@ -650,3 +650,224 @@ fn a_loop_cannot_run_the_subgraph_it_is_in() {
     assert!(codes(&result.diagnostics).contains(&"recursive-subgraph"));
     assert!(result.plan.is_none());
 }
+
+// ---------------------------------------------------------------- traces
+
+fn all_nodes(nodes: &[ov_engine::NodeReport], into: &mut Vec<ov_engine::NodeReport>) {
+    for node in nodes {
+        into.push(node.clone());
+        for run in &node.nested {
+            all_nodes(&run.nodes, into);
+        }
+    }
+}
+
+#[test]
+fn exclusive_time_counts_nothing_twice() {
+    let wf = standard();
+    let registry = registry();
+    let mut executor = executor(&wf, &registry);
+    let report = executor.run(&inputs_of(&[1, 2, 3], 0), &RunOptions::default());
+    assert_eq!(report.status, RunStatus::Completed);
+
+    let each = node_report(&report, "each");
+    let inside: std::time::Duration = each.nested.iter().map(|run| run.duration).sum();
+    assert_eq!(
+        each.exclusive_duration,
+        each.duration.saturating_sub(inside)
+    );
+    assert!(each.exclusive_duration <= each.duration);
+
+    // A node that runs no subgraph cost what it took.
+    let mut nodes = Vec::new();
+    all_nodes(&report.nodes, &mut nodes);
+    assert_eq!(nodes.len(), 1 + 3 * 5);
+    for node in nodes.iter().filter(|node| node.nested.is_empty()) {
+        assert_eq!(node.exclusive_duration, node.duration);
+    }
+    // The sum over every node at every depth stays within the run.
+    let exclusive: std::time::Duration = nodes.iter().map(|node| node.exclusive_duration).sum();
+    assert!(exclusive <= report.total_duration);
+    // The inclusive sum would count the body nodes twice.
+    let inclusive: std::time::Duration = nodes.iter().map(|node| node.duration).sum();
+    assert!(inclusive >= exclusive);
+}
+
+#[test]
+fn trace_levels_decide_how_much_a_report_describes() {
+    let wf = standard();
+    let registry = registry();
+    let mut executor = executor(&wf, &registry);
+
+    let mut options = RunOptions::default();
+    options.trace.level = ov_engine::TraceLevel::Minimal;
+    let report = executor.run(&inputs_of(&[1, 2, 3], 0), &options);
+    assert_eq!(report.status, RunStatus::Completed);
+    assert_eq!(
+        int(&report, "total"),
+        6,
+        "the result does not depend on the level"
+    );
+    assert!(report.nodes.is_empty(), "nothing failed");
+    assert_eq!(report.trace_level, ov_engine::TraceLevel::Minimal);
+    assert!(!report.trace_truncated, "nothing was asked for");
+
+    // What fails is described at every level.
+    let report = executor.run(&inputs_of(&[1, -2, 3], 0), &options);
+    assert_eq!(report.status, RunStatus::Failed);
+    assert_eq!(report.nodes.len(), 1);
+    let each = &report.nodes[0];
+    assert_eq!(each.nested.len(), 1, "only the iteration that failed");
+    assert_eq!(each.nested[0].iteration, Some(1));
+    assert_eq!(each.nested_omitted, 1);
+    assert_eq!(each.nested[0].nodes.len(), 1);
+    assert_eq!(each.nested[0].nodes[0].node, NodeId::new("check").unwrap());
+
+    options.trace.level = ov_engine::TraceLevel::Normal;
+    let report = executor.run(&inputs_of(&[1, 2, 3], 0), &options);
+    let each = node_report(&report, "each");
+    assert_eq!(each.nested.len(), 3);
+    assert!(each.outputs.is_empty());
+    assert!(
+        each.nested[0]
+            .nodes
+            .iter()
+            .all(|node| node.outputs.is_empty())
+    );
+
+    options.trace.level = ov_engine::TraceLevel::Debug;
+    options.trace.max_value_chars = 6;
+    let report = executor.run(&inputs_of(&[1, 2, 3], 0), &options);
+    let each = node_report(&report, "each");
+    assert_eq!(each.outputs["acc"], "6");
+    assert_eq!(
+        each.outputs["shifted"], "[101, …",
+        "values are cut, not kept whole"
+    );
+    let sum = each.nested[2]
+        .nodes
+        .iter()
+        .find(|node| node.node.as_str() == "sum")
+        .unwrap();
+    assert_eq!(sum.outputs["sum"], "6", "the third iteration is told apart");
+}
+
+#[test]
+fn a_trace_is_bounded_over_the_whole_run() {
+    // Two levels of loops: 20 rows of 20 cells would be 2000 node entries.
+    let wf = workflow(json!({
+        "inputs": {"table": {"type": {"type": "core.list", "args": [list_of_int()]}}},
+        "outputs": {"sums": {"type": list_of_int(), "source": {"node": "rows", "port": "sum"}}},
+        "subgraphs": {
+            "step": step(),
+            "row": {
+                "inputs": {"row": {"type": list_of_int()}},
+                "outputs": {"sum": {"type": "core.int", "source": {"node": "cells", "port": "acc"}}},
+                "nodes": {"cells": {"for_each": {"body": "step", "item": "item", "carry": ["acc"],
+                                                  "max_iterations": 100},
+                                    "inputs": {"items": {"input": "row"}}}}
+            }
+        },
+        "nodes": {"rows": {"for_each": {"body": "row", "item": "row", "max_iterations": 100},
+                           "inputs": {"items": {"input": "table"}}}}
+    }));
+    let registry = registry();
+    let mut executor = executor(&wf, &registry);
+    let table = Value::list(
+        ov_core::Type::list(ov_core::Type::Named(ov_core::core_types::INT.clone())),
+        (0..20)
+            .map(|_| {
+                Value::list(
+                    ov_core::Type::Named(ov_core::core_types::INT.clone()),
+                    (0..20).map(Value::Int).collect(),
+                )
+                .unwrap()
+            })
+            .collect(),
+    )
+    .unwrap();
+    let inputs = [(ov_core::InterfaceId::new("table").unwrap(), table)]
+        .into_iter()
+        .collect();
+
+    let mut options = RunOptions::default();
+    options.trace.max_entries = 150;
+    let report = executor.run(&inputs, &options);
+    assert_eq!(
+        report.status,
+        RunStatus::Completed,
+        "the bound is on the report"
+    );
+    assert!(report.trace_truncated);
+    let mut nodes = Vec::new();
+    all_nodes(&report.nodes, &mut nodes);
+    assert!(nodes.len() <= 1 + 150, "{} entries", nodes.len());
+    let omitted: u64 = nodes.iter().map(|node| node.nested_omitted).sum();
+    assert!(omitted > 0);
+
+    // Without the bound everything the per-node bound admits is there.
+    let report = executor.run(&inputs, &RunOptions::default());
+    assert!(!report.trace_truncated);
+}
+
+#[test]
+fn trace_events_give_every_execution_an_identity_and_a_parent() {
+    let wf = standard();
+    let registry = registry();
+    let mut executor = executor(&wf, &registry);
+    let report = executor.run(&inputs_of(&[1, 2], 0), &RunOptions::default());
+    let events = ov_engine::trace_events(&report);
+
+    assert_eq!(events.len(), 1 + 2 * (1 + 5));
+    for (index, event) in events.iter().enumerate() {
+        assert_eq!(event.id, index);
+        if let Some(parent) = event.parent {
+            assert!(parent < index, "parents come first");
+            assert_eq!(
+                events[parent].depth + usize::from(event.kind == ov_engine::TraceEventKind::Run),
+                event.depth
+            );
+        }
+    }
+    let paths: std::collections::BTreeSet<&str> =
+        events.iter().map(|event| event.path.as_str()).collect();
+    assert_eq!(paths.len(), events.len(), "paths are unique");
+    assert!(paths.contains("each"));
+    assert!(paths.contains("each[0]"));
+    assert!(paths.contains("each[0]/sum"));
+    assert!(
+        paths.contains("each[1]/sum"),
+        "the same node in another iteration"
+    );
+
+    let run = events.iter().find(|event| event.path == "each[1]").unwrap();
+    assert_eq!(run.kind, ov_engine::TraceEventKind::Run);
+    assert_eq!(run.iteration, Some(1));
+    assert_eq!(run.parent, Some(0));
+    assert_eq!(run.status, "completed");
+    assert!(run.exclusive_ns <= run.inclusive_ns);
+    let sum = events
+        .iter()
+        .find(|event| event.path == "each[1]/sum")
+        .unwrap();
+    assert_eq!(sum.parent, Some(run.id));
+    assert_eq!(sum.status, "ok");
+    assert_eq!(sum.depth, 1);
+}
+
+#[test]
+fn a_run_reports_how_far_it_has_come() {
+    let wf = standard();
+    let registry = registry();
+    let mut executor = executor(&wf, &registry);
+    let progress = std::sync::Arc::new(ov_engine::RunProgress::default());
+    let options = RunOptions {
+        progress: Some(std::sync::Arc::clone(&progress)),
+        ..RunOptions::default()
+    };
+    assert_eq!((progress.operations(), progress.iterations()), (0, 0));
+    let report = executor.run(&inputs_of(&[1, 2, 3], 0), &options);
+    assert_eq!(report.status, RunStatus::Completed);
+    assert_eq!(progress.operations(), 1 + 3 * 5);
+    assert_eq!(progress.iterations(), 3);
+}

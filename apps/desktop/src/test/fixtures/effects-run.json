@@ -46,18 +46,27 @@
     "nodes": [
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "begin",
         "node_type": "example.journal.append",
+        "outputs": {
+          "count": "1"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "count_begin",
         "node_type": "core.set",
+        "outputs": {
+          "value": "1"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "nested": [
           {
             "duration_ns": 0,
@@ -69,12 +78,14 @@
                   "kind": "invalid_input",
                   "message": "no root of a negative value"
                 },
+                "exclusive_duration_ns": 0,
                 "node": "positive",
                 "node_type": "std.control.require",
                 "status": "failed"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "root",
                 "node_type": "std.math.abs",
                 "status": "skipped"
@@ -89,14 +100,22 @@
             "nodes": [
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "note",
                 "node_type": "example.journal.append",
+                "outputs": {
+                  "count": "2"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "zero",
                 "node_type": "std.math.abs",
+                "outputs": {
+                  "result": "0"
+                },
                 "status": "ok"
               }
             ],
@@ -106,18 +125,30 @@
         ],
         "node": "guard",
         "node_type": "core.try",
+        "outputs": {
+          "recovered": "true",
+          "result": "0"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "count_end",
         "node_type": "core.set",
+        "outputs": {
+          "value": "2"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "end",
         "node_type": "example.journal.append",
+        "outputs": {
+          "count": "3"
+        },
         "status": "ok"
       }
     ],
@@ -142,7 +173,8 @@
       }
     },
     "status": "completed",
-    "total_duration_ns": 0
+    "total_duration_ns": 0,
+    "trace_level": "debug"
   },
   "revision": 1
 }

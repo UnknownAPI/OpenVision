@@ -154,7 +154,9 @@ are invalid. It is never a wrong value and never a rejected part. See
 
 Given the same workflow, registry and inputs, execution order is identical.
 Every run returns per-node status, error and duration (monotonic clock), plus
-total wall time; total minus node time is engine overhead.
+total wall time; total minus node time is engine overhead. What is reported
+about subgraph runs, at which level and within which bounds, is in
+[tracing.md](tracing.md).
 
 ### Capabilities
 

@@ -1,0 +1,1411 @@
+{
+  "bodies": {
+    "each": [
+      {
+        "role": "body",
+        "subgraph": "inspect_component"
+      }
+    ],
+    "stats": [
+      {
+        "role": "body",
+        "subgraph": "statistics"
+      },
+      {
+        "role": "fallback",
+        "subgraph": "no_statistics"
+      }
+    ],
+    "verdict": [
+      {
+        "role": "case every",
+        "subgraph": "every_within"
+      },
+      {
+        "role": "case mean",
+        "subgraph": "mean_within"
+      }
+    ]
+  },
+  "can_redo": false,
+  "can_undo": false,
+  "definitions": {
+    "each": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs a subgraph once for every item of a list, in order, and collects what it produces.",
+      "display_name": "For Each",
+      "id": "core.for_each",
+      "inputs": [
+        {
+          "default": null,
+          "description": "The list the loop goes through, in order.",
+          "display_name": "Items",
+          "id": "items",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "guard_band",
+          "id": "guard_band",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "spec",
+          "id": "spec",
+          "type": "example.tolerance"
+        },
+        {
+          "default": 0.0,
+          "description": "",
+          "display_name": "worst",
+          "id": "worst",
+          "type": "core.float"
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "deviation",
+          "id": "deviation",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "",
+          "display_name": "ok",
+          "id": "ok",
+          "type": {
+            "args": [
+              "core.bool"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "",
+          "display_name": "worst",
+          "id": "worst",
+          "type": "core.float"
+        },
+        {
+          "description": "The items for which the body said to keep them, in order.",
+          "display_name": "Kept",
+          "id": "kept",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    },
+    "stats": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs a subgraph and, if it fails in a way a workflow may handle, tries again or runs another subgraph instead.",
+      "display_name": "Try",
+      "id": "core.try",
+      "inputs": [
+        {
+          "default": null,
+          "description": "",
+          "display_name": "accepted",
+          "id": "accepted",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "largest",
+          "id": "largest",
+          "type": "core.float"
+        },
+        {
+          "description": "",
+          "display_name": "mean",
+          "id": "mean",
+          "type": "core.float"
+        },
+        {
+          "description": "",
+          "display_name": "smallest",
+          "id": "smallest",
+          "type": "core.float"
+        },
+        {
+          "description": "Whether the fallback produced the outputs.",
+          "display_name": "Recovered",
+          "id": "recovered",
+          "type": "core.bool"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    },
+    "verdict": {
+      "capabilities": {
+        "deterministic": true,
+        "side_effects": false,
+        "stateful": false
+      },
+      "category": "Control flow",
+      "description": "Runs the subgraph of the case that equals the value. The others do not run.",
+      "display_name": "Match",
+      "id": "core.match",
+      "inputs": [
+        {
+          "default": null,
+          "description": "Compared with the cases, in order.",
+          "display_name": "Value",
+          "id": "value",
+          "type": "example.inspection_mode"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "limits",
+          "id": "limits",
+          "type": "example.limits"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "mean",
+          "id": "mean",
+          "type": "core.float"
+        },
+        {
+          "default": null,
+          "description": "",
+          "display_name": "oks",
+          "id": "oks",
+          "type": {
+            "args": [
+              "core.bool"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "description": "",
+          "display_name": "ok",
+          "id": "ok",
+          "type": "core.bool"
+        }
+      ],
+      "type_params": [],
+      "version": 1
+    }
+  },
+  "diagnostics": [],
+  "dirty": false,
+  "layout": {
+    "nodes": {
+      "accepted": {
+        "x": 840,
+        "y": 0
+      },
+      "count_ok": {
+        "x": 0,
+        "y": 0
+      },
+      "defects": {
+        "x": 280,
+        "y": 0
+      },
+      "each": {
+        "x": 0,
+        "y": 160
+      },
+      "report": {
+        "x": 560,
+        "y": 0
+      },
+      "stats": {
+        "x": 280,
+        "y": 160
+      },
+      "verdict": {
+        "x": 560,
+        "y": 194
+      }
+    },
+    "subgraphs": {
+      "every_within": {
+        "nodes": {
+          "all": {
+            "x": 0,
+            "y": 0
+          },
+          "ok": {
+            "x": 280,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "inspect_component": {
+        "nodes": {
+          "judge": {
+            "x": 280,
+            "y": 0
+          },
+          "measured": {
+            "x": 0,
+            "y": 0
+          },
+          "worst": {
+            "x": 560,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "judge": {
+        "nodes": {
+          "deviation": {
+            "x": 0,
+            "y": 0
+          },
+          "ok": {
+            "x": 0,
+            "y": 160
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "mean_within": {
+        "nodes": {
+          "ok": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "no_statistics": {
+        "nodes": {
+          "zero": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      },
+      "statistics": {
+        "nodes": {
+          "high": {
+            "x": 0,
+            "y": 0
+          },
+          "low": {
+            "x": 0,
+            "y": 160
+          },
+          "mean": {
+            "x": 0,
+            "y": 320
+          }
+        },
+        "viewport": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0
+        }
+      }
+    },
+    "viewport": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0
+    }
+  },
+  "layout_dirty": true,
+  "layout_warning": null,
+  "migrated_from": null,
+  "node_types": {
+    "accepted": {
+      "expressions": {},
+      "inputs": {
+        "a": "core.bool",
+        "b": "core.bool"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {}
+    },
+    "count_ok": {
+      "expressions": {
+        "a": "core.int"
+      },
+      "inputs": {
+        "a": "core.int",
+        "b": "core.int"
+      },
+      "outputs": {
+        "result": "core.bool"
+      },
+      "type_args": {
+        "t": "core.int"
+      }
+    },
+    "defects": {
+      "expressions": {
+        "value": "core.int"
+      },
+      "inputs": {
+        "value": "core.int"
+      },
+      "outputs": {
+        "result": "core.int"
+      },
+      "type_args": {
+        "t": "core.int"
+      }
+    },
+    "each": {
+      "expressions": {},
+      "inputs": {
+        "guard_band": "core.float",
+        "items": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "spec": "example.tolerance",
+        "worst": "core.float"
+      },
+      "outputs": {
+        "deviation": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "kept": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "ok": {
+          "args": [
+            "core.bool"
+          ],
+          "type": "core.list"
+        },
+        "worst": "core.float"
+      },
+      "type_args": {}
+    },
+    "report": {
+      "expressions": {
+        "count": "core.int"
+      },
+      "inputs": {
+        "count": "core.int",
+        "largest": "core.float",
+        "mean": "core.float",
+        "smallest": "core.float",
+        "worst_deviation": "core.float"
+      },
+      "outputs": {
+        "value": "example.dimension_report"
+      },
+      "type_args": {}
+    },
+    "stats": {
+      "expressions": {},
+      "inputs": {
+        "accepted": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      },
+      "outputs": {
+        "largest": "core.float",
+        "mean": "core.float",
+        "recovered": "core.bool",
+        "smallest": "core.float"
+      },
+      "type_args": {}
+    },
+    "verdict": {
+      "expressions": {
+        "limits": "example.limits"
+      },
+      "inputs": {
+        "limits": "example.limits",
+        "mean": "core.float",
+        "oks": {
+          "args": [
+            "core.bool"
+          ],
+          "type": "core.list"
+        },
+        "value": "example.inspection_mode"
+      },
+      "outputs": {
+        "ok": "core.bool"
+      },
+      "type_args": {}
+    }
+  },
+  "path": "component_inspection.ovflow.json",
+  "revision": 1,
+  "subgraphs": {
+    "every_within": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "all": {
+          "expressions": {},
+          "inputs": {
+            "list": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          },
+          "outputs": {
+            "result": "core.bool"
+          },
+          "type_args": {}
+        },
+        "ok": {
+          "expressions": {
+            "b": "core.bool"
+          },
+          "inputs": {
+            "a": "core.bool",
+            "b": "core.bool"
+          },
+          "outputs": {
+            "result": "core.bool"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {}
+    },
+    "inspect_component": {
+      "bodies": {
+        "judge": [
+          {
+            "role": "body",
+            "subgraph": "judge"
+          }
+        ]
+      },
+      "definitions": {
+        "judge": {
+          "capabilities": {
+            "deterministic": true,
+            "side_effects": false,
+            "stateful": false
+          },
+          "category": "Subgraphs",
+          "description": "Whether a width is within the limits, and how far it is from the nominal.",
+          "display_name": "Judge width",
+          "id": "core.call",
+          "inputs": [
+            {
+              "default": null,
+              "description": "",
+              "display_name": "limits",
+              "id": "limits",
+              "type": "example.limits"
+            },
+            {
+              "default": null,
+              "description": "",
+              "display_name": "spec",
+              "id": "spec",
+              "type": "example.tolerance"
+            },
+            {
+              "default": null,
+              "description": "",
+              "display_name": "width",
+              "id": "width",
+              "type": "core.float"
+            }
+          ],
+          "outputs": [
+            {
+              "description": "",
+              "display_name": "deviation",
+              "id": "deviation",
+              "type": "core.float"
+            },
+            {
+              "description": "",
+              "display_name": "ok",
+              "id": "ok",
+              "type": "core.bool"
+            }
+          ],
+          "type_params": [],
+          "version": 1
+        }
+      },
+      "node_types": {
+        "judge": {
+          "expressions": {},
+          "inputs": {
+            "limits": "example.limits",
+            "spec": "example.tolerance",
+            "width": "core.float"
+          },
+          "outputs": {
+            "deviation": "core.float",
+            "ok": "core.bool"
+          },
+          "type_args": {}
+        },
+        "measured": {
+          "expressions": {
+            "condition": "core.bool"
+          },
+          "inputs": {
+            "condition": "core.bool",
+            "message": "core.string",
+            "value": "core.float"
+          },
+          "outputs": {
+            "value": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        },
+        "worst": {
+          "expressions": {
+            "b": "core.float"
+          },
+          "inputs": {
+            "a": "core.float",
+            "b": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {}
+        }
+      },
+      "variable_expressions": {
+        "limits": "example.limits"
+      }
+    },
+    "judge": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "deviation": {
+          "expressions": {
+            "value": "core.float"
+          },
+          "inputs": {
+            "value": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        },
+        "ok": {
+          "expressions": {
+            "value": "core.bool"
+          },
+          "inputs": {
+            "value": "core.bool"
+          },
+          "outputs": {
+            "result": "core.bool"
+          },
+          "type_args": {
+            "t": "core.bool"
+          }
+        }
+      },
+      "variable_expressions": {}
+    },
+    "mean_within": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "ok": {
+          "expressions": {
+            "value": "core.bool"
+          },
+          "inputs": {
+            "value": "core.bool"
+          },
+          "outputs": {
+            "result": "core.bool"
+          },
+          "type_args": {
+            "t": "core.bool"
+          }
+        }
+      },
+      "variable_expressions": {}
+    },
+    "no_statistics": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "zero": {
+          "expressions": {},
+          "inputs": {
+            "value": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        }
+      },
+      "variable_expressions": {}
+    },
+    "statistics": {
+      "bodies": {},
+      "definitions": {},
+      "node_types": {
+        "high": {
+          "expressions": {
+            "optional": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          "inputs": {
+            "optional": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          "outputs": {
+            "value": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        },
+        "low": {
+          "expressions": {
+            "optional": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          "inputs": {
+            "optional": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          "outputs": {
+            "value": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        },
+        "mean": {
+          "expressions": {
+            "value": "core.float"
+          },
+          "inputs": {
+            "value": "core.float"
+          },
+          "outputs": {
+            "result": "core.float"
+          },
+          "type_args": {
+            "t": "core.float"
+          }
+        }
+      },
+      "variable_expressions": {}
+    }
+  },
+  "valid": true,
+  "variable_expressions": {},
+  "workflow": {
+    "description": "Inspects every detected component of a part with one reusable subgraph and judges the part: the expected number of components, each width against its tolerance, statistics of the accepted ones. The detections are supplied as data; detecting them in an image is not part of this example.",
+    "format": "openvision.workflow",
+    "format_version": 3,
+    "inputs": {
+      "expected_count": {
+        "default": 4,
+        "description": "How many components the part must have.",
+        "type": "core.int"
+      },
+      "mode": {
+        "default": "every",
+        "description": "Whether every component or only the mean of the accepted ones must be within the limits.",
+        "type": "example.inspection_mode"
+      },
+      "widths": {
+        "default": [
+          10.0,
+          10.1,
+          9.9,
+          10.05
+        ],
+        "description": "The measured width of every detected component, in millimetres. A width that is not above zero is not a measurement.",
+        "type": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        }
+      }
+    },
+    "name": "Component inspection",
+    "nodes": {
+      "accepted": {
+        "inputs": {
+          "a": {
+            "connection": {
+              "node": "count_ok",
+              "port": "result"
+            }
+          },
+          "b": {
+            "connection": {
+              "node": "verdict",
+              "port": "ok"
+            }
+          }
+        },
+        "type": "std.logic.and",
+        "type_version": 1
+      },
+      "count_ok": {
+        "inputs": {
+          "a": {
+            "expression": "length(@widths)"
+          },
+          "b": {
+            "input": "expected_count"
+          }
+        },
+        "type": "std.logic.equal",
+        "type_version": 1
+      },
+      "defects": {
+        "inputs": {
+          "value": {
+            "expression": "length(@widths) - length($each.kept)"
+          }
+        },
+        "type": "std.value.identity",
+        "type_version": 1
+      },
+      "each": {
+        "for_each": {
+          "body": "inspect_component",
+          "carry": [
+            "worst"
+          ],
+          "item": "width",
+          "keep": "ok",
+          "max_iterations": 64
+        },
+        "inputs": {
+          "guard_band": {
+            "variable": "guard_band"
+          },
+          "items": {
+            "input": "widths"
+          },
+          "spec": {
+            "variable": "spec"
+          }
+        }
+      },
+      "report": {
+        "inputs": {
+          "count": {
+            "expression": "length($each.kept)"
+          },
+          "largest": {
+            "connection": {
+              "node": "stats",
+              "port": "largest"
+            }
+          },
+          "mean": {
+            "connection": {
+              "node": "stats",
+              "port": "mean"
+            }
+          },
+          "smallest": {
+            "connection": {
+              "node": "stats",
+              "port": "smallest"
+            }
+          },
+          "worst_deviation": {
+            "connection": {
+              "node": "each",
+              "port": "worst"
+            }
+          }
+        },
+        "type": "example.dimension_report.make",
+        "type_version": 1
+      },
+      "stats": {
+        "inputs": {
+          "accepted": {
+            "connection": {
+              "node": "each",
+              "port": "kept"
+            }
+          }
+        },
+        "try": {
+          "body": "statistics",
+          "fallback": "no_statistics"
+        }
+      },
+      "verdict": {
+        "inputs": {
+          "limits": {
+            "expression": "example.limits(spec, guard_band)"
+          },
+          "mean": {
+            "connection": {
+              "node": "stats",
+              "port": "mean"
+            }
+          },
+          "oks": {
+            "connection": {
+              "node": "each",
+              "port": "ok"
+            }
+          },
+          "value": {
+            "input": "mode"
+          }
+        },
+        "match": {
+          "cases": [
+            {
+              "run": "every_within",
+              "when": "every"
+            },
+            {
+              "run": "mean_within",
+              "when": "mean"
+            }
+          ],
+          "type": "example.inspection_mode"
+        }
+      }
+    },
+    "outputs": {
+      "accepted": {
+        "description": "Whether the part is accepted.",
+        "source": {
+          "node": "accepted",
+          "port": "result"
+        },
+        "type": "core.bool"
+      },
+      "count_ok": {
+        "description": "Whether the expected number of components was detected.",
+        "source": {
+          "node": "count_ok",
+          "port": "result"
+        },
+        "type": "core.bool"
+      },
+      "defects": {
+        "description": "Components outside their limits.",
+        "source": {
+          "node": "defects",
+          "port": "result"
+        },
+        "type": "core.int"
+      },
+      "deviations": {
+        "description": "The deviation of every component from the nominal width.",
+        "source": {
+          "node": "each",
+          "port": "deviation"
+        },
+        "type": {
+          "args": [
+            "core.float"
+          ],
+          "type": "core.list"
+        },
+        "unit": "mm"
+      },
+      "report": {
+        "description": "Statistics of the accepted components.",
+        "source": {
+          "node": "report",
+          "port": "value"
+        },
+        "type": "example.dimension_report"
+      },
+      "statistics_recovered": {
+        "description": "Whether the statistics are substitutes because no component was accepted.",
+        "source": {
+          "node": "stats",
+          "port": "recovered"
+        },
+        "type": "core.bool"
+      }
+    },
+    "subgraphs": {
+      "every_within": {
+        "description": "The part passes when there are components and every one is within its limits.",
+        "inputs": {
+          "limits": {
+            "type": "example.limits"
+          },
+          "mean": {
+            "type": "core.float"
+          },
+          "oks": {
+            "type": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          }
+        },
+        "name": "Every component",
+        "nodes": {
+          "all": {
+            "inputs": {
+              "list": {
+                "input": "oks"
+              }
+            },
+            "type": "std.list.all",
+            "type_version": 1
+          },
+          "ok": {
+            "inputs": {
+              "a": {
+                "connection": {
+                  "node": "all",
+                  "port": "result"
+                }
+              },
+              "b": {
+                "expression": "length(@oks) > 0"
+              }
+            },
+            "type": "std.logic.and",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "ok": {
+            "source": {
+              "node": "ok",
+              "port": "result"
+            },
+            "type": "core.bool"
+          }
+        }
+      },
+      "inspect_component": {
+        "description": "One component: refuses a width that is not a measurement, judges it, and keeps the worst deviation so far.",
+        "inputs": {
+          "guard_band": {
+            "type": "core.float"
+          },
+          "spec": {
+            "type": "example.tolerance"
+          },
+          "width": {
+            "type": "core.float"
+          },
+          "worst": {
+            "default": 0.0,
+            "type": "core.float"
+          }
+        },
+        "name": "Inspect component",
+        "nodes": {
+          "judge": {
+            "call": "judge",
+            "inputs": {
+              "limits": {
+                "variable": "limits"
+              },
+              "spec": {
+                "input": "spec"
+              },
+              "width": {
+                "connection": {
+                  "node": "measured",
+                  "port": "value"
+                }
+              }
+            }
+          },
+          "measured": {
+            "inputs": {
+              "condition": {
+                "expression": "@width > 0.0"
+              },
+              "message": {
+                "const": "the width of a component is not a measurement"
+              },
+              "value": {
+                "input": "width"
+              }
+            },
+            "type": "std.control.require",
+            "type_version": 1
+          },
+          "worst": {
+            "inputs": {
+              "a": {
+                "input": "worst"
+              },
+              "b": {
+                "expression": "abs($judge.deviation)"
+              }
+            },
+            "type": "std.math.max",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "deviation": {
+            "source": {
+              "node": "judge",
+              "port": "deviation"
+            },
+            "type": "core.float"
+          },
+          "ok": {
+            "source": {
+              "node": "judge",
+              "port": "ok"
+            },
+            "type": "core.bool"
+          },
+          "worst": {
+            "source": {
+              "node": "worst",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        },
+        "variables": {
+          "limits": {
+            "name": "Limits",
+            "scope": "execution",
+            "source": {
+              "expression": "example.limits(@spec, @guard_band)"
+            },
+            "type": "example.limits"
+          }
+        }
+      },
+      "judge": {
+        "description": "Whether a width is within the limits, and how far it is from the nominal.",
+        "inputs": {
+          "limits": {
+            "type": "example.limits"
+          },
+          "spec": {
+            "type": "example.tolerance"
+          },
+          "width": {
+            "type": "core.float"
+          }
+        },
+        "name": "Judge width",
+        "nodes": {
+          "deviation": {
+            "inputs": {
+              "value": {
+                "expression": "example.deviation(@width, @spec)"
+              }
+            },
+            "type": "std.value.identity",
+            "type_version": 1
+          },
+          "ok": {
+            "inputs": {
+              "value": {
+                "expression": "example.within(@width, @limits)"
+              }
+            },
+            "type": "std.value.identity",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "deviation": {
+            "source": {
+              "node": "deviation",
+              "port": "result"
+            },
+            "type": "core.float"
+          },
+          "ok": {
+            "source": {
+              "node": "ok",
+              "port": "result"
+            },
+            "type": "core.bool"
+          }
+        }
+      },
+      "mean_within": {
+        "description": "The part passes when the mean of the accepted components is within the limits.",
+        "inputs": {
+          "limits": {
+            "type": "example.limits"
+          },
+          "mean": {
+            "type": "core.float"
+          },
+          "oks": {
+            "type": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          }
+        },
+        "name": "Mean of the accepted",
+        "nodes": {
+          "ok": {
+            "inputs": {
+              "value": {
+                "expression": "example.within(@mean, @limits)"
+              }
+            },
+            "type": "std.value.identity",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "ok": {
+            "source": {
+              "node": "ok",
+              "port": "result"
+            },
+            "type": "core.bool"
+          }
+        }
+      },
+      "no_statistics": {
+        "description": "What the report holds when no component was accepted.",
+        "inputs": {},
+        "name": "No statistics",
+        "nodes": {
+          "zero": {
+            "inputs": {
+              "value": {
+                "const": 0.0
+              }
+            },
+            "type": "std.value.identity",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "largest": {
+            "source": {
+              "node": "zero",
+              "port": "result"
+            },
+            "type": "core.float"
+          },
+          "mean": {
+            "source": {
+              "node": "zero",
+              "port": "result"
+            },
+            "type": "core.float"
+          },
+          "smallest": {
+            "source": {
+              "node": "zero",
+              "port": "result"
+            },
+            "type": "core.float"
+          }
+        }
+      },
+      "statistics": {
+        "description": "Mean, smallest and largest of the accepted widths. Fails when there are none.",
+        "inputs": {
+          "accepted": {
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        },
+        "name": "Statistics",
+        "nodes": {
+          "high": {
+            "inputs": {
+              "optional": {
+                "expression": "largest(@accepted)"
+              }
+            },
+            "type": "std.optional.require",
+            "type_version": 1
+          },
+          "low": {
+            "inputs": {
+              "optional": {
+                "expression": "smallest(@accepted)"
+              }
+            },
+            "type": "std.optional.require",
+            "type_version": 1
+          },
+          "mean": {
+            "inputs": {
+              "value": {
+                "expression": "mean(@accepted)"
+              }
+            },
+            "type": "std.value.identity",
+            "type_version": 1
+          }
+        },
+        "outputs": {
+          "largest": {
+            "source": {
+              "node": "high",
+              "port": "value"
+            },
+            "type": "core.float"
+          },
+          "mean": {
+            "source": {
+              "node": "mean",
+              "port": "result"
+            },
+            "type": "core.float"
+          },
+          "smallest": {
+            "source": {
+              "node": "low",
+              "port": "value"
+            },
+            "type": "core.float"
+          }
+        }
+      }
+    },
+    "variables": {
+      "guard_band": {
+        "description": "Narrows the limits on both sides to allow for measurement uncertainty.",
+        "name": "Guard Band",
+        "scope": "configuration",
+        "type": "core.float",
+        "unit": "mm",
+        "value": 0.0
+      },
+      "spec": {
+        "description": "The drawing dimension of a component and its tolerance.",
+        "name": "Specification",
+        "scope": "constant",
+        "type": "example.tolerance",
+        "unit": "mm",
+        "value": {
+          "minus": 0.25,
+          "nominal": 10.0,
+          "plus": 0.25
+        }
+      }
+    }
+  }
+}

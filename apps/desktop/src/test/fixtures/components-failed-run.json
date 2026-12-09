@@ -1,0 +1,230 @@
+{
+  "node_outputs": {
+    "count_ok": [
+      {
+        "image": null,
+        "port": "result",
+        "value": false
+      }
+    ]
+  },
+  "report": {
+    "diagnostics": [],
+    "nodes": [
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "count_ok",
+        "node_type": "std.logic.equal",
+        "outputs": {
+          "result": "false"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "error": {
+          "kind": "invalid_input",
+          "message": "the width of a component is not a measurement",
+          "path": [
+            {
+              "iteration": 1,
+              "node": "measured",
+              "subgraph": "inspect_component"
+            }
+          ]
+        },
+        "exclusive_duration_ns": 0,
+        "nested": [
+          {
+            "duration_ns": 0,
+            "iteration": 0,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "measured",
+                "node_type": "std.control.require",
+                "outputs": {
+                  "value": "10"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "nested": [
+                  {
+                    "duration_ns": 0,
+                    "nodes": [
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "deviation",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "0"
+                        },
+                        "status": "ok"
+                      },
+                      {
+                        "duration_ns": 0,
+                        "exclusive_duration_ns": 0,
+                        "node": "ok",
+                        "node_type": "std.value.identity",
+                        "outputs": {
+                          "result": "true"
+                        },
+                        "status": "ok"
+                      }
+                    ],
+                    "status": "completed",
+                    "subgraph": "judge"
+                  }
+                ],
+                "node": "judge",
+                "node_type": "core.call",
+                "outputs": {
+                  "deviation": "0",
+                  "ok": "true"
+                },
+                "status": "ok"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "worst",
+                "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0"
+                },
+                "status": "ok"
+              }
+            ],
+            "status": "completed",
+            "subgraph": "inspect_component"
+          },
+          {
+            "duration_ns": 0,
+            "iteration": 1,
+            "nodes": [
+              {
+                "duration_ns": 0,
+                "error": {
+                  "kind": "invalid_input",
+                  "message": "the width of a component is not a measurement"
+                },
+                "exclusive_duration_ns": 0,
+                "node": "measured",
+                "node_type": "std.control.require",
+                "status": "failed"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "judge",
+                "node_type": "core.call",
+                "status": "skipped"
+              },
+              {
+                "duration_ns": 0,
+                "exclusive_duration_ns": 0,
+                "node": "worst",
+                "node_type": "std.math.max",
+                "status": "skipped"
+              }
+            ],
+            "status": "failed",
+            "subgraph": "inspect_component"
+          }
+        ],
+        "node": "each",
+        "node_type": "core.for_each",
+        "status": "failed"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "defects",
+        "node_type": "std.value.identity",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "stats",
+        "node_type": "core.try",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "report",
+        "node_type": "example.dimension_report.make",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "verdict",
+        "node_type": "core.match",
+        "status": "skipped"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "accepted",
+        "node_type": "std.logic.and",
+        "status": "skipped"
+      }
+    ],
+    "outputs": {
+      "accepted": {
+        "validity": {
+          "reason": "source node `accepted` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      },
+      "count_ok": {
+        "validity": {
+          "state": "valid"
+        },
+        "value": false
+      },
+      "defects": {
+        "validity": {
+          "reason": "source node `defects` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      },
+      "deviations": {
+        "unit": "mm",
+        "validity": {
+          "reason": "source node `each` failed",
+          "state": "invalid"
+        },
+        "value": null
+      },
+      "report": {
+        "validity": {
+          "reason": "source node `report` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      },
+      "statistics_recovered": {
+        "validity": {
+          "reason": "source node `stats` did not run",
+          "state": "invalid"
+        },
+        "value": null
+      }
+    },
+    "status": "failed",
+    "total_duration_ns": 0,
+    "trace_level": "debug"
+  },
+  "revision": 1
+}

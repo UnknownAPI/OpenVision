@@ -32,7 +32,12 @@
   {/if}
   <span class="ml-auto">
     {#if model.running}
-      Running…
+      <span data-testid="run-progress">
+        Running…{#if model.progress}
+          {model.progress.operations} node{model.progress.operations === 1 ? '' : 's'} executed{model.progress.iterations > 0 ? `, ${model.progress.iterations} iterations` : ''},
+          {(model.progress.elapsed_ms / 1000).toFixed(1)} s{model.progress.cancelling ? ' — cancelling' : ''}
+        {/if}
+      </span>
     {:else if report}
       Last run: {report.status}, {formatDuration(report.total_duration_ns)}{model.runIsStale ? ' (out of date)' : ''}
     {:else}

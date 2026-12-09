@@ -7,6 +7,7 @@ import type { Catalog } from '$lib/bindings/Catalog';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend } from './api';
 import { decodePreview } from './preview';
@@ -36,6 +37,7 @@ export const tauriBackend: Backend = {
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),
   runWorkflow: () => call<RunView>('run_workflow'),
   cancelRun: () => call<void>('cancel_run'),
+  runProgress: () => call<RunProgressView | null>('run_progress'),
   getLastRun: () => call<RunView | null>('get_last_run'),
 
   async fetchPreview(handle, maxDimension) {

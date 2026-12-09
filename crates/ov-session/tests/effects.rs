@@ -342,3 +342,50 @@ fn an_assertion_that_does_not_hold_is_an_invalid_run_not_a_rejected_part() {
     assert_eq!(run.report.status, RunStatus::Completed);
     assert!(matches!(published(&run, "pass"), Value::Bool(false)));
 }
+
+#[test]
+fn a_run_in_progress_reports_counts_and_the_session_keeps_values_inside_subgraphs() {
+    let mut s = session();
+    let workflow = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/component-inspection/component_inspection.ovflow.json");
+    s.open(&workflow).unwrap();
+    assert_eq!(s.run_progress(), None, "nothing is running");
+
+    let job = s.begin_run().unwrap();
+    let before = s.run_progress().unwrap();
+    assert_eq!((before.operations, before.iterations), (0, 0));
+    assert!(!before.cancelling);
+    s.cancel_run();
+    assert!(s.run_progress().unwrap().cancelling);
+
+    // The run was cancelled before it started: nothing executed.
+    let outcome = job.execute();
+    assert_eq!(s.run_progress().unwrap().operations, 0);
+    let view = s.finish_run(outcome).unwrap();
+    assert_eq!(view.report.status, RunStatus::Cancelled);
+    assert_eq!(s.run_progress(), None, "the run is over");
+
+    // A run that executes counts its nodes at every depth and its iterations.
+    let job = s.begin_run().unwrap();
+    let outcome = job.execute();
+    let during = s.run_progress().unwrap();
+    assert_eq!(during.iterations, 4);
+    assert_eq!(during.operations, 7 + 4 * (3 + 2) + 3 + 2);
+    let view = s.finish_run(outcome).unwrap();
+    assert_eq!(view.report.status, RunStatus::Completed);
+
+    // An editor shows values inside subgraphs: the session runs at level debug.
+    assert_eq!(view.report.trace_level, ov_engine::TraceLevel::Debug);
+    let each = view
+        .report
+        .nodes
+        .iter()
+        .find(|report| report.node == node("each"))
+        .unwrap();
+    let measured = &each.nested[1].nodes[0];
+    assert_eq!(measured.node, node("measured"));
+    assert_eq!(
+        measured.outputs[&ov_core::PortId::new("value").unwrap()],
+        "10.1"
+    );
+}

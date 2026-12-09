@@ -100,44 +100,73 @@
     "nodes": [
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "load",
         "node_type": "std.image.load",
+        "outputs": {
+          "image": "Image(4x4 rgb8)"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "gray",
         "node_type": "std.image.to_grayscale",
+        "outputs": {
+          "image": "Image(4x4 gray8)"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "invert",
         "node_type": "example.image.invert",
+        "outputs": {
+          "image": "Image(4x4 gray8)"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "threshold",
         "node_type": "std.image.threshold",
+        "outputs": {
+          "image": "Image(4x4 gray8)"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "count",
         "node_type": "std.image.count_nonzero",
+        "outputs": {
+          "count": "12",
+          "total": "16"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "ratio",
         "node_type": "std.math.divide",
+        "outputs": {
+          "result": "0.75"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "compare",
         "node_type": "std.math.less_or_equal",
+        "outputs": {
+          "result": "true"
+        },
         "status": "ok"
       }
     ],
@@ -163,7 +192,8 @@
       }
     },
     "status": "completed",
-    "total_duration_ns": 0
+    "total_duration_ns": 0,
+    "trace_level": "debug"
   },
   "revision": 1
 }

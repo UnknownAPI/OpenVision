@@ -329,6 +329,23 @@ impl Prepared {
     }
 }
 
+/// How far the run in progress has come. Counts of what has happened; a
+/// run does not know how much is left, so there is no percentage.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct RunProgressView {
+    /// Nodes that have started executing, at every depth.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub operations: u64,
+    /// Loop iterations that have started.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub iterations: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub elapsed_ms: u64,
+    /// Whether cancellation has been requested.
+    pub cancelling: bool,
+}
+
 /// A run that has been prepared but not executed. It owns everything it
 /// needs, so [`RunJob::execute`] can be called on another thread without
 /// holding the session.
@@ -400,6 +417,8 @@ pub struct Session {
     images: ImageStore,
     last_run: Option<RunView>,
     cancel: Option<CancellationToken>,
+    /// The counters of the run in progress.
+    progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
     resources: Resources,
 }
 
@@ -423,6 +442,7 @@ impl Session {
             images: ImageStore::default(),
             last_run: None,
             cancel: None,
+            progress: None,
             resources: Resources::new(),
         }
     }
@@ -1119,6 +1139,8 @@ impl Session {
         }
         let cancel = CancellationToken::new();
         self.cancel = Some(cancel.clone());
+        let progress = Arc::new(ov_engine::RunProgress::default());
+        self.progress = Some((std::time::Instant::now(), Arc::clone(&progress)));
         let base_dir = self
             .path
             .as_deref()
@@ -1135,8 +1157,13 @@ impl Session {
                 cancel,
                 variables,
                 budget: Budget::default(),
-                trace: TraceOptions::default(),
+                // An editor shows values inside subgraphs as well.
+                trace: TraceOptions {
+                    level: ov_engine::TraceLevel::Debug,
+                    ..TraceOptions::default()
+                },
                 resources: self.resources.clone(),
+                progress: Some(progress),
             },
         })
     }
@@ -1148,6 +1175,7 @@ impl Session {
             return Err(SessionError::Superseded);
         }
         self.cancel = None;
+        self.progress = None;
         self.images.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
@@ -1177,6 +1205,22 @@ impl Session {
     }
 
     /// Requests cancellation of the run in progress, if any.
+    /// The progress of the run that [`Session::begin_run`] prepared and
+    /// [`Session::finish_run`] has not stored yet; `None` when no run is
+    /// in progress.
+    pub fn run_progress(&self) -> Option<RunProgressView> {
+        let (started, progress) = self.progress.as_ref()?;
+        Some(RunProgressView {
+            operations: progress.operations(),
+            iterations: progress.iterations(),
+            elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            cancelling: self
+                .cancel
+                .as_ref()
+                .is_some_and(CancellationToken::is_cancelled),
+        })
+    }
+
     pub fn cancel_run(&self) {
         if let Some(cancel) = &self.cancel {
             cancel.cancel();

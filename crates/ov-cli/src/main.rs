@@ -103,6 +103,10 @@ enum Command {
         workflow: PathBuf,
         #[command(flatten)]
         run: RunArgs,
+        /// Report the run as a flat list of events with parents and paths
+        /// (`openvision.trace`) instead of the nested report.
+        #[arg(long)]
+        events: bool,
         #[arg(long)]
         json: bool,
     },
@@ -154,6 +158,22 @@ struct RunArgs {
     /// Fail the run when a list is longer than this.
     #[arg(long, value_name = "N")]
     max_collection_size: Option<usize>,
+    /// How much of the run the report describes.
+    #[arg(long, value_enum, default_value_t = TraceArg::Normal)]
+    trace: TraceArg,
+    /// Keep at most this many entries for nodes inside subgraphs.
+    #[arg(long, value_name = "N")]
+    max_trace_entries: Option<usize>,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum TraceArg {
+    /// The result and what failed.
+    Minimal,
+    /// Every node with status and timing.
+    Normal,
+    /// As normal, with a short text of every output value.
+    Debug,
 }
 
 impl Command {
@@ -290,8 +310,9 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Run {
             workflow,
             run,
+            events,
             json,
-        } => run_once(&registry, &workflow, &run, json),
+        } => run_once(&registry, &workflow, &run, events, json),
         Command::Test { suite, json } => test(&registry, &suite, json),
         Command::Bench {
             workflow,
@@ -818,6 +839,18 @@ fn prepare(
             max_collection_size: args.max_collection_size,
             ..Budget::default()
         },
+        trace: {
+            let defaults = ov_engine::TraceOptions::default();
+            ov_engine::TraceOptions {
+                level: match args.trace {
+                    TraceArg::Minimal => ov_engine::TraceLevel::Minimal,
+                    TraceArg::Normal => ov_engine::TraceLevel::Normal,
+                    TraceArg::Debug => ov_engine::TraceLevel::Debug,
+                },
+                max_entries: args.max_trace_entries.unwrap_or(defaults.max_entries),
+                ..defaults
+            }
+        },
         ..RunOptions::default()
     };
     Ok((Executor::new(plan)?, inputs, options))
@@ -861,8 +894,20 @@ fn print_report(report: &ExecutionReport) {
             (Validity::Valid, None) => println!("  {id} = <missing>"),
         }
     }
+    if report.trace_level == ov_engine::TraceLevel::Minimal {
+        // Only what failed is in the report; a breakdown would be wrong.
+        if !report.nodes.is_empty() {
+            println!("failed:");
+            print_nodes(&report.nodes, 1);
+        }
+        println!("total: {}", millis(report.total_duration.as_nanos() as f64));
+        return;
+    }
     println!("nodes:");
     print_nodes(&report.nodes, 1);
+    if report.trace_truncated {
+        println!("  (the trace was cut: some subgraph runs are only counted)");
+    }
     println!(
         "total: {} (nodes {}, engine overhead {})",
         millis(report.total_duration.as_nanos() as f64),
@@ -886,7 +931,15 @@ fn print_nodes(nodes: &[NodeReport], depth: usize) {
             NodeStatus::Failed => "FAILED",
             NodeStatus::Skipped => "skipped",
         };
-        let duration = millis(node.duration.as_nanos() as f64);
+        let duration = if node.nested.is_empty() && node.nested_omitted == 0 {
+            millis(node.duration.as_nanos() as f64)
+        } else {
+            format!(
+                "{} (own {})",
+                millis(node.duration.as_nanos() as f64),
+                millis(node.exclusive_duration.as_nanos() as f64)
+            )
+        };
         print!(
             "{indent}{:<16} {:<28} {:<8} {:>12}",
             node.node.as_str(),
@@ -912,17 +965,28 @@ fn print_nodes(nodes: &[NodeReport], depth: usize) {
         }
         if node.nested_omitted > 0 {
             println!(
-                "{indent}  … {} more iterations ran and are not listed",
+                "{indent}  … {} more subgraph runs completed and are not listed",
                 node.nested_omitted
             );
         }
     }
 }
 
+/// A run as a flat list of events.
+#[derive(Serialize)]
+struct Trace {
+    status: RunStatus,
+    total_duration_ns: u64,
+    trace_level: ov_engine::TraceLevel,
+    trace_truncated: bool,
+    events: Vec<ov_engine::TraceEvent>,
+}
+
 fn run_once(
     registry: &Registry,
     path: &Path,
     args: &RunArgs,
+    events: bool,
     json: bool,
 ) -> Result<ExitCode, Failure> {
     let (mut executor, inputs, mut options) = prepare(registry, path, args)?;
@@ -931,7 +995,31 @@ fn run_once(
     let journal = ov_ext_example::Journal::new();
     options.resources.insert(std::sync::Arc::clone(&journal));
     let report = executor.run(&inputs, &options);
-    if json {
+    if events {
+        let trace = Trace {
+            status: report.status,
+            total_duration_ns: u64::try_from(report.total_duration.as_nanos()).unwrap_or(u64::MAX),
+            trace_level: report.trace_level,
+            trace_truncated: report.trace_truncated,
+            events: ov_engine::trace_events(&report),
+        };
+        if json {
+            print_json("openvision.trace", &trace)?;
+        } else {
+            println!("status: {:?}", report.status);
+            for event in &trace.events {
+                println!(
+                    "{:>5} {:<6} {:<10} {:>12} {:>12}  {}",
+                    event.id,
+                    event.parent.map(|p| p.to_string()).unwrap_or_default(),
+                    event.status,
+                    millis(event.inclusive_ns as f64),
+                    millis(event.exclusive_ns as f64),
+                    event.path
+                );
+            }
+        }
+    } else if json {
         print_json("openvision.run", &report)?;
     } else {
         print_report(&report);

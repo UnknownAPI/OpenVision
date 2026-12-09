@@ -6,6 +6,9 @@
   import { panels } from '$lib/extensibility/registry';
   import { formatDuration } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
+  import type { NodeId } from '$lib/bindings/NodeId';
+  import type { NodeReport } from '$lib/bindings/NodeReport';
+  import { allPaths, runTitle, traceRows, type RunStep, type TraceRow } from '$lib/graph/trace';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -22,6 +25,28 @@
   interface Problem {
     source: 'validation' | 'run' | 'operation';
     diagnostic: Diagnostic;
+    /** For a node that failed inside a subgraph: where, in the run. */
+    failed?: { steps: RunStep[]; node: NodeId; where: string } | null;
+  }
+
+  /**
+   * Follows a failed node down to the innermost node that failed: the
+   * runs to go through and the node there. `null` if it failed itself.
+   */
+  function failedSteps(top: NodeReport): { steps: RunStep[]; node: NodeId; where: string } | null {
+    const steps: RunStep[] = [];
+    let node = top;
+    let where = top.node;
+    for (;;) {
+      const index = (node.nested ?? []).findIndex((run) => run.status !== 'completed' && run.nodes.some((inner) => inner.status === 'failed'));
+      if (index < 0) break;
+      const run = node.nested[index]!;
+      const inner = run.nodes.find((candidate) => candidate.status === 'failed')!;
+      steps.push({ node: node.node, index });
+      where += ` › ${runTitle(run)} › ${inner.node}`;
+      node = inner;
+    }
+    return steps.length === 0 ? null : { steps, node: node.node, where };
   }
 
   /** Validation problems, then those of the last run, then of the last failed operation. */
@@ -32,6 +57,7 @@
       if (node.error) {
         list.push({
           source: 'run',
+          failed: failedSteps(node),
           diagnostic: {
             severity: 'error',
             code: `node-${node.error.kind}`.replaceAll('_', '-'),
@@ -55,7 +81,27 @@
     return list;
   });
 
-  const slowest = $derived(Math.max(1, ...(report?.nodes ?? []).map((node) => node.duration_ns)));
+  /** The rows of the trace that are open. */
+  let expanded = $state.raw<ReadonlySet<string>>(new Set());
+  const rows = $derived(traceRows(report, expanded));
+  const slowest = $derived(Math.max(1, ...rows.map((row) => row.exclusiveNs)));
+  /** The row of the run the canvas shows. */
+  const shownPath = $derived.by(() => {
+    if (!model.nestedRun) return null;
+    const steps = model.shownRun;
+    return rows.find((row) => row.kind === 'run' && row.steps.length === steps.length && row.steps.every((s, i) => s.node === steps[i]?.node && s.index === steps[i]?.index))?.path ?? null;
+  });
+
+  function toggle(path: string) {
+    const next = new Set(expanded);
+    if (!next.delete(path)) next.add(path);
+    expanded = next;
+  }
+
+  /** Shows on the canvas what a row is about: the run, or the node in its run. */
+  function showRow(row: TraceRow) {
+    model.showRun(row.steps, row.node);
+  }
 
   function locate(diagnostic: Diagnostic): string {
     const { subgraph, node, port, interface: iface, variable } = diagnostic.location;
@@ -102,7 +148,8 @@
         class="flex w-full items-start gap-2 border-b px-2 py-1 text-left hover:bg-accent"
         data-testid="problem"
         onclick={() => {
-          if (d.location.node || d.location.subgraph) model.focusIn(d.location.subgraph ?? null, d.location.node);
+          if (problem.failed) model.showRun(problem.failed.steps, problem.failed.node);
+          else if (d.location.node || d.location.subgraph) model.focusIn(d.location.subgraph ?? null, d.location.node);
         }}
       >
         {#if d.severity === 'error'}
@@ -113,7 +160,7 @@
           <Info class="mt-px size-3.5 shrink-0 text-muted-foreground" />
         {/if}
         <span class="min-w-0 flex-1 text-xs">{d.message}</span>
-        <span class="shrink-0 font-mono text-[10px] text-muted-foreground">{locate(d)}</span>
+        <span class="shrink-0 font-mono text-[10px] text-muted-foreground" data-testid="problem-location">{problem.failed?.where ?? locate(d)}</span>
         <span class="shrink-0 font-mono text-[10px] text-muted-foreground">{d.code}</span>
         <span class="w-14 shrink-0 text-right text-[10px] text-muted-foreground">{problem.source}</span>
       </button>
@@ -174,34 +221,68 @@
   {:else if model.bottomTab === 'timings'}
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="timings">
     {#if report}
+      <div class="flex items-center gap-2 border-b px-2 py-0.5 text-[10px] text-muted-foreground">
+        <button class="border px-1 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
+        <button class="border px-1 hover:bg-accent" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse</button>
+        <span>
+          Time includes the subgraphs a node ran; Own is without them.
+          {#if report.trace_truncated}<span class="text-warning" data-testid="trace-truncated">The trace was cut: some subgraph runs are only counted.</span>{/if}
+        </span>
+      </div>
       <table class="w-full text-xs">
         <thead class="text-left text-[10px] text-muted-foreground">
           <tr class="border-b">
-            <th class="px-2 py-1 font-medium">#</th>
-            <th class="px-2 py-1 font-medium">Node</th>
-            <th class="px-2 py-1 font-medium">Type</th>
+            <th class="px-2 py-1 font-medium">Node / run</th>
+            <th class="px-2 py-1 font-medium">Type / subgraph</th>
             <th class="px-2 py-1 font-medium">Status</th>
             <th class="px-2 py-1 text-right font-medium">Time</th>
-            <th class="w-1/3 px-2 py-1 font-medium"></th>
+            <th class="px-2 py-1 text-right font-medium">Own</th>
+            <th class="w-1/4 px-2 py-1 font-medium"></th>
           </tr>
         </thead>
         <tbody>
-          {#each report.nodes as node, index (node.node)}
-            <tr class="cursor-pointer border-b hover:bg-accent" data-testid="timing-{node.node}" onclick={() => model.focusIn(null, node.node)}>
-              <td class="px-2 py-1 text-muted-foreground">{index + 1}</td>
-              <td class="px-2 py-1 font-mono">{node.node}</td>
-              <td class="px-2 py-1 font-mono text-muted-foreground">{node.node_type}</td>
-              <td class="px-2 py-1" class:text-success={node.status === 'ok'} class:text-destructive={node.status === 'failed'}>{node.status}</td>
-              <td class="px-2 py-1 text-right font-mono">{node.status === 'skipped' ? '—' : formatDuration(node.duration_ns)}</td>
+          {#each rows as row (row.path)}
+            <tr
+              class="cursor-pointer border-b hover:bg-accent"
+              class:bg-accent={row.kind === 'run' && shownPath === row.path}
+              data-testid="{row.depth === 0 ? 'timing' : 'trace'}-{row.path}"
+              onclick={() => showRow(row)}
+            >
+              <td class="px-2 py-1 font-mono" style="padding-left:{0.5 + row.depth * 0.9}rem">
+                {#if row.expandable}
+                  <button
+                    class="mr-1 inline-block w-3 text-muted-foreground hover:text-foreground"
+                    title={row.expanded ? 'Hide what ran inside' : 'Show what ran inside'}
+                    data-testid="toggle-{row.path}"
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      toggle(row.path);
+                    }}>{row.expanded ? '▾' : '▸'}</button>
+                {:else}<span class="mr-1 inline-block w-3"></span>{/if}
+                <span class:italic={row.kind === 'run'}>{row.title}</span>
+                {#if row.omitted > 0}
+                  <span class="text-[10px] text-muted-foreground" title="Subgraph runs that completed and are not in the report">+{row.omitted} not listed</span>
+                {/if}
+              </td>
+              <td class="px-2 py-1 font-mono text-muted-foreground">{row.detail}</td>
+              <td class="px-2 py-1" class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
+                {row.status}
+                {#if row.error}<span class="ml-1 text-destructive" title={row.error.message}>[{row.error.kind}]</span>{/if}
+                {#if row.outputs.length > 0}
+                  <span class="ml-1 font-mono text-[10px] text-muted-foreground">{row.outputs.map(([port, text]) => `${port} = ${text}`).join(', ')}</span>
+                {/if}
+              </td>
+              <td class="px-2 py-1 text-right font-mono">{row.status === 'skipped' ? '—' : formatDuration(row.inclusiveNs)}</td>
+              <td class="px-2 py-1 text-right font-mono text-muted-foreground">{row.status === 'skipped' ? '' : formatDuration(row.exclusiveNs)}</td>
               <td class="px-2 py-1">
-                <div class="h-1.5 bg-primary/70" style="width:{(node.duration_ns / slowest) * 100}%"></div>
+                <div class="h-1.5 bg-primary/70" style="width:{(row.exclusiveNs / slowest) * 100}%"></div>
               </td>
             </tr>
           {/each}
           <tr>
-            <td></td>
             <td class="px-2 py-1 text-muted-foreground" colspan="3">Total, including engine overhead</td>
             <td class="px-2 py-1 text-right font-mono">{formatDuration(report.total_duration_ns)}</td>
+            <td></td>
             <td></td>
           </tr>
         </tbody>

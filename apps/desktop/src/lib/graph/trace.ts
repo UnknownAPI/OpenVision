@@ -1,0 +1,168 @@
+/**
+ * Reading a run report as a tree: the nodes of the workflow's graph, the
+ * subgraph runs of each structured operation, the nodes of each run.
+ * Nothing here knows a kind of operation; it follows `nested`.
+ */
+import type { ExecutionReport } from '$lib/bindings/ExecutionReport';
+import type { NestedRun } from '$lib/bindings/NestedRun';
+import type { NodeError } from '$lib/bindings/NodeError';
+import type { NodeId } from '$lib/bindings/NodeId';
+import type { NodeReport } from '$lib/bindings/NodeReport';
+import type { SubgraphId } from '$lib/bindings/SubgraphId';
+
+/** One step into a report: the `index`-th subgraph run of `node`. */
+export interface RunStep {
+  node: NodeId;
+  index: number;
+}
+
+export interface TraceRow {
+  /** Unique within a report, e.g. `each[2]/judge[judge]/ok`. */
+  path: string;
+  kind: 'node' | 'run';
+  depth: number;
+  /** The steps to the run this row is, or to the run its node executed in. */
+  steps: RunStep[];
+  /** The graph the node is in, or the subgraph the run executed. */
+  subgraph: SubgraphId | null;
+  node: NodeId | null;
+  title: string;
+  detail: string;
+  status: string;
+  inclusiveNs: number;
+  /** Without the children: a node without its runs, a run without its nodes. */
+  exclusiveNs: number;
+  error: NodeError | null;
+  /** Whether the row has rows below it. */
+  expandable: boolean;
+  expanded: boolean;
+  /** Runs of a node that completed and are not in the report. */
+  omitted: number;
+  /** Short texts of the output values, where the report has them. */
+  outputs: [string, string][];
+}
+
+function qualifier(run: NestedRun, runs: readonly NestedRun[], index: number): string {
+  const base =
+    run.label != null && run.iteration != null
+      ? `${run.label}#${run.iteration}`
+      : run.label != null
+        ? run.label
+        : run.iteration != null
+          ? String(run.iteration)
+          : run.subgraph;
+  const twin = runs.some(
+    (other, at) => at !== index && (other.label ?? null) === (run.label ?? null) && (other.iteration ?? null) === (run.iteration ?? null),
+  );
+  return twin ? `${base}@${index}` : base;
+}
+
+/** What a run is to the node that ran it, for people. */
+export function runTitle(run: NestedRun): string {
+  const iteration = run.iteration != null ? `iteration ${run.iteration + 1}` : null;
+  return [run.label, iteration].filter((part) => part != null).join(', ') || 'run';
+}
+
+/** The nodes at `steps`, and the run they executed in (`null` at the top). */
+export function runAt(report: ExecutionReport | null, steps: readonly RunStep[]): NestedRun | null {
+  let nodes: readonly NodeReport[] = report?.nodes ?? [];
+  let run: NestedRun | null = null;
+  for (const step of steps) {
+    run = nodes.find((node) => node.node === step.node)?.nested?.[step.index] ?? null;
+    if (!run) return null;
+    nodes = run.nodes;
+  }
+  return run;
+}
+
+/** The subgraphs entered along `steps`, or `null` if the report has no such run. */
+export function subgraphsAlong(report: ExecutionReport | null, steps: readonly RunStep[]): SubgraphId[] | null {
+  const path: SubgraphId[] = [];
+  for (let depth = 1; depth <= steps.length; depth += 1) {
+    const run = runAt(report, steps.slice(0, depth));
+    if (!run) return null;
+    path.push(run.subgraph);
+  }
+  return path;
+}
+
+/** The runs next to the one at `steps`: all runs of the same node. */
+export function siblingRuns(report: ExecutionReport | null, steps: readonly RunStep[]): NestedRun[] {
+  const last = steps[steps.length - 1];
+  if (!last) return [];
+  const parent = runAt(report, steps.slice(0, -1));
+  const nodes = steps.length === 1 ? (report?.nodes ?? []) : (parent?.nodes ?? []);
+  return nodes.find((node) => node.node === last.node)?.nested ?? [];
+}
+
+/**
+ * The rows of the trace, parents before children. Rows below a path in
+ * `collapsed` are left out; runs are collapsed unless in `expanded`.
+ */
+export function traceRows(report: ExecutionReport | null, expanded: ReadonlySet<string>): TraceRow[] {
+  const rows: TraceRow[] = [];
+  const walk = (nodes: readonly NodeReport[], prefix: string, depth: number, steps: RunStep[], graph: SubgraphId | null) => {
+    for (const node of nodes) {
+      const path = `${prefix}${node.node}`;
+      const runs = node.nested ?? [];
+      const open = expanded.has(path);
+      rows.push({
+        path,
+        kind: 'node',
+        depth,
+        steps,
+        subgraph: graph,
+        node: node.node,
+        title: node.node,
+        detail: node.node_type,
+        status: node.status,
+        inclusiveNs: node.duration_ns,
+        exclusiveNs: node.exclusive_duration_ns ?? node.duration_ns,
+        error: node.error ?? null,
+        expandable: runs.length > 0,
+        expanded: open,
+        omitted: node.nested_omitted ?? 0,
+        outputs: Object.entries(node.outputs ?? {}).map(([port, text]) => [port, text ?? '']),
+      });
+      if (!open) continue;
+      runs.forEach((run, index) => {
+        const runPath = `${path}[${qualifier(run, runs, index)}]`;
+        const runSteps = [...steps, { node: node.node, index }];
+        const runOpen = expanded.has(runPath);
+        const inside = run.nodes.reduce((sum, inner) => sum + inner.duration_ns, 0);
+        rows.push({
+          path: runPath,
+          kind: 'run',
+          depth: depth + 1,
+          steps: runSteps,
+          subgraph: run.subgraph,
+          node: null,
+          title: runTitle(run),
+          detail: run.subgraph,
+          status: run.status,
+          inclusiveNs: run.duration_ns,
+          exclusiveNs: Math.max(0, run.duration_ns - inside),
+          error: null,
+          expandable: run.nodes.length > 0,
+          expanded: runOpen,
+          omitted: 0,
+          outputs: [],
+        });
+        if (runOpen) walk(run.nodes, `${runPath}/`, depth + 2, runSteps, run.subgraph);
+      });
+    }
+  };
+  walk(report?.nodes ?? [], '', 0, [], null);
+  return rows;
+}
+
+/** Every path that can be expanded, to open the whole trace at once. */
+export function allPaths(report: ExecutionReport | null): Set<string> {
+  let expanded = new Set<string>();
+  // Each pass opens one more level; a report is a finite tree.
+  for (;;) {
+    const next = new Set(traceRows(report, expanded).filter((row) => row.expandable).map((row) => row.path));
+    if (next.size === expanded.size) return next;
+    expanded = next;
+  }
+}

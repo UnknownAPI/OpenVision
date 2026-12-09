@@ -11,9 +11,13 @@ import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import branchesDocumentJson from './fixtures/branches-document.json';
 import branchesRunJson from './fixtures/branches-run.json';
+import componentsDocumentJson from './fixtures/components-document.json';
+import componentsFailedRunJson from './fixtures/components-failed-run.json';
+import componentsRunJson from './fixtures/components-run.json';
 import loopsDocumentJson from './fixtures/loops-document.json';
 import loopsRunJson from './fixtures/loops-run.json';
 import effectsDocumentJson from './fixtures/effects-document.json';
@@ -52,6 +56,11 @@ export const fixtures = {
   /** An `if` and a `match` over two subgraphs, and a run of them. */
   branchesDocument: () => clone<DocumentState>(branchesDocumentJson),
   branchesRun: () => clone<RunView>(branchesRunJson),
+  /** The component-inspection example: calls inside iterations, a `try`, a `match`. */
+  componentsDocument: () => clone<DocumentState>(componentsDocumentJson),
+  componentsRun: () => clone<RunView>(componentsRunJson),
+  /** The same with a width that is not a measurement: the second iteration fails. */
+  componentsFailedRun: () => clone<RunView>(componentsFailedRunJson),
   loopsDocument: () => clone<DocumentState>(loopsDocumentJson),
   loopsRun: () => clone<RunView>(loopsRunJson),
   effectsDocument: () => clone<DocumentState>(effectsDocumentJson),
@@ -141,6 +150,9 @@ export class FakeBackend implements Backend {
   updateLayout = (update: unknown) => this.#answer('updateLayout', [update], () => (this.doc = { ...this.doc, layout_dirty: true }));
   runWorkflow = () => this.#answer('runWorkflow', [], () => (this.run = { ...this.nextRun, revision: this.doc.revision }));
   cancelRun = () => this.#answer('cancelRun', [], () => undefined);
+  /** What `runProgress` answers. */
+  progress: RunProgressView | null = null;
+  runProgress = () => Promise.resolve(this.progress);
   getLastRun = () => this.#answer('getLastRun', [], () => this.run);
   fetchPreview = (handle: number, maxDimension?: number): Promise<Preview> =>
     this.#answer('fetchPreview', [handle, maxDimension], () => decodePreview(fixtures.previewBytes()));

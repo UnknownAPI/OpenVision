@@ -17,6 +17,9 @@ import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
 import { graphOf, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
+import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
+import type { NestedRun } from '$lib/bindings/NestedRun';
+import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
 import type { TypeId } from '$lib/bindings/TypeId';
@@ -82,13 +85,29 @@ export class AppModel {
   /** The subgraph whose graph is shown; `null` for the workflow's own. */
   scope = $derived<SubgraphId | null>(this.scopePath[this.scopePath.length - 1] ?? null);
 
+  /**
+   * Which run of the subgraph that is shown the canvas shows results of:
+   * one step per open subgraph. Empty when none is chosen.
+   */
+  shownRun = $state.raw<RunStep[]>([]);
+  /** That run, if the last run has it and it is a run of what is shown. */
+  nestedRun = $derived.by<NestedRun | null>(() => {
+    const report = this.run?.report ?? null;
+    const along = subgraphsAlong(report, this.shownRun);
+    if (!along || along.length === 0 || along.length !== this.scopePath.length) return null;
+    if (along.some((subgraph, depth) => subgraph !== this.scopePath[depth])) return null;
+    return runAt(report, this.shownRun);
+  });
+  /** What the run in progress has done so far. */
+  progress = $state.raw<RunProgressView | null>(null);
+
   /** Inputs, outputs, variables and nodes of the graph that is shown. */
   current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
 
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() =>
     this.doc
-      ? projectGraph(this.doc, this.definitions, this.run, this.types, this.scope)
+      ? projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun)
       : { nodes: [], edges: [] },
   );
 
@@ -206,6 +225,7 @@ export class AppModel {
     const known = this.scopePath.findIndex((id) => doc.workflow.subgraphs?.[id] === undefined);
     if (known >= 0) {
       this.scopePath = this.scopePath.slice(0, known);
+      this.shownRun = this.shownRun.slice(0, known);
       this.selection = [];
     }
   }
@@ -251,9 +271,23 @@ export class AppModel {
     return result;
   }
 
-  /** Shows the graph of a subgraph, opened from the graph that is shown. */
-  enterSubgraph(subgraph: SubgraphId): void {
+  /**
+   * Shows the graph of a subgraph, opened from the graph that is shown.
+   * Opened from a `node` that ran it, the canvas shows that run: the first
+   * one the report has, or the one that failed.
+   */
+  enterSubgraph(subgraph: SubgraphId, node: NodeId | null = null): void {
     if (this.doc?.workflow.subgraphs?.[subgraph] === undefined) return;
+    const here = this.scope === null ? [] : this.nestedRun ? this.shownRun : null;
+    let steps: RunStep[] = [];
+    if (node !== null && here !== null) {
+      const nodes = here.length === 0 ? (this.run?.report.nodes ?? []) : (this.nestedRun?.nodes ?? []);
+      const runs = nodes.find((report) => report.node === node)?.nested ?? [];
+      const failed = runs.findIndex((run) => run.subgraph === subgraph && run.status !== 'completed');
+      const index = failed >= 0 ? failed : runs.findIndex((run) => run.subgraph === subgraph);
+      if (index >= 0) steps = [...here, { node, index }];
+    }
+    this.shownRun = steps;
     this.scopePath = [...this.scopePath, subgraph];
     this.selection = [];
     this.selectionEpoch += 1;
@@ -262,6 +296,7 @@ export class AppModel {
   /** Goes back to an enclosing graph: 0 is the workflow's own. */
   leaveTo(depth: number): void {
     if (depth >= this.scopePath.length) return;
+    this.shownRun = this.nestedRun ? this.shownRun.slice(0, depth) : [];
     this.scopePath = this.scopePath.slice(0, depth);
     this.selection = [];
     this.selectionEpoch += 1;
@@ -269,9 +304,36 @@ export class AppModel {
 
   /** Shows the graph a diagnostic or a result is about and selects the node. */
   focusIn(subgraph: SubgraphId | null, node: NodeId | null): void {
-    if (subgraph !== this.scope) this.scopePath = subgraph === null ? [] : [subgraph];
+    if (subgraph !== this.scope) {
+      this.scopePath = subgraph === null ? [] : [subgraph];
+      this.shownRun = [];
+    }
     this.selection = node === null ? [] : [node];
     this.selectionEpoch += 1;
+  }
+
+  /**
+   * Shows one subgraph run of the last run — the graph of its subgraph
+   * with the results of that run — and selects `node` in it. No steps:
+   * the workflow's own graph.
+   */
+  showRun(steps: readonly RunStep[], node: NodeId | null = null): void {
+    const along = subgraphsAlong(this.run?.report ?? null, steps);
+    if (!along) return;
+    this.scopePath = along;
+    this.shownRun = [...steps];
+    this.selection = node === null ? [] : [node];
+    this.selectionEpoch += 1;
+  }
+
+  /** Shows another run of the same node instead of the one that is shown. */
+  showSiblingRun(index: number): void {
+    const last = this.shownRun[this.shownRun.length - 1];
+    if (!this.nestedRun || !last) return;
+    const steps = [...this.shownRun.slice(0, -1), { node: last.node, index }];
+    const run = runAt(this.run?.report ?? null, steps);
+    // Another run of the node may be of another subgraph (the other branch).
+    if (run) this.showRun(steps);
   }
 
   /** Adds a node that runs `subgraph` once to the graph that is shown. */
@@ -365,10 +427,23 @@ export class AppModel {
   async runWorkflow(): Promise<void> {
     if (this.running) return;
     this.running = true;
+    this.progress = null;
+    // What the run has done so far, while it runs. Counts, not a fraction:
+    // nothing knows how much is left.
+    const poll = setInterval(() => {
+      void this.#backend.runProgress().then(
+        (progress) => {
+          if (this.running) this.progress = progress;
+        },
+        () => undefined,
+      );
+    }, 200);
     const ok = await this.#guard(async () => {
       this.run = await this.#backend.runWorkflow();
     });
+    clearInterval(poll);
     this.running = false;
+    this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.
     this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();

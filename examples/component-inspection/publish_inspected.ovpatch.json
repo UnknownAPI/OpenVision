@@ -1,0 +1,29 @@
+{
+  "format": "openvision.patch",
+  "format_version": 1,
+  "policy": "executable",
+  "description": "Publish how many components were inspected as a new output `inspected`.",
+  "operations": [
+    {
+      "op": "add_node",
+      "node_type": "std.list.length",
+      "id": null,
+      "position": null,
+      "ref": "count"
+    },
+    {
+      "op": "set_binding",
+      "node": { "$ref": "count" },
+      "port": "list",
+      "binding": { "input": "widths" }
+    },
+    {
+      "op": "set_workflow_output",
+      "id": "inspected",
+      "output": {
+        "type": "core.int",
+        "source": { "node": { "$ref": "count" }, "port": "result" }
+      }
+    }
+  ]
+}

@@ -20,14 +20,19 @@
     "nodes": [
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "nested": [
           {
             "duration_ns": 0,
             "nodes": [
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "times",
                 "node_type": "std.math.multiply",
+                "outputs": {
+                  "result": "3"
+                },
                 "status": "ok"
               }
             ],
@@ -37,18 +42,26 @@
         ],
         "node": "first",
         "node_type": "core.call",
+        "outputs": {
+          "y": "3"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "nested": [
           {
             "duration_ns": 0,
             "nodes": [
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "times",
                 "node_type": "std.math.multiply",
+                "outputs": {
+                  "result": "30"
+                },
                 "status": "ok"
               }
             ],
@@ -58,6 +71,9 @@
         ],
         "node": "again",
         "node_type": "core.call",
+        "outputs": {
+          "y": "30"
+        },
         "status": "ok"
       }
     ],
@@ -70,7 +86,8 @@
       }
     },
     "status": "completed",
-    "total_duration_ns": 0
+    "total_duration_ns": 0,
+    "trace_level": "debug"
   },
   "revision": 1
 }

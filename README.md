@@ -41,6 +41,8 @@ cargo run -p ov-cli -- run examples/foreground-ratio/foreground_ratio.ovflow.jso
 cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
 cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
 cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
+cargo run -p ov-cli -- test examples/component-inspection/component_inspection.ovtest.json
+cargo run -p ov-cli -- run examples/component-inspection/component_inspection.ovflow.json --events
 cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- nodes
 ```

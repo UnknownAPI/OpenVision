@@ -12,6 +12,7 @@ import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
 import type { NodeInstance } from '$lib/bindings/NodeInstance';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
+import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
 import type { OperationBody } from '$lib/bindings/OperationBody';
@@ -219,8 +220,9 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
 }
 
 /**
- * What the editor draws for one graph of the document. Run results are
- * those of the workflow's own graph; the nodes of a subgraph show none.
+ * What the editor draws for one graph of the document. The workflow's own
+ * graph shows the results of the run; a subgraph shows those of `nested`,
+ * one of the runs of that subgraph, or none if no run is chosen.
  */
 export function projectGraph(
   doc: DocumentState,
@@ -228,12 +230,14 @@ export function projectGraph(
   run: RunView | null,
   types: TypeMap = new Map(),
   subgraph: SubgraphId | null = null,
+  nested: NestedRun | null = null,
 ): Graph {
   const content = graphOf(doc, subgraph);
   if (!content) return { nodes: [], edges: [] };
   const shown = subgraph === null ? run : null;
-  const stale = shown !== null && shown.revision !== doc.revision;
-  const reports = new Map((shown?.report.nodes ?? []).map((report) => [report.node, report]));
+  const inside = subgraph !== null && nested?.subgraph === subgraph ? nested : null;
+  const stale = run !== null && (shown !== null || inside !== null) && run.revision !== doc.revision;
+  const reports = new Map((shown?.report.nodes ?? inside?.nodes ?? []).map((report) => [report.node, report]));
   const published = new Set(Object.values(content.outputs).map((o) => edgeId(o!.source.node, o!.source.port)));
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
@@ -315,6 +319,8 @@ export function projectGraph(
     });
 
     const results = shown?.node_outputs[nodeId] ?? [];
+    // Inside a subgraph the report has a short text of each value.
+    const texts = inside ? (reports.get(nodeId)?.outputs ?? {}) : {};
     const outputs: OutputRow[] = (definition?.outputs ?? []).map((port) => {
       const result = results.find((r) => r.port === port.id);
       const type = resolved?.outputs[port.id] ?? port.type;
@@ -326,7 +332,7 @@ export function projectGraph(
         resolved: resolved?.outputs[port.id] !== undefined,
         description: port.description,
         value: result?.value ?? null,
-        valueText: result ? formatValue(result.value, types) : '',
+        valueText: result ? formatValue(result.value, types) : (texts[port.id] ?? ''),
         hasImage: Boolean(result?.image),
         published: published.has(edgeId(nodeId, port.id)),
       };

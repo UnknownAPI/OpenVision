@@ -17,6 +17,7 @@ import type { NodeId } from '$lib/bindings/NodeId';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Preview } from './preview';
@@ -52,6 +53,8 @@ export interface Backend {
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;
   runWorkflow(): Promise<RunView>;
   cancelRun(): Promise<void>;
+  /** What the run in progress has done so far; `null` when none is running. */
+  runProgress(): Promise<RunProgressView | null>;
   getLastRun(): Promise<RunView | null>;
   /** Fetches pixels for an image handle over the binary preview channel. */
   fetchPreview(handle: ImageHandle, maxDimension?: number): Promise<Preview>;

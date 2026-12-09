@@ -35,6 +35,10 @@ A suite file sits next to the workflow:
   The example suite does not use any.
 - `status`: expected run status (`completed` by default, or `failed`,
   `cancelled`).
+- `budget` (optional): `max_operations`, `max_loop_iterations`,
+  `max_collection_size` for this case; the engine's defaults otherwise.
+- `error_kind` (optional): the kind of error (`budget`, `invalid_input`, …)
+  that a node of the workflow's own graph must have failed with.
 - `expect`, per published output:
   - `{"equals": literal}` — valid and exactly equal;
   - `{"approx": {"value", "tolerance"}}` — valid number within tolerance;
@@ -135,6 +139,18 @@ succeeds and one in which the fallback takes over (a completed run, with
 `recovered`); the state variable and its `set` nodes; a `set` node added
 from the variable and a `try` from the library, each removed by one undo;
 the saved file and `ov run --json` agree with the application.
+
+`components.mjs`, 19 checks, opens `examples/component-inspection`: the
+trace as a tree with iterations, a call inside an iteration and the branch
+that ran; the results of one iteration and of a call inside it on the
+canvas; another iteration chosen from the canvas; an edited specification
+that rejects one component; the saved file, `ov run --json` and
+`ov run --events --json` agree with the application; an invalid
+measurement, from the problem to the node that failed inside the loop.
+
+A cancelled run cannot be driven from a test suite; it is covered by
+`a_cancelled_component_inspection_is_invalid_and_says_so` and by the
+engine tests named in [tracing.md](tracing.md).
 
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. Native file dialogs cannot be driven this way and are not covered.

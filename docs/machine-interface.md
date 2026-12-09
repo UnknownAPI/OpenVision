@@ -51,6 +51,7 @@ Tests: `crates/ov-cli/tests/cli.rs`
 | `ov validate <workflow> --json` | `openvision.validation` |
 | `ov patch <workflow> <patch> --json` | `openvision.patch-result` |
 | `ov run <workflow> --json` | `openvision.run` |
+| `ov run <workflow> --events --json` | `openvision.trace` ([tracing.md](tracing.md#identity-events)) |
 | `ov test <suite> --json` | `openvision.test-report` |
 | `ov bench <workflow> --json` | `openvision.benchmark` |
 

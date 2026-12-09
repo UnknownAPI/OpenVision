@@ -76,6 +76,7 @@
     "nodes": [
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "nested": [
           {
             "duration_ns": 0,
@@ -83,20 +84,32 @@
             "nodes": [
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "deviation",
                 "node_type": "std.math.abs",
+                "outputs": {
+                  "result": "0"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "max",
                 "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "ok",
                 "node_type": "std.logic.and",
+                "outputs": {
+                  "result": "true"
+                },
                 "status": "ok"
               }
             ],
@@ -109,20 +122,32 @@
             "nodes": [
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "deviation",
                 "node_type": "std.math.abs",
+                "outputs": {
+                  "result": "0.25"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "max",
                 "node_type": "std.math.max",
+                "outputs": {
+                  "result": "0.25"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "ok",
                 "node_type": "std.logic.and",
+                "outputs": {
+                  "result": "true"
+                },
                 "status": "ok"
               }
             ],
@@ -135,20 +160,32 @@
             "nodes": [
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "deviation",
                 "node_type": "std.math.abs",
+                "outputs": {
+                  "result": "1"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "max",
                 "node_type": "std.math.max",
+                "outputs": {
+                  "result": "1"
+                },
                 "status": "ok"
               },
               {
                 "duration_ns": 0,
+                "exclusive_duration_ns": 0,
                 "node": "ok",
                 "node_type": "std.logic.and",
+                "outputs": {
+                  "result": "false"
+                },
                 "status": "ok"
               }
             ],
@@ -158,12 +195,22 @@
         ],
         "node": "each",
         "node_type": "core.for_each",
+        "outputs": {
+          "deviation": "[0, 0.25, 1]",
+          "kept": "[10, 10.25]",
+          "ok": "[true, true, false]",
+          "worst": "1"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "all",
         "node_type": "std.logic.and",
+        "outputs": {
+          "result": "false"
+        },
         "status": "ok"
       }
     ],
@@ -221,7 +268,8 @@
       }
     },
     "status": "completed",
-    "total_duration_ns": 0
+    "total_duration_ns": 0,
+    "trace_level": "debug"
   },
   "revision": 1
 }

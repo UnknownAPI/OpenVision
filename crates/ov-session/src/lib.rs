@@ -30,5 +30,5 @@ pub use patch::{
 pub use session::{
     Catalog, CatalogFunction, CatalogNode, CatalogOperation, DocumentState, ErrorView,
     ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PortDirection,
-    PortRef, RunJob, RunOutcome, RunView, Session, SessionError, UNDO_LIMIT,
+    PortRef, RunJob, RunOutcome, RunProgressView, RunView, Session, SessionError, UNDO_LIMIT,
 };

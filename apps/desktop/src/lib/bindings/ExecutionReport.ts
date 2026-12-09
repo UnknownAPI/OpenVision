@@ -4,6 +4,7 @@ import type { InterfaceId } from "./InterfaceId";
 import type { NodeReport } from "./NodeReport";
 import type { PublishedValue } from "./PublishedValue";
 import type { RunStatus } from "./RunStatus";
+import type { TraceLevel } from "./TraceLevel";
 
 /**
  * The structured result of one run.
@@ -21,4 +22,13 @@ total_duration_ns: number,
  * Problems with the run as a whole (e.g. missing workflow inputs or
  * configuration variables).
  */
-diagnostics: Array<Diagnostic>, };
+diagnostics: Array<Diagnostic>, 
+/**
+ * How much of the run `nodes` describes.
+ */
+trace_level: TraceLevel, 
+/**
+ * Whether subgraph runs were left out because the report reached
+ * [`TraceOptions::max_entries`].
+ */
+trace_truncated?: boolean, };

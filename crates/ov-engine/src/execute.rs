@@ -7,6 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use ov_core::{
@@ -32,11 +33,60 @@ pub struct RunOptions {
     /// What nodes with effects act on. A node that asks for a resource
     /// that is not here fails with kind `io`.
     pub resources: Resources,
+    /// Counters the run keeps up to date while it executes, for whoever
+    /// watches it from another thread.
+    pub progress: Option<Arc<RunProgress>>,
+}
+
+/// How far a run has come: counts that only grow. They say what has
+/// happened, not how much is left — a run does not know that.
+#[derive(Debug, Default)]
+pub struct RunProgress {
+    operations: AtomicU64,
+    iterations: AtomicU64,
+}
+
+impl RunProgress {
+    /// Nodes that have started executing, at every depth.
+    pub fn operations(&self) -> u64 {
+        self.operations.load(Ordering::Relaxed)
+    }
+
+    /// Loop iterations that have started.
+    pub fn iterations(&self) -> u64 {
+        self.iterations.load(Ordering::Relaxed)
+    }
+}
+
+/// How much of a run its report describes.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TraceLevel {
+    /// The result, the total duration, and the nodes and subgraph runs
+    /// that failed. Nothing about what succeeded.
+    Minimal,
+    /// Every node at every depth with status, timing and error; loop
+    /// iterations up to the bounds of [`TraceOptions`].
+    #[default]
+    Normal,
+    /// As `normal`, and a short text of every output value of every node
+    /// ([`NodeReport::outputs`]).
+    Debug,
 }
 
 /// What a run records beyond the result of every node.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TraceOptions {
+    pub level: TraceLevel,
+    /// How many node entries the report keeps for nodes inside subgraphs,
+    /// over the whole run. Once reached, subgraph runs that complete are
+    /// only counted ([`NodeReport::nested_omitted`]) and the report says
+    /// that it was cut ([`ExecutionReport::trace_truncated`]). Runs that
+    /// fail are always kept.
+    pub max_entries: usize,
+    /// At level `debug`: how many characters of a value are kept.
+    pub max_value_chars: usize,
     /// How many iterations of one loop node are reported in
     /// [`NodeReport::nested`]. Further iterations run but only count in
     /// [`NodeReport::nested_omitted`]; an iteration that fails is always
@@ -47,6 +97,9 @@ pub struct TraceOptions {
 impl Default for TraceOptions {
     fn default() -> Self {
         Self {
+            level: TraceLevel::Normal,
+            max_entries: 20_000,
+            max_value_chars: 120,
             max_iterations_per_node: 32,
         }
     }
@@ -90,9 +143,14 @@ pub(crate) struct Shared {
     pub budget: Budget,
     pub trace: TraceOptions,
     pub resources: Resources,
+    pub progress: Option<Arc<RunProgress>>,
     started: Instant,
     operations: Cell<u64>,
     iterations: Cell<u64>,
+    /// Node entries kept so far for nodes inside subgraphs.
+    entries: Cell<usize>,
+    /// Whether a subgraph run was left out because of `max_entries`.
+    truncated: Cell<bool>,
 }
 
 impl Shared {
@@ -100,6 +158,9 @@ impl Shared {
     fn charge(&self) -> Result<(), NodeError> {
         let operations = self.operations.get().saturating_add(1);
         self.operations.set(operations);
+        if let Some(progress) = &self.progress {
+            progress.operations.store(operations, Ordering::Relaxed);
+        }
         if let Some(limit) = self.budget.max_operations {
             if operations > limit {
                 return Err(NodeError::budget(format!(
@@ -122,6 +183,9 @@ impl Shared {
     pub fn charge_iteration(&self) -> Result<(), NodeError> {
         let iterations = self.iterations.get().saturating_add(1);
         self.iterations.set(iterations);
+        if let Some(progress) = &self.progress {
+            progress.iterations.store(iterations, Ordering::Relaxed);
+        }
         match self.budget.max_loop_iterations {
             Some(limit) if iterations > limit => Err(NodeError::budget(format!(
                 "the run is limited to {limit} loop iterations"
@@ -149,21 +213,51 @@ pub(crate) struct Host {
     pub depth: usize,
     /// The subgraph runs of the node that is executing.
     pub nested: RefCell<Vec<NestedRun>>,
-    /// Iterations of the node that is executing which ran but are not in
-    /// `nested`.
+    /// Subgraph runs of the node that is executing which completed but
+    /// are not in `nested`.
     pub omitted: Cell<u64>,
+    /// Time the node that is executing spent in subgraph runs, whether or
+    /// not they are in `nested`.
+    pub nested_time: Cell<Duration>,
 }
 
 impl Host {
     /// Keeps the report of one subgraph run, unless it is one more
     /// successful iteration than a report holds.
-    pub fn record(&self, run: NestedRun) {
+    pub fn record(&self, mut run: NestedRun) {
+        self.nested_time
+            .set(self.nested_time.get().saturating_add(run.duration));
+        let trace = &self.shared.trace;
         let mut nested = self.nested.borrow_mut();
-        let full = nested.len() >= self.shared.trace.max_iterations_per_node;
-        if run.iteration.is_some() && full && run.status == RunStatus::Completed {
+        if run.status != RunStatus::Completed {
+            // What went wrong is always in the report.
+            if trace.level == TraceLevel::Minimal {
+                run.nodes.retain(|node| node.status == NodeStatus::Failed);
+            }
+            nested.push(run);
+            return;
+        }
+        let entries = self.shared.entries.get().saturating_add(run.nodes.len());
+        let over = entries > trace.max_entries;
+        let full = run.iteration.is_some() && nested.len() >= trace.max_iterations_per_node;
+        if trace.level == TraceLevel::Minimal || full || over {
+            if over && trace.level != TraceLevel::Minimal {
+                self.shared.truncated.set(true);
+            }
             self.omitted.set(self.omitted.get().saturating_add(1));
         } else {
+            self.shared.entries.set(entries);
             nested.push(run);
+        }
+    }
+
+    fn new(shared: Rc<Shared>, depth: usize) -> Self {
+        Self {
+            shared,
+            depth,
+            nested: RefCell::new(Vec::new()),
+            omitted: Cell::new(0),
+            nested_time: Cell::new(Duration::ZERO),
         }
     }
 }
@@ -241,19 +335,31 @@ pub struct NodeReport {
     pub node_type: NodeTypeId,
     pub status: NodeStatus,
     /// Time spent inside the node's `execute`, measured with a monotonic
-    /// clock. Zero for skipped nodes.
+    /// clock: for a structured operation this includes the subgraphs it
+    /// ran (inclusive time). Zero for skipped nodes.
     #[serde(rename = "duration_ns", serialize_with = "as_nanos")]
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub duration: Duration,
+    /// `duration` without the time spent in subgraph runs (exclusive
+    /// time): what the node itself cost. Equal to `duration` for a node
+    /// that runs no subgraph. Summing this over all nodes at all depths
+    /// counts no time twice.
+    #[serde(rename = "exclusive_duration_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub exclusive_duration: Duration,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<NodeError>,
+    /// At trace level `debug`: a short text of every output value. Images
+    /// appear as their description, never as pixels.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(feature = "ts", ts(type = "{ [key in string]?: string }", optional))]
+    pub outputs: BTreeMap<PortId, String>,
     /// The subgraph runs of a structured operation, in the order they
     /// happened. Empty for every other node.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub nested: Vec<NestedRun>,
-    /// Loop iterations that ran successfully but are not in `nested`
-    /// because the report keeps only so many
-    /// ([`TraceOptions::max_iterations_per_node`]).
+    /// Subgraph runs that completed but are not in `nested` because the
+    /// report keeps only so many ([`TraceOptions`]).
     #[serde(skip_serializing_if = "is_zero")]
     #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub nested_omitted: u64,
@@ -278,6 +384,13 @@ pub struct ExecutionReport {
     /// Problems with the run as a whole (e.g. missing workflow inputs or
     /// configuration variables).
     pub diagnostics: Vec<Diagnostic>,
+    /// How much of the run `nodes` describes.
+    pub trace_level: TraceLevel,
+    /// Whether subgraph runs were left out because the report reached
+    /// [`TraceOptions::max_entries`].
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "boolean", optional))]
+    pub trace_truncated: bool,
 }
 
 impl ExecutionReport {
@@ -531,19 +644,20 @@ impl Executor {
                 Some(_) => {}
             }
         }
-        let host = Host {
-            shared: Rc::new(Shared {
+        let host = Host::new(
+            Rc::new(Shared {
                 budget: options.budget.clone(),
                 trace: options.trace.clone(),
                 resources: options.resources.clone(),
+                progress: options.progress.clone(),
                 started,
                 operations: Cell::new(0),
                 iterations: Cell::new(0),
+                entries: Cell::new(0),
+                truncated: Cell::new(false),
             }),
-            depth: 0,
-            nested: RefCell::new(Vec::new()),
-            omitted: Cell::new(0),
-        };
+            0,
+        );
         let mut report = self.run_steps(
             Prepared {
                 inputs: input_values,
@@ -556,6 +670,12 @@ impl Executor {
             observer,
             started,
         );
+        report.trace_truncated = host.shared.truncated.get();
+        if options.trace.level == TraceLevel::Minimal {
+            report
+                .nodes
+                .retain(|node| node.status == NodeStatus::Failed);
+        }
         // However the run ended, what its nodes acquired is released.
         for (node, error) in self.finish() {
             report.diagnostics.push(
@@ -619,12 +739,7 @@ impl Executor {
                     .or_else(|| decl.default.clone())
             })
             .collect();
-        let host = Host {
-            shared: Rc::clone(&parent.shared),
-            depth: parent.depth + 1,
-            nested: RefCell::new(Vec::new()),
-            omitted: Cell::new(0),
-        };
+        let host = Host::new(Rc::clone(&parent.shared), parent.depth + 1);
         let prepared = Prepared {
             inputs: input_values,
             variables: self.plan.variables.iter().map(initial_value).collect(),
@@ -672,7 +787,9 @@ impl Executor {
                     node_type: step.node_type.clone(),
                     status: NodeStatus::Skipped,
                     duration: Duration::ZERO,
+                    exclusive_duration: Duration::ZERO,
                     error: None,
+                    outputs: BTreeMap::new(),
                     nested: Vec::new(),
                     nested_omitted: 0,
                 });
@@ -740,12 +857,14 @@ impl Executor {
                     (NodeStatus::Failed, Some(error))
                 }
             };
-            let report = NodeReport {
+            let mut report = NodeReport {
                 node: step.node.clone(),
                 node_type: step.node_type.clone(),
                 status,
                 duration,
+                exclusive_duration: duration.saturating_sub(host.nested_time.take()),
                 error,
+                outputs: BTreeMap::new(),
                 nested: host.nested.take(),
                 nested_omitted: host.omitted.take(),
             };
@@ -757,6 +876,17 @@ impl Executor {
             } else {
                 Vec::new()
             };
+            if host.shared.trace.level == TraceLevel::Debug {
+                let limit = host.shared.trace.max_value_chars;
+                for (port, value) in &outputs {
+                    let text = value.to_string();
+                    let text = match text.char_indices().nth(limit) {
+                        Some((end, _)) => format!("{}…", &text[..end]),
+                        None => text,
+                    };
+                    report.outputs.insert((*port).clone(), text);
+                }
+            }
             observer.node_finished(&report, &outputs);
             reports.push(report);
         }
@@ -805,6 +935,8 @@ impl Executor {
             nodes: reports,
             total_duration: started.elapsed(),
             diagnostics,
+            trace_level: host.shared.trace.level,
+            trace_truncated: false,
         }
     }
 }

@@ -177,7 +177,7 @@
             class="mt-1 mr-1 border px-1.5 py-0.5 font-mono text-[10px] hover:bg-accent"
             title="Show the graph of this subgraph"
             data-testid="open-subgraph-{body.subgraph}"
-            onclick={() => model.enterSubgraph(body.subgraph)}
+            onclick={() => model.enterSubgraph(body.subgraph, view.nodeId)}
           >
             {view.bodies.length > 1 ? `${body.role}: ` : 'open '}{body.subgraph}
           </button>
@@ -384,7 +384,9 @@
           {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
           <div class="mt-1 flex items-start gap-1.5">
             <div class="min-w-0 flex-1 overflow-hidden" class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : ''}>
-              {#if row.value === null}
+              {#if row.value === null && row.valueText}
+                <span class="font-mono text-xs" data-testid="inspector-value-text">{row.valueText}</span>
+              {:else if row.value === null}
                 <span class="font-mono text-xs text-muted-foreground">no value yet</span>
               {:else}
                 <ValueView value={row.value} types={model.types} {image} />

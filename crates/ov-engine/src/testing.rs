@@ -60,6 +60,25 @@ pub struct TestCase {
     /// Expectations on published outputs. Outputs not listed are not checked.
     #[serde(default)]
     pub expect: BTreeMap<InterfaceId, Expectation>,
+    /// Limits for this run; the defaults of the engine where not stated.
+    #[serde(default)]
+    pub budget: CaseBudget,
+    /// The kind of error (`budget`, `invalid-input`, …) at least one node
+    /// of the workflow's own graph must have failed with.
+    #[serde(default)]
+    pub error_kind: Option<String>,
+}
+
+/// The limits a test case can set ([`crate::Budget`]).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaseBudget {
+    #[serde(default)]
+    pub max_operations: Option<u64>,
+    #[serde(default)]
+    pub max_loop_iterations: Option<u64>,
+    #[serde(default)]
+    pub max_collection_size: Option<usize>,
 }
 
 fn completed() -> RunStatus {
@@ -200,9 +219,32 @@ pub fn run_suite(suite_path: &Path, registry: &Registry) -> Result<SuiteReport, 
         let options = RunOptions {
             base_dir: base_dir.clone(),
             variables,
+            budget: crate::Budget {
+                max_operations: case.budget.max_operations,
+                max_loop_iterations: case.budget.max_loop_iterations,
+                max_collection_size: case.budget.max_collection_size,
+                ..crate::Budget::default()
+            },
             ..RunOptions::default()
         };
         let report = executor.run(&inputs, &options);
+        if let Some(expected) = &case.error_kind {
+            let kinds: Vec<String> = report
+                .nodes
+                .iter()
+                .filter_map(|node| node.error.as_ref())
+                .filter_map(|error| match serde_json::to_value(error.kind) {
+                    Ok(serde_json::Value::String(kind)) => Some(kind),
+                    _ => None,
+                })
+                .collect();
+            if !kinds.contains(expected) {
+                failures.push(format!(
+                    "expected a node to fail with an error of kind `{expected}` but the kinds were [{}]",
+                    kinds.join(", ")
+                ));
+            }
+        }
         if report.status != case.status {
             let detail: Vec<String> = report
                 .diagnostics

@@ -8,17 +8,29 @@ import type { NodeTypeId } from "./NodeTypeId";
 export type NodeReport = { node: NodeId, node_type: NodeTypeId, status: NodeStatus, 
 /**
  * Time spent inside the node's `execute`, measured with a monotonic
- * clock. Zero for skipped nodes.
+ * clock: for a structured operation this includes the subgraphs it
+ * ran (inclusive time). Zero for skipped nodes.
  */
-duration_ns: number, error: NodeError | null, 
+duration_ns: number, 
+/**
+ * `duration` without the time spent in subgraph runs (exclusive
+ * time): what the node itself cost. Equal to `duration` for a node
+ * that runs no subgraph. Summing this over all nodes at all depths
+ * counts no time twice.
+ */
+exclusive_duration_ns: number, error: NodeError | null, 
+/**
+ * At trace level `debug`: a short text of every output value. Images
+ * appear as their description, never as pixels.
+ */
+outputs?: { [key in string]?: string }, 
 /**
  * The subgraph runs of a structured operation, in the order they
  * happened. Empty for every other node.
  */
 nested: Array<NestedRun>, 
 /**
- * Loop iterations that ran successfully but are not in `nested`
- * because the report keeps only so many
- * ([`TraceOptions::max_iterations_per_node`]).
+ * Subgraph runs that completed but are not in `nested` because the
+ * report keeps only so many ([`TraceOptions`]).
  */
 nested_omitted?: number, };

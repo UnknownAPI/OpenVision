@@ -11,6 +11,7 @@ pub mod execute;
 mod ops;
 pub mod projection;
 pub mod testing;
+pub mod trace;
 pub mod workflow;
 
 pub use bench::{
@@ -23,7 +24,8 @@ pub use compile::{
 };
 pub use execute::{
     Budget, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport, NodeStatus,
-    PublishedValue, RunObserver, RunOptions, RunStatus, TraceOptions, Validity,
+    PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus, TraceLevel, TraceOptions,
+    Validity,
 };
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
@@ -41,6 +43,7 @@ pub use projection::{
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
+pub use trace::{TraceEvent, TraceEventKind, events as trace_events};
 pub use workflow::{
     Binding, ForEachOperation, Graph, GraphMut, IfOperation, MatchCase, MatchOperation, Migration,
     NodeDocument, NodeInstance, NodeKind, OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription,

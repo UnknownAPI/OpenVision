@@ -267,6 +267,14 @@ Details:
 The same bytes are asserted on both sides: `preview_encoding_matches_…` in
 Rust and `decodes the documented byte layout` in TypeScript.
 
+## Results inside subgraphs
+
+The Timings tab is the trace of the last run as a tree; the canvas of a
+subgraph shows the results of one chosen run of it; a failure inside a
+subgraph leads to the node that failed. While a run executes the status
+bar shows how many nodes and iterations have run. See
+[tracing.md](tracing.md#in-the-desktop-application).
+
 ## Limitations
 
 Stated so that nothing here is mistaken for more than it is.

@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ov_core::{NodeId, PortId, Registry, SubgraphId};
 use ov_session::{
     Catalog, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    LayoutUpdate, PortDirection, PortRef, RunView, Session, SessionError, encode_preview,
-    parse_preview_request,
+    LayoutUpdate, PortDirection, PortRef, RunProgressView, RunView, Session, SessionError,
+    encode_preview, parse_preview_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -150,6 +150,12 @@ fn cancel_run(state: State<'_, AppState>) {
     state.session().cancel_run();
 }
 
+/// What the run in progress has done so far; `null` when none is running.
+#[tauri::command(async)]
+fn run_progress(state: State<'_, AppState>) -> Option<RunProgressView> {
+    state.session().run_progress()
+}
+
 #[tauri::command(async)]
 fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
     state.session().last_run().cloned()
@@ -246,6 +252,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             update_layout,
             run_workflow,
             cancel_run,
+            run_progress,
             get_last_run,
         ])
         .run(tauri::generate_context!())?;

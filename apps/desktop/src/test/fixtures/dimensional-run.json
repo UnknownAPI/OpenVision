@@ -129,56 +129,92 @@
     "nodes": [
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "count",
         "node_type": "std.list.length",
+        "outputs": {
+          "result": "4"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "largest",
         "node_type": "std.list.max",
+        "outputs": {
+          "item": "10.125"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "high",
         "node_type": "std.optional.require",
+        "outputs": {
+          "value": "10.125"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "limits",
         "node_type": "std.value.identity",
+        "outputs": {
+          "result": "[9.75, 10.25]"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "smallest",
         "node_type": "std.list.min",
+        "outputs": {
+          "item": "9.75"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "low",
         "node_type": "std.optional.require",
+        "outputs": {
+          "value": "9.75"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "report",
         "node_type": "example.dimension_report.make",
+        "outputs": {
+          "value": "{count: 4, mean: 10, smallest: 9.75, largest: 10.125, worst_deviation: -0.25}"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "pass",
         "node_type": "std.value.identity",
+        "outputs": {
+          "result": "true"
+        },
         "status": "ok"
       },
       {
         "duration_ns": 0,
+        "exclusive_duration_ns": 0,
         "node": "reason",
         "node_type": "std.value.identity",
+        "outputs": {
+          "result": "\"within limits\""
+        },
         "status": "ok"
       }
     ],
@@ -251,7 +287,8 @@
       }
     },
     "status": "completed",
-    "total_duration_ns": 0
+    "total_duration_ns": 0,
+    "trace_level": "debug"
   },
   "revision": 1
 }
