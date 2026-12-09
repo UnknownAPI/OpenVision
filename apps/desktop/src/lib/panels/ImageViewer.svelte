@@ -4,7 +4,9 @@
   // and are drawn on a canvas. Overlays are drawn on top, never into the
   // pixels: those of the selected node's outputs, of outputs the inspector
   // chose, and the handles of a constant being edited. Only overlays in the
-  // image's frame are drawn; the viewer says which frames it left out.
+  // image's frame are drawn; the viewer says which frames it left out. A
+  // constant of another frame is edited through a placement (a fixture)
+  // when the last run found one from its frame to the image's.
   import Maximize from '@lucide/svelte/icons/maximize';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -14,6 +16,8 @@
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
+  import type { Placement } from '$lib/bindings/Placement';
+  import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
   import { Button } from '$lib/components/ui/button';
   import { editLabel, type AppModel } from '$lib/state/app.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
@@ -58,16 +62,47 @@
   let pendingMove: [number, number] | null = null;
   let moving = false;
 
+  // A constant of another frame than the image (a region in the part
+  // frame over the camera image) is drawn and edited through a placement
+  // the last run found: a fixture or transform from its frame to the
+  // image's. The backend lists them; with several, the person chooses.
+  interface Placed {
+    frame: string;
+    candidates: PlacementCandidate[];
+    used: PlacementCandidate | null;
+  }
+  let placed = $state.raw<Placed | null>(null);
+  let placementKey = $state<string | null>(null);
+  const candidateKey = (candidate: PlacementCandidate) => `${candidate.node}.${candidate.port}`;
+
   $effect(() => {
     const target = model.editTarget;
     const constant = model.editedValue;
+    const info = current?.info ?? null;
+    const chosen = placementKey;
     let cancelled = false;
     if (!target || constant === null) {
       edited = [];
+      placed = null;
       editError = target ? 'The edited value is not a constant in the graph that is shown.' : null;
       return;
     }
-    model.backend.literalOverlays(target.type, constant).then(
+    const backend = model.backend;
+    const draw = async (): Promise<Overlay[]> => {
+      const own = await backend.literalOverlays(target.type, constant);
+      const frames = [...new Set(own.map((overlay) => overlay.frame))];
+      const [frame] = frames;
+      if (!info || frames.length !== 1 || frame === undefined || frame === info.frame) {
+        if (!cancelled) placed = null;
+        return own;
+      }
+      const candidates = await backend.placementsFor(info.handle, frame);
+      const usable = candidates.filter((candidate) => !candidate.problem);
+      const used = usable.find((candidate) => candidateKey(candidate) === chosen) ?? (usable.length === 1 ? usable[0] : null) ?? null;
+      if (!cancelled) placed = { frame, candidates, used };
+      return used ? backend.literalOverlays(target.type, constant, used.placement) : own;
+    };
+    draw().then(
       (overlays) => {
         if (cancelled || dragged) return;
         edited = overlays;
@@ -81,6 +116,13 @@
       cancelled = true;
     };
   });
+
+  /** The placement in use, as the status line shows it. */
+  function describe(placement: Placement): string {
+    const degrees = (placement.angle * 180) / Math.PI;
+    const round = (v: number) => Math.round(v * 100) / 100;
+    return `${placement.from}→${placement.to}: (${round(placement.x)}, ${round(placement.y)}) ${round(degrees)}° ×${round(placement.scale)}`;
+  }
 
   const frame = $derived(current?.info.frame ?? null);
   const shownRunOverlays = $derived(frame === null ? { drawn: [], hidden: [] } : partition(runOverlays, frame));
@@ -194,8 +236,9 @@
     moving = true;
     const backend = model.backend;
     const step = async () => {
-      const moved = await backend.moveHandle(target.type, drag.base, drag.handle.id, x, y);
-      const overlays = await backend.literalOverlays(target.type, moved);
+      const placement = placed?.used?.placement ?? null;
+      const moved = await backend.moveHandle(target.type, drag.base, drag.handle.id, x, y, placement);
+      const overlays = await backend.literalOverlays(target.type, moved, placement);
       if (dragged !== drag) return;
       dragged = { ...drag, moved };
       edited = overlays;
@@ -351,6 +394,34 @@
           >editing {editLabel(model.editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
         >
         <button class="underline" onclick={() => model.editInImage(null)}>done</button>
+        {#if placed}
+          {@const usable = placed.candidates.filter((candidate) => !candidate.problem)}
+          {@const stale = placed.candidates.filter((candidate) => candidate.problem)}
+          {#if placed.used}
+            <span data-testid="overlay-placement" title="The value stays in its own frame; the handles are mapped through this placement"
+              >through {candidateKey(placed.used)} ({describe(placed.used.placement)})</span
+            >
+          {:else}
+            <span class="text-warning" data-testid="overlay-placement"
+              >{usable.length > 1 ? 'choose a placement' : 'no placement'} of frame {placed.frame} in {current.info.frame}{#if stale.length > 0}; stale:
+                {stale.map(candidateKey).join(', ')}{/if}</span
+            >
+          {/if}
+          {#if usable.length > 1}
+            <select
+              class="ov-select font-mono"
+              aria-label="Placement"
+              data-testid="placement-choice"
+              value={placed.used ? candidateKey(placed.used) : ''}
+              onchange={(event) => (placementKey = event.currentTarget.value || null)}
+            >
+              <option value="">none</option>
+              {#each usable as candidate (candidateKey(candidate))}
+                <option value={candidateKey(candidate)}>{candidateKey(candidate)}</option>
+              {/each}
+            </select>
+          {/if}
+        {/if}
       {/if}
       {#if sample}
         <span class="ml-auto" data-testid="pixel">x {sample.x} y {sample.y}</span>

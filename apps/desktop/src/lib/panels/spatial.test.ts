@@ -79,7 +79,8 @@ describe('spatial values in the image viewer', () => {
     // 0.25 at (-0.5, -0.5), so frame point (x, y) is at screen (x/4 - ½, y/4 - ½).
     const area = screen.getByRole('img');
     const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
-    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+    // The run's overlay of the selected node, and the edited constant's.
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('2 overlays'));
     await fireEvent.pointerDown(area, at(6, 4));
     await fireEvent.pointerMove(area, at(answers.x, answers.y));
     await waitFor(() => expect(backend.callsTo('moveHandle')).toHaveLength(1));
@@ -130,5 +131,77 @@ describe('spatial values in the image viewer', () => {
     });
     await model.undo();
     expect(backend.callsTo('undo')).toHaveLength(1);
+  });
+
+  it('edits a part-frame variable over the image through the fixture the run found', async () => {
+    const { model, backend } = await spatial();
+    const answers = fixtures.spatialHandles();
+    render(VariablesSection, { model });
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    const declared = model.current?.variables?.roi;
+    const fixture = { from: 'part', to: 'image', x: 2, y: 1, angle: 0, scale: 1, source: 5 };
+    // In its own frame the value is not drawn over this image…
+    const inPart = answers.overlays.map((overlay) => ({ ...overlay, frame: 'part' }));
+    backend.overlays.set(JSON.stringify(answers.literal), inPart);
+    // …through the fixture it is, and the backend moves it in its frame.
+    backend.placedOverlays.set(JSON.stringify([answers.literal, fixture]), answers.overlays);
+    backend.placedOverlays.set(JSON.stringify([answers.moved, fixture]), answers.moved_overlays);
+    backend.moves.set(JSON.stringify([answers.literal, 'corner']), answers.moved);
+    backend.placements.set('part', [
+      { node: 'locate', port: 'fixture', placement: fixture },
+      {
+        node: 'old',
+        port: 'fixture',
+        placement: { ...fixture, source: 9 },
+        problem: { severity: 'error', code: 'stale-fixture', message: 'stale', location: { kind: 'workflow' } },
+      },
+    ] as never);
+    await fireEvent.click(await screen.findByTestId('edit-variable-in-image-roi'));
+    await waitFor(() => expect(screen.getByTestId('overlay-placement').textContent).toContain('through locate.fixture'));
+    expect(screen.getByTestId('overlay-placement').textContent).toContain('part→image: (2, 1) 0° ×1');
+    expect(backend.callsTo('placementsFor')[0]?.[1]).toBe('part');
+
+    const area = screen.getByRole('img');
+    const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+    await fireEvent.pointerDown(area, at(6, 4));
+    await fireEvent.pointerMove(area, at(answers.x, answers.y));
+    await waitFor(() => expect(backend.callsTo('moveHandle')).toHaveLength(1));
+    // The pointer goes to the backend in image coordinates with the
+    // placement; the backend maps it back into the part frame.
+    expect(backend.callsTo('moveHandle')[0]?.[5]).toEqual(fixture);
+    await fireEvent.pointerUp(area, at(answers.x, answers.y));
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({
+      op: 'set_variable',
+      id: 'roi',
+      variable: { ...declared, value: answers.moved },
+    });
+  });
+
+  it('names the placements it cannot choose between or use', async () => {
+    const { model, backend } = await spatial();
+    const answers = fixtures.spatialHandles();
+    render(VariablesSection, { model });
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    const fixture = { from: 'part', to: 'image', x: 2, y: 1, angle: 0, scale: 1 };
+    backend.overlays.set(
+      JSON.stringify(answers.literal),
+      answers.overlays.map((overlay) => ({ ...overlay, frame: 'part' })),
+    );
+    backend.placedOverlays.set(JSON.stringify([answers.literal, fixture]), answers.overlays);
+    backend.placements.set('part', [
+      { node: 'a', port: 'fixture', placement: fixture },
+      { node: 'b', port: 'pose', placement: { ...fixture, x: 9 } },
+    ]);
+    await fireEvent.click(await screen.findByTestId('edit-variable-in-image-roi'));
+    await waitFor(() => expect(screen.getByTestId('overlay-placement').textContent).toContain('choose a placement of frame part in image'));
+    expect(screen.queryByTestId('overlay-count')).toBeNull();
+    const choice = screen.getByTestId('placement-choice') as HTMLSelectElement;
+    await fireEvent.change(choice, { target: { value: 'a.fixture' } });
+    await waitFor(() => expect(screen.getByTestId('overlay-placement').textContent).toContain('through a.fixture'));
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
   });
 });

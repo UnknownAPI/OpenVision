@@ -1,0 +1,406 @@
+//! The tools the server lists: name, description, the permission each
+//! needs and a JSON Schema of its arguments. Extension agent tools are
+//! added from the registry.
+
+use ov_core::Registry;
+use serde_json::{Value, json};
+
+use crate::config::Permission;
+
+#[derive(Clone, Debug)]
+pub struct ToolSpec {
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    pub permission: Permission,
+    pub input_schema: Value,
+    /// Whether the tool changes nothing (no document, no file).
+    pub read_only: bool,
+    /// Whether it may replace or discard work (a file, unsaved changes).
+    pub destructive: bool,
+}
+
+/// The MCP name of an extension's agent tool: `ext__` and the id with
+/// `__` for each dot (MCP clients accept `[A-Za-z0-9_-]` everywhere).
+pub fn agent_tool_name(id: &str) -> String {
+    format!("ext__{}", id.replace('.', "__"))
+}
+
+/// The agent tool an MCP name stands for, looked up rather than decoded:
+/// ids may contain `_`, so the name alone is not always reversible.
+pub fn agent_tool_id(registry: &Registry, name: &str) -> Option<String> {
+    registry
+        .agent_tools()
+        .find(|tool| agent_tool_name(&tool.id) == name)
+        .map(|tool| tool.id)
+}
+
+fn object(properties: Value, required: &[&str]) -> Value {
+    json!({
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": false
+    })
+}
+
+fn document() -> Value {
+    json!({"type": "string", "description": "A document id from `open_workflow`, `new_workflow` or `list_documents` (`d1`, …)."})
+}
+
+fn paging() -> (Value, Value) {
+    (
+        json!({"type": "string", "description": "`next_cursor` of the previous page."}),
+        json!({"type": "integer", "minimum": 1, "maximum": 100, "description": "Items per page (default 20)."}),
+    )
+}
+
+fn spec(
+    name: &str,
+    title: &str,
+    permission: Permission,
+    read_only: bool,
+    description: &str,
+    input_schema: Value,
+) -> ToolSpec {
+    ToolSpec {
+        name: name.to_owned(),
+        title: title.to_owned(),
+        description: description.to_owned(),
+        permission,
+        input_schema,
+        read_only,
+        destructive: false,
+    }
+}
+
+/// Every tool, before the profile filters them.
+pub fn all(registry: &Registry) -> Vec<ToolSpec> {
+    let (cursor, limit) = paging();
+    let budget = json!({
+        "type": "object",
+        "description": "Limits of the run; the server caps each at its own maximum (see `server_info`).",
+        "properties": {
+            "max_duration_ms": {"type": "integer", "minimum": 1},
+            "max_operations": {"type": "integer", "minimum": 1},
+            "max_loop_iterations": {"type": "integer", "minimum": 0},
+            "max_collection_size": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+    });
+    let literals = |what: &str| json!({"type": "object", "description": format!("{what} by id, as literals of their declared types (the workflow-file form)."), "additionalProperties": true});
+    let mut tools = vec![
+        spec(
+            "server_info",
+            "Server information",
+            Permission::Read,
+            true,
+            "What this OpenVision server is and may do: versions, permission profile, root directories, limits and supported file formats. Call it first.",
+            object(json!({}), &[]),
+        ),
+        spec(
+            "catalog_summary",
+            "Catalog summary",
+            Permission::Read,
+            true,
+            "Counts of registered nodes, types, functions, structured operations, extensions and extension agent tools, with node categories. Use `search_catalog` to list entries.",
+            object(json!({}), &[]),
+        ),
+        spec(
+            "search_catalog",
+            "Search the catalog",
+            Permission::Read,
+            true,
+            "Lists catalog entries of one kind, optionally filtered by words (all must occur in id, name or description; id matches rank first), node category or extension; paginated and deterministic.",
+            object(
+                json!({
+                    "kind": {"type": "string", "enum": ["nodes", "types", "functions", "operations", "extensions", "agent_tools"]},
+                    "query": {"type": "string"},
+                    "category": {"type": "string", "description": "Node category, e.g. `Regions`."},
+                    "extension": {"type": "string", "description": "Extension id, e.g. `openvision.std`."},
+                    "cursor": cursor, "limit": limit
+                }),
+                &["kind"],
+            ),
+        ),
+        spec(
+            "describe",
+            "Describe a catalog entry",
+            Permission::Read,
+            true,
+            "The full definition of one node type (ports, types, defaults, capabilities), type (fields, variants, units, invariants, overlay and placement support), function (all signatures), structured operation, extension, agent tool, or the expression language.",
+            object(
+                json!({
+                    "kind": {"type": "string", "enum": ["node", "type", "function", "operation", "extension", "agent_tool", "expression_language"]},
+                    "id": {"type": "string", "description": "The entry's id; any text for `expression_language`."}
+                }),
+                &["kind", "id"],
+            ),
+        ),
+        spec(
+            "list_files",
+            "List workflow files",
+            Permission::Read,
+            true,
+            "Workflow files (`*.ovflow.json`) and test suites (`*.ovtest.json`) under the server's root directories; paginated.",
+            object(json!({"cursor": cursor, "limit": limit}), &[]),
+        ),
+        spec(
+            "open_workflow",
+            "Open a workflow",
+            Permission::Read,
+            true,
+            "Opens a workflow file under a root as a document held by this server; returns its id and revision. Opening changes no file.",
+            object(
+                json!({"path": {"type": "string", "description": "Relative to the first root, or absolute inside a root."}}),
+                &["path"],
+            ),
+        ),
+        spec(
+            "new_workflow",
+            "New workflow",
+            Permission::Edit,
+            false,
+            "Creates an empty, unsaved workflow document.",
+            object(json!({"name": {"type": "string"}}), &[]),
+        ),
+        spec(
+            "list_documents",
+            "List open documents",
+            Permission::Read,
+            true,
+            "The documents this server holds, with revision, validity and unsaved state.",
+            object(json!({}), &[]),
+        ),
+        spec(
+            "close_workflow",
+            "Close a document",
+            Permission::Read,
+            false,
+            "Closes a document. A document with unsaved changes is refused unless `discard_changes` is true.",
+            object(
+                json!({"document": document(), "discard_changes": {"type": "boolean"}}),
+                &["document"],
+            ),
+        ),
+        spec(
+            "inspect_workflow",
+            "Inspect a workflow",
+            Permission::Read,
+            true,
+            "A view of a document: `summary` (default), `full` (every node with types and bindings), `compact` (a short read-only text), `diagnostics`, `interface`, `node` or `neighbourhood` (a node and the nodes within `depth` connections), `subgraph`, `spatial` (spatial variables, and overlays and placements of the last run). Large views can be limited with `max_nodes`.",
+            object(
+                json!({
+                    "document": document(),
+                    "view": {"type": "string", "enum": ["summary", "full", "compact", "diagnostics", "interface", "node", "neighbourhood", "subgraph", "spatial"]},
+                    "node": {"type": "string"},
+                    "subgraph": {"type": "string"},
+                    "depth": {"type": "integer", "minimum": 0, "maximum": 10},
+                    "max_nodes": {"type": "integer", "minimum": 0}
+                }),
+                &["document"],
+            ),
+        ),
+        spec(
+            "check_expression",
+            "Check an expression",
+            Permission::Read,
+            true,
+            "Compiles an expression as the binding of an input port or the source of a variable, without changing the document: its type, the expected type, problems with positions, and what it refers to.",
+            object(
+                json!({
+                    "document": document(),
+                    "subgraph": {"type": "string"},
+                    "target": {"type": "object", "description": "`{\"kind\": \"input\", \"node\": …, \"port\": …}` or `{\"kind\": \"variable\", \"variable\": …}`."},
+                    "text": {"type": "string"}
+                }),
+                &["document", "target", "text"],
+            ),
+        ),
+        spec(
+            "edit_workflow",
+            "Edit a workflow",
+            Permission::Edit,
+            false,
+            "Applies edit commands as one transaction (one revision, one undo step) or, with `dry_run`, only evaluates them. Commands are the editing session's (`add_node`, `connect`, `set_binding`, `set_variable`, `remove_node`, …; see docs/mcp.md); an operation may carry `\"ref\"` and later ones refer to what it created with `{\"$ref\": name}`. `policy` `structural` accepts a draft, `executable` requires a workflow that compiles. A change needs the document's current `expected_revision`; on any error nothing changes.",
+            object(
+                json!({
+                    "document": document(),
+                    "operations": {"type": "array", "items": {"type": "object"}},
+                    "policy": {"type": "string", "enum": ["structural", "executable"]},
+                    "expected_revision": {"type": "integer", "minimum": 0},
+                    "dry_run": {"type": "boolean"},
+                    "description": {"type": "string"}
+                }),
+                &["document", "operations"],
+            ),
+        ),
+        spec(
+            "undo",
+            "Undo",
+            Permission::Edit,
+            false,
+            "Undoes the last change of a document (one transaction).",
+            object(
+                json!({"document": document(), "expected_revision": {"type": "integer"}}),
+                &["document", "expected_revision"],
+            ),
+        ),
+        spec(
+            "redo",
+            "Redo",
+            Permission::Edit,
+            false,
+            "Redoes the last undone change of a document.",
+            object(
+                json!({"document": document(), "expected_revision": {"type": "integer"}}),
+                &["document", "expected_revision"],
+            ),
+        ),
+        ToolSpec {
+            destructive: true,
+            ..spec(
+                "save_workflow",
+                "Save a workflow",
+                Permission::Write,
+                false,
+                "Writes a document to its file, or to `path` under a root. A file another program changed since it was read is not replaced unless `overwrite_external_changes` is true.",
+                object(
+                    json!({
+                        "document": document(),
+                        "path": {"type": "string"},
+                        "overwrite_external_changes": {"type": "boolean"}
+                    }),
+                    &["document"],
+                ),
+            )
+        },
+        spec(
+            "run_workflow",
+            "Run a workflow",
+            Permission::Run,
+            false,
+            "Executes a document with the engine, within a budget, and keeps its values for `get_output`, `get_image` and the spatial tools. Returns the status (an inspection that could not be carried out is `failed`, never a rejected part), published outputs, failed nodes with error codes, image handles and spatial values. Changes no file.",
+            object(
+                json!({
+                    "document": document(),
+                    "inputs": literals("Workflow inputs"),
+                    "variables": literals("Configuration variables"),
+                    "budget": budget.clone()
+                }),
+                &["document"],
+            ),
+        ),
+        spec(
+            "run_tests",
+            "Run a test suite",
+            Permission::Run,
+            true,
+            "Runs a test suite file (`*.ovtest.json`) under a root and reports every case.",
+            object(json!({"path": {"type": "string"}}), &["path"]),
+        ),
+        spec(
+            "benchmark_workflow",
+            "Benchmark a workflow",
+            Permission::Run,
+            true,
+            "Runs a document repeatedly and reports timing statistics per run and per node (min, mean, median, p95, p99, max).",
+            object(
+                json!({
+                    "document": document(),
+                    "iterations": {"type": "integer", "minimum": 1},
+                    "warmup": {"type": "integer", "minimum": 0},
+                    "inputs": literals("Workflow inputs"),
+                    "variables": literals("Configuration variables"),
+                    "budget": budget
+                }),
+                &["document"],
+            ),
+        ),
+        spec(
+            "get_image",
+            "Get an image",
+            Permission::Read,
+            true,
+            "A PNG preview of an image of the last run, at most `max_dimension` pixels on its longest side, with the exact mapping between preview pixels, source pixels and the image's coordinate frame.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`."},
+                    "max_dimension": {"type": "integer", "minimum": 1}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
+            "get_output",
+            "Get node outputs",
+            Permission::Read,
+            true,
+            "The output values of one node of the last run (summaries; images as handles), with overlays and placements. Nodes inside subgraph runs are named by path (`call/0/node`).",
+            object(
+                json!({"document": document(), "node": {"type": "string"}, "port": {"type": "string"}}),
+                &["document", "node"],
+            ),
+        ),
+        spec(
+            "literal_overlays",
+            "Draw a value",
+            Permission::Read,
+            true,
+            "How a literal of a type is drawn over an image: shapes and handles in its frame or, with a `placement` (from `run_workflow` or `placements_for_image`), in the frame it is placed in.",
+            object(
+                json!({
+                    "document": document(),
+                    "type": {"description": "A type, e.g. `\"std.rectangle\"`."},
+                    "literal": {},
+                    "placement": {"type": "object"}
+                }),
+                &["document", "type", "literal"],
+            ),
+        ),
+        spec(
+            "move_handle",
+            "Move a handle",
+            Permission::Read,
+            true,
+            "The literal with one handle of its overlay moved to (x, y) — in its own frame, or in the frame a `placement` maps it to — checked against the type's rules. Changes nothing: apply the result with `edit_workflow`.",
+            object(
+                json!({
+                    "document": document(),
+                    "type": {}, "literal": {},
+                    "handle": {"type": "string"},
+                    "x": {"type": "number"}, "y": {"type": "number"},
+                    "placement": {"type": "object"}
+                }),
+                &["document", "type", "literal", "handle", "x", "y"],
+            ),
+        ),
+        spec(
+            "placements_for_image",
+            "Placements for an image",
+            Permission::Read,
+            true,
+            "The outputs of the last run (fixtures, transforms) that place frame `frame` in the frame of an image; one found in another acquisition is listed with a `stale-fixture` problem.",
+            object(
+                json!({"document": document(), "image": {"type": "integer"}, "frame": {"type": "string"}}),
+                &["document", "image", "frame"],
+            ),
+        ),
+    ];
+    for tool in registry.agent_tools() {
+        tools.push(ToolSpec {
+            name: agent_tool_name(&tool.id),
+            title: tool.title.clone(),
+            description: format!(
+                "{} (Agent tool `{}` of extension `{}`; pure: sees only its arguments.)",
+                tool.description, tool.id, tool.extension
+            ),
+            permission: Permission::Read,
+            input_schema: tool.input_schema.clone(),
+            read_only: true,
+            destructive: false,
+        });
+    }
+    tools
+}

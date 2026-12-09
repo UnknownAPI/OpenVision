@@ -7,7 +7,7 @@
 //! stable names (`center`, `corner`, `radius`, `rotate`, `start`, `end`,
 //! `v0`, `v1`, …).
 
-use ov_core::{Overlay, OverlayDefinition, Registrar, Shape, Value};
+use ov_core::{Overlay, OverlayDefinition, Placement, Registrar, Shape, Value};
 
 use crate::fixtures::{FIXTURE, Fixture};
 use crate::frames::{TRANSFORM, Tf};
@@ -88,6 +88,19 @@ fn axes(t: &Tf) -> Overlay {
         length: AXIS_LENGTH,
         name: t.from.clone(),
     })
+}
+
+/// A transform as a placement of its `from` frame in its `to` frame.
+fn placement(t: &Tf, source: Option<u64>) -> Placement {
+    Placement {
+        from: t.from.clone(),
+        to: t.to.clone(),
+        x: t.x,
+        y: t.y,
+        angle: t.theta,
+        scale: t.scale,
+        source,
+    }
 }
 
 struct Rect {
@@ -298,12 +311,23 @@ fn register_spatial(r: &mut Registrar) {
         }
         Ok(overlay)
     }));
-    r.register_overlay(OverlayDefinition::new(TRANSFORM, |value| {
-        Ok(axes(&Tf::read(value)?))
-    }));
-    r.register_overlay(OverlayDefinition::new(FIXTURE, |value| {
-        Ok(axes(&Fixture::read(value)?.pose))
-    }));
+    r.register_overlay(
+        OverlayDefinition::new(TRANSFORM, |value| Ok(axes(&Tf::read(value)?)))
+            .with_placement(|value| Ok(placement(&Tf::read(value)?, None))),
+    );
+    r.register_overlay(
+        OverlayDefinition::new(FIXTURE, |value| Ok(axes(&Fixture::read(value)?.pose)))
+            .with_placement(|value| {
+                let fixture = Fixture::read(value)?;
+                let source = match fixture.source {
+                    Some(source) => Some(
+                        u64::try_from(source).map_err(|_| "the source is negative".to_owned())?,
+                    ),
+                    None => None,
+                };
+                Ok(placement(&fixture.pose, source))
+            }),
+    );
 }
 
 pub fn register(registrar: &mut Registrar) {
@@ -412,6 +436,35 @@ mod tests {
             matches!(&overlay.shapes[0], Shape::Axes { x, y, name, .. } if *x == 30.0 && *y == 40.0 && name == "part")
         );
         assert!(overlay.handles.is_empty());
+        // A fixture and a transform are placements: a static fixture fits
+        // every image of its frame, a found one only its source.
+        let placement = registry.placement_of(&fixture).unwrap().unwrap();
+        assert_eq!(
+            (placement.from.as_str(), placement.to.as_str()),
+            ("part", "image")
+        );
+        assert_eq!(
+            (placement.x, placement.y, placement.source),
+            (30.0, 40.0, None)
+        );
+        let found = value(
+            &registry,
+            FIXTURE,
+            r#"{"pose": {"from": "part", "to": "image", "x": 1, "y": 2, "angle": {"value": 90, "unit": "deg"}, "scale": 2}, "source": 5}"#,
+        );
+        let placement = registry.placement_of(&found).unwrap().unwrap();
+        assert_eq!(placement.source, Some(5));
+        assert!(close(placement.angle, std::f64::consts::FRAC_PI_2));
+        assert_eq!(placement.scale, 2.0);
+        let transform = value(
+            &registry,
+            crate::frames::TRANSFORM,
+            r#"{"from": "a", "to": "b", "x": 1, "y": 0, "angle": {"value": 0, "unit": "deg"}}"#,
+        );
+        let placement = registry.placement_of(&transform).unwrap().unwrap();
+        assert_eq!((placement.from.as_str(), placement.source), ("a", None));
+        assert!(registry.type_def(&FIXTURE).unwrap().placement);
+        assert!(registry.placement_of(&circle).is_none());
         // A region draws each contour; a list draws each item.
         let region = value(
             &registry,

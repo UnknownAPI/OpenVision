@@ -8,6 +8,7 @@ pub mod annulus;
 pub mod dimensions;
 pub mod force;
 pub mod journal;
+pub mod shift;
 
 pub use annulus::ExampleSpatialExtension;
 pub use journal::Journal;

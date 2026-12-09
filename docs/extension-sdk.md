@@ -66,6 +66,7 @@ library `crates/ov-std` is a larger one.
 | Nodes | `register_node` | implemented |
 | Functions for expressions | `register_function` | implemented |
 | Overlays and edit handles of a type | `register_overlay` | implemented |
+| Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -91,6 +92,13 @@ result against the type's invariants. Both are pure, contained against
 panics, and never touch pixels. `example.annulus` in the example crate
 draws both circles and has `center`, `inner` and `outer` handles
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
+
+`.with_placement(place)` declares the type's values poses: `place` returns a
+`Placement` — a similarity (offset, angle in radians, positive scale) from
+frame `from` to frame `to`, and the acquisition `source` when it was found
+in an image. Editors then draw and edit values of `from` over images of
+`to` through it; the value itself never changes frame. `example.shift` in
+the example crate is a translation with a placement.
 
 ## Node contract
 

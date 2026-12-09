@@ -1,4 +1,42 @@
 {
+  "agent_tools": [
+    {
+      "description": "Checks a ring (centre, inner and outer radius, frame) against the rules of `example.annulus` and returns it as a workflow literal with its area and the area of its hole. Pure: reads no workflow, image or file.",
+      "extension": "example.spatial",
+      "id": "example.annulus.describe",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "frame": {
+            "default": "image",
+            "type": "string"
+          },
+          "inner_radius": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "outer_radius": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "inner_radius",
+          "outer_radius"
+        ],
+        "type": "object"
+      },
+      "title": "Describe an annulus"
+    }
+  ],
   "expression_language": {
     "keywords": [
       "true",
@@ -221,7 +259,7 @@
       }
     },
     {
-      "description": "Demonstrates a region-of-interest shape contributed through the SDK: an annulus that every region node of the standard library accepts.",
+      "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, and a shift that places one frame in another for drawing and editing.",
       "id": "example.spatial",
       "license": "Apache-2.0",
       "name": "Example Spatial Extension",
@@ -1670,6 +1708,111 @@
         "version": 1
       },
       "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames/Example",
+        "description": "The fields of a Shift.",
+        "display_name": "Shift Fields",
+        "id": "example.shift.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Shift",
+            "id": "value",
+            "type": "example.shift"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame that is moved.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame it is placed in.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "description": "Where the origin of `from` lies along x of `to`.",
+            "display_name": "Dx",
+            "id": "dx",
+            "type": "core.float"
+          },
+          {
+            "description": "Where the origin of `from` lies along y of `to`.",
+            "display_name": "Dy",
+            "id": "dy",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames/Example",
+        "description": "Builds a Shift from its fields.",
+        "display_name": "Make Shift",
+        "id": "example.shift.make",
+        "inputs": [
+          {
+            "default": "nest",
+            "description": "The frame that is moved.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": "image",
+            "description": "The frame it is placed in.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "Where the origin of `from` lies along x of `to`.",
+            "display_name": "Dx",
+            "id": "dx",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Where the origin of `from` lies along y of `to`.",
+            "display_name": "Dy",
+            "id": "dy",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Shift",
+            "id": "value",
+            "type": "example.shift"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
     },
     {
       "definition": {
@@ -8866,6 +9009,54 @@
         "quantity": false,
         "serializable": true
       },
+      "description": "A translation of frame `from` in frame `to`: where the origin of a nest or a pocket lies in the image. Shapes of `from` are drawn and edited over images of `to`.",
+      "display_name": "Shift",
+      "fields": [
+        {
+          "default": "nest",
+          "description": "The frame that is moved.",
+          "display_name": "From",
+          "id": "from",
+          "type": "core.string"
+        },
+        {
+          "default": "image",
+          "description": "The frame it is placed in.",
+          "display_name": "To",
+          "id": "to",
+          "type": "core.string"
+        },
+        {
+          "description": "Where the origin of `from` lies along x of `to`.",
+          "display_name": "Dx",
+          "id": "dx",
+          "type": "core.float"
+        },
+        {
+          "description": "Where the origin of `from` lies along y of `to`.",
+          "display_name": "Dy",
+          "id": "dy",
+          "type": "core.float"
+        }
+      ],
+      "id": "example.shift",
+      "invariants": [
+        "The offsets are finite."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": [],
+      "placement": true
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "description": "A nominal dimension and how far a measurement may deviate from it.",
       "display_name": "Tolerance",
       "fields": [
@@ -9160,7 +9351,8 @@
       ],
       "kind": "struct",
       "overlay": "drawn",
-      "params": []
+      "params": [],
+      "placement": true
     },
     {
       "capabilities": {
@@ -9889,7 +10081,8 @@
       ],
       "kind": "struct",
       "overlay": "drawn",
-      "params": []
+      "params": [],
+      "placement": true
     },
     {
       "capabilities": {

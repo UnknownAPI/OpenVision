@@ -12,11 +12,12 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+use crate::agent_tool::{AgentToolDefinition, AgentToolDescription};
 use crate::core_types::{self, CoreExtension};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
-use crate::overlay::{Overlay, OverlayDefinition};
+use crate::overlay::{Overlay, OverlayDefinition, Placement};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -182,9 +183,18 @@ pub struct Registrar {
     functions: Vec<(FunctionDefinition, crate::function::FunctionImpl)>,
     invariants: Vec<Invariant>,
     overlays: Vec<OverlayDefinition>,
+    agent_tools: Vec<AgentToolDefinition>,
 }
 
 impl Registrar {
+    /// Offers an operation to programs and AI agents: a pure function from
+    /// JSON arguments to a JSON result, named in the extension's namespace
+    /// (see [`crate::agent_tool`]). It must not read files, the network or
+    /// global state.
+    pub fn register_agent_tool(&mut self, tool: AgentToolDefinition) {
+        self.agent_tools.push(tool);
+    }
+
     pub fn register_type(&mut self, definition: TypeDefinition) {
         self.types.push(definition);
     }
@@ -288,6 +298,8 @@ pub enum RegistryError {
         function: FunctionId,
         owner: ExtensionId,
     },
+    #[error("invalid agent tool `{tool}`: {reason}")]
+    InvalidAgentTool { tool: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
     InvalidFunction {
         function: FunctionId,
@@ -476,6 +488,7 @@ pub struct Registry {
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
     overlays: BTreeMap<TypeId, OverlayDefinition>,
+    agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
 }
 
 impl Registry {
@@ -567,6 +580,7 @@ impl Registry {
             definition.invariants = own.iter().map(|i| i.description.clone()).collect();
             if let Some(overlay) = overlays.remove(&definition.id) {
                 definition.overlay = overlay.support();
+                definition.placement = overlay.places();
                 staged.overlays.insert(definition.id.clone(), overlay);
             }
             // Field defaults are decoded during validation; the type's own
@@ -593,6 +607,23 @@ impl Registry {
                 });
             }
             staged.conversions.insert(key, conversion);
+        }
+        for tool in registrar.agent_tools {
+            if let Some(reason) = tool.problem(manifest.id.as_str()) {
+                return Err(RegistryError::InvalidAgentTool {
+                    tool: tool.id,
+                    reason,
+                });
+            }
+            if staged.agent_tools.contains_key(&tool.id) {
+                return Err(RegistryError::InvalidAgentTool {
+                    tool: tool.id,
+                    reason: "an agent tool of this id is already registered".into(),
+                });
+            }
+            staged
+                .agent_tools
+                .insert(tool.id.clone(), (tool, manifest.id.clone()));
         }
         for (definition, factory) in registrar.nodes {
             if staged.nodes.contains_key(&definition.id) {
@@ -980,6 +1011,28 @@ impl Registry {
         self.invariants.get(ty).map(|i| &i[..]).unwrap_or(&[])
     }
 
+    /// The agent tools of every loaded extension, by id.
+    pub fn agent_tools(&self) -> impl Iterator<Item = AgentToolDescription> + '_ {
+        self.agent_tools
+            .values()
+            .map(|(tool, extension)| AgentToolDescription {
+                id: tool.id.clone(),
+                title: tool.title.clone(),
+                description: tool.description.clone(),
+                input_schema: tool.input_schema.clone(),
+                extension: extension.to_string(),
+            })
+    }
+
+    /// Calls agent tool `id`; `None` when no extension registered it.
+    pub fn call_agent_tool(
+        &self,
+        id: &str,
+        arguments: &serde_json::Value,
+    ) -> Option<Result<serde_json::Value, String>> {
+        Some(self.agent_tools.get(id)?.0.call(arguments))
+    }
+
     /// The overlay registered for a type.
     pub fn overlay(&self, ty: &TypeId) -> Option<&OverlayDefinition> {
         self.overlays.get(ty)
@@ -1027,6 +1080,15 @@ impl Registry {
             _ => {}
         }
         Ok(())
+    }
+
+    /// The placement a value stands for, when its own type registered one
+    /// ([`OverlayDefinition::with_placement`]). Values inside it are not
+    /// searched: a placement is the pose a value *is*, not one it holds.
+    pub fn placement_of(&self, value: &Value) -> Option<Result<Placement, String>> {
+        self.overlays
+            .get(value.value_type().id()?)?
+            .placement(value)
     }
 
     /// Moves handle `handle` of a value of a type with an editable overlay

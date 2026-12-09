@@ -9,11 +9,11 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::{Literal, NodeId, Overlay, PortId, Registry, SubgraphId, Type};
+use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    LayoutUpdate, PortDirection, PortRef, RunProgressView, RunView, Session, SessionError,
-    encode_preview, parse_preview_request,
+    ImageHandle, LayoutUpdate, PlacementCandidate, PortDirection, PortRef, RunProgressView,
+    RunView, Session, SessionError, encode_preview, parse_preview_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -159,11 +159,21 @@ fn literal_overlays(
     state: State<'_, AppState>,
     ty: Type,
     literal: Literal,
+    placement: Option<Placement>,
 ) -> CommandResult<Vec<Overlay>> {
     state
         .session()
-        .literal_overlays(&ty, &literal)
+        .literal_overlays(&ty, &literal, placement.as_ref())
         .map_err(view)
+}
+
+#[tauri::command(async)]
+fn placements_for(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    frame: String,
+) -> CommandResult<Vec<PlacementCandidate>> {
+    state.session().placements_for(image, &frame).map_err(view)
 }
 
 #[tauri::command(async)]
@@ -174,10 +184,11 @@ fn move_handle(
     handle: String,
     x: f64,
     y: f64,
+    placement: Option<Placement>,
 ) -> CommandResult<Literal> {
     state
         .session()
-        .move_handle(&ty, &literal, &handle, x, y)
+        .move_handle(&ty, &literal, &handle, x, y, placement.as_ref())
         .map_err(view)
 }
 
@@ -281,6 +292,31 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
 
 /// Starts the application. A workflow path given as the first command-line
 /// argument is opened at start-up.
+/// The application's context. In debug builds, `OV_E2E_DEVTOOLS_PORT`
+/// opens the web view's debugging endpoint on that port for the end-to-end
+/// scenarios: the browser arguments are set on the window itself, because
+/// the window's own arguments are always passed to WebView2 (the
+/// `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` variable alone did not open the
+/// endpoint on hosted Windows runners). Release builds ignore the variable.
+fn context() -> tauri::Context<tauri::Wry> {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    if let Some(port) = std::env::var("OV_E2E_DEVTOOLS_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+    {
+        for window in &mut context.config_mut().app.windows {
+            // wry's defaults, which a value of our own replaces.
+            window.additional_browser_args = Some(format!(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+                 --remote-debugging-port={port}"
+            ));
+        }
+    }
+    context
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = Session::new(Arc::new(build_registry()?));
     // The in-memory journal of the example extension, so that workflows
@@ -319,6 +355,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             connection_candidates,
             check_expression,
             literal_overlays,
+            placements_for,
             move_handle,
             undo,
             redo,
@@ -328,7 +365,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             run_progress,
             get_last_run,
         ])
-        .run(tauri::generate_context!())?;
+        .run(context())?;
     Ok(())
 }
 

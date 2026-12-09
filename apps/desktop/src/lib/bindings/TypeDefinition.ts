@@ -35,7 +35,14 @@ invariants: Array<string>,
  * registered with `Registrar::register_overlay`. Filled in by the
  * registry.
  */
-overlay?: OverlaySupport, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
+overlay?: OverlaySupport, 
+/**
+ * Whether each value places one coordinate frame in another (a pose),
+ * as registered with `OverlayDefinition::with_placement`. Frontends
+ * use it to draw and edit values of the first frame over images of
+ * the second. Filled in by the registry.
+ */
+placement?: boolean, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
 /**
  * The variant a new constant starts with.
  */

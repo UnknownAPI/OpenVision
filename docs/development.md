@@ -82,13 +82,20 @@ files opt out with a crate-level `allow`).
 | Crate | Used by | Why | Licence |
 | --- | --- | --- | --- |
 | serde | core, expr, engine, session, cli | serialization | MIT OR Apache-2.0 |
-| serde_json | engine, cli; std (tests only) | workflow/test files, reports | MIT OR Apache-2.0 |
+| serde_json | core (agent tool arguments, re-exported), engine, cli, mcp | workflow/test files, reports, agent tool JSON | MIT OR Apache-2.0 |
 | thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |
 | tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
+| rmcp 3.12 (`server`, `transport-io`; `client`, `transport-child-process` in tests and examples) | mcp | the official Rust MCP SDK (modelcontextprotocol/rust-sdk); protocol versions to 2026-07-28 | Apache-2.0 |
+| tokio (`rt-multi-thread`, `macros`, `io-std`, `sync`; `process`, `time` in tests) | mcp | async runtime that rmcp needs | MIT |
+
+`ov-mcp` brings 55 crates that the CLI does not use, all under MIT,
+Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `Zlib OR Apache-2.0 OR
+MIT` or `(MIT OR Apache-2.0) AND Unicode-3.0` (checked with
+`cargo tree -p ov-mcp -f '{p} | {l}'`, December 2026).
 
 Frontend packages (`apps/desktop/package.json`):
 

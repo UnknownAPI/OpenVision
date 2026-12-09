@@ -42,13 +42,48 @@ layer and a software engineering environment for vision applications.
 
 ## Long-term scope
 
-Classical image processing, metrology, pattern matching, code reading, OCR,
-AI inference and 3D; control flow, variables, state machines and events;
-spatial fixtures and calibration; dataset management and validation reports;
-debugging and profiling; standalone runtime export; cameras, PLCs, robots and
-fieldbuses; an MCP server and an embedded engineering assistant that build,
-explain, test and tune workflows through the same tools, with permissions,
-approval and audit.
+Classical image processing, metrology, pattern matching, code reading, OCR
+and 3D; control flow, variables, state machines and events; spatial
+fixtures and calibration; debugging and profiling; standalone runtime
+export; cameras, PLCs, robots and fieldbuses. In particular (added
+2026-12-09, planned in
+[specifications/later-milestones.md](specifications/later-milestones.md)):
 
-None of this beyond the first backend slice exists yet. The
-[roadmap](roadmap.md) is the authoritative statement of status.
+- **Reusable visual function libraries.** Node groups, reusable subgraphs
+  and typed functions, workflow templates, versioned components with
+  dependencies, private company libraries shared across projects,
+  import/export, packaging visual functions as extensions, each tested and
+  benchmarked on its own and discoverable by agents.
+- **A professional overlay system.** Non-destructive overlays built by
+  workflows (geometry, contours, masks, heatmaps, measurement annotations),
+  conditional styling, layers, selection and hit testing, extension
+  primitives and renderers, development/diagnostic/production categories,
+  programmatic retrieval.
+- **Dataset management and annotation.** Browsing and playback, import and
+  acquisition, metadata and immutable versions, partitions; labels, boxes,
+  rotated boxes, polygons, masks, keypoints, measurement ground truth, OCR
+  text, anomaly and ignore regions and extension annotation types, built on
+  the same geometry, frames, ROIs and overlays as inspection; review,
+  assisted and workflow-driven labelling, propagation, active learning,
+  quality checks, common formats.
+- **Industrial edge AI.** Typed tensors, extensible inference backends
+  with ONNX first, and classification, detection (also oriented),
+  segmentation, anomaly detection, keypoints and pose, OCR, embeddings as
+  ordinary workflow nodes that combine with classical vision, fixtures,
+  metrology and logic — local and offline in production.
+- **Model management and training.** A versioned model registry with
+  checksums, processing specifications, licences and dataset references;
+  evaluation, comparison, transfer learning, experiment tracking,
+  quantisation, hardware optimisation, approval, controlled retraining and
+  drift detection; training in separate workers through open-source
+  frameworks and Anomalib, never inside the production runtime.
+- **AI agents and an embedded assistant.** An MCP server (`ov-mcp`,
+  Milestone 4.5: discovery, inspection, patches, runs, tests, benchmarks,
+  image previews and spatial values over stdio, with permission profiles)
+  and later an embedded engineering assistant that build, explain, test and
+  tune workflows through the same services as people, with permissions,
+  approval and audit. Extensions contribute tools for agents as they
+  contribute nodes.
+
+Milestones 1–4 exist (see the README); the [roadmap](roadmap.md) is the
+authoritative statement of status.

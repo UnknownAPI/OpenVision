@@ -80,9 +80,10 @@ operations do not have.
 
 - Overlays are derived data like value summaries; nothing about them is
   stored in workflow files.
-- A value in another frame is not drawn over an image; drawing it through a
-  fixture is left to the workflow (`std.transform.apply_*`,
-  `std.roi.place`) so that what is drawn is what is computed.
+- A value in another frame is not drawn over an image unless a placement
+  of the last run maps its frame to the image's (addendum below); what is
+  measured is still placed by the workflow (`std.transform.apply_*`,
+  `std.roi.place`).
 - A drag of a constant typed as a whole shape works; a shape built from
   fields (`std.circle.make`) is edited through its point input.
 - Rotated rectangles moved by the `rotate` handle get their angle in
@@ -90,9 +91,45 @@ operations do not have.
 - Every drag step is a backend round trip; fine locally, and the viewer
   keeps at most one request in flight.
 
+## Addendum: editing through a placement (M4 closure)
+
+A region is usually defined in the part frame and placed by a fixture the
+run finds. Drawing it only over images of the part frame made it
+uneditable in practice, and converting it to an image constant would lose
+what it means. So a type can declare its values *poses*:
+`OverlayDefinition::with_placement(f)` returns a `Placement { from, to, x,
+y, angle, scale, source }` — a similarity taking `from` into `to`, with the
+acquisition it was found in. It is part of the overlay registration so it
+inherits its rules: only the type's own extension registers it, at most one
+per type, contained with `catch_unwind`, listed in the catalog
+(`TypeDefinition.placement`). std registers it for `std.transform2d` and
+`std.fixture`, the example extension for `example.shift`.
+
+The session puts the placement of every run value on its `OutputView`, and
+`placements_for(image, frame)` lists the run's poses from `frame` to the
+image's frame (a fixture of another acquisition is listed with
+`stale-fixture`, not left out, so the editor can say why it is not used).
+`literal_overlays` and `move_handle` take an optional placement: the value
+is drawn in the `to` frame, and a dragged point is mapped back into `from`
+before the type's own move function sees it. The constant never leaves its
+frame or type, and a drag is still one edit. Because a placement is a
+similarity, every shape keeps its kind when drawn and every edit is made in
+the original frame, so no edit needs a geometry class the type does not
+have; a placement that is not invertible (scale ≤ 0, not finite) is refused
+when it is worked out. A shape of another frame than the placement's
+`from` is `frame-mismatch` (`SessionError::Placement`, kind `placement`).
+
+The desktop asks for the placements of the edited constant's frame over
+the shown image, uses the only usable one or lets the person choose among
+several, and shows the transform it uses in the status line.
+
+Rejected: a separate `register_placement` (a second registration with the
+same ownership rules); doing the mapping in the frontend (the engine owns
+spatial semantics, and agents need the same operation headless); finding
+placements by node type (no type ids in the session).
+
 ## Open questions
 
-- Editing a value in another frame through the fixture that places it.
 - Overlays of workflow inputs. (Handles of variables' values were added
   in M4.7: the Variables panel starts editing, a drag ends in one
   `set_variable`.)

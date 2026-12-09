@@ -1,0 +1,714 @@
+//! The tools through `AgentService::call`, the transport-independent
+//! service the MCP adapter translates to. Each test works on a copy of the
+//! examples in its own directory.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::{Path, PathBuf};
+
+use ov_core::CancellationToken;
+use ov_mcp::{AgentService, Config, Permission, ToolError};
+use serde_json::{Value, json};
+
+/// A fresh directory holding copies of the example workflows.
+fn workspace(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ov-mcp-{name}"));
+    let _ = std::fs::remove_dir_all(&root);
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for example in ["fixtured-inspection", "guarded-log", "foreground-ratio"] {
+        let to = root.join(example);
+        std::fs::create_dir_all(&to).unwrap();
+        for entry in std::fs::read_dir(examples.join(example)).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_file() {
+                std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+            }
+        }
+    }
+    root
+}
+
+fn service(root: &Path, profile: Permission) -> AgentService {
+    let config = Config::new(&[root.to_path_buf()], profile).unwrap();
+    AgentService::new(ov_mcp::registry().unwrap(), config)
+}
+
+fn call(service: &mut AgentService, tool: &str, args: Value) -> Value {
+    match service.call(tool, args, None) {
+        Ok(output) => output.json,
+        Err(error) => panic!("{tool} failed: {}", error.to_json()),
+    }
+}
+
+fn fail(service: &mut AgentService, tool: &str, args: Value) -> ToolError {
+    match service.call(tool, args, None) {
+        Ok(output) => panic!("{tool} succeeded: {}", output.json),
+        Err(error) => error,
+    }
+}
+
+fn open(service: &mut AgentService, path: &str) -> String {
+    let opened = call(service, "open_workflow", json!({"path": path}));
+    opened["document"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn every_result_carries_its_schema_and_version() {
+    let root = workspace("schema");
+    let mut s = service(&root, Permission::Run);
+    for tool in [
+        "server_info",
+        "catalog_summary",
+        "list_files",
+        "list_documents",
+    ] {
+        let out = call(&mut s, tool, json!({}));
+        assert_eq!(out["schema"], format!("openvision.mcp.{tool}"), "{tool}");
+        assert_eq!(out["schema_version"], ov_mcp::SCHEMA_VERSION);
+    }
+    let info = call(&mut s, "server_info", json!({}));
+    assert_eq!(info["profile"], "run");
+    assert_eq!(info["permissions"], json!(["read", "edit", "run"]));
+    // The error document has a stable code and its own schema.
+    let error = fail(&mut s, "no_such_tool", json!({})).to_json();
+    assert_eq!(error["schema"], "openvision.mcp.error");
+    assert_eq!(error["code"], "unknown-tool");
+}
+
+#[test]
+fn the_catalog_is_searched_filtered_and_paged() {
+    let root = workspace("catalog");
+    let mut s = service(&root, Permission::Read);
+    let summary = call(&mut s, "catalog_summary", json!({}));
+    let types = summary["counts"]["types"].as_u64().unwrap() as usize;
+    assert!(types > 10);
+
+    // Paging through every type visits each once.
+    let mut seen = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = call(
+            &mut s,
+            "search_catalog",
+            json!({"kind": "types", "limit": 7, "cursor": cursor}),
+        );
+        assert_eq!(page["total"].as_u64().unwrap() as usize, types);
+        for item in page["items"].as_array().unwrap() {
+            seen.push(item["id"].as_str().unwrap().to_owned());
+        }
+        match page["next_cursor"].as_str() {
+            Some(next) => cursor = Some(next.to_owned()),
+            None => break,
+        }
+    }
+    let mut unique = seen.clone();
+    unique.dedup();
+    assert_eq!(seen.len(), types);
+    assert_eq!(unique.len(), types);
+
+    // A query ranks matches in the id first; every word must match.
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "threshold"}),
+    );
+    let first = found["items"][0]["id"].as_str().unwrap();
+    assert!(first.contains("threshold"), "{first}");
+    let none = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "threshold zzznotaword"}),
+    );
+    assert_eq!(none["total"], 0);
+
+    // Filter by extension.
+    let example = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "extension": "example.spatial"}),
+    );
+    assert!(example["total"].as_u64().unwrap() > 0);
+    for item in example["items"].as_array().unwrap() {
+        assert_eq!(item["extension"], "example.spatial");
+    }
+
+    let described = call(&mut s, "describe", json!({"kind": "node", "id": first}));
+    assert_eq!(described["item"]["definition"]["id"], first);
+    let missing = fail(&mut s, "describe", json!({"kind": "node", "id": "no.such"}));
+    assert_eq!(missing.code, "not-found");
+    let bad_kind = fail(&mut s, "search_catalog", json!({"kind": "widgets"}));
+    assert_eq!(bad_kind.code, "invalid-arguments");
+    let bad_cursor = fail(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "types", "cursor": "x"}),
+    );
+    assert_eq!(bad_cursor.code, "invalid-cursor");
+}
+
+#[test]
+fn the_profile_limits_what_is_listed_and_what_may_be_called() {
+    let root = workspace("profile");
+    let mut read = service(&root, Permission::Read);
+    let names: Vec<String> = read.tools().into_iter().map(|t| t.name).collect();
+    assert!(names.contains(&"inspect_workflow".to_owned()));
+    assert!(names.contains(&"ext__example__annulus__describe".to_owned()));
+    for absent in ["edit_workflow", "run_workflow", "save_workflow"] {
+        assert!(!names.contains(&absent.to_owned()), "{absent}");
+    }
+    let doc = open(&mut read, "guarded-log/guarded_log.ovflow.json");
+    let denied = fail(&mut read, "run_workflow", json!({"document": doc}));
+    assert_eq!(denied.code, "permission-denied");
+    let denied = fail(
+        &mut read,
+        "edit_workflow",
+        json!({"document": doc, "operations": [], "expected_revision": 0}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+
+    let mut run = service(&root, Permission::Run);
+    let denied = fail(
+        &mut run,
+        "save_workflow",
+        json!({"document": "d1", "path": "x.ovflow.json"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+}
+
+#[test]
+fn paths_outside_the_roots_are_refused() {
+    let root = workspace("paths");
+    let mut s = service(&root, Permission::Write);
+    // A real workflow file just outside the root.
+    let outside = root
+        .parent()
+        .unwrap()
+        .join("ov-mcp-paths-outside.ovflow.json");
+    std::fs::copy(root.join("guarded-log/guarded_log.ovflow.json"), &outside).unwrap();
+    let absolute = outside.to_string_lossy().into_owned();
+    for path in [
+        absolute.as_str(),
+        "../ov-mcp-paths-outside.ovflow.json",
+        "guarded-log/../../ov-mcp-paths-outside.ovflow.json",
+        "..",
+    ] {
+        let error = fail(&mut s, "open_workflow", json!({"path": path}));
+        assert_eq!(
+            error.code,
+            "path-outside-roots",
+            "{path}: {}",
+            error.to_json()
+        );
+    }
+    // A link inside the root that points outside it.
+    #[cfg(unix)]
+    {
+        let link = root.join("link.ovflow.json");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let error = fail(&mut s, "open_workflow", json!({"path": "link.ovflow.json"}));
+        assert_eq!(error.code, "path-outside-roots");
+    }
+
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let escaped = root.parent().unwrap().join("escaped.ovflow.json");
+    for path in [
+        escaped.to_string_lossy().into_owned(),
+        "../escaped.ovflow.json".to_owned(),
+    ] {
+        let error = fail(
+            &mut s,
+            "save_workflow",
+            json!({"document": doc, "path": path}),
+        );
+        assert_eq!(error.code, "path-outside-roots", "{path}");
+    }
+    assert!(!escaped.exists());
+    // `list_files` reports paths relative to the root, and only workflow and
+    // test files.
+    let files = call(&mut s, "list_files", json!({"limit": 100}));
+    let paths: Vec<&str> = files["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["path"].as_str().unwrap())
+        .collect();
+    assert!(paths.contains(&"fixtured-inspection/fixtured_inspection.ovflow.json"));
+    assert!(paths.contains(&"fixtured-inspection/fixtured_inspection.ovtest.json"));
+    assert!(paths.iter().all(|p| !p.starts_with('/')));
+}
+
+#[test]
+fn a_patch_is_checked_applied_and_guarded_by_the_revision() {
+    let root = workspace("edit");
+    let mut s = service(&root, Permission::Write);
+    let opened = call(
+        &mut s,
+        "open_workflow",
+        json!({"path": "guarded-log/guarded_log.ovflow.json"}),
+    );
+    let doc = opened["document"].as_str().unwrap().to_owned();
+    let start = opened["revision"].as_u64().unwrap();
+    let patch: Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("guarded-log/publish_doubled.ovpatch.json")).unwrap(),
+    )
+    .unwrap();
+    let operations = patch["operations"].clone();
+
+    // A dry run changes nothing.
+    let dry = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "operations": operations, "policy": "executable", "dry_run": true}),
+    );
+    assert_eq!(dry["outcome"]["applied"], false, "{dry}");
+    let listed = call(&mut s, "list_documents", json!({}));
+    assert_eq!(listed["items"][0]["revision"], start);
+    assert_eq!(listed["items"][0]["dirty"], false);
+
+    // A change needs the revision it was made against.
+    let missing = fail(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "operations": operations}),
+    );
+    assert_eq!(missing.code, "invalid-arguments");
+    let stale = fail(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "operations": operations, "expected_revision": start + 7}),
+    );
+    assert_eq!(stale.code, "stale-revision", "{}", stale.to_json());
+
+    let applied = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "operations": operations, "policy": "executable", "expected_revision": start}),
+    );
+    assert_eq!(applied["outcome"]["applied"], true, "{applied}");
+    let revision = applied["outcome"]["revision"].as_u64().unwrap();
+    assert!(revision > start);
+    let interface = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "interface"}),
+    );
+    assert!(
+        interface["result"]["outputs"]["doubled"].is_object(),
+        "{interface}"
+    );
+
+    // A patch that does not hold is refused as a whole.
+    let broken = fail(
+        &mut s,
+        "edit_workflow",
+        json!({
+            "document": doc,
+            "expected_revision": revision,
+            "operations": [
+                {"op": "add_node", "node_type": "std.math.multiply", "id": "m2", "position": null},
+                {"op": "connect", "from_node": "nope", "from_port": "x", "to_node": "m2", "to_port": "a"}
+            ]
+        }),
+    );
+    assert!(!broken.code.is_empty());
+    let after = call(&mut s, "list_documents", json!({}));
+    assert_eq!(after["items"][0]["revision"], revision);
+
+    // Undo needs the current revision too.
+    let stale = fail(
+        &mut s,
+        "undo",
+        json!({"document": doc, "expected_revision": start}),
+    );
+    assert_eq!(stale.code, "stale-revision");
+    call(
+        &mut s,
+        "undo",
+        json!({"document": doc, "expected_revision": revision}),
+    );
+
+    // Closing with unsaved changes needs consent.
+    call(
+        &mut s,
+        "redo",
+        json!({"document": doc, "expected_revision": revision + 1}),
+    );
+    let refused = fail(&mut s, "close_workflow", json!({"document": doc}));
+    assert_eq!(refused.code, "unsaved-changes");
+
+    // Saving under a new name in the root writes a file that reopens.
+    let saved = call(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": "guarded-log/doubled.ovflow.json"}),
+    );
+    assert_eq!(saved["path"], "guarded-log/doubled.ovflow.json");
+    let reopened = open(&mut s, "guarded-log/doubled.ovflow.json");
+    let interface = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": reopened, "view": "interface"}),
+    );
+    assert!(interface["result"]["outputs"]["doubled"].is_object());
+}
+
+#[test]
+fn inspection_views_are_derived_from_the_document() {
+    let root = workspace("inspect");
+    let mut s = service(&root, Permission::Read);
+    let doc = open(
+        &mut s,
+        "fixtured-inspection/fixtured_inspection.ovflow.json",
+    );
+    let summary = call(&mut s, "inspect_workflow", json!({"document": doc}));
+    assert_eq!(summary["view"], "summary");
+    assert_eq!(summary["result"]["valid"], true, "{summary}");
+    let nodes = summary["result"]["nodes"].as_array().unwrap();
+    assert!(nodes.len() > 3);
+
+    let compact = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "compact"}),
+    );
+    assert!(
+        compact["result"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Fixtured inspection")
+    );
+
+    // A neighbourhood holds the node and its direct neighbours only.
+    let center = summary["result"]["order"][1].as_str().unwrap().to_owned();
+    let near = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "neighbourhood", "node": center, "depth": 1}),
+    );
+    let kept = near["result"]["nodes"].as_object().unwrap();
+    assert!(kept.contains_key(&center));
+    assert!(kept.len() < nodes.len(), "{near}");
+    assert_eq!(
+        near["result"]["nodes_omitted"].as_u64().unwrap() as usize,
+        nodes.len() - kept.len()
+    );
+    let only = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "node", "node": center}),
+    );
+    assert_eq!(only["result"]["nodes"].as_object().unwrap().len(), 1);
+
+    let unknown = fail(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "node", "node": "nope"}),
+    );
+    assert_eq!(unknown.code, "not-found");
+    let unknown_doc = fail(&mut s, "inspect_workflow", json!({"document": "d99"}));
+    assert_eq!(unknown_doc.code, "unknown-document");
+}
+
+#[test]
+fn a_run_reports_outputs_images_and_spatial_values() {
+    let root = workspace("run");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(
+        &mut s,
+        "fixtured-inspection/fixtured_inspection.ovflow.json",
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["valid_inspection"], true);
+    assert_eq!(run["outputs"]["pass"]["value"], true, "{}", run["outputs"]);
+    assert!(
+        !run["spatial"]["placements"].as_array().unwrap().is_empty(),
+        "{run}"
+    );
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+
+    let image = run["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["frame"] == "image")
+        .expect("an image in the image frame")
+        .clone();
+    let handle = image["image"].as_u64().unwrap();
+
+    // The preview is a PNG; the mapping says which source pixels it shows.
+    let preview = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": handle, "max_dimension": 50}),
+            None,
+        )
+        .unwrap();
+    let mapping = &preview.json["mapping"];
+    let (w, h) = (
+        mapping["source_width"].as_u64().unwrap(),
+        mapping["source_height"].as_u64().unwrap(),
+    );
+    let step = mapping["step"].as_u64().unwrap();
+    assert_eq!(step, w.max(h).div_ceil(50));
+    assert_eq!(mapping["preview_width"].as_u64().unwrap(), w.div_ceil(step));
+    assert_eq!(
+        mapping["preview_height"].as_u64().unwrap(),
+        h.div_ceil(step)
+    );
+    assert_eq!(preview.images.len(), 1);
+    let png = decode_base64(&preview.images[0].base64);
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    assert_eq!(
+        u32::from_be_bytes(png[16..20].try_into().unwrap()) as u64,
+        w.div_ceil(step)
+    );
+
+    // Placements of the part frame over that image come from the run.
+    let placements = call(
+        &mut s,
+        "placements_for_image",
+        json!({"document": doc, "image": handle, "frame": "part"}),
+    );
+    let candidates = placements["candidates"].as_array().unwrap();
+    assert!(
+        candidates.iter().any(|c| c["problem"].is_null()),
+        "{placements}"
+    );
+
+    // A node's outputs.
+    let node = run["images"][0]["node"].as_str().unwrap().to_owned();
+    let outputs = call(&mut s, "get_output", json!({"document": doc, "node": node}));
+    assert!(!outputs["outputs"].as_array().unwrap().is_empty());
+
+    // A rejected part is a valid inspection.
+    let rejected = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "short_block.pgm"}}),
+    );
+    assert_eq!(rejected["status"], "completed");
+    assert_eq!(rejected["outputs"]["pass"]["value"], false);
+    // A missing part is an invalid inspection.
+    let invalid = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "missing.pgm"}}),
+    );
+    assert_eq!(invalid["status"], "failed", "{invalid}");
+    assert_eq!(invalid["valid_inspection"], false);
+    assert!(!invalid["failed_nodes"].as_array().unwrap().is_empty());
+    // The handles of the earlier run are gone.
+    let stale = fail(
+        &mut s,
+        "get_image",
+        json!({"document": doc, "image": handle}),
+    );
+    assert_eq!(stale.code, "stale-image", "{}", stale.to_json());
+}
+
+#[test]
+fn a_budget_and_cancellation_stop_a_run_as_invalid() {
+    let root = workspace("limits");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(
+        &mut s,
+        "fixtured-inspection/fixtured_inspection.ovflow.json",
+    );
+    let limited = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "budget": {"max_operations": 1}}),
+    );
+    assert_eq!(limited["status"], "failed", "{limited}");
+    assert_eq!(limited["valid_inspection"], false);
+    assert!(limited.to_string().contains("budget"), "{limited}");
+
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let cancelled = s
+        .call("run_workflow", json!({"document": doc}), Some(cancel))
+        .unwrap()
+        .json;
+    assert_eq!(cancelled["status"], "cancelled", "{cancelled}");
+    assert_eq!(cancelled["valid_inspection"], false);
+}
+
+#[test]
+fn test_suites_and_benchmarks_run_within_limits() {
+    let root = workspace("tests");
+    let mut s = service(&root, Permission::Run);
+    let suite = call(
+        &mut s,
+        "run_tests",
+        json!({"path": "fixtured-inspection/fixtured_inspection.ovtest.json"}),
+    );
+    assert_eq!(suite["passed"], true, "{suite}");
+    assert_eq!(suite["cases_passed"], suite["cases"]);
+
+    let doc = open(&mut s, "foreground-ratio/foreground_ratio.ovflow.json");
+    let bench = call(
+        &mut s,
+        "benchmark_workflow",
+        json!({"document": doc, "iterations": 3, "warmup": 1, "inputs": {"image_path": "sample.ppm"}}),
+    );
+    assert_eq!(bench["report"]["iterations"], 3, "{bench}");
+    let too_many = fail(
+        &mut s,
+        "benchmark_workflow",
+        json!({"document": doc, "iterations": 100000}),
+    );
+    assert_eq!(too_many.code, "invalid-arguments");
+
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let cancelled = s
+        .call(
+            "benchmark_workflow",
+            json!({"document": doc, "iterations": 3, "inputs": {"image_path": "sample.ppm"}}),
+            Some(cancel),
+        )
+        .unwrap_err();
+    assert_eq!(cancelled.code, "run-failed", "{}", cancelled.to_json());
+}
+
+#[test]
+fn an_extension_agent_tool_is_a_tool_of_the_server() {
+    let root = workspace("agent-tool");
+    let mut s = service(&root, Permission::Read);
+    let described = call(
+        &mut s,
+        "ext__example__annulus__describe",
+        json!({"x": 10.0, "y": 20.0, "inner_radius": 3.0, "outer_radius": 5.0}),
+    );
+    assert_eq!(described["schema"], "openvision.mcp.agent_tool");
+    assert_eq!(described["tool"], "example.annulus.describe");
+    assert_eq!(described["extension"], "example.spatial");
+    assert!(described["result"].is_object(), "{described}");
+
+    // A ring that breaks the type's rules is reported as data...
+    let invalid = call(
+        &mut s,
+        "ext__example__annulus__describe",
+        json!({"x": 0.0, "y": 0.0, "inner_radius": 5.0, "outer_radius": 3.0}),
+    );
+    assert_eq!(invalid["result"]["valid"], false);
+    // ...arguments the tool cannot read are its error.
+    let refused = fail(
+        &mut s,
+        "ext__example__annulus__describe",
+        json!({"x": "left", "y": 0.0, "inner_radius": 1.0, "outer_radius": 3.0}),
+    );
+    assert_eq!(refused.code, "agent-tool-failed");
+
+    let listed = call(&mut s, "search_catalog", json!({"kind": "agent_tools"}));
+    assert_eq!(
+        listed["items"][0]["mcp_tool"],
+        "ext__example__annulus__describe"
+    );
+}
+
+#[test]
+fn overlays_of_a_literal_are_computed_and_a_handle_moves_without_editing() {
+    let root = workspace("overlays");
+    let mut s = service(&root, Permission::Read);
+    let doc = open(
+        &mut s,
+        "fixtured-inspection/fixtured_inspection.ovflow.json",
+    );
+    let ty = json!("std.rectangle");
+    let literal = json!({"center": {"x": 10, "y": 10}, "width": 4, "height": 2});
+    let overlays = call(
+        &mut s,
+        "literal_overlays",
+        json!({"document": doc, "type": ty, "literal": literal}),
+    );
+    let drawn = overlays["overlays"].as_array().unwrap();
+    assert_eq!(drawn.len(), 1, "{overlays}");
+    let before = call(&mut s, "list_documents", json!({}))["items"][0]["revision"].clone();
+    let moved = call(
+        &mut s,
+        "move_handle",
+        json!({"document": doc, "type": ty, "literal": literal, "handle": "corner", "x": 15.0, "y": 13.0}),
+    );
+    assert_eq!(moved["literal"]["width"], 10.0, "{moved}");
+    assert_eq!(moved["literal"]["height"], 6.0);
+    let listed = call(&mut s, "list_documents", json!({}));
+    assert_eq!(listed["items"][0]["revision"], before);
+}
+
+fn decode_base64(text: &str) -> Vec<u8> {
+    let value = |c: u8| -> u32 {
+        match c {
+            b'A'..=b'Z' => u32::from(c - b'A'),
+            b'a'..=b'z' => u32::from(c - b'a') + 26,
+            b'0'..=b'9' => u32::from(c - b'0') + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => panic!("not base64: {c}"),
+        }
+    };
+    let mut out = Vec::new();
+    for group in text.as_bytes().chunks(4) {
+        let digits: Vec<u8> = group.iter().copied().filter(|&c| c != b'=').collect();
+        let mut n = 0u32;
+        for (i, &c) in digits.iter().enumerate() {
+            n |= value(c) << (18 - 6 * i);
+        }
+        for i in 0..digits.len().saturating_sub(1) {
+            out.push((n >> (16 - 8 * i)) as u8);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_workflow_with_an_effect_runs_as_with_ov_run() {
+    // guarded-log writes to the example extension's journal: the server
+    // provides the same in-memory resource as `ov run` and the desktop.
+    let root = workspace("effect");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let result = run["outputs"]["result"]["value"].as_f64().unwrap();
+    assert!((result - 3f64.sqrt()).abs() < 1e-12);
+    let bench = call(
+        &mut s,
+        "benchmark_workflow",
+        json!({"document": doc, "iterations": 2, "warmup": 0}),
+    );
+    assert_eq!(bench["report"]["iterations"], 2, "{bench}");
+}
+
+#[test]
+fn a_test_suite_cannot_name_a_workflow_outside_the_roots() {
+    let root = workspace("suite-escape");
+    let inner = root.join("inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    std::fs::write(
+        inner.join("escape.ovtest.json"),
+        r#"{"format": "openvision.test", "format_version": 1,
+            "workflow": "../guarded-log/guarded_log.ovflow.json", "cases": []}"#,
+    )
+    .unwrap();
+    // Allowed when the workflow is inside a root...
+    let mut wide = service(&root, Permission::Run);
+    call(
+        &mut wide,
+        "run_tests",
+        json!({"path": "inner/escape.ovtest.json"}),
+    );
+    // ...refused when only the suite's directory is a root.
+    let mut narrow = service(&inner, Permission::Run);
+    let refused = fail(
+        &mut narrow,
+        "run_tests",
+        json!({"path": "escape.ovtest.json"}),
+    );
+    assert_eq!(refused.code, "path-outside-roots");
+}

@@ -11,6 +11,13 @@ Tests: `crates/ov-cli/tests/cli.rs`
 `a_patch_is_applied_to_a_workflow_file_or_refused_without_writing`),
 `crates/ov-engine/tests/projection.rs`.
 
+A program that wants to hold a workflow open, edit it in steps, run it and
+look at its images, without writing files in between, can use the MCP server
+instead ([mcp.md](mcp.md)). It uses the same session, patches, inspection
+and compact projection; its results follow the same rules (`schema` and
+`schema_version`, stable error codes). The demonstration checks that `ov run`
+and the MCP server give the same outputs for the same saved workflow.
+
 ## Conventions
 
 - **`--json`**: stdout carries exactly one JSON document, also when the

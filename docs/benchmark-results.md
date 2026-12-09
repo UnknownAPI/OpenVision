@@ -218,7 +218,8 @@ Reading the figures:
   regions are turned into row spans first (`Raster`), never into a
   full-image intermediate. `std.roi.statistics` also reads every covered
   pixel and is slower than writing a mask. Contours with many edges cost
-  more per pixel (the circle, the annulus with 512 edges).
+  more per pixel (the circle, the annulus with 512 edges); see the
+  rasterizer change below.
 - **Localization** (`std.fixture.locate`) reads the image three times
   (count, second moments, skew): about 2 ns per image pixel, independent of
   the size of the part.
@@ -235,7 +236,86 @@ Reading the figures:
   overhead, which includes converting the region variables to
   `std.region` in every run. Not broken down further; a compact
   representation of regions or converting configuration variables once per
-  plan would remove most of it. Recorded as an open performance issue.
+  plan would remove most of it. Recorded as an open performance issue;
+  measured per vertex count below.
+
+### Regions of 4 to 10 000 vertices (M4 closure)
+
+```sh
+cargo run --release -p ov-cli --example region_bench
+```
+
+Same container type as above, at `907fad4` plus the benchmark program and
+the rasterizer change described below. A regular polygon of radius 400
+around (500, 500); workflow rows include the engine's cost of a node
+(0.5–0.7 µs). Median of 50 to 20 000 runs; lowest – highest median of
+three invocations; the last column is the middle median divided by the
+vertices. This table is the regression baseline for region work: compare
+a new run of the program on the same kind of machine with it.
+
+| Vertices | Measure | Median: lowest – highest | Per vertex |
+| ---: | --- | ---: | ---: |
+| 4 | polygon literal → value (direct, `value_from_literal`) | 1.17 µs – 1.22 µs | 302.5 ns |
+| 4 | polygon value → literal (direct, `literal_from_value`) | 1.10 µs – 1.22 µs | 277.5 ns |
+| 4 | region overlay (direct, `overlays_of`) | 222 ns – 223 ns | 55.5 ns |
+| 4 | region overlay through a placement (direct, `Placement::place`) | 90 ns – 90 ns | 22.5 ns |
+| 4 | `std.roi.properties` (polygon converted to a region, read, area) | 1.84 µs – 1.88 µs | 467.5 ns |
+| 4 | `std.roi.place` through a static fixture | 3.16 µs – 3.21 µs | 795.0 ns |
+| 4 | `std.roi.statistics` on 1000×1000 (rasterising ≈ 0.5 Mpx) | 242.93 µs – 246.05 µs | 60880.0 ns |
+| 256 | polygon literal → value (direct, `value_from_literal`) | 72.41 µs – 74.77 µs | 284.0 ns |
+| 256 | polygon value → literal (direct, `literal_from_value`) | 78.72 µs – 83.13 µs | 310.8 ns |
+| 256 | region overlay (direct, `overlays_of`) | 4.18 µs – 4.20 µs | 16.3 ns |
+| 256 | region overlay through a placement (direct, `Placement::place`) | 267 ns – 267 ns | 1.0 ns |
+| 256 | `std.roi.properties` (polygon converted to a region, read, area) | 50.19 µs – 50.39 µs | 196.4 ns |
+| 256 | `std.roi.place` through a static fixture | 111.32 µs – 111.72 µs | 434.9 ns |
+| 256 | `std.roi.statistics` on 1000×1000 (rasterising ≈ 0.5 Mpx) | 437.49 µs – 447.52 µs | 1740.7 ns |
+| 1024 | polygon literal → value (direct, `value_from_literal`) | 289.73 µs – 299.13 µs | 285.2 ns |
+| 1024 | polygon value → literal (direct, `literal_from_value`) | 320.61 µs – 343.59 µs | 314.7 ns |
+| 1024 | region overlay (direct, `overlays_of`) | 15.76 µs – 15.78 µs | 15.4 ns |
+| 1024 | region overlay through a placement (direct, `Placement::place`) | 763 ns – 764 ns | 0.7 ns |
+| 1024 | `std.roi.properties` (polygon converted to a region, read, area) | 188.11 µs – 188.40 µs | 184.0 ns |
+| 1024 | `std.roi.place` through a static fixture | 425.93 µs – 436.52 µs | 423.0 ns |
+| 1024 | `std.roi.statistics` on 1000×1000 (rasterising ≈ 0.5 Mpx) | 714.84 µs – 734.81 µs | 701.2 ns |
+| 10000 | polygon literal → value (direct, `value_from_literal`) | 3.38 ms – 3.47 ms | 346.0 ns |
+| 10000 | polygon value → literal (direct, `literal_from_value`) | 4.90 ms – 5.27 ms | 525.0 ns |
+| 10000 | region overlay (direct, `overlays_of`) | 163.74 µs – 165.15 µs | 16.4 ns |
+| 10000 | region overlay through a placement (direct, `Placement::place`) | 6.61 µs – 6.62 µs | 0.7 ns |
+| 10000 | `std.roi.properties` (polygon converted to a region, read, area) | 2.00 ms – 2.04 ms | 204.0 ns |
+| 10000 | `std.roi.place` through a static fixture | 4.60 ms – 6.17 ms | 463.0 ns |
+| 10000 | `std.roi.statistics` on 1000×1000 (rasterising ≈ 0.5 Mpx) | 2.97 ms – 3.04 ms | 300.0 ns |
+
+Findings:
+
+- **The per-vertex cost is the structured value, not the geometry.**
+  Building a polygon value from its literal costs 280–350 ns per vertex,
+  the reverse 280–530 ns; converting a polygon to a region and reading it
+  (`std.roi.properties`) 180–200 ns; placing it (`std.roi.place`: read,
+  map, build the result) 420–460 ns. The arithmetic itself is below 1 ns
+  per vertex (`Placement::place` maps a drawn region at 0.7 ns per vertex),
+  and drawing an overlay costs 15 ns per vertex. Each vertex is a
+  `std.point2d` structure with three fields, its own allocation and a frame
+  string; a region is built and taken apart field by field.
+- **Rasterizing was quadratic in the edges, and is no longer.** Every
+  pixel row tested every edge, so `std.roi.statistics` with 10 000
+  vertices took 14.2 ms (one invocation before the change; 1.42 µs per
+  vertex), of which only about 2 ms was value handling. The scanline now
+  keeps an active-edge list (each edge is looked at only in the rows it
+  spans), with the same crossing test and formula, so the spans are
+  identical: std `rasterizing_agrees_with_the_point_test_pixel_by_pixel`
+  compares it with the even-odd point test at every pixel centre. After the
+  change: 3.0 ms for 10 000 vertices, 0.72 ms for 1 024 (1.87 ms before);
+  in `m4_bench` the 256-vertex circle went from 0.70 to 0.41 ms and the
+  annulus from 0.96 to 0.40 ms for `std.roi.statistics`.
+- **Compact geometry storage is deferred.** A packed representation of
+  vertex lists (an opaque value holding `[f64]`) would remove most of the
+  remaining cost, but every region node, conversion, overlay, literal form,
+  value summary and the expression language read regions as structured
+  values today (ADR 0024), so it is a type-system change, not a local one.
+  Not justified by the figures: a 256-vertex region costs about 0.1 ms to
+  place, well under the image work around it; regions of thousands of
+  vertices (traced contours) will come with M6 and are the point to decide
+  it. A cheaper step first would be to convert configuration variables to
+  their target type once per plan instead of once per run.
 
 ### Memory
 

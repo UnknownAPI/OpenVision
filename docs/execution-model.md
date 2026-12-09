@@ -144,14 +144,14 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 
 | Code | Kind | Raised by | Meaning |
 | --- | --- | --- | --- |
-| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain |
+| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain |
 | `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
 | `frame-unreachable` | invalid_input | `std.frames.resolve` | the two frames have no common ancestor |
 | `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
 | `degenerate-transform` | invalid_input | `std.transform.from_points` | the points define no direction |
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
-| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes | a dynamic fixture is applied to an image of another acquisition |
+| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` (as a candidate's problem) | a dynamic fixture is applied to an image of another acquisition |
 | `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
 | `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
@@ -165,6 +165,19 @@ Run status: `completed`, `failed`, `cancelled`. Each published output is
 criteria is a **completed** run with a valid `false`; a run that could not
 measure is **failed** with invalid outputs. The two never collapse into one
 another.
+
+### Error codes outside a run
+
+Errors of tools rather than nodes have codes too:
+
+- the editing session and patches: [editing-session.md](editing-session.md)
+  and [transactions.md](transactions.md);
+- the MCP server (`invalid-arguments`, `permission-denied`,
+  `path-outside-roots`, `unknown-document`, `agent-tool-failed`, …):
+  [mcp.md](mcp.md#conventions).
+
+An extension's agent tool that breaks the contract fails registration with
+`RegistryError::InvalidAgentTool` ([agent-tools.md](agent-tools.md)).
 
 ### Expressions at run time
 

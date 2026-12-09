@@ -9,6 +9,7 @@ import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { Literal } from '$lib/bindings/Literal';
 import type { Overlay } from '$lib/bindings/Overlay';
+import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
@@ -38,8 +39,10 @@ export const tauriBackend: Backend = {
   connectionCandidates: (subgraph, node, port, direction) =>
     call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
   checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),
-  literalOverlays: (type, literal) => call<Overlay[]>('literal_overlays', { ty: type, literal }),
-  moveHandle: (type, literal, handle, x, y) => call<Literal>('move_handle', { ty: type, literal, handle, x, y }),
+  literalOverlays: (type, literal, placement = null) => call<Overlay[]>('literal_overlays', { ty: type, literal, placement }),
+  moveHandle: (type, literal, handle, x, y, placement = null) =>
+    call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
+  placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
   undo: () => call<DocumentState>('undo'),
   redo: () => call<DocumentState>('redo'),
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),

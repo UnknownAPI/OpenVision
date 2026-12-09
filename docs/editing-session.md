@@ -189,11 +189,22 @@ from the type's registered overlay) or an `overlay_error`.
 
 ### Overlays and handles
 
-`literal_overlays(type, literal)` draws a constant;
-`move_handle(type, literal, handle, x, y)` returns the constant with one
-handle moved, checked against the type's invariants. Neither changes the
-document: a frontend applies the result with `SetBinding`, so a drag is one
-revision and one undo step ([ADR 0025](adr/0025-overlays-and-handles.md)).
+`literal_overlays(type, literal, placement)` draws a constant;
+`move_handle(type, literal, handle, x, y, placement)` returns the constant
+with one handle moved, checked against the type's invariants. Neither
+changes the document: a frontend applies the result with `SetBinding` (or
+`SetVariable`), so a drag is one revision and one undo step
+([ADR 0025](adr/0025-overlays-and-handles.md)).
+
+With a `Placement` (a fixture or transform of the last run, from
+`OutputView.placement`), the constant is drawn in the frame the placement
+maps to and (x, y) is a point of that frame: it is mapped back first, so the
+constant keeps its own frame. `placements_for(image, frame)` lists the
+run's placements from `frame` to the frame of an image, with a
+`stale-fixture` problem for one found in another acquisition. A shape that
+is not in the placement's `from` frame fails with kind `placement` and a
+`frame-mismatch` diagnostic. `ImageInfo.source` names the acquisition of an
+image.
 
 ## Images
 
@@ -218,7 +229,7 @@ Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
 is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
 `workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
 `nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`,
-`overlay`), a
+`overlay`, `placement`), a
 human-readable `message` and any `diagnostics`.
 
 ## Generated TypeScript types

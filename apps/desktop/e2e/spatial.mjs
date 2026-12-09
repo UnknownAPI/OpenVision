@@ -53,7 +53,7 @@ mkdirSync(output, { recursive: true });
 const app = spawn(APP, [workflowPath], {
   // Its own WebView2 profile: with a shared one, a running instance of the
   // application would make WebView2 ignore the debugging port.
-  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+  env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`, OV_E2E_DEVTOOLS_PORT: String(PORT) },
   stdio: 'ignore',
 });
 
@@ -86,7 +86,18 @@ async function main() {
     })()`);
   const laidOut = () =>
     page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
-  const cli = (image) => JSON.parse(execFileSync(CLI, ['run', workflowPath, '-i', `image_path=${image}`, '--json'], { encoding: 'utf8' }));
+  // `ov run --json` prints its report also when it exits non-zero (1: the
+  // run failed), so the report is read from a thrown error as well.
+  const cli = (image) => {
+    let stdout;
+    try {
+      stdout = execFileSync(CLI, ['run', workflowPath, '-i', `image_path=${image}`, '--json'], { encoding: 'utf8' });
+    } catch (error) {
+      if (typeof error.stdout !== 'string' || error.stdout === '') throw error;
+      stdout = error.stdout;
+    }
+    return JSON.parse(stdout);
+  };
   const runOn = async (image) => {
     await page.fill('[aria-label="Run value of image_path"]', image);
     await run();
@@ -115,6 +126,16 @@ async function main() {
   await page.waitFor(`/[2-9]\\d* overlays/.test(${text(tid('overlay-count'))})`, 'the block and the ring to be drawn');
   check(true, 'the placed block and ring are drawn in the image frame');
   await shot('30-fixtured-overlays');
+
+  console.log('a part-frame region edited over the image through the fixture');
+  await page.click(tid('edit-variable-in-image-block_roi'));
+  await page.waitFor(`${text(tid('overlay-editing'))}.includes('variable block_roi')`, 'the block region to be edited in the image');
+  await page.waitFor(`${q(tid('overlay-placement'))} !== null && ${text(tid('overlay-placement'))}.includes('through locate.fixture')`, 'the placement the run found', 30_000);
+  check((await page.evaluate(text(tid('overlay-placement')))).includes('part→image'), 'the region of frame part is mapped into the image through locate.fixture');
+  check((await page.evaluate(`${q(tid('overlay-hidden'))} === null`)), 'nothing is left undrawn for being in another frame');
+  await shot('30b-placed-editing');
+  await page.click(tid('edit-variable-in-image-block_roi'));
+  await page.waitFor(`${q(tid('overlay-editing'))} === null`, 'editing in the image to end');
 
   console.log('a translated and rotated part, a rejected part, no part');
   // Each verdict differs from the one before, so a result shown is the new one.

@@ -1,0 +1,18 @@
+{
+  "format": "openvision.agent-task",
+  "format_version": 1,
+  "id": "publish-bright-pixels",
+  "title": "Publish a derived output",
+  "prompt": "Open foreground_ratio.ovflow.json. Add a workflow output `bright_pixels` (core.float): the number of all pixels minus the number of dark pixels counted by the workflow. Keep everything else as it is and save the workflow as result.ovflow.json.",
+  "start": {
+    "copy": [
+      { "from": "examples/foreground-ratio/foreground_ratio.ovflow.json", "to": "foreground_ratio.ovflow.json" },
+      { "from": "examples/foreground-ratio/sample.ppm", "to": "sample.ppm" }
+    ]
+  },
+  "profile": "write",
+  "allowed_tools": null,
+  "limits": { "max_tool_calls": 25, "max_seconds": 60 },
+  "result": "result.ovflow.json",
+  "acceptance": "acceptance.ovtest.json"
+}

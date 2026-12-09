@@ -595,6 +595,13 @@ pub struct TypeDefinition {
     #[serde(skip_serializing_if = "OverlaySupport::is_none")]
     #[cfg_attr(feature = "ts", ts(as = "Option<OverlaySupport>", optional))]
     pub overlay: OverlaySupport,
+    /// Whether each value places one coordinate frame in another (a pose),
+    /// as registered with `OverlayDefinition::with_placement`. Frontends
+    /// use it to draw and edit values of the first frame over images of
+    /// the second. Filled in by the registry.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub placement: bool,
 }
 
 impl TypeDefinition {
@@ -613,6 +620,7 @@ impl TypeDefinition {
             capabilities: TypeCapabilities::NONE,
             invariants: Vec::new(),
             overlay: OverlaySupport::None,
+            placement: false,
         }
     }
 

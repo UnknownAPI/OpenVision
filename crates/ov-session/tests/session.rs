@@ -1872,3 +1872,69 @@ fn a_deleted_file_is_saved_again_and_save_as_is_not_a_conflict() {
     );
     assert!(matches!(fresh.reload(), Err(SessionError::NoPath)));
 }
+
+/// A run request supplies inputs for one run without touching the layout,
+/// is limited by its budget and stopped by its cancellation token; inputs
+/// the workflow does not declare are refused.
+#[test]
+fn a_run_request_sets_inputs_budget_and_cancellation_for_one_run() {
+    let project = TempProject::new("run-request");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let request = ov_session::RunRequest {
+        inputs: [
+            (
+                interface("image_path"),
+                Literal::String("sample.ppm".into()),
+            ),
+            (interface("threshold"), Literal::Int(1)),
+        ]
+        .into_iter()
+        .collect(),
+        ..Default::default()
+    };
+    let job = s.begin_run_with(&request).unwrap();
+    let run = s.finish_run(job.execute()).unwrap();
+    assert_eq!(
+        run.report.status,
+        ov_engine::RunStatus::Completed,
+        "{:?}",
+        run.report
+    );
+    let layout_inputs = s.layout().run_inputs.clone();
+    assert!(
+        !layout_inputs.contains_key(&interface("threshold")),
+        "the layout is unchanged"
+    );
+
+    // A budget of one operation stops the run.
+    let limited = ov_session::RunRequest {
+        budget: ov_engine::Budget {
+            max_operations: Some(1),
+            ..Default::default()
+        },
+        ..request.clone()
+    };
+    let job = s.begin_run_with(&limited).unwrap();
+    let run = s.finish_run(job.execute()).unwrap();
+    assert_eq!(run.report.status, ov_engine::RunStatus::Failed);
+    // A cancelled token stops it before the first node.
+    let cancel = ov_core::CancellationToken::new();
+    cancel.cancel();
+    let cancelled = ov_session::RunRequest {
+        cancel: Some(cancel),
+        ..request.clone()
+    };
+    let job = s.begin_run_with(&cancelled).unwrap();
+    let run = s.finish_run(job.execute()).unwrap();
+    assert_ne!(run.report.status, ov_engine::RunStatus::Completed);
+    // An undeclared input is an error, not ignored.
+    let unknown = ov_session::RunRequest {
+        inputs: [(interface("nope"), Literal::Int(1))].into_iter().collect(),
+        ..Default::default()
+    };
+    assert!(matches!(
+        s.begin_run_with(&unknown),
+        Err(SessionError::RunInput { .. })
+    ));
+}

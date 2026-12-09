@@ -99,8 +99,8 @@ Each is assigned to a milestone below; none requires undoing existing work.
 
 | # | Limitation | Consequence | Planned in |
 | --- | --- | --- | --- |
-| L1 | The session is a Rust library. Outside a Rust process, only the desktop's Tauri commands reach it; the CLI can validate, run, test and benchmark but not edit. | No way for an external tool to edit a workflow except by rewriting the file. | A1 |
-| L2 | The only document read is the whole `DocumentState`. In process, `Session::workflow()` gives access to parts; over a boundary there are no element-level queries. | An agent must load the whole workflow to look at one node. | A1 |
+| L1 | **Closed in Milestone 4.5** for MCP clients: `ov-mcp` drives sessions from outside a Rust process ([mcp.md](mcp.md)); `ov patch` edits files from the CLI since Milestone 3. | — | — |
+| L2 | **Partly closed**: `ov inspect` and the MCP views (node, neighbourhood, subgraph, interface) read parts of a workflow. Open: dependency queries beyond one neighbourhood. | — | A1 |
 | L3 | A diagnostic's facts (expected type, actual type, the candidates, the offending value) are in the message text only. | A tool must parse prose to react to a `type-mismatch`. | A1 |
 | L4 | Metadata is thin beyond signatures: no examples for nodes or functions; 134 of 155 ports have no description; no value ranges for parameters (a threshold accepts any integer and fails at run time); units exist on workflow outputs and variables only. | A model must guess what a port means and what values are sensible. | A1 |
 | L5 | No JSON Schema is published for workflow files, test suites, commands or reports. Generated TypeScript types exist; they are not a contract for other languages. | Tool inputs cannot be validated by a generic client. | A1 |
@@ -109,7 +109,7 @@ Each is assigned to a milestone below; none requires undoing existing work.
 | L8 | No permission model, no audit trail, no isolated workspace. Since Milestone 3 there are dry runs of patches (`Session::check_patch`, `ov patch --dry-run`) and run budgets (operations, duration, loop iterations, collection size, call depth). | Nothing distinguishes an agent's edit from a person's. | A2 |
 | L9 | **Closed in Milestone 3**: the desktop sends the revision it shows with every edit (`apply_edit(command, expected_revision)`) and reloads on `stale_revision`. Still true: a session is driven from one process; a file patched by `ov patch` is not noticed by an open desktop document. | — | sharing a session: A2 |
 | L10 | A session holds one document and its undo history lives in memory only. | No change history to review or reproduce after the fact. | A2 |
-| L11 | Extensions are linked at build time and have no way to contribute agent tools, context or knowledge. | — | A3, with Milestone 6 |
+| L11 | Extensions are linked at build time. Since Milestone 4.5 they contribute pure agent tools ([agent-tools.md](agent-tools.md)); context and knowledge contributions do not exist. | — | A3, with Milestone 6 |
 | L12 | Some editor conveniences exist only in the frontend: proposing identifiers for new outputs and variables, completing names in expressions, adjusting a variable declaration when its scope changes, and the "run with" values kept in the layout file. | Not semantics — the backend validates each result — but an agent gets no help of the same kind. Completion in particular should become a backend query. | A1 |
 
 ## Workflow representations
@@ -167,27 +167,28 @@ tool: the tools are a small fixed set (find nodes, add node, bind, …) whose
 arguments refer to catalog entries. One tool per node type would grow without
 bound and would have to be maintained by hand.
 
-## External agents and MCP (planned, A2)
+## External agents and MCP (implemented in Milestone 4.5)
 
-A crate `ov-mcp` (name open) implements an MCP server as an adapter over
-`ov-session` and `ov-engine`. It depends on them; nothing depends on it. The
-services it calls stay free of MCP types so that another protocol can be
-added the same way.
+`ov-mcp` is an MCP server over stdio, an adapter over `ov-session` and
+`ov-engine` ([mcp.md](mcp.md), [ADR 0026](adr/0026-mcp-server.md)). It
+depends on them, and nothing depends on it. The tools live in a
+transport-independent `AgentService` (JSON in; JSON and images out), so
+another protocol can be added without touching them.
 
-Tool groups, in the order they become possible:
-
-| Group | Tools | Needs |
+| Group | Tools | Status |
 | --- | --- | --- |
-| Discovery | list and search nodes, types, functions, extensions; describe one | exists |
-| Inspection | workflow summary, element queries, dependencies, diagnostics | A1 |
-| Editing | create workflow, add and remove nodes, connect, bind, variables, expressions (with `check_expression`), type arguments, interface | exists as commands |
-| Verification | validate, run, test suites, benchmark | exists; test editing A1 |
-| Results | outputs, intermediate values, image retrieval by reference and region | A1 |
-| Later | subgraphs, overlays and geometry, datasets, comparison, parameter optimisation, runtime compilation, extension scaffolding | their own milestones |
+| Discovery | `server_info`, `catalog_summary`, `search_catalog` (filters, paging, text search), `describe` | implemented |
+| Inspection | `inspect_workflow`: summary, full, compact, diagnostics, interface, node, neighbourhood, subgraph, spatial | implemented |
+| Editing | `edit_workflow` (patches: atomic, revision-checked, dry runs, validation policies), `undo`, `redo`, `save_workflow` | implemented |
+| Verification | `run_workflow` (budgets, cancellation), `run_tests`, `benchmark_workflow` | implemented; suites have no budget or cancellation |
+| Results | `get_output`, `get_image` (PNG previews with a mapping to the source) | implemented; no image regions, handles last until the next run |
+| Spatial | `literal_overlays`, `move_handle`, `placements_for_image`, overlays and placements in run results | implemented |
+| Extension tools | `ext__…` from `AgentToolDefinition` | implemented ([agent-tools.md](agent-tools.md)) |
+| Later | test-suite editing, datasets, comparison, parameter optimisation, extension scaffolding | their own milestones |
 
-Every tool has typed input and output, returns the structured error of the
-service it calls, and paginates lists. Capability discovery tells a client
-which groups this build and this permission set offer.
+Every tool has a JSON Schema input, returns a versioned result, and returns
+structured errors with stable codes. Listings are paginated. The profile
+decides which tools are listed ([agent-permissions.md](agent-permissions.md)).
 
 ## Embedded agent (planned, A3)
 
@@ -221,7 +222,7 @@ capabilities to agents by registration, without changes to a central agent.
 | --- | --- | --- |
 | Nodes, types, functions and their metadata | `Registrar` | implemented; this is what agents discover |
 | Examples, constraints, port documentation | optional fields on definitions | planned, A1 |
-| Agent tools beyond the built-in set | a registered tool: id, schema, required permission, handler | planned, A3 |
+| Agent tools beyond the built-in set | `AgentToolDefinition` (id, title, description, input schema, pure handler), `Registrar::register_agent_tool` | implemented in Milestone 4.5 for pure tools ([agent-tools.md](agent-tools.md)); tools with effects and permissions planned |
 | Model providers | provider interface | planned, A3 |
 | Context and knowledge providers | supply documents or facts for a task (a camera manual, a part drawing) | planned, A3 |
 | Specialised agents, workflow generators, optimisation strategies | built on tools | planned, after A3 |
@@ -232,10 +233,16 @@ capabilities to agents by registration, without changes to a central agent.
 No contract is added before something uses it (principle 8 of the product
 vision: verified, not theoretical, extensibility).
 
-## Permissions and safety (planned, A2)
+## Permissions and safety (partly implemented, A2)
 
 Operations are classified by what they can affect. A client holds a set of
-capabilities; a tool declares the one it needs.
+capabilities; a tool declares the one it needs. Implemented in Milestone
+4.5: the cumulative profiles `read`, `edit`, `run` and `write` of the MCP
+server, the root directories and their path checks
+([agent-permissions.md](agent-permissions.md)). Not implemented: approval,
+isolated workspaces beyond separate sessions, the audit trail, and the
+hardware, production and deployment classes (nothing exists for them to
+protect yet).
 
 | Class | Examples | Default for an agent |
 | --- | --- | --- |
@@ -274,7 +281,7 @@ Mechanisms:
 - **No bypass.** There is one compiler and one executor. An agent cannot
   produce a plan that did not pass validation, because no API creates one.
 
-## Evaluating agents (planned, A4)
+## Evaluating agents (partly implemented, A4)
 
 A task is a directory: requirements in text, reference images or a dataset,
 and the expected outcomes as an ordinary OpenVision test suite. An agent run
@@ -293,7 +300,11 @@ is scored by the engine, not by the agent:
 
 The harness needs no particular model: a scripted "agent" that replays a
 fixed command list is a valid participant and is how the harness itself is
-tested.
+tested. Implemented in Milestone 4.5 ([agent-evaluation.md](agent-evaluation.md)):
+the task format, the harness over real MCP, acceptance by test suites, call
+and error counts with recovery, a scripted and an idle agent, and three
+tasks. Not yet: graph complexity, repetitions, adversarial tasks, token and
+cost figures from a model-driven agent.
 
 ## Milestones
 

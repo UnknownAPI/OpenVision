@@ -90,6 +90,19 @@ fn everything_in_the_catalog_is_described() {
             missing.push(format!("extension {}", extension["id"]));
         }
     }
+    for tool in catalog["agent_tools"].as_array().unwrap() {
+        if blank(&tool["description"]) || blank(&tool["title"]) {
+            missing.push(format!("agent tool {}", tool["id"]));
+        }
+    }
+    assert!(
+        catalog["agent_tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|tool| tool["id"] == "example.annulus.describe"),
+        "the example extension's agent tool is listed"
+    );
     assert!(missing.is_empty(), "without a description: {missing:#?}");
 
     let operations = catalog["operations"].as_array().unwrap();
