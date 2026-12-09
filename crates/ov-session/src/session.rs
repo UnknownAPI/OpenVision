@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::edit::{self, EditCommand, EditError, Position};
 use crate::images::{ImageHandle, ImageInfo, ImageStore};
-use crate::layout::{Layout, LayoutLoad, NodeLayout, Viewport, layout_path};
+use crate::layout::{Layout, LayoutLoad, NodeGroup, NodeLayout, Viewport, layout_path};
 
 /// Number of undo steps kept.
 pub const UNDO_LIMIT: usize = 200;
@@ -214,8 +214,15 @@ pub enum LayoutUpdate {
         id: VariableId,
         value: Option<Literal>,
     },
-    /// Applies `MoveNodes`, `SetViewport` or `SetCollapsed` to the canvas
-    /// of a subgraph. Other updates are ignored.
+    /// Creates, replaces or (with `null`) removes a visual group of nodes.
+    /// Nodes the graph does not have are left out; a group with no node
+    /// left is removed. Never changes the workflow.
+    SetGroup {
+        id: String,
+        group: Option<NodeGroup>,
+    },
+    /// Applies `MoveNodes`, `SetViewport`, `SetCollapsed` or `SetGroup` to
+    /// the canvas of a subgraph. Other updates are ignored.
     Within {
         subgraph: SubgraphId,
         update: Box<LayoutUpdate>,
@@ -1281,6 +1288,7 @@ impl Session {
                     LayoutUpdate::MoveNodes { .. }
                         | LayoutUpdate::SetViewport { .. }
                         | LayoutUpdate::SetCollapsed { .. }
+                        | LayoutUpdate::SetGroup { .. }
                 ) {
                     return;
                 }
@@ -1315,6 +1323,18 @@ impl Session {
             LayoutUpdate::SetCollapsed { node, collapsed } => {
                 if let Some(entry) = self.layout.nodes_mut(subgraph).get_mut(&node) {
                     entry.collapsed = collapsed;
+                }
+            }
+            LayoutUpdate::SetGroup { id, group } => {
+                let kept = group.and_then(|g| g.kept(|n| graph.nodes.contains_key(n)));
+                let groups = self.layout.groups_mut(subgraph);
+                match kept {
+                    Some(group) if !id.is_empty() => {
+                        groups.insert(id, group);
+                    }
+                    _ => {
+                        groups.remove(&id);
+                    }
                 }
             }
             LayoutUpdate::SetRunInput { id, value } => match value {

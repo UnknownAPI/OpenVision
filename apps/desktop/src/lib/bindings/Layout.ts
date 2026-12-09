@@ -2,6 +2,7 @@
 import type { GraphLayout } from "./GraphLayout";
 import type { InterfaceId } from "./InterfaceId";
 import type { Literal } from "./Literal";
+import type { NodeGroup } from "./NodeGroup";
 import type { NodeId } from "./NodeId";
 import type { NodeLayout } from "./NodeLayout";
 import type { SubgraphId } from "./SubgraphId";
@@ -12,6 +13,10 @@ import type { Viewport } from "./Viewport";
  * Editor state for one workflow.
  */
 export type Layout = { viewport: Viewport, nodes: { [key in NodeId]: NodeLayout }, 
+/**
+ * Visual groups of the workflow's own graph, by id.
+ */
+groups?: { [key in string]: NodeGroup }, 
 /**
  * The canvas of every subgraph that has been laid out.
  */

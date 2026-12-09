@@ -109,9 +109,10 @@ session ([editing-session.md](editing-session.md),
 ```json
 {
   "format": "openvision.layout",
-  "format_version": 2,
+  "format_version": 3,
   "viewport": { "x": 40.0, "y": 120.0, "zoom": 0.5 },
   "nodes": { "<node id>": { "x": 280, "y": 0, "collapsed": true } },
+  "groups": { "g1": { "label": "Preprocessing", "nodes": ["<node id>", "…"] } },
   "run_inputs": { "<input id>": "sample.ppm" },
   "run_variables": { "<variable id>": 0.25 },
   "subgraphs": { "<subgraph id>": { "viewport": { "x": 0.0, "y": 0.0, "zoom": 1.0 },
@@ -123,6 +124,12 @@ session ([editing-session.md](editing-session.md),
   subgraphs that no longer exist are dropped on save. Version 1 files (no
   `subgraphs`) are read as they are.
 - `nodes`: canvas position in whole units; `collapsed` is omitted when false.
+- `groups` (here and in each entry of `subgraphs`): labelled frames around
+  nodes, drawn by the editor. They are layout only and never change what
+  the workflow computes. Members that no longer exist are dropped on save,
+  and so is a group left without members. A file is written as version 3
+  only when it has a group; without one it stays version 2, readable by
+  builds that predate groups. Versions 1–3 are read.
 - `run_inputs`: literals the editor supplies for workflow inputs when
   running. Omitted when empty.
 - `run_variables`: literals the editor supplies for configuration variables

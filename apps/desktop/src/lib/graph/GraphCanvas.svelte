@@ -7,7 +7,9 @@
     Background,
     Controls,
     MiniMap,
+    Panel,
     SvelteFlow,
+    ViewportPortal,
     useSvelteFlow,
     type Connection,
     type Edge,
@@ -20,6 +22,8 @@
   import { parseEdgeId } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
+  import GroupFrameView from './GroupFrame.svelte';
+  import { groupFrames } from './groups';
 
   let { model }: { model: AppModel } = $props();
 
@@ -29,6 +33,15 @@
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
   let viewport = $state<Viewport>({ x: 0, y: 0, zoom: 1 });
+
+  // Group frames follow the nodes as Svelte Flow moves them, also while a
+  // node is dragged; the groups themselves come from the layout.
+  const frames = $derived(groupFrames(model.current?.groups ?? {}, nodes));
+  let groupLabel = $state('');
+
+  async function group() {
+    if (await model.groupSelection(groupLabel)) groupLabel = '';
+  }
 
   // Redraw from backend state, keeping what Svelte Flow measured and the
   // current selection.
@@ -170,6 +183,35 @@
     onselectionchange={({ nodes: selected }) => selectionChanged(selected)}
     onmoveend={(_event, next) => viewportMoved(next)}
   >
+    <ViewportPortal target="back">
+      {#each frames as frame (frame.id)}
+        <GroupFrameView {frame} onselect={() => model.selectGroup(frame.id)} onremove={() => void model.ungroup(frame.id)} />
+      {/each}
+    </ViewportPortal>
+    {#if model.selection.length > 0}
+      <Panel position="top-left">
+        <form
+          class="flex items-center gap-1 rounded-md border bg-background/90 p-1 text-xs shadow-sm"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void group();
+          }}
+        >
+          <input
+            class="h-6 w-36 rounded border bg-background px-1.5"
+            placeholder="Group label"
+            aria-label="Group label"
+            bind:value={groupLabel}
+          />
+          <button
+            type="submit"
+            class="h-6 rounded border px-2 hover:bg-accent"
+            title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)"
+            data-testid="group-selection">Group</button
+          >
+        </form>
+      </Panel>
+    {/if}
     <Background />
     <Controls showLock={false} />
     <MiniMap pannable zoomable />

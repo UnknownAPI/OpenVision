@@ -11,6 +11,7 @@ import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
 import type { NodeInstance } from '$lib/bindings/NodeInstance';
+import type { NodeGroup } from '$lib/bindings/NodeGroup';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
@@ -186,6 +187,8 @@ export interface GraphContent {
   bodies: { [id: string]: OperationBody[] | undefined };
   bodyChoices: { [id: string]: BodyChoices | undefined };
   positions: { [id: string]: NodeLayout | undefined };
+  /** Visual groups of the graph's nodes (layout only). */
+  groups: { [id: string]: NodeGroup | undefined };
   viewport: Viewport;
 }
 
@@ -205,6 +208,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       bodies: doc.bodies,
       bodyChoices: doc.body_choices,
       positions: doc.layout.nodes,
+      groups: doc.layout.groups ?? {},
       viewport: doc.layout.viewport,
     };
   }
@@ -225,6 +229,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     bodies: analysis?.bodies ?? {},
     bodyChoices: analysis?.body_choices ?? {},
     positions: layout?.nodes ?? {},
+    groups: layout?.groups ?? {},
     viewport: layout?.viewport ?? { x: 0, y: 0, zoom: 1 },
   };
 }

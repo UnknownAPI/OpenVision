@@ -30,7 +30,8 @@ pub use images::{
     parse_preview_request,
 };
 pub use layout::{
-    LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,
+    LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_GROUP_LABEL, NodeGroup,
+    NodeLayout, Viewport, layout_path,
 };
 pub use patch::{
     ChangeSummary, PATCH_FORMAT, PATCH_FORMAT_VERSION, PATCH_RESULT_SCHEMA,

@@ -406,7 +406,7 @@ justification and a later roadmap entry).
 | 39 | Lightweight batch execution works | open | |
 | 40 | Batch execution is cancellable | open | |
 | 41 | Accepted, rejected and invalid batch outcomes remain distinct | open | |
-| 42 | Visual node groups do not change execution semantics | open | |
+| 42 | Visual node groups do not change execution semantics | done | Groups are layout (`NodeGroup`, `LayoutUpdate::SetGroup`, sidecar version 3 only when a group exists): `node_groups_are_layout_and_never_change_what_the_workflow_computes` (same run values, no revision, workflow file byte-identical); canvas frames, select and ungroup — `groups.test.ts`, `groups.app.test.ts` (Linux, component tests; not yet driven in the built app) |
 | 43 | Copy and paste preserves valid graph structure | done | `Session::copy_nodes`/`paste_commands` (`crates/ov-session/src/clipboard.rs`): fresh ids, internal connections, `after` and expressions rewritten, outside references kept only if present — `copied_nodes_paste_with_fresh_ids_and_their_connections_as_one_change`, `pasted_expressions_follow_the_copied_nodes`; desktop Ctrl+C/Ctrl+V as one batch — `app.test.ts` (Linux, component tests; not yet driven in the built app) |
 | 44 | Reusable functions are discoverable and navigable | open | |
 | 45 | New semantic operations use shared application services | open | |

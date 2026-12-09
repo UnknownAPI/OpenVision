@@ -986,6 +986,88 @@ fn layout_changes_never_touch_the_workflow_file() {
 }
 
 #[test]
+fn node_groups_are_layout_and_never_change_what_the_workflow_computes() {
+    let project = TempProject::new("groups");
+    let workflow_before = std::fs::read(project.workflow()).unwrap();
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let before = s.run().unwrap();
+    let revision = s.revision();
+
+    let group = |label: &str, ids: &[&str]| ov_session::NodeGroup {
+        label: label.to_owned(),
+        nodes: ids.iter().map(|id| node(id)).collect(),
+    };
+    s.update_layout(LayoutUpdate::SetGroup {
+        id: "pre".to_owned(),
+        group: Some(group("Preprocessing", &["load", "gray", "ghost"])),
+    });
+    // A group of nodes the graph does not have is not kept.
+    s.update_layout(LayoutUpdate::SetGroup {
+        id: "nothing".to_owned(),
+        group: Some(group("Nothing", &["ghost"])),
+    });
+    let state = s.state();
+    assert!(state.layout_dirty && !state.dirty);
+    assert_eq!(state.revision, revision, "groups are not revisions");
+    assert!(!state.can_undo, "groups are not undo steps");
+    assert_eq!(
+        s.layout().groups.keys().collect::<Vec<_>>(),
+        vec!["pre"],
+        "{:?}",
+        s.layout().groups
+    );
+    assert_eq!(
+        s.layout().groups["pre"],
+        group("Preprocessing", &["gray", "load"])
+    );
+
+    // The same run, value for value.
+    let after = s.run().unwrap();
+    let values = |run: &ov_session::RunView| {
+        run.node_outputs
+            .iter()
+            .map(|(id, outputs)| {
+                let values: Vec<_> = outputs
+                    .iter()
+                    .map(|o| serde_json::to_value(&o.value).unwrap())
+                    .collect();
+                (id.clone(), values)
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    assert_eq!(values(&after), values(&before));
+    assert!(!values(&before).is_empty());
+
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), workflow_before);
+    let text = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(text.contains(r#""format_version": 3"#), "{text}");
+    let mut reopened = session();
+    reopened.open(&project.workflow()).unwrap();
+    assert_eq!(reopened.layout().groups, s.layout().groups);
+
+    // Removing a member leaves the group; removing the last one removes it.
+    reopened
+        .apply(command(r#"{"op":"remove_nodes","nodes":["gray"]}"#))
+        .unwrap();
+    reopened.save(None).unwrap();
+    let saved =
+        ov_session::Layout::from_json(&std::fs::read_to_string(project.layout()).unwrap()).unwrap();
+    assert_eq!(saved.groups["pre"].nodes.len(), 1);
+    reopened.update_layout(LayoutUpdate::SetGroup {
+        id: "pre".to_owned(),
+        group: None,
+    });
+    reopened.save(None).unwrap();
+    let text = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(
+        text.contains(r#""format_version": 2"#) && !text.contains("groups"),
+        "{text}"
+    );
+}
+
+#[test]
 fn missing_invalid_and_outdated_layouts_do_not_prevent_opening() {
     let project = TempProject::new("bad-layout");
 

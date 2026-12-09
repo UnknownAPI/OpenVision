@@ -163,6 +163,15 @@ The frontend contains no parser and no typing rules for the language. What
 it knows is how names are spelled (`src/lib/expression.ts`): when a name
 needs backquotes and which sigil a workflow input or node output takes.
 
+### Groups
+
+With nodes selected, the canvas offers a label field and **Group**: the
+selection is framed as a labelled group (`set_group`, layout only — no
+revision, no undo step, the workflow file unchanged). The frame is drawn
+behind the nodes and follows them while they are dragged; clicking its label
+selects its nodes, × removes the group and leaves the nodes where they are.
+A node may belong to several groups.
+
 ### Copy and paste
 
 Ctrl+C copies the selected nodes of the graph that is shown

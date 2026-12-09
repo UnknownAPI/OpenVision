@@ -13,6 +13,7 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { Fragment } from '$lib/bindings/Fragment';
+import type { NodeGroup } from '$lib/bindings/NodeGroup';
 import type { NodeInstance } from '$lib/bindings/NodeInstance';
 import type { Position } from '$lib/bindings/Position';
 import type { Histogram } from '$lib/bindings/Histogram';
@@ -243,7 +244,23 @@ export class FakeBackend implements Backend {
     });
   undo = () => this.#answer('undo', [], () => this.doc);
   redo = () => this.#answer('redo', [], () => this.doc);
-  updateLayout = (update: unknown) => this.#answer('updateLayout', [update], () => (this.doc = { ...this.doc, layout_dirty: true }));
+  updateLayout = (update: unknown) =>
+    this.#answer('updateLayout', [update], () => {
+      const next = { ...this.doc, layout: structuredClone(this.doc.layout), layout_dirty: true };
+      // Groups are kept, so that what the canvas draws from them can be tested.
+      let u = update as { op: string; subgraph?: string; update?: unknown; id?: string; group?: NodeGroup | null };
+      let groups = (next.layout.groups ??= {});
+      if (u.op === 'within' && u.subgraph) {
+        const graph = ((next.layout.subgraphs ??= {})[u.subgraph] ??= { viewport: { x: 0, y: 0, zoom: 1 }, nodes: {} });
+        groups = graph.groups ??= {};
+        u = u.update as typeof u;
+      }
+      if (u.op === 'set_group' && u.id !== undefined) {
+        if (u.group) groups[u.id] = u.group;
+        else delete groups[u.id];
+      }
+      return (this.doc = next);
+    });
   runWorkflow = () => this.#answer('runWorkflow', [], () => (this.run = { ...this.nextRun, revision: this.doc.revision }));
   cancelRun = () => this.#answer('cancelRun', [], () => undefined);
   /** What `runProgress` answers. */

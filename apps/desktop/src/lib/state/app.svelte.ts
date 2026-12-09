@@ -34,6 +34,7 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
+import { freshGroupId } from '$lib/graph/groups';
 
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
@@ -531,6 +532,32 @@ export class AppModel {
     return extracted;
   }
 
+  /**
+   * Frames the selected nodes of the graph that is shown as a labelled
+   * group. Layout only: the workflow and its revision stay as they are.
+   */
+  async groupSelection(label: string): Promise<string | null> {
+    const graph = this.current;
+    if (!graph || this.selection.length === 0) return null;
+    const id = freshGroupId(graph.groups);
+    const text = label.trim() || `Group ${id.slice(1)}`;
+    await this.updateLayout({ op: 'set_group', id, group: { label: text, nodes: [...this.selection] } });
+    return this.current?.groups[id] ? id : null;
+  }
+
+  /** Removes a group; its nodes stay where they are. */
+  async ungroup(id: string): Promise<void> {
+    await this.updateLayout({ op: 'set_group', id, group: null });
+  }
+
+  /** Selects the nodes of a group. */
+  selectGroup(id: string): void {
+    const group = this.current?.groups[id];
+    if (!group) return;
+    this.selection = group.nodes.filter((node) => this.current?.nodes[node] !== undefined);
+    this.selectionEpoch += 1;
+  }
+
   /** Copies the selected nodes of the graph that is shown. */
   async copySelection(): Promise<boolean> {
     if (this.selection.length === 0) return false;
@@ -590,7 +617,7 @@ export class AppModel {
   /** A change of node positions or of the viewport applies to the graph that is shown. */
   async updateLayout(update: LayoutUpdate): Promise<void> {
     const scope = this.scope;
-    const canvas = update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed';
+    const canvas = update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed' || update.op === 'set_group';
     const sent: LayoutUpdate = scope !== null && canvas ? { op: 'within', subgraph: scope, update } : update;
     await this.#guard(async () => {
       this.doc = await this.#backend.updateLayout(sent);

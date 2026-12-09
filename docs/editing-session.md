@@ -157,8 +157,14 @@ revision and one undo step, validated like any other edit.
 Editor state lives next to the workflow: `name.ovflow.json` →
 `name.ovflow.layout.json`. See [project-format.md](project-format.md) for the
 file. `LayoutUpdate` (`"op"`): `move_nodes`, `set_viewport`, `set_collapsed`,
-`set_run_input`, `set_run_variable`, and `within` (`subgraph`, `update`) for
-the first three on the canvas of a subgraph.
+`set_run_input`, `set_run_variable`, `set_group` (`id`, `group`: a
+`NodeGroup` with `label` and `nodes`, or `null` to remove it), and `within`
+(`subgraph`, `update`) for `move_nodes`, `set_viewport`, `set_collapsed` and
+`set_group` on the canvas of a subgraph. `set_group` keeps only nodes the
+graph has (a group left empty is removed) and cuts labels at 200 characters;
+like every layout update it changes neither the revision nor the history.
+Groups being layout is what makes them unable to change execution:
+`node_groups_are_layout_and_never_change_what_the_workflow_computes`.
 
 - Opening a workflow without a layout generates positions from the graph
   (columns by dependency depth).

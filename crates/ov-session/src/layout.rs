@@ -17,8 +17,9 @@ use ov_engine::{Graph, VariableScope, Workflow, binding_dependencies};
 use serde::{Deserialize, Serialize};
 
 pub const LAYOUT_FORMAT: &str = "openvision.layout";
-/// The version this build writes. Version 1 (no `subgraphs`) is still read.
-pub const LAYOUT_FORMAT_VERSION: u32 = 2;
+/// The version this build writes. Version 1 (no `subgraphs`) and 2 (no
+/// `groups`) are still read.
+pub const LAYOUT_FORMAT_VERSION: u32 = 3;
 pub const OLDEST_LAYOUT_FORMAT_VERSION: u32 = 1;
 
 const COLUMN_SPACING: i32 = 280;
@@ -33,6 +34,9 @@ pub struct Layout {
     pub viewport: Viewport,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeLayout>,
+    /// Visual groups of the workflow's own graph, by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<String, NodeGroup>,
     /// The canvas of every subgraph that has been laid out.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub subgraphs: BTreeMap<SubgraphId, GraphLayout>,
@@ -55,6 +59,34 @@ pub struct GraphLayout {
     pub viewport: Viewport,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeLayout>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<String, NodeGroup>,
+}
+
+/// A labelled frame around nodes on the canvas. Groups are editor state:
+/// they live in the layout, never in the workflow, so they cannot change
+/// what a workflow computes. A node may be in several groups.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeGroup {
+    pub label: String,
+    pub nodes: BTreeSet<NodeId>,
+}
+
+/// Longest group label that is kept; longer ones are cut.
+pub const MAX_GROUP_LABEL: usize = 200;
+
+impl NodeGroup {
+    /// The group restricted to nodes that exist, with a bounded label;
+    /// `None` when no node is left.
+    pub(crate) fn kept(&self, exists: impl Fn(&NodeId) -> bool) -> Option<Self> {
+        let nodes: BTreeSet<NodeId> = self.nodes.iter().filter(|n| exists(n)).cloned().collect();
+        (!nodes.is_empty()).then(|| Self {
+            label: self.label.chars().take(MAX_GROUP_LABEL).collect(),
+            nodes,
+        })
+    }
 }
 
 /// Canvas pan and zoom.
@@ -120,6 +152,8 @@ struct LayoutFile {
     #[serde(default)]
     nodes: BTreeMap<NodeId, NodeLayout>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    groups: BTreeMap<String, NodeGroup>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     subgraphs: BTreeMap<SubgraphId, GraphLayout>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     run_inputs: BTreeMap<InterfaceId, Literal>,
@@ -172,6 +206,7 @@ impl Layout {
         Ok(Self {
             viewport: file.viewport.normalized(),
             nodes: file.nodes,
+            groups: file.groups,
             subgraphs,
             run_inputs: file.run_inputs,
             run_variables: file.run_variables,
@@ -181,9 +216,16 @@ impl Layout {
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         let file = LayoutFile {
             format: LAYOUT_FORMAT.to_owned(),
-            format_version: LAYOUT_FORMAT_VERSION,
+            // The oldest version that holds the content: a layout without
+            // groups stays readable by builds that predate them.
+            format_version: if self.has_groups() {
+                LAYOUT_FORMAT_VERSION
+            } else {
+                2
+            },
             viewport: self.viewport.normalized(),
             nodes: self.nodes.clone(),
+            groups: self.groups.clone(),
             subgraphs: self.subgraphs.clone(),
             run_inputs: self.run_inputs.clone(),
             run_variables: self.run_variables.clone(),
@@ -191,6 +233,10 @@ impl Layout {
         let mut text = serde_json::to_string_pretty(&file)?;
         text.push('\n');
         Ok(text)
+    }
+
+    fn has_groups(&self) -> bool {
+        !self.groups.is_empty() || self.subgraphs.values().any(|g| !g.groups.is_empty())
     }
 
     pub fn load(path: &Path) -> LayoutLoad {
@@ -217,6 +263,7 @@ impl Layout {
                 .filter(|(id, _)| workflow.nodes.contains_key(*id))
                 .map(|(id, node)| (id.clone(), *node))
                 .collect(),
+            groups: kept_groups(&self.groups, |n| workflow.nodes.contains_key(n)),
             subgraphs: self
                 .subgraphs
                 .iter()
@@ -230,6 +277,7 @@ impl Layout {
                             .filter(|(node, _)| subgraph.nodes.contains_key(*node))
                             .map(|(node, placed)| (node.clone(), *placed))
                             .collect(),
+                        groups: kept_groups(&graph.groups, |n| subgraph.nodes.contains_key(n)),
                     };
                     // A canvas nobody has touched is not worth a file entry.
                     (pruned != GraphLayout::default()).then(|| (id.clone(), pruned))
@@ -264,6 +312,25 @@ impl Layout {
         }
     }
 
+    /// The groups of the workflow's own graph (`None`) or of a subgraph.
+    pub fn groups_of(&self, subgraph: Option<&SubgraphId>) -> Option<&BTreeMap<String, NodeGroup>> {
+        match subgraph {
+            None => Some(&self.groups),
+            Some(id) => self.subgraphs.get(id).map(|graph| &graph.groups),
+        }
+    }
+
+    /// Like [`Layout::groups_of`], creating the entry of a subgraph.
+    pub fn groups_mut(
+        &mut self,
+        subgraph: Option<&SubgraphId>,
+    ) -> &mut BTreeMap<String, NodeGroup> {
+        match subgraph {
+            None => &mut self.groups,
+            Some(id) => &mut self.subgraphs.entry(id.clone()).or_default().groups,
+        }
+    }
+
     /// Like [`Layout::nodes_of`], creating the entry of a subgraph.
     pub fn nodes_mut(
         &mut self,
@@ -287,6 +354,16 @@ impl Layout {
             place_missing(self.nodes_mut(Some(id)), subgraph.graph());
         }
     }
+}
+
+fn kept_groups(
+    groups: &BTreeMap<String, NodeGroup>,
+    exists: impl Fn(&NodeId) -> bool,
+) -> BTreeMap<String, NodeGroup> {
+    groups
+        .iter()
+        .filter_map(|(id, group)| Some((id.clone(), group.kept(&exists)?)))
+        .collect()
 }
 
 /// The room a node needs below its position, estimated from what the
@@ -436,8 +513,8 @@ mod tests {
                 .unwrap_err()
                 .contains("expected format")
         );
-        let newer = r#"{"format": "openvision.layout", "format_version": 3}"#;
-        assert!(Layout::from_json(newer).unwrap_err().contains("version 3"));
+        let newer = r#"{"format": "openvision.layout", "format_version": 4}"#;
+        assert!(Layout::from_json(newer).unwrap_err().contains("version 4"));
         let older = r#"{"format": "openvision.layout", "format_version": 1}"#;
         assert_eq!(Layout::from_json(older).unwrap(), Layout::default());
         assert!(Layout::from_json("not json").is_err());
