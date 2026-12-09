@@ -283,6 +283,60 @@
           "type": "std.circle"
         }
       }
+    ],
+    "zone": [
+      {
+        "image": null,
+        "overlays": [
+          {
+            "frame": "image",
+            "handles": [
+              {
+                "id": "point",
+                "name": "Point",
+                "x": 4.0,
+                "y": 3.0
+              }
+            ],
+            "shapes": [
+              {
+                "kind": "point",
+                "x": 4.0,
+                "y": 3.0
+              }
+            ]
+          }
+        ],
+        "port": "center",
+        "value": {
+          "fields": [
+            {
+              "name": "x",
+              "value": 4.0
+            },
+            {
+              "name": "y",
+              "value": 3.0
+            },
+            {
+              "name": "frame",
+              "value": "image"
+            }
+          ],
+          "kind": "struct",
+          "type": "std.point2d"
+        }
+      },
+      {
+        "image": null,
+        "port": "width",
+        "value": 4.0
+      },
+      {
+        "image": null,
+        "port": "height",
+        "value": 2.0
+      }
     ]
   },
   "report": {
@@ -365,6 +419,18 @@
         "node_type": "std.circle.make",
         "outputs": {
           "value": "{center: {x: 3, y: 3, frame: \"image\"}, radius: 2}"
+        },
+        "status": "ok"
+      },
+      {
+        "duration_ns": 0,
+        "exclusive_duration_ns": 0,
+        "node": "zone",
+        "node_type": "std.rectangle.fields",
+        "outputs": {
+          "center": "{x: 4, y: 3, frame: \"image\"}",
+          "height": "2",
+          "width": "4"
         },
         "status": "ok"
       }

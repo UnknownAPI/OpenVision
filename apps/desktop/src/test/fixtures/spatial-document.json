@@ -56,6 +56,10 @@
       "ring": {
         "x": 0,
         "y": 640
+      },
+      "zone": {
+        "x": 0,
+        "y": 800
       }
     },
     "subgraphs": {
@@ -136,6 +140,18 @@
       },
       "outputs": {
         "value": "std.circle"
+      },
+      "type_args": {}
+    },
+    "zone": {
+      "expressions": {},
+      "inputs": {
+        "value": "std.rectangle"
+      },
+      "outputs": {
+        "center": "std.point2d",
+        "height": "core.float",
+        "width": "core.float"
       },
       "type_args": {}
     }
@@ -241,6 +257,15 @@
         },
         "type": "std.circle.make",
         "type_version": 1
+      },
+      "zone": {
+        "inputs": {
+          "value": {
+            "variable": "roi"
+          }
+        },
+        "type": "std.rectangle.fields",
+        "type_version": 1
       }
     },
     "outputs": {},
@@ -274,6 +299,21 @@
           }
         },
         "outputs": {}
+      }
+    },
+    "variables": {
+      "roi": {
+        "name": "Region",
+        "scope": "configuration",
+        "type": "std.rectangle",
+        "value": {
+          "center": {
+            "x": 4,
+            "y": 3
+          },
+          "height": 2,
+          "width": 4
+        }
       }
     }
   }

@@ -18,6 +18,7 @@ cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.js
 cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
 cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
 cargo run -p ov-cli -- test examples/component-inspection/component_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/fixtured-inspection/fixtured_inspection.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a

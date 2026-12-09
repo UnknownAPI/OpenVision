@@ -52,6 +52,7 @@ cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.js
 cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
 cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
 cargo run -p ov-cli -- test examples/component-inspection/component_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/fixtured-inspection/fixtured_inspection.ovtest.json
 cargo run -p ov-cli -- run examples/component-inspection/component_inspection.ovflow.json --events
 cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- nodes
@@ -80,6 +81,13 @@ part with one reusable subgraph: a loop that calls it, a `match` on the
 inspection mode, a `try` around the statistics, and a suite that tells
 accepted, rejected and invalid inspections apart. Its detections are
 supplied as data.
+
+`examples/fixtured-inspection` finds a part in an image, places regions of
+interest defined in the part's frame (one of them a shape from the example
+extension) through the fixture, and measures their foreground in mm² with a
+calibration and tolerances. Its suite covers moved and rotated parts,
+rejected parts, and invalid inspections (no part, a region off the image)
+([examples/fixtured-inspection/README.md](examples/fixtured-inspection/README.md)).
 
 ## Documentation
 

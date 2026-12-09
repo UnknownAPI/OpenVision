@@ -180,13 +180,15 @@ fn frontend_fixtures_match_the_backend() {
     document["path"] = Value::from("broken.ovflow.json");
     check("broken-document.json", &json(&document), &mut stale);
 
-    // Spatial values: an editable rectangle constant, a circle and a
+    // Spatial values: an editable rectangle constant and variable, a circle and a
     // rectangle in another frame, and an image and overlays inside a
     // subgraph run.
     let mut spatial = self::session();
     let workflow = r#"{
       "format": "openvision.workflow", "format_version": 3, "name": "Spatial",
       "inputs": {}, "outputs": {},
+      "variables": {"roi": {"name": "Region", "type": "std.rectangle", "scope": "configuration",
+                            "value": {"center": {"x": 4, "y": 3}, "width": 4, "height": 2}}},
       "subgraphs": {"inner": {
         "inputs": {}, "outputs": {},
         "nodes": {
@@ -205,6 +207,8 @@ fn frontend_fixtures_match_the_backend() {
                  "inputs": {"center": {"const": {"x": 3, "y": 3}}, "radius": {"const": 2}}},
         "part": {"type": "std.rectangle.fields", "type_version": 1,
                  "inputs": {"value": {"const": {"center": {"x": 0, "y": 0, "frame": "part"}, "width": 1, "height": 1}}}},
+        "zone": {"type": "std.rectangle.fields", "type_version": 1,
+                 "inputs": {"value": {"variable": "roi"}}},
         "call": {"call": "inner", "inputs": {}}
       }
     }"#;

@@ -42,13 +42,31 @@ export interface ImageSelection {
   port: PortId;
 }
 
-/** A constant input whose handles the image viewer shows for dragging. */
-export interface EditTarget {
-  /** The graph the node is in; `null` for the workflow's own. */
-  scope: SubgraphId | null;
-  node: NodeId;
-  port: PortId;
-  type: Type;
+/**
+ * A value whose handles the image viewer shows for dragging: the constant of
+ * a node input, or the stored value of a variable (a constant's value, the
+ * default of a configuration variable).
+ */
+export type EditTarget =
+  | {
+      kind: 'input';
+      /** The graph the node is in; `null` for the workflow's own. */
+      scope: SubgraphId | null;
+      node: NodeId;
+      port: PortId;
+      type: Type;
+    }
+  | {
+      kind: 'variable';
+      /** The graph the variable is declared in; `null` for the workflow's own. */
+      scope: SubgraphId | null;
+      id: VariableId;
+      type: Type;
+    };
+
+/** How the status line names an edit target. */
+export function editLabel(target: EditTarget): string {
+  return target.kind === 'input' ? `${target.node}.${target.port}` : `variable ${target.id}`;
 }
 
 export class AppModel {
@@ -573,16 +591,38 @@ export class AppModel {
 
   /** Shows the handles of a constant input in the image viewer; `null` stops. */
   editInImage(node: NodeId | null, port: PortId | null = null, type: Type | null = null): void {
-    this.editTarget = node !== null && port !== null && type !== null ? { scope: this.scope, node, port, type } : null;
+    this.editTarget =
+      node !== null && port !== null && type !== null ? { kind: 'input', scope: this.scope, node, port, type } : null;
   }
 
-  /** The constant of the edit target, as the document has it now. */
-  editedConstant = $derived.by<Literal | null>(() => {
+  /** Shows the handles of a variable's stored value in the image viewer. */
+  editVariableInImage(id: VariableId, type: Type): void {
+    this.editTarget = { kind: 'variable', scope: this.scope, id, type };
+  }
+
+  /** The value of the edit target, as the document has it now. */
+  editedValue = $derived.by<Literal | null>(() => {
     const target = this.editTarget;
     if (!target || target.scope !== this.scope) return null;
+    if (target.kind === 'variable') {
+      const variable = this.current?.variables?.[target.id];
+      return variable && variable.scope !== 'execution' && variable.value !== undefined ? variable.value : null;
+    }
     const binding = this.current?.nodes[target.node]?.inputs?.[target.port];
     return binding && 'const' in binding ? binding.const : null;
   });
+
+  /** Replaces the value of the edit target: one change, undone as one. */
+  setEditedValue(value: Literal): Promise<boolean> {
+    const target = this.editTarget;
+    if (!target || target.scope !== this.scope) return Promise.resolve(false);
+    if (target.kind === 'variable') {
+      const variable = this.current?.variables?.[target.id];
+      if (!variable) return Promise.resolve(false);
+      return this.edit({ op: 'set_variable', id: target.id, variable: { ...variable, value } });
+    }
+    return this.setConstant(target.node, target.port, value);
+  }
 
   /** Replaces the constant of an input: one change, undone as one. */
   setConstant(node: NodeId, port: PortId, value: Literal): Promise<boolean> {

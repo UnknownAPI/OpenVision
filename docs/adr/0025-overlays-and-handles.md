@@ -93,7 +93,8 @@ operations do not have.
 ## Open questions
 
 - Editing a value in another frame through the fixture that places it.
-- Overlays of variables' values (the variables panel has no viewer link
-  yet) and of workflow inputs.
+- Overlays of workflow inputs. (Handles of variables' values were added
+  in M4.7: the Variables panel starts editing, a drag ends in one
+  `set_variable`.)
 - Styles (colour by validity, labels with measurements) as part of
   `Overlay`.

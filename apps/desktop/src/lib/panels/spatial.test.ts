@@ -5,6 +5,7 @@ import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import ImageViewer from './ImageViewer.svelte';
 import Inspector from './Inspector.svelte';
+import VariablesSection from './VariablesSection.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -64,7 +65,7 @@ describe('spatial values in the image viewer', () => {
     model.select(['box']);
     await fireEvent.click(await screen.findByTestId('edit-in-image-value'));
     expect(model.editTarget).toMatchObject({ node: 'box', port: 'value', type: 'std.rectangle' });
-    const constant = model.editedConstant;
+    const constant = model.editedValue;
     backend.overlays.set(JSON.stringify(constant), answers.overlays);
     backend.moves.set(JSON.stringify([constant, 'corner']), answers.moved);
     backend.overlays.set(JSON.stringify(answers.moved), answers.moved_overlays);
@@ -92,6 +93,40 @@ describe('spatial values in the image viewer', () => {
       node: 'box',
       port: 'value',
       binding: { const: answers.moved },
+    });
+    await model.undo();
+    expect(backend.callsTo('undo')).toHaveLength(1);
+  });
+
+  it('edits a rectangle variable by dragging a handle: one set_variable, undone as one', async () => {
+    const { model, backend } = await spatial();
+    const answers = fixtures.spatialHandles();
+    render(VariablesSection, { model });
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    const declared = model.current?.variables?.roi;
+    expect(declared?.value).toEqual(answers.literal);
+    backend.overlays.set(JSON.stringify(answers.literal), answers.overlays);
+    backend.moves.set(JSON.stringify([answers.literal, 'corner']), answers.moved);
+    backend.overlays.set(JSON.stringify(answers.moved), answers.moved_overlays);
+    await fireEvent.click(await screen.findByTestId('edit-variable-in-image-roi'));
+    expect(model.editTarget).toMatchObject({ kind: 'variable', id: 'roi', type: 'std.rectangle' });
+    await waitFor(() => expect(screen.getByTestId('overlay-editing').textContent).toContain('variable roi'));
+    await waitFor(() => expect(backend.callsTo('literalOverlays').length).toBeGreaterThan(0));
+
+    const area = screen.getByRole('img');
+    const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+    await fireEvent.pointerDown(area, at(6, 4));
+    await fireEvent.pointerMove(area, at(answers.x, answers.y));
+    await waitFor(() => expect(backend.callsTo('moveHandle')).toHaveLength(1));
+    expect(backend.callsTo('applyEdit')).toHaveLength(0);
+    await fireEvent.pointerUp(area, at(answers.x, answers.y));
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({
+      op: 'set_variable',
+      id: 'roi',
+      variable: { ...declared, value: answers.moved },
     });
     await model.undo();
     expect(backend.callsTo('undo')).toHaveLength(1);

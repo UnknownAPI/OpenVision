@@ -179,7 +179,14 @@
 
   function editingInImage(port: PortId): boolean {
     const target = model.editTarget;
-    return target !== null && view !== null && target.scope === model.scope && target.node === view.nodeId && target.port === port;
+    return (
+      target !== null &&
+      target.kind === 'input' &&
+      view !== null &&
+      target.scope === model.scope &&
+      target.node === view.nodeId &&
+      target.port === port
+    );
   }
 </script>
 

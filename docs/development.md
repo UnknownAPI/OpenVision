@@ -67,6 +67,7 @@ apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelt
 examples/extensions         example extensions (SDK only)
 examples/foreground-ratio   demo workflow, test suite and image
 examples/dimensional-inspection   demo of structures, enums, variables, expressions and extension types
+examples/fixtured-inspection     demo of fixtures, part-frame ROIs, calibration and tolerances (images from make_images.py)
 docs/                       documentation and ADRs
 ```
 

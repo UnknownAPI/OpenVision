@@ -1,0 +1,112 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "fixtured_inspection.ovflow.json",
+  "cases": [
+    {
+      "name": "the nominal part passes: the block is complete and the ring is clear",
+      "inputs": { "image_path": "nominal.pgm" },
+      "expect": {
+        "pass": { "equals": true },
+        "block_ok": { "equals": true },
+        "ring_ok": { "equals": true },
+        "block_area": { "approx": { "value": 1.0, "tolerance": 1e-9 } },
+        "ring_area": { "approx": { "value": 0.0, "tolerance": 1e-9 } },
+        "part_pixels": { "equals": 624 }
+      }
+    },
+    {
+      "name": "a translated part: the regions follow the fixture",
+      "inputs": { "image_path": "translated.pgm" },
+      "expect": {
+        "pass": { "equals": true },
+        "block_area": { "approx": { "value": 1.0, "tolerance": 0.03 } },
+        "ring_area": { "approx": { "value": 0.0, "tolerance": 1e-9 } }
+      }
+    },
+    {
+      "name": "a translated and rotated part (35°): the regions follow the fixture",
+      "inputs": { "image_path": "rotated.pgm" },
+      "expect": {
+        "pass": { "equals": true },
+        "block_area": { "approx": { "value": 1.0, "tolerance": 0.03 } },
+        "ring_area": { "approx": { "value": 0.0, "tolerance": 1e-9 } }
+      }
+    },
+    {
+      "name": "a short block: a rejected part, a valid inspection",
+      "inputs": { "image_path": "short_block.pgm" },
+      "status": "completed",
+      "expect": {
+        "pass": { "equals": false },
+        "block_ok": { "equals": false },
+        "ring_ok": { "equals": true },
+        "block_area": { "approx": { "value": 0.76, "tolerance": 1e-9 } }
+      }
+    },
+    {
+      "name": "debris in the ring: a rejected part, a valid inspection",
+      "inputs": { "image_path": "debris.pgm" },
+      "status": "completed",
+      "expect": {
+        "pass": { "equals": false },
+        "block_ok": { "equals": true },
+        "ring_ok": { "equals": false },
+        "ring_area": { "approx": { "value": 0.09, "tolerance": 1e-9 } }
+      }
+    },
+    {
+      "name": "no part in the image: the inspection is invalid, not a rejected part",
+      "inputs": { "image_path": "missing.pgm" },
+      "status": "failed",
+      "error_kind": "processing",
+      "error_code": "localization-failed",
+      "expect": {
+        "pass": "invalid",
+        "block_area": "invalid",
+        "ring_area": "invalid",
+        "fixture": "invalid"
+      }
+    },
+    {
+      "name": "a part at the edge: the ring leaves the image, so the inspection is invalid",
+      "inputs": { "image_path": "at_edge.pgm" },
+      "status": "failed",
+      "error_kind": "invalid_input",
+      "error_code": "roi-outside-image",
+      "expect": {
+        "pass": "invalid",
+        "ring_area": "invalid",
+        "block_ok": { "equals": true }
+      }
+    },
+    {
+      "name": "a finer calibration measures a smaller block: rejected",
+      "inputs": { "image_path": "nominal.pgm" },
+      "variables": { "calibration": { "frame": "image", "pixel_size": { "value": 50, "unit": "um" } } },
+      "expect": {
+        "pass": { "equals": false },
+        "block_area": { "approx": { "value": 0.25, "tolerance": 1e-9 } }
+      }
+    },
+    {
+      "name": "a calibration of another frame: no physical measurement, the inspection is invalid",
+      "inputs": { "image_path": "nominal.pgm" },
+      "variables": { "calibration": { "frame": "part", "pixel_size": { "value": 0.1, "unit": "mm" } } },
+      "status": "failed",
+      "error_code": "calibration-mismatch",
+      "expect": {
+        "pass": "invalid",
+        "block_area": "invalid"
+      }
+    },
+    {
+      "name": "the nominal part again after failures: nothing is reused from earlier cases",
+      "inputs": { "image_path": "nominal.pgm" },
+      "expect": {
+        "pass": { "equals": true },
+        "block_area": { "approx": { "value": 1.0, "tolerance": 1e-9 } }
+      }
+    }
+  ]
+}

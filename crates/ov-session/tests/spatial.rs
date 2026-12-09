@@ -284,3 +284,44 @@ fn images_and_overlays_of_subgraph_runs_are_available() {
     assert!(json["nested_outputs"]["call/0/load"][0]["image"]["handle"].is_number());
     assert!(json["report"].to_string().find("\"values\"").is_none());
 }
+
+const REGION_VARIABLE: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Region variable",
+  "inputs": {},
+  "variables": {
+    "roi": {"name": "Region", "type": "std.rectangle", "scope": "configuration",
+            "value": {"center": {"x": 10, "y": 10}, "width": 4, "height": 2}}
+  },
+  "outputs": {"width": {"type": "core.float", "source": {"node": "rect", "port": "width"}}},
+  "nodes": {
+    "rect": {"type": "std.rectangle.fields", "type_version": 1,
+             "inputs": {"value": {"variable": "roi"}}}
+  }
+}"#;
+
+/// The value of a variable is edited by its handles like a constant: the
+/// moved literal replaces the declared value with one `set_variable`.
+#[test]
+fn a_region_variable_is_edited_by_handles_with_undo() {
+    let (mut session, _scratch) = open("variable", REGION_VARIABLE);
+    let id = ov_core::VariableId::new("roi").unwrap();
+    let declared = session.workflow().variables[&id].clone();
+    let rectangle = Type::from(TypeId::from_static("std.rectangle"));
+    let value = declared.value.clone().unwrap();
+    let moved = session
+        .move_handle(&rectangle, &value, "corner", 15.0, 12.0)
+        .unwrap();
+    let mut variable = declared.clone();
+    variable.value = Some(moved.clone());
+    session
+        .apply(EditCommand::SetVariable {
+            id: id.clone(),
+            variable,
+        })
+        .unwrap();
+    assert_eq!(session.workflow().variables[&id].value, Some(moved));
+    let run = serde_json::to_value(session.run().unwrap().report).unwrap();
+    assert_eq!(run["outputs"]["width"]["value"], 10.0);
+    session.undo().unwrap();
+    assert_eq!(session.workflow().variables[&id], declared);
+}

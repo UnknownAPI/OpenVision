@@ -15,7 +15,7 @@
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
   import { Button } from '$lib/components/ui/button';
-  import type { AppModel } from '$lib/state/app.svelte';
+  import { editLabel, type AppModel } from '$lib/state/app.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen, valueKey } from '$lib/viewer/overlays';
   import { centered, fit, samplePixel, toImage, zoomAt, type PixelSample, type ViewTransform } from '$lib/viewer/transform';
@@ -60,11 +60,11 @@
 
   $effect(() => {
     const target = model.editTarget;
-    const constant = model.editedConstant;
+    const constant = model.editedValue;
     let cancelled = false;
     if (!target || constant === null) {
       edited = [];
-      editError = target ? 'The edited input is not a constant in the graph that is shown.' : null;
+      editError = target ? 'The edited value is not a constant in the graph that is shown.' : null;
       return;
     }
     model.backend.literalOverlays(target.type, constant).then(
@@ -223,7 +223,7 @@
     dragged = null;
     const moved = drag?.moved;
     if (!drag || !target || !moved) return;
-    await model.setConstant(target.node, target.port, moved);
+    await model.setEditedValue(moved);
   }
 
   function local(event: MouseEvent): { x: number; y: number } {
@@ -301,7 +301,7 @@
     onpointerdown={(event) => {
       if (!preview) return;
       const point = local(event);
-      const base = model.editedConstant;
+      const base = model.editedValue;
       const grabbed = current && base !== null ? hitHandle(handles, view, current.info, preview, point.x, point.y) : null;
       if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null };
       else dragging = point;
@@ -348,7 +348,7 @@
       {/if}
       {#if model.editTarget}
         <span class="text-primary" data-testid="overlay-editing"
-          >editing {model.editTarget.node}.{model.editTarget.port}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
+          >editing {editLabel(model.editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
         >
         <button class="underline" onclick={() => model.editInImage(null)}>done</button>
       {/if}
