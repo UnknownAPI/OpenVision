@@ -256,6 +256,12 @@ group and colours it, adds a note, writes in it and drags it, finds a node
 by name, copies and pastes it (and undoes the paste), and saves: groups and
 notes are in the layout (version 4) and the workflow file is unchanged.
 
+`compare.mjs` pins an image of a run, runs again and shows the pinned
+image under its own handle, opens the comparison pane beside it, checks
+that linked views follow zoom and pan and that unlinked ones keep their
+view, unpins it, and turns *on change* on: changing a run input runs the
+workflow again.
+
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).

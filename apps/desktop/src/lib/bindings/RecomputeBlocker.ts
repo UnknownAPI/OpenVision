@@ -7,7 +7,6 @@ import type { SubgraphId } from "./SubgraphId";
  */
 export type RecomputeBlocker = { 
 /**
- * `stateful-node`, `side-effect-node`, `state-variable` or
- * `host-resources`.
+ * `stateful-node`, `side-effect-node` or `state-variable`.
  */
 code: string, message: string, subgraph?: SubgraphId, node?: NodeId, };

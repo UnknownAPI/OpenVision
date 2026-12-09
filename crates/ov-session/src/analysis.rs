@@ -70,6 +70,11 @@ pub struct Profile {
     pub to: [f64; 2],
     /// Length of the segment in pixels.
     pub length: f64,
+    /// Direction from `from` to `to` in degrees, counter-clockwise from
+    /// the image's +x axis as people read an image (y down), in (−180, 180];
+    /// 0 for a segment of no length. An exploratory measurement in pixels of
+    /// the image's frame, not a calibrated one.
+    pub angle: f64,
     /// Channel names, as in [`ChannelHistogram::name`].
     pub channels: Vec<String>,
     /// Samples at distances 0, 1, 2, … up to the length, and the end
@@ -230,10 +235,16 @@ pub fn profile(image: &Image, from: [f64; 2], to: [f64; 2]) -> Result<Profile, A
             })
         })
         .collect();
+    let angle = if length > 0.0 {
+        (-dy).atan2(dx).to_degrees()
+    } else {
+        0.0
+    };
     Ok(Profile {
         from,
         to,
         length,
+        angle: if angle <= -180.0 { 180.0 } else { angle },
         channels: names,
         samples,
     })
@@ -363,6 +374,22 @@ mod tests {
         assert_eq!((d.samples.len(), d.samples[5].x, d.samples[5].y), (6, 3, 4));
         let f = profile(&image, [0.5, 0.5], [3.0, 0.5]).unwrap();
         assert_eq!(f.samples.last().map(|s| (s.distance, s.x)), Some((2.5, 3)));
+    }
+
+    #[test]
+    fn a_profile_measures_length_and_angle_as_people_read_the_image() {
+        let image = Image::from_vec(4, 4, PixelFormat::Gray8, vec![0; 16]).unwrap();
+        let at = |to: [f64; 2]| {
+            let p = profile(&image, [1.0, 1.0], to).unwrap();
+            (p.length, p.angle)
+        };
+        assert_eq!(at([4.0, 1.0]), (3.0, 0.0), "to the right");
+        assert_eq!(at([1.0, -2.0]), (3.0, 90.0), "up (y decreases)");
+        assert_eq!(at([-2.0, 1.0]), (3.0, 180.0), "to the left");
+        assert_eq!(at([1.0, 4.0]), (3.0, -90.0), "down");
+        let (length, angle) = at([4.0, -2.0]);
+        assert!((length - 18f64.sqrt()).abs() < 1e-12 && (angle - 45.0).abs() < 1e-12);
+        assert_eq!(at([1.0, 1.0]), (0.0, 0.0), "no length, no direction");
     }
 
     #[test]

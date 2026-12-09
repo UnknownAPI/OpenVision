@@ -391,7 +391,7 @@ fn a_run_in_progress_reports_counts_and_the_session_keeps_values_inside_subgraph
 }
 
 #[test]
-fn only_a_workflow_without_state_effects_or_resources_is_recomputed_automatically() {
+fn only_a_workflow_without_state_or_effects_is_recomputed_automatically() {
     let mut s = session();
     s.apply(command(
         json!({"op": "insert_node", "id": "load", "position": null,
@@ -414,8 +414,16 @@ fn only_a_workflow_without_state_effects_or_resources_is_recomputed_automaticall
     s.apply(command(json!({"op": "remove_nodes", "nodes": ["log"]})))
         .unwrap();
     assert!(s.state().recompute.automatic);
+    // Resources alone do not block (the desktop always offers one): only a
+    // node that acts on them, and it declares side effects.
     s.set_resources(Resources::new().with(Journal::new()));
-    assert_eq!(s.state().recompute.blockers[0].code, "host-resources");
+    assert!(s.state().recompute.automatic, "{:?}", s.state().recompute);
+    s.apply(command(
+        json!({"op": "insert_node", "id": "log", "position": null,
+                            "node": {"type": "example.journal.append", "type_version": 1}}),
+    ))
+    .unwrap();
+    assert_eq!(s.state().recompute.blockers[0].code, "side-effect-node");
 }
 
 #[test]

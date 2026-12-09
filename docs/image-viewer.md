@@ -118,8 +118,12 @@ synchronisation of images of different geometry through their frames,
 more than two panes; for layers: grouping, locking, purposes (debug,
 diagnostic, operator …), presets, filters, styles that come from the
 workflow, a choice among several fitting placements for run overlays; measurements
-in calibrated units (the profile length is in pixels of the image's
-frame).
+in calibrated units: the profile tool doubles as the exploratory
+distance and angle measurement (length and direction of the drawn line in
+pixels of the image's frame, angle counter-clockwise from +x as the image
+is read), labelled uncalibrated. Calibrated units would need a generic
+calibration contract in the SDK (`std.calibration` is a std type the
+viewer may not name); circle, rectangle and area tools are not built.
 
 ## Coordinates
 

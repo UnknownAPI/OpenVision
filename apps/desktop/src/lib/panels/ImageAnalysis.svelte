@@ -79,7 +79,8 @@
       </svg>
       <figcaption data-testid="profile-caption">
         profile {inFrame(profile.from[0], profile.from[1])} → {inFrame(profile.to[0], profile.to[1])} in frame {frame}: length
-        {round(profile.length)} px, {profile.samples.length} samples
+        {round(profile.length)} px, angle <span data-testid="profile-angle">{round(profile.angle)}°</span>, {profile.samples.length} samples
+        <span class="block text-muted-foreground">Exploratory measurement in pixels of the image frame (uncalibrated); published measurements come from the workflow.</span>
       </figcaption>
     </figure>
   {/if}

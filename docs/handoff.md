@@ -143,15 +143,18 @@ Last updated: 2026-12-09.
 Completion checklist (from the roadmap's M5 table, against the
 specification; partial rows and what each still lacks):
 
-- [ ] 9 linked views: built-app scenario; frames of different geometry.
-- [ ] 10 pins: built-app scenario.
+- [~] 9 linked views: built-app scenario `compare.mjs` done; frames of
+      different geometry still open.
+- [x] 10 pins: `compare.mjs`.
 - [x] 12, 13, 14, 16 layers: groups, lock, filter, line style, fill,
       multi-pick (built app). Purposes and presets: not done (free groups).
 - [~] 17 overlay nodes: text and dimension done; mask, heatmap,
       transform/filter and rendering into an image not done.
 - Auto-layout now sizes nodes by every port of their definition (also
       structured operations), so defaulted inputs no longer overlap.
-- [ ] 24 exploratory measurements: distance/angle tools, calibrated units.
+- [~] 24 exploratory measurements: distance and angle through the profile
+      tool (backend `Profile::angle`, uncalibrated); calibrated units need a
+      generic calibration contract; circle/rectangle/area tools not built.
 - [x] 25/26 debugger: values of the graphs around a paused subgraph,
       run to node, paused images in the viewer without pinning.
 - [x] 19 (done, gaps): modifiers, numeric entry, vertex insertion done;
@@ -212,6 +215,11 @@ locally at each pushed commit of 2026-12-09.
 - macOS is untested; the Tauri shell does not build in the Linux container.
 - Placing and converting regions costs 0.2–0.5 µs per vertex (structured
   values); compact storage deferred (benchmark-results.md).
+- Found by the new scenarios and fixed (2026-12-09): automatic
+  recomputation never turned on in the desktop (`host-resources` blocked
+  every workflow; removed, see editing-session.md); `foreground-ratio.mjs`
+  expected format version 3 after the bump to 4 (CI runs 48380869305 and
+  48383934476 failed there; it now reads the version from the example).
 - CI run 48370443775 on `8cbc780`: `roi-editing.mjs` timed out waiting for
   the five nodes (0 checks) — a start-up flake; the next run passed.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,

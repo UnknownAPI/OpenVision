@@ -6,7 +6,7 @@ works because it compiles.
 
 | Platform | Headless crates | Frontend | Desktop build | Desktop interaction |
 | --- | --- | --- | --- | --- |
-| Windows (CI `windows-latest`, development machine) | fmt, clippy, tests, example suites | check, test, build | `pnpm tauri build --debug --no-bundle`, adapter tests | the sixteen e2e scenarios over WebView2's DevTools protocol |
+| Windows (CI `windows-latest`, development machine) | fmt, clippy, tests, example suites | check, test, build | `pnpm tauri build --debug --no-bundle`, adapter tests | the seventeen e2e scenarios over WebView2's DevTools protocol |
 | Linux (CI `ubuntu-latest`, cloud container) | as on Windows | as on Windows | CI only (the container lacks GTK/WebKit) | none: WebKitGTK offers no DevTools protocol the scenarios can use |
 | macOS (CI `macos-latest`, since 2026-12-09) | as on Windows | as on Windows (the frontend job runs on Linux; the desktop job builds it again on macOS) | CI only | none automated; the manual procedure below |
 

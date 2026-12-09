@@ -10,6 +10,13 @@ export type Profile = { from: [number, number], to: [number, number],
  */
 length: number, 
 /**
+ * Direction from `from` to `to` in degrees, counter-clockwise from
+ * the image's +x axis as people read an image (y down), in (−180, 180];
+ * 0 for a segment of no length. An exploratory measurement in pixels of
+ * the image's frame, not a calibrated one.
+ */
+angle: number, 
+/**
  * Channel names, as in [`ChannelHistogram::name`].
  */
 channels: Array<string>, 

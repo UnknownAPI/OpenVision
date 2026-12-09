@@ -326,7 +326,9 @@ async function main() {
   const savedText = readFileSync(workflowPath, 'utf8');
   const saved = JSON.parse(savedText);
   check(saved.nodes.threshold.inputs.threshold.const === 200, 'the saved workflow contains the edited constant');
-  check(saved.format_version === 3 && saved.nodes.threshold.inputs.mode.const === 'binary', 'it is written in the current format version with the enum constant as its variant identifier');
+  // The examples are always stamped with the current version (`ov migrate` checks it).
+  const current = JSON.parse(readFileSync(join(example, 'foreground_ratio.ovflow.json'), 'utf8')).format_version;
+  check(saved.format_version === current && saved.nodes.threshold.inputs.mode.const === 'binary', 'it is written in the current format version with the enum constant as its variant identifier');
   check((await page.evaluate(q(tid('migration-notice')))) === null, 'the upgrade notice is gone after saving');
   check(!savedText.includes('\r') && savedText.endsWith('\n'), 'the workflow file is written with LF line endings');
   check(!('layout' in saved) && !savedText.includes('viewport'), 'the workflow file contains no editor layout');

@@ -4,9 +4,12 @@
 //! never from node type ids. Conservative: automatic recomputation is
 //! allowed only when running the workflow again changes nothing outside the
 //! run — every node (subgraphs included) is stateless and free of side
-//! effects, the workflow keeps no state variables, and the host gave it no
-//! resources to act on (cameras, outputs, files to write). Anything else
-//! runs only when a person asks. A node that is merely not deterministic
+//! effects and the workflow keeps no state variables. Anything else runs
+//! only when a person asks. What the host gives as resources (cameras,
+//! outputs) does not block by itself: a node that acts on one declares
+//! `side_effects` (capabilities are binding), and that node blocks. A host
+//! that always offers resources (the desktop offers the example journal)
+//! would otherwise never recompute anything. A node that is merely not deterministic
 //! (`std.image.load` reads a file that may have changed) does not block:
 //! running it again does no harm, and gives the current answer. See
 //! `docs/editing-session.md` (Recomputation).
@@ -19,8 +22,7 @@ use serde::Serialize;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RecomputeBlocker {
-    /// `stateful-node`, `side-effect-node`, `state-variable` or
-    /// `host-resources`.
+    /// `stateful-node`, `side-effect-node` or `state-variable`.
     pub code: String,
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -44,20 +46,8 @@ pub struct RecomputePolicy {
 /// The most blockers listed; the first ones are enough to explain.
 const MAX_BLOCKERS: usize = 20;
 
-pub fn recompute_policy(
-    workflow: &Workflow,
-    registry: &Registry,
-    resources: bool,
-) -> RecomputePolicy {
+pub fn recompute_policy(workflow: &Workflow, registry: &Registry) -> RecomputePolicy {
     let mut blockers = Vec::new();
-    if resources {
-        blockers.push(RecomputeBlocker {
-            code: "host-resources".into(),
-            message: "the application gives this workflow resources to act on".into(),
-            subgraph: None,
-            node: None,
-        });
-    }
     check_graph(workflow.graph(), None, registry, &mut blockers);
     for (id, subgraph) in &workflow.subgraphs {
         check_graph(subgraph.graph(), Some(id), registry, &mut blockers);

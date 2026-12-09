@@ -441,7 +441,8 @@ export class FakeBackend implements Backend {
         if (x < 0 || y < 0 || x >= preview.width || y >= preview.height) return [];
         return [{ distance, x, y, values: [preview.pixels[(y * preview.width + x) * 4] ?? 0] }];
       });
-      return { from, to, length, channels: ['I'], samples };
+      const angle = length > 0 ? (Math.atan2(-(to[1] - from[1]), to[0] - from[0]) * 180) / Math.PI : 0;
+      return { from, to, length, angle, channels: ['I'], samples };
     });
   /** Pinned images, as the backend would keep them: new handles from 1000 on. */
   pins: PinnedImage[] = [];

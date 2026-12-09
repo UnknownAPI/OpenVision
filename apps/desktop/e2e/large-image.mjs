@@ -203,6 +203,10 @@ async function main() {
     `its ${expected.length} values are the source values along the line`,
   );
   check((await page.evaluate(`document.querySelector('[data-testid="profile-caption"]')?.innerText ?? ''`)).includes(`${expected.length} samples`), 'the profile is shown with its length');
+  // The same line as a measurement: its direction, as people read the image (y down).
+  const angle = (Math.atan2(-(y1 - y0), x1 - x0) * 180) / Math.PI;
+  const shownAngle = Number((await page.evaluate(`document.querySelector('[data-testid="profile-angle"]')?.innerText ?? ''`)).replace('°', ''));
+  check(Math.abs(shownAngle - angle) < 0.05, `the measured angle of the drawn line is shown (${shownAngle}°)`);
   await shot('52-large-analysis');
   await page.click('[aria-label="Profile tool"]');
   await page.click('[aria-label="Histogram"]');

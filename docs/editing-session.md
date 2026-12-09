@@ -272,10 +272,14 @@ format a frontend draws; see [desktop.md](desktop.md#image-transport).
 frontend may run the document again by itself after a change. It is derived
 from what nodes declare and from the workflow, never from type ids, and is
 conservative: automatic recomputation is allowed only when no node of the
-workflow or its subgraphs is `stateful` or has `side_effects`, there is no
-state variable, and the host gave the session no resources. Each reason it
-may not is a `RecomputeBlocker` with a code (`stateful-node`,
-`side-effect-node`, `state-variable`, `host-resources`), message and place.
+workflow or its subgraphs is `stateful` or has `side_effects` and there is
+no state variable. Each reason it may not is a `RecomputeBlocker` with a
+code (`stateful-node`, `side-effect-node`, `state-variable`), message and
+place. Resources the host offers do not block by themselves: a node that
+acts on one declares `side_effects` (capabilities are binding) and blocks.
+Until 2026-12-09 any resource blocked (`host-resources`); the desktop always
+offers the example journal, so automatic recomputation never ran there,
+which `e2e/compare.mjs` found.
 A node that is only not deterministic (`std.image.load` reads a file) does
 not block: running it again does no harm and gives the current answer.
 

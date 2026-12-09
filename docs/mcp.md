@@ -94,7 +94,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `placements_for_image` | read | The poses of the last run that place a frame onto an image's frame. |
 | `image_histogram` | read | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
 | `pin_image` | read | Keeps an image of the last run across later runs under a new handle, or with `unpin` releases it; returns the pinned images. |
-| `image_profile` | read | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples). |
+| `image_profile` | read | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples), with the segment's length and angle (degrees, counter-clockwise from +x, y down) as an uncalibrated measurement. |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
 | `new_workflow` | edit | Opens an empty document (to be edited; nothing is written). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |

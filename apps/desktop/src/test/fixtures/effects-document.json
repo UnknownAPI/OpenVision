@@ -294,10 +294,6 @@
     "automatic": false,
     "blockers": [
       {
-        "code": "host-resources",
-        "message": "the application gives this workflow resources to act on"
-      },
-      {
         "code": "state-variable",
         "message": "state variable `steps` keeps values between runs"
       },

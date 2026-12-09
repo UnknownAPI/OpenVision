@@ -1005,11 +1005,7 @@ impl Session {
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
             inputs_revision: self.inputs_revision,
-            recompute: crate::recompute_policy(
-                &self.workflow,
-                &self.registry,
-                !self.resources.is_empty(),
-            ),
+            recompute: crate::recompute_policy(&self.workflow, &self.registry),
             dirty: self.is_dirty(),
             layout_dirty: self.is_layout_dirty(),
             can_undo: !self.undo.is_empty(),

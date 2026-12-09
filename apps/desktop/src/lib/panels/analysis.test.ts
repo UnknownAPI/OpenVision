@@ -100,7 +100,8 @@ describe('exploratory analysis in the image viewer', () => {
     expect(from).toEqual([0.5, 1.5]);
     expect(to).toEqual([3.5, 1.5]);
     expect(viewer().analysis.profile).toMatchObject({ length: 3, samples: 4 });
-    expect(screen.getByTestId('profile-caption').textContent!.replace(/\s+/g, ' ')).toContain('in frame image: length 3 px, 4 samples');
+    expect(screen.getByTestId('profile-caption').textContent!.replace(/\s+/g, ' ')).toContain('in frame image: length 3 px, angle 0°, 4 samples');
+    expect(screen.getByTestId('profile-caption').textContent).toContain('uncalibrated');
     // The pointer drew a line: the view did not pan.
     expect(viewer().view).toEqual({ scale, x, y });
     // Escape clears the segment and its profile.
