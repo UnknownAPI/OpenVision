@@ -2,7 +2,7 @@
 // web view (WebView2 on Windows) in end-to-end tests. Uses only Node's
 // built-in `fetch` and `WebSocket`; no dependencies.
 
-export async function connect(port, { timeoutMs = 20_000 } = {}) {
+export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000) } = {}) {
   const deadline = Date.now() + timeoutMs;
   let target;
   while (!target) {
