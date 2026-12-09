@@ -187,7 +187,6 @@ jobs:
         run: node apps/desktop/e2e/roi-editing.mjs
       - name: End-to-end large image
         if: runner.os == 'Windows' && !cancelled()
-        continue-on-error: true
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/large-image.mjs

@@ -37,18 +37,20 @@ Last updated: 2026-12-09.
 - **Pins and comparison.** `Session::pin_image` (bounded, new handles,
   survives runs), MCP `pin_image`, viewer *Pin*/*Unpin*, a *Compare* pane
   with *Link views* for images of the same geometry. Component tests only.
-- CI on `e4e1a5b` (run 48298545560): all five jobs green; the nine M1–M4
-  desktop scenarios gate and pass. `roi-editing.mjs` (26 checks, then the
-  ratio-2 step timed out) and `large-image.mjs` (19 checks, then the pan
-  step: keys went to a toolbar button) are `continue-on-error`; fixes are
-  in `f693af2`.
+- CI on `f693af2` (run 48299699461): all five jobs green; the nine M1–M4
+  scenarios and `large-image.mjs` (23 checks) pass and gate the build.
+  `roi-editing.mjs` is still `continue-on-error`: it passed 26 checks in
+  run 48298545560 (then the ratio-2 step timed out); in run 48299699461
+  the first wheel step did not reach the viewer. The latest push adds a
+  pause between pointer move and wheel, and the viewer re-reads the ratio
+  on resize; its result is pending.
 
 ## Next task
 
-1. Read the CI result of the latest push. When `roi-editing.mjs` and
-   `large-image.mjs` pass on the runner, remove their `continue-on-error`
-   and update roadmap M5 rows 5, 6 and 52 (and the CLAUDE.md scenario
-   count).
+1. Read the CI result of the latest push. When `roi-editing.mjs` passes
+   on the runner in full, remove its `continue-on-error` and update roadmap
+   M5 rows 5 and 52. If the ratio-2 step still times out, the scenario now
+   prints the viewer's snapshot: start from that.
 2. Continue M5 in the order of the specification: graph productivity
    (groups that do not change semantics, copy/paste as an edit command with
    fresh ids), overlay layer manager and styling, interactive geometry

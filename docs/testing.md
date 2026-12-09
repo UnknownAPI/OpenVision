@@ -205,7 +205,8 @@ engine tests named in [tracing.md](tracing.md).
 
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. CI runs every scenario on `windows-latest` (job `Desktop`), each as
-its own step that fails the build; a debug build opens the debugging port
+its own step that fails the build (a new scenario is `continue-on-error`
+until it has passed on the runner: `roi-editing.mjs` at present); a debug build opens the debugging port
 from `OV_E2E_DEVTOOLS_PORT`, because wry replaces
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and the scenarios emulate a
 1440×900 viewport (`OV_E2E_VIEWPORT`). `diagnose.mjs` prints why the web

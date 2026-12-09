@@ -172,6 +172,9 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   /** A mouse wheel turn at (x, y); negative `deltaY` zooms in. */
   async function wheel(x, y, deltaY) {
     await mouse('mouseMoved', x, y, { buttons: 0 });
+    // A wheel event dispatched right after the pointer arrived was dropped
+    // on the runner now and then: let the move be processed first.
+    await pause(100);
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, buttons: 0 });
   }
 
