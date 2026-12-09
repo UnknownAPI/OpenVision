@@ -1681,3 +1681,42 @@ fn a_cancelled_component_inspection_is_invalid_and_says_so() {
     let report = executor.run(&Default::default(), &RunOptions::default());
     assert_eq!(report.status, RunStatus::Completed);
 }
+
+#[test]
+fn every_example_has_one_canonical_form_and_one_content_hash() {
+    use ov_engine::{Workflow, content_hash};
+
+    for file in [
+        "examples/foreground-ratio/foreground_ratio.ovflow.json",
+        "examples/dimensional-inspection/dimensional_inspection.ovflow.json",
+        "examples/width-tolerances/width_tolerances.ovflow.json",
+        "examples/guarded-log/guarded_log.ovflow.json",
+        COMPONENTS,
+    ] {
+        let text = std::fs::read_to_string(repo(file)).unwrap();
+        let workflow = Workflow::from_json(&text).unwrap();
+        let canonical = workflow.to_json().unwrap();
+        let again = Workflow::from_json(&canonical).unwrap();
+        assert_eq!(
+            again, workflow,
+            "{file}: the canonical form reads back as the same workflow"
+        );
+        assert_eq!(
+            again.to_json().unwrap(),
+            canonical,
+            "{file}: writing it again changes nothing"
+        );
+        assert_eq!(
+            content_hash(&again).unwrap(),
+            content_hash(&workflow).unwrap(),
+            "{file}"
+        );
+        assert!(!canonical.contains('\r'), "{file}: line endings");
+        // The command line reports the same hash for the file as it is written.
+        let inspected = stdout_json(&ov(&["inspect", repo(file).to_str().unwrap(), "--json"]));
+        assert_eq!(
+            inspected["content_hash"],
+            content_hash(&workflow).unwrap().as_str()
+        );
+    }
+}

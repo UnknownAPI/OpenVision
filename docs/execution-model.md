@@ -165,18 +165,22 @@ engine performs **no** optimisation (it executes every node, in order), which
 trivially respects them. They exist now so that extensions carry the
 information before optimisations arrive.
 
+Implemented since this list was first written, and documented elsewhere:
+subgraph calls ([subgraphs.md](subgraphs.md)); `if`, `match`, `for_each`,
+`repeat` ([control-flow.md](control-flow.md)); state variables, effects and
+`try` ([state-and-effects.md](state-and-effects.md)); variables with scope
+([variables.md](variables.md)).
+
 ## Planned
 
 - Dead-node elimination, constant folding, caching — gated by capabilities;
   side-effecting nodes are roots that are never removed.
 - Parallel scheduling of independent steps (the plan already has explicit
   dependencies; side-effecting nodes keep their relative order).
-- Control flow as explicit constructs: conditional regions, bounded loops,
-  collection iteration, subgraph calls — each a node owning nested plans.
-- Variables with explicit scope and lifetime, distinct from dataflow values.
 - Event-driven and streaming execution on top of the same plan/executor.
 - Async and hardware nodes (Tokio introduced when the first one is built).
-- Breakpoints and intermediate-value inspection through executor hooks.
-- Node lifecycle beyond `execute`/`reset`: prepare, shutdown, state
-  serialization, training.
+- Breakpoints and stepping. (Intermediate values are in the report at
+  trace level `debug`, [tracing.md](tracing.md).)
+- Node lifecycle beyond `execute`/`reset`/`end_run`: prepare, shutdown,
+  state serialization, training.
 - A serializable plan as the basis of the exported runtime.

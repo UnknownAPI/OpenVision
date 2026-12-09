@@ -19,6 +19,14 @@ failing workflow is not measured.
 
 Library entry point: `ov_engine::run_benchmark`.
 
+`ov bench` takes the options of `ov run`, including `--trace`, so the cost
+of a trace level can be measured on any workflow.
+
+`cargo run --release -p ov-cli --example m3_bench` measures what `ov bench`
+cannot express as a workflow file: the cost of a call, a branch and an
+iteration by comparison, validation, projections and patches
+([results](benchmark-results.md)).
+
 Notes for meaningful numbers:
 
 - Use a `--release` build.

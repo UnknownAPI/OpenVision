@@ -5,9 +5,11 @@ programming IDE, a headless execution engine and an extension SDK. The goal is
 a tool comparable in purpose to commercial vision suites, in which users are
 never limited to the functionality the original developers shipped.
 
-**Status: first vertical slice.** A headless engine with a CLI, and a desktop
-editor that builds, validates and runs workflows on top of it. Both are
-small and real: see [docs/roadmap.md](docs/roadmap.md) for exactly what is
+**Status: three milestones in.** A headless engine with a CLI, and a desktop
+editor that builds, validates and runs workflows on top of it, with
+reusable subgraphs, branches, bounded loops, state, handled failures,
+patches and nested traces. Both are small and real; there is no camera,
+no geometry and no production runtime yet: see [docs/roadmap.md](docs/roadmap.md) for exactly what is
 and is not implemented, and [docs/desktop.md](docs/desktop.md#limitations)
 for the editor's limitations.
 
@@ -21,6 +23,14 @@ for the editor's limitations.
   dependency-ordered execution plan.
 - An executor with per-node timing, failure propagation, cancellation and
   output validity states.
+- Composition and control flow in the workflow format: subgraphs called
+  like functions, `if` and `match` that run only the chosen branch,
+  `for_each` and `repeat` with a bound in the file, state variables with a
+  required order, `try` with a fallback, run budgets.
+- Changes as data: atomic transactions, patches with references and dry
+  runs, extracting nodes into a subgraph; a content hash guards files.
+- Traces of nested runs at three levels, bounded, with inclusive and own
+  time.
 - A small standard library (arithmetic, logic, image load / grayscale /
   threshold / pixel count) and an independent example extension.
 - A CLI: `ov nodes | types | functions | inspect | validate | patch | run | test | bench | migrate`,
@@ -65,6 +75,12 @@ constant, an enum that selects the strategy, configuration variables,
 expressions, generic collection nodes, and types and functions contributed
 by the example extension ([examples/dimensional-inspection/README.md](examples/dimensional-inspection/README.md)).
 
+`examples/component-inspection` inspects every detected component of a
+part with one reusable subgraph: a loop that calls it, a `match` on the
+inspection mode, a `try` around the statistics, and a suite that tells
+accepted, rejected and invalid inspections apart. Its detections are
+supplied as data.
+
 ## Documentation
 
 | Topic | Document |
@@ -77,6 +93,9 @@ by the example extension ([examples/dimensional-inspection/README.md](examples/d
 | Branches and bounded loops: `if`, `match`, `for_each`, `repeat` | [docs/control-flow.md](docs/control-flow.md) |
 | State variables, effects and resources, `try` | [docs/state-and-effects.md](docs/state-and-effects.md) |
 | Transactions, patches with references and dry runs, extracting a subgraph | [docs/transactions.md](docs/transactions.md) |
+| The command line for programs: JSON schemas, exit codes, `inspect`, `patch`, the compact projection | [docs/machine-interface.md](docs/machine-interface.md) |
+| Traces of nested runs, levels and bounds, progress, debugging in the editor | [docs/tracing.md](docs/tracing.md) |
+| Measured performance | [docs/benchmark-results.md](docs/benchmark-results.md) |
 | Building, testing, conventions | [docs/development.md](docs/development.md) |
 | Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
 | Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |

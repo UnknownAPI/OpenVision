@@ -104,10 +104,10 @@ Each is assigned to a milestone below; none requires undoing existing work.
 | L3 | A diagnostic's facts (expected type, actual type, the candidates, the offending value) are in the message text only. | A tool must parse prose to react to a `type-mismatch`. | A1 |
 | L4 | Metadata is thin beyond signatures: no examples for nodes or functions; 134 of 155 ports have no description; no value ranges for parameters (a threshold accepts any integer and fails at run time); units exist on workflow outputs and variables only. | A model must guess what a port means and what values are sensible. | A1 |
 | L5 | No JSON Schema is published for workflow files, test suites, commands or reports. Generated TypeScript types exist; they are not a contract for other languages. | Tool inputs cannot be validated by a generic client. | A1 |
-| L6 | `ov run --json` reports published outputs and node status, not intermediate values. They exist only inside a session, and image handles die with the next run. | A headless agent cannot inspect why a node produced what it did, nor refer to an image later. | A1 |
+| L6 | `ov run --json` reports published outputs and node status. Since Milestone 3 `--trace debug` adds a short text of every intermediate value, also inside subgraphs ([tracing.md](tracing.md)); full values and images exist only inside a session, and image handles die with the next run. | A headless agent can read why a node produced what it did as text, but cannot refer to an image later. | A1 (durable image references) |
 | L7 | Test suites are files. There are no commands to create or edit a case, and a suite cannot be run against an unsaved session document. | An agent that edits through the session must save before it can verify. | A1 |
-| L8 | No permission model, no audit trail, no dry-run mode distinct from `check_*`, no isolated workspace, no run-time budget other than cancellation. | Nothing distinguishes an agent's edit from a person's, and nothing limits it. | A2 |
-| L9 | The desktop's `apply_edit` does not send a revision, and `transact` is not exposed over Tauri. Harmless while there is one client per session; wrong as soon as an agent shares one with a person. | — | A2 |
+| L8 | No permission model, no audit trail, no isolated workspace. Since Milestone 3 there are dry runs of patches (`Session::check_patch`, `ov patch --dry-run`) and run budgets (operations, duration, loop iterations, collection size, call depth). | Nothing distinguishes an agent's edit from a person's. | A2 |
+| L9 | **Closed in Milestone 3**: the desktop sends the revision it shows with every edit (`apply_edit(command, expected_revision)`) and reloads on `stale_revision`. Still true: a session is driven from one process; a file patched by `ov patch` is not noticed by an open desktop document. | — | sharing a session: A2 |
 | L10 | A session holds one document and its undo history lives in memory only. | No change history to review or reproduce after the fact. | A2 |
 | L11 | Extensions are linked at build time and have no way to contribute agent tools, context or knowledge. | — | A3, with Milestone 6 |
 | L12 | Some editor conveniences exist only in the frontend: proposing identifiers for new outputs and variables, completing names in expressions, adjusting a variable declaration when its scope changes, and the "run with" values kept in the layout file. | Not semantics — the backend validates each result — but an agent gets no help of the same kind. Completion in particular should become a backend query. | A1 |
@@ -129,7 +129,7 @@ as a source of truth:
 | Structured patch | an ordered list of `EditCommand`s with an expected revision or content hash, references and a validation policy — **implemented** (Milestone 3): `Session::apply_patch` / `check_patch`, `ov patch` ([transactions.md](transactions.md)) | yes | done |
 | Compact graph form | a listing of nodes and bindings for model context — **implemented read-only** (Milestone 3): `ov inspect --compact` ([machine-interface.md](machine-interface.md#the-compact-projection)); it omits descriptions and is not parsed back | no | reading: done; round trip: A2 |
 | Textual DSL | a human-readable program text for whole workflows | yes, if adopted — **open** | after A2 |
-| Compact execution trace | per node: status, duration, summarised outputs, error | no | A1 |
+| Compact execution trace | per node at every depth: status, inclusive and exclusive duration, error, value texts; as a tree or as events with parents and paths — **implemented** (Milestone 3): `ov run --trace … [--events] --json` ([tracing.md](tracing.md)) | no | done |
 | JSON Schemas | for files, commands, reports and the catalog, generated from the Rust definitions like the TypeScript bindings | — | A1 |
 
 Rules for every projection: it is produced by the backend; anything written
@@ -251,13 +251,18 @@ Mechanisms:
 
 - **Isolated workspaces.** An agent works on a copy; its changes reach the
   real document only as an accepted patch.
-- **Previews and dry runs.** A patch can be evaluated — resulting
-  diagnostics, diff, test results — without being applied. `check_expression`
-  and `connection_candidates` already work this way.
+- **Previews and dry runs.** A patch can be evaluated without being
+  applied — implemented in Milestone 3 for the resulting diagnostics, the
+  resolved identifiers and a summary of what changes
+  ([transactions.md](transactions.md)); test results of the patched
+  workflow are not part of a dry run. `check_expression` and
+  `connection_candidates` work the same way.
 - **Atomicity and rollback.** `transact` and undo exist; persistent history
   is planned.
 - **Budgets.** Limits on run time, number of runs, image memory and tool
-  calls per task. Today only cancellation and the expression limits exist.
+  calls per task. A single run can be limited since Milestone 3 (node
+  executions, duration, loop iterations, collection size, call depth);
+  limits per task or per agent do not exist.
 - **Audit trail.** Every agent action is recorded as the command it issued,
   the revision it applied to and its result, so that a session can be
   reviewed and replayed. Commands are already serializable and deterministic.

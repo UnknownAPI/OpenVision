@@ -75,3 +75,96 @@ five expressions and inferring the type parameters of eight generic nodes.
 Not measured: large graphs, long lists, large expressions, the desktop
 application's edit round trip (a full recompile and document snapshot per
 command), and memory use.
+
+## After Milestone 3 (subgraphs, control flow, state, traces, patches)
+
+Commit following `702020c` (Milestone 3.7), same machine, rustc 1.99.1,
+release profile.
+
+### Flat workflows — unchanged files, for comparison
+
+`ov bench … --iterations 5000 --warmup 500`, range of the medians of three
+invocations.
+
+| Measure | After Milestone 2 | Now | Change |
+| --- | ---: | ---: | --- |
+| `foreground-ratio`: run, total | 24.4–25.1 µs | 24.0–24.7 µs | none measurable (21.9 µs of it is the file read) |
+| `foreground-ratio`: engine overhead (7 nodes) | 1.8 µs | 2.0–2.1 µs | about +0.2 µs |
+| `foreground-ratio`: parse | 10.4–10.5 µs | 10.9–11.1 µs | about +0.5 µs |
+| `foreground-ratio`: validate and plan | 10.4–10.8 µs | 10.5–10.9 µs | none measurable |
+| `dimensional-inspection`: run, total | 4.5–4.6 µs | 4.7–4.9 µs | about +0.2 µs |
+| `dimensional-inspection`: engine overhead | 3.4–3.5 µs | 3.6–3.8 µs | about +0.2 µs |
+| `dimensional-inspection`: parse | 24.4–25.2 µs | 26.3–26.4 µs | about +1.5 µs |
+| `dimensional-inspection`: validate and plan | 58.8–60.5 µs | 57.9–58.8 µs | none measurable |
+
+A flat workflow pays about 0.2 µs per run for what Milestone 3 added to
+every run: budget accounting per node, the bookkeeping for nested runs and
+`end_run` for every node that executed. The cause was not broken down
+further.
+
+### Structured execution, traces, validation, projections, patches
+
+```sh
+cargo run --release -p ov-cli --example m3_bench
+```
+
+(`crates/ov-cli/examples/m3_bench.rs`; the workflows are generated there.)
+Each figure is a median — of 20 runs for the largest loop, 100 to 5000
+for the others, after a tenth as many unmeasured ones. The second column
+is the lowest and highest median of three invocations.
+
+| Measure | Median: lowest – highest of three invocations | Last invocation |
+| --- | ---: | --- |
+| Flat workflow, 100 nodes in a chain: run | 27.5 µs – 28.1 µs | 281 ns per node |
+| `for_each` over 1000 items, body of one node | 623.3 µs – 629.5 µs | 630 ns per iteration |
+| The same with the node behind a `call` | 1.22 ms – 1.23 ms | 601 ns per call more than the body directly |
+| The same behind an `if` (half of the items take each branch) | 1.26 ms – 1.27 ms | 632 ns per decision more than the body directly |
+| `for_each` over 100 000 items, body of one node | 63.39 ms – 64.24 ms | 640 ns per iteration; the report keeps 32 iterations |
+| 200 `set` nodes, each reading and writing a state variable | 61.7 µs – 61.9 µs | 310 ns per read and write |
+| 200 nodes, each evaluating an expression that reads the previous one | 56.4 µs – 57.8 µs | 289 ns per node, for comparison |
+| `component-inspection`: run, trace level minimal | 19.6 µs – 19.8 µs | 32 node executions in 10 subgraph runs |
+| `component-inspection`: run, trace level normal | 19.8 µs – 19.9 µs | 32 node executions in 10 subgraph runs |
+| `component-inspection`: run, trace level debug | 27.0 µs – 27.5 µs | 32 node executions in 10 subgraph runs |
+| 1000 iterations with a call, every one recorded, level minimal | 1.18 ms – 1.19 ms | 1186 ns per iteration |
+| 1000 iterations with a call, every one recorded, level normal | 1.54 ms – 1.55 ms | 1540 ns per iteration |
+| 1000 iterations with a call, every one recorded, level debug | 2.16 ms – 2.20 ms | 2196 ns per iteration |
+| `component-inspection`: events from a finished report | 7.9 µs – 8.0 µs | 42 events |
+| `component-inspection`: parse the file | 62.7 µs – 63.1 µs | 7 nodes, 6 subgraphs |
+| `component-inspection`: validate and plan | 102.0 µs – 104.9 µs |  |
+| 1000 nodes in a chain: validate and plan | 3.48 ms – 3.66 ms | 3619 ns per node |
+| `component-inspection`: compact projection | 41.9 µs – 42.6 µs |  |
+| `component-inspection`: `inspect` (compiles, hashes, measures sizes) | 312.2 µs – 322.6 µs |  |
+| 1000 nodes in a chain: compact projection | 1.61 ms – 1.63 ms |  |
+| `component-inspection`: content hash | 36.1 µs – 36.8 µs |  |
+| `component-inspection`: dry run of a patch of 3 operations | 287.0 µs – 288.9 µs | validation policy `executable` |
+| The same applied and undone | 293.7 µs – 298.0 µs | two changes of the document |
+| `component-inspection`: document snapshot for a frontend | 122.5 µs – 123.1 µs | compiles the workflow |
+
+Reading the figures:
+
+- **A subgraph run costs about 0.6 µs** beyond the nodes in it, whether a
+  loop makes it (one iteration) or a `call` or an `if` does: inputs are
+  matched to the subgraph's declarations, variables are initialised, the
+  outputs are published and checked, and a report is built. Nothing is
+  compiled or validated per iteration; each body has one executor that is
+  built with the plan.
+- **Loops are linear**: 1000 and 100 000 iterations cost the same per
+  iteration.
+- **A state variable** read and written by a `set` node costs about as
+  much as any node that evaluates an expression.
+- **Trace levels**: on the example the difference between `minimal` and
+  `normal` is not measurable, because the report is small; `debug` adds
+  about 40 % for formatting every value. With every one of 1000 iterations
+  recorded, `normal` costs about 0.35 µs per iteration more than `minimal`
+  and `debug` about 0.65 µs more than `normal`. With the default bound of
+  32 recorded iterations per loop this cost does not grow with the loop.
+- **Validation** of the example takes about 0.1 ms, a dry run of a patch
+  about 0.3 ms (it validates the result and summarises the change), the
+  compact projection 0.04 ms. All are far below anything a person or a
+  program waiting for an answer would notice at this size; 1000 nodes
+  validate in under 4 ms.
+
+Not measured: memory use and allocations; images inside loops; `repeat`
+and `try` on their own; deeply nested calls; workflows of more than 1000
+nodes; the desktop application's round trip per edit; anything on another
+machine or operating system.

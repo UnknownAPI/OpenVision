@@ -145,8 +145,8 @@ step starts is not decided; the order is.
 | Step | Content | Status |
 | --- | --- | --- |
 | A0 | Commands, revisions, atomic batches (`Session::transact`), catalog with functions and the expression language, structured diagnostics, description guard, architecture document | done with Milestone 2: `a_batch_of_commands_is_one_revision_and_one_undo_step`, `a_batch_with_a_rejected_command_changes_nothing`, `an_edit_based_on_an_outdated_revision_is_refused`, `the_catalog_describes_the_expression_language`, `everything_in_the_catalog_is_described`, `language::tests::*` |
-| A1 — agent-ready services | Element queries, summary, dependency and subgraph extraction; data fields on diagnostics; examples, constraints and port documentation in metadata; JSON Schemas; execution trace and durable image references; test-suite commands; completion as a backend query; driving a session from outside a Rust process | open |
-| A2 — MCP server and safety | Thin MCP adapter over the session and engine; permission classes, approval, isolated workspaces, previews, budgets, audit trail; compact graph form; the desktop sends revisions with its edits | open |
+| A1 — agent-ready services | Element queries, dependency extraction; data fields on diagnostics; examples, constraints and port documentation in metadata; JSON Schemas; durable image references; test-suite commands; completion as a backend query; driving a session from outside a Rust process. Delivered with Milestone 3: workflow summary (`ov inspect`), extraction of a subgraph (`extract_subgraph`), execution trace (`ov run --trace / --events`) | partial |
+| A2 — MCP server and safety | Thin MCP adapter over the session and engine; permission classes, approval, isolated workspaces, audit trail; a compact form that is read back. Delivered with Milestone 3: patches with dry runs, run budgets, the read-only compact projection, the desktop sends revisions with its edits | partial |
 | A3 — embedded assistant | Provider-neutral model interface with providers as extensions; proposal workflow in the desktop; agent tool, context and knowledge contributions from extensions | open |
 | A4 — agent evaluation | Task format, harness scored by the engine, scripted baseline agent, reference tasks | open; dataset measures need Milestone 4 |
 
@@ -161,15 +161,30 @@ Milestone 2.)
 
 ## Milestone 3 — visual programming, composition and control flow
 
-In progress. Increments: M3.0 baseline and execution architecture ·
-M3.1 subgraphs and nested execution · M3.2 lazy conditionals and match ·
-M3.3 bounded loops and collection operations · M3.4 state, effects, errors
-and budgets · M3.5 transactions, patches and extract-subgraph ·
-M3.6 machine-readable CLI and compact projection · M3.7 traces, desktop
-debugging and the multi-component demonstration · M3.8 hardening.
+Complete except for the criterion marked **partial** below. Increments:
+M3.0 baseline and execution architecture · M3.1 subgraphs and nested
+execution · M3.2 lazy conditionals and match · M3.3 bounded loops and
+collection operations · M3.4 state, effects, errors and budgets ·
+M3.5 transactions, patches and extract-subgraph · M3.6 machine-readable CLI
+and compact projection · M3.7 traces, desktop debugging and the
+multi-component demonstration · M3.8 verification.
 
-**Done so far: M3.0 to M3.7.** Everything else is open; nothing below is
-claimed beyond the named evidence. Verified on Windows only.
+Nothing below is claimed beyond the named evidence. Verified on Windows
+only; nothing has been pushed, so CI has not run.
+
+**Deferred, with the reason:**
+
+- Criterion 8 is partial: an existing branching node cannot be given other
+  branches or cases in the editor, and `after` cannot be edited there.
+  Both are possible through `replace_node` and `set_order` (commands,
+  patches, tests); only the editor's controls are missing. Planned with
+  the next desktop work, before Milestone 4's dataset views.
+- From the desktop-debugging list of the specification (not acceptance
+  criteria): values of local variables as such, image previews inside
+  subgraphs, breakpoints and stepping, and progress beyond counts are not
+  implemented ([tracing.md](tracing.md#not-implemented)).
+- Not interrupting a node that does not poll for cancellation is a stated
+  limit of in-process extensions, not a defect to fix here.
 
 Baseline before M3 (commit `e519bea`): all commands of `CLAUDE.md` passed,
 including both example suites and both desktop end-to-end scenarios. The
@@ -181,7 +196,7 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 
 | # | Criterion | Status | Evidence / what is missing |
 | --- | --- | --- | --- |
-| 1 | Existing M1 and M2 workflows remain compatible | done (so far) | `files_of_both_earlier_format_versions_are_migrated` (engine; the frozen files in `tests/data/milestone-1` and `milestone-2` load, migrate to v3 and run); the M1/M2 CLI, session and e2e migration tests still pass. To be re-verified at the end of the milestone |
+| 1 | Existing M1 and M2 workflows remain compatible | done | `files_of_both_earlier_format_versions_are_migrated` (engine; the frozen files in `tests/data/milestone-1` and `milestone-2` load, migrate to v3 and run); CLI `a_milestone_1_workflow_runs_unchanged_and_gives_the_same_results`, `migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup`; session `an_older_file_is_upgraded_in_memory_and_backed_up_on_the_first_save`. Re-verified at the end of the milestone (M3.8) |
 | 2 | Reusable typed subgraphs can be defined | done | `a_call_maps_typed_inputs_and_outputs_and_uses_interface_defaults`, `the_ports_of_a_call_are_the_interface_of_its_subgraph`, `arguments_are_checked_against_the_interface`, `subgraphs_and_operations_round_trip_through_the_file_format`; session `a_subgraph_is_built_called_and_run_with_commands_alone` |
 | 3 | Subgraphs can be instantiated multiple times | done | `every_place_a_subgraph_is_used_has_its_own_node_state`; CLI `a_workflow_with_subgraphs_runs_and_reports_what_happened_inside_each_call` |
 | 4 | Nested subgraphs execute correctly | done | `subgraphs_nest_and_a_failure_names_the_path_to_its_origin`, `a_subgraph_runs_on_its_own_as_a_workflow` |
@@ -215,18 +230,18 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 | 32 | Structured graph patches can be applied through a programmatic interface | done | `Patch` (`openvision.patch` v1), `Session::apply_patch` / `check_patch`, `PatchOutcome` with resolved ids, change summary and diagnostics, `PatchError` with stable codes: `crates/ov-session/tests/transactions.rs`, [transactions.md](transactions.md). From the command line: `ov patch [--dry-run] [--expect-hash] [--output]` with a check between reading and writing and a replacing write — `a_patch_is_applied_to_a_workflow_file_or_refused_without_writing`. No coordination with a document open in the desktop (documented) |
 | 33 | Machine-readable CLI discovery and diagnostics are available | done | `ov nodes / types / functions / inspect / validate / patch / run / test / bench --json`: one JSON document on stdout with `schema` and `schema_version`, also on failure (`openvision.error` with a code); exit codes 0 / 1 / 2; people are addressed on stderr. `a_workflow_and_the_catalog_are_described_for_programs`, `a_patch_is_applied_to_a_workflow_file_or_refused_without_writing`; [machine-interface.md](machine-interface.md). Not done: JSON Schema documents; finer error codes than `command-failed` for some failures |
 | 34 | Compact workflow representations can be generated | done | `ov_engine::compact`, `ov inspect --compact`: read-only, omissions documented, 21–33 % of the file and 34–49 % of the minified file on the four examples (measured, [machine-interface.md](machine-interface.md#the-compact-projection)). `the_compact_projection_says_what_is_computed_in_one_line_per_thing`; structured description with resolved types: `a_workflow_is_described_with_what_the_compiler_resolved` |
-| 35 | Canonical workflow serialization remains deterministic | done (so far) | `subgraphs_and_operations_round_trip_through_the_file_format`; the examples are re-saved byte-identically (session test); e2e checks LF and absence of layout |
-| 36 | Previous schema versions migrate correctly | done (so far) | workflow v1, v2 → v3: `files_of_both_earlier_format_versions_are_migrated`, CLI `migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup`; layout v1 → v2 is read unchanged |
+| 35 | Canonical workflow serialization remains deterministic | done | `subgraphs_and_operations_round_trip_through_the_file_format`; `every_example_has_one_canonical_form_and_one_content_hash` (all five examples: canonical form reads back equal, writes back identical, one hash); `the_committed_example_opens_clean_and_resaves_byte_identically`; `the_content_hash_follows_the_meaning_of_the_file_not_its_formatting` |
+| 36 | Previous schema versions migrate correctly | done | workflow v1, v2 → v3: `files_of_both_earlier_format_versions_are_migrated`, CLI `migrate_reports_first_and_rewrites_only_when_asked_keeping_a_backup`; layout v1 → v2 is read unchanged. The file format did not change after M3.4 (still version 3) |
 | 37 | The independent extension demonstrates the new execution contracts | done | `examples/extensions/ov-ext-example` (depends on `ov-core` only): `example.journal.append`, a node with an effect on a host-provided in-memory resource that opens a session per run and closes it in `end_run` (`src/journal.rs`, 2 unit tests); used through the session (`crates/ov-session/tests/effects.rs`), the CLI (`state_handled_failures_and_effects_run_from_the_command_line`) and the desktop (`e2e/effects.mjs`) |
 | 38 | The multi-component example executes successfully | done | `examples/component-inspection`: a typed list of detections (supplied as data), an enum mode (`match`), the expected count, a reusable subgraph per component (`for_each` → `call`), a local variable, tolerances, collected lists, statistics with a handled failure (`try`), a structured part result. CLI: `the_component_inspection_suite_passes`; desktop: e2e `components.mjs` (open, run, inspect the nested trace, edit, validate, save, compare with the CLI); patched and rerun without a GUI: `the_component_inspection_is_patched_validated_and_rerun_without_a_gui` |
 | 39 | Passing, rejected and invalid inspection cases are tested | done | `component_inspection.ovtest.json`, 10 cases: all valid, one defective, the other mode, missing components, an invalid measurement (run failed, outputs invalid), empty detections, a recoverable failure, a loop budget, the loop bound of the file, a guard band; cancelled: `a_cancelled_component_inspection_is_invalid_and_says_so`. Test cases can set a budget and name the error kind they expect (`a_test_case_states_the_kind_of_error_it_expects`) |
-| 40 | CLI and desktop results are semantically equivalent | done (so far) | every e2e scenario compares what the application shows with `ov run` on the file it saved: `subgraphs.mjs`, `branches.mjs`, `loops.mjs`, `effects.mjs`, `components.mjs` (also the trace paths) |
-| 41 | New frontend features use actual backend services | done (so far) | call nodes are drawn from `DocumentState::definitions`; fixtures `subgraphs-*.json` are generated by the backend (`frontend_fixtures.rs`); no frontend code names an operation or a node type |
-| 42 | All existing and new automated tests pass | done (so far) | at the M3.1 commit: `cargo test --workspace`, `pnpm test` (162 at M3.7), four example suites |
-| 43 | Desktop end-to-end verification passes on available platforms | done (so far) | Windows: `pnpm e2e`, seven scenarios |
-| 44 | Relevant performance measurements are documented | open | M3.8 |
-| 45 | AI-native architecture requirements remain satisfied | done (so far) | every M3.1 operation is an `EditCommand` with a headless test; new diagnostics have stable codes listed in [execution-model.md](execution-model.md) |
-| 46 | Documentation accurately reflects implementation and limitations | done (so far) | [subgraphs.md](subgraphs.md) with its "Not implemented" list; this table |
+| 40 | CLI and desktop results are semantically equivalent | done | every e2e scenario compares what the application shows with `ov run` on the file it saved: `subgraphs.mjs`, `branches.mjs`, `loops.mjs`, `effects.mjs`, `components.mjs` (also the trace paths) |
+| 41 | New frontend features use actual backend services | done | nodes of every kind are drawn from `DocumentState::definitions`, operations offered from `Catalog::operations`, bodies from `DocumentState::bodies`, nested results by following `NodeReport::nested`; all frontend fixtures are generated by the backend (`frontend_fixtures.rs`); no frontend code names an operation or a node type (checked by search at M3.8) |
+| 42 | All existing and new automated tests pass | done | at the M3.8 commit: `cargo test --workspace`, `pnpm test` (162), four example suites, `cargo clippy --workspace --all-targets -- -D warnings` |
+| 43 | Desktop end-to-end verification passes on available platforms | done | Windows: `pnpm e2e`, seven scenarios, at the M3.8 commit. Linux and macOS: not run |
+| 44 | Relevant performance measurements are documented | done | [benchmark-results.md](benchmark-results.md#after-milestone-3-subgraphs-control-flow-state-traces-patches): flat workflows against the Milestone 2 figures; call, branch and iteration cost; 100 000 iterations; state variables; trace levels; validation; compact projection and inspection; patch dry run and application. Measured with `crates/ov-cli/examples/m3_bench.rs`. Not measured: memory, images in loops, other machines |
+| 45 | AI-native architecture requirements remain satisfied | done | every operation added in M3 is an `EditCommand` or a session/engine function with a headless test; patches, dry runs, inspection and the compact projection are reachable without a GUI (`the_component_inspection_is_patched_validated_and_rerun_without_a_gui`); diagnostics, edit errors, patch errors and CLI failures have stable codes; `everything_in_the_catalog_is_described`; no model provider anywhere |
+| 46 | Documentation accurately reflects implementation and limitations | done | [subgraphs.md](subgraphs.md), [control-flow.md](control-flow.md), [state-and-effects.md](state-and-effects.md), [transactions.md](transactions.md), [machine-interface.md](machine-interface.md), [tracing.md](tracing.md), each with a list of what is not implemented; ADR 0019 and 0020; this table |
 
 ## Milestone 4 — data and validation
 
