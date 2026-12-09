@@ -127,6 +127,16 @@ async function main() {
   check(true, 'the placed block and ring are drawn in the image frame');
   await shot('30-fixtured-overlays');
 
+  console.log('a part-frame region edited over the image through the fixture');
+  await page.click(tid('edit-variable-in-image-block_roi'));
+  await page.waitFor(`${text(tid('overlay-editing'))}.includes('variable block_roi')`, 'the block region to be edited in the image');
+  await page.waitFor(`${q(tid('overlay-placement'))} !== null && ${text(tid('overlay-placement'))}.includes('through locate.fixture')`, 'the placement the run found', 30_000);
+  check((await page.evaluate(text(tid('overlay-placement')))).includes('part→image'), 'the region of frame part is mapped into the image through locate.fixture');
+  check((await page.evaluate(`${q(tid('overlay-hidden'))} === null`)), 'nothing is left undrawn for being in another frame');
+  await shot('30b-placed-editing');
+  await page.click(tid('edit-variable-in-image-block_roi'));
+  await page.waitFor(`${q(tid('overlay-editing'))} === null`, 'editing in the image to end');
+
   console.log('a translated and rotated part, a rejected part, no part');
   // Each verdict differs from the one before, so a result shown is the new one.
   for (const [image, verdict] of [['short_block.pgm', 'false'], ['rotated.pgm', 'true'], ['debris.pgm', 'false']]) {
