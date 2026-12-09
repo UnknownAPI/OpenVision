@@ -168,7 +168,8 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
    * Presses and releases from one point to another in small steps.
    * `whileHeld`, if given, runs before the button is released.
    */
-  async function drag(from, to, steps = 8, whileHeld = null) {
+  /** `modifiers`: held through the drag (CDP bits: 1 Alt, 2 Ctrl, 4 Meta, 8 Shift). */
+  async function drag(from, to, steps = 8, whileHeld = null, modifiers = 0) {
     // Arrive like a real pointer would: scripted input otherwise jumps here
     // from wherever the last click was, and the canvas takes a press that
     // follows such a jump for a drag at its edge and starts auto-panning.
@@ -177,17 +178,17 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await mouse('mouseMoved', from.x - 6, from.y - 6, { buttons: 0 });
     await mouse('mouseMoved', from.x, from.y, { buttons: 0 });
     await pause(50);
-    await mouse('mousePressed', from.x, from.y);
+    await mouse('mousePressed', from.x, from.y, { modifiers });
     await pause(50);
     for (let i = 1; i <= steps; i++) {
-      await mouse('mouseMoved', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+      await mouse('mouseMoved', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps, { modifiers });
     }
     // Let the page process the last move (drop-target detection) before releasing.
-    await mouse('mouseMoved', to.x, to.y);
+    await mouse('mouseMoved', to.x, to.y, { modifiers });
     await pause(50);
     // Lets a scenario look at the page while the button is still down.
     if (whileHeld) await whileHeld();
-    await mouse('mouseReleased', to.x, to.y);
+    await mouse('mouseReleased', to.x, to.y, { modifiers });
     // The graph library swallows clicks until a zero-delay timer set on mouse
     // release has fired (so that a drag does not end in a click). Scripted
     // input is faster than that timer; wait for the same queue to drain.

@@ -36,6 +36,7 @@
   import { Button } from '$lib/components/ui/button';
   import { editLabel, type AppModel } from '$lib/state/app.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
+  import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
   import { hitScene, sceneOf, type SceneLayer } from '$lib/viewer/layers';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
@@ -115,7 +116,17 @@
   // the preview of a drag in progress.
   let edited = $state.raw<Overlay[]>([]);
   let editError = $state<string | null>(null);
-  let dragged = $state.raw<{ handle: Handle; base: Literal; moved: Literal | null; before: Overlay[] } | null>(null);
+  let dragged = $state.raw<{
+    handle: Handle;
+    base: Literal;
+    moved: Literal | null;
+    before: Overlay[];
+    /** Where the handle was when grabbed, and its overlay's `move` handle: what a constraint keeps to. */
+    start: Point;
+    anchor: Point | null;
+  } | null>(null);
+  // The handle the arrow keys and the numeric fields move (its id).
+  let selectedHandle = $state<string | null>(null);
   let pendingMove: [number, number] | null = null;
   let moving = false;
   // Whether the edited value's overlays are still being asked for; read by
@@ -526,7 +537,7 @@
       const style = { ...layer.style, width: layer.style.width + (picked ? 2 : 0) };
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
-    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true);
+    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true, selectedHandle);
     if (line) {
       context.save();
       context.strokeStyle = lineColor;
@@ -611,6 +622,31 @@
       await model.setEditedValue(moved);
     } finally {
       committing = false;
+    }
+  }
+
+  /** The selected handle as it is drawn now, while it exists (an edit can remove it). */
+  const selected = $derived(selectedHandle === null ? null : (handles.find((h) => h.id === selectedHandle) ?? null));
+  // Edits from the keyboard or the numeric fields not yet applied (test interface only).
+  let typing = 0;
+
+  /**
+   * Puts a handle at (x, y) of the shown image as one edit: the same backend
+   * move as a drag, so typed and dragged positions give the same value.
+   */
+  async function moveSelected(id: string, x: number, y: number) {
+    const target = editTarget;
+    const base = editedValue;
+    if (!target || base === null || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    typing += 1;
+    try {
+      const moved = await model.backend.moveHandle(target.type, base, id, x, y, placed?.used?.placement ?? null);
+      await model.setEditedValue(moved);
+      editError = null;
+    } catch (error) {
+      editError = toBackendError(error).message;
+    } finally {
+      typing -= 1;
     }
   }
 
@@ -714,15 +750,17 @@
     const point = local(event);
     pointer = point;
     if (dragged && source && current) {
-      const [x, y] = fromScreen(view, current.info, source, point.x, point.y);
+      const free = fromScreen(view, current.info, source, point.x, point.y);
+      const [x, y] = event.shiftKey ? constrainHandle(dragged.handle.role, dragged.start, dragged.anchor, [free[0], free[1]]) : free;
       requestMove(x, y);
       return;
     }
     if (drawingLine && line) line = { from: line.from, to: sourcePoint(point) };
     if (creating && gesture?.kind === 'drag' && creating.points.length === 2) {
-      const at = imagePoint(point);
+      const free = imagePoint(point);
       const [start] = creating.points;
-      if (at && start) {
+      if (free && start) {
+        const at = event.shiftKey ? constrainDrawing(start, free) : free;
         const points: [number, number][] = [start, at];
         creating = { points, preview: creating.preview };
         if (previewing === 0) previewCreation(points);
@@ -919,6 +957,7 @@
         analysing === 0 &&
         histogramTimer === null &&
         !drawingLine &&
+        typing === 0 &&
         previewing === 0,
       drawn: painted,
       paints,
@@ -958,13 +997,14 @@
             error: editError,
             placement: placed?.used ? candidateKey(placed.used) : null,
             frame: placed?.frame ?? null,
+            selected: selected?.id ?? null,
           }
         : null,
       handles:
         info && raster && box
           ? handles.map((h) => {
               const [x, y] = toScreen(view, info, raster, h.x, h.y);
-              return { id: h.id, name: h.name, x: h.x, y: h.y, screen: { x: box.left + x, y: box.top + y } };
+              return { id: h.id, name: h.name, role: h.role ?? null, x: h.x, y: h.y, screen: { x: box.left + x, y: box.top + y } };
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
@@ -998,6 +1038,18 @@
    */
   function key(event: KeyboardEvent) {
     if (!source) return;
+    const chosen = selected;
+    const nudged = chosen && !dragged && !creating ? nudge([chosen.x, chosen.y], event.key, event.shiftKey ? 10 : 1) : null;
+    if (chosen && nudged) {
+      event.preventDefault();
+      void moveSelected(chosen.id, nudged[0], nudged[1]);
+      return;
+    }
+    if (event.key === 'Escape' && chosen && !dragged && !creating && !line) {
+      selectedHandle = null;
+      event.preventDefault();
+      return;
+    }
     const step = event.shiftKey ? 200 : 40;
     const pan: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     const move = pan[event.key];
@@ -1190,7 +1242,12 @@
           if (points.length >= gesture.min) previewCreation(points);
           if (points.length >= gesture.max) void commitCreation(points);
         }
-      } else if (grabbed && base !== null) dragged = { handle: grabbed, base, moved: null, before: edited };
+      } else if (grabbed && base !== null) {
+        const owner = shownEdited.drawn.find((overlay) => overlay.handles?.includes(grabbed));
+        const anchor = owner?.handles?.find((h) => h.role === 'move' && h !== grabbed);
+        dragged = { handle: grabbed, base, moved: null, before: edited, start: [grabbed.x, grabbed.y], anchor: anchor ? [anchor.x, anchor.y] : null };
+        selectedHandle = grabbed.id;
+      }
       else if (tool === 'profile' && source) {
         const at = sourcePoint(point);
         line = { from: at, to: at };
@@ -1276,6 +1333,34 @@
           >editing {editLabel(editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
         >
         <button class="underline" onclick={() => model.editInImage(null)}>done</button>
+        {#if selected}
+          {@const chosen = selected}
+          <span class="flex items-center gap-1" data-testid="handle-entry" title="Arrow keys move it by one pixel, with Shift by ten; Escape lets it go"
+            >{chosen.name}
+            <label class="flex items-center gap-0.5"
+              >x <input
+                class="ov-input h-4 w-14 px-0.5 font-mono text-[10px]"
+                type="number"
+                step="any"
+                aria-label="{chosen.name} x"
+                data-testid="handle-x"
+                value={Number(chosen.x.toFixed(3))}
+                onchange={(event) => void moveSelected(chosen.id, event.currentTarget.valueAsNumber, chosen.y)}
+              /></label
+            >
+            <label class="flex items-center gap-0.5"
+              >y <input
+                class="ov-input h-4 w-14 px-0.5 font-mono text-[10px]"
+                type="number"
+                step="any"
+                aria-label="{chosen.name} y"
+                data-testid="handle-y"
+                value={Number(chosen.y.toFixed(3))}
+                onchange={(event) => void moveSelected(chosen.id, chosen.x, event.currentTarget.valueAsNumber)}
+              /></label
+            ></span
+          >
+        {/if}
         {#if placed}
           {@const usable = placed.candidates.filter((candidate) => !candidate.problem)}
           {@const stale = placed.candidates.filter((candidate) => candidate.problem)}

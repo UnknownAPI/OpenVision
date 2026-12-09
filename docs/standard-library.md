@@ -320,7 +320,12 @@ fails when a signature is missing from this table.
   `start`/`end`; `center`/`radius`; `center`/`corner` (the corner keeps the
   centre and sets width and height in the rectangle's own axes); a rotated
   rectangle adds `rotate` (turns its x axis towards the handle and sets the
-  width; the angle is written in degrees); polygons `v0`, `v1`, ….
+  width; the angle is written in degrees); polygons `v0`, `v1`, … and an
+  insertion handle `e0`, `e1`, … in the middle of each edge (dragging
+  `e<i>` inserts a vertex after `v<i>`). Every handle has a role
+  (`HandleRole`: `center` and `point` move, `corner` and `radius`
+  resize, `rotate` rotates, segment ends and polygon vertices are
+  vertices, `e<i>` inserts).
   Drawing new values ([ADR 0030](adr/0030-geometry-creation.md)): a point
   is a click; a segment, circle (centre to edge), rectangle and rotated
   rectangle (corner to corner, angle 0) are drags; a polygon is 3 to

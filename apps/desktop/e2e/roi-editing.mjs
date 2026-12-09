@@ -145,6 +145,65 @@ async function main() {
   v = await viewer.settled('the redone resize', viewer.handleAt('corner', 70, 60, tol));
   check(true, 'redo applies the drag again');
 
+  console.log('constrained, typed and nudged edits of the rectangle');
+  // Shift keeps a moved handle on the axis it moved most along.
+  const startY = viewer.handle(v, 'center').y;
+  v = await viewer.dragHandle('center', 62, 49, 'the constrained move', {
+    modifiers: 8,
+    until: `Math.abs(v.handles.find((h) => h.id === 'center').x - 62) < 1 && v.handles.find((h) => h.id === 'center').y === ${startY}`,
+  });
+  file = await saved();
+  box = file.nodes.box.inputs.value.const;
+  check(box.center.y === startY && near(box.center.x, 62, tol), 'a drag with Shift moves the centre along x only');
+  check(v.editing.selected === 'center', 'the dragged handle is selected');
+  // Shift on a size handle keeps the proportions.
+  const proportion = box.width / box.height;
+  v = await viewer.dragHandle('corner', 92, 63, 'the proportional resize', {
+    modifiers: 8,
+    until: `Math.abs(v.handles.find((h) => h.id === 'corner').x - 82) > 1`,
+  });
+  file = await saved();
+  box = file.nodes.box.inputs.value.const;
+  check(near(box.width / box.height, proportion, 1e-6) && box.width > 40, 'a size drag with Shift keeps width : height');
+  check(v.editing.selected === 'corner', 'the last handle grabbed is the selected one');
+  // A click on a handle selects it without changing the value.
+  const revisionShown = `document.querySelector('[data-testid="status-bar"]').innerText.match(/Revision (\\d+)/)[1]`;
+  const revision = await page.evaluate(revisionShown);
+  await page.drag(viewer.handle(v, 'center').screen, viewer.handle(v, 'center').screen, 1);
+  v = await viewer.settled('the centre to be selected', "v.editing.selected === 'center'");
+  check(
+    (await page.evaluate(revisionShown)) === revision,
+    'clicking a handle selects it and changes nothing',
+  );
+  // Typed coordinates go through the same backend move as a drag.
+  await page.fill('[data-testid="handle-entry"] [data-testid="handle-x"]', '33');
+  v = await viewer.settled('the typed x', `v.handles.find((h) => h.id === 'center').x === 33`);
+  file = await saved();
+  check(file.nodes.box.inputs.value.const.center.x === 33, 'typing x puts the centre at exactly 33');
+  check(file.nodes.box.inputs.value.const.width === box.width, 'and leaves the size as it was');
+  // The arrow keys move the selected handle by one image pixel, ten with Shift.
+  await page.evaluate(`document.querySelector('[aria-roledescription="image viewer"]').focus()`);
+  await page.key('ArrowRight', { keyCode: 39 });
+  v = await viewer.settled('the nudge right', `v.handles.find((h) => h.id === 'center').x === 34`);
+  await page.key('ArrowDown', { keyCode: 40, modifiers: 8 });
+  v = await viewer.settled('the nudge down', `v.handles.find((h) => h.id === 'center').y === ${startY + 10}`);
+  file = await saved();
+  box = file.nodes.box.inputs.value.const;
+  check(box.center.x === 34 && box.center.y === startY + 10, 'arrow keys move the selected centre by 1 and, with Shift, by 10 pixels');
+  await page.click('[aria-label="Undo"]');
+  v = await viewer.settled('the undone nudge', `v.handles.find((h) => h.id === 'center').y === ${startY}`);
+  check(viewer.handle(v, 'center').x === 34, 'each nudge is one undo step');
+  await page.evaluate(`document.querySelector('[aria-roledescription="image viewer"]').focus()`);
+  await page.key('Escape', { keyCode: 27 });
+  v = await viewer.settled('the released selection', 'v.editing.selected === null');
+  check(true, 'Escape lets the handle go');
+  await page.click('[aria-label="Undo"]');
+  await page.click('[aria-label="Undo"]');
+  await page.click('[aria-label="Undo"]');
+  await page.click('[aria-label="Undo"]');
+  v = await viewer.settled('the rectangle before constrained edits', viewer.handleAt('corner', 70, 60, tol));
+  check(true, 'undo takes back typed and constrained edits one by one');
+
   console.log('a rotated rectangle: rotate by its rotate handle');
   v = await editNode('tilted');
   check(near(viewer.handle(v, 'rotate').x, 125, 1e-9), 'the rotate handle is on the rectangle’s x axis');

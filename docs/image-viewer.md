@@ -39,7 +39,18 @@ application on Windows by the end-to-end scenarios named below:
 - **Pixel readout.** Coordinates in source pixels and the exact source value
   under the pointer (`I` for grey, `R G B A` otherwise), read from level-0
   data; "…" while the tile holding it is being fetched.
-- **Handles.** As in M4, plus Escape-to-cancel.
+- **Handles.** As in M4, plus Escape-to-cancel. Grabbing or clicking a
+  handle selects it (drawn ringed); its position is shown in the status
+  line as two number fields, and typing a coordinate moves it there. With
+  the viewer focused the arrow keys move the selected handle by one image
+  pixel (Shift: ten) and `Esc` lets it go. With Shift held during a drag a
+  handle is constrained by its role (`HandleRole`, see extension-sdk.md):
+  axis, proportions or 15° steps; a drawing drag snaps to 0°/45°/90° (a
+  rectangle drawn on the diagonal is a square). Typed, nudged and dragged
+  positions all go through the same `move_handle` of the backend and are
+  applied as one edit each (one undo step). A polygon has a hollow handle
+  in the middle of each edge; dragging it inserts a vertex. Removing a
+  vertex is not offered yet (edit the list in the inspector).
 - **Histogram.** The *Histogram* button shows the histogram of every channel
   of the visible part of the image (min, max, mean, σ), recomputed 120 ms
   after the view settles. The backend counts the source pixels

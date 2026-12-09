@@ -71,6 +71,33 @@ pub struct Handle {
     pub name: String,
     pub x: f64,
     pub y: f64,
+    /// What dragging it does, if the type says so: frontends offer the same
+    /// constraints for every type from it (see [`HandleRole`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub role: Option<HandleRole>,
+}
+
+/// What dragging a handle does to its value. A frontend constrains the
+/// pointer by it while a modifier is held, the same way for every type:
+/// a `Move` or `Vertex` handle along one axis, a `Resize` handle along the
+/// line from the overlay's `Move` handle (keeping proportions), a `Rotate`
+/// handle in fixed angle steps about it. The value is always computed by
+/// the type's move function; the role only shapes where the pointer is.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleRole {
+    /// Moves the whole value (a centre, a point).
+    Move,
+    /// Changes the size about the `Move` handle (a corner, a radius).
+    Resize,
+    /// Turns the value about the `Move` handle.
+    Rotate,
+    /// Moves one vertex of several.
+    Vertex,
+    /// Adds a vertex where it is dropped (on an edge between two).
+    Insert,
 }
 
 /// What a value looks like over an image of its frame.
@@ -149,7 +176,16 @@ impl Overlay {
             name: name.to_owned(),
             x,
             y,
+            role: None,
         });
+        self
+    }
+
+    /// Gives the handle added last its role.
+    pub fn with_role(mut self, role: HandleRole) -> Self {
+        if let Some(handle) = self.handles.last_mut() {
+            handle.role = Some(role);
+        }
         self
     }
 }
@@ -345,6 +381,7 @@ impl Placement {
                     name: handle.name.clone(),
                     x,
                     y,
+                    role: handle.role,
                 }
             })
             .collect();

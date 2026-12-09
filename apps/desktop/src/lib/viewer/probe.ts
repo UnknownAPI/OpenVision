@@ -19,6 +19,8 @@
 export interface ProbeHandle {
   id: string;
   name: string;
+  /** What dragging it does (`HandleRole`), if the type says. */
+  role: string | null;
   /** Position in the image's frame. */
   x: number;
   y: number;
@@ -74,6 +76,8 @@ export interface ViewerSnapshot {
     placement: string | null;
     /** The frame of the edited value when it differs from the image's. */
     frame: string | null;
+    /** The handle the arrow keys and the numeric fields move, if one is selected. */
+    selected: string | null;
   } | null;
   handles: ProbeHandle[];
   overlays: { run: number; edited: number; hiddenFrames: string[] };

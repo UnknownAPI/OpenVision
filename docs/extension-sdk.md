@@ -93,6 +93,18 @@ panics, and never touch pixels. `example.annulus` in the example crate
 draws both circles and has `center`, `inner` and `outer` handles
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
 
+`.with_role(role)` after `.with_handle(..)` says what dragging that handle
+does (`HandleRole`): `Move` (the whole value), `Resize` (the size about the
+`Move` handle), `Rotate` (about the `Move` handle), `Vertex` (one vertex of
+several) or `Insert` (a new vertex where it is dropped). Frontends derive
+their constraints from it, the same for every type: with Shift a `Move` or
+`Vertex` handle stays on one axis, a `Resize` handle on the line from the
+`Move` handle (proportions kept) and a `Rotate` handle turns in 15° steps.
+The constraint only changes the point passed to `move`; a handle without a
+role is never constrained. The example annulus gives its handles roles; the
+standard polygon draws an `Insert` handle in the middle of every edge, and
+dragging it inserts a vertex there.
+
 `.with_creation(gesture, create)` lets a person draw new values over an
 image: `gesture` is `Gesture::Click` (one point), `Gesture::Drag` (where a
 drag began and ended) or `Gesture::Clicks { min, max }` (points clicked one

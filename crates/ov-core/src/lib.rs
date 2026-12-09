@@ -37,8 +37,8 @@ pub use node::{
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,
 };
 pub use overlay::{
-    CreateFn, DrawFn, Gesture, Handle, MoveFn, Overlay, OverlayDefinition, OverlayStyle,
-    OverlaySupport, PartsFn, PlaceFn, Placement, Shape,
+    CreateFn, DrawFn, Gesture, Handle, HandleRole, MoveFn, Overlay, OverlayDefinition,
+    OverlayStyle, OverlaySupport, PartsFn, PlaceFn, Placement, Shape,
 };
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,

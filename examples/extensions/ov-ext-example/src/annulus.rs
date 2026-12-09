@@ -14,9 +14,9 @@ use std::f64::consts::TAU;
 use ov_core::serde_json::{self, json};
 use ov_core::{
     AgentToolDefinition, Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId,
-    Gesture, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay,
-    OverlayDefinition, PortId, Registrar, RegistryError, SDK_VERSION, Shape, Type, TypeDefinition,
-    TypeId, Value, Version, core_types, stateless,
+    Gesture, HandleRole, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
+    Overlay, OverlayDefinition, PortId, Registrar, RegistryError, SDK_VERSION, Shape, Type,
+    TypeDefinition, TypeId, Value, Version, core_types, stateless,
 };
 
 pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
@@ -84,8 +84,11 @@ impl Ring {
         }
         overlay
             .with_handle("center", "Centre", self.x, self.y)
+            .with_role(HandleRole::Move)
             .with_handle("inner", "Inner radius", self.x + self.inner, self.y)
+            .with_role(HandleRole::Resize)
             .with_handle("outer", "Outer radius", self.x + self.outer, self.y)
+            .with_role(HandleRole::Resize)
     }
 
     /// The ring with a handle moved to (x, y). The registry checks the

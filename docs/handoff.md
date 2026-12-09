@@ -122,6 +122,12 @@ Last updated: 2026-12-09.
   viewer's status line wraps between items. `layoutProblems` in
   `e2e/viewer.mjs` checks this in `hidpi.mjs` and `vision-studio.mjs`;
   the latter now asserts each shown sample's run input.
+- **Geometry editing tools.** `HandleRole` in the SDK (`Overlay::with_role`;
+  std geometry and the example annulus); Shift constrains drags by role and
+  drawing drags to 45° steps (`viewer/constrain.ts`); a selected handle is
+  moved by typed x/y or arrow keys through `move_handle`, one undo step
+  each; polygon edge handles insert vertices. `roi-editing.mjs` (44 checks)
+  drives it in the built app. ADR 0025 amended.
 
 ## Next task
 
@@ -138,7 +144,8 @@ specification; partial rows and what each still lacks):
 - [ ] 24 exploratory measurements: distance/angle tools, calibrated units.
 - [ ] 25/26 debugger: values of the graphs around a paused subgraph,
       run to node, paused images in the viewer without pinning.
-- [ ] 19 (done, gaps): drawing modifiers, numeric entry; vertex editing.
+- [x] 19 (done, gaps): modifiers, numeric entry, vertex insertion done;
+      still open: removing a vertex in the image.
 - [ ] 32, 35, 36, 40 datasets: built-app scenario for create, import,
       classify, tag, filter, batch cancel, save and reopen; thumbnails.
 - [ ] 44 (done, gaps): function categories, templates.
@@ -165,6 +172,11 @@ locally at each pushed commit of 2026-12-09.
   `e2e-screenshots`): artifact downloads are blocked by the container's
   network policy. image-viewer.md describes how to review the viewer by eye.
   Rendering checks so far are automatic (canvas pixels).
+- E2E practice (user's request, 2026-12-09): run only the scenarios a change
+  touches; the full `pnpm e2e` once before the final milestone review.
+- `hidpi.mjs` readout steps were flaky (a pointer move to the position the
+  pointer already had fires no event); fixed by arriving from nearby, 3/3
+  since. `vision-studio.mjs` now waits for each layer toggle to apply.
 - Native HiDPI is verified on one Windows machine (ratio 2); CI runners
   report their own ratio (likely 1).
 - Twice in about eight local runs the DevTools connection closed in the

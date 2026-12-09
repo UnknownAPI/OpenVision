@@ -178,8 +178,13 @@ async function main() {
   await page.waitFor(`${text(tid('image-frame'))}.includes('image')`, 'the loaded image in frame image');
   for (const node of ['draw_part', 'draw_block', 'draw_ring']) {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${q(tid('overlay-toggle-drawing'))} !== null`, `the drawing of ${node} in the inspector`);
+    // The toggle of the node before is still there until the inspector shows this one.
+    await page.waitFor(
+      `${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)}) && ${q(tid('overlay-toggle-drawing'))} !== null`,
+      `the drawing of ${node} in the inspector`,
+    );
     await page.click(tid('overlay-toggle-drawing'));
+    await viewer.settled(`the layer of ${node}`, `v.layers.some((l) => l.key.includes(${JSON.stringify(node)}))`);
   }
   let v = await viewer.settled('three layers', `['draw_part', 'draw_block', 'draw_ring'].every((n) => v.layers.some((l) => l.key.includes(n) && l.overlays > 0))`);
   check(v.image.width === 160 && v.image.height === 120, 'the 160×120 sample is shown');

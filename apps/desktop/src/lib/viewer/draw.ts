@@ -48,6 +48,7 @@ export function drawOverlay(
   extent: number,
   style: { color: string; width: number; opacity: number },
   withHandles: boolean,
+  selected: string | null = null,
 ): void {
   context.save();
   // A colour the workflow chose (a pass/fail drawing) wins over the layer's.
@@ -130,7 +131,11 @@ export function drawOverlay(
   if (withHandles) {
     for (const handle of overlay.handles ?? []) {
       const [x, y] = map(handle.x, handle.y);
-      context.fillRect(x - HANDLE_SIZE, y - HANDLE_SIZE, 2 * HANDLE_SIZE, 2 * HANDLE_SIZE);
+      // A handle that inserts a vertex is hollow: dragging it adds one.
+      if (handle.role === 'insert') context.strokeRect(x - HANDLE_SIZE + 0.5, y - HANDLE_SIZE + 0.5, 2 * HANDLE_SIZE - 1, 2 * HANDLE_SIZE - 1);
+      else context.fillRect(x - HANDLE_SIZE, y - HANDLE_SIZE, 2 * HANDLE_SIZE, 2 * HANDLE_SIZE);
+      // The selected handle (moved by the arrow keys) is ringed.
+      if (handle.id === selected) context.strokeRect(x - HANDLE_SIZE - 2.5, y - HANDLE_SIZE - 2.5, 2 * HANDLE_SIZE + 5, 2 * HANDLE_SIZE + 5);
     }
   }
   context.restore();

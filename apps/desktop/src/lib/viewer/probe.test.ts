@@ -50,6 +50,7 @@ describe('the viewer test interface', () => {
     copy!.handles.push({
       id: 'x',
       name: 'x',
+      role: null,
       x: 0,
       y: 0,
       screen: { x: 0, y: 0 },

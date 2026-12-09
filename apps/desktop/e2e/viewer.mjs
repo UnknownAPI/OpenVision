@@ -84,13 +84,18 @@ export function viewerTools(page) {
    * Drags handle `id` with the mouse to the point (x, y) of the image's
    * frame and waits until the viewer shows it there. Returns the snapshot.
    */
-  async function dragHandle(id, x, y, description) {
+  /**
+   * Drags handle `id` to image point (x, y). With `modifiers` held (8: Shift)
+   * the viewer constrains the drop point, so pass `until`: what the settled
+   * state must satisfy instead of the handle being at (x, y).
+   */
+  async function dragHandle(id, x, y, description, { modifiers = 0, until } = {}) {
     const before = await settled(`handle ${id} to be shown`, `v.handles.some((h) => h.id === ${JSON.stringify(id)})`);
     const from = handle(before, id).screen;
     const to = toScreen(before, x, y);
-    await page.drag(from, to, 12);
+    await page.drag(from, to, 12, null, modifiers);
     // A tolerance of two screen pixels: mouse input is rounded to pixels.
-    return settled(description ?? `handle ${id} at (${x}, ${y})`, handleAt(id, x, y, 2 * pixel(before)));
+    return settled(description ?? `handle ${id} at (${x}, ${y})`, until ?? handleAt(id, x, y, 2 * pixel(before)));
   }
 
   /** The RGBA value the viewer's canvas shows at a window position. */

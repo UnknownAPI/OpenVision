@@ -139,6 +139,15 @@ async function part1(page) {
     return JSON.parse(readFileSync(workflowPath, 'utf8'));
   };
   /** Clicks without moving: focuses the viewer (and picks what is under the pointer). */
+  /**
+   * Moves the pointer to `point` from a few pixels away: a move to where the
+   * pointer already is fires no event, and the viewer may have cleared its
+   * readout since (a resize, a pointer leaving the panel).
+   */
+  const hover = async (point) => {
+    await page.mouse('mouseMoved', point.x - 5, point.y - 5, { buttons: 0 });
+    await page.mouse('mouseMoved', point.x, point.y, { buttons: 0 });
+  };
   const tap = async (point) => {
     await page.mouse('mouseMoved', point.x, point.y, { buttons: 0 });
     await page.mouse('mousePressed', point.x, point.y);
@@ -172,7 +181,8 @@ async function part1(page) {
     else console.log(`      the web view reports a device-pixel ratio of ${ratio} without emulation`);
     let v = await viewer.settled(
       `the viewer at ${describe(config)}`,
-      `v.devicePixelRatio === ${ratio} && v.image?.width === ${WIDTH} && Math.abs(v.canvas.width - v.area.width * ${ratio}) <= 1 && Math.abs(v.canvas.height - v.area.height * ${ratio}) <= 1`,
+      // The window first takes the size asked for: until then the panel has the previous configuration's size.
+      `innerWidth === ${config.width} && innerHeight === ${config.height} && v.devicePixelRatio === ${ratio} && v.image?.width === ${WIDTH} && Math.abs(v.canvas.width - v.area.width * ${ratio}) <= 1 && Math.abs(v.canvas.height - v.area.height * ${ratio}) <= 1`,
     );
     check(true, `the canvas covers the panel's device pixels: ${v.canvas.width}×${v.canvas.height} for ${v.area.width}×${v.area.height} CSS px`);
 
@@ -186,7 +196,7 @@ async function part1(page) {
 
     // The readout follows the pointer and agrees with what is drawn.
     const probe = viewer.toScreen(v, 37.5, 51.5);
-    await page.mouse('mouseMoved', probe.x, probe.y, { buttons: 0 });
+    await hover(probe);
     v = await viewer.settled('the readout', `v.sample?.x === 37 && v.sample?.y === 51 && v.sample.values !== null`);
     check(v.sample.values[0] === value(37, 51) && (await viewer.canvasPixel(probe.x, probe.y))[0] === value(37, 51), 'the readout names the drawn pixel under the pointer and its source value');
 
@@ -198,7 +208,7 @@ async function part1(page) {
     v = await viewer.settled('the panned view', `Math.abs(v.view.x - ${panned + 40}) < 1e-6`);
     const target = viewer.toScreen(v, 60.5, 45.5);
     check(target.x > v.area.left && target.x < v.area.left + v.area.width && target.y > v.area.top && target.y < v.area.top + v.area.height, 'pixel (60, 45) is in view after zooming and panning');
-    await page.mouse('mouseMoved', target.x, target.y, { buttons: 0 });
+    await hover(target);
     v = await viewer.settled('the readout after zoom and pan', `v.sample?.x === 60 && v.sample?.y === 45 && v.sample.values !== null`);
     check((await viewer.canvasPixel(target.x, target.y))[0] === value(60, 45), `zoomed to ${Math.round(v.view.scale * ratio * 100)} % and panned, the readout and the drawn pixel agree`);
 
@@ -209,13 +219,14 @@ async function part1(page) {
     await page.emulate({ ...config, width: config.width - 167, height: config.height - 31 });
     v = await viewer.settled(
       'the resized panel',
-      `v.area.width !== ${before} && Math.abs(v.canvas.width - v.area.width * ${ratio}) <= 1 && Math.abs(v.canvas.height - v.area.height * ${ratio}) <= 1`,
+      `innerWidth === ${config.width - 167} && innerHeight === ${config.height - 31} && v.area.width !== ${before} && Math.abs(v.canvas.width - v.area.width * ${ratio}) <= 1 && Math.abs(v.canvas.height - v.area.height * ${ratio}) <= 1`,
     );
     failed = await allExact(v);
     check(failed.length === 0, `after resizing the panel to ${v.area.width}×${v.area.height} px the image is still exact${failed.length ? `; not: ${failed.join(' ')}` : ''}`);
     const narrow = await page.evaluate(layoutProblems);
     check(narrow.length === 0, `in a ${config.width - 167}×${config.height - 31} window nothing is clipped or scrolled sideways${narrow.length ? `: ${narrow.join('; ')}` : ''}`);
     await page.emulate(config);
+    await page.waitFor(`innerWidth === ${config.width} && innerHeight === ${config.height}`, 'the window size back');
     await key('0', 'Digit0', 48, '0');
     v = await viewer.settled('fitted', `v.view.scale * v.devicePixelRatio > 1`);
 
@@ -267,7 +278,7 @@ async function part2(page) {
     console.log(`a part-frame region through the fixture, ${describe(config)}`);
     await page.emulate(config);
     const ratio = await page.evaluate('window.devicePixelRatio');
-    let v = await viewer.settled(`the viewer at ${describe(config)}`, `v.devicePixelRatio === ${ratio} && Math.abs(v.canvas.width - v.area.width * ${ratio}) <= 1`);
+    let v = await viewer.settled(`the viewer at ${describe(config)}`, `innerWidth === ${config.width} && innerHeight === ${config.height} && v.devicePixelRatio === ${ratio} && Math.abs(v.canvas.width - v.area.width * ${ratio}) <= 1`);
     await page.click(tid('edit-variable-in-image-block_roi'));
     v = await viewer.settled('the placed handles', `v.editing?.placement === 'locate.fixture' && v.editing?.frame === 'part' && v.handles.length > 0`, 30_000);
     const start = viewer.handle(v, 'center');

@@ -24,12 +24,14 @@
         {
           "id": "center",
           "name": "Centre",
+          "role": "move",
           "x": 4.0,
           "y": 3.0
         },
         {
           "id": "corner",
           "name": "Size",
+          "role": "resize",
           "x": 7.0,
           "y": 5.0
         }
@@ -67,12 +69,14 @@
         {
           "id": "center",
           "name": "Centre",
+          "role": "move",
           "x": 4.0,
           "y": 3.0
         },
         {
           "id": "corner",
           "name": "Size",
+          "role": "resize",
           "x": 6.0,
           "y": 4.0
         }

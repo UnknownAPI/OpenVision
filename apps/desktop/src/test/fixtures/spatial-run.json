@@ -35,12 +35,14 @@
               {
                 "id": "center",
                 "name": "Centre",
+                "role": "move",
                 "x": 2.0,
                 "y": 2.0
               },
               {
                 "id": "radius",
                 "name": "Radius",
+                "role": "resize",
                 "x": 3.0,
                 "y": 2.0
               }
@@ -101,6 +103,7 @@
               {
                 "id": "point",
                 "name": "Point",
+                "role": "move",
                 "x": 4.0,
                 "y": 3.0
               }
@@ -179,6 +182,7 @@
               {
                 "id": "point",
                 "name": "Point",
+                "role": "move",
                 "x": 0.0,
                 "y": 0.0
               }
@@ -233,12 +237,14 @@
               {
                 "id": "center",
                 "name": "Centre",
+                "role": "move",
                 "x": 3.0,
                 "y": 3.0
               },
               {
                 "id": "radius",
                 "name": "Radius",
+                "role": "resize",
                 "x": 5.0,
                 "y": 3.0
               }
@@ -297,6 +303,7 @@
               {
                 "id": "point",
                 "name": "Point",
+                "role": "move",
                 "x": 4.0,
                 "y": 3.0
               }
