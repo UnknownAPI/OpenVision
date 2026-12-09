@@ -34,10 +34,19 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     if (message.error) waiter.reject(new Error(message.error.message));
     else waiter.resolve(message.result);
   });
+  // A closed connection (the web view went away) fails what is waiting,
+  // instead of leaving the scenario waiting for an answer that never comes.
+  let closed = null;
+  socket.addEventListener('close', (event) => {
+    closed = new Error(`the web view closed the DevTools connection (code ${event.code})`);
+    for (const waiter of pending.values()) waiter.reject(closed);
+    pending.clear();
+  });
 
   function send(method, params = {}) {
     const id = nextId++;
     return new Promise((resolve, reject) => {
+      if (closed) return reject(closed);
       pending.set(id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));
     });
@@ -46,10 +55,24 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   // The same layout on every machine: hosted runners have smaller screens
   // than the window asks for, which pushed nodes of larger graphs out of
   // view. OV_E2E_VIEWPORT=none keeps the window's own size.
+  //
+  // The device scale factor is 1 by default, so that results do not depend
+  // on the machine's display scaling. OV_E2E_SCALE=2 emulates a ratio of 2;
+  // OV_E2E_SCALE=native keeps the ratio the web view gets from the system
+  // (read `window.devicePixelRatio`: system scaling does not decide it alone).
   const viewport = process.env.OV_E2E_VIEWPORT ?? '1440x900';
-  if (viewport !== 'none') {
-    const [width, height] = viewport.split('x').map(Number);
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const scale = process.env.OV_E2E_SCALE ?? '1';
+  const size = viewport === 'none' ? { width: 0, height: 0 } : Object.fromEntries(viewport.split('x').map(Number).map((n, i) => [i ? 'height' : 'width', n]));
+  await emulate({ ...size, scale });
+
+  /**
+   * Sets the page's size in CSS pixels (0 × 0: the window's own) and its
+   * device scale factor: a number, or 'native' for the system's.
+   */
+  async function emulate({ width = 0, height = 0, scale: factor = '1' } = {}) {
+    const deviceScaleFactor = factor === 'native' ? 0 : Number(factor);
+    if (width === 0 && height === 0 && deviceScaleFactor === 0) await send('Emulation.clearDeviceMetricsOverride');
+    else await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
   }
 
   /** Evaluates an expression in the page and returns its JSON value. */
@@ -105,8 +128,24 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     })()`);
   }
 
+  /**
+   * The centre of `selector` once it has stopped moving: a panel that is
+   * still laying out (an inspector filling in what the backend returned)
+   * would otherwise move the target away between measuring and clicking.
+   */
+  async function settledCentre(selector) {
+    let point = await centre(selector);
+    for (let i = 0; i < 10; i++) {
+      await pause(50);
+      const next = await centre(selector);
+      if (Math.abs(next.x - point.x) < 0.5 && Math.abs(next.y - point.y) < 0.5) return next;
+      point = next;
+    }
+    return point;
+  }
+
   async function click(selector) {
-    let { x, y } = await centre(selector);
+    let { x, y } = await settledCentre(selector);
     let hit = await hitAt(selector, x, y);
     if (!hit.ok && hit.inCanvas && selector !== '.svelte-flow__controls-fitview') {
       // A node outside the visible part of the canvas: show the whole graph.
@@ -129,7 +168,8 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
    * Presses and releases from one point to another in small steps.
    * `whileHeld`, if given, runs before the button is released.
    */
-  async function drag(from, to, steps = 8, whileHeld = null) {
+  /** `modifiers`: held through the drag (CDP bits: 1 Alt, 2 Ctrl, 4 Meta, 8 Shift). */
+  async function drag(from, to, steps = 8, whileHeld = null, modifiers = 0) {
     // Arrive like a real pointer would: scripted input otherwise jumps here
     // from wherever the last click was, and the canvas takes a press that
     // follows such a jump for a drag at its edge and starts auto-panning.
@@ -138,17 +178,17 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await mouse('mouseMoved', from.x - 6, from.y - 6, { buttons: 0 });
     await mouse('mouseMoved', from.x, from.y, { buttons: 0 });
     await pause(50);
-    await mouse('mousePressed', from.x, from.y);
+    await mouse('mousePressed', from.x, from.y, { modifiers });
     await pause(50);
     for (let i = 1; i <= steps; i++) {
-      await mouse('mouseMoved', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+      await mouse('mouseMoved', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps, { modifiers });
     }
     // Let the page process the last move (drop-target detection) before releasing.
-    await mouse('mouseMoved', to.x, to.y);
+    await mouse('mouseMoved', to.x, to.y, { modifiers });
     await pause(50);
     // Lets a scenario look at the page while the button is still down.
     if (whileHeld) await whileHeld();
-    await mouse('mouseReleased', to.x, to.y);
+    await mouse('mouseReleased', to.x, to.y, { modifiers });
     // The graph library swallows clicks until a zero-delay timer set on mouse
     // release has fired (so that a drag does not end in a click). Scripted
     // input is faster than that timer; wait for the same queue to drain.
@@ -169,10 +209,19 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await key('Enter', { keyCode: 13, text: '\r' });
   }
 
+  /** A mouse wheel turn at (x, y); negative `deltaY` zooms in. */
+  async function wheel(x, y, deltaY) {
+    await mouse('mouseMoved', x, y, { buttons: 0 });
+    // A wheel event dispatched right after the pointer arrived was dropped
+    // on the runner now and then: let the move be processed first.
+    await pause(100);
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, buttons: 0 });
+  }
+
   async function screenshot() {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     return Buffer.from(data, 'base64');
   }
 
-  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, screenshot, close: () => socket.close() };
+  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
 }

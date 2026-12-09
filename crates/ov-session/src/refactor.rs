@@ -451,6 +451,7 @@ pub(crate) fn extract(
     let extracted = Subgraph {
         name,
         description,
+        category: String::new(),
         inputs: incoming.inputs,
         outputs: outgoing.outputs,
         variables: BTreeMap::new(),

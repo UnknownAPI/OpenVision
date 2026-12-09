@@ -1,0 +1,80 @@
+{
+  "format": "openvision.dataset",
+  "format_version": 1,
+  "name": "Demonstration parts",
+  "next_id": 10,
+  "samples": [
+    {
+      "id": "s000001",
+      "path": "at_edge.pgm",
+      "name": "at_edge",
+      "checksum": "fnv1a64:2e5964e56fc0168c",
+      "tags": [
+        "invalid"
+      ]
+    },
+    {
+      "id": "s000002",
+      "path": "debris.pgm",
+      "name": "debris",
+      "checksum": "fnv1a64:15fc280c911278d2",
+      "expected": "defective"
+    },
+    {
+      "id": "s000003",
+      "path": "gone.pgm",
+      "name": "gone",
+      "checksum": "fnv1a64:74b57c192c404f8c",
+      "tags": [
+        "invalid"
+      ]
+    },
+    {
+      "id": "s000004",
+      "path": "missing.pgm",
+      "name": "missing",
+      "checksum": "fnv1a64:e86977e10d9bbfec",
+      "tags": [
+        "invalid"
+      ]
+    },
+    {
+      "id": "s000005",
+      "path": "nominal.pgm",
+      "name": "nominal",
+      "checksum": "fnv1a64:74b57c192c404f8c",
+      "expected": "good"
+    },
+    {
+      "id": "s000006",
+      "path": "rotated.pgm",
+      "name": "rotated",
+      "checksum": "fnv1a64:e37c032e760fb5a0",
+      "expected": "good"
+    },
+    {
+      "id": "s000007",
+      "path": "round.pgm",
+      "name": "round",
+      "checksum": "fnv1a64:74743fc332f6942c",
+      "tags": [
+        "invalid"
+      ]
+    },
+    {
+      "id": "s000008",
+      "path": "short_block.pgm",
+      "name": "short_block",
+      "checksum": "fnv1a64:350d4aa851d52214",
+      "expected": "defective"
+    },
+    {
+      "id": "s000009",
+      "path": "translated.pgm",
+      "name": "translated",
+      "checksum": "fnv1a64:0669194aeba4058c",
+      "expected": "good"
+    }
+  ],
+  "description": "Three good parts (nominal, translated, rotated), two defective ones (short block, debris in the ring) and four samples the inspection cannot judge: no part, a round blob without orientation, a part whose ring leaves the image, and a listed file that does not exist."
+}

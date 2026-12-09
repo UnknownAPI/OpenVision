@@ -1,8 +1,10 @@
 {
+  "inputs_revision": 0,
   "nested_outputs": {
     "call/0/load": [
       {
         "image": {
+          "calibration": null,
           "format": "rgb8",
           "frame": "image",
           "handle": 2,
@@ -10,6 +12,22 @@
           "origin_x": 0.0,
           "origin_y": 0.0,
           "source": 5969689685003222,
+          "to_frame": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
+          "to_source": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
           "width": 4
         },
         "port": "image",
@@ -34,12 +52,14 @@
               {
                 "id": "center",
                 "name": "Centre",
+                "role": "move",
                 "x": 2.0,
                 "y": 2.0
               },
               {
                 "id": "radius",
                 "name": "Radius",
+                "role": "resize",
                 "x": 3.0,
                 "y": 2.0
               }
@@ -100,6 +120,7 @@
               {
                 "id": "point",
                 "name": "Point",
+                "role": "move",
                 "x": 4.0,
                 "y": 3.0
               }
@@ -147,6 +168,7 @@
     "load": [
       {
         "image": {
+          "calibration": null,
           "format": "rgb8",
           "frame": "image",
           "handle": 1,
@@ -154,6 +176,22 @@
           "origin_x": 0.0,
           "origin_y": 0.0,
           "source": 5969689685003222,
+          "to_frame": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
+          "to_source": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
           "width": 4
         },
         "port": "image",
@@ -178,6 +216,7 @@
               {
                 "id": "point",
                 "name": "Point",
+                "role": "move",
                 "x": 0.0,
                 "y": 0.0
               }
@@ -232,12 +271,14 @@
               {
                 "id": "center",
                 "name": "Centre",
+                "role": "move",
                 "x": 3.0,
                 "y": 3.0
               },
               {
                 "id": "radius",
                 "name": "Radius",
+                "role": "resize",
                 "x": 5.0,
                 "y": 3.0
               }
@@ -296,6 +337,7 @@
               {
                 "id": "point",
                 "name": "Point",
+                "role": "move",
                 "x": 4.0,
                 "y": 3.0
               }

@@ -93,6 +93,40 @@ panics, and never touch pixels. `example.annulus` in the example crate
 draws both circles and has `center`, `inner` and `outer` handles
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
 
+`.with_role(role)` after `.with_handle(..)` says what dragging that handle
+does (`HandleRole`): `Move` (the whole value), `Resize` (the size about the
+`Move` handle), `Rotate` (about the `Move` handle), `Vertex` (one vertex of
+several) or `Insert` (a new vertex where it is dropped). Frontends derive
+their constraints from it, the same for every type: with Shift a `Move` or
+`Vertex` handle stays on one axis, a `Resize` handle on the line from the
+`Move` handle (proportions kept) and a `Rotate` handle turns in 15° steps.
+The constraint only changes the point passed to `move`; a handle without a
+role is never constrained. The example annulus gives its handles roles; the
+standard polygon draws an `Insert` handle in the middle of every edge, and
+dragging it inserts a vertex there.
+
+`.with_creation(gesture, create)` lets a person draw new values over an
+image: `gesture` is `Gesture::Click` (one point), `Gesture::Drag` (where a
+drag began and ended) or `Gesture::Clicks { min, max }` (points clicked one
+by one); `create(frame, points)` returns the value in that frame. The
+registry refuses points that do not complete the gesture or are not finite
+before calling it, contains a panic, and checks the type's invariants on
+the result (`Registry::create_value`). The catalog lists the gesture as the
+type's `creation`, so frontends offer a draw tool without knowing the type.
+`example.annulus` is dragged from its centre out to its outer circle
+([ADR 0030](adr/0030-geometry-creation.md)).
+
+`register_overlay(OverlayDefinition::composite(ty, parts))` draws a value
+as *other* values: `parts` returns the values to draw (any type with an
+overlay, the extension's own or another's) and an `OverlayStyle` (colour,
+label). The registry draws the parts through their own overlays and
+applies the style over theirs; composites have no handles. This is how a
+type contributes its own visualisation without frontend code:
+`example.ring_check` (an annulus and a pass flag) is drawn as its ring in
+green or red with "pass"/"fail" (`examples/extensions/ov-ext-example/src/check.rs`,
+[ADR 0028](adr/0028-workflow-drawings.md)). The standard library's
+`std.drawing` (nodes `std.draw`, `std.draw.merge`) is built the same way.
+
 `.with_placement(place)` declares the type's values poses: `place` returns a
 `Placement` — a similarity (offset, angle in radians, positive scale) from
 frame `from` to frame `to`, and the acquisition `source` when it was found
@@ -133,7 +167,10 @@ the example crate is a translation with a placement.
 - A node with an effect acts on a **resource** the host provides for the
   run: ask for it with `ctx.resource::<T>()` (an `Arc<T>`; a missing one is
   an `io` failure) instead of opening things named in the workflow. Tests
-  pass `ExecContext::with_resources`.
+  pass `ExecContext::with_resources`. Only a node that declares `side_effects` reaches
+  resources: for any other the engine refuses with an `internal` error, so
+  a node whose author left the declaration out cannot act where the engine,
+  effect ordering and automatic recomputation expect no effect.
 - Implement `Node::end_run` to release what the node acquired for a run. It
   is called once after every run in which the node executed, however the
   run ended. `example.journal.append` (`src/journal.rs` of the example

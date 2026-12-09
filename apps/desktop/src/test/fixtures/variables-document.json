@@ -15,6 +15,8 @@
     }
   ],
   "dirty": false,
+  "functions": {},
+  "inputs_revision": 1,
   "layout": {
     "nodes": {
       "check": {
@@ -63,13 +65,17 @@
     }
   },
   "path": "variables.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {},
   "valid": false,
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {},
     "name": "Limits",
     "nodes": {

@@ -43,8 +43,8 @@ session.save(None)?;
 | `apply_patch(patch)` / `check_patch(patch)` | A transaction as a versioned document with references to what it creates and a validation policy; `check_patch` evaluates it without changing anything ([transactions.md](transactions.md#patches)). |
 | `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
 | `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
-| `undo()`, `redo()` | Step through semantic edits. |
-| `update_layout(update)` | Editor-only state. Never touches the workflow. |
+| `undo()`, `redo()` | Step through one history of semantic edits and deliberate layout changes. |
+| `update_layout(update)` | Editor-only state (positions, collapsing, groups, notes, viewport, run values). Never touches the workflow. |
 | `run()` / `begin_run()` + `finish_run()` | Execute the current workflow. |
 | `cancel_run()` | Requests cancellation of the run in progress. |
 | `last_run()` | The stored `RunView`, if any. |
@@ -87,7 +87,7 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_metadata` | `name`, `description` |
 | `insert_node` | optional `id`, `node` (as in the file: of a `type` or a `call`), optional `position` |
 | `set_order` | `node`, `after` — the nodes it must run after |
-| `set_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `id` ([subgraphs.md](subgraphs.md#editing)) |
+| `set_subgraph` / `duplicate_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `from`, `to`, `name` / `id` ([subgraphs.md](subgraphs.md#editing)) |
 | `within` | `subgraph`, `command` — a graph command applied inside a subgraph |
 | `replace_node` | `node`, `with` — replaces what a node is and its bindings, keeping id, position and references ([control-flow.md](control-flow.md#editing)) |
 | `set_body` | `node`, `role` (`"then"`, `"else"`, `"body"`, `"fallback"`, `"default"` or `{"case": <value>}`), `subgraph` — the subgraph a structured operation runs in that role; `null` leaves an optional role empty or removes a case; a new case value adds one. Refused with `invalid-body` (unknown role, a required role left empty, a case that does not exist), `invalid-case` (a value not of the matched type), `unknown-subgraph` |
@@ -131,16 +131,42 @@ of the document, not a refused command.
   the document clean again.
 - Undo is snapshot based: each step stores the previous workflow. History is
   bounded (200 steps). Redo is cleared by a new edit.
-- Layout changes are not undoable and do not change the revision. Positions
-  of nodes deleted and restored by undo are kept.
+- Moving nodes, collapsing one, groups and notes (`SetComment`) are steps
+  of the same history ([ADR 0031](adr/0031-layout-undo-and-canvas-notes.md));
+  the viewport and run values are not. Layout steps never change the
+  revision. Positions of nodes deleted and restored by undo are kept.
+
+## Copy and paste
+
+`Session::copy_nodes(subgraph, ids)` returns a `Fragment`: the node
+instances, unchanged, and their canvas positions. `paste_commands(subgraph,
+fragment, offset)` turns a fragment into ordinary `EditCommand`s for a graph
+— `insert_node` per node, then `replace_node` for nodes that read other
+pasted nodes — wrapped in `within` for a subgraph. Neither changes the
+session: the caller applies the commands as one batch, so a paste is one
+revision and one undo step, validated like any other edit.
+
+- Every pasted node gets a fresh id: its own if free, else `<id>_2`, `<id>_3`, ….
+- Connections, ordering (`after`) and expression references between pasted
+  nodes follow the new ids; expressions are rewritten with
+  `rewrite_expression`, never by text replacement.
+- A reference to a node outside the fragment is kept when that node exists
+  in the target graph and dropped otherwise (the port is then unbound and
+  diagnosed like any unbound port).
 
 ## Layout sidecar
 
 Editor state lives next to the workflow: `name.ovflow.json` →
 `name.ovflow.layout.json`. See [project-format.md](project-format.md) for the
 file. `LayoutUpdate` (`"op"`): `move_nodes`, `set_viewport`, `set_collapsed`,
-`set_run_input`, `set_run_variable`, and `within` (`subgraph`, `update`) for
-the first three on the canvas of a subgraph.
+`set_run_input`, `set_run_variable`, `set_group` (`id`, `group`: a
+`NodeGroup` with `label` and `nodes`, or `null` to remove it), and `within`
+(`subgraph`, `update`) for `move_nodes`, `set_viewport`, `set_collapsed` and
+`set_group` on the canvas of a subgraph. `set_group` keeps only nodes the
+graph has (a group left empty is removed) and cuts labels at 200 characters;
+like every layout update it changes neither the revision nor the history.
+Groups being layout is what makes them unable to change execution:
+`node_groups_are_layout_and_never_change_what_the_workflow_computes`.
 
 - Opening a workflow without a layout generates positions from the graph
   (columns by dependency depth).
@@ -187,6 +213,15 @@ the node id (`call/0/load`, `rows/2/cells/0/add`). Every output view also
 carries the value's `overlays` (how it is drawn over an image of its frame,
 from the type's registered overlay) or an `overlay_error`.
 
+### Debug runs
+
+`RunRequest::debug` attaches an `ov_engine::DebugControl` to the run
+([debugging.md](debugging.md)). The job executes as any other; while it
+waits at a breakpoint or step, `Session::pause_view(control.paused())`
+presents the pause as a `PauseView` (node, frames, values as
+`OutputView`s with image handles, variables). Each call releases the
+images of the previous pause view; `finish_run` releases the last ones.
+
 ### Overlays and handles
 
 `literal_overlays(type, literal, placement)` draws a constant;
@@ -216,12 +251,67 @@ the session's `ImageStore` and are fetched separately by handle.
   until the next run finishes, or the document is replaced.
 - **Staleness:** handle numbers are never reused within a session. A stale
   handle resolves to an error, never to a different image.
-- **Memory:** the store holds only the images of the last run. They are
+- **Memory:** the store holds the images of the last run. They are
   reference-counted views of the buffers the nodes produced — storing them
   copies no pixels — and are all released when the next run completes.
+- **Pinned images:** `pin_image(handle, label)` keeps an image of the last
+  run beyond later runs under a new handle of its own (`PinnedImage`, no
+  pixel copy); `unpin_image` releases it, `pinned_images` lists them. At
+  most `MAX_PINNED_IMAGES` (16) and `MAX_PINNED_BYTES` (1 GiB), otherwise
+  `pin_limit`. Pins are released when the document is replaced or closed.
+- **Analysis:** `image_histogram(handle, region)` and
+  `image_profile(handle, from, to)` compute histograms and intensity profiles
+  from the source pixels of a run or pinned image (`ov_session::analysis`).
 
 `encode_preview(image, max_dimension)` turns an image into the binary preview
 format a frontend draws; see [desktop.md](desktop.md#image-transport).
+
+## Recomputation
+
+`DocumentState::recompute` (`ov_session::recompute_policy`) says whether a
+frontend may run the document again by itself after a change. It is derived
+from what nodes declare and from the workflow, never from type ids, and is
+conservative: automatic recomputation is allowed only when no node of the
+workflow or its subgraphs is `stateful` or has `side_effects` and there is
+no state variable. Each reason it may not is a `RecomputeBlocker` with a
+code (`stateful-node`, `side-effect-node`, `state-variable`), message and
+place. Resources the host offers do not block by themselves: a node that
+acts on one must declare `side_effects`, which blocks, and the engine
+enforces it (a node without the declaration is refused the resource with
+an `internal` error; [state-and-effects.md](state-and-effects.md#resources)).
+Capabilities left at their default (`PURE`) therefore never make an
+effect automatic: they make it fail.
+Until 2026-12-09 any resource blocked (`host-resources`); the desktop always
+offers the example journal, so automatic recomputation never ran there,
+which `e2e/compare.mjs` found.
+A node that is only not deterministic (`std.image.load` reads a file) does
+not block: running it again does no harm and gives the current answer.
+
+Results that no longer describe the document are recognisable and never
+silently replace newer ones:
+
+- `DocumentState::inputs_revision` counts changes of run inputs, run
+  variables and resources; a `RunView` carries the `revision` and
+  `inputs_revision` it was computed from. Either differing means the run
+  is out of date.
+- Every run the session begins makes the one in progress obsolete: the
+  older run is cancelled, and `finish_run` refuses its outcome with
+  `superseded` (also when it arrives first), so only the latest run's
+  result is stored. A frontend treats `superseded` as expected, not as an
+  error.
+
+The desktop's toolbar switch *on change* runs the workflow about 300 ms
+after the last of a burst of edits or run-input changes, when the policy
+allows it (otherwise the switch is disabled and its tooltip names the
+blockers); a change during a run starts a new run that replaces it. There
+is no caching and no partial recomputation: every run computes the whole
+workflow.
+
+## Datasets and batches
+
+`Session::begin_batch` runs the current workflow over samples of a dataset
+without changing the document or its last run; see
+[datasets.md](datasets.md).
 
 ## Errors
 
@@ -229,7 +319,7 @@ Every failing operation returns a `SessionError`. `ErrorView::from(&error)`
 is its serializable form: a stable `kind` (`edit`, `invalid_workflow`,
 `workflow_file`, `run_input`, `instantiate`, `no_path`, `layout_write`,
 `nothing_to_undo`, `nothing_to_redo`, `stale_image`, `superseded`,
-`overlay`, `placement`), a
+`overlay`, `placement`, `analysis`, `pin_limit`, `dataset`, `batch`; `superseded` is a run replaced by a newer one or by another document), a
 human-readable `message` and any `diagnostics`.
 
 ## Generated TypeScript types

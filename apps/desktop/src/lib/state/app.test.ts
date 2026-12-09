@@ -11,12 +11,27 @@ async function ready(backend = new FakeBackend()) {
 describe('AppModel', () => {
   it('loads the catalog, the document and the last run from the backend', async () => {
     const { model, backend } = await ready();
-    expect(backend.calls.map(([name]) => name)).toEqual(['getCatalog', 'getDocument', 'getLastRun']);
+    expect(backend.calls.map(([name]) => name)).toEqual(['getCatalog', 'getDocument', 'getLastRun', 'getDataset']);
+    expect(model.datasets.view).toBeNull();
     expect(model.catalog?.nodes.length).toBe(backend.catalog.nodes.length);
     expect(model.doc?.workflow.name).toBe('Dark Area Ratio');
     expect(model.definitions.get('example.image.invert')?.extension).toBe('example.imaging');
     expect(model.graph.nodes).toHaveLength(7);
     expect(model.documentEpoch).toBe(1);
+  });
+
+  it('starts a workflow from a template as a new file, suggesting a name next to it', async () => {
+    const { model, backend } = await ready();
+    backend.openPath = 'C:\\lib\\part_check.ovflow.json';
+    backend.savePath = 'D:/work/line7.ovflow.json';
+    await model.newFromTemplate();
+    expect(backend.callsTo('pickSavePath')).toEqual([['part_check-copy.ovflow.json']]);
+    expect(backend.callsTo('newFromTemplate')).toEqual([['C:\\lib\\part_check.ovflow.json', 'D:/work/line7.ovflow.json']]);
+    expect(model.doc?.path).toBe('D:/work/line7.ovflow.json');
+    // A cancelled choice of the new file creates nothing.
+    backend.savePath = null;
+    await model.newFromTemplate();
+    expect(backend.callsTo('newFromTemplate')).toHaveLength(1);
   });
 
   it('sends edits as commands and replaces its document with the answer', async () => {
@@ -35,6 +50,41 @@ describe('AppModel', () => {
     expect(model.doc?.dirty).toBe(true);
     const row = model.graph.nodes.find((n) => n.id === 'threshold')?.data.inputs.find((p) => p.id === 'threshold');
     expect(row).toMatchObject({ kind: 'const', detail: '200' });
+  });
+
+  it('copies the selected nodes and pastes them as one change, further away each time', async () => {
+    const { model, backend } = await ready();
+    expect(await model.paste()).toBe(false);
+    model.selection = ['threshold'];
+    expect(await model.copySelection()).toBe(true);
+    expect(backend.callsTo('copyNodes')).toEqual([[null, ['threshold']]]);
+
+    const shown = model.doc!.revision;
+    expect(await model.paste()).toBe(true);
+    const [[, fragment, offset]] = backend.callsTo('pasteCommands') as [[unknown, unknown, unknown]];
+    expect(fragment).toBe(model.clipboard);
+    expect(offset).toEqual({ x: 40, y: 40 });
+    // The backend's commands go unchanged, in one batch: one undo step.
+    expect(backend.callsTo('applyEdits')).toEqual([[[{ op: 'insert_node', id: 'threshold_2', node: backend.copied('threshold'), position: null }], shown]]);
+    expect(model.selection).toEqual(['threshold_2']);
+
+    await model.paste();
+    expect(backend.callsTo('pasteCommands')[1]?.[2]).toEqual({ x: 80, y: 80 });
+  });
+
+  it('pastes into the subgraph that is shown without wrapping the commands again', async () => {
+    const { model, backend } = await ready();
+    model.clipboard = { nodes: { a: backend.copied('a') }, positions: {} };
+    backend.pasteCommands = async (subgraph, fragment, offset) => {
+      backend.calls.push(['pasteCommands', subgraph, fragment, offset]);
+      return [{ op: 'within', subgraph: 'body', command: { op: 'insert_node', id: 'a', node: backend.copied('a'), position: null } }];
+    };
+    model.scopePath = ['body'];
+    expect(await model.paste()).toBe(true);
+    expect(backend.callsTo('pasteCommands')[0]?.[0]).toBe('body');
+    const [[commands]] = backend.callsTo('applyEdits') as [[{ op: string; command: { op: string } }[]]];
+    expect(commands[0]).toMatchObject({ op: 'within', subgraph: 'body', command: { op: 'insert_node' } });
+    expect(model.selection).toEqual(['a']);
   });
 
   it('keeps the document and reports the error when an edit is rejected', async () => {

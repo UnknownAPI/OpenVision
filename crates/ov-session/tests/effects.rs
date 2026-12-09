@@ -389,3 +389,67 @@ fn a_run_in_progress_reports_counts_and_the_session_keeps_values_inside_subgraph
         "10.1"
     );
 }
+
+#[test]
+fn only_a_workflow_without_state_or_effects_is_recomputed_automatically() {
+    let mut s = session();
+    s.apply(command(
+        json!({"op": "insert_node", "id": "load", "position": null,
+                            "node": {"type": "std.image.load", "type_version": 1}}),
+    ))
+    .unwrap();
+    // Reading a file is not deterministic, but running it again does no harm.
+    assert!(s.state().recompute.automatic, "{:?}", s.state().recompute);
+
+    s.apply(command(
+        json!({"op": "insert_node", "id": "log", "position": null,
+                            "node": {"type": "example.journal.append", "type_version": 1}}),
+    ))
+    .unwrap();
+    let policy = s.state().recompute;
+    assert!(!policy.automatic);
+    assert_eq!(policy.blockers[0].code, "side-effect-node");
+    assert_eq!(policy.blockers[0].node, Some(node("log")));
+
+    s.apply(command(json!({"op": "remove_nodes", "nodes": ["log"]})))
+        .unwrap();
+    assert!(s.state().recompute.automatic);
+    // Resources alone do not block (the desktop always offers one): only a
+    // node that acts on them, and it declares side effects.
+    s.set_resources(Resources::new().with(Journal::new()));
+    assert!(s.state().recompute.automatic, "{:?}", s.state().recompute);
+    s.apply(command(
+        json!({"op": "insert_node", "id": "log", "position": null,
+                            "node": {"type": "example.journal.append", "type_version": 1}}),
+    ))
+    .unwrap();
+    assert_eq!(s.state().recompute.blockers[0].code, "side-effect-node");
+}
+
+#[test]
+fn a_run_of_other_inputs_is_out_of_date_and_an_obsolete_run_is_never_stored() {
+    let mut s = session();
+    let before = s.state().inputs_revision;
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: InterfaceId::new("x").unwrap(),
+        value: Some(Literal::Int(1)),
+    });
+    assert_eq!(s.state().inputs_revision, before + 1);
+    let revision = s.state().revision;
+
+    let first = s.begin_run().unwrap();
+    let second = s.begin_run().unwrap();
+    // The newer run stopped the older one, whose result is discarded even
+    // when it arrives first.
+    let late = first.execute();
+    assert!(matches!(s.finish_run(late), Err(SessionError::Superseded)));
+    assert!(s.last_run().is_none());
+    let run = s.finish_run(second.execute()).unwrap();
+    assert_eq!(run.revision, revision);
+    assert_eq!(run.inputs_revision, before + 1);
+    s.update_layout(LayoutUpdate::SetRunInput {
+        id: InterfaceId::new("x").unwrap(),
+        value: None,
+    });
+    assert_ne!(s.state().inputs_revision, run.inputs_revision);
+}

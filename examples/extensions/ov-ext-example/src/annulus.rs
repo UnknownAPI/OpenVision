@@ -14,9 +14,9 @@ use std::f64::consts::TAU;
 use ov_core::serde_json::{self, json};
 use ov_core::{
     AgentToolDefinition, Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId,
-    InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay,
-    OverlayDefinition, PortId, Registrar, RegistryError, SDK_VERSION, Shape, Type, TypeDefinition,
-    TypeId, Value, Version, core_types, stateless,
+    Gesture, HandleRole, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
+    Overlay, OverlayDefinition, PortId, Registrar, RegistryError, SDK_VERSION, Shape, Type,
+    TypeDefinition, TypeId, Value, Version, core_types, stateless,
 };
 
 pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
@@ -84,8 +84,11 @@ impl Ring {
         }
         overlay
             .with_handle("center", "Centre", self.x, self.y)
+            .with_role(HandleRole::Move)
             .with_handle("inner", "Inner radius", self.x + self.inner, self.y)
+            .with_role(HandleRole::Resize)
             .with_handle("outer", "Outer radius", self.x + self.outer, self.y)
+            .with_role(HandleRole::Resize)
     }
 
     /// The ring with a handle moved to (x, y). The registry checks the
@@ -110,6 +113,18 @@ impl Ring {
             other => return Err(format!("there is no handle `{other}`")),
         };
         Ok(ring.value())
+    }
+
+    /// The ring dragged from its centre `from` out to its outer circle.
+    pub fn dragged(frame: &str, from: [f64; 2], to: [f64; 2]) -> Self {
+        let outer = (to[0] - from[0]).hypot(to[1] - from[1]);
+        Ring {
+            x: from[0],
+            y: from[1],
+            frame: frame.to_owned(),
+            inner: outer / 2.0,
+            outer,
+        }
     }
 
     /// The `example.annulus` value.
@@ -204,8 +219,9 @@ impl Extension for ExampleSpatialExtension {
             sdk_version: SDK_VERSION,
             license: "Apache-2.0".into(),
             description: "Demonstrates spatial types contributed through the SDK: an annulus \
-                          that every region node of the standard library accepts, and a shift \
-                          that places one frame in another for drawing and editing."
+                          that every region node of the standard library accepts, a shift \
+                          that places one frame in another for drawing and editing, and a ring \
+                          check drawn in the colour of its result."
                 .into(),
         }
     }
@@ -245,10 +261,17 @@ impl Extension for ExampleSpatialExtension {
         );
         registrar.register_struct_nodes(&definition, "Regions/Example")?;
         crate::shift::register(registrar)?;
+        crate::check::register(registrar)?;
         registrar.register_agent_tool(describe_tool());
         registrar.register_overlay(
             OverlayDefinition::new(ANNULUS, |value| Ok(Ring::read(value)?.overlay()))
-                .with_handles(|value, handle, x, y| Ring::read(value)?.moved(handle, x, y)),
+                .with_handles(|value, handle, x, y| Ring::read(value)?.moved(handle, x, y))
+                // Dragged from the centre out to the outer circle; the
+                // inner circle starts at half its radius.
+                .with_creation(Gesture::Drag, |frame, points| match points {
+                    [from, to] => Ok(Ring::dragged(frame, *from, *to).value()),
+                    _ => Err("a ring is dragged from its centre to its edge".into()),
+                }),
         );
         registrar.register_conversion(ANNULUS, STD_REGION, true, |value| {
             Ring::read(value).map_err(NodeError::internal)?.region()
@@ -398,6 +421,18 @@ mod tests {
             .and_then(Value::as_list)
             .unwrap();
         assert_eq!(contours.len(), 1, "a disc has no hole");
+    }
+
+    #[test]
+    fn an_annulus_is_created_by_dragging_from_its_centre() {
+        let ring = Ring::dragged("part", [10.0, 20.0], [13.0, 24.0]);
+        assert_eq!(
+            (ring.x, ring.y, ring.outer, ring.inner),
+            (10.0, 20.0, 5.0, 2.5)
+        );
+        assert!(check(&ring.value()).is_ok());
+        // A drag that does not move gives no ring: the invariant refuses it.
+        assert!(check(&Ring::dragged("part", [1.0, 1.0], [1.0, 1.0]).value()).is_err());
     }
 
     #[test]

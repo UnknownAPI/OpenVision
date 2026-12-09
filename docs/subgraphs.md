@@ -17,7 +17,7 @@ Everything on this page is implemented and tested
 ```json
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Scaled",
   "inputs":  { "value": { "type": "core.float", "default": 1.5 } },
   "outputs": { "result": { "type": "core.float", "source": { "node": "again", "port": "y" } } },
@@ -25,6 +25,7 @@ Everything on this page is implemented and tested
     "scale": {
       "name": "Scale",
       "description": "Multiplies by a factor.",
+      "category": "Arithmetic",
       "inputs":  { "x": { "type": "core.float" },
                    "factor": { "type": "core.float", "default": 2.0 } },
       "outputs": { "y": { "type": "core.float", "source": { "node": "times", "port": "result" } } },
@@ -62,7 +63,9 @@ Everything on this page is implemented and tested
 
 The compiler derives a node definition for every call from the interface of
 the subgraph: one input port per subgraph input (with its default), one
-output port per subgraph output, the subgraph's name and description. From
+output port per subgraph output, the subgraph's name and description. A
+subgraph's optional `category` (`/`-separated, like `Measurement/Regions`)
+says where a library lists it as a function; it never affects a run. From
 there a call is checked like any node — bindings, defaults, implicit
 conversions, `missing-input`, `unknown-input-port`, `type-mismatch`,
 `$node.port` in expressions. Changing the interface of a subgraph therefore
@@ -162,7 +165,8 @@ Edit commands ([editing-session.md](editing-session.md)):
 
 | `op` | Fields |
 | --- | --- |
-| `set_subgraph` | `id`, `name`, `description` — creates an empty subgraph or renames one |
+| `set_subgraph` | `id`, `name`, `description`, optional `category` (kept when absent; parts trimmed, empty ones dropped) — creates an empty subgraph or renames one |
+| `duplicate_subgraph` | `from`, `to`, optional `name` — copies interface, variables and nodes (node ids kept) under a new id; refused (`duplicate-subgraph`) when `to` exists. Nothing runs the copy yet |
 | `remove_subgraph` | `id` — refused (`subgraph_in_use`) while a node calls it |
 | `insert_node` | optional `id`, `node` (a node as in the file: `{"call": "scale", …}` or `{"type": …}`), optional `position` |
 | `set_order` | `node`, `after` |
@@ -181,11 +185,38 @@ The layout sidecar (format version 2) stores positions and a viewport per
 subgraph under `subgraphs`; `{"op": "within", "subgraph": …, "update": …}`
 moves nodes, sets the viewport or collapses a node there.
 
+## Subgraphs as reusable functions
+
+`DocumentState::functions` (`ov_session::function_index`, derived on every
+state, never stored) describes every subgraph as a function:
+
+- `used_by`: every node that runs it, at any depth, as `scope` (the graph
+  the node is in, `null` for the workflow's own), `node` and `role`
+  (`body`, `then`, `case 0`, …);
+- `calls`: the subgraphs its own nodes run; `depends_on`: every subgraph it
+  runs at any depth; `recursive`: it runs itself (a compile error);
+- `node_types`: the registered node types its nodes are instances of;
+  `nodes`: how many nodes it has.
+
+MCP offers the same index as the `functions` view of `inspect_workflow`.
+
 ## In the desktop editor
 
 - The node library lists the subgraphs of the open workflow. From there a
-  subgraph is opened, called (button or drag onto the canvas), removed or
-  created.
+  subgraph is opened, called (button or drag onto the canvas), duplicated,
+  removed or created. Functions are listed by category (uncategorised
+  last); the search filters by id, name, description and category. Inside
+  a subgraph, the workflow panel edits its name, description and category.
+  Each entry shows how many nodes use it; expanded, it lists the uses
+  (clicking one opens the graph the node is in and selects it, following
+  the first use of each enclosing subgraph), the subgraphs it runs and the
+  node types it uses.
+- **New from template** (toolbar) copies a workflow file chosen as the
+  template to a new file and opens that (`Session::new_from_template`,
+  MCP `new_from_template`): the template is read, never written; a file
+  that exists is never replaced (`file_exists`); identifiers are the
+  template's, and relative paths resolve against the new file. Any
+  workflow can serve as a template; there is no template registry.
 - A node that calls a subgraph is drawn from the derived definition by the
   generic node renderer and has a button that opens the subgraph. The
   inspector offers the same.

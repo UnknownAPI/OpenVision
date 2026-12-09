@@ -9,11 +9,16 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
+use ov_core::{
+    CancellationToken, Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type,
+};
 use ov_session::{
-    Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    ImageHandle, LayoutUpdate, PlacementCandidate, PortDirection, PortRef, RunProgressView,
-    RunView, Session, SessionError, encode_preview, parse_preview_request,
+    BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
+    DatasetView, DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView,
+    ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
+    ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, PauseView, PinnedImage,
+    PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile, RunProgressView,
+    RunView, SampleId, Session, SessionError, encode_preview, encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -23,14 +28,57 @@ const IMAGE_SCHEME: &str = "ovimage";
 
 struct AppState {
     session: Mutex<Session>,
+    /// The dataset open beside the document, if any.
+    dataset: Mutex<Option<OpenDataset>>,
+    /// The batch in progress: its cancellation and the results so far.
+    batch: Mutex<Option<BatchRun>>,
+    /// The debug run in progress, if any.
+    debug: Mutex<Option<DebugRun>>,
+}
+
+struct DebugRun {
+    control: Arc<DebugControl>,
+    /// The view of the current pause, so that polling it does not give
+    /// its images new handles each time.
+    shown: Option<PauseView>,
+}
+
+struct BatchRun {
+    cancel: CancellationToken,
+    progress: Arc<Mutex<BatchProgress>>,
 }
 
 impl AppState {
+    fn new(session: Session, dataset: Option<OpenDataset>) -> Self {
+        Self {
+            session: Mutex::new(session),
+            dataset: Mutex::new(dataset),
+            batch: Mutex::new(None),
+            debug: Mutex::new(None),
+        }
+    }
+
     /// A panic while the lock was held must not make the application
     /// unusable; the session's own operations are all-or-nothing.
     fn session(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    fn dataset(&self) -> MutexGuard<'_, Option<OpenDataset>> {
+        self.dataset.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn batch(&self) -> MutexGuard<'_, Option<BatchRun>> {
+        self.batch.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn debug(&self) -> MutexGuard<'_, Option<DebugRun>> {
+        self.debug.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 type CommandResult<T> = Result<T, ErrorView>;
@@ -63,6 +111,21 @@ fn new_document(state: State<'_, AppState>) -> DocumentState {
 fn open_document(state: State<'_, AppState>, path: String) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.open(Path::new(&path)).map_err(view)?;
+    Ok(session.state())
+}
+
+/// Starts a workflow from a template: `template` is read, never written, and
+/// its content is saved as the new file `target`, which becomes the document.
+#[tauri::command(async)]
+fn new_from_template(
+    state: State<'_, AppState>,
+    template: String,
+    target: String,
+) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session
+        .new_from_template(Path::new(&template), Path::new(&target))
+        .map_err(view)?;
     Ok(session.state())
 }
 
@@ -192,6 +255,132 @@ fn move_handle(
         .map_err(view)
 }
 
+/// The literal of a value created by pointing at an image of `frame`
+/// (`Session::create_geometry`); changes nothing.
+#[tauri::command(async)]
+fn create_geometry(
+    state: State<'_, AppState>,
+    ty: Type,
+    frame: String,
+    points: Vec<[f64; 2]>,
+    placement: Option<Placement>,
+) -> CommandResult<Literal> {
+    state
+        .session()
+        .create_geometry(&ty, &frame, &points, placement.as_ref())
+        .map_err(view)
+}
+
+#[tauri::command(async)]
+fn image_histogram(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    region: Option<PixelRect>,
+) -> CommandResult<Histogram> {
+    state.session().image_histogram(image, region).map_err(view)
+}
+
+#[tauri::command(async)]
+fn image_profile(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    from: [f64; 2],
+    to: [f64; 2],
+) -> CommandResult<Profile> {
+    state.session().image_profile(image, from, to).map_err(view)
+}
+
+#[tauri::command(async)]
+fn relate_images(
+    state: State<'_, AppState>,
+    a: ImageHandle,
+    b: ImageHandle,
+) -> CommandResult<ImageRelation> {
+    state.session().relate_images(a, b).map_err(view)
+}
+
+#[tauri::command(async)]
+fn sample_values(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    x: u32,
+    y: u32,
+) -> CommandResult<Option<Vec<f64>>> {
+    state.session().sample_values(image, x, y).map_err(view)
+}
+
+#[tauri::command(async)]
+fn image_calibration(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+) -> CommandResult<CalibrationQuery> {
+    state.session().image_calibration(image).map_err(view)
+}
+
+#[tauri::command(async)]
+fn measure_image(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    shape: MeasureShape,
+    unit: Option<String>,
+) -> CommandResult<Measurement> {
+    state
+        .session()
+        .measure_image(image, &shape, unit.as_deref())
+        .map_err(view)
+}
+
+#[tauri::command(async)]
+fn pin_image(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    label: String,
+) -> CommandResult<PinnedImage> {
+    state.session().pin_image(image, label).map_err(view)
+}
+
+#[tauri::command(async)]
+fn unpin_image(state: State<'_, AppState>, image: ImageHandle) -> CommandResult<()> {
+    state.session().unpin_image(image).map_err(view)
+}
+
+#[tauri::command(async)]
+fn pinned_images(state: State<'_, AppState>) -> Vec<PinnedImage> {
+    state.session().pinned_images()
+}
+
+/// Run overlays of another frame, drawn over an image through a placement
+/// the run found (`placements_for`). Stateless.
+#[tauri::command(async)]
+fn place_overlays(overlays: Vec<Overlay>, placement: Placement) -> CommandResult<Vec<Overlay>> {
+    ov_session::place_overlays(&overlays, &placement).map_err(view)
+}
+
+#[tauri::command(async)]
+fn copy_nodes(
+    state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
+    nodes: Vec<NodeId>,
+) -> CommandResult<Fragment> {
+    state
+        .session()
+        .copy_nodes(subgraph.as_ref(), &nodes)
+        .map_err(view)
+}
+
+#[tauri::command(async)]
+fn paste_commands(
+    state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
+    fragment: Fragment,
+    offset: Position,
+) -> CommandResult<Vec<EditCommand>> {
+    state
+        .session()
+        .paste_commands(subgraph.as_ref(), &fragment, offset)
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn undo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
     let mut session = state.session();
@@ -223,6 +412,188 @@ fn run_workflow(state: State<'_, AppState>) -> CommandResult<RunView> {
     state.session().finish_run(outcome).map_err(view)
 }
 
+/// Runs the workflow under the debugger (`docs/debugging.md`): the one
+/// real run, paused at `breakpoints` (and before its first node with
+/// `pause_at_start`). Returns when the run ends; meanwhile `debug_state`
+/// shows where it waits, `debug_command` moves it on and `cancel_run`
+/// stops it.
+#[tauri::command(async)]
+fn debug_workflow(
+    state: State<'_, AppState>,
+    breakpoints: Vec<Breakpoint>,
+    pause_at_start: bool,
+    run_to: Option<Breakpoint>,
+) -> CommandResult<RunView> {
+    let control = DebugControl::new(breakpoints, pause_at_start);
+    if let Some(target) = run_to {
+        control.run_to(target);
+    }
+    let job = state
+        .session()
+        .begin_run_with(&ov_session::RunRequest {
+            debug: Some(Arc::clone(&control)),
+            ..Default::default()
+        })
+        .map_err(view)?;
+    *state.debug() = Some(DebugRun {
+        control: Arc::clone(&control),
+        shown: None,
+    });
+    let outcome = job.execute();
+    {
+        // A newer debug run replaced this one's control: leave it alone.
+        let mut debug = state.debug();
+        if debug
+            .as_ref()
+            .is_some_and(|run| Arc::ptr_eq(&run.control, &control))
+        {
+            *debug = None;
+        }
+    }
+    state.session().finish_run(outcome).map_err(view)
+}
+
+/// Where the debug run waits, with the values of its graph; `None` while
+/// it runs or when there is none.
+#[tauri::command(async)]
+fn debug_state(state: State<'_, AppState>) -> Option<PauseView> {
+    let mut debug = state.debug();
+    let run = debug.as_mut()?;
+    let Some(point) = run.control.paused() else {
+        run.shown = None;
+        return None;
+    };
+    if let Some(shown) = run.shown.as_ref().filter(|s| s.sequence == point.sequence) {
+        return Some(shown.clone());
+    }
+    let shown = state.session().pause_view(point);
+    run.shown = Some(shown.clone());
+    Some(shown)
+}
+
+/// Continues, steps or pauses the debug run; false when the command does
+/// not apply (no debug run, or a step while it is running).
+#[tauri::command(async)]
+fn debug_command(state: State<'_, AppState>, command: DebugCommand) -> bool {
+    state
+        .debug()
+        .as_ref()
+        .is_some_and(|run| run.control.command(command))
+}
+
+/// Runs the debug run in progress on to `target` and pauses there once;
+/// false when there is no debug run.
+#[tauri::command(async)]
+fn debug_run_to(state: State<'_, AppState>, target: Breakpoint) -> bool {
+    match state.debug().as_ref() {
+        Some(run) => {
+            run.control.run_to(target);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Replaces the breakpoints of the debug run in progress, if any.
+#[tauri::command(async)]
+fn set_breakpoints(state: State<'_, AppState>, breakpoints: Vec<Breakpoint>) {
+    if let Some(run) = state.debug().as_ref() {
+        run.control.set_breakpoints(breakpoints);
+    }
+}
+
+fn dataset_error(error: ov_session::DatasetError) -> ErrorView {
+    view(SessionError::Dataset(error))
+}
+
+/// Creates a dataset manifest and opens it; an existing file is not replaced.
+#[tauri::command(async)]
+fn new_dataset(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> CommandResult<DatasetView> {
+    let open = OpenDataset::create(Path::new(&path), &name).map_err(dataset_error)?;
+    let shown = open.view();
+    *state.dataset() = Some(open);
+    Ok(shown)
+}
+
+#[tauri::command(async)]
+fn open_dataset(state: State<'_, AppState>, path: String) -> CommandResult<DatasetView> {
+    let open = OpenDataset::open(Path::new(&path)).map_err(dataset_error)?;
+    let shown = open.view();
+    *state.dataset() = Some(open);
+    Ok(shown)
+}
+
+#[tauri::command(async)]
+fn close_dataset(state: State<'_, AppState>) {
+    *state.dataset() = None;
+}
+
+#[tauri::command(async)]
+fn get_dataset(state: State<'_, AppState>) -> Option<DatasetView> {
+    state.dataset().as_ref().map(OpenDataset::view)
+}
+
+/// Applies and saves one change to the open dataset.
+#[tauri::command(async)]
+fn edit_dataset(state: State<'_, AppState>, edit: DatasetEdit) -> CommandResult<DatasetView> {
+    let mut dataset = state.dataset();
+    let Some(open) = dataset.as_mut() else {
+        return Err(view(SessionError::Batch("no dataset is open".into())));
+    };
+    open.edit(edit).map_err(dataset_error)?;
+    Ok(open.view())
+}
+
+/// Runs the document's workflow over samples of the open dataset. The
+/// session is locked only to prepare the batch; results are polled with
+/// `batch_progress` and the batch stopped with `cancel_batch`.
+#[tauri::command(async)]
+fn run_batch(state: State<'_, AppState>, request: BatchRequest) -> CommandResult<BatchReport> {
+    let job = {
+        let dataset = state.dataset();
+        let Some(open) = dataset.as_ref() else {
+            return Err(view(SessionError::Batch("no dataset is open".into())));
+        };
+        state
+            .session()
+            .begin_batch(open.dataset(), &open.folder(), &request, Default::default())
+            .map_err(view)?
+    };
+    let cancel = CancellationToken::new();
+    let progress = Arc::new(Mutex::new(BatchProgress {
+        total: u32::try_from(job.len()).unwrap_or(u32::MAX),
+        results: Vec::new(),
+    }));
+    *state.batch() = Some(BatchRun {
+        cancel: cancel.clone(),
+        progress: Arc::clone(&progress),
+    });
+    let report = job.execute(&cancel, |result| {
+        lock(&progress).results.push(result.clone())
+    });
+    *state.batch() = None;
+    Ok(report)
+}
+
+#[tauri::command(async)]
+fn batch_progress(state: State<'_, AppState>) -> Option<BatchProgress> {
+    state
+        .batch()
+        .as_ref()
+        .map(|run| lock(&run.progress).clone())
+}
+
+#[tauri::command(async)]
+fn cancel_batch(state: State<'_, AppState>) {
+    if let Some(run) = state.batch().as_ref() {
+        run.cancel.cancel();
+    }
+}
+
 #[tauri::command(async)]
 fn cancel_run(state: State<'_, AppState>) {
     state.session().cancel_run();
@@ -234,13 +605,45 @@ fn run_progress(state: State<'_, AppState>) -> Option<RunProgressView> {
     state.session().run_progress()
 }
 
+/// Whether the frontend installs its read-only test interface
+/// (`window.__openvisionTest`, see `src/lib/viewer/probe.ts`): only in a
+/// debug build started for the end-to-end scenarios, i.e. with
+/// `OV_E2E_DEVTOOLS_PORT` set. Release builds always answer `false`.
+#[tauri::command]
+fn test_interface() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("OV_E2E_DEVTOOLS_PORT").is_some()
+}
+
+/// The next scripted answer to a file dialog, for the end-to-end scenarios:
+/// only in a debug build started with `OV_E2E_DEVTOOLS_PORT` and
+/// `OV_E2E_DIALOG_ANSWERS` (a file holding a JSON array of answers: a path,
+/// a list of paths or null for a cancelled dialog). The first answer is
+/// taken from the file. `None` when no answer is scripted: the frontend
+/// then shows the real dialog.
+#[tauri::command]
+fn e2e_dialog_answer() -> Option<serde_json::Value> {
+    if !test_interface() {
+        return None;
+    }
+    let file = std::env::var_os("OV_E2E_DIALOG_ANSWERS")?;
+    let text = std::fs::read_to_string(&file).ok()?;
+    let mut answers: Vec<serde_json::Value> = serde_json::from_str(&text).ok()?;
+    if answers.is_empty() {
+        return None;
+    }
+    let answer = answers.remove(0);
+    std::fs::write(&file, serde_json::to_string(&answers).ok()?).ok()?;
+    Some(serde_json::json!({ "answer": answer }))
+}
+
 #[tauri::command(async)]
 fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
     state.session().last_run().cloned()
 }
 
 /// Answers `ovimage://localhost/<handle>?max=<pixels>` with the binary
-/// preview described in `ov_session::encode_preview`.
+/// preview described in `ov_session::encode_preview`, and
+/// `…/<handle>?x=&y=&w=&h=&level=` with a region (`ov_session::encode_region`).
 fn image_response(
     state: &AppState,
     path: &str,
@@ -258,22 +661,63 @@ fn image_response(
             .body(Cow::Owned(body))
             .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[][..])))
     };
-    let (handle, max_dimension) = match parse_preview_request(path, query) {
+    // A dataset thumbnail: `…/sample/<id>?max=<pixels>`.
+    if let Some(sample) = path.trim_start_matches('/').strip_prefix("sample/") {
+        let max = query
+            .unwrap_or_default()
+            .split('&')
+            .find_map(|pair| pair.strip_prefix("max="))
+            .and_then(|max| max.parse::<u32>().ok())
+            .unwrap_or(96);
+        // Only the file is looked up under the lock; it is read without it.
+        let file = match state.dataset().as_ref() {
+            Some(open) => open.sample_file(&SampleId(sample.to_string())),
+            None => {
+                return respond(
+                    StatusCode::NOT_FOUND,
+                    "text/plain",
+                    b"no dataset is open".to_vec(),
+                );
+            }
+        };
+        let read = |path: &Path| ov_std::read_image(path).map_err(|e| e.to_string());
+        return match file.and_then(|file| ov_session::thumbnail(&file, max, &read)) {
+            Ok(body) => respond(StatusCode::OK, "application/octet-stream", body),
+            Err(error) => respond(
+                StatusCode::NOT_FOUND,
+                "text/plain",
+                error.to_string().into_bytes(),
+            ),
+        };
+    }
+    let request = match parse_image_request(path, query) {
         Ok(request) => request,
         Err(message) => {
             return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
         }
     };
+    let handle = match request {
+        ImageRequest::Preview { handle, .. } | ImageRequest::Region { handle, .. } => handle,
+    };
     // Hold the lock only to take a reference-counted clone of the image.
-    let image = state.session().image(handle);
-    match image {
-        Ok(image) => respond(
-            StatusCode::OK,
-            "application/octet-stream",
-            encode_preview(&image, max_dimension),
-        ),
+    let image = match state.session().image(handle) {
+        Ok(image) => image,
+        Err(error) => {
+            return respond(
+                StatusCode::NOT_FOUND,
+                "text/plain",
+                error.to_string().into_bytes(),
+            );
+        }
+    };
+    let body = match request {
+        ImageRequest::Preview { max_dimension, .. } => Ok(encode_preview(&image, max_dimension)),
+        ImageRequest::Region { region, .. } => encode_region(&image, &region),
+    };
+    match body {
+        Ok(body) => respond(StatusCode::OK, "application/octet-stream", body),
         Err(error) => respond(
-            StatusCode::NOT_FOUND,
+            StatusCode::BAD_REQUEST,
             "text/plain",
             error.to_string().into_bytes(),
         ),
@@ -327,12 +771,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             eprintln!("warning: cannot open `{}`: {error}", path.display());
         }
     }
+    // A dataset given after the workflow is open in the Dataset tab.
+    let dataset = std::env::args_os()
+        .nth(2)
+        .map(PathBuf::from)
+        .and_then(|path| match OpenDataset::open(&path) {
+            Ok(open) => Some(open),
+            Err(error) => {
+                eprintln!("warning: cannot open dataset `{}`: {error}", path.display());
+                None
+            }
+        });
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState {
-            session: Mutex::new(session),
-        })
+        .manage(AppState::new(session, dataset))
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             // Converting pixels is CPU work: keep it off the UI thread.
@@ -357,6 +810,19 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             literal_overlays,
             placements_for,
             move_handle,
+            create_geometry,
+            image_histogram,
+            image_profile,
+            relate_images,
+            image_calibration,
+            sample_values,
+            measure_image,
+            pin_image,
+            unpin_image,
+            pinned_images,
+            copy_nodes,
+            paste_commands,
+            place_overlays,
             undo,
             redo,
             update_layout,
@@ -364,6 +830,22 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             cancel_run,
             run_progress,
             get_last_run,
+            debug_workflow,
+            debug_state,
+            debug_command,
+            debug_run_to,
+            new_from_template,
+            e2e_dialog_answer,
+            set_breakpoints,
+            new_dataset,
+            open_dataset,
+            close_dataset,
+            get_dataset,
+            edit_dataset,
+            run_batch,
+            batch_progress,
+            cancel_batch,
+            test_interface,
         ])
         .run(context())?;
     Ok(())
@@ -383,9 +865,7 @@ mod tests {
         let mut session = Session::new(Arc::new(build_registry().unwrap()));
         session.open(&example).unwrap();
         let run = session.run().unwrap();
-        let state = AppState {
-            session: Mutex::new(session),
-        };
+        let state = AppState::new(session, None);
         (state, run)
     }
 
@@ -451,6 +931,23 @@ mod tests {
             body.len(),
             PREVIEW_HEADER_LEN + (field(2) * field(3) * 4) as usize
         );
+    }
+
+    #[test]
+    fn a_region_is_served_at_full_resolution_in_its_own_channels() {
+        let (state, run) = state_after_run();
+        let info = first_image(&run);
+        let path = format!("/{}", info.handle.0);
+        let response = image_response(&state, &path, Some("x=0&y=0&w=2&h=1&level=0"));
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.body();
+        assert_eq!(&body[..4], &ov_session::REGION_MAGIC);
+        let field =
+            |index: usize| u32::from_le_bytes(body[index * 4..index * 4 + 4].try_into().unwrap());
+        let channels = field(9) as usize;
+        assert_eq!(body.len(), ov_session::REGION_HEADER_LEN + 2 * channels);
+        let outside = image_response(&state, &path, Some("x=99999&y=0&w=1&h=1"));
+        assert_eq!(outside.status(), StatusCode::BAD_REQUEST);
     }
 
     #[test]

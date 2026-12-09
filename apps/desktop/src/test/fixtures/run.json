@@ -1,4 +1,5 @@
 {
+  "inputs_revision": 1,
   "nested_outputs": {},
   "node_outputs": {
     "compare": [
@@ -23,6 +24,7 @@
     "gray": [
       {
         "image": {
+          "calibration": null,
           "format": "gray8",
           "frame": "image",
           "handle": 2,
@@ -30,6 +32,22 @@
           "origin_x": 0.0,
           "origin_y": 0.0,
           "source": 5969689685003222,
+          "to_frame": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
+          "to_source": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
           "width": 4
         },
         "port": "image",
@@ -47,6 +65,7 @@
     "invert": [
       {
         "image": {
+          "calibration": null,
           "format": "gray8",
           "frame": "image",
           "handle": 3,
@@ -54,6 +73,22 @@
           "origin_x": 0.0,
           "origin_y": 0.0,
           "source": 5969689685003222,
+          "to_frame": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
+          "to_source": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
           "width": 4
         },
         "port": "image",
@@ -71,6 +106,7 @@
     "load": [
       {
         "image": {
+          "calibration": null,
           "format": "rgb8",
           "frame": "image",
           "handle": 1,
@@ -78,6 +114,22 @@
           "origin_x": 0.0,
           "origin_y": 0.0,
           "source": 5969689685003222,
+          "to_frame": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
+          "to_source": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
           "width": 4
         },
         "port": "image",
@@ -102,6 +154,7 @@
     "threshold": [
       {
         "image": {
+          "calibration": null,
           "format": "gray8",
           "frame": "image",
           "handle": 4,
@@ -109,6 +162,22 @@
           "origin_x": 0.0,
           "origin_y": 0.0,
           "source": 5969689685003222,
+          "to_frame": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
+          "to_source": {
+            "a": 1.0,
+            "b": 0.0,
+            "c": 0.0,
+            "d": 1.0,
+            "tx": 0.0,
+            "ty": 0.0
+          },
           "width": 4
         },
         "port": "image",

@@ -109,6 +109,27 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "check_width": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.logic.and",
+        "std.math.abs",
+        "std.math.max"
+      ],
+      "nodes": 3,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "each",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "all": {
@@ -204,6 +225,10 @@
     }
   },
   "path": "width_tolerances.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {
     "check_width": {
@@ -256,7 +281,7 @@
   "workflow": {
     "description": "Checks every measured width against a nominal value: a loop over a list that maps (deviations), filters (the widths within tolerance) and reduces (the worst deviation).",
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "nominal": {
         "default": 10.0,

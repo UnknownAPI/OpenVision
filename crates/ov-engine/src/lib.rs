@@ -7,6 +7,7 @@
 
 pub mod bench;
 pub mod compile;
+pub mod debug;
 pub mod execute;
 mod ops;
 pub mod projection;
@@ -21,6 +22,10 @@ pub use bench::{
 pub use compile::{
     BindingDependencies, CompileResult, GraphAnalysis, NodeTypes, OperationBody, Plan,
     binding_dependencies, compile, describe_diagnostic, operation_definition, rewrite_expression,
+};
+pub use debug::{
+    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, FrameValues, PausePoint,
+    PauseReason,
 };
 pub use execute::{
     Budget, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport, NodeStatus,

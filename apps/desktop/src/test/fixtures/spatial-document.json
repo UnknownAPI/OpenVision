@@ -35,6 +35,26 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "inner": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.circle.make",
+        "std.image.load"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "call",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "box": {
@@ -89,7 +109,7 @@
   },
   "layout_dirty": true,
   "layout_warning": null,
-  "migrated_from": null,
+  "migrated_from": 3,
   "node_types": {
     "box": {
       "expressions": {},
@@ -157,6 +177,10 @@
     }
   },
   "path": "spatial.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 1,
   "subgraphs": {
     "inner": {
@@ -194,7 +218,7 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {},
     "name": "Spatial",
     "nodes": {

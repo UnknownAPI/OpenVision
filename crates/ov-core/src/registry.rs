@@ -17,7 +17,7 @@ use crate::core_types::{self, CoreExtension};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
-use crate::overlay::{Overlay, OverlayDefinition, Placement};
+use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -487,7 +487,7 @@ pub struct Registry {
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
-    overlays: BTreeMap<TypeId, OverlayDefinition>,
+    overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
 }
 
@@ -581,7 +581,8 @@ impl Registry {
             if let Some(overlay) = overlays.remove(&definition.id) {
                 definition.overlay = overlay.support();
                 definition.placement = overlay.places();
-                staged.overlays.insert(definition.id.clone(), overlay);
+                definition.creation = overlay.creation();
+                Arc::make_mut(&mut staged.overlays).insert(definition.id.clone(), overlay);
             }
             // Field defaults are decoded during validation; the type's own
             // invariants are known before then.
@@ -1043,43 +1044,13 @@ impl Registry {
     /// most [`MAX_OVERLAYS`]. The first error of a draw function is
     /// returned instead.
     pub fn overlays_of(&self, value: &Value) -> Result<Vec<Overlay>, String> {
-        let mut found = Vec::new();
-        self.collect_overlays(value, &mut found, 0)?;
-        Ok(found)
+        self.overlay_resolver().overlays_of(value)
     }
 
-    fn collect_overlays(
-        &self,
-        value: &Value,
-        found: &mut Vec<Overlay>,
-        depth: usize,
-    ) -> Result<(), String> {
-        if found.len() >= MAX_OVERLAYS || depth > crate::types::MAX_TYPE_DEPTH {
-            return Ok(());
-        }
-        if let Some(overlay) = value.value_type().id().and_then(|id| self.overlays.get(id)) {
-            found.push(overlay.draw(value)?);
-            return Ok(());
-        }
-        match value {
-            Value::List(list) => {
-                for item in list.items() {
-                    self.collect_overlays(item, found, depth + 1)?;
-                }
-            }
-            Value::Optional(optional) => {
-                if let Some(inner) = optional.value() {
-                    self.collect_overlays(inner, found, depth + 1)?;
-                }
-            }
-            Value::Struct(structure) => {
-                for (_, field) in structure.fields() {
-                    self.collect_overlays(field, found, depth + 1)?;
-                }
-            }
-            _ => {}
-        }
-        Ok(())
+    /// What resolves overlays without the registry: the compiled plan gives
+    /// it to nodes that draw values (rendering overlays into an image).
+    pub fn overlay_resolver(&self) -> OverlayResolver {
+        OverlayResolver::new(self.overlays.clone())
     }
 
     /// The placement a value stands for, when its own type registered one
@@ -1108,6 +1079,24 @@ impl Registry {
         let moved = overlay.move_handle(value, handle, x, y)?;
         self.value_check(&ty).check(&moved, &ty)?;
         Ok(moved)
+    }
+
+    /// Creates a value of type `ty` in `frame` from the points of its
+    /// creation gesture ([`OverlayDefinition::with_creation`]), checked
+    /// against the type and its invariants.
+    pub fn create_value(
+        &self,
+        ty: &TypeId,
+        frame: &str,
+        points: &[[f64; 2]],
+    ) -> Result<Value, String> {
+        let Some(overlay) = self.overlays.get(ty) else {
+            return Err(format!("values of `{ty}` have no overlay"));
+        };
+        let created = overlay.create(frame, points)?;
+        let declared = Type::from(ty.clone());
+        self.value_check(&declared).check(&created, &declared)?;
+        Ok(created)
     }
 
     /// Checks the registered invariants of the value's own type (not of

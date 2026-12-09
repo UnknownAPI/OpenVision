@@ -4,7 +4,18 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { MeasureShape } from '$lib/bindings/MeasureShape';
+import type { Measurement } from '$lib/bindings/Measurement';
+import type { BatchProgress } from '$lib/bindings/BatchProgress';
+import type { BatchReport } from '$lib/bindings/BatchReport';
+import type { BatchRequest } from '$lib/bindings/BatchRequest';
+import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { Catalog } from '$lib/bindings/Catalog';
+import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
+import type { DatasetView } from '$lib/bindings/DatasetView';
+import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -12,7 +23,12 @@ import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Fragment } from '$lib/bindings/Fragment';
+import type { Histogram } from '$lib/bindings/Histogram';
+import type { Position } from '$lib/bindings/Position';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
+import type { PixelRect } from '$lib/bindings/PixelRect';
 import type { Placement } from '$lib/bindings/Placement';
 import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
@@ -22,17 +38,21 @@ import type { Overlay } from '$lib/bindings/Overlay';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Type } from '$lib/bindings/Type';
-import type { Preview } from './preview';
+import type { Preview, Region, RegionRequest } from './preview';
 
 export interface Backend {
   getCatalog(): Promise<Catalog>;
   getDocument(): Promise<DocumentState>;
   newDocument(): Promise<DocumentState>;
   openDocument(path: string): Promise<DocumentState>;
+  /** A new workflow file `target` with the content of `template`, which is never written. */
+  newFromTemplate(template: string, target: string): Promise<DocumentState>;
   /**
    * `null` saves to the document's current path. Refused with
    * `externally_modified` when another program changed the file, unless
@@ -73,6 +93,8 @@ export interface Backend {
    * nothing.
    */
   literalOverlays(type: Type, literal: Literal, placement?: Placement | null): Promise<Overlay[]>;
+  /** Overlays of the placement's `from` frame, in its `to` frame (`ov_session::place_overlays`). */
+  placeOverlays(overlays: Overlay[], placement: Placement): Promise<Overlay[]>;
   /**
    * The constant with handle `handle` of its overlay moved to (x, y) in its
    * frame, or in the frame a placement maps it to (the point is mapped back,
@@ -85,6 +107,13 @@ export interface Backend {
    * `image` (fixtures, transforms); a stale one carries a problem.
    */
   placementsFor(image: ImageHandle, frame: string): Promise<PlacementCandidate[]>;
+  /**
+   * The literal of a value of `type` created from the points of its
+   * creation gesture (`TypeDefinition.creation`), in image frame `frame`;
+   * through a placement it is created in the placement's own frame.
+   * Changes nothing: the caller applies it as one edit.
+   */
+  createGeometry(type: Type, frame: string, points: [number, number][], placement?: Placement | null): Promise<Literal>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;
@@ -93,11 +122,89 @@ export interface Backend {
   /** What the run in progress has done so far; `null` when none is running. */
   runProgress(): Promise<RunProgressView | null>;
   getLastRun(): Promise<RunView | null>;
+  /**
+   * Runs the workflow under the debugger (docs/debugging.md); answers when
+   * the run ends, like `runWorkflow`. Meanwhile `debugState` tells where it
+   * waits and `debugCommand` moves it on; `cancelRun` stops it.
+   */
+  debugWorkflow(breakpoints: Breakpoint[], pauseAtStart: boolean, runTo?: Breakpoint | null): Promise<RunView>;
+  /** Where the debug run waits; `null` while it runs or when there is none. */
+  debugState(): Promise<PauseView | null>;
+  /** False when the command does not apply (a step while running). */
+  debugCommand(command: DebugCommand): Promise<boolean>;
+  /** Replaces the breakpoints of the debug run in progress. */
+  setBreakpoints(breakpoints: Breakpoint[]): Promise<void>;
+  /** Runs the debug run on to `target` and pauses there once; false without a debug run. */
+  debugRunTo(target: Breakpoint): Promise<boolean>;
   /** Fetches pixels for an image handle over the binary preview channel. */
   fetchPreview(handle: ImageHandle, maxDimension?: number): Promise<Preview>;
+  /**
+   * Fetches a rectangle of an image's source pixels, reduced by 2^level,
+   * in its own channels (`ov_session::encode_region`): the tiles of a
+   * large image and exact pixel values.
+   */
+  fetchRegion(handle: ImageHandle, region: RegionRequest): Promise<Region>;
+  /**
+   * Histograms of every channel of an image of the last run, from its
+   * source pixels, over a rectangle of pixels (`null`: the whole image).
+   */
+  imageHistogram(handle: ImageHandle, region: PixelRect | null): Promise<Histogram>;
+  /**
+   * The source values along a segment in pixel coordinates, one sample per
+   * pixel of length (nearest pixel).
+   */
+  imageProfile(handle: ImageHandle, from: [number, number], to: [number, number]): Promise<Profile>;
+  /** How image `a` relates to image `b` in space: what linked views follow (`ov_session::relate`). */
+  relateImages(a: ImageHandle, b: ImageHandle): Promise<ImageRelation>;
+  /** Whether an image is calibrated and what can be measured physically in it. */
+  imageCalibration(handle: ImageHandle): Promise<CalibrationQuery>;
+  /** Exact values of pixel (x, y), one per channel (NaN: no value); `null` outside the image. */
+  sampleValues(handle: ImageHandle, x: number, y: number): Promise<number[] | null>;
+  /** Measures a shape in pixel coordinates, in pixels and where possible in `unit` (exploratory). */
+  measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null): Promise<Measurement>;
+  /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
+  pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;
+  unpinImage(handle: ImageHandle): Promise<void>;
+  pinnedImages(): Promise<PinnedImage[]>;
+  /** The nodes `nodes` of the graph `subgraph` (`null`: the workflow's), as a fragment to paste. Changes nothing. */
+  copyNodes(subgraph: SubgraphId | null, nodes: NodeId[]): Promise<Fragment>;
+  /**
+   * The commands that paste `fragment` into a graph with fresh ids,
+   * `offset` away from where its nodes were. Changes nothing: apply them
+   * as one batch.
+   */
+  pasteCommands(subgraph: SubgraphId | null, fragment: Fragment, offset: Position): Promise<EditCommand[]>;
+  /** Creates a dataset manifest (never replacing a file) and opens it. */
+  newDataset(path: string, name: string): Promise<DatasetView>;
+  openDataset(path: string): Promise<DatasetView>;
+  closeDataset(): Promise<void>;
+  getDataset(): Promise<DatasetView | null>;
+  /** Applies and saves one change to the open dataset (no undo). */
+  editDataset(edit: DatasetEdit): Promise<DatasetView>;
+  /**
+   * Runs the document's workflow once per sample of the open dataset;
+   * resolves when the batch has finished or was cancelled.
+   */
+  runBatch(request: BatchRequest): Promise<BatchReport>;
+  /** The results of the batch in progress so far; `null` when none runs. */
+  batchProgress(): Promise<BatchProgress | null>;
+  cancelBatch(): Promise<void>;
   pickOpenPath(): Promise<string | null>;
   pickSavePath(suggested: string | null): Promise<string | null>;
+  /** A dataset manifest to open (`create`: a new file to create). */
+  pickDatasetPath(create: boolean): Promise<string | null>;
+  /** A folder of images to import. */
+  pickFolder(): Promise<string | null>;
+  /** Image files to import. */
+  pickImageFiles(): Promise<string[] | null>;
+  /** A small picture of a sample of the open dataset (at most `maxDimension` pixels on its longer edge). */
+  fetchThumbnail(sample: string, maxDimension: number): Promise<Preview>;
   confirm(message: string): Promise<boolean>;
+  /**
+   * Whether the read-only test interface is installed (`viewer/probe.ts`):
+   * true only in a debug build started for the end-to-end scenarios.
+   */
+  testInterface(): Promise<boolean>;
 }
 
 /** A structured failure reported by the backend. */

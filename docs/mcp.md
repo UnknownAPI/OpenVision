@@ -80,26 +80,41 @@ The server lists only the tools its profile allows. Every tool carries
 | `describe` | read | The full definition of one node, type, function (all signatures), operation, extension, agent tool or the expression language. |
 | `list_files` | read | Workflow (`.ovflow.json`) and test suite (`.ovtest.json`) files under the roots; paginated. |
 | `open_workflow` | read | Opens a workflow file as a document (`d1`, `d2`, …). |
-| `new_workflow` | read | Opens an empty document. |
 | `list_documents` | read | Open documents with revision, dirty flag, validity and last run status. |
 | `close_workflow` | read | Closes a document; refuses with `unsaved-changes` unless `discard_changes`. |
 | `inspect_workflow` | read | Views of a document; see below. |
 | `check_expression` | read | Compiles an expression for a target without changing anything. |
 | `literal_overlays` | read | How a value of a spatial type is drawn, optionally placed into another frame. |
 | `move_handle` | read | The value after a handle is dragged to a point. Nothing changes; apply the result with `edit_workflow`. |
+| `create_geometry` | read | A value made from points the way a person draws it (the type's `creation` gesture in `search_catalog`), optionally through a placement. Nothing changes; apply the result with `edit_workflow`. |
+| `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
+| `sample_image` | read | A PNG preview of one dataset sample's image file (under a root) without running anything. |
+| `get_output` | read | The outputs of one node in the last run, nested ones as `call/0/node`. |
+| `get_image` | read | A PNG preview of an image of the last run, with its mapping to the source. |
+| `placements_for_image` | read | The poses of the last run that place a frame onto an image's frame. |
+| `image_histogram` | read | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
+| `pin_image` | read | Keeps an image of the last run across later runs under a new handle, or with `unpin` releases it; returns the pinned images. |
+| `image_profile` | read | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples), with the segment's length and angle (degrees, counter-clockwise from +x, y down) as an uncalibrated measurement. |
+| `relate_images` | read | How two images relate in space (ADR 0032): `same_acquisition`, `shared_frame` or `unrelated` with a coded problem; the pixel map from one to the other and what linked views can show exactly. |
+| `image_calibration` | read | Whether an image carries a valid calibration (identity, version, metres per frame unit), how its pixels map into its frame, which measurements can be physical, the length units. |
+| `sample_values` | read | The exact values of one pixel of an image of the last run (one per channel, null for no value): a raster overlay's mask, class or field value at a point, read through the handle of its values without transferring the raster. |
+| `measure_image` | read | Measures a segment, circle, rectangle or polygon given in pixel coordinates: pixel values always, physical values where the calibration and mapping make them exact, `limitation` otherwise. Exploratory: changes nothing. |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
+| `new_workflow` | edit | Opens an empty document (to be edited; nothing is written). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |
 | `undo`, `redo` | edit | One step, guarded by the expected revision. |
 | `run_workflow` | run | Runs a document with inputs, variables, a budget and cancellation. |
-| `get_output` | run | The outputs of one node in the last run, nested ones as `call/0/node`. |
-| `get_image` | run | A PNG preview of an image of the last run, with its mapping to the source. |
-| `placements_for_image` | run | The poses of the last run that place a frame onto an image's frame. |
+| `run_batch` | run | Runs a document once per dataset sample: accepted, rejected, invalid (with the failing node and code) and cancelled kept apart, and agreement with expected classifications. Every sample file must lie under a root. |
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
+| `edit_dataset` | write | Creates a dataset manifest (never over a file) or applies dataset edits, saved once or not at all; imported images must lie under a root. |
+| `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 
-`get_output`, `get_image` and `placements_for_image` read the results of a run,
-so they need `run` even though they change nothing.
+`get_output`, `get_image`, `placements_for_image`, `image_histogram`,
+`image_profile` and `pin_image` read the results of a run and change
+nothing on disk, so they need only `read`; with the read profile nothing has
+run, and they answer `no-run` or `stale-image`.
 
 ### Inspection views
 
@@ -114,6 +129,7 @@ input.
 | `compact` | The compact text projection; it names what it omits. |
 | `diagnostics` | Validity and diagnostics only. |
 | `interface` | Inputs, outputs and variables. |
+| `functions` | Every subgraph as a reusable function: the nodes that run it, the subgraphs it runs, the node types it uses ([subgraphs.md](subgraphs.md#subgraphs-as-reusable-functions)). |
 | `node` | One node (`node`, optionally `subgraph`). |
 | `neighbourhood` | One node, its neighbours up to `depth` (default 1, at most 10), the connections between them and `nodes_omitted`. |
 | `subgraph` | One subgraph's inspection. |
@@ -153,6 +169,8 @@ never a protocol error:
 | `run-failed` | A benchmark run did not complete, so nothing was measured. |
 | `invalid-workflow` | A test suite or benchmark of a workflow with errors (with diagnostics). |
 | `test-suite` | A test suite that cannot be read. |
+| `already-exists` | `edit_dataset` with `create` where a file exists. |
+| `unreadable-image` | `sample_image` could not decode the sample's file (the reader's message says why). |
 | `agent-tool-failed` | An extension tool refused its arguments or failed (a panic included). |
 | `internal` | The tool stopped unexpectedly. The document is unchanged. |
 
@@ -161,6 +179,9 @@ Codes from the backend pass through unchanged:
 - session errors as their kind, with `-` for `_`: `stale-image`,
   `externally-modified`, `run-input`, `nothing-to-undo`, …;
 - placement errors as their precise code: `frame-mismatch`, `stale-fixture`;
+- dataset errors as their code: `dataset-io`, `dataset-format`,
+  `unknown-sample`, `dataset-too-large`, `dataset-invalid`; a batch that
+  cannot be carried out (no or several boolean outputs) is `batch`;
 - patch errors as their patch code: `stale-revision`, `operation-rejected`,
   `not-executable`, … ([transactions.md](transactions.md)).
 
@@ -260,7 +281,11 @@ them `stale-image`.
 - `move_handle` returns the value after a handle moves to (x, y), together with
   its new overlays. **It changes nothing**: the agent applies the value with
   `edit_workflow` (`set_variable` or `set_binding`).
-- Both take an optional `placement`, a pose from `placements_for_image`. A
+- `create_geometry` makes a value from points as a person draws it: the
+  type's `creation` gesture (listed by `search_catalog`) says how many —
+  `click` one, `drag` two (start and end), `clicks` from `min` to `max`. It
+  changes nothing either.
+- All three take an optional `placement`, a pose from `placements_for_image`. A
   region defined in a part frame is then drawn in the image's frame, and a
   point given in the image's frame is mapped back. The value keeps its frame
   and type.
@@ -270,6 +295,61 @@ them `stale-image`.
   frames, or the error) and every placement. `get_output` returns the overlays
   themselves.
 - Original pixels are never changed.
+
+## Milestone 5 capabilities and the services behind them
+
+Every semantic operation added in M5 lives in `ov-session` (or `ov-engine`)
+with a headless test; the desktop's Tauri commands, the MCP handlers and
+`ov` call that one function and add only argument parsing, limits and
+presentation. No handler reimplements one.
+
+| Capability | Shared service | Desktop (Tauri) | MCP | `ov` |
+| --- | --- | --- | --- | --- |
+| Histogram of an image or region | `Session::image_histogram` | `image_histogram` | `image_histogram` | — |
+| Intensity profile | `Session::image_profile` | `image_profile` | `image_profile` | — |
+| Spatial relation of two images (linked views) | `ov_session::relate` / `Session::relate_images` | `relate_images` | `relate_images` | — |
+| Calibration of an image | `ov_session::calibration_of` / `Session::image_calibration` | `image_calibration` | `image_calibration` | — |
+| Value at a point (raster overlays, float fields) | `Session::sample_values` | `sample_values` | `sample_values` | — |
+| Exploratory measurement | `ov_session::measure` / `Session::measure_image` | `measure_image` | `measure_image` | — |
+| Pin an image across runs | `Session::pin_image` / `unpin_image` | `pin_image`, `unpin_image` | `pin_image` (pins released with the session) | — |
+| Move a handle of a value | `Session::move_handle` | `move_handle` | `move_handle` | — |
+| Create a value from drawn points | `Session::create_geometry` | `create_geometry` | `create_geometry` | — |
+| Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
+| Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |
+| Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch`, `cancel_batch` | `run_batch`; cancelling the request cancels the batch (the same token as `run_workflow`) | `ov batch` |
+| Functions (subgraph uses, duplication, categories) | `ov_session::function_index`, `duplicate_subgraph`, `set_subgraph` with `category` | in `DocumentState::functions`; `apply_edit` | view `functions`; `edit_workflow` | — |
+| A workflow from a template | `Session::new_from_template` | `new_from_template` | `new_from_template` | — (copy the file) |
+| Copy and paste | `Session::copy_nodes`, `paste_commands` | `copy_nodes`, `paste_commands` | — (an agent sends the commands directly) | — |
+| Debugging | `ov_engine::DebugControl`, `Session::pause_view` | `debug_workflow`, `debug_state`, `debug_command`, `set_breakpoints`, `debug_run_to` | not offered (interactive) | — |
+| Dataset sample images | `OpenDataset::sample_file`, `thumbnail` with the host's reader | `ovimage://…/sample/<id>` | `sample_image` (PNG preview, file under a root) | — |
+| Recompute policy | `ov_session::recompute_policy` | in `DocumentState::recompute` | in the document state | — |
+
+Presentation only, with no semantic service and nothing to offer agents:
+viewer zoom, pan and tiles, overlay layer visibility, order and style,
+comparison panes and linked views, visual node groups and their colours,
+canvas notes, aligning nodes and the undo of layout steps (layout sidecar,
+reached through layout updates, never the workflow).
+
+### Audit (2026-12-09)
+
+Every tool's permission was compared with this page and
+[agent-permissions.md](agent-permissions.md); the code is the reference.
+Corrections: `new_workflow` needs `edit` (an empty document only makes sense
+to edit), and the tools that read results (`get_output`, `get_image`,
+`placements_for_image`, `image_histogram`, `image_profile`, `pin_image`)
+need only `read` — with the read profile nothing has run, so they have
+nothing to return. Gap closed: `sample_image`. Not offered, deliberately:
+debugging (interactive), copy and paste (an agent sends the commands),
+layout. Protocol-level tests (`crates/ov-mcp/tests/stdio.rs`, the binary
+spawned and spoken to over stdio with the rmcp client):
+`the_milestone_5_tools_answer_over_stdio_within_their_profiles` lists every
+tool with a description and object schema, checks what the read profile
+lists and refuses, and calls `read_dataset`, `sample_image`,
+`image_histogram`, `image_profile` (and its `analysis-too-long`),
+`pin_image` (served after another run), `run_batch`, `edit_dataset` and
+`new_from_template` (and `file-exists`) with the write profile. Batch
+cancellation over the protocol is wired but tested only for
+`run_workflow` (`cancelling_a_request_stops_the_run`).
 
 ## Desktop and agent coordination
 

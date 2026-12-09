@@ -7,13 +7,15 @@
 //! stable names (`center`, `corner`, `radius`, `rotate`, `start`, `end`,
 //! `v0`, `v1`, …).
 
-use ov_core::{Overlay, OverlayDefinition, Placement, Registrar, Shape, Value};
+use ov_core::{
+    FieldId, Gesture, HandleRole, Overlay, OverlayDefinition, Placement, Registrar, Shape, Value,
+};
 
 use crate::fixtures::{FIXTURE, Fixture};
 use crate::frames::{TRANSFORM, Tf};
 use crate::geometry::{
-    CIRCLE, DEFAULT_FRAME, LINE, P, POINT, POLYGON, RECTANGLE, ROTATED_RECTANGLE, SEGMENT, corners,
-    frame_of, number,
+    CIRCLE, DEFAULT_FRAME, LINE, P, POINT, POLYGON, RECTANGLE, ROTATED_RECTANGLE, SEGMENT,
+    circle_value, corners, frame_of, number, point, polygon_value,
 };
 use crate::quantities::degrees_value;
 use crate::regions::{REGION, Region};
@@ -71,6 +73,48 @@ fn moved(point: &Value, to: P) -> Result<Value, String> {
         point,
         &[("x", Value::Float(to.x)), ("y", Value::Float(to.y))],
     )
+}
+
+/// Most vertices a polygon drawn by clicking can have.
+const MAX_CLICKED_VERTICES: u32 = 10_000;
+
+fn at(points: &[[f64; 2]], i: usize) -> Result<P, String> {
+    points
+        .get(i)
+        .map(|[x, y]| P { x: *x, y: *y })
+        .ok_or_else(|| format!("point {i} is missing"))
+}
+
+/// A rectangle dragged from one corner to the opposite one, axis-aligned
+/// (also for a rotated rectangle, whose angle is then zero).
+fn dragged_rectangle(frame: &str, points: &[[f64; 2]], rotated: bool) -> Result<Value, String> {
+    let (a, b) = (at(points, 0)?, at(points, 1)?);
+    let center = a.add(b).scale(0.5);
+    let mut fields = vec![
+        (
+            FieldId::from_static("center"),
+            point(center, frame).map_err(|e| e.message)?,
+        ),
+        (
+            FieldId::from_static("width"),
+            Value::Float((b.x - a.x).abs()),
+        ),
+        (
+            FieldId::from_static("height"),
+            Value::Float((b.y - a.y).abs()),
+        ),
+    ];
+    if rotated {
+        fields.push((FieldId::from_static("angle"), degrees_value(0.0)));
+    }
+    Ok(Value::structure(
+        if rotated {
+            ROTATED_RECTANGLE
+        } else {
+            RECTANGLE
+        },
+        fields,
+    ))
 }
 
 fn closed(points: &[P]) -> Shape {
@@ -140,10 +184,14 @@ impl Rect {
                 self.radians,
             )))
             .with_handle("center", "Centre", self.center.x, self.center.y)
-            .with_handle("corner", "Size", corner.x, corner.y);
+            .with_role(HandleRole::Move)
+            .with_handle("corner", "Size", corner.x, corner.y)
+            .with_role(HandleRole::Resize);
         if rotated {
             let edge = self.center.add(u.scale(self.width / 2.0));
-            overlay = overlay.with_handle("rotate", "Angle and width", edge.x, edge.y);
+            overlay = overlay
+                .with_handle("rotate", "Angle and width", edge.x, edge.y)
+                .with_role(HandleRole::Rotate);
         }
         overlay
     }
@@ -182,11 +230,15 @@ fn register_geometry(r: &mut Registrar) {
             let at = p(value)?;
             Ok(Overlay::new(frame(value))
                 .with_shape(Shape::Point { x: at.x, y: at.y })
-                .with_handle("point", "Point", at.x, at.y))
+                .with_handle("point", "Point", at.x, at.y)
+                .with_role(HandleRole::Move))
         })
         .with_handles(|value, handle, x, y| match handle {
             "point" => moved(value, P { x, y }),
             other => Err(format!("there is no handle `{other}`")),
+        })
+        .with_creation(Gesture::Click, |frame, points| {
+            point(at(points, 0)?, frame).map_err(|e| e.message)
         }),
     );
     r.register_overlay(
@@ -198,7 +250,9 @@ fn register_geometry(r: &mut Registrar) {
                     closed: false,
                 })
                 .with_handle("start", "Start", a.x, a.y)
-                .with_handle("end", "End", b.x, b.y))
+                .with_role(HandleRole::Vertex)
+                .with_handle("end", "End", b.x, b.y)
+                .with_role(HandleRole::Vertex))
         })
         .with_handles(|value, handle, x, y| match handle {
             "start" | "end" => replaced(
@@ -206,6 +260,21 @@ fn register_geometry(r: &mut Registrar) {
                 &[(handle, moved(field(value, handle)?, P { x, y })?)],
             ),
             other => Err(format!("there is no handle `{other}`")),
+        })
+        .with_creation(Gesture::Drag, |frame, points| {
+            Ok(Value::structure(
+                SEGMENT,
+                vec![
+                    (
+                        FieldId::from_static("start"),
+                        point(at(points, 0)?, frame).map_err(|e| e.message)?,
+                    ),
+                    (
+                        FieldId::from_static("end"),
+                        point(at(points, 1)?, frame).map_err(|e| e.message)?,
+                    ),
+                ],
+            ))
         }),
     );
     r.register_overlay(OverlayDefinition::new(LINE, |value| {
@@ -230,7 +299,9 @@ fn register_geometry(r: &mut Registrar) {
                     radius,
                 })
                 .with_handle("center", "Centre", c.x, c.y)
-                .with_handle("radius", "Radius", c.x + radius, c.y))
+                .with_role(HandleRole::Move)
+                .with_handle("radius", "Radius", c.x + radius, c.y)
+                .with_role(HandleRole::Resize))
         })
         .with_handles(|value, handle, x, y| {
             let to = P { x, y };
@@ -242,6 +313,11 @@ fn register_geometry(r: &mut Registrar) {
                 }
                 other => Err(format!("there is no handle `{other}`")),
             }
+        })
+        // Dragged from the centre out to the circle.
+        .with_creation(Gesture::Drag, |frame, points| {
+            let (c, edge) = (at(points, 0)?, at(points, 1)?);
+            circle_value(c, edge.sub(c).norm(), frame).map_err(|e| e.message)
         }),
     );
     r.register_overlay(
@@ -251,6 +327,9 @@ fn register_geometry(r: &mut Registrar) {
         .with_handles(|value, handle, x, y| match handle {
             "rotate" => Err("an axis-aligned rectangle has no angle".into()),
             _ => Rect::read(value, false)?.moved(value, handle, P { x, y }),
+        })
+        .with_creation(Gesture::Drag, |frame, points| {
+            dragged_rectangle(frame, points, false)
         }),
     );
     r.register_overlay(
@@ -259,6 +338,9 @@ fn register_geometry(r: &mut Registrar) {
         })
         .with_handles(|value, handle, x, y| {
             Rect::read(value, true)?.moved(value, handle, P { x, y })
+        })
+        .with_creation(Gesture::Drag, |frame, points| {
+            dragged_rectangle(frame, points, true)
         }),
     );
     r.register_overlay(
@@ -266,29 +348,66 @@ fn register_geometry(r: &mut Registrar) {
             let vertices = vertices(value)?;
             let mut overlay = Overlay::new(frame(value)).with_shape(closed(&vertices));
             for (i, v) in vertices.iter().enumerate() {
-                overlay = overlay.with_handle(&format!("v{i}"), &format!("Vertex {i}"), v.x, v.y);
+                overlay = overlay
+                    .with_handle(&format!("v{i}"), &format!("Vertex {i}"), v.x, v.y)
+                    .with_role(HandleRole::Vertex);
+            }
+            // Dragging the middle of an edge inserts a vertex there.
+            for (i, v) in vertices.iter().enumerate() {
+                let next = vertices[(i + 1) % vertices.len()];
+                overlay = overlay
+                    .with_handle(
+                        &format!("e{i}"),
+                        &format!("New vertex after {i}"),
+                        (v.x + next.x) / 2.0,
+                        (v.y + next.y) / 2.0,
+                    )
+                    .with_role(HandleRole::Insert);
             }
             Ok(overlay)
         })
         .with_handles(|value, handle, x, y| {
             let list = field(value, "vertices")?.as_list().ok_or("no vertices")?;
-            let index: usize = handle
-                .strip_prefix('v')
-                .and_then(|i| i.parse().ok())
-                .filter(|i| *i < list.len())
-                .ok_or_else(|| format!("there is no handle `{handle}`"))?;
-            let items = list
-                .items()
-                .iter()
-                .enumerate()
-                .map(|(i, item)| match i == index {
-                    true => moved(item, P { x, y }),
-                    false => Ok(item.clone()),
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let index = |prefix: char| -> Option<usize> {
+                handle
+                    .strip_prefix(prefix)
+                    .and_then(|i| i.parse().ok())
+                    .filter(|i| *i < list.len())
+            };
+            let to = P { x, y };
+            let items = if let Some(index) = index('v') {
+                list.items()
+                    .iter()
+                    .enumerate()
+                    .map(|(i, item)| match i == index {
+                        true => moved(item, to),
+                        false => Ok(item.clone()),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?
+            } else if let Some(after) = index('e') {
+                let mut items = list.items().to_vec();
+                let inserted = moved(&items[after], to)?;
+                items.insert(after + 1, inserted);
+                items
+            } else {
+                return Err(format!("there is no handle `{handle}`"));
+            };
             let list = Value::list(POINT.into(), items).map_err(|e| e.to_string())?;
             replaced(value, &[("vertices", list)])
-        }),
+        })
+        // One click per vertex, in order.
+        .with_creation(
+            Gesture::Clicks {
+                min: 3,
+                max: MAX_CLICKED_VERTICES,
+            },
+            |frame, points| {
+                let vertices = (0..points.len())
+                    .map(|i| at(points, i))
+                    .collect::<Result<Vec<_>, _>>()?;
+                polygon_value(&vertices, frame).map_err(|e| e.message)
+            },
+        ),
     );
 }
 
@@ -477,6 +596,76 @@ mod tests {
     }
 
     #[test]
+    fn geometry_is_created_by_clicking_and_dragging_in_a_frame() {
+        let registry = registry();
+        let gesture = |ty: ov_core::TypeId| registry.type_def(&ty).unwrap().creation;
+        assert_eq!(gesture(POINT), Some(Gesture::Click));
+        for ty in [SEGMENT, CIRCLE, RECTANGLE, ROTATED_RECTANGLE] {
+            assert_eq!(gesture(ty.clone()), Some(Gesture::Drag), "{ty}");
+        }
+        assert!(matches!(
+            gesture(POLYGON),
+            Some(Gesture::Clicks { min: 3, .. })
+        ));
+        assert_eq!(
+            gesture(LINE),
+            None,
+            "an infinite line is not drawn by pointing"
+        );
+
+        let at = registry
+            .create_value(&POINT, "part", &[[2.0, 3.0]])
+            .unwrap();
+        assert_eq!(p(&at).unwrap(), P { x: 2.0, y: 3.0 });
+        assert_eq!(frame_of(&at), Some("part"));
+        let segment = registry
+            .create_value(&SEGMENT, "camera", &[[0.0, 0.0], [3.0, 4.0]])
+            .unwrap();
+        assert_eq!(
+            p(field(&segment, "end").unwrap()).unwrap(),
+            P { x: 3.0, y: 4.0 }
+        );
+        // A circle from its centre out to its edge.
+        let circle = registry
+            .create_value(&CIRCLE, "camera", &[[10.0, 10.0], [13.0, 14.0]])
+            .unwrap();
+        assert_eq!(number(&circle, "radius").unwrap(), 5.0);
+        // A rectangle from a corner to the opposite one, in any direction.
+        let rect = registry
+            .create_value(&RECTANGLE, "camera", &[[8.0, 2.0], [2.0, 6.0]])
+            .unwrap();
+        assert_eq!(
+            p(field(&rect, "center").unwrap()).unwrap(),
+            P { x: 5.0, y: 4.0 }
+        );
+        assert_eq!(
+            (
+                number(&rect, "width").unwrap(),
+                number(&rect, "height").unwrap()
+            ),
+            (6.0, 4.0)
+        );
+        let rotated = registry
+            .create_value(&ROTATED_RECTANGLE, "camera", &[[0.0, 0.0], [2.0, 2.0]])
+            .unwrap();
+        assert_eq!(radians(&rotated).unwrap(), 0.0);
+        let polygon = registry
+            .create_value(&POLYGON, "camera", &[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]])
+            .unwrap();
+        assert_eq!(vertices(&polygon).unwrap().len(), 3);
+        // Too few clicks, and a value the type's invariants refuse.
+        assert!(
+            registry
+                .create_value(&POLYGON, "camera", &[[0.0, 0.0], [1.0, 0.0]])
+                .is_err()
+        );
+        let error = registry
+            .create_value(&POINT, "no frame", &[[0.0, 0.0]])
+            .unwrap_err();
+        assert!(error.contains("frame name"), "{error}");
+    }
+
+    #[test]
     fn rectangles_circles_and_polygons_are_edited_with_handles() {
         let registry = registry();
         // Rectangle: the corner sets the size around the centre.
@@ -533,6 +722,41 @@ mod tests {
         let edited = registry.move_handle(&polygon, "v1", 8.0, 1.0).unwrap();
         assert_eq!(vertices(&edited).unwrap()[1], P { x: 8.0, y: 1.0 });
         assert!(registry.move_handle(&polygon, "v3", 0.0, 0.0).is_err());
+        // Dragging the middle of an edge inserts a vertex after its start.
+        let drawn = registry.overlays_of(&polygon).unwrap();
+        let insert = drawn[0].handles.iter().find(|h| h.id == "e2").unwrap();
+        assert_eq!((insert.x, insert.y), (0.0, 1.5));
+        assert_eq!(insert.role, Some(HandleRole::Insert));
+        let grown = registry.move_handle(&polygon, "e0", 2.0, -2.0).unwrap();
+        assert_eq!(
+            vertices(&grown).unwrap(),
+            vec![
+                P { x: 0.0, y: 0.0 },
+                P { x: 2.0, y: -2.0 },
+                P { x: 4.0, y: 0.0 },
+                P { x: 0.0, y: 3.0 }
+            ]
+        );
+        assert!(registry.move_handle(&polygon, "e3", 0.0, 0.0).is_err());
+        // Every handle of the standard geometry says what dragging it does.
+        let rect = value(
+            &registry,
+            ROTATED_RECTANGLE,
+            r#"{"center": {"x": 0, "y": 0}, "width": 2, "height": 2, "angle": {"value": 0, "unit": "rad"}}"#,
+        );
+        let roles: Vec<_> = registry.overlays_of(&rect).unwrap()[0]
+            .handles
+            .iter()
+            .map(|h| h.role)
+            .collect();
+        assert_eq!(
+            roles,
+            vec![
+                Some(HandleRole::Move),
+                Some(HandleRole::Resize),
+                Some(HandleRole::Rotate)
+            ]
+        );
         // Segments and points.
         let segment = value(
             &registry,

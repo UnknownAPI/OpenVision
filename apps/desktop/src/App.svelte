@@ -25,10 +25,22 @@
     );
   }
 
+  /** Text the person selected on the page keeps its native copy. */
+  function hasTextSelection(): boolean {
+    return (window.getSelection()?.toString() ?? '') !== '';
+  }
+
   function keydown(event: KeyboardEvent) {
     if (event.key === 'F5') {
       event.preventDefault();
-      void model.runWorkflow();
+      // Ctrl+F5 debugs; with Shift it pauses before the first node.
+      void (event.ctrlKey || event.metaKey ? model.debug.start(event.shiftKey) : model.runWorkflow());
+      return;
+    }
+    if (model.debug.paused && ['F8', 'F10', 'F11'].includes(event.key)) {
+      event.preventDefault();
+      const command = event.key === 'F8' ? 'continue' : event.key === 'F10' ? 'step_over' : event.shiftKey ? 'step_out' : 'step_into';
+      void model.debug.command(command);
       return;
     }
     if (event.key === 'F7') {
@@ -55,6 +67,12 @@
       } else if (key === 'y') {
         event.preventDefault();
         void model.redo();
+      } else if (key === 'c' && model.selection.length > 0 && !hasTextSelection()) {
+        event.preventDefault();
+        void model.copySelection();
+      } else if (key === 'v' && model.clipboard !== null) {
+        event.preventDefault();
+        void model.paste();
       }
     }
   }
@@ -121,7 +139,14 @@
       <Resizable.PaneGroup direction="vertical">
         <Resizable.Pane defaultSize={58} minSize={15}><Inspector {model} /></Resizable.Pane>
         <Resizable.Handle />
-        <Resizable.Pane defaultSize={42} minSize={15}><ImageViewer {model} /></Resizable.Pane>
+        <Resizable.Pane defaultSize={42} minSize={15}>
+          <div class="flex h-full min-h-0">
+            <div class="min-w-0 flex-1"><ImageViewer {model} /></div>
+            {#if model.comparing}
+              <div class="min-w-0 flex-1 border-l" data-testid="compare-pane"><ImageViewer {model} pane="compare" /></div>
+            {/if}
+          </div>
+        </Resizable.Pane>
       </Resizable.PaneGroup>
     </Resizable.Pane>
   </Resizable.PaneGroup>

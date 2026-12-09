@@ -5,12 +5,15 @@
 // descriptions. Everything shown for a node comes from its *definition* —
 // there is no per-node-type code here or anywhere else in the frontend.
 
+import type { BreakWhen } from '$lib/bindings/BreakWhen';
+import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
 import type { NodeInstance } from '$lib/bindings/NodeInstance';
+import type { NodeGroup } from '$lib/bindings/NodeGroup';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
@@ -33,6 +36,16 @@ import type { TypeVarId } from '$lib/bindings/TypeVarId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import { formatConstant, formatValue } from '$lib/format';
 import { formatType, shapeOf, type TypeMap } from '$lib/types';
+
+
+/**
+ * Whether a run's results no longer describe the document: it was computed
+ * from another revision of the workflow, or with other run inputs, run
+ * variables or resources.
+ */
+export function outOfDate(run: RunView, doc: DocumentState): boolean {
+  return run.revision !== doc.revision || run.inputs_revision !== doc.inputs_revision;
+}
 
 export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable' | 'expression';
 
@@ -131,6 +144,10 @@ export interface NodeView extends Record<string, unknown> {
   runError: NodeError | null;
   /** The run shown is older than the current workflow. */
   stale: boolean;
+  /** Where breakpoints of the editor hold on this node. */
+  breakpoints?: BreakWhen[];
+  /** Where a debug run waits at this node, if it does. */
+  paused?: BreakWhen | null;
 }
 
 export interface FlowNode {
@@ -186,6 +203,10 @@ export interface GraphContent {
   bodies: { [id: string]: OperationBody[] | undefined };
   bodyChoices: { [id: string]: BodyChoices | undefined };
   positions: { [id: string]: NodeLayout | undefined };
+  /** Visual groups of the graph's nodes (layout only). */
+  groups: { [id: string]: NodeGroup | undefined };
+  /** Notes on the graph's canvas (layout only). */
+  comments: { [id: string]: CanvasComment | undefined };
   viewport: Viewport;
 }
 
@@ -205,6 +226,8 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       bodies: doc.bodies,
       bodyChoices: doc.body_choices,
       positions: doc.layout.nodes,
+      groups: doc.layout.groups ?? {},
+      comments: doc.layout.comments ?? {},
       viewport: doc.layout.viewport,
     };
   }
@@ -225,6 +248,8 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     bodies: analysis?.bodies ?? {},
     bodyChoices: analysis?.body_choices ?? {},
     positions: layout?.nodes ?? {},
+    groups: layout?.groups ?? {},
+    comments: layout?.comments ?? {},
     viewport: layout?.viewport ?? { x: 0, y: 0, zoom: 1 },
   };
 }
@@ -246,7 +271,7 @@ export function projectGraph(
   if (!content) return { nodes: [], edges: [] };
   const shown = subgraph === null ? run : null;
   const inside = subgraph !== null && nested?.subgraph === subgraph ? nested : null;
-  const stale = run !== null && (shown !== null || inside !== null) && run.revision !== doc.revision;
+  const stale = run !== null && (shown !== null || inside !== null) && outOfDate(run, doc);
   const reports = new Map((shown?.report.nodes ?? inside?.nodes ?? []).map((report) => [report.node, report]));
   const published = new Set(Object.values(content.outputs).map((o) => edgeId(o!.source.node, o!.source.port)));
   const nodes: FlowNode[] = [];

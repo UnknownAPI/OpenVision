@@ -38,6 +38,8 @@ pub struct Plan {
     pub(crate) outputs: Vec<PlanOutput>,
     /// Every declared variable, in identifier order.
     pub(crate) variables: Vec<PlanVariable>,
+    /// How values are drawn, for nodes that render overlays.
+    pub(crate) overlays: ov_core::OverlayResolver,
 }
 
 impl Plan {
@@ -59,6 +61,12 @@ pub(crate) struct Step {
     pub deps: Vec<usize>,
     /// The state variable this step writes its first output to.
     pub writes: Option<usize>,
+    /// A structured operation: it runs subgraphs (the debugger keeps the
+    /// values of this graph for pauses inside them).
+    pub runs_bodies: bool,
+    /// The node declares side effects: only such a node reaches the
+    /// resources the host gave the run.
+    pub side_effects: bool,
 }
 
 pub(crate) struct StepInput {
@@ -2105,6 +2113,11 @@ fn compile_graph(
             output_types,
             deps: step_deps.into_iter().collect(),
             writes,
+            runs_bodies: workflow
+                .nodes
+                .get(*id)
+                .is_some_and(|instance| !instance.kind.bodies().is_empty()),
+            side_effects: definition.capabilities.side_effects,
         });
     }
     let mut state_problems = Vec::new();
@@ -2189,6 +2202,7 @@ fn compile_graph(
             inputs: plan_inputs,
             outputs,
             variables: plan_variables,
+            overlays: registry.overlay_resolver(),
         }),
         diagnostics: diags,
         analysis: GraphAnalysis {

@@ -53,8 +53,8 @@
   }
 </script>
 
-<span class="inline-flex min-w-0 flex-wrap items-center gap-0.5" data-testid="type-picker">
-  <select class="ov-select min-w-0" aria-label={label} value={head ?? ''} onchange={(event) => choose(event.currentTarget.value)}>
+<span class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-0.5" data-testid="type-picker">
+  <select class="ov-select max-w-full min-w-0" aria-label={label} value={head ?? ''} onchange={(event) => choose(event.currentTarget.value)}>
     {#if allowNone}<option value="">{allowNone}</option>{:else if head === null}<option value="" disabled>choose…</option>{/if}
     {#if head !== null && !types.has(head)}<option value={head}>{head} (not registered)</option>{/if}
     {#each plainTypes(types) as definition (definition.id)}

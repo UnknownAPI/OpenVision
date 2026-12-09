@@ -246,7 +246,7 @@ async function main() {
     'the thresholded image, in pure black and white, on the canvas',
   );
   check(true, 'the thresholded image is drawn in pure black and white');
-  const viewer = await page.centre(`${tid('image-viewer')} [role="img"]`);
+  const viewer = await page.centre(`${tid('image-viewer')} [role="application"]`);
   await page.mouse('mouseMoved', viewer.x + 3, viewer.y + 3, { buttons: 0 });
   await page.waitFor(`${q(tid('pixel'))} !== null`, 'the pixel readout');
   check(/x \d y \d/.test(await page.evaluate(text(tid('image-info')))), 'hovering the image reports the pixel under the cursor');
@@ -258,19 +258,31 @@ async function main() {
   console.log('image transport');
   const transport = await page.evaluate(`(async () => {
     const entries = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('ovimage'));
-    const response = await fetch(entries[entries.length - 1], { cache: 'no-store' });
+    // The last overview (a preview) and the last region (a tile, here the
+    // one the pixel readout fetched).
+    const isRegion = (n) => new URL(n).searchParams.has('x');
+    const previews = entries.filter((n) => !isRegion(n));
+    const regions = entries.filter(isRegion);
+    const response = await fetch(previews[previews.length - 1], { cache: 'no-store' });
     const bytes = new Uint8Array(await response.arrayBuffer());
+    const tile = regions.length ? new Uint8Array(await (await fetch(regions[regions.length - 1], { cache: 'no-store' })).arrayBuffer()) : new Uint8Array();
     const stale = await fetch(entries[0].replace(/\\/\\d+(\\?.*)?$/, '/999999'), { cache: 'no-store' });
     return {
       requests: entries.length,
       type: response.headers.get('content-type'),
       magic: String.fromCharCode(...bytes.slice(0, 4)),
       length: bytes.length,
+      tileMagic: String.fromCharCode(...tile.slice(0, 4)),
+      tileLength: tile.length,
       stale: stale.status,
     };
   })()`);
   check(transport.requests >= 2 && transport.type === 'application/octet-stream', 'pixels were fetched as binary data over the image channel');
   check(transport.magic === 'OVIM' && transport.length === 24 + 4 * 4 * 4, 'a preview is a 24-byte header plus raw RGBA, nothing else');
+  check(
+    transport.tileMagic === 'OVRG' && transport.tileLength === 48 + 4 * 4,
+    `a full-resolution region of the grey image is a 48-byte header plus one byte per pixel (${transport.tileMagic}, ${transport.tileLength} bytes)`,
+  );
   check(transport.stale === 404, 'an unknown image handle is refused');
   await shot('2-run-dark');
 
@@ -314,7 +326,9 @@ async function main() {
   const savedText = readFileSync(workflowPath, 'utf8');
   const saved = JSON.parse(savedText);
   check(saved.nodes.threshold.inputs.threshold.const === 200, 'the saved workflow contains the edited constant');
-  check(saved.format_version === 3 && saved.nodes.threshold.inputs.mode.const === 'binary', 'it is written in the current format version with the enum constant as its variant identifier');
+  // The examples are always stamped with the current version (`ov migrate` checks it).
+  const current = JSON.parse(readFileSync(join(example, 'foreground_ratio.ovflow.json'), 'utf8')).format_version;
+  check(saved.format_version === current && saved.nodes.threshold.inputs.mode.const === 'binary', 'it is written in the current format version with the enum constant as its variant identifier');
   check((await page.evaluate(q(tid('migration-notice')))) === null, 'the upgrade notice is gone after saving');
   check(!savedText.includes('\r') && savedText.endsWith('\n'), 'the workflow file is written with LF line endings');
   check(!('layout' in saved) && !savedText.includes('viewport'), 'the workflow file contains no editor layout');

@@ -19,6 +19,9 @@ cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspecti
 cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
 cargo run -p ov-cli -- test examples/component-inspection/component_inspection.ovtest.json
 cargo run -p ov-cli -- test examples/fixtured-inspection/fixtured_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
+cargo run -p ov-cli -- test examples/raster-overlays/raster_overlays.ovtest.json
+cargo run -p ov-cli -- test examples/inspection-outcomes/inspection_outcomes.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a
@@ -206,6 +209,16 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs nine scenarios. The connection-drag step of the first has
+- `pnpm e2e` runs eighteen scenarios (`datasets.mjs` answers file dialogs
+  through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
+  and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
+  drive the image viewer through the read-only test interface;
+  `debugging.mjs` pauses and steps a debug run; `rasters.mjs` covers raster
+  overlays, linked views of a resized image and measurements; `vision-studio.mjs` is the
+  M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.
+- On Windows a running `openvision-studio.exe` (one the user opened, too) locks
+  the file, and `pnpm tauri build` then fails with "Access is denied". Do not
+  close it; a running executable can be renamed aside before building.
+  Check build exit codes: piping a build through `tail` hides a failure.

@@ -16,12 +16,19 @@ export interface Size {
 export const MIN_SCALE = 0.02;
 export const MAX_SCALE = 64;
 
-/** Centres an image of `scale` in the container. */
-export function centered(container: Size, image: Size, scale: number): ViewTransform {
+/**
+ * Centres an image of `scale` in the container. Given `ratio` (device
+ * pixels per CSS pixel), the offset is a whole number of device pixels:
+ * in a container of odd size, half a pixel would put every source pixel
+ * across two device pixels at 100 %, and what is drawn would differ from
+ * the readout.
+ */
+export function centered(container: Size, image: Size, scale: number, ratio?: number): ViewTransform {
+  const snap = (v: number) => (ratio === undefined ? v : Math.round(v * ratio) / ratio);
   return {
     scale,
-    x: (container.width - image.width * scale) / 2,
-    y: (container.height - image.height * scale) / 2,
+    x: snap((container.width - image.width * scale) / 2),
+    y: snap((container.height - image.height * scale) / 2),
   };
 }
 

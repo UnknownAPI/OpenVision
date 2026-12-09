@@ -135,3 +135,17 @@ placements by node type (no type ids in the session).
   `set_variable`.)
 - Styles (colour by validity, labels with measurements) as part of
   `Overlay`.
+
+## Amendment (M5): handle roles
+
+A handle may say what dragging it does (`HandleRole`: move, resize,
+rotate, vertex, insert). Frontends derive modifier constraints from the
+role alone (axis lock, kept proportions, angle steps) and never from the
+type, so every type, including an extension's, gets the same behaviour.
+A constraint changes only the point given to the type's move function;
+the value is still computed and checked by the registry. Alternatives
+considered: constraint functions registered per type (more power, but a
+second code path per type and nothing a frontend could explain), and
+constraints in the frontend per type id (violates invariant 3). Inserting
+a polygon vertex is a handle like the others (`e<i>`), so it needs no new
+operation; removing a vertex has no handle form and is still open.

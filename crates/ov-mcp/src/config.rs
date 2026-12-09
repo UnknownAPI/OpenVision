@@ -171,6 +171,17 @@ impl Config {
         Ok(joined)
     }
 
+    /// Whether a file a dataset names lies under a root: the file itself
+    /// when it exists, else its directory. Nothing outside the roots is
+    /// read, nor said to exist.
+    pub fn holds(&self, path: &Path) -> bool {
+        let resolved = path.canonicalize().ok().or_else(|| {
+            let parent = path.parent()?.canonicalize().ok()?;
+            Some(parent.join(path.file_name()?))
+        });
+        resolved.is_some_and(|resolved| self.roots.iter().any(|root| resolved.starts_with(root)))
+    }
+
     fn inside(&self, resolved: &Path, given: &str) -> Result<(), ToolError> {
         if self.roots.iter().any(|root| resolved.starts_with(root)) {
             Ok(())

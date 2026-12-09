@@ -1,0 +1,32 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "raster_overlays.ovflow.json",
+  "cases": [
+    {
+      "name": "draws every overlay of the part and renders without omissions",
+      "inputs": { "image_path": "part.pgm" },
+      "expect": {
+        "part_pixels": { "equals": 624 },
+        "omitted": { "equals": [] }
+      }
+    },
+    {
+      "name": "the overlays follow the data: debris adds part pixels",
+      "inputs": { "image_path": "debris.pgm" },
+      "expect": {
+        "part_pixels": { "equals": 633 },
+        "omitted": { "equals": [] }
+      }
+    },
+    {
+      "name": "a missing image is an invalid inspection, and no overlay is drawn",
+      "inputs": { "image_path": "missing.pgm" },
+      "status": "failed",
+      "expect": {
+        "part_pixels": "invalid",
+        "rendered": "invalid"
+      }
+    }
+  ]
+}

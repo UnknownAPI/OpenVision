@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Dimensional Inspection",
   "description": "Judges repeated measurements of one dimension against a tolerance.",
   "inputs": {

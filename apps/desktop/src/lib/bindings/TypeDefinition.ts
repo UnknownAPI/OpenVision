@@ -2,6 +2,7 @@
 import type { Dimension } from "./Dimension";
 import type { EnumVariant } from "./EnumVariant";
 import type { FieldDefinition } from "./FieldDefinition";
+import type { Gesture } from "./Gesture";
 import type { OverlaySupport } from "./OverlaySupport";
 import type { ScalarRepr } from "./ScalarRepr";
 import type { TypeCapabilities } from "./TypeCapabilities";
@@ -42,7 +43,13 @@ overlay?: OverlaySupport,
  * use it to draw and edit values of the first frame over images of
  * the second. Filled in by the registry.
  */
-placement?: boolean, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
+placement?: boolean, 
+/**
+ * How a person creates a value by pointing at an image, as registered
+ * with `OverlayDefinition::with_creation`; `None`: values are not
+ * created that way. Filled in by the registry.
+ */
+creation?: Gesture, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
 /**
  * The variant a new constant starts with.
  */

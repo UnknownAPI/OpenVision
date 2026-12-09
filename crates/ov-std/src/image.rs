@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use image::DynamicImage;
 use ov_core::{
-    Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, ImageSpatial,
-    InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat,
-    PortId, Registrar, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
+    Affine2, Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, InputDefinition,
+    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId,
+    Registrar, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
 };
 
 use crate::geometry::{P, POINT, RECTANGLE, as_p, check_frame_name, frame_of, number, part, point};
@@ -40,16 +40,7 @@ fn require_gray(image: &Image, node: &str) -> Result<(), NodeError> {
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
     let full_path = ctx.resolve_path(&path);
-    let decoded = image::open(&full_path)
-        .map_err(|e| NodeError::io(format!("cannot load image `{}`: {e}", full_path.display())))?;
-    let (width, height) = (decoded.width(), decoded.height());
-    let (format, data) = match decoded {
-        DynamicImage::ImageLuma8(buffer) => (PixelFormat::Gray8, buffer.into_raw()),
-        DynamicImage::ImageRgb8(buffer) => (PixelFormat::Rgb8, buffer.into_raw()),
-        DynamicImage::ImageRgba8(buffer) => (PixelFormat::Rgba8, buffer.into_raw()),
-        other => (PixelFormat::Rgb8, other.to_rgb8().into_raw()),
-    };
-    let image = Image::from_vec(width, height, format, data).map_err(image_error)?;
+    let image = read_image(&full_path)?;
     let frame = input_frame_name(ctx, "frame")?;
     let image = if &*frame == DEFAULT_IMAGE_FRAME {
         image
@@ -57,6 +48,31 @@ fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         image.with_frame(frame)
     };
     ctx.set_output("image", image)
+}
+
+/// Reads an image file as `std.image.load` does (8-bit gray, RGB and RGBA
+/// keep their layout; other pixel types become 8-bit RGB), in the default
+/// frame. Hosts use it for what is not a run, such as dataset thumbnails.
+/// Errors carry the codes `image-not-found` and `image-unreadable`.
+pub fn read_image(full_path: &std::path::Path) -> Result<Image, NodeError> {
+    let decoded = image::open(full_path).map_err(|e| {
+        let missing = matches!(&e, image::ImageError::IoError(io) if io.kind() == std::io::ErrorKind::NotFound);
+        NodeError::io(format!("cannot load image `{}`: {e}", full_path.display())).with_code(
+            if missing {
+                "image-not-found"
+            } else {
+                "image-unreadable"
+            },
+        )
+    })?;
+    let (width, height) = (decoded.width(), decoded.height());
+    let (format, data) = match decoded {
+        DynamicImage::ImageLuma8(buffer) => (PixelFormat::Gray8, buffer.into_raw()),
+        DynamicImage::ImageRgb8(buffer) => (PixelFormat::Rgb8, buffer.into_raw()),
+        DynamicImage::ImageRgba8(buffer) => (PixelFormat::Rgba8, buffer.into_raw()),
+        other => (PixelFormat::Rgb8, other.to_rgb8().into_raw()),
+    };
+    Image::from_vec(width, height, format, data).map_err(image_error)
 }
 
 fn input_frame_name(ctx: &ExecContext<'_>, port: &str) -> Result<Arc<str>, NodeError> {
@@ -80,8 +96,8 @@ fn placement(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         "origin",
         point(
             P {
-                x: spatial.origin_x,
-                y: spatial.origin_y,
+                x: spatial.origin().0,
+                y: spatial.origin().1,
             },
             &spatial.frame,
         )?,
@@ -120,18 +136,22 @@ fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let num = |name: &str| number(rectangle, name).map_err(NodeError::internal);
     let (half_w, half_h) = (num("width")? / 2.0, num("height")? / 2.0);
     let spatial = input.spatial().clone();
-    let (x0, x1) = pixel_span(
-        center.x - half_w,
-        center.x + half_w,
-        spatial.origin_x,
-        input.width(),
-    );
-    let (y0, y1) = pixel_span(
-        center.y - half_h,
-        center.y + half_h,
-        spatial.origin_y,
-        input.height(),
-    );
+    // The rectangle in pixel coordinates: exact while the pixel axes stay
+    // parallel to the frame's (translation, scale, flips).
+    let inverse = match spatial.to_frame.inverse() {
+        Some(inverse) if spatial.to_frame.is_axis_aligned() => inverse,
+        _ => {
+            return Err(NodeError::invalid_input(format!(
+                "the image's pixels are rotated or sheared in frame `{}`, so an axis-aligned                  rectangle of the frame is not a rectangle of pixels",
+                spatial.frame
+            ))
+            .with_code("pixel-mapping-unsupported"));
+        }
+    };
+    let (ax, ay) = inverse.apply(center.x - half_w, center.y - half_h);
+    let (bx, by) = inverse.apply(center.x + half_w, center.y + half_h);
+    let (x0, x1) = pixel_span(ax.min(bx), ax.max(bx), 0.0, input.width());
+    let (y0, y1) = pixel_span(ay.min(by), ay.max(by), 0.0, input.height());
     if x1 == x0 || y1 == y0 {
         return Err(NodeError::invalid_input(format!(
             "the rectangle covers no pixel of the {}×{} image",
@@ -149,17 +169,19 @@ fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let cropped = Image::from_vec(x1 - x0, y1 - y0, input.format(), data)
         .map_err(image_error)?
         .derived_from(&input)
-        .with_spatial(ImageSpatial {
-            frame: spatial.frame.clone(),
-            origin_x: spatial.origin_x + f64::from(x0),
-            origin_y: spatial.origin_y + f64::from(y0),
-        });
+        .with_spatial(spatial.resampled(&Affine2::translation(f64::from(x0), f64::from(y0))));
     ctx.set_output("image", cropped)
 }
 
 /// ITU-R BT.601 luma with 8-bit fixed-point weights (77, 150, 29) / 256.
 fn to_grayscale(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
+    if input.format() == PixelFormat::Gray32F {
+        return Err(NodeError::invalid_input(
+            "the image is a float field (gray32f), already one channel; it has no colours to convert",
+        )
+        .with_code("unsupported-format"));
+    }
     let channels = input.format().bytes_per_pixel();
     if input.format() == PixelFormat::Gray8 {
         // Already grayscale: share the buffer instead of copying it.
@@ -251,7 +273,7 @@ pub fn register(registrar: &mut Registrar) {
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.load"), "Load Image")
             .with_description(
-                "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory.",
+                "Loads a PNG, JPEG, BMP or PNM file. Relative paths resolve against the run's base directory. Fails with `image-not-found` when the file does not exist and `image-unreadable` when it cannot be read or decoded.",
             )
             .with_category(CATEGORY)
             .with_input(
@@ -513,12 +535,26 @@ mod tests {
     }
 
     #[test]
-    fn loading_a_missing_file_is_an_io_error() {
+    fn loading_a_missing_or_broken_file_is_an_io_error_with_a_code() {
         let error = run_node(
             "std.image.load",
             &[("path", Value::from("does-not-exist.png"))],
         )
         .unwrap_err();
         assert_eq!(error.kind, NodeErrorKind::Io);
+        assert_eq!(error.code.as_deref(), Some("image-not-found"));
+
+        // A file that exists but is no image says so with its own code.
+        let path =
+            std::env::temp_dir().join(format!("ov-std-not-an-image-{}.pgm", std::process::id()));
+        std::fs::write(&path, b"P5\n4 4\n255\n").unwrap();
+        let error = run_node(
+            "std.image.load",
+            &[("path", Value::from(path.to_string_lossy().as_ref()))],
+        )
+        .unwrap_err();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(error.kind, NodeErrorKind::Io);
+        assert_eq!(error.code.as_deref(), Some("image-unreadable"));
     }
 }

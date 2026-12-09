@@ -172,6 +172,38 @@ describe('navigating into a subgraph', () => {
     expect(backend.callsTo('applyEdit').at(-1)?.[0]).toEqual({ op: 'set_subgraph', id: 'check', name: '', description: '' });
   });
 
+  it('shows where a subgraph is used, opens a use and duplicates it', async () => {
+    const { model, backend } = await ready();
+    render(NodeLibrary, { model });
+    const uses = screen.getByTestId('function-uses-scale');
+    expect(uses.textContent).toContain('2 uses');
+    await fireEvent.click(uses);
+    const details = screen.getByTestId('function-details-scale');
+    expect(details.textContent).toContain('workflow › again');
+    expect(screen.getByTestId('function-node-types-scale').textContent).toContain('std.math.multiply');
+
+    // A use in the workflow's own graph: that graph is shown, the node selected.
+    model.enterSubgraph('scale');
+    await fireEvent.click(screen.getByTestId('function-use-scale-again'));
+    expect(model.scope).toBeNull();
+    expect(model.selection).toEqual(['again']);
+
+    // A use inside a subgraph opens the way there, from the index.
+    model.openUse({ scope: 'scale', node: 'times', role: 'body' });
+    expect(model.scopePath).toEqual(['scale']);
+    expect(model.selection).toEqual(['times']);
+
+    await fireEvent.click(screen.getByLabelText('Duplicate subgraph scale'));
+    await waitFor(() =>
+      expect(backend.callsTo('applyEdit').at(-1)?.[0]).toEqual({
+        op: 'duplicate_subgraph',
+        from: 'scale',
+        to: 'scale_copy',
+        name: 'Scale (copy)',
+      }),
+    );
+  });
+
   it('sends the revision it shows with every edit and catches up when it is stale', async () => {
     const { model, backend } = await ready();
     const shown = model.doc!.revision;
@@ -245,7 +277,27 @@ describe('navigating into a subgraph', () => {
       id: 'scale',
       name: 'Scaling',
       description: 'Multiplies by a factor.',
+      category: '',
     });
+    // The category is edited beside the name and description.
+    const category = screen.getByLabelText('Subgraph category') as HTMLInputElement;
+    await fireEvent.input(category, { target: { value: 'Arithmetic' } });
+    await fireEvent.blur(category);
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
+    expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ op: 'set_subgraph', id: 'scale', category: 'Arithmetic' });
+  });
+
+  it('lists functions by category and finds them by it', async () => {
+    const doc = fixtures.subgraphsDocument();
+    const scale = doc.workflow.subgraphs!.scale!;
+    doc.workflow.subgraphs = { scale: { ...scale, category: 'Arithmetic' }, plain: { ...scale, name: 'Plain' }, aaa: { ...scale, name: 'Area', category: 'Measurement/Regions' } };
+    const { model } = await ready(doc);
+    render(NodeLibrary, { model });
+    const order = [...document.querySelectorAll('[data-testid^="library-subgraph-"], [data-testid^="function-category-"]')].map((e) => e.getAttribute('data-testid'));
+    expect(order).toEqual(['function-category-Arithmetic', 'library-subgraph-scale', 'function-category-Measurement/Regions', 'library-subgraph-aaa', 'function-category-none', 'library-subgraph-plain']);
+    await fireEvent.input(screen.getByLabelText('Search nodes'), { target: { value: 'regions' } });
+    expect(screen.getByTestId('library-subgraph-aaa')).toBeTruthy();
+    expect(screen.queryByTestId('library-subgraph-scale')).toBeNull();
   });
 
   it('names the subgraph of a problem and goes there', async () => {

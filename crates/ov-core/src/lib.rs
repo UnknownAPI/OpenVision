@@ -15,7 +15,9 @@ pub mod image;
 pub mod node;
 pub mod overlay;
 pub mod quantity;
+pub mod raster;
 pub mod registry;
+pub mod render;
 pub mod resources;
 pub mod structs;
 pub mod types;
@@ -31,23 +33,32 @@ pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
     TypeId, TypeVarId, UnitId, VariableId, VariantId,
 };
-pub use image::{DEFAULT_IMAGE_FRAME, Image, ImageError, ImageSpatial, PixelFormat};
+pub use image::{
+    Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
+};
 pub use node::{
     Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,
 };
 pub use overlay::{
-    DrawFn, Handle, MoveFn, Overlay, OverlayDefinition, OverlaySupport, PlaceFn, Placement, Shape,
+    ComposeFn, Composition, CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn,
+    Overlay, OverlayDefinition, OverlayResolver, OverlayStyle, OverlaySupport, PartsFn, PlaceFn,
+    Placement, Shape,
 };
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,
     quantity_from_number_node_id, quantity_to_number_node_id, quantity_unit_type_id,
+};
+pub use raster::{
+    ColorMap, GradientStop, PaletteEntry, RasterInterpolation, RasterKind, RasterOverlay, Rgba,
+    parse_color,
 };
 pub use registry::{
     CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, Invariant, InvariantFn,
     LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION,
     TypeError, ValueCheck, Version,
 };
+pub use render::{Rendered, render_overlays};
 pub use resources::Resources;
 /// The JSON library of agent tools, so extensions need no dependency of their own.
 pub use serde_json;

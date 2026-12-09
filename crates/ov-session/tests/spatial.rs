@@ -167,6 +167,64 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
     assert!(error.to_string().contains("std.circle"), "{error}");
 }
 
+/// A shape drawn over an image is created by the backend from the points
+/// of its gesture, then applied as one edit: one revision, one undo step.
+#[test]
+fn geometry_drawn_over_an_image_is_created_and_applied_as_one_edit() {
+    let (mut session, _scratch) = open("create", SHAPES);
+    let rectangle = ty("std.rectangle");
+    let before = constant(&session, "rect", "value");
+    let revision = session.revision();
+    let created = session
+        .create_geometry(&rectangle, "image", &[[2.0, 3.0], [12.0, 9.0]], None)
+        .unwrap();
+    assert_eq!(session.revision(), revision, "asking changes nothing");
+    assert_eq!(
+        (number(&created, &["width"]), number(&created, &["height"])),
+        (10.0, 6.0)
+    );
+    session
+        .apply(set("rect", "value", created.clone()))
+        .unwrap();
+    assert_eq!(session.revision(), revision + 1);
+    assert_eq!(constant(&session, "rect", "value"), created);
+    session.undo().unwrap();
+    assert_eq!(constant(&session, "rect", "value"), before);
+    session.redo().unwrap();
+    assert_eq!(constant(&session, "rect", "value"), created);
+
+    // A polygon is clicked vertex by vertex; too few clicks are refused,
+    // like an extension type without a creation gesture would be.
+    let polygon = ty("std.polygon");
+    let triangle = session
+        .create_geometry(
+            &polygon,
+            "image",
+            &[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]],
+            None,
+        )
+        .unwrap();
+    let Literal::Map(fields) = &triangle else {
+        panic!()
+    };
+    assert!(matches!(&fields["vertices"], Literal::List(v) if v.len() == 3));
+    let error = session
+        .create_geometry(&polygon, "image", &[[0.0, 0.0]], None)
+        .unwrap_err();
+    assert_eq!(ov_session::ErrorView::from(&error).kind, "overlay");
+    // The example extension's annulus is dragged from its centre.
+    let ring = session
+        .create_geometry(
+            &ty("example.annulus"),
+            "image",
+            &[[5.0, 5.0], [5.0, 9.0]],
+            None,
+        )
+        .unwrap();
+    assert_eq!(number(&ring, &["outer_radius"]), 4.0);
+    assert_eq!(number(&ring, &["inner_radius"]), 2.0);
+}
+
 #[test]
 fn rotated_rectangles_and_circles_are_edited_by_handles() {
     let (mut session, _scratch) = open("rotated", SHAPES);
@@ -402,6 +460,26 @@ fn a_part_frame_region_is_edited_over_the_image_through_its_fixture() {
             .is_empty()
     );
 
+    // Overlays of run values in the part frame are drawn over the image
+    // through the same placement (`place_overlays`, what the viewer uses
+    // for layers of another frame): every point is mapped by the fixture.
+    let part_overlays = vec![
+        ov_core::Overlay::new("part")
+            .with_shape(ov_core::Shape::Point { x: 5.0, y: 0.0 })
+            .with_shape(ov_core::Shape::Point { x: -2.0, y: 3.5 }),
+    ];
+    let placed_run = ov_session::place_overlays(&part_overlays, &fixture).unwrap();
+    assert!(placed_run.iter().all(|o| o.frame == "image"));
+    for (before, after) in part_overlays.iter().zip(&placed_run) {
+        for (a, b) in before.shapes.iter().zip(&after.shapes) {
+            if let (ov_core::Shape::Point { x, y }, ov_core::Shape::Point { x: px, y: py }) = (a, b)
+            {
+                let expected = fixture.apply(*x, *y);
+                assert!((px - expected.0).abs() < 1e-9 && (py - expected.1).abs() < 1e-9);
+            }
+        }
+    }
+
     // Drawn over the image: the centre handle is where the fixture puts
     // (5, 0) of the part.
     let id = ov_core::VariableId::new("roi").unwrap();
@@ -439,6 +517,31 @@ fn a_part_frame_region_is_edited_over_the_image_through_its_fixture() {
     session.undo().unwrap();
     assert_eq!(session.workflow().variables[&id], declared);
 
+    // A region dragged over the image is created in the part frame: the
+    // corners where the fixture puts (2, -1) and (6, 3) of the part.
+    let (ax, ay) = fixture.apply(2.0, -1.0);
+    let (bx, by) = fixture.apply(6.0, 3.0);
+    let created = session
+        .create_geometry(&rectangle, "image", &[[ax, ay], [bx, by]], Some(&fixture))
+        .unwrap();
+    assert!((number(&created, &["center", "x"]) - 4.0).abs() < 1e-9);
+    assert!((number(&created, &["center", "y"]) - 1.0).abs() < 1e-9);
+    let Literal::Map(center) = &moved_center(&created) else {
+        panic!()
+    };
+    assert_eq!(center["frame"], Literal::String("part".into()));
+    // Points of another image than the placement's are refused.
+    assert!(
+        session
+            .create_geometry(
+                &rectangle,
+                "other",
+                &[[0.0, 0.0], [1.0, 1.0]],
+                Some(&fixture)
+            )
+            .is_err()
+    );
+
     // A shape of another frame is not moved by the fixture.
     let elsewhere: Literal = serde_json::from_str(
         r#"{"center": {"x": 1, "y": 1, "frame": "nest"}, "width": 2, "height": 2}"#,
@@ -464,4 +567,87 @@ fn moved_center(literal: &Literal) -> Literal {
         panic!("{literal:?}")
     };
     map["center"].clone()
+}
+
+const DRAWN: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Drawn",
+  "inputs": {},
+  "outputs": {
+    "result": { "type": "std.drawing", "source": { "node": "label", "port": "drawing" } }
+  },
+  "variables": {
+    "limit": { "type": "core.float", "scope": "configuration", "value": 3.0 }
+  },
+  "nodes": {
+    "circle": {"type": "std.circle.make", "type_version": 1,
+               "inputs": {"center": {"const": {"x": 5, "y": 5}}, "radius": {"const": 2}}},
+    "draw": {"type": "std.draw", "type_version": 1,
+             "inputs": {"value": {"connection": {"node": "circle", "port": "value"}},
+                        "color": {"expression": "if 2.0 <= limit then \"green\" else \"red\""}}},
+    "label": {"type": "std.draw.merge", "type_version": 1,
+              "inputs": {"values": {"expression": "[$draw.drawing]"},
+                         "label": {"const": "radius 2"}}}
+  }
+}"#;
+
+/// Overlays built in the workflow: a value drawn in a colour chosen by an
+/// expression, merged with a label, published, and drawn by any frontend
+/// from the run view without code for the drawing.
+#[test]
+fn drawings_are_styled_by_expressions_and_published() {
+    let (mut session, _scratch) = open("drawn", DRAWN);
+    let style = |session: &mut Session| {
+        let run = session.run().unwrap();
+        let output = &run.node_outputs[&NodeId::new("label").unwrap()][0];
+        assert_eq!(output.overlays.len(), 1);
+        let overlay = &output.overlays[0];
+        assert!(matches!(overlay.shapes[0], Shape::Circle { radius, .. } if radius == 2.0));
+        assert!(overlay.handles.is_empty());
+        overlay.style.clone().unwrap()
+    };
+    let passed = style(&mut session);
+    assert_eq!(passed.color.as_deref(), Some("green"));
+    assert_eq!(passed.label.as_deref(), Some("radius 2"));
+
+    // The same workflow with a stricter limit: the colour follows.
+    session.update_layout(ov_session::LayoutUpdate::SetRunVariable {
+        id: ov_core::VariableId::new("limit").unwrap(),
+        value: Some(Literal::Float(1.0)),
+    });
+    let failed = style(&mut session);
+    assert_eq!(failed.color.as_deref(), Some("red"));
+    assert_eq!(failed.label.as_deref(), Some("radius 2"));
+}
+
+const RING_CHECK: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Ring check",
+  "inputs": {}, "outputs": {},
+  "nodes": {
+    "check": {"type": "example.ring_check.make", "type_version": 1,
+              "inputs": {"ring": {"const": {"center": {"x": 5, "y": 5}, "inner_radius": 1, "outer_radius": 3}},
+                         "passed": {"const": false}}}
+  }
+}"#;
+
+/// An extension's own visualisation: the example's ring check declares a
+/// composite overlay, drawn through the annulus's overlay in the colour of
+/// its result, with no frontend code for it.
+#[test]
+fn an_extension_type_draws_itself_through_a_composite_overlay() {
+    let (mut session, _scratch) = open("ring-check", RING_CHECK);
+    let run = session.run().unwrap();
+    let output = &run.node_outputs[&NodeId::new("check").unwrap()][0];
+    assert!(!output.overlays.is_empty());
+    for overlay in &output.overlays {
+        let style = overlay.style.as_ref().unwrap();
+        assert_eq!(style.color.as_deref(), Some("red"));
+        assert_eq!(style.label.as_deref(), Some("fail"));
+        assert!(overlay.handles.is_empty());
+    }
+    assert!(
+        output.overlays[0]
+            .shapes
+            .iter()
+            .any(|shape| matches!(shape, Shape::Circle { radius, .. } if *radius == 3.0))
+    );
 }

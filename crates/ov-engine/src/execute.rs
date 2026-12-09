@@ -17,6 +17,7 @@ use ov_core::{
 use serde::{Serialize, Serializer};
 
 use crate::compile::{Plan, PlanVariable, Source, Step, VariableKind};
+use crate::debug::{BreakWhen, DebugControl, DebugFrame};
 
 /// Per-run settings.
 #[derive(Clone, Debug, Default)]
@@ -36,6 +37,9 @@ pub struct RunOptions {
     /// Counters the run keeps up to date while it executes, for whoever
     /// watches it from another thread.
     pub progress: Option<Arc<RunProgress>>,
+    /// Breakpoints and stepping ([`crate::debug`]); `None`: the run never
+    /// pauses and pays nothing for the debugger.
+    pub debug: Option<Arc<DebugControl>>,
 }
 
 /// How far a run has come: counts that only grow. They say what has
@@ -150,7 +154,11 @@ pub(crate) struct Shared {
     pub trace: TraceOptions,
     pub resources: Resources,
     pub progress: Option<Arc<RunProgress>>,
+    pub debug: Option<Arc<DebugControl>>,
     started: Instant,
+    /// Time spent paused by the debugger, not counted against the budget
+    /// or in durations.
+    paused: Cell<Duration>,
     operations: Cell<u64>,
     iterations: Cell<u64>,
     /// Node entries kept so far for nodes inside subgraphs.
@@ -175,7 +183,7 @@ impl Shared {
             }
         }
         if let Some(limit) = self.budget.max_duration {
-            if self.started.elapsed() > limit {
+            if self.started.elapsed().saturating_sub(self.paused.get()) > limit {
                 return Err(NodeError::budget(format!(
                     "the run is limited to {} ms",
                     limit.as_millis()
@@ -225,6 +233,16 @@ pub(crate) struct Host {
     /// Time the node that is executing spent in subgraph runs, whether or
     /// not they are in `nested`.
     pub nested_time: Cell<Duration>,
+    /// The subgraph runs around this graph, outermost first (debugger).
+    pub frames: Vec<DebugFrame>,
+    /// The values of each graph around this one when it ran the subgraph,
+    /// outermost first, one per frame (debugger).
+    around: Vec<Rc<crate::debug::FrameValues>>,
+    /// The values of this graph as the structured operation executing now
+    /// started (debugger only): what a pause inside it shows of this graph.
+    here: RefCell<Option<Rc<crate::debug::FrameValues>>>,
+    /// The node of this graph that is executing.
+    pub current: RefCell<Option<NodeId>>,
 }
 
 impl Host {
@@ -257,13 +275,22 @@ impl Host {
         }
     }
 
-    fn new(shared: Rc<Shared>, depth: usize) -> Self {
+    fn new(
+        shared: Rc<Shared>,
+        depth: usize,
+        frames: Vec<DebugFrame>,
+        around: Vec<Rc<crate::debug::FrameValues>>,
+    ) -> Self {
         Self {
             shared,
             depth,
             nested: RefCell::new(Vec::new()),
             omitted: Cell::new(0),
             nested_time: Cell::new(Duration::ZERO),
+            frames,
+            around,
+            here: RefCell::new(None),
+            current: RefCell::new(None),
         }
     }
 }
@@ -663,13 +690,17 @@ impl Executor {
                 trace: options.trace.clone(),
                 resources: options.resources.clone(),
                 progress: options.progress.clone(),
+                debug: options.debug.clone(),
                 started,
+                paused: Cell::new(Duration::ZERO),
                 operations: Cell::new(0),
                 iterations: Cell::new(0),
                 entries: Cell::new(0),
                 truncated: Cell::new(false),
             }),
             0,
+            Vec::new(),
+            Vec::new(),
         );
         let mut report = self.run_steps(
             Prepared {
@@ -736,6 +767,7 @@ impl Executor {
         &mut self,
         inputs: &[(PortId, Value)],
         parent: &Host,
+        frame: (&SubgraphId, Option<&str>, Option<u64>),
         cancel: &CancellationToken,
         base_dir: &Path,
     ) -> ExecutionReport {
@@ -752,7 +784,34 @@ impl Executor {
                     .or_else(|| decl.default.clone())
             })
             .collect();
-        let host = Host::new(Rc::clone(&parent.shared), parent.depth + 1);
+        let around = match (&parent.shared.debug, parent.here.borrow().as_ref()) {
+            (Some(_), Some(here)) => {
+                let mut around = parent.around.clone();
+                around.push(Rc::clone(here));
+                around
+            }
+            _ => Vec::new(),
+        };
+        let frames = match &parent.shared.debug {
+            // Only a debugged run needs to know where it is.
+            Some(_) => {
+                let (subgraph, label, iteration) = frame;
+                let mut frames = parent.frames.clone();
+                frames.push(DebugFrame {
+                    node: parent
+                        .current
+                        .borrow()
+                        .clone()
+                        .unwrap_or_else(|| subgraph_node(subgraph)),
+                    subgraph: subgraph.clone(),
+                    label: label.map(str::to_owned),
+                    iteration,
+                });
+                frames
+            }
+            None => Vec::new(),
+        };
+        let host = Host::new(Rc::clone(&parent.shared), parent.depth + 1, frames, around);
         let prepared = Prepared {
             inputs: input_values,
             variables: self.plan.variables.iter().map(initial_value).collect(),
@@ -776,6 +835,7 @@ impl Executor {
             diagnostics,
         } = prepared;
         let inputs_ok = diagnostics.is_empty();
+        let paused_at_start = host.shared.paused.get();
 
         let mut values = RunValues {
             variables: &self.plan.variables,
@@ -810,10 +870,46 @@ impl Executor {
                 continue;
             }
 
+            if let Some(debug) = &host.shared.debug {
+                let waited = debug.reach(
+                    &host.frames,
+                    &host.around,
+                    &step.node,
+                    BreakWhen::Before,
+                    cancel,
+                    || frame_values(&self.plan, &reports, &values),
+                );
+                host.shared.paused.set(host.shared.paused.get() + waited);
+                // Cancelled while paused: the node does not run.
+                if cancel.is_cancelled() {
+                    cancelled = true;
+                    reports.push(NodeReport {
+                        node: step.node.clone(),
+                        node_type: step.node_type.clone(),
+                        status: NodeStatus::Skipped,
+                        duration: Duration::ZERO,
+                        exclusive_duration: Duration::ZERO,
+                        error: None,
+                        outputs: BTreeMap::new(),
+                        nested: Vec::new(),
+                        nested_omitted: 0,
+                        values: Vec::new(),
+                    });
+                    continue;
+                }
+                *host.current.borrow_mut() = Some(step.node.clone());
+            }
+            let paused_before = host.shared.paused.get();
             let gathered = host
                 .shared
                 .charge()
                 .and_then(|()| gather_inputs(step, &mut values));
+            // A pause inside the subgraphs this node runs shows this graph
+            // as it is now.
+            if host.shared.debug.is_some() && step.runs_bodies {
+                *host.here.borrow_mut() =
+                    Some(Rc::new(frame_values(&self.plan, &reports, &values)));
+            }
             let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
             if gathered.is_ok() && !self.executed.contains(&index) {
                 self.executed.push(index);
@@ -821,10 +917,18 @@ impl Executor {
             let node = &mut self.nodes[index];
             let node_started = Instant::now();
             let result = gathered.and_then(|gathered| {
-                let mut ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
+                let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
-                    .with_resources(&host.shared.resources)
+                    .with_overlays(&self.plan.overlays)
                     .with_host(host);
+                // Host resources are reachable only by nodes that declare
+                // side effects: what recomputation and effect ordering rely
+                // on is then enforced, not trusted.
+                let mut ctx = if step.side_effects {
+                    ctx.with_resources(&host.shared.resources)
+                } else {
+                    ctx.refusing_resources()
+                };
                 // A panic in extension code fails this node instead of
                 // unwinding through the engine and its host.
                 match catch_unwind(AssertUnwindSafe(|| node.execute(&mut ctx))) {
@@ -838,7 +942,10 @@ impl Executor {
                     }
                 }
             });
-            let duration = node_started.elapsed();
+            // Pauses inside a subgraph run of this node are not its time.
+            let duration = node_started
+                .elapsed()
+                .saturating_sub(host.shared.paused.get() - paused_before);
             let result = result
                 .and_then(|()| {
                     produced.iter().try_for_each(|(port, value)| match value {
@@ -910,6 +1017,20 @@ impl Executor {
                     .collect();
             }
             reports.push(report);
+            if let Some(debug) = &host.shared.debug {
+                if status == NodeStatus::Ok {
+                    let waited = debug.reach(
+                        &host.frames,
+                        &host.around,
+                        &step.node,
+                        BreakWhen::After,
+                        cancel,
+                        || frame_values(&self.plan, &reports, &values),
+                    );
+                    host.shared.paused.set(host.shared.paused.get() + waited);
+                    cancelled = cancelled || cancel.is_cancelled();
+                }
+            }
         }
 
         let mut outputs = BTreeMap::new();
@@ -954,7 +1075,9 @@ impl Executor {
             status,
             outputs,
             nodes: reports,
-            total_duration: started.elapsed(),
+            total_duration: started
+                .elapsed()
+                .saturating_sub(host.shared.paused.get() - paused_at_start),
             diagnostics,
             trace_level: host.shared.trace.level,
             trace_truncated: false,
@@ -1141,4 +1264,45 @@ fn store_outputs(
         slots[output.slot] = Some(value);
     }
     Ok(())
+}
+
+/// A node id for a frame whose operation is unknown (never expected: the
+/// executor sets the current node before a node can run a subgraph).
+fn subgraph_node(subgraph: &SubgraphId) -> NodeId {
+    NodeId::new(subgraph.as_str()).unwrap_or_else(|_| unreachable_node())
+}
+
+#[allow(clippy::expect_used)]
+fn unreachable_node() -> NodeId {
+    NodeId::new("node").expect("`node` is a valid identifier")
+}
+
+/// The values of a graph that is executing: outputs of its nodes that
+/// have run, in run order, and its variables that hold a value.
+fn frame_values(
+    plan: &Plan,
+    reports: &[NodeReport],
+    values: &RunValues<'_>,
+) -> crate::debug::FrameValues {
+    let mut outputs = Vec::new();
+    for (step, report) in plan.steps.iter().zip(reports) {
+        if report.status != NodeStatus::Ok {
+            continue;
+        }
+        for output in &step.outputs {
+            if let Some(value) = values.slots.get(output.slot).cloned().flatten() {
+                outputs.push((step.node.clone(), output.port.clone(), value));
+            }
+        }
+    }
+    let variables = plan
+        .variables
+        .iter()
+        .zip(&values.variable_values)
+        .filter_map(|(decl, value)| match value {
+            Some(Ok(value)) => Some((decl.id.clone(), value.clone())),
+            _ => None,
+        })
+        .collect();
+    (outputs, variables)
 }

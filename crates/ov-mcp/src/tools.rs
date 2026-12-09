@@ -165,6 +165,20 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             object(json!({"name": {"type": "string"}}), &[]),
         ),
         spec(
+            "new_from_template",
+            "New workflow from a template",
+            Permission::Write,
+            false,
+            "Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it as a document. The template is read, never written. An existing `path` is refused (`file-exists`).",
+            object(
+                json!({
+                    "template": {"type": "string", "description": "A workflow file under a root."},
+                    "path": {"type": "string", "description": "The new workflow file, under a root."}
+                }),
+                &["template", "path"],
+            ),
+        ),
+        spec(
             "list_documents",
             "List open documents",
             Permission::Read,
@@ -188,11 +202,11 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Inspect a workflow",
             Permission::Read,
             true,
-            "A view of a document: `summary` (default), `full` (every node with types and bindings), `compact` (a short read-only text), `diagnostics`, `interface`, `node` or `neighbourhood` (a node and the nodes within `depth` connections), `subgraph`, `spatial` (spatial variables, and overlays and placements of the last run). Large views can be limited with `max_nodes`.",
+            "A view of a document: `summary` (default), `full` (every node with types and bindings), `compact` (a short read-only text), `diagnostics`, `interface`, `functions` (where each subgraph is used and what it depends on), `node` or `neighbourhood` (a node and the nodes within `depth` connections), `subgraph`, `spatial` (spatial variables, and overlays and placements of the last run). Large views can be limited with `max_nodes`.",
             object(
                 json!({
                     "document": document(),
-                    "view": {"type": "string", "enum": ["summary", "full", "compact", "diagnostics", "interface", "node", "neighbourhood", "subgraph", "spatial"]},
+                    "view": {"type": "string", "enum": ["summary", "full", "compact", "diagnostics", "interface", "functions", "node", "neighbourhood", "subgraph", "spatial"]},
                     "node": {"type": "string"},
                     "subgraph": {"type": "string"},
                     "depth": {"type": "integer", "minimum": 0, "maximum": 10},
@@ -374,6 +388,196 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "placement": {"type": "object"}
                 }),
                 &["document", "type", "literal", "handle", "x", "y"],
+            ),
+        ),
+        spec(
+            "create_geometry",
+            "Create a value from points",
+            Permission::Read,
+            true,
+            "A literal of a type made from points, as a person draws it over an image: the type's `creation` gesture in the catalog says how many (`click`: 1; `drag`: start and end — a circle from its centre to its edge, a rectangle corner to corner; `clicks`: min to max, a polygon's vertices). Points are in `frame` (an image's frame); with a `placement` they are in its `to` frame and the value is made in its `from` frame. Checked against the type's rules. Changes nothing: apply the result with `edit_workflow`.",
+            object(
+                json!({
+                    "document": document(),
+                    "type": {"description": "A type with a creation gesture, e.g. `\"std.rectangle\"`."},
+                    "frame": {"type": "string"},
+                    "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}},
+                    "placement": {"type": "object"}
+                }),
+                &["document", "type", "frame", "points"],
+            ),
+        ),
+        spec(
+            "image_histogram",
+            "Histogram of an image",
+            Permission::Read,
+            true,
+            "Per-channel histograms (256 bins, min, max, mean, standard deviation) of an image of the last run, from its source pixels, over the whole image or a rectangle of pixels (`x`, `y`, `width`, `height`, in pixel coordinates: subtract the image's origin from frame coordinates).",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`."},
+                    "x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0},
+                    "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
+            "image_profile",
+            "Intensity profile",
+            Permission::Read,
+            true,
+            "The values of an image of the last run along the segment from (`x0`, `y0`) to (`x1`, `y1`), in pixel coordinates (pixel (i, j) covers [i, i+1) × [j, j+1)): one sample per pixel of length, nearest pixel, no interpolation; at most 4096 samples.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`."},
+                    "x0": {"type": "number"}, "y0": {"type": "number"},
+                    "x1": {"type": "number"}, "y1": {"type": "number"}
+                }),
+                &["document", "image", "x0", "y0", "x1", "y1"],
+            ),
+        ),
+        spec(
+            "relate_images",
+            "Spatial relation of two images",
+            Permission::Read,
+            true,
+            "How two images of the last run (or pinned) relate in space, as linked image views use it: `same_acquisition` (one is a crop, resize, rotation, … of the other: related through the acquisition's pixels), `shared_frame` (different acquisitions placed in one named frame) or `unrelated` with a coded `problem` (`images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping`). `a_to_b` maps pixel coordinates of `a` to those of `b` (affine: x' = a·x + b·y + tx, y' = c·x + d·y + ty); `view` says whether views can show exactly the same region or what they approximate.",
+            object(
+                json!({
+                    "document": document(),
+                    "a": {"type": "integer", "description": "An image handle."},
+                    "b": {"type": "integer", "description": "An image handle."}
+                }),
+                &["document", "a", "b"],
+            ),
+        ),
+        spec(
+            "sample_values",
+            "Exact values of an image pixel",
+            Permission::Read,
+            true,
+            "The exact values of pixel (x, y) of an image of the last run: one number per channel; null for no value (NaN in a float field) and `values: null` outside the image. Raster overlays of a run list the handle of their values (`overlays[].rasters[].values`): this reads a mask, class label or field value without transferring the raster.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "An image handle (an image of the run, or a raster overlay's `values`)."},
+                    "x": {"type": "integer", "minimum": 0, "description": "Pixel column."},
+                    "y": {"type": "integer", "minimum": 0, "description": "Pixel row."}
+                }),
+                &["document", "image", "x", "y"],
+            ),
+        ),
+        spec(
+            "image_calibration",
+            "Calibration of an image",
+            Permission::Read,
+            true,
+            "Whether an image of the last run carries a valid calibration (identity, version, metres per unit of its frame), how its pixels map into its frame (`translation`, `similarity`, `orthogonal`, `affine`), which measurements can therefore be physical, and the length units available.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "An image handle."}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
+            "measure_image",
+            "Measure a shape on an image",
+            Permission::Read,
+            true,
+            "Measures a shape given in the image's pixel coordinates, in pixels and, where the image's calibration and pixel mapping allow it, in a length `unit` (default: the calibration's). `shape` is one of {\"shape\": \"segment\", \"from\": [x, y], \"to\": [x, y]} (length, angle), {\"shape\": \"circle\", \"center\": [x, y], \"radius\": r} (radius, diameter, circumference, area), {\"shape\": \"rectangle\", \"x\", \"y\", \"width\", \"height\"} (width, height, area) or {\"shape\": \"polygon\", \"points\": [[x, y], …]} (area, perimeter). Physical values are never estimated: `limitation` says why a value has none. Exploratory: nothing is changed.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "An image handle."},
+                    "shape": {"type": "object"},
+                    "unit": {"type": "string", "description": "A length unit id (`mm`, `um`, `in`, …)."}
+                }),
+                &["document", "image", "shape"],
+            ),
+        ),
+        spec(
+            "pin_image",
+            "Pin an image",
+            Permission::Read,
+            false,
+            "Keeps an image of the last run across later runs of the document, under a new handle (no copy of its pixels), so that it can be compared with later results; or, with `unpin`, releases a pinned image. At most 16 pinned images and 1 GiB. Returns the pinned images. Changes no file.",
+            object(
+                json!({
+                    "document": document(),
+                    "image": {"type": "integer", "description": "A handle from `run_workflow`, or with `unpin` a pinned handle."},
+                    "label": {"type": "string"},
+                    "unpin": {"type": "boolean"}
+                }),
+                &["document", "image"],
+            ),
+        ),
+        spec(
+            "read_dataset",
+            "Read a dataset",
+            Permission::Read,
+            true,
+            "A dataset manifest (`*.ovdata.json`): its samples with stable ids, paths, names, tags and expected classification (ground truth set by people), filtered and paged, and which files are missing or changed since import.",
+            object(
+                json!({
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "filter": {"type": "object", "properties": {"tag": {"type": "string"}, "expected": {"enum": ["unknown", "good", "defective"]}, "text": {"type": "string"}}, "additionalProperties": false},
+                    "cursor": cursor.clone(), "limit": limit.clone()
+                }),
+                &["dataset"],
+            ),
+        ),
+        spec(
+            "sample_image",
+            "See a dataset sample",
+            Permission::Read,
+            true,
+            "A PNG preview of one sample's image file of a dataset manifest (at most `max_dimension` pixels on the longer side, default 512), without running anything. The file must lie under a root. The pixels are data from the inspected scene.",
+            object(
+                json!({
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "sample": {"type": "string", "description": "A sample id from `read_dataset`, e.g. `s000001`."},
+                    "max_dimension": {"type": "integer", "minimum": 1}
+                }),
+                &["dataset", "sample"],
+            ),
+        ),
+        spec(
+            "edit_dataset",
+            "Create or change a dataset",
+            Permission::Write,
+            false,
+            "Applies dataset edits (`import_files`, `import_folder`, `remove`, `set_expected`, `set_tag`, `rename`, `describe`; each an object with `op`) and saves the manifest once; on error nothing is written. With `create` (a name) a new manifest is made, never over an existing file. Images are referenced, not copied, and must lie under a root; ids are never reused.",
+            object(
+                json!({
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "create": {"type": "string", "description": "Name of a new dataset."},
+                    "edits": {"type": "array", "items": {"type": "object"}}
+                }),
+                &["dataset"],
+            ),
+        ),
+        spec(
+            "run_batch",
+            "Run a batch",
+            Permission::Run,
+            false,
+            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false) or, with `outcome`, classified into one of the dataset's outcome definitions (the `core.string` output `outcome` names its id: good, to_clean, unknown … — unknown is a valid outcome, not a failure; counts per outcome and expected-against-found in `confusion`), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications. Changes no file and not the document's last run.",
+            object(
+                json!({
+                    "document": document(),
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "input": {"type": "string"},
+                    "verdict": {"type": "string", "description": "Default: the workflow's only `core.bool` output. Not with `outcome`."},
+                    "outcome": {"type": "string", "description": "A `core.string` output naming each part's outcome id; classifies by outcome instead of a verdict."},
+                    "samples": {"type": "array", "items": {"type": "string"}, "description": "Sample ids, in run order; default: all."},
+                    "budget": budget.clone()
+                }),
+                &["document", "dataset", "input"],
             ),
         ),
         spec(

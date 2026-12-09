@@ -1,0 +1,55 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "inspection_outcomes.ovflow.json",
+  "cases": [
+    {
+      "name": "a nominal part is good",
+      "inputs": { "image_path": "nominal.pgm" },
+      "expect": { "outcome": { "equals": "good" }, "pass": { "equals": true } }
+    },
+    {
+      "name": "a rotated part is good: the regions follow the fixture",
+      "inputs": { "image_path": "rotated.pgm" },
+      "expect": { "outcome": { "equals": "good" } }
+    },
+    {
+      "name": "debris in the ring: to clean, not bad",
+      "inputs": { "image_path": "debris.pgm" },
+      "expect": { "outcome": { "equals": "to_clean" }, "pass": { "equals": false } }
+    },
+    {
+      "name": "a block just inside its tolerance: unknown, a valid outcome although pass is true",
+      "inputs": { "image_path": "marginal.pgm" },
+      "expect": {
+        "outcome": { "equals": "unknown" },
+        "pass": { "equals": true },
+        "block_area": { "approx": { "value": 0.94, "tolerance": 1e-9 } }
+      }
+    },
+    {
+      "name": "a short block is bad",
+      "inputs": { "image_path": "short_block.pgm" },
+      "expect": { "outcome": { "equals": "bad" } }
+    },
+    {
+      "name": "the review band is an input: with it lowered the marginal part is good",
+      "inputs": { "image_path": "marginal.pgm", "review_below": 0.93 },
+      "expect": { "outcome": { "equals": "good" } }
+    },
+    {
+      "name": "invalid inspection, not an outcome: a round blob has no orientation",
+      "inputs": { "image_path": "round.pgm" },
+      "status": "failed",
+      "error_code": "localization-ambiguous",
+      "expect": { "outcome": "invalid" }
+    },
+    {
+      "name": "invalid inspection, not an outcome: the image does not exist",
+      "inputs": { "image_path": "gone.pgm" },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": { "outcome": "invalid" }
+    }
+  ]
+}

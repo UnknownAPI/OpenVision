@@ -5,9 +5,9 @@
 // rotated part, a rejected part and an image without a part, and compares
 // each verdict with the `ov` CLI.
 //
-// NOT YET RUN: written in a Linux container where the application cannot
-// be built. Run it on Windows (`pnpm e2e:spatial`) and add it to `pnpm e2e`
-// once it passes.
+// It also drags the part-frame region `block_roi` over the image through
+// the fixture the run found, checks the backend value against the inverse
+// placement, undoes it, and shows the region following a rotated part.
 //
 // Windows only (WebView2 remote debugging). Build first:
 //
@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
+import { near, viewerTools } from './viewer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
@@ -134,6 +135,62 @@ async function main() {
   check((await page.evaluate(text(tid('overlay-placement')))).includes('part→image'), 'the region of frame part is mapped into the image through locate.fixture');
   check((await page.evaluate(`${q(tid('overlay-hidden'))} === null`)), 'nothing is left undrawn for being in another frame');
   await shot('30b-placed-editing');
+
+  // The placement as the viewer shows it: `part→image: (x, y) θ° ×s`.
+  const placementShown = async () => {
+    const shown = await page.evaluate(text(tid('overlay-placement')));
+    const match = /part→image: \((-?[\d.]+), (-?[\d.]+)\) (-?[\d.]+)° ×([\d.]+)/.exec(shown);
+    if (!match) throw new Error(`no placement in "${shown}"`);
+    const [x, y, degrees, scale] = match.slice(1).map(Number);
+    return { x, y, angle: (degrees * Math.PI) / 180, scale };
+  };
+  const toPart = (p, point) => {
+    const [dx, dy] = [(point.x - p.x) / p.scale, (point.y - p.y) / p.scale];
+    return { x: Math.cos(p.angle) * dx + Math.sin(p.angle) * dy, y: -Math.sin(p.angle) * dx + Math.cos(p.angle) * dy };
+  };
+  const toImageFrame = (p, point) => ({
+    x: p.x + p.scale * (Math.cos(p.angle) * point.x - Math.sin(p.angle) * point.y),
+    y: p.y + p.scale * (Math.sin(p.angle) * point.x + Math.cos(p.angle) * point.y),
+  });
+  const saved = async () => {
+    await page.click('[aria-label="Save"]');
+    await page.waitFor(`${text(tid('status-bar'))}.includes('Saved')`, 'the save to finish');
+    return JSON.parse(readFileSync(workflowPath, 'utf8'));
+  };
+  const viewer = viewerTools(page);
+  // JSON with sorted keys: the saved file need not keep the example's key order.
+  const canonical = (value) =>
+    JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+  const original = JSON.parse(readFileSync(workflowPath, 'utf8')).variables.block_roi.value;
+  let v = await viewer.settled('the placed handles', `v.editing?.placement === 'locate.fixture' && v.editing?.frame === 'part' && v.handles.length > 0`);
+  let placement = await placementShown();
+  // Rounded to two decimals in the status line, hence the tolerance.
+  const start = viewer.handle(v, 'center');
+  const expectedStart = toImageFrame(placement, original.center);
+  check(near(start.x, expectedStart.x, 0.1) && near(start.y, expectedStart.y, 0.1), 'the part-frame centre is drawn at its image position through the fixture');
+  const target = viewer.toImage(v, start.screen.x + 24, start.screen.y + 16);
+  v = await viewer.dragHandle('center', target.x, target.y, 'the region dragged through the fixture');
+  const moved = (await saved()).variables.block_roi.value;
+  const expectedPart = toPart(placement, target);
+  const tolerance = 2 * viewer.pixel(v) / placement.scale + 0.1;
+  check(moved.center.frame === 'part', 'the dragged region keeps its frame part');
+  check(near(moved.center.x, expectedPart.x, tolerance) && near(moved.center.y, expectedPart.y, tolerance), `the drop point is mapped back into the part frame by the inverse placement (expected (${expectedPart.x.toFixed(3)}, ${expectedPart.y.toFixed(3)}) ±${tolerance.toFixed(3)}, saved (${moved.center.x}, ${moved.center.y}))`);
+  check(moved.width === original.width && moved.height === original.height && canonical(moved.angle) === canonical(original.angle), 'moving the centre keeps size and angle');
+  check(await viewer.editColourAt(viewer.handle(v, 'center').screen), 'the moved handle is drawn where it was dropped');
+  await shot('30c-placed-drag');
+  await page.click('[aria-label="Undo"]');
+  v = await viewer.settled('the undone drag', viewer.handleAt('center', start.x, start.y, 0.05));
+  const restored = (await saved()).variables.block_roi.value;
+  check(canonical(restored) === canonical(original), 'one undo restores the part-frame value exactly');
+
+  // Another sample: the region follows the part's new pose.
+  await runOn('rotated.pgm');
+  await page.waitFor(`${value('pass')} === 'true' && ${text(tid('overlay-placement'))}.includes('through locate.fixture')`, 'the run on the rotated part', 30_000);
+  v = await viewer.settled('the region over the rotated part', `!(${viewer.handleAt('center', start.x, start.y, 0.5)})`);
+  placement = await placementShown();
+  const followed = toImageFrame(placement, original.center);
+  check(near(viewer.handle(v, 'center').x, followed.x, 0.1) && near(viewer.handle(v, 'center').y, followed.y, 0.1), 'on a rotated part the region is drawn through the new fixture');
+  await shot('30d-placed-rotated');
   await page.click(tid('edit-variable-in-image-block_roi'));
   await page.waitFor(`${q(tid('overlay-editing'))} === null`, 'editing in the image to end');
 

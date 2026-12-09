@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -44,6 +44,9 @@ jobs:
         run: |
           cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
           cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
+          cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
+          cargo run -p ov-cli -- test examples/raster-overlays/raster_overlays.ovtest.json
+          cargo run -p ov-cli -- test examples/inspection-outcomes/inspection_outcomes.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
@@ -85,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - name: Linux system libraries for Tauri
@@ -122,9 +125,9 @@ jobs:
         working-directory: apps/desktop
       # Drives the built application through WebView2 (debug builds open the
       # debugging port from OV_E2E_DEVTOOLS_PORT). Each scenario is its own
-      # step so one failure does not hide the others. Every scenario has
-      # passed on this runner and fails the build; only the diagnosis, which
-      # checks nothing, is continue-on-error.
+      # step so one failure does not hide the others. A scenario fails the
+      # build once it has passed on this runner; until then (and for the
+      # diagnosis, which checks nothing) it is continue-on-error.
       - name: Build the CLI for the end-to-end scenarios
         if: runner.os == 'Windows'
         run: cargo build -p ov-cli
@@ -179,6 +182,51 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/spatial.mjs
+      - name: End-to-end ROI editing
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/roi-editing.mjs
+      - name: End-to-end large image
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/large-image.mjs
+      - name: End-to-end debugging
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/debugging.mjs
+      - name: End-to-end vision studio demonstration
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/vision-studio.mjs
+      - name: End-to-end device-pixel ratios and window sizes
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/hidpi.mjs
+      - name: End-to-end datasets
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/datasets.mjs
+      - name: End-to-end graph editing
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/graph-editing.mjs
+      - name: End-to-end pins, comparison and recomputation
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/compare.mjs
+      - name: End-to-end raster overlays, linked views and measurements
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/rasters.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

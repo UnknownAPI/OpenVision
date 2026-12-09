@@ -602,6 +602,12 @@ pub struct TypeDefinition {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     pub placement: bool,
+    /// How a person creates a value by pointing at an image, as registered
+    /// with `OverlayDefinition::with_creation`; `None`: values are not
+    /// created that way. Filled in by the registry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub creation: Option<crate::overlay::Gesture>,
 }
 
 impl TypeDefinition {
@@ -621,6 +627,7 @@ impl TypeDefinition {
             invariants: Vec::new(),
             overlay: OverlaySupport::None,
             placement: false,
+            creation: None,
         }
     }
 

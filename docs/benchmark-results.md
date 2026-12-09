@@ -339,3 +339,228 @@ completed state (`part_pixels` 998 400, `block_area` 1.00 mm² with 2.5 µm
 pixels). Not measured: allocation counts, the desktop's preview encoding of
 large images, repeated runs in one session (the session's image store is
 released when the next run finishes, see [editing-session.md](editing-session.md#images)).
+
+## Milestone 5 (image viewer)
+
+Machine: a Linux cloud container (Intel Xeon @ 2.30 GHz, 4 cores, 15 GB),
+release profile; not comparable with the tables above.
+
+```sh
+cargo run --release -p ov-cli --example viewer_bench
+```
+
+What the backend spends to send an image to the viewer, median of 5–31
+repetitions. Synthetic images; the cost depends on size and format, not
+content. Until M5 the viewer fetched one preview of at most 4096 pixels
+(columns "max 4096"); since ADR 0027 it fetches an overview of at most 1024
+pixels and then 512 × 512-pixel tiles of what is visible.
+
+| Image | Format | Source | Preview (max 4096) | Bytes | Preview (max 1024) | Bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1920×1200 | Gray8 | 2.2 MiB | 4.7 ms | 8.8 MiB | 1.2 ms | 2.2 MiB |
+| 1920×1200 | Rgb8 | 6.6 MiB | 5.0 ms | 8.8 MiB | 1.2 ms | 2.2 MiB |
+| 4096×3000 | Gray8 | 11.7 MiB | 39.6 ms | 46.9 MiB | 1.5 ms | 2.9 MiB |
+| 4096×3000 | Rgb8 | 35.2 MiB | 43.5 ms | 46.9 MiB | 1.8 ms | 2.9 MiB |
+| 6000×4000 | Gray8 | 22.9 MiB | 12.2 ms | 22.9 MiB | 1.3 ms | 2.5 MiB |
+| 6000×4000 | Rgb8 | 68.7 MiB | 19.5 ms | 22.9 MiB | 1.8 ms | 2.5 MiB |
+| 8192×8192 | Gray8 | 64.0 MiB | 53.1 ms | 64.0 MiB | 2.1 ms | 4.0 MiB |
+| 8192×8192 | Rgb8 | 192.0 MiB | 69.2 ms | 64.0 MiB | 2.6 ms | 4.0 MiB |
+
+| Image | Format | Tile, level 0 | Bytes | Tile, level 2 | Bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1920×1200 | Gray8 | 0.01 ms | 256 KiB | 3.20 ms | 141 KiB |
+| 1920×1200 | Rgb8 | 0.03 ms | 768 KiB | 5.44 ms | 422 KiB |
+| 4096×3000 | Gray8 | 0.01 ms | 256 KiB | 5.80 ms | 256 KiB |
+| 4096×3000 | Rgb8 | 0.06 ms | 768 KiB | 10.81 ms | 768 KiB |
+| 6000×4000 | Gray8 | 0.01 ms | 256 KiB | 5.86 ms | 256 KiB |
+| 6000×4000 | Rgb8 | 0.03 ms | 768 KiB | 10.80 ms | 768 KiB |
+| 8192×8192 | Gray8 | 0.02 ms | 256 KiB | 5.91 ms | 256 KiB |
+| 8192×8192 | Rgb8 | 0.07 ms | 768 KiB | 10.79 ms | 768 KiB |
+
+Reading the tables:
+
+- The 4096 preview of 6000×4000 is cheaper than that of 4096×3000 because
+  6000 needs a reduction factor of 2 (3000 × 2000 output) while 4096 fits
+  unreduced; the old preview's size jumped with the integer factor.
+- The first frame of any image now costs at most ~2.6 ms and 4 MiB on the
+  backend, against up to 69 ms and 64 MiB before.
+- A level-0 tile is a row copy (~0.01–0.07 ms). A level-2 tile averages
+  2048² source pixels and costs 3–11 ms; level-1 and deeper tiles are only
+  fetched when the view is zoomed out below 50 % on images whose overview is
+  too coarse, i.e. images larger than ~2048 pixels.
+- Not measured here: the web view's receive, decode and draw time per tile,
+  and the time from opening a large image to its first frame in the
+  application. The Windows e2e runs on CI hardware whose timings vary; no
+  figure from it is recorded yet.
+
+### The vision-studio demonstration
+
+Same machine as above (Linux cloud container, Intel Xeon @ 2.30 GHz,
+4 cores), release build, measured on 2026-12-09.
+
+```sh
+cd examples/vision-studio
+../../target/release/ov bench part_check.ovflow.json -i image_path=nominal.pgm --iterations 2000 --warmup 200
+```
+
+One run of `part_check` on the 160 × 120 nominal part (medians):
+
+| Node | Median |
+| --- | ---: |
+| `load` (a 19 KB PGM) | 0.004 ms |
+| `mask` | 0.023 ms |
+| `locate` | 0.040 ms |
+| `block` (the `measure` function) | 0.011 ms |
+| `ring` (the `measure` function; the annulus is rasterized) | 0.153 ms |
+| three `std.draw` nodes and `pass` | < 0.001 ms each |
+| engine overhead | 0.118 ms |
+| **total** | **0.357 ms** |
+
+Parsing the document took 0.078 ms and validating and planning it 0.067 ms
+(medians, once per document, not per run).
+
+The whole batch over the nine samples of `parts.ovdata.json`, as a process
+(`ov batch … --json`, started 23 times from a Python script, the first two
+discarded): median 8.67 ms wall-clock (5.50–9.17 ms), process start,
+compilation and report included. The largest resident set of those
+processes was 13.4 MiB (`getrusage` of the children). A batch keeps only the
+published outputs per sample, not images or traces.
+
+### Milestone 5 workloads on Windows (2026-12-09)
+
+Machine: Intel Core Ultra 7 356H (16 cores, 16 logical processors), 31 GiB,
+Windows 11 Pro 10.0.26300, on mains power, other applications open; release
+profile. Not comparable with the Linux container figures above.
+
+```sh
+cargo run --release -p ov-cli --example m5_bench
+```
+
+Medians (11–2001 repetitions, see the source). Synthetic images; the
+dataset and the workflow are those of `examples/vision-studio`.
+
+#### Histograms and profiles
+
+| Image | Format | Histogram, whole | Histogram, 256×256 | Profile, 1000 px |
+| --- | --- | ---: | ---: | ---: |
+| 1920×1200 | Gray8 | 1.26 ms | 38.3 µs | 69.1 µs |
+| 1920×1200 | Rgb8 | 2.46 ms | 65.4 µs | 59.9 µs |
+| 6000×4000 | Gray8 | 12.00 ms | 33.9 µs | 62.4 µs |
+| 6000×4000 | Rgb8 | 27.78 ms | 77.7 µs | 65.7 µs |
+
+#### Dataset thumbnails (256 px, reading and decoding the PGM file included)
+
+| Image | File | Thumbnail |
+| --- | ---: | ---: |
+| 1920×1200 Gray8 | 2.2 MiB | 1.62 ms |
+| 6000×4000 Gray8 | 22.9 MiB | 17.24 ms |
+
+#### Overlays: placing into another frame and the bytes sent
+
+| Primitives | Place (`place_overlays`) | Serialize | JSON bytes |
+| ---: | ---: | ---: | ---: |
+| 10 | 0.6 µs | 1.4 µs | 0.9 KiB |
+| 100 | 3.8 µs | 12.2 µs | 9.0 KiB |
+| 1000 | 65.9 µs | 150.1 µs | 93.5 KiB |
+| 10000 | 718.2 µs | 1.88 ms | 973.9 KiB |
+
+#### Debugger overhead (`part_check`, nominal part, session run and result)
+
+| Run | Median |
+| --- | ---: |
+| without debugger | 857.1 µs |
+| with `DebugControl`, no breakpoints | 857.0 µs |
+
+#### Batch overhead (`parts.ovdata.json`, 9 samples, in process)
+
+| | Median |
+| --- | ---: |
+| whole batch (`begin_batch` + `execute`) | 3.56 ms |
+| per sample in the batch | 395.4 µs |
+| sum of single runs of the same samples (medians) | 5.31 ms |
+
+Reading the tables:
+
+- A whole-image histogram is linear in the pixels (14 ms for 24 Mpx grey);
+  a region or a profile costs well under 0.1 ms, independent of the image.
+- A thumbnail is dominated by reading and decoding the file: 1.3 ms for a
+  2.2 MiB PGM, 14 ms for 22.9 MiB. The desktop asks for thumbnails only for
+  rows scrolled into view and keeps at most 2000 (80 px), so a dataset is
+  never held at full resolution.
+- Overlays scale linearly: 10 000 closed polylines are placed in 0.7 ms and
+  serialized in ~1.7–1.9 ms to ~1 MiB of JSON.
+- Running under the debugger without breakpoints costs nothing measurable
+  (857.1 against 857.0 µs; earlier, shorter runs differed by ±7 % in either
+  direction, which is the noise of this machine).
+- A batch costs less per sample (0.40 ms) than single session runs
+  (5.31 ms for the nine samples, 0.59 ms each), because it keeps only the
+  published outputs and no images, trace or result view.
+- `ov batch … --json` over the nine samples as a process (Windows
+  PowerShell 5.1 starting `target/release/ov.exe`, 12 runs, the first two
+  discarded): 14.7–19.7 ms wall-clock including process start; peak working
+  set 8.5–8.7 MiB (`Process.PeakWorkingSet64`, polled until exit, so a
+  lower bound).
+- In the built **debug** application (`e2e/large-image.mjs`, same machine):
+  run click to the first frame of a 6000×4000 image, loading the 24 MB PGM
+  included, 411 ms; `1` (100 %) to the visible tiles drawn, 64 ms.
+
+#### Raster overlays and linked views (release, `m5_bench`)
+
+Synthetic images: a mask with a centred block (Gray8, one colour), a float
+field rising along x (Gray32F, the heat colour map over its own range).
+
+| Image | Colour a mask | Colour a heat-map field | Render a mask into the image | Coloured preview, 2048 px (bytes) | Read one value |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 640×480 | 341.6 µs | 1.84 ms | 192.9 µs | 846.0 µs (1.2 MiB) | 0.1 µs |
+| 1920×1200 | 2.50 ms | 14.12 ms | 2.88 ms | 6.66 ms (8.8 MiB) | 0.1 µs |
+| 4096×3000 | 13.56 ms | 73.95 ms | 14.50 ms | 8.80 ms (11.7 MiB) | 0.1 µs |
+| 6000×4000 | 26.48 ms | 146.81 ms | 29.58 ms | 7.96 ms (10.2 MiB) | 0.1 µs |
+
+| Linking views | Median |
+| --- | ---: |
+| `relate` (same acquisition, half resolution) | 0.1 µs |
+| `raster_overlays` example run, warm (160×120, rasters stored) | 417.3 µs |
+
+These figures follow a change made because of the first measurement:
+colouring went pixel by pixel through the colour map (6000×4000: mask
+111 ms, field 505 ms). Now an 8-bit raster is coloured through a table of
+its 256 values (identical colours) and a field with a gradient through a
+table of 4096 steps over its range (a colour differs from the exact one by
+at most one 8-bit level; `a_field_is_coloured_within_one_level_of_its_exact_colour`):
+mask 4.2×, field 3.4× faster. The coloured preview sent to the viewer is at
+most 2048 px on its longest side, so its size stops growing above that.
+
+#### The desktop application (`e2e/measure-desktop.mjs`)
+
+Same machine, **debug** build of the application (unoptimised backend),
+2026-12-09. Times in the page are taken with `performance.now` around the
+event handler and the canvas drawing it causes; they do not include the
+GPU compositing of the frame. Examples `raster-overlays` (its part
+resampled to 4096×3000) and `inspection-outcomes` with its dataset.
+
+| Desktop measurement | Value |
+| --- | ---: |
+| Run of `raster_overlays` on 4096×3000 (3 rasters stored), click to "completed" (polled every 50 ms) | 2520 ms (engine 951 ms) |
+| Mask layer of 4096×3000 shown: toggle to bitmap drawn (preview ≤ 2048 px fetched and decoded) | 285 ms |
+| One zoom step with the mask layer drawn (median / p90 of 30) | 3.2 ms / 4.0 ms |
+| One pan step (median / p90 of 30) | 1.2 ms / 1.7 ms |
+| Frame interval, one zoom step per animation frame (median / p90 of 60) | 16.7 ms / 16.9 ms (60 frames/s, the display's rate) |
+| Click hit-testing the overlays (pointer release handler; median / p90 of 20) | 0.1 ms / 0.1 ms |
+| One zoom step of two linked panes, both repainted (median / p90 of 20) | 3.5 ms / 8.5 ms |
+| Switching samples: arrow key to the next sample selected and its run finished (160×120; median / p90 of 12) | 36.4 ms / 37.7 ms |
+| Memory afterwards: application process (working set / private) | 290 / 256 MiB |
+| Memory afterwards: 7 WebView2 processes (working set / private) | 785 / 504 MiB |
+| JavaScript heap of the page (used / total) | 13 / 25 MiB |
+
+The run's wall time is mostly the debug build: the engine itself reports
+951 ms in debug for what the release benchmark runs at 160×120 in 0.4 ms;
+no release build of the application was measured. Zooming and panning stay
+well inside one frame at 4096×3000 with a raster layer, and linking a
+second pane roughly doubles the cost of a step only at the tail.
+
+Not measured (no figure is claimed): ROI manipulation as a separate
+workload (it shares the pointer path of the steps above), the GPU time of
+compositing, a release build of the application, and Linux or macOS. Bounds are by design,
+not measurement: the tile cache is an LRU of 256 MiB, pinned images are at
+most 16 and 1 GiB and share pixels with the run that made them (no copy),
+a batch keeps no images.

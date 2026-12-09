@@ -188,11 +188,24 @@ pub enum EditCommand {
         description: String,
     },
     /// Creates an empty subgraph, or changes the name and description of an
-    /// existing one.
+    /// existing one (and its category, when given; otherwise it is kept).
     SetSubgraph {
         id: SubgraphId,
         name: String,
         description: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        category: Option<String>,
+    },
+    /// Copies a subgraph under a new identifier: its interface, variables
+    /// and nodes, which keep their identifiers. Nothing runs the copy yet.
+    /// Refused when `to` exists.
+    DuplicateSubgraph {
+        from: SubgraphId,
+        to: SubgraphId,
+        /// Display name of the copy (default: that of `from`).
+        #[serde(default)]
+        name: Option<String>,
     },
     /// Removes a subgraph that no node runs any more.
     RemoveSubgraph {
@@ -323,10 +336,29 @@ pub(crate) fn apply(
             id,
             name,
             description,
+            category,
         } => {
             let subgraph = workflow.subgraphs.entry(id).or_default();
             subgraph.name = name;
             subgraph.description = description;
+            if let Some(category) = category {
+                subgraph.category = normalise_category(&category);
+            }
+            Ok(EditEffect::default())
+        }
+        EditCommand::DuplicateSubgraph { from, to, name } => {
+            if workflow.subgraphs.contains_key(&to) {
+                return Err(EditError::DuplicateSubgraph(to));
+            }
+            let mut copy = workflow
+                .subgraphs
+                .get(&from)
+                .cloned()
+                .ok_or(EditError::UnknownSubgraph(from))?;
+            if let Some(name) = name {
+                copy.name = name;
+            }
+            workflow.subgraphs.insert(to, copy);
             Ok(EditEffect::default())
         }
         EditCommand::RemoveSubgraph { id } => {
@@ -774,10 +806,21 @@ fn apply_to_graph(
         | EditCommand::ExtractSubgraph { .. }
         | EditCommand::AddOperation { .. }
         | EditCommand::SetSubgraph { .. }
+        | EditCommand::DuplicateSubgraph { .. }
         | EditCommand::RemoveSubgraph { .. }
         | EditCommand::SetMetadata { .. } => return Err(EditError::NotAGraphCommand),
     }
     Ok(effect)
+}
+
+/// A category as stored: trimmed parts joined by `/`, empty parts dropped.
+fn normalise_category(category: &str) -> String {
+    category
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 type Nodes = BTreeMap<NodeId, NodeInstance>;

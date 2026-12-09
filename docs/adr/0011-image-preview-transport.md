@@ -57,6 +57,7 @@ browser-based frontend appears.
 
 ## Open questions
 
-- Tiled or region requests for images far larger than the screen.
+- Tiled or region requests for images far larger than the screen: decided
+  in [ADR 0027](0027-viewer-rendering.md).
 - 16-bit and floating-point images need a windowing (level/range) step.
 - Streaming previews while a run is in progress.

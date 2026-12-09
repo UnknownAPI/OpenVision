@@ -102,6 +102,11 @@ starts a run provides **resources** (`RunOptions::resources`,
 node asks for the one it needs with `ctx.resource::<T>()`.
 
 - A workflow cannot reach anything the host did not provide.
+- Only nodes that declare `side_effects` reach resources. Any other node
+  that asks gets an `internal` error (not recoverable) and nothing is acted
+  on (`only_a_node_that_declares_side_effects_reaches_host_resources`). This
+  is what lets automatic recomputation ignore the mere presence of host
+  resources: a node that could act on one is a declared effect and blocks.
 - If the resource is missing the node fails with kind `io`, which a `try`
   can handle (`a_run_without_the_resource_fails_in_a_way_a_workflow_may_handle`).
 - Tests provide stand-ins.

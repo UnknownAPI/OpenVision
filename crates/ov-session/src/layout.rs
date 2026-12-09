@@ -17,8 +17,11 @@ use ov_engine::{Graph, VariableScope, Workflow, binding_dependencies};
 use serde::{Deserialize, Serialize};
 
 pub const LAYOUT_FORMAT: &str = "openvision.layout";
-/// The version this build writes. Version 1 (no `subgraphs`) is still read.
-pub const LAYOUT_FORMAT_VERSION: u32 = 2;
+/// The version this build writes when the content needs it. Version 1 (no
+/// `subgraphs`), 2 (no `groups`) and 3 (no `comments`, no group colours)
+/// are still read, and a layout is written in the oldest version that holds
+/// its content.
+pub const LAYOUT_FORMAT_VERSION: u32 = 4;
 pub const OLDEST_LAYOUT_FORMAT_VERSION: u32 = 1;
 
 const COLUMN_SPACING: i32 = 280;
@@ -33,6 +36,12 @@ pub struct Layout {
     pub viewport: Viewport,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeLayout>,
+    /// Visual groups of the workflow's own graph, by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<String, NodeGroup>,
+    /// Notes on the workflow's own canvas, by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub comments: BTreeMap<String, CanvasComment>,
     /// The canvas of every subgraph that has been laid out.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub subgraphs: BTreeMap<SubgraphId, GraphLayout>,
@@ -55,6 +64,77 @@ pub struct GraphLayout {
     pub viewport: Viewport,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeLayout>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub groups: BTreeMap<String, NodeGroup>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub comments: BTreeMap<String, CanvasComment>,
+}
+
+/// A note on the canvas: text at a place, for people. Editor state only,
+/// like groups: it never reaches the workflow.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CanvasComment {
+    pub text: String,
+    pub x: i32,
+    pub y: i32,
+    /// Width in canvas units (the editor's default when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub width: Option<u32>,
+    /// A CSS colour name or `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub color: Option<String>,
+}
+
+/// Longest comment text that is kept; longer text is cut.
+pub const MAX_COMMENT_TEXT: usize = 4000;
+
+impl CanvasComment {
+    /// The comment with bounded text and width; `None` when it has no text.
+    pub(crate) fn kept(&self) -> Option<Self> {
+        let text: String = self.text.chars().take(MAX_COMMENT_TEXT).collect();
+        (!text.trim().is_empty()).then(|| Self {
+            text,
+            x: self.x,
+            y: self.y,
+            width: self.width.map(|w| w.clamp(80, 4000)),
+            color: self.color.as_ref().map(|c| c.chars().take(40).collect()),
+        })
+    }
+}
+
+/// A labelled frame around nodes on the canvas. Groups are editor state:
+/// they live in the layout, never in the workflow, so they cannot change
+/// what a workflow computes. A node may be in several groups.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeGroup {
+    pub label: String,
+    pub nodes: BTreeSet<NodeId>,
+    /// A CSS colour name or `#rrggbb` for the frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub color: Option<String>,
+}
+
+/// Longest group label that is kept; longer ones are cut.
+pub const MAX_GROUP_LABEL: usize = 200;
+
+impl NodeGroup {
+    /// The group restricted to nodes that exist, with a bounded label;
+    /// `None` when no node is left.
+    pub(crate) fn kept(&self, exists: impl Fn(&NodeId) -> bool) -> Option<Self> {
+        let nodes: BTreeSet<NodeId> = self.nodes.iter().filter(|n| exists(n)).cloned().collect();
+        (!nodes.is_empty()).then(|| Self {
+            label: self.label.chars().take(MAX_GROUP_LABEL).collect(),
+            nodes,
+            color: self.color.as_ref().map(|c| c.chars().take(40).collect()),
+        })
+    }
 }
 
 /// Canvas pan and zoom.
@@ -120,6 +200,10 @@ struct LayoutFile {
     #[serde(default)]
     nodes: BTreeMap<NodeId, NodeLayout>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    groups: BTreeMap<String, NodeGroup>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    comments: BTreeMap<String, CanvasComment>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     subgraphs: BTreeMap<SubgraphId, GraphLayout>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     run_inputs: BTreeMap<InterfaceId, Literal>,
@@ -172,6 +256,8 @@ impl Layout {
         Ok(Self {
             viewport: file.viewport.normalized(),
             nodes: file.nodes,
+            groups: file.groups,
+            comments: file.comments,
             subgraphs,
             run_inputs: file.run_inputs,
             run_variables: file.run_variables,
@@ -181,9 +267,19 @@ impl Layout {
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         let file = LayoutFile {
             format: LAYOUT_FORMAT.to_owned(),
-            format_version: LAYOUT_FORMAT_VERSION,
+            // The oldest version that holds the content: a layout without
+            // groups stays readable by builds that predate them.
+            format_version: if self.has_comments_or_colours() {
+                LAYOUT_FORMAT_VERSION
+            } else if self.has_groups() {
+                3
+            } else {
+                2
+            },
             viewport: self.viewport.normalized(),
             nodes: self.nodes.clone(),
+            groups: self.groups.clone(),
+            comments: self.comments.clone(),
             subgraphs: self.subgraphs.clone(),
             run_inputs: self.run_inputs.clone(),
             run_variables: self.run_variables.clone(),
@@ -191,6 +287,33 @@ impl Layout {
         let mut text = serde_json::to_string_pretty(&file)?;
         text.push('\n');
         Ok(text)
+    }
+
+    fn has_groups(&self) -> bool {
+        !self.groups.is_empty() || self.subgraphs.values().any(|g| !g.groups.is_empty())
+    }
+
+    fn has_comments_or_colours(&self) -> bool {
+        let coloured =
+            |groups: &BTreeMap<String, NodeGroup>| groups.values().any(|g| g.color.is_some());
+        !self.comments.is_empty()
+            || coloured(&self.groups)
+            || self
+                .subgraphs
+                .values()
+                .any(|g| !g.comments.is_empty() || coloured(&g.groups))
+    }
+
+    /// The comments of the workflow's own graph (`None`) or of a subgraph,
+    /// creating the entry of a subgraph.
+    pub fn comments_mut(
+        &mut self,
+        subgraph: Option<&SubgraphId>,
+    ) -> &mut BTreeMap<String, CanvasComment> {
+        match subgraph {
+            None => &mut self.comments,
+            Some(id) => &mut self.subgraphs.entry(id.clone()).or_default().comments,
+        }
     }
 
     pub fn load(path: &Path) -> LayoutLoad {
@@ -217,6 +340,8 @@ impl Layout {
                 .filter(|(id, _)| workflow.nodes.contains_key(*id))
                 .map(|(id, node)| (id.clone(), *node))
                 .collect(),
+            groups: kept_groups(&self.groups, |n| workflow.nodes.contains_key(n)),
+            comments: self.comments.clone(),
             subgraphs: self
                 .subgraphs
                 .iter()
@@ -230,6 +355,8 @@ impl Layout {
                             .filter(|(node, _)| subgraph.nodes.contains_key(*node))
                             .map(|(node, placed)| (node.clone(), *placed))
                             .collect(),
+                        groups: kept_groups(&graph.groups, |n| subgraph.nodes.contains_key(n)),
+                        comments: graph.comments.clone(),
                     };
                     // A canvas nobody has touched is not worth a file entry.
                     (pruned != GraphLayout::default()).then(|| (id.clone(), pruned))
@@ -264,6 +391,25 @@ impl Layout {
         }
     }
 
+    /// The groups of the workflow's own graph (`None`) or of a subgraph.
+    pub fn groups_of(&self, subgraph: Option<&SubgraphId>) -> Option<&BTreeMap<String, NodeGroup>> {
+        match subgraph {
+            None => Some(&self.groups),
+            Some(id) => self.subgraphs.get(id).map(|graph| &graph.groups),
+        }
+    }
+
+    /// Like [`Layout::groups_of`], creating the entry of a subgraph.
+    pub fn groups_mut(
+        &mut self,
+        subgraph: Option<&SubgraphId>,
+    ) -> &mut BTreeMap<String, NodeGroup> {
+        match subgraph {
+            None => &mut self.groups,
+            Some(id) => &mut self.subgraphs.entry(id.clone()).or_default().groups,
+        }
+    }
+
     /// Like [`Layout::nodes_of`], creating the entry of a subgraph.
     pub fn nodes_mut(
         &mut self,
@@ -278,21 +424,38 @@ impl Layout {
     /// Gives every node of `workflow` and of its subgraphs that has no
     /// position one, arranged in columns by dependency depth. Existing
     /// positions are kept.
-    pub fn place_missing_nodes(&mut self, workflow: &Workflow) {
-        place_missing(&mut self.nodes, workflow.graph());
+    ///
+    /// `ports` is the number of ports a node's definition has (0 when
+    /// unknown): a node is drawn with a row for each, bound or not.
+    pub fn place_missing_nodes(
+        &mut self,
+        workflow: &Workflow,
+        ports: &dyn Fn(&ov_engine::NodeInstance) -> usize,
+    ) {
+        place_missing(&mut self.nodes, workflow.graph(), ports);
         for (id, subgraph) in &workflow.subgraphs {
             if subgraph.nodes.is_empty() {
                 continue;
             }
-            place_missing(self.nodes_mut(Some(id)), subgraph.graph());
+            place_missing(self.nodes_mut(Some(id)), subgraph.graph(), ports);
         }
     }
 }
 
-/// The room a node needs below its position, estimated from what the
-/// workflow says about it: at least one ordinary row.
-pub(crate) fn row_height(node: &ov_engine::NodeInstance) -> i32 {
-    let rows = node.inputs.len() + 1 + node.kind.bodies().len();
+fn kept_groups(
+    groups: &BTreeMap<String, NodeGroup>,
+    exists: impl Fn(&NodeId) -> bool,
+) -> BTreeMap<String, NodeGroup> {
+    groups
+        .iter()
+        .filter_map(|(id, group)| Some((id.clone(), group.kept(&exists)?)))
+        .collect()
+}
+
+/// The room a node needs below its position, estimated from its bound
+/// inputs and the `ports` of its definition: at least one ordinary row.
+pub(crate) fn row_height(node: &ov_engine::NodeInstance, ports: usize) -> i32 {
+    let rows = (node.inputs.len() + 1).max(ports) + node.kind.bodies().len();
     let drawn = 74_i32.saturating_add(
         i32::try_from(rows)
             .unwrap_or(i32::MAX / 20)
@@ -301,7 +464,11 @@ pub(crate) fn row_height(node: &ov_engine::NodeInstance) -> i32 {
     drawn.max(ROW_SPACING)
 }
 
-fn place_missing(placed: &mut BTreeMap<NodeId, NodeLayout>, workflow: Graph<'_>) {
+fn place_missing(
+    placed: &mut BTreeMap<NodeId, NodeLayout>,
+    workflow: Graph<'_>,
+    ports: &dyn Fn(&ov_engine::NodeInstance) -> usize,
+) {
     if workflow.nodes.keys().all(|id| placed.contains_key(id)) {
         return;
     }
@@ -311,7 +478,10 @@ fn place_missing(placed: &mut BTreeMap<NodeId, NodeLayout>, workflow: Graph<'_>)
     let mut rows_used: BTreeMap<usize, i32> = BTreeMap::new();
     for (id, depth) in &depths {
         let row = rows_used.entry(*depth).or_insert(0);
-        let height = workflow.nodes.get(*id).map_or(ROW_SPACING, row_height);
+        let height = workflow
+            .nodes
+            .get(*id)
+            .map_or(ROW_SPACING, |node| row_height(node, ports(node)));
         if !placed.contains_key(*id) {
             let column = i32::try_from(*depth).unwrap_or(i32::MAX / COLUMN_SPACING);
             placed.insert(
@@ -436,8 +606,8 @@ mod tests {
                 .unwrap_err()
                 .contains("expected format")
         );
-        let newer = r#"{"format": "openvision.layout", "format_version": 3}"#;
-        assert!(Layout::from_json(newer).unwrap_err().contains("version 3"));
+        let newer = r#"{"format": "openvision.layout", "format_version": 5}"#;
+        assert!(Layout::from_json(newer).unwrap_err().contains("version 5"));
         let older = r#"{"format": "openvision.layout", "format_version": 1}"#;
         assert_eq!(Layout::from_json(older).unwrap(), Layout::default());
         assert!(Layout::from_json("not json").is_err());

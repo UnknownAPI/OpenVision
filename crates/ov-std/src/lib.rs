@@ -5,11 +5,13 @@
 
 mod collections;
 mod control;
+pub mod drawing;
 pub mod fixtures;
 pub mod frames;
 mod functions;
 pub mod geometry;
 mod image;
+pub use image::read_image;
 mod logic;
 mod math;
 pub mod measure;
@@ -17,7 +19,9 @@ mod overlays;
 #[cfg(test)]
 mod ownership_tests;
 pub mod quantities;
+pub mod raster_overlays;
 pub mod regions;
+pub mod resample;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
@@ -44,6 +48,7 @@ impl Extension for StdExtension {
         math::register(registrar);
         logic::register(registrar);
         image::register(registrar);
+        resample::register(registrar);
         collections::register(registrar);
         control::register(registrar);
         functions::register(registrar);
@@ -54,6 +59,8 @@ impl Extension for StdExtension {
         regions::register(registrar)?;
         measure::register(registrar)?;
         overlays::register(registrar);
+        drawing::register(registrar);
+        raster_overlays::register(registrar);
         Ok(())
     }
 }
@@ -116,8 +123,10 @@ pub(crate) mod test_support {
         );
         let mut outputs = Vec::new();
         let cancel = CancellationToken::new();
+        let overlays = registry.overlay_resolver();
         let mut ctx = ExecContext::new(&values, &mut outputs, &cancel, Path::new("."))
-            .with_output_types(&types);
+            .with_output_types(&types)
+            .with_overlays(&overlays);
         node.execute(&mut ctx)?;
         Ok(outputs)
     }

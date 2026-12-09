@@ -8,9 +8,9 @@
 //! `calibration-mismatch` for another frame.
 
 use ov_core::{
-    FieldDefinition, FieldId, Image, InputDefinition, Literal, NodeDefinition, NodeError,
-    NodeTypeId, OutputDefinition, PixelFormat, PortId, QuantityValue, Registrar, RegistryError,
-    Type, TypeDefinition, TypeId, UnitDefinition, Value, core_types, stateless,
+    FieldDefinition, FieldId, Image, ImageCalibration, InputDefinition, Literal, NodeDefinition,
+    NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, QuantityValue, Registrar,
+    RegistryError, Type, TypeDefinition, TypeId, UnitDefinition, Value, core_types, stateless,
 };
 
 use crate::geometry::{DEFAULT_FRAME, Frames, POINT, as_p, check_frame_name};
@@ -35,8 +35,40 @@ fn types() -> Vec<TypeDefinition> {
                 .with_default(Literal::String(DEFAULT_FRAME.into())),
             FieldDefinition::new(FieldId::from_static("pixel_size"), "Pixel Size", LENGTH)
                 .with_description("The length of one unit of the frame."),
+            FieldDefinition::new(FieldId::from_static("id"), "Identity", core_types::STRING)
+                .with_description(
+                    "Names the calibration (a station, a file, a serial). Required to attach                      it to an image.",
+                )
+                .with_default(Literal::String("".into())),
+            FieldDefinition::new(FieldId::from_static("version"), "Version", core_types::INT)
+                .with_description("Incremented when the calibration with this identity is redone.")
+                .with_default(Literal::Int(1)),
         ],
     )]
+}
+
+/// The frame a `std.calibration` value is for, and the calibration an
+/// image of that frame carries (`std.image.calibrate`).
+pub(crate) fn image_calibration(value: &Value) -> Result<(String, ImageCalibration), String> {
+    let calibration = Calibration::read(value)?;
+    let s = value.as_struct().ok_or("not a calibration")?;
+    let id = match s.field("id") {
+        Some(Value::String(id)) => id.to_string(),
+        _ => String::new(),
+    };
+    let version = match s.field("version") {
+        Some(Value::Int(v)) => u32::try_from(*v).map_err(|_| "the version is not a count")?,
+        _ => 1,
+    };
+    Ok((
+        calibration.frame,
+        ImageCalibration {
+            id,
+            version,
+            metres_per_unit: calibration.metres,
+            unit: calibration.unit.id.as_str().to_owned(),
+        },
+    ))
 }
 
 /// A calibration as numbers: the frame and metres per unit, with the unit

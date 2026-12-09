@@ -2,15 +2,42 @@
 // ./fixtures, which are generated from the real backend
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
+import type { Affine2 } from '$lib/bindings/Affine2';
+import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { MeasureShape } from '$lib/bindings/MeasureShape';
+import type { Measurement } from '$lib/bindings/Measurement';
+import { compose, inverse, meanScale } from '$lib/viewer/affine';
 import { readFileSync } from 'node:fs';
+import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import { resolve } from 'node:path';
+import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { DebugCommand } from '$lib/bindings/DebugCommand';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { Backend } from '$lib/backend/api';
-import { decodePreview, type Preview } from '$lib/backend/preview';
+import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
+import type { BatchProgress } from '$lib/bindings/BatchProgress';
+import type { BatchReport } from '$lib/bindings/BatchReport';
+import type { BatchRequest } from '$lib/bindings/BatchRequest';
+import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
+import type { DatasetView } from '$lib/bindings/DatasetView';
+import type { Outcome } from '$lib/bindings/Outcome';
+import type { SampleResult } from '$lib/bindings/SampleResult';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+import type { Fragment } from '$lib/bindings/Fragment';
+import type { NodeGroup } from '$lib/bindings/NodeGroup';
+import type { NodeInstance } from '$lib/bindings/NodeInstance';
+import type { Position } from '$lib/bindings/Position';
+import type { Histogram } from '$lib/bindings/Histogram';
+import type { ImageInfo } from '$lib/bindings/ImageInfo';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
+import type { PixelRect } from '$lib/bindings/PixelRect';
+import type { Profile } from '$lib/bindings/Profile';
 import type { Literal } from '$lib/bindings/Literal';
 import type { Overlay } from '$lib/bindings/Overlay';
 import type { Placement } from '$lib/bindings/Placement';
@@ -19,6 +46,7 @@ import type { Type } from '$lib/bindings/Type';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { RunView } from '$lib/bindings/RunView';
+import { runImages } from '$lib/viewer/overlays';
 import branchesDocumentJson from './fixtures/branches-document.json';
 import branchesRunJson from './fixtures/branches-run.json';
 import componentsDocumentJson from './fixtures/components-document.json';
@@ -128,7 +156,12 @@ export class FakeBackend implements Backend {
       this.failures.delete(method);
       return Promise.reject(failure);
     }
-    return Promise.resolve(value());
+    // As over IPC, a failure is a rejected promise, never a throw.
+    try {
+      return Promise.resolve(value());
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   callsTo(method: string): unknown[][] {
@@ -139,6 +172,8 @@ export class FakeBackend implements Backend {
   getDocument = () => this.#answer('getDocument', [], () => this.doc);
   newDocument = () => this.#answer('newDocument', [], () => (this.doc = fixtures.emptyDocument()));
   openDocument = (path: string) => this.#answer('openDocument', [path], () => this.doc);
+  newFromTemplate = (template: string, target: string) =>
+    this.#answer('newFromTemplate', [template, target], () => (this.doc = { ...this.doc, path: target, dirty: false }));
   /** What `diskStatus` answers: tests set `modified` to simulate another program. */
   disk: DiskStatus = { status: 'unchanged' };
   /** The file's version `reloadDocument` shows; by default the document itself. */
@@ -221,6 +256,26 @@ export class FakeBackend implements Backend {
         ? (this.overlays.get(JSON.stringify(literal)) ?? [])
         : (this.placedOverlays.get(JSON.stringify([literal, placement])) ?? []),
     );
+  /** Places points, circles, polylines and labels like `Placement::place` (a similarity). */
+  placeOverlays = (overlays: Overlay[], placement: Placement) =>
+    this.#answer('placeOverlays', [overlays, placement], () => {
+      const { x, y, angle, scale } = placement;
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const at = (px: number, py: number): [number, number] => [scale * (c * px - s * py) + x, scale * (s * px + c * py) + y];
+      return overlays.map((overlay) => ({
+        ...overlay,
+        frame: placement.to,
+        shapes: overlay.shapes.map((shape) => {
+          if (shape.kind === 'polyline') return { ...shape, points: shape.points.map(([px, py]) => at(px, py)) };
+          if (shape.kind === 'point' || shape.kind === 'label' || shape.kind === 'circle') {
+            const [px, py] = at(shape.x, shape.y);
+            return shape.kind === 'circle' ? { ...shape, x: px, y: py, radius: shape.radius * scale } : { ...shape, x: px, y: py };
+          }
+          return shape;
+        }),
+        handles: [],
+      }));
+    });
   /** What `placementsFor` answers, by frame. */
   placements = new Map<string, PlacementCandidate[]>();
   placementsFor = (image: number, frame: string) =>
@@ -231,18 +286,450 @@ export class FakeBackend implements Backend {
       if (moved === undefined) throw { kind: 'overlay', message: `no answer for handle ${handle}`, diagnostics: [] };
       return moved;
     });
+  /** What `createGeometry` answers: by default a rectangle spanning the first two points. */
+  create: ((type: Type, frame: string, points: [number, number][]) => Literal) | null = null;
+  createGeometry = (type: Type, frame: string, points: [number, number][], placement: Placement | null = null) =>
+    this.#answer('createGeometry', [type, frame, points, placement], () => {
+      if (this.create) return this.create(type, frame, points);
+      const [[ax, ay] = [0, 0], [bx, by] = [0, 0]] = points;
+      return {
+        center: { x: (ax + bx) / 2, y: (ay + by) / 2, frame },
+        width: Math.abs(bx - ax),
+        height: Math.abs(by - ay),
+      } as Literal;
+    });
   undo = () => this.#answer('undo', [], () => this.doc);
   redo = () => this.#answer('redo', [], () => this.doc);
-  updateLayout = (update: unknown) => this.#answer('updateLayout', [update], () => (this.doc = { ...this.doc, layout_dirty: true }));
-  runWorkflow = () => this.#answer('runWorkflow', [], () => (this.run = { ...this.nextRun, revision: this.doc.revision }));
-  cancelRun = () => this.#answer('cancelRun', [], () => undefined);
+  updateLayout = (update: unknown) =>
+    this.#answer('updateLayout', [update], () => {
+      const next = { ...this.doc, layout: structuredClone(this.doc.layout), layout_dirty: true };
+      // Groups are kept, so that what the canvas draws from them can be tested.
+      let u = update as { op: string; subgraph?: string; update?: unknown; id?: string; group?: NodeGroup | null; comment?: CanvasComment | null };
+      let groups = (next.layout.groups ??= {});
+      let comments = (next.layout.comments ??= {});
+      if (u.op === 'within' && u.subgraph) {
+        const graph = ((next.layout.subgraphs ??= {})[u.subgraph] ??= { viewport: { x: 0, y: 0, zoom: 1 }, nodes: {} });
+        groups = graph.groups ??= {};
+        comments = graph.comments ??= {};
+        u = u.update as typeof u;
+      }
+      if (u.op === 'set_run_input' || u.op === 'set_run_variable') next.inputs_revision += 1;
+      if (u.op === 'set_group' && u.id !== undefined) {
+        if (u.group) groups[u.id] = u.group;
+        else delete groups[u.id];
+      }
+      if (u.op === 'set_comment' && u.id !== undefined) {
+        if (u.comment && u.comment.text.trim()) comments[u.id] = u.comment;
+        else delete comments[u.id];
+      }
+      return (this.doc = next);
+    });
+  /** When set, `runWorkflow` waits for it before answering. */
+  runGate: Promise<void> | null = null;
+  runWorkflow = () => this.#answer('runWorkflow', [], () => this.#runOnce()).then((run) => run);
+  async #runOnce(): Promise<RunView> {
+    const revision = this.doc.revision;
+    const inputs_revision = this.doc.inputs_revision;
+    const begun = ++this.#runsBegun;
+    if (this.runGate) await this.runGate;
+    // As the backend: a run begun before the latest one is never stored.
+    if (begun !== this.#runsBegun) throw { kind: 'superseded', message: 'a newer run replaced this run', diagnostics: [] };
+    return (this.run = { ...this.nextRun, revision, inputs_revision });
+  }
+  #runsBegun = 0;
+  /** Pauses a debug run goes through, in order; each command moves on to the next. */
+  pauses: PauseView[] = [];
+  /** Where the fake debug run waits. */
+  pausedAt: PauseView | null = null;
+  #resume: (() => void) | null = null;
+  debugWorkflow = (breakpoints: Breakpoint[], pauseAtStart: boolean, runTo: Breakpoint | null = null) =>
+    this.#answer('debugWorkflow', [breakpoints, pauseAtStart, runTo], () => this.#debugOnce()).then((run) => run);
+  async #debugOnce(): Promise<RunView> {
+    this.pausedAt = this.pauses.shift() ?? null;
+    if (this.pausedAt) await new Promise<void>((resolve) => (this.#resume = resolve));
+    return this.#runOnce();
+  }
+  debugState = () => this.#answer('debugState', [], () => this.pausedAt);
+  debugCommand = (command: DebugCommand) =>
+    this.#answer('debugCommand', [command], () => {
+      if (command === 'pause') return true;
+      if (!this.pausedAt) return false;
+      this.pausedAt = command === 'continue' ? null : (this.pauses.shift() ?? null);
+      if (!this.pausedAt) {
+        this.pauses = [];
+        this.#resume?.();
+        this.#resume = null;
+      }
+      return true;
+    });
+  setBreakpoints = (breakpoints: Breakpoint[]) => this.#answer('setBreakpoints', [breakpoints], () => undefined);
+  /** As the backend: moves on to the next pause (the one at the target, in a test). */
+  debugRunTo = (target: Breakpoint) =>
+    this.#answer('debugRunTo', [target], () => {
+      if (!this.#resume) return false;
+      this.pausedAt = this.pauses.shift() ?? null;
+      if (!this.pausedAt) {
+        this.#resume?.();
+        this.#resume = null;
+      }
+      return true;
+    });
+  cancelRun = () =>
+    this.#answer('cancelRun', [], () => {
+      // Cancellation ends a pause.
+      this.pausedAt = null;
+      this.pauses = [];
+      this.#resume?.();
+      this.#resume = null;
+    });
   /** What `runProgress` answers. */
   progress: RunProgressView | null = null;
   runProgress = () => Promise.resolve(this.progress);
   getLastRun = () => this.#answer('getLastRun', [], () => this.run);
   fetchPreview = (handle: number, maxDimension?: number): Promise<Preview> =>
     this.#answer('fetchPreview', [handle, maxDimension], () => decodePreview(fixtures.previewBytes()));
+  /**
+   * A region cut from the preview fixture (a real backend preview of the
+   * example image), sampled every 2^level pixels, in four channels.
+   */
+  fetchRegion = (handle: number, request: RegionRequest): Promise<Region> =>
+    this.#answer('fetchRegion', [handle, request], () => {
+      const preview = decodePreview(fixtures.previewBytes());
+      const step = 2 ** request.level;
+      const width = Math.min(request.width, preview.width - request.x);
+      const height = Math.min(request.height, preview.height - request.y);
+      if (request.x >= preview.width || request.y >= preview.height || width <= 0 || height <= 0) {
+        throw { kind: 'image_request', message: 'the region is outside the image', diagnostics: [] };
+      }
+      const outWidth = Math.ceil(width / step);
+      const outHeight = Math.ceil(height / step);
+      const data = new Uint8Array(outWidth * outHeight * 4);
+      for (let row = 0; row < outHeight; row++) {
+        for (let column = 0; column < outWidth; column++) {
+          const source = ((request.y + row * step) * preview.width + request.x + column * step) * 4;
+          data.set(preview.pixels.subarray(source, source + 4), (row * outWidth + column) * 4);
+        }
+      }
+      const header = { ...request, width, height, outWidth, outHeight, channels: 4 as const, sourceWidth: preview.sourceWidth, sourceHeight: preview.sourceHeight };
+      return decodeRegion(encodeRegion(header, data));
+    });
+  /**
+   * A histogram of the preview fixture's red channel as `I` (the fixture
+   * is a grey image), over the clipped rectangle.
+   */
+  imageHistogram = (handle: number, region: PixelRect | null): Promise<Histogram> =>
+    this.#answer('imageHistogram', [handle, region], () => {
+      const preview = decodePreview(fixtures.previewBytes());
+      const r = region ?? { x: 0, y: 0, width: preview.width, height: preview.height };
+      const width = Math.min(r.width, preview.width - r.x);
+      const height = Math.min(r.height, preview.height - r.y);
+      if (width <= 0 || height <= 0) throw { kind: 'analysis', message: 'the rectangle is empty', diagnostics: [] };
+      const bins = new Array<number>(256).fill(0);
+      for (let y = r.y; y < r.y + height; y++) for (let x = r.x; x < r.x + width; x++) bins[preview.pixels[(y * preview.width + x) * 4] ?? 0]! += 1;
+      const pixels = width * height;
+      const mean = bins.reduce((sum, n, v) => sum + n * v, 0) / pixels;
+      const std_dev = Math.sqrt(bins.reduce((sum, n, v) => sum + n * (v - mean) ** 2, 0) / pixels);
+      const min = bins.findIndex((n) => n > 0);
+      const max = 255 - [...bins].reverse().findIndex((n) => n > 0);
+      return { region: { x: r.x, y: r.y, width, height }, pixels, channels: [{ name: 'I', bins, min, max, mean, std_dev }] };
+    });
+  /** Samples of the preview fixture's red channel along the segment, one per pixel of length. */
+  imageProfile = (handle: number, from: [number, number], to: [number, number]): Promise<Profile> =>
+    this.#answer('imageProfile', [handle, from, to], () => {
+      const preview = decodePreview(fixtures.previewBytes());
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const distances = Array.from({ length: Math.floor(length) + 1 }, (_, i) => i);
+      if (length > Math.floor(length)) distances.push(length);
+      const samples = distances.flatMap((distance) => {
+        const t = length > 0 ? distance / length : 0;
+        const x = Math.floor(from[0] + (to[0] - from[0]) * t);
+        const y = Math.floor(from[1] + (to[1] - from[1]) * t);
+        if (x < 0 || y < 0 || x >= preview.width || y >= preview.height) return [];
+        return [{ distance, x, y, values: [preview.pixels[(y * preview.width + x) * 4] ?? 0] }];
+      });
+      const angle = length > 0 ? (Math.atan2(-(to[1] - from[1]), to[0] - from[0]) * 180) / Math.PI : 0;
+      return { from, to, length, angle, channels: ['I'], samples };
+    });
+  /** Pinned images, as the backend would keep them: new handles from 1000 on. */
+  pins: PinnedImage[] = [];
+  /** Images the fake knows by handle: the last run's and the pins. */
+  #info(handle: number): ImageInfo {
+    const info = (this.run && runImageInfo(this.run, handle)) ?? this.pins.find((pin) => pin.info.handle === handle)?.info;
+    if (!info) throw { kind: 'stale_image', message: `image handle ${handle} is stale or unknown`, diagnostics: [] };
+    return info;
+  }
+  /** A small mirror of `ov_session::relate` (the backend's is tested in `linked_views.rs`). */
+  relateImages = (a: number, b: number) =>
+    this.#answer('relateImages', [a, b], (): ImageRelation => {
+      const ia = this.#info(a);
+      const ib = this.#info(b);
+      const unrelated = (code: string, message: string): ImageRelation => ({ kind: 'unrelated', a_to_b: null, view: null, problem: { code, message } });
+      let m: Affine2 | null = null;
+      let kind: ImageRelation['kind'] = 'unrelated';
+      if (ia.source === ib.source) {
+        const back = inverse(ib.to_source);
+        if (back) [m, kind] = [compose(ia.to_source, back), 'same_acquisition'];
+      } else if (ia.frame === ib.frame && ia.frame !== 'image') {
+        const back = inverse(ib.to_frame);
+        if (back) [m, kind] = [compose(ia.to_frame, back), 'shared_frame'];
+      } else if (ia.frame === ib.frame) {
+        return unrelated('images-not-registered', 'the images come from different acquisitions');
+      } else {
+        return unrelated('no-frame-relationship', 'different acquisitions in different frames');
+      }
+      if (!m) return unrelated('invalid-pixel-mapping', 'not invertible');
+      const rotation = (-Math.atan2(m.c, m.a) * 180) / Math.PI;
+      const turned = Math.abs(rotation) > 1e-6;
+      const similar = Math.abs(m.a - m.d) < 1e-9 && Math.abs(m.b + m.c) < 1e-9;
+      const exact = !turned && similar;
+      return {
+        kind,
+        a_to_b: m,
+        view: { scale: meanScale(m), rotation_degrees: turned ? rotation : 0, exact, approximation: exact ? null : 'centre and scale follow' },
+        problem: null,
+      };
+    });
+  /** Values as set by a test (`fakeValues`), else 0 inside the image. */
+  fakeValues = new Map<string, number[]>();
+  sampleValues = (handle: number, x: number, y: number) =>
+    this.#answer('sampleValues', [handle, x, y], (): number[] | null => {
+      const info = this.#info(handle);
+      if (x < 0 || y < 0 || x >= info.width || y >= info.height) return null;
+      return this.fakeValues.get(`${handle}:${x}:${y}`) ?? [0];
+    });
+  imageCalibration = (handle: number) =>
+    this.#answer('imageCalibration', [handle], (): CalibrationQuery => {
+      const info = this.#info(handle);
+      const calibrated = info.calibration !== null;
+      return {
+        status: calibrated ? 'calibrated' : 'uncalibrated',
+        frame: info.frame,
+        calibration: info.calibration,
+        problem: calibrated ? null : { code: 'uncalibrated', message: `frame ${info.frame} has no calibration: measurements are in pixels` },
+        mapping: 'translation',
+        physical: { distance: calibrated, angle: calibrated, circle: calibrated, rectangle: calibrated, area: calibrated, perimeter: calibrated },
+        units: [
+          { id: 'mm', symbol: 'mm', metres: 1e-3 },
+          { id: 'um', symbol: 'µm', metres: 1e-6 },
+        ],
+      };
+    });
+  /** Pixel values like the backend; physical ones for a translation mapping only (the fake's images). */
+  measureImage = (handle: number, shape: MeasureShape, unit: string | null) =>
+    this.#answer('measureImage', [handle, shape, unit], (): Measurement => {
+      const info = this.#info(handle);
+      const cal = info.calibration;
+      const chosen = unit ?? cal?.unit ?? 'mm';
+      const unitMetres = chosen === 'um' ? 1e-6 : 1e-3;
+      const symbol = chosen === 'um' ? 'µm' : 'mm';
+      const k = cal ? cal.metres_per_unit / unitMetres : null;
+      const v = (name: string, pixels: number, power = 1) => ({
+        name,
+        pixels,
+        physical: k === null ? null : pixels * k ** power,
+        unit: k === null ? null : power === 2 ? `${symbol}²` : symbol,
+      });
+      const values = (() => {
+        switch (shape.shape) {
+          case 'segment': {
+            const [dx, dy] = [shape.to[0] - shape.from[0], shape.to[1] - shape.from[1]];
+            const angle = (Math.atan2(-dy, dx) * 180) / Math.PI;
+            return [v('length', Math.hypot(dx, dy)), { name: 'angle', pixels: angle, physical: k === null ? null : angle, unit: k === null ? null : '°' }];
+          }
+          case 'circle':
+            return [v('radius', shape.radius), v('diameter', 2 * shape.radius), v('circumference', 2 * Math.PI * shape.radius), v('area', Math.PI * shape.radius ** 2, 2)];
+          case 'rectangle':
+            return [v('width', shape.width), v('height', shape.height), v('area', shape.width * shape.height, 2)];
+          case 'polygon': {
+            const n = shape.points.length;
+            let twice = 0;
+            let perimeter = 0;
+            for (let i = 0; i < n; i++) {
+              const [a, b] = [shape.points[i]!, shape.points[(i + 1) % n]!];
+              twice += a[0] * b[1] - b[0] * a[1];
+              perimeter += Math.hypot(b[0] - a[0], b[1] - a[1]);
+            }
+            return [v('area', Math.abs(twice) / 2, 2), v('perimeter', perimeter)];
+          }
+        }
+      })();
+      return {
+        values,
+        limitation: cal ? null : `frame ${info.frame} has no calibration: measurements are in pixels`,
+        calibration: cal ? `${cal.id}@${cal.version}` : null,
+      };
+    });
+  pinImage = (handle: number, label: string) =>
+    this.#answer('pinImage', [handle, label], () => {
+      const info = this.run && runImageInfo(this.run, handle);
+      if (!info) throw { kind: 'stale_image', message: `image handle ${handle} is stale or unknown`, diagnostics: [] };
+      const pin: PinnedImage = { info: { ...info, handle: 1000 + this.pins.length }, label, pinned_from: handle };
+      this.pins = [...this.pins, pin];
+      return pin;
+    });
+  unpinImage = (handle: number) =>
+    this.#answer('unpinImage', [handle], () => {
+      this.pins = this.pins.filter((pin) => pin.info.handle !== handle);
+    });
+  pinnedImages = () => this.#answer('pinnedImages', [], () => this.pins);
+  /** What `copyNodes` answers: the copied ids with no positions. Tests may replace it. */
+  copyNodes = (subgraph: string | null, nodes: string[]) =>
+    this.#answer('copyNodes', [subgraph, nodes], (): Fragment => ({ nodes: Object.fromEntries(nodes.map((id) => [id, this.copied(id)])), positions: {} }));
+  /** The instance `copyNodes` puts in a fragment for a node id. */
+  copied = (_id: string): NodeInstance => ({ type: 'std.threshold', version: 1, bindings: {} }) as unknown as NodeInstance;
+  /** What `pasteCommands` answers: one `insert_node` per copied node, named `<id>_2`. Tests may replace it. */
+  pasteCommands = (subgraph: string | null, fragment: Fragment, offset: Position) =>
+    this.#answer('pasteCommands', [subgraph, fragment, offset], (): EditCommand[] =>
+      Object.entries(fragment.nodes).map(([id, node]) => ({ op: 'insert_node', id: `${id}_2`, node, position: null }) as unknown as EditCommand),
+    );
+  /** The open dataset (`null`: none). Edits change it as the backend would. */
+  dataset: DatasetView | null = null;
+  datasetPath: string | null = 'parts.ovdata.json';
+  folderPath: string | null = '/images';
+  /** The files `import_folder` finds, by folder. */
+  folders: Record<string, string[]> = { '/images': ['nominal.pgm', 'debris.pgm', 'missing.pgm'] };
+  /** The outcome `runBatch` gives a sample, by name (default `accepted`). */
+  batchOutcomes: Record<string, Outcome> = {};
+  /** The outcome id a batch classifying by outcome gives a sample, by name (default `good`). */
+  batchClassifications: Record<string, string> = {};
+  /** When set, `runBatch` waits for it before answering (to test progress and cancel). */
+  batchGate: Promise<void> | null = null;
+  batchCancelled = false;
+  /** What `batchProgress` answers. */
+  batchProgressView: BatchProgress | null = null;
+
+  newDataset = (path: string, name: string) =>
+    this.#answer('newDataset', [path, name], () => {
+      this.dataset = { path, dataset: { name, samples: [], next_id: 1 }, files: {}, check: { missing: [], changed: [] } };
+      return structuredClone(this.dataset);
+    });
+  openDataset = (path: string) =>
+    this.#answer('openDataset', [path], () => {
+      if (!this.dataset) throw { kind: 'dataset', message: `cannot read ${path}`, diagnostics: [] };
+      return structuredClone(this.dataset);
+    });
+  closeDataset = () => this.#answer('closeDataset', [], () => void (this.dataset = null));
+  getDataset = () => this.#answer('getDataset', [], () => (this.dataset ? structuredClone(this.dataset) : null));
+  editDataset = (edit: DatasetEdit) =>
+    this.#answer('editDataset', [edit], () => {
+      const view = this.dataset;
+      if (!view) throw { kind: 'batch', message: 'no dataset is open', diagnostics: [] };
+      const d = view.dataset;
+      const find = (id: string) => {
+        const sample = d.samples.find((s) => s.id === id);
+        if (!sample) throw { kind: 'dataset', message: `there is no sample \`${id}\``, diagnostics: [] };
+        return sample;
+      };
+      switch (edit.op) {
+        case 'import_folder':
+        case 'import_files': {
+          const files = edit.op === 'import_folder' ? (this.folders[edit.folder] ?? []).map((f) => `${edit.folder}/${f}`) : edit.files;
+          for (const file of [...files].sort()) {
+            const path = file.split('/').pop() ?? file;
+            if (d.samples.some((s) => s.path === path)) continue;
+            const id = `s${String(d.next_id++).padStart(6, '0')}`;
+            d.samples.push({ id, path, name: path.replace(/\.[^.]*$/, '') });
+            view.files[id] = `/data/${path}`;
+          }
+          break;
+        }
+        case 'remove':
+          edit.samples.forEach(find);
+          d.samples = d.samples.filter((s) => !edit.samples.includes(s.id));
+          break;
+        case 'set_expected':
+          find(edit.sample).expected = edit.expected;
+          break;
+        case 'set_tag': {
+          const sample = find(edit.sample);
+          const tags = new Set(sample.tags ?? []);
+          if (edit.present) tags.add(edit.tag);
+          else tags.delete(edit.tag);
+          sample.tags = [...tags].sort();
+          break;
+        }
+        case 'rename':
+          find(edit.sample).name = edit.name;
+          break;
+        case 'describe':
+          d.name = edit.name;
+          d.description = edit.description;
+          break;
+      }
+      return structuredClone(view);
+    });
+  runBatch = (request: BatchRequest) =>
+    this.#answer('runBatch', [request], () => this.#batch(request)).then((report) => report);
+  async #batch(request: BatchRequest): Promise<BatchReport> {
+    if (this.batchGate) await this.batchGate;
+    const samples = (this.dataset?.dataset.samples ?? []).filter((s) => request.samples.length === 0 || request.samples.includes(s.id));
+    const results: SampleResult[] = samples.map((s) => {
+      const classifying = request.outcome !== undefined && request.outcome !== null;
+      const outcome: Outcome = this.batchCancelled ? 'cancelled' : (this.batchOutcomes[s.name] ?? (classifying ? 'classified' : 'accepted'));
+      const classification = outcome === 'classified' ? (this.batchClassifications[s.name] ?? 'good') : undefined;
+      const expected = s.expected ?? 'unknown';
+      const agrees =
+        expected === 'unknown' || outcome === 'invalid' || outcome === 'cancelled'
+          ? undefined
+          : (expected === 'good') === (outcome === 'accepted');
+      return {
+        sample: s.id,
+        name: s.name,
+        outcome,
+        duration_ms: 1,
+        ...(classification === undefined ? {} : { classification }),
+        expected,
+        ...(agrees === undefined ? {} : { agrees }),
+        ...(outcome === 'invalid' ? { reason: 'locate (localization-failed): no part found' } : {}),
+      };
+    });
+    const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
+    const pair = (e: string, o: Outcome) => results.filter((r) => r.expected === e && r.outcome === o).length;
+    return {
+      schema: 'openvision.batch',
+      schema_version: 2,
+      dataset: this.dataset?.dataset.name ?? '',
+      workflow: 'w',
+      input: request.input,
+      verdict: request.verdict ?? 'pass',
+      outcomes: [],
+      results,
+      counts: {
+        accepted: count('accepted'),
+        rejected: count('rejected'),
+        classified: 0,
+        invalid: count('invalid'),
+        cancelled: count('cancelled'),
+        by_outcome: {},
+      },
+      confusion: {},
+      agreement: {
+        good_accepted: pair('good', 'accepted'),
+        good_rejected: pair('good', 'rejected'),
+        defective_accepted: pair('defective', 'accepted'),
+        defective_rejected: pair('defective', 'rejected'),
+      },
+      duration_ms: results.length,
+    };
+  }
+  batchProgress = () => Promise.resolve(this.batchProgressView);
+  cancelBatch = () => this.#answer('cancelBatch', [], () => void (this.batchCancelled = true));
+  pickDatasetPath = (create: boolean) => this.#answer('pickDatasetPath', [create], () => this.datasetPath);
+  pickFolder = () => this.#answer('pickFolder', [], () => this.folderPath);
+  /** What the image file dialog answers. */
+  imageFiles: string[] | null = ['/more/extra.png'];
+  pickImageFiles = () => this.#answer('pickImageFiles', [], () => this.imageFiles);
+  fetchThumbnail = (sample: string, maxDimension: number): Promise<Preview> =>
+    this.#answer('fetchThumbnail', [sample, maxDimension], () => decodePreview(fixtures.previewBytes()));
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
+  /** What `testInterface` answers. */
+  testInterfaceEnabled = false;
+  testInterface = () => Promise.resolve(this.testInterfaceEnabled);
+}
+
+/** The metadata of image `handle` among the outputs of a run, nested runs included. */
+function runImageInfo(run: RunView, handle: number): ImageInfo | null {
+  return runImages(run).find((value) => value.info.handle === handle)?.info ?? null;
 }

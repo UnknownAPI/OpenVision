@@ -177,6 +177,11 @@
     return typeof type === 'string' && model.types.get(type)?.overlay === 'editable';
   }
 
+  /** Values of the type can be drawn over an image (a creation gesture). */
+  function creatable(type: Type | null): boolean {
+    return typeof type === 'string' && model.types.get(type)?.creation !== undefined;
+  }
+
   function editingInImage(port: PortId): boolean {
     const target = model.editTarget;
     return (
@@ -237,6 +242,28 @@
           />
           Collapsed on canvas
         </label>
+        <div class="mt-1 flex items-center gap-3 text-[10px] text-muted-foreground" title="Pause a debug run (Ctrl+F5) at this node">
+          Break
+          {#each ['before', 'after'] as const as when (when)}
+            <label class="flex items-center gap-1">
+              <input
+                type="checkbox"
+                class="size-3.5 accent-destructive"
+                checked={view.breakpoints?.includes(when) ?? false}
+                onchange={() => model.debug.toggle(view.nodeId, when)}
+                data-testid="breakpoint-{when}"
+              />
+              {when}
+            </label>
+          {/each}
+          <button
+            class="ml-auto underline hover:text-foreground disabled:no-underline disabled:opacity-50"
+            title="Debug: go on to this node and pause before it, once (starts a debug run if none is in progress)"
+            disabled={model.debug.active && !model.debug.paused}
+            onclick={() => model.debug.runTo(view.nodeId)}
+            data-testid="run-to-node">run to here</button
+          >
+        </div>
       </div>
 
       <BodiesSection {model} {view} />
@@ -308,6 +335,20 @@
                 {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
               </select>
               <div class="min-w-0 flex-1">
+                {#if mode !== 'const' && mode !== 'expression' && creatable(row.type)}
+                  {@const active = editingInImage(row.id)}
+                  <Button
+                    class="mb-1"
+                    variant={active ? 'secondary' : 'outline'}
+                    size="xs"
+                    aria-pressed={active}
+                    data-testid="draw-in-image-{row.id}"
+                    title="Draw a value in the image viewer; it replaces the binding as a constant"
+                    onclick={() => (active ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type))}
+                  >
+                    <Move />{active ? 'Drawing in image' : 'Draw in image'}
+                  </Button>
+                {/if}
                 {#if mode === 'const'}
                   <ValueField
                     value={constValue(row.id)}
@@ -468,7 +509,7 @@
       {/each}
 
       {#if view.status}
-        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Last run{view.stale ? ' (out of date)' : ''}</div>
+        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{model.debug.paused ? 'Paused run (so far)' : 'Last run'}{view.stale && !model.debug.paused ? ' (out of date)' : ''}</div>
         <div class="px-2 pb-2 text-xs" data-testid="inspector-run">
           <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
           {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}

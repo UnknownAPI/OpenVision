@@ -950,7 +950,18 @@ fn layout_changes_never_touch_the_workflow_file() {
     let state = s.state();
     assert!(state.layout_dirty && !state.dirty);
     assert_eq!(state.revision, revision, "layout changes are not revisions");
-    assert!(!state.can_undo, "layout changes are not undo steps");
+    // Moving and collapsing are undo steps (the viewport is not); undoing
+    // them changes no revision either.
+    s.undo().unwrap();
+    assert!(!s.layout().nodes[&node("gray")].collapsed);
+    s.undo().unwrap();
+    assert_ne!(s.layout().nodes[&node("load")].x, 42);
+    assert!(matches!(s.undo(), Err(SessionError::NothingToUndo)));
+    s.redo().unwrap();
+    s.redo().unwrap();
+    assert_eq!(s.layout().nodes[&node("load")].x, 42);
+    assert!(s.layout().nodes[&node("gray")].collapsed);
+    assert_eq!(s.state().revision, revision);
 
     s.save(None).unwrap();
     #[allow(clippy::permissions_set_readonly_false)]
@@ -983,6 +994,89 @@ fn layout_changes_never_touch_the_workflow_file() {
         }
     );
     assert!(!reopened.state().layout_dirty);
+}
+
+#[test]
+fn node_groups_are_layout_and_never_change_what_the_workflow_computes() {
+    let project = TempProject::new("groups");
+    let workflow_before = std::fs::read(project.workflow()).unwrap();
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let before = s.run().unwrap();
+    let revision = s.revision();
+
+    let group = |label: &str, ids: &[&str]| ov_session::NodeGroup {
+        label: label.to_owned(),
+        nodes: ids.iter().map(|id| node(id)).collect(),
+        color: None,
+    };
+    s.update_layout(LayoutUpdate::SetGroup {
+        id: "pre".to_owned(),
+        group: Some(group("Preprocessing", &["load", "gray", "ghost"])),
+    });
+    // A group of nodes the graph does not have is not kept.
+    s.update_layout(LayoutUpdate::SetGroup {
+        id: "nothing".to_owned(),
+        group: Some(group("Nothing", &["ghost"])),
+    });
+    let state = s.state();
+    assert!(state.layout_dirty && !state.dirty);
+    assert_eq!(state.revision, revision, "groups are not revisions");
+    assert!(state.can_undo, "a group is an undo step");
+    assert_eq!(
+        s.layout().groups.keys().collect::<Vec<_>>(),
+        vec!["pre"],
+        "{:?}",
+        s.layout().groups
+    );
+    assert_eq!(
+        s.layout().groups["pre"],
+        group("Preprocessing", &["gray", "load"])
+    );
+
+    // The same run, value for value.
+    let after = s.run().unwrap();
+    let values = |run: &ov_session::RunView| {
+        run.node_outputs
+            .iter()
+            .map(|(id, outputs)| {
+                let values: Vec<_> = outputs
+                    .iter()
+                    .map(|o| serde_json::to_value(&o.value).unwrap())
+                    .collect();
+                (id.clone(), values)
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    assert_eq!(values(&after), values(&before));
+    assert!(!values(&before).is_empty());
+
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), workflow_before);
+    let text = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(text.contains(r#""format_version": 3"#), "{text}");
+    let mut reopened = session();
+    reopened.open(&project.workflow()).unwrap();
+    assert_eq!(reopened.layout().groups, s.layout().groups);
+
+    // Removing a member leaves the group; removing the last one removes it.
+    reopened
+        .apply(command(r#"{"op":"remove_nodes","nodes":["gray"]}"#))
+        .unwrap();
+    reopened.save(None).unwrap();
+    let saved =
+        ov_session::Layout::from_json(&std::fs::read_to_string(project.layout()).unwrap()).unwrap();
+    assert_eq!(saved.groups["pre"].nodes.len(), 1);
+    reopened.update_layout(LayoutUpdate::SetGroup {
+        id: "pre".to_owned(),
+        group: None,
+    });
+    reopened.save(None).unwrap();
+    let text = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(
+        text.contains(r#""format_version": 2"#) && !text.contains("groups"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1122,6 +1216,35 @@ fn example_run_exposes_intermediate_images_through_handles() {
         .count();
     assert_eq!(white, 12);
 
+    // The histogram and a profile of the mask come from its source pixels:
+    // 12 white pixels of 16, and a row read pixel by pixel.
+    let histogram = s.image_histogram(mask.handle, None).unwrap();
+    assert_eq!((histogram.pixels, histogram.channels.len()), (16, 1));
+    assert_eq!(histogram.channels[0].bins[255], 12);
+    assert_eq!(histogram.channels[0].bins.iter().sum::<u64>(), 16);
+    let source = s.image(mask.handle).unwrap();
+    let profile = s
+        .image_profile(mask.handle, [0.5, 1.5], [3.5, 1.5])
+        .unwrap();
+    let row: Vec<u8> = source.rows().nth(1).unwrap().to_vec();
+    assert_eq!(
+        profile
+            .samples
+            .iter()
+            .map(|p| p.values[0])
+            .collect::<Vec<_>>(),
+        row
+    );
+    let empty = ov_session::PixelRect {
+        x: 9,
+        y: 0,
+        width: 1,
+        height: 1,
+    };
+    let error = ErrorView::from(&s.image_histogram(mask.handle, Some(empty)).unwrap_err());
+    assert_eq!(error.kind, "analysis");
+    assert_eq!(error.diagnostics[0].code, "analysis-empty-region");
+
     // A second run replaces the images: old handles are stale, and the
     // number retained does not grow.
     let second = s.run().unwrap();
@@ -1135,9 +1258,64 @@ fn example_run_exposes_intermediate_images_through_handles() {
         s.image(ImageHandle(u64::MAX)),
         Err(SessionError::StaleImage(_))
     ));
+    assert!(matches!(
+        s.image_histogram(mask.handle, None),
+        Err(SessionError::StaleImage(_))
+    ));
+
+    // A pinned image survives the next run under its own handle, without
+    // a copy of its pixels; unpinning releases it; pins are bounded.
+    let current = image_of(&second, "threshold");
+    let pin = s
+        .pin_image(current.handle, "threshold.image".into())
+        .unwrap();
+    assert_ne!(pin.info.handle, current.handle);
+    assert_eq!(
+        (pin.pinned_from, pin.label.as_str()),
+        (current.handle, "threshold.image")
+    );
+    assert_eq!(
+        (pin.info.width, pin.info.format),
+        (current.width, current.format)
+    );
+    let third = s.run().unwrap();
+    assert!(matches!(
+        s.image(current.handle),
+        Err(SessionError::StaleImage(_))
+    ));
+    let kept = s.image(pin.info.handle).unwrap();
+    assert_eq!(
+        kept.data(),
+        s.image(image_of(&third, "threshold").handle)
+            .unwrap()
+            .data()
+    );
+    assert_eq!(s.pinned_images(), vec![pin.clone()]);
+    assert_eq!(s.retained_images(), 5);
+    assert_eq!(s.image_histogram(pin.info.handle, None).unwrap().pixels, 16);
+    // A pin of a pin, or of a stale handle, is refused as stale.
+    assert!(matches!(
+        s.pin_image(pin.info.handle, "again".into()),
+        Err(SessionError::StaleImage(_))
+    ));
+    let mut pins = vec![pin.info.handle];
+    let fresh = image_of(&third, "threshold").handle;
+    while pins.len() < ov_session::MAX_PINNED_IMAGES {
+        pins.push(s.pin_image(fresh, "more".into()).unwrap().info.handle);
+    }
+    let error = ErrorView::from(&s.pin_image(fresh, "one too many".into()).unwrap_err());
+    assert_eq!(error.kind, "pin_limit");
+    s.unpin_image(pin.info.handle).unwrap();
+    assert!(matches!(
+        s.image(pin.info.handle),
+        Err(SessionError::StaleImage(_))
+    ));
+    assert!(s.unpin_image(pin.info.handle).is_err());
+    assert_eq!(s.pinned_images().len(), ov_session::MAX_PINNED_IMAGES - 1);
 
     s.close_document();
     assert_eq!(s.retained_images(), 0);
+    assert!(s.pinned_images().is_empty());
     assert!(s.last_run().is_none());
 }
 
@@ -1770,6 +1948,30 @@ fn generated_positions_follow_expression_dependencies() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn generated_positions_leave_room_for_every_port_a_node_draws() {
+    // Two nodes of one column whose ports are unbound (defaults): each is
+    // drawn with a row per port, so the second must start below the first.
+    let mut s = session();
+    add(&mut s, "std.draw.dimension");
+    add(&mut s, "std.draw.dimension");
+    let ids: Vec<NodeId> = s.workflow().nodes.keys().cloned().collect();
+    let dir = std::env::temp_dir().join(format!("ov-session-portlayout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("w.ovflow.json");
+    s.save(Some(&path)).unwrap();
+    std::fs::remove_file(layout_path(&path)).unwrap();
+    let mut reopened = session();
+    reopened.open(&path).unwrap();
+    let layout = reopened.layout();
+    let (a, b) = (&layout.nodes[&ids[0]], &layout.nodes[&ids[1]]);
+    assert_eq!(a.x, b.x);
+    // Seven ports (start, end, colour, label, line, fill; drawing) of 20 px.
+    assert!((a.y - b.y).abs() >= 74 + 7 * 20, "{:?}", layout.nodes);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A problem's code, UTF-16 start, line and column.
 type Located<'a> = (&'a str, Option<u32>, Option<u32>, Option<u32>);
 
@@ -1937,4 +2139,260 @@ fn a_run_request_sets_inputs_budget_and_cancellation_for_one_run() {
         s.begin_run_with(&unknown),
         Err(SessionError::RunInput { .. })
     ));
+}
+
+#[test]
+fn copied_nodes_paste_with_fresh_ids_and_their_connections_as_one_change() {
+    let project = TempProject::new("clipboard");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let before = s.run().unwrap();
+    let nodes_before = s.workflow().nodes.len();
+
+    // `count` reads `threshold` (not copied); `ratio` reads `count` (copied).
+    let fragment = s.copy_nodes(None, &[node("count"), node("ratio")]).unwrap();
+    assert_eq!(fragment.nodes.len(), 2);
+    // A fragment is plain data: it survives a round trip through JSON.
+    let json = serde_json::to_string(&fragment).unwrap();
+    let fragment: ov_session::Fragment = serde_json::from_str(&json).unwrap();
+    let commands = s
+        .paste_commands(None, &fragment, ov_session::Position { x: 40.0, y: 40.0 })
+        .unwrap();
+    let revision = s.revision();
+    s.transact(Some(revision), commands).unwrap();
+    assert_eq!(s.revision(), revision + 1, "one change");
+    assert_eq!(s.workflow().nodes.len(), nodes_before + 2);
+    let ratio = &s.workflow().nodes[&node("ratio_2")];
+    // The copy of `ratio` reads the copy of `count`, which reads the
+    // original `threshold`: the graph stays connected and valid.
+    assert!(matches!(
+        &ratio.inputs[&port("a")],
+        ov_engine::Binding::Connection { node: n, .. } if *n == node("count_2")
+    ));
+    assert!(matches!(
+        &s.workflow().nodes[&node("count_2")].inputs[&port("image")],
+        ov_engine::Binding::Connection { node: n, .. } if *n == node("threshold")
+    ));
+    assert!(
+        s.diagnostics()
+            .iter()
+            .all(|d| d.severity != ov_core::Severity::Error),
+        "{:?}",
+        s.diagnostics()
+    );
+    // Pasting does not change what the workflow computes.
+    let after = s.run().unwrap();
+    assert_eq!(published(&after, "ratio"), published(&before, "ratio"));
+    // One undo removes both nodes.
+    s.undo().unwrap();
+    assert_eq!(s.workflow().nodes.len(), nodes_before);
+
+    // Pasted into a new document, connections to nodes that are not there
+    // are dropped: the inputs fall back to their defaults.
+    s.new_document();
+    let commands = s
+        .paste_commands(None, &fragment, ov_session::Position { x: 0.0, y: 0.0 })
+        .unwrap();
+    s.transact(None, commands).unwrap();
+    let count = &s.workflow().nodes[&node("count")];
+    assert!(!count.inputs.contains_key(&port("image")));
+    assert!(matches!(
+        &s.workflow().nodes[&node("ratio")].inputs[&port("b")],
+        ov_engine::Binding::Connection { node: n, .. } if *n == node("count")
+    ));
+}
+
+#[test]
+fn pasted_expressions_follow_the_copied_nodes() {
+    let project = TempProject::new("clipboard-expressions");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    s.apply(EditCommand::SetBinding {
+        node: node("ratio"),
+        port: port("a"),
+        binding: Some(ov_engine::Binding::Expression("$count.count + 0".into())),
+    })
+    .unwrap();
+    let fragment = s.copy_nodes(None, &[node("count"), node("ratio")]).unwrap();
+    let commands = s
+        .paste_commands(None, &fragment, ov_session::Position { x: 0.0, y: 0.0 })
+        .unwrap();
+    s.transact(None, commands).unwrap();
+    assert_eq!(
+        s.workflow().nodes[&node("ratio_2")].inputs[&port("a")],
+        ov_engine::Binding::Expression("$count_2.count + 0".into())
+    );
+    // The original still reads the original.
+    assert_eq!(
+        s.workflow().nodes[&node("ratio")].inputs[&port("a")],
+        ov_engine::Binding::Expression("$count.count + 0".into())
+    );
+    // Unknown nodes are refused, and nothing is copied.
+    assert!(s.copy_nodes(None, &[node("nowhere")]).is_err());
+}
+
+/// A debug run through the session pauses in the one real run; the paused
+/// view carries the values computed so far, images with handles, and the
+/// finished run is stored like any other.
+#[test]
+fn a_debug_run_pauses_and_presents_the_values_computed_so_far() {
+    use ov_engine::{BreakWhen, Breakpoint, DebugCommand, DebugControl};
+    let project = TempProject::new("debug-run");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let control = DebugControl::new(
+        [Breakpoint {
+            subgraph: None,
+            node: node("threshold"),
+            when: BreakWhen::Before,
+        }],
+        false,
+    );
+    let request = ov_session::RunRequest {
+        inputs: [(
+            interface("image_path"),
+            Literal::String("sample.ppm".into()),
+        )]
+        .into_iter()
+        .collect(),
+        debug: Some(std::sync::Arc::clone(&control)),
+        ..Default::default()
+    };
+    let job = s.begin_run_with(&request).unwrap();
+    let worker = std::thread::spawn(move || job.execute());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let point = loop {
+        if let Some(point) = control.paused() {
+            break point;
+        }
+        assert!(std::time::Instant::now() < deadline, "no pause");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    let view = s.pause_view(point.clone());
+    assert_eq!(view.node, node("threshold"));
+    assert!(view.frames.is_empty());
+    assert!(view.around.is_empty(), "no graph around the workflow's own");
+    assert!(!view.node_outputs.contains_key(&node("threshold")));
+    let gray = &view.node_outputs[&node("gray")][0];
+    let handle = gray.image.as_ref().expect("an image").handle;
+    assert!(s.image(handle).is_ok(), "the paused image can be fetched");
+    // A newer view of the pause releases the images of the previous one.
+    let again = s.pause_view(point);
+    assert!(s.image(handle).is_err());
+    let newer = again.node_outputs[&node("gray")][0]
+        .image
+        .as_ref()
+        .unwrap()
+        .handle;
+    assert!(s.image(newer).is_ok());
+
+    assert!(control.command(DebugCommand::Continue));
+    let run = s.finish_run(worker.join().unwrap()).unwrap();
+    assert_eq!(run.report.status, ov_engine::RunStatus::Completed);
+    assert!(run.node_outputs.contains_key(&node("threshold")));
+    assert!(s.image(newer).is_err(), "a finished run replaces the pause");
+}
+
+#[test]
+fn a_workflow_from_a_template_is_a_new_file_and_the_template_is_never_written() {
+    let project = TempProject::new("template");
+    let template = project.workflow();
+    let template_bytes = std::fs::read(&template).unwrap();
+    let layout_bytes = std::fs::read(project.layout()).unwrap();
+    let target = project.0.join("line_7.ovflow.json");
+    let mut s = session();
+    s.new_from_template(&template, &target).unwrap();
+    assert_eq!(s.path(), Some(target.as_path()));
+    assert!(!s.is_dirty(), "the new file holds the document");
+    let state = s.state();
+    let from =
+        ov_engine::Workflow::from_json(std::str::from_utf8(&template_bytes).unwrap()).unwrap();
+    assert_eq!(
+        state.workflow.nodes.keys().collect::<Vec<_>>(),
+        from.nodes.keys().collect::<Vec<_>>(),
+        "identifiers are kept"
+    );
+    assert!(
+        layout_path(&target).exists(),
+        "the layout is copied with it"
+    );
+    // Editing and saving the new document never touches the template.
+    add(&mut s, "std.math.add");
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(&template).unwrap(), template_bytes);
+    assert_eq!(std::fs::read(project.layout()).unwrap(), layout_bytes);
+    // An existing file is never replaced, the template included.
+    for existing in [&target, &template] {
+        let error = s.new_from_template(&template, existing).unwrap_err();
+        assert_eq!(ov_session::ErrorView::from(&error).kind, "file_exists");
+    }
+    assert_eq!(
+        s.path(),
+        Some(target.as_path()),
+        "a refused template leaves the document open"
+    );
+}
+
+#[test]
+fn comments_and_layout_steps_share_one_history_with_document_edits() {
+    let project = TempProject::new("comments");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    let workflow_before = std::fs::read(project.workflow()).unwrap();
+    let revision = s.state().revision;
+    let comment = |text: &str| ov_session::CanvasComment {
+        text: text.to_owned(),
+        x: 10,
+        y: -20,
+        width: Some(10),
+        color: Some("#ffcc00".into()),
+    };
+    // 1: a comment (layout), 2: an edit (document), 3: a move (layout).
+    s.update_layout(LayoutUpdate::SetComment {
+        id: "c1".into(),
+        comment: Some(comment("Threshold chosen on the 2026 samples")),
+    });
+    assert_eq!(
+        s.layout().comments["c1"].width,
+        Some(80),
+        "the width is bounded"
+    );
+    add(&mut s, "std.math.add");
+    let mut positions = BTreeMap::new();
+    positions.insert(node("load"), Position { x: 500.0, y: 500.0 });
+    s.update_layout(LayoutUpdate::MoveNodes { positions });
+    assert_eq!(s.state().revision, revision + 1);
+
+    // Undo goes back through them in the opposite order.
+    s.undo().unwrap();
+    assert_ne!(s.layout().nodes[&node("load")].x, 500, "the move first");
+    assert_eq!(s.state().revision, revision + 1);
+    s.undo().unwrap();
+    assert_eq!(s.state().revision, revision + 2, "then the edit");
+    assert!(s.layout().comments.contains_key("c1"));
+    s.undo().unwrap();
+    assert!(s.layout().comments.is_empty(), "then the comment");
+    s.redo().unwrap();
+    assert!(s.layout().comments.contains_key("c1"));
+    // A new change after an undo drops what could be redone.
+    s.update_layout(LayoutUpdate::SetComment {
+        id: "c1".into(),
+        comment: Some(comment("Changed")),
+    });
+    assert!(!s.state().can_redo);
+
+    // An empty comment is removed; comments are saved in the layout
+    // (version 4) and never in the workflow file.
+    s.update_layout(LayoutUpdate::SetComment {
+        id: "c2".into(),
+        comment: Some(comment("  ")),
+    });
+    assert!(!s.layout().comments.contains_key("c2"));
+    s.save(None).unwrap();
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), workflow_before);
+    let layout = std::fs::read_to_string(project.layout()).unwrap();
+    assert!(layout.contains("\"format_version\": 4") && layout.contains("Changed"));
+    let mut again = session();
+    again.open(&project.workflow()).unwrap();
+    assert_eq!(again.layout().comments["c1"].text, "Changed");
 }

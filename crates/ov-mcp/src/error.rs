@@ -2,7 +2,7 @@
 //! some, diagnostics. Every error leaves the server's documents unchanged.
 
 use ov_core::Diagnostic;
-use ov_session::{ErrorView, PatchError, SessionError};
+use ov_session::{DatasetError, ErrorView, PatchError, SessionError};
 use serde::Serialize;
 
 /// The schema of an error result (`structuredContent` of a tool result
@@ -65,6 +65,8 @@ impl From<&SessionError> for ToolError {
         // `stale-fixture`); other kinds are codes already.
         let code = match error {
             SessionError::Placement { code, .. } => code.to_string(),
+            SessionError::Dataset(dataset) => dataset.code().to_owned(),
+            SessionError::Measure(measure) => measure.code().to_owned(),
             _ => view.kind.replace('_', "-"),
         };
         Self {
@@ -73,6 +75,12 @@ impl From<&SessionError> for ToolError {
             diagnostics: view.diagnostics,
             details: None,
         }
+    }
+}
+
+impl From<DatasetError> for ToolError {
+    fn from(error: DatasetError) -> Self {
+        Self::new(error.code(), error.to_string())
     }
 }
 

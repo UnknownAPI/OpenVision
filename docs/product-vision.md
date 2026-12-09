@@ -39,6 +39,45 @@ layer and a software engineering environment for vision applications.
    what an engineer can, without a screen; it is given no shortcut around
    validation, permissions or release gates; and the platform works fully
    without any model ([ai-native-architecture.md](ai-native-architecture.md)).
+10. **Outcomes belong to the application.** An inspection is not limited to
+    pass/fail: parts are classified into outcomes the application defines
+    (good, bad, to clean, to rework, unknown, manual review …, with colour,
+    order, severity, routing code and acceptance category). Whether an
+    inspection ran (completed, invalid, cancelled) is never mixed with what
+    it found: "unknown" is a valid answer, a failed run is none. Vision
+    tools return findings, geometry, measurements and validity, and leave
+    the decision to the workflow ([datasets.md](datasets.md#outcomes)).
+
+## Comprehensive classical vision (permanent requirement)
+
+OpenVision aims at near-comprehensive coverage of the relevant OpenCV and
+OpenCV contrib functionality, so that an engineer or an agent never has to
+write Rust to reach an existing algorithm. This is a standing product
+requirement, achieved progressively from Milestone 6 on:
+
+- **OpenCV is an optional extension**, never a dependency of the engine,
+  the session or ordinary mathematical workflows. A workflow that uses an
+  OpenCV node stays readable and recoverable where OpenCV is not
+  installed, with a structured diagnostic.
+- **Coverage is tracked in a machine-readable inventory** per OpenCV
+  release: every relevant API family with its module, upstream identity,
+  OpenVision node, strategy, platforms, tests and a status (supported,
+  generated, custom adapter, partial, planned, platform-specific,
+  unavailable, excluded, with the reason). Overloads are not counted as
+  separate tools.
+- **Wrappers are generated where that is sound** (bindings metadata,
+  curated parameter specifications, explicit overrides), deterministic and
+  never edited by hand; stateful algorithms, native resources and
+  callbacks get written adapters. Types map onto OpenVision's own image,
+  matrix, mask, label-map and scalar-field types, never onto binding types.
+- **High-level industrial tools are a separate requirement**: calipers,
+  edge pairs, robust fitting, find line/circle, pattern matching with
+  prepared models, blob analysis, golden-image comparison. They are built
+  on low-level operations but are judged as tools engineers use, not as
+  wrappers.
+
+The milestone specification is
+[specifications/m6-classical-vision.md](specifications/m6-classical-vision.md).
 
 ## Long-term scope
 

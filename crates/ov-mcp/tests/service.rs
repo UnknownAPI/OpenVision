@@ -15,7 +15,14 @@ fn workspace(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ov-mcp-{name}"));
     let _ = std::fs::remove_dir_all(&root);
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    for example in ["fixtured-inspection", "guarded-log", "foreground-ratio"] {
+    for example in [
+        "fixtured-inspection",
+        "guarded-log",
+        "foreground-ratio",
+        "vision-studio",
+        "raster-overlays",
+        "inspection-outcomes",
+    ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
         for entry in std::fs::read_dir(examples.join(example)).unwrap() {
@@ -166,11 +173,45 @@ fn the_profile_limits_what_is_listed_and_what_may_be_called() {
     );
     assert_eq!(denied.code, "permission-denied");
 
+    // The tools added for datasets and batches follow the same profiles:
+    // reading a dataset and drawing values are read-only, a batch runs,
+    // editing a dataset writes a file.
+    for absent in ["run_batch", "edit_dataset"] {
+        assert!(!names.contains(&absent.to_owned()), "{absent}");
+    }
+    for present in [
+        "read_dataset",
+        "create_geometry",
+        "image_histogram",
+        "pin_image",
+    ] {
+        assert!(names.contains(&present.to_owned()), "{present}");
+    }
+    let dataset = "fixtured-inspection/parts.ovdata.json";
+    let denied = fail(
+        &mut read,
+        "run_batch",
+        json!({"document": doc, "dataset": dataset, "input": "image_path"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+    let denied = fail(
+        &mut read,
+        "edit_dataset",
+        json!({"dataset": dataset, "edits": []}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+
     let mut run = service(&root, Permission::Run);
     let denied = fail(
         &mut run,
         "save_workflow",
         json!({"document": "d1", "path": "x.ovflow.json"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+    let denied = fail(
+        &mut run,
+        "edit_dataset",
+        json!({"dataset": dataset, "edits": []}),
     );
     assert_eq!(denied.code, "permission-denied");
 }
@@ -399,6 +440,23 @@ fn inspection_views_are_derived_from_the_document() {
     );
     assert_eq!(only["result"]["nodes"].as_object().unwrap().len(), 1);
 
+    // Subgraphs as functions: who runs them and what they use.
+    let functions = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "functions"}),
+    );
+    let measure = &functions["result"]["functions"]["measure"];
+    let users: Vec<&str> = measure["used_by"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["node"].as_str().unwrap())
+        .collect();
+    assert_eq!(users, ["block", "ring"], "{functions}");
+    assert!(measure["used_by"][0]["scope"].is_null());
+    assert!(!measure["node_types"].as_array().unwrap().is_empty());
+
     let unknown = fail(
         &mut s,
         "inspect_workflow",
@@ -480,6 +538,62 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         "{placements}"
     );
 
+    // Histogram and profile from the source pixels: every pixel counted
+    // once; a profile across the image, one sample per pixel of length.
+    let histogram = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": handle}),
+    );
+    let channel = &histogram["histogram"]["channels"][0];
+    let total: u64 = channel["bins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b.as_u64().unwrap())
+        .sum();
+    assert_eq!(total, w * h, "{histogram}");
+    assert_eq!(histogram["histogram"]["pixels"].as_u64(), Some(w * h));
+    let part = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": handle, "x": 10, "y": 10, "width": 4, "height": 5}),
+    );
+    assert_eq!(part["histogram"]["pixels"], 20, "{part}");
+    let half = fail(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": handle, "x": 10}),
+    );
+    assert_eq!(half.code, "invalid-arguments", "{}", half.to_json());
+    let profile = call(
+        &mut s,
+        "image_profile",
+        json!({"document": doc, "image": handle, "x0": 0.5, "y0": 60.5, "x1": 100.5, "y1": 60.5}),
+    );
+    let samples = profile["profile"]["samples"].as_array().unwrap();
+    assert_eq!(samples.len(), 101, "{profile}");
+    assert_eq!(
+        (samples[100]["x"].as_u64(), samples[100]["y"].as_u64()),
+        (Some(100), Some(60))
+    );
+    let long = fail(
+        &mut s,
+        "image_profile",
+        json!({"document": doc, "image": handle, "x0": 0, "y0": 0, "x1": 5000, "y1": 0}),
+    );
+    assert_eq!(long.code, "analysis-too-long", "{}", long.to_json());
+
+    // A pinned image outlives the run it came from.
+    let pinned = call(
+        &mut s,
+        "pin_image",
+        json!({"document": doc, "image": handle, "label": "before"}),
+    );
+    let pin = pinned["pinned"]["info"]["handle"].as_u64().unwrap();
+    assert_ne!(pin, handle);
+    assert_eq!(pinned["pins"].as_array().unwrap().len(), 1, "{pinned}");
+
     // A node's outputs.
     let node = run["images"][0]["node"].as_str().unwrap().to_owned();
     let outputs = call(&mut s, "get_output", json!({"document": doc, "node": node}));
@@ -509,6 +623,24 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         json!({"document": doc, "image": handle}),
     );
     assert_eq!(stale.code, "stale-image", "{}", stale.to_json());
+    let kept = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": pin}),
+    );
+    assert_eq!(kept["histogram"]["pixels"].as_u64(), Some(w * h));
+    let preview = s
+        .call("get_image", json!({"document": doc, "image": pin}), None)
+        .unwrap();
+    assert_eq!(preview.images.len(), 1, "a pinned image has a preview");
+    let released = call(
+        &mut s,
+        "pin_image",
+        json!({"document": doc, "image": pin, "unpin": true}),
+    );
+    assert!(released["pins"].as_array().unwrap().is_empty());
+    let gone = fail(&mut s, "get_image", json!({"document": doc, "image": pin}));
+    assert_eq!(gone.code, "stale-image");
 }
 
 #[test]
@@ -637,6 +769,27 @@ fn overlays_of_a_literal_are_computed_and_a_handle_moves_without_editing() {
     );
     assert_eq!(moved["literal"]["width"], 10.0, "{moved}");
     assert_eq!(moved["literal"]["height"], 6.0);
+    // A rectangle drawn corner to corner, the way the catalog says.
+    let catalog = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "types", "query": "std.rectangle"}),
+    );
+    let creation = catalog["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == "std.rectangle")
+        .map(|t| t["creation"].clone());
+    assert_eq!(creation, Some(json!({"kind": "drag"})), "{catalog}");
+    let created = call(
+        &mut s,
+        "create_geometry",
+        json!({"document": doc, "type": ty, "frame": "image", "points": [[2.0, 3.0], [12.0, 9.0]]}),
+    );
+    assert_eq!(created["literal"]["width"], 10.0, "{created}");
+    assert_eq!(created["literal"]["center"]["x"], 7.0);
+    assert_eq!(created["overlays"].as_array().unwrap().len(), 1);
     let listed = call(&mut s, "list_documents", json!({}));
     assert_eq!(listed["items"][0]["revision"], before);
 }
@@ -711,4 +864,388 @@ fn a_test_suite_cannot_name_a_workflow_outside_the_roots() {
         json!({"path": "escape.ovtest.json"}),
     );
     assert_eq!(refused.code, "path-outside-roots");
+}
+
+#[test]
+fn datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart() {
+    let root = workspace("datasets");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(
+        &mut s,
+        "fixtured-inspection/fixtured_inspection.ovflow.json",
+    );
+    let read = call(
+        &mut s,
+        "read_dataset",
+        json!({"dataset": "fixtured-inspection/parts.ovdata.json", "filter": {"expected": "good"}}),
+    );
+    assert_eq!(read["schema"], "openvision.mcp.read_dataset");
+    assert_eq!(read["total"], 7);
+    assert_eq!(read["listed"], 3, "{read}");
+
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/parts.ovdata.json",
+               "input": "image_path", "verdict": "pass"}),
+    )["report"]
+        .clone();
+    assert_eq!(
+        report["counts"],
+        json!({"accepted": 3, "rejected": 2, "classified": 0, "invalid": 2, "cancelled": 0, "by_outcome": {}}),
+        "{report}"
+    );
+    assert_eq!(report["agreement"]["defective_rejected"], 2);
+    let missing = report["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "missing")
+        .unwrap();
+    assert_eq!(missing["outcome"], "invalid");
+    assert!(
+        missing["reason"]
+            .as_str()
+            .unwrap()
+            .contains("localization-failed")
+    );
+
+    // A new dataset: created, filled, classified in one call.
+    let created = call(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "create": "Two",
+        "edits": [
+            {"op": "import_files", "files": ["nominal.pgm", "debris.pgm"]},
+            {"op": "set_expected", "sample": "s000002", "expected": "defective"}
+        ]}),
+    );
+    assert_eq!(created["total"], 2, "{created}");
+    assert_eq!(created["added"], json!(["s000001", "s000002"]));
+    // Never over an existing file; a failing edit writes nothing.
+    let again = fail(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "create": "Two"}),
+    );
+    assert_eq!(again.code, "already-exists");
+    let before = std::fs::read_to_string(root.join("fixtured-inspection/two.ovdata.json")).unwrap();
+    let unknown = fail(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json",
+               "edits": [{"op": "rename", "sample": "s000001", "name": "first"},
+                         {"op": "remove", "samples": ["s000009"]}]}),
+    );
+    assert_eq!(unknown.code, "unknown-sample", "{}", unknown.to_json());
+    assert_eq!(
+        std::fs::read_to_string(root.join("fixtured-inspection/two.ovdata.json")).unwrap(),
+        before
+    );
+
+    // Files outside the roots are neither imported nor run.
+    let outside = std::env::temp_dir().join("ov-mcp-outside.pgm");
+    std::fs::write(&outside, "P5").unwrap();
+    let refused = fail(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json",
+               "edits": [{"op": "import_files", "files": [outside.to_string_lossy()]}]}),
+    );
+    assert_eq!(refused.code, "path-outside-roots");
+    let mut linked = ov_session::Dataset::new("linked");
+    linked
+        .import_files(
+            &root.join("fixtured-inspection"),
+            std::slice::from_ref(&outside),
+        )
+        .unwrap();
+    linked
+        .save(&root.join("fixtured-inspection/linked.ovdata.json"))
+        .unwrap();
+    let refused = fail(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/linked.ovdata.json", "input": "image_path", "verdict": "pass"}),
+    );
+    assert_eq!(refused.code, "path-outside-roots");
+    let _ = std::fs::remove_file(outside);
+
+    // A run profile runs batches but does not write datasets.
+    let mut runner = service(&root, Permission::Run);
+    let denied = fail(
+        &mut runner,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "edits": []}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+}
+
+/// The vision-studio demonstration through MCP, as an agent works: find the
+/// reusable function, read the dataset, run the batch, look at one sample's
+/// result, its overlays and its pixels, and try a region change without
+/// editing the workflow.
+#[test]
+fn the_vision_studio_demonstration_is_inspected_and_run_by_an_agent() {
+    let root = workspace("vision-studio");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "vision-studio/part_check.ovflow.json");
+
+    let functions = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "functions"}),
+    );
+    assert_eq!(
+        functions["result"]["functions"]["measure"]["used_by"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    let dataset = "vision-studio/parts.ovdata.json";
+    let read = call(
+        &mut s,
+        "read_dataset",
+        json!({"dataset": dataset, "filter": {"tag": "invalid"}}),
+    );
+    assert_eq!(read["total"], 9, "{read}");
+    assert_eq!(read["listed"], 4, "{read}");
+
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": dataset, "input": "image_path", "verdict": "pass"}),
+    )["report"]
+        .clone();
+    assert_eq!(
+        report["counts"],
+        json!({"accepted": 3, "rejected": 2, "classified": 0, "invalid": 4, "cancelled": 0, "by_outcome": {}}),
+        "{report}"
+    );
+
+    // One rejected sample, run on its own: a valid inspection whose layers
+    // are overlays in the image frame.
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "debris.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["valid_inspection"], true);
+    assert_eq!(run["outputs"]["pass"]["value"], false);
+    assert_eq!(run["outputs"]["ring_ok"]["value"], false);
+    let overlays = run["spatial"]["overlays"].as_array().unwrap();
+    for node in ["draw_part", "draw_block", "draw_ring"] {
+        assert!(
+            overlays.iter().any(|o| o["node"] == node
+                && o["frames"] == json!(["image"])
+                && o["error"].is_null()),
+            "{node}: {overlays:?}"
+        );
+    }
+    let image = run["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["frame"] == "image")
+        .expect("an image in the image frame")["image"]
+        .as_u64()
+        .unwrap();
+    let histogram = call(
+        &mut s,
+        "image_histogram",
+        json!({"document": doc, "image": image}),
+    );
+    assert_eq!(histogram["histogram"]["pixels"], 160 * 120);
+
+    // An invalid sample stays invalid and says why.
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "round.pgm"}}),
+    );
+    assert_eq!(run["valid_inspection"], false, "{run}");
+    assert!(run.to_string().contains("localization-ambiguous"), "{run}");
+}
+
+#[test]
+fn a_workflow_from_a_template_is_written_under_a_root_and_the_template_is_kept() {
+    let root = workspace("template");
+    let template = root.join("vision-studio/part_check.ovflow.json");
+    let original = std::fs::read(&template).unwrap();
+    // Writing a file needs the write profile.
+    let mut edit = service(&root, Permission::Edit);
+    let denied = fail(
+        &mut edit,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "line7.ovflow.json"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+
+    let mut write = service(&root, Permission::Write);
+    let created = call(
+        &mut write,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "line7.ovflow.json"}),
+    );
+    assert_eq!(created["schema"], "openvision.mcp.new_from_template");
+    assert!(root.join("line7.ovflow.json").exists());
+    assert_eq!(
+        std::fs::read(&template).unwrap(),
+        original,
+        "the template is not written"
+    );
+    // An existing file is never replaced; outside the roots is refused.
+    let exists = fail(
+        &mut write,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "line7.ovflow.json"}),
+    );
+    assert_eq!(exists.code, "file-exists");
+    let outside = fail(
+        &mut write,
+        "new_from_template",
+        json!({"template": "vision-studio/part_check.ovflow.json", "path": "../escape.ovflow.json"}),
+    );
+    assert_ne!(outside.code, "file-exists");
+    assert!(!root.join("../escape.ovflow.json").exists());
+}
+
+#[test]
+fn raster_overlays_are_described_and_read_through_handles() {
+    let root = workspace("rasters");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "raster-overlays/raster_overlays.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let overlays = run["spatial"]["overlays"].as_array().unwrap();
+    let mask = overlays
+        .iter()
+        .find(|o| o["node"] == "mask_overlay")
+        .expect("the mask overlay");
+    let raster = &mask["rasters"][0];
+    assert_eq!(raster["kind"], "mask");
+    assert_eq!(raster["color_map"]["kind"], "single");
+    assert!(raster.get("image").is_none(), "no pixels in JSON: {raster}");
+    let values = raster["values"].as_u64().unwrap();
+    let display = raster["display"].as_u64().unwrap();
+
+    // The value at a point, without the raster.
+    let sampled = call(
+        &mut s,
+        "sample_values",
+        json!({"document": doc, "image": values, "x": 0, "y": 0}),
+    );
+    assert_eq!(sampled["values"].as_array().unwrap().len(), 1);
+    let outside = call(
+        &mut s,
+        "sample_values",
+        json!({"document": doc, "image": values, "x": 5000, "y": 0}),
+    );
+    assert!(outside["values"].is_null());
+
+    // The coloured raster as a bounded preview.
+    let preview = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": display, "max_dimension": 40}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(preview.images.len(), 1);
+    assert!(preview.json["mapping"]["preview_width"].as_u64().unwrap() <= 40);
+
+    // The raster's values relate to the image they were computed from, and
+    // the mask at half resolution at half scale.
+    let image = run["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["node"] == "load")
+        .expect("the loaded image")["image"]
+        .as_u64()
+        .unwrap();
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": image, "b": values}),
+    );
+    assert_eq!(
+        relation["relation"]["kind"], "same_acquisition",
+        "{relation}"
+    );
+    let half = overlays
+        .iter()
+        .find(|o| o["node"] == "half_overlay")
+        .unwrap()["rasters"][0]["values"]
+        .as_u64()
+        .unwrap();
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": image, "b": half}),
+    );
+    let scale = relation["relation"]["view"]["scale"].as_f64().unwrap();
+    assert!(
+        (scale - 0.5).abs() < 1e-9 || (scale - 2.0).abs() < 1e-9,
+        "{relation}"
+    );
+
+    // Uncalibrated: measurements are in pixels, and say so.
+    let calibration = call(
+        &mut s,
+        "image_calibration",
+        json!({"document": doc, "image": image}),
+    );
+    assert_eq!(calibration["calibration"]["status"], "uncalibrated");
+    let measured = call(
+        &mut s,
+        "measure_image",
+        json!({"document": doc, "image": image,
+               "shape": {"shape": "segment", "from": [0.0, 0.0], "to": [3.0, 4.0]}}),
+    );
+    assert_eq!(
+        measured["measurement"]["values"][0]["pixels"], 5.0,
+        "{measured}"
+    );
+}
+
+#[test]
+fn an_agent_classifies_a_dataset_into_outcomes_with_invalid_runs_apart() {
+    let root = workspace("outcomes");
+    let mut s = service(&root, Permission::Run);
+    let doc = open(
+        &mut s,
+        "inspection-outcomes/inspection_outcomes.ovflow.json",
+    );
+    let dataset = call(
+        &mut s,
+        "read_dataset",
+        json!({"dataset": "inspection-outcomes/parts.ovdata.json"}),
+    );
+    assert_eq!(dataset["outcomes"][2]["id"], "unknown", "{dataset}");
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "inspection-outcomes/parts.ovdata.json",
+               "input": "image_path", "outcome": "outcome"}),
+    )["report"]
+        .clone();
+    assert_eq!(
+        report["counts"]["by_outcome"],
+        json!({"good": 3, "to_clean": 1, "unknown": 1, "bad": 1}),
+        "{report}"
+    );
+    assert_eq!(report["counts"]["invalid"], 2);
+    assert_eq!(report["confusion"]["unknown"]["unknown"], 1);
+    assert!(report.get("verdict").is_none());
+    let both = fail(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "inspection-outcomes/parts.ovdata.json",
+               "input": "image_path", "outcome": "outcome", "verdict": "pass"}),
+    );
+    assert!(both.message.contains("not both"), "{}", both.message);
 }

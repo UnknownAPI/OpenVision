@@ -2,24 +2,33 @@
 // reports: the catalog, the current document snapshot and the last run.
 // Nothing here computes workflow semantics.
 
+import { untrack } from 'svelte';
+import type { CanvasComment } from '$lib/bindings/CanvasComment';
+import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import { DatasetModel } from './datasets.svelte';
+import { DebugModel } from './debug.svelte';
+import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
+import type { Fragment } from '$lib/bindings/Fragment';
+import type { FunctionUse } from '$lib/bindings/FunctionUse';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { OutputView } from '$lib/bindings/OutputView';
+import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
-import { graphOf, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
+import { graphOf, outOfDate, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
@@ -31,9 +40,17 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
+import { freshGroupId } from '$lib/graph/groups';
+import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
+/** How long automatic recomputation waits for the end of a burst of changes. */
+/** How often a run in progress is asked for its progress (and a debug run where it waits). */
+export const RUN_POLL_MS = 150;
+
+export const AUTO_RUN_DELAY_MS = 300;
+
 export type BottomTab = string;
 
 export interface ImageSelection {
@@ -65,6 +82,12 @@ export type EditTarget =
     };
 
 /** How the status line names an edit target. */
+/** The node a paste command inserts, looking through `within`. */
+function insertedNode(command: EditCommand): NodeId[] {
+  if (command.op === 'within') return insertedNode(command.command);
+  return command.op === 'insert_node' && command.id !== null ? [command.id] : [];
+}
+
 export function editLabel(target: EditTarget): string {
   return target.kind === 'input' ? `${target.node}.${target.port}` : `variable ${target.id}`;
 }
@@ -78,8 +101,54 @@ export class AppModel {
   error = $state.raw<BackendError | null>(null);
   selection = $state.raw<NodeId[]>([]);
   imageSelection = $state.raw<ImageSelection | null>(null);
-  /** Run values (`valueKey`) whose overlays the viewer draws besides the selected node's. */
-  shownOverlays = $state.raw<string[]>([]);
+  /** Images kept across runs (`pinImage`); released with the document. */
+  pins = $state.raw<PinnedImage[]>([]);
+  /**
+   * Nodes copied with `copySelection`. Kept by this window, not the system
+   * clipboard, and across documents: a fragment pastes into any graph.
+   */
+  clipboard = $state.raw<Fragment | null>(null);
+  /** How often the clipboard was pasted: each paste lands further away. */
+  #pastes = 0;
+  /** A pinned image shown instead of a run image, by its handle. */
+  pinSelection = $state<number | null>(null);
+  /** Whether the image viewer shows a second pane for comparison. */
+  comparing = $state(false);
+  /** What the comparison pane shows: a run image key (`valueKey`) or `pin:<handle>`. */
+  compareKey = $state<string | null>(null);
+  /** Whether the panes follow each other where their images are spatially related (ADR 0032). */
+  syncViews = $state(true);
+  /**
+   * Unrelated images (no known spatial relation) are compared side by side
+   * unlinked; with this, by pixel position instead (explicitly not
+   * registered).
+   */
+  alignPixels = $state(false);
+  /** The image handle each pane shows. */
+  paneHandles = $state.raw<{ primary: number | null; compare: number | null }>({ primary: null, compare: null });
+  /**
+   * The last view a pane moved to: the point of its image (pixel
+   * coordinates) at the centre of the view, and its zoom; `from` names the
+   * pane. The other pane maps it through the images' relation.
+   */
+  sharedView = $state.raw<{ handle: number; cx: number; cy: number; scale: number; from: string } | null>(null);
+  /** The pointer of a pane over its image (pixel coordinates), for the other pane's crosshair. */
+  linkedCursor = $state.raw<{ handle: number; x: number; y: number; from: string } | null>(null);
+  /**
+   * Overlay layers: run values (`valueKey`) whose overlays the viewer draws
+   * besides the selected node's, bottom first, each with its visibility
+   * and style. Presentation of this window only: never saved, never part
+   * of the workflow.
+   */
+  layers = $state.raw<Layer[]>([]);
+  /** The run values that have a layer. */
+  shownOverlays = $derived(this.layers.map((layer) => layer.key));
+  /** Hides every overlay at once; the layers keep their own visibility. */
+  overlaysHidden = $state(false);
+  /** Layer groups that are not drawn (`Layer.group`). */
+  hiddenGroups = $state.raw<string[]>([]);
+  /** Multiplies the opacity of every layer. */
+  overlayOpacity = $state(1);
   /** The constant edited in the image viewer, if any. */
   editTarget = $state.raw<EditTarget | null>(null);
   bottomTab = $state<BottomTab>('problems');
@@ -96,9 +165,39 @@ export class AppModel {
   scopePath = $state.raw<SubgraphId[]>([]);
 
   readonly #backend: Backend;
+  /** The dataset open beside the document, and batches over it. */
+  readonly datasets: DatasetModel = new DatasetModel(this);
+  /** Breakpoints and the debug run in progress. */
+  readonly debug: DebugModel = new DebugModel(this);
 
   constructor(backend: Backend) {
     this.#backend = backend;
+    $effect.root(() => {
+      $effect(() => {
+        const doc = this.doc;
+        // Read so that the effect follows both counters and the switch.
+        const due = this.autoRun && doc !== null && doc.valid && doc.recompute.automatic && (this.run === null || this.runIsStale);
+        void doc?.revision;
+        void doc?.inputs_revision;
+        if (due) untrack(() => this.#scheduleAutoRun());
+      });
+    });
+  }
+
+  /** Runs a little after the last of a burst of changes (dragging, typing). */
+  #scheduleAutoRun(): void {
+    if (this.#autoTimer !== null) clearTimeout(this.#autoTimer);
+    this.#autoTimer = setTimeout(() => {
+      this.#autoTimer = null;
+      const doc = this.doc;
+      if (!this.autoRun || !doc?.valid || !doc.recompute.automatic) return;
+      // A new run would end the debug run the person is stepping through.
+      if (this.debug.active) return;
+      // Already run by hand meanwhile.
+      if (this.run !== null && !this.runIsStale && !this.running) return;
+      // A run of an earlier state is obsolete: a new run replaces it.
+      void this.runWorkflow({ restart: true, automatic: true });
+    }, AUTO_RUN_DELAY_MS);
   }
 
   get backend(): Backend {
@@ -142,11 +241,17 @@ export class AppModel {
   current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
 
   /** What the canvas and the inspector draw, derived from backend state. */
-  graph = $derived.by<Graph>(() =>
-    this.doc
-      ? projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun)
-      : { nodes: [], edges: [] },
-  );
+  graph = $derived.by<Graph>(() => {
+    if (!this.doc) return { nodes: [], edges: [] };
+    const graph = projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun);
+    // Breakpoints and the paused node are the editor's, not the document's.
+    const paused = this.debug.pausedHere ? this.debug.paused : null;
+    for (const node of graph.nodes) {
+      node.data.breakpoints = this.debug.at(node.id);
+      node.data.paused = paused?.node === node.id ? paused.when : null;
+    }
+    return graph;
+  });
 
   diagnostics = $derived<Diagnostic[]>(this.doc?.diagnostics ?? []);
   /** The diagnostics of the graph that is shown. */
@@ -156,10 +261,20 @@ export class AppModel {
   errorCount = $derived(this.diagnostics.filter((d) => d.severity === 'error').length);
   warningCount = $derived(this.diagnostics.filter((d) => d.severity === 'warning').length);
 
-  /** True when the workflow changed after the displayed run was computed. */
-  runIsStale = $derived(
-    this.run !== null && this.doc !== null && this.run.revision !== this.doc.revision,
-  );
+  /** True when the workflow or the run inputs changed after the displayed run was computed. */
+  runIsStale = $derived(this.run !== null && this.doc !== null && outOfDate(this.run, this.doc));
+
+  /**
+   * Run again by itself after an edit or a change of run inputs, where the
+   * document's execution policy allows it (`doc.recompute`): never for a
+   * workflow with state, effects or host resources.
+   */
+  autoRun = $state(false);
+  /** Why the document is not recomputed automatically; empty when it may be. */
+  autoRunBlockers = $derived(this.doc?.recompute.blockers ?? []);
+  #autoTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Which run is the latest; an older one's end does not touch the state. */
+  #runTicket = 0;
 
   selectedNode = $derived(this.selection.length === 1 ? (this.selection[0] ?? null) : null);
 
@@ -170,9 +285,18 @@ export class AppModel {
       this.run = await this.#backend.getLastRun();
       this.documentEpoch += 1;
     });
+    await this.datasets.load().catch(() => undefined);
+    // The read-only test interface, in debug builds started for the
+    // end-to-end scenarios only.
+    if (await this.#backend.testInterface().catch(() => false)) installTestInterface(window);
   }
 
   /** Runs an operation, recording a failure instead of throwing. */
+  /** Runs an operation of another part of the model, showing its error as the model's. */
+  attempt(operation: () => Promise<void>): Promise<boolean> {
+    return this.#guard(operation);
+  }
+
   async #guard(operation: () => Promise<void>): Promise<boolean> {
     try {
       await operation();
@@ -190,7 +314,10 @@ export class AppModel {
     this.run = null;
     this.selection = [];
     this.imageSelection = null;
-    this.shownOverlays = [];
+    this.pins = [];
+    this.pinSelection = null;
+    this.compareKey = null;
+    this.layers = [];
     this.editTarget = null;
     this.diskConflict = false;
     this.notice = null;
@@ -242,6 +369,21 @@ export class AppModel {
     const target = path ?? (await this.#backend.pickOpenPath());
     if (!target) return;
     await this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target)));
+  }
+
+  /**
+   * Starts a workflow from a template: a workflow file chosen as the
+   * template is copied to a new file chosen next, which is opened. The
+   * template itself is never written.
+   */
+  async newFromTemplate(): Promise<void> {
+    if (!(await this.#confirmDiscard())) return;
+    const template = await this.#backend.pickOpenPath();
+    if (!template) return;
+    const name = (template.split(/[\\/]/).pop() ?? 'workflow.ovflow.json').replace(/\.ovflow\.json$/, '');
+    const target = await this.#backend.pickSavePath(`${name}-copy.ovflow.json`);
+    if (!target) return;
+    await this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target)));
   }
 
   async save(): Promise<void> {
@@ -339,6 +481,7 @@ export class AppModel {
         command.op === 'set_metadata' ||
         command.op === 'set_subgraph' ||
         command.op === 'remove_subgraph' ||
+        command.op === 'duplicate_subgraph' ||
         command.op === 'add_operation' ||
         command.op === 'within';
       return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
@@ -472,6 +615,36 @@ export class AppModel {
   }
 
   /**
+   * Copies a subgraph under the first free id `<id>_copy`, `<id>_copy_2`, …
+   * and returns that id, or null when the backend refused.
+   */
+  async duplicateSubgraph(id: SubgraphId): Promise<SubgraphId | null> {
+    const taken = this.doc?.workflow.subgraphs ?? {};
+    let to = `${id}_copy`;
+    for (let n = 2; taken[to] !== undefined; n++) to = `${id}_copy_${n}`;
+    const name = taken[id]?.name;
+    const copied = await this.edit({ op: 'duplicate_subgraph', from: id, to, name: name ? `${name} (copy)` : null });
+    return copied ? to : null;
+  }
+
+  /**
+   * Shows the node that uses a subgraph, in the graph it is in. The way
+   * there follows the first use of each enclosing subgraph, as the
+   * backend's function index lists them.
+   */
+  openUse(use: FunctionUse): void {
+    const functions = this.doc?.functions ?? {};
+    const path: SubgraphId[] = [];
+    for (let scope = use.scope; scope !== null && !path.includes(scope); ) {
+      path.unshift(scope);
+      scope = functions[scope]?.used_by[0]?.scope ?? null;
+    }
+    this.leaveTo(0);
+    for (const subgraph of path) this.enterSubgraph(subgraph);
+    this.focusNode(use.node);
+  }
+
+  /**
    * Moves the selected nodes of the graph that is shown into a new
    * subgraph and puts a call of it in their place. The backend works out
    * the interface and refuses, without any change, what cannot be done.
@@ -492,6 +665,93 @@ export class AppModel {
       this.selectionEpoch += 1;
     }
     return extracted;
+  }
+
+  /**
+   * Frames the selected nodes of the graph that is shown as a labelled
+   * group. Layout only: the workflow and its revision stay as they are.
+   */
+  async groupSelection(label: string): Promise<string | null> {
+    const graph = this.current;
+    if (!graph || this.selection.length === 0) return null;
+    const id = freshGroupId(graph.groups);
+    const text = label.trim() || `Group ${id.slice(1)}`;
+    await this.updateLayout({ op: 'set_group', id, group: { label: text, nodes: [...this.selection] } });
+    return this.current?.groups[id] ? id : null;
+  }
+
+  /** Gives a group a frame colour (`null`: the default). */
+  async setGroupColor(id: string, color: string | null): Promise<void> {
+    const group = this.current?.groups[id];
+    if (!group) return;
+    await this.updateLayout({ op: 'set_group', id, group: { ...group, color: color ?? undefined } });
+  }
+
+  /** Adds a note to the canvas shown at `position` (canvas units); returns its id. */
+  async addComment(position: { x: number; y: number }, text = 'Comment'): Promise<string | null> {
+    const graph = this.current;
+    if (!graph) return null;
+    let n = 1;
+    while (graph.comments[`c${n}`]) n += 1;
+    const id = `c${n}`;
+    await this.updateLayout({ op: 'set_comment', id, comment: { text, x: Math.round(position.x), y: Math.round(position.y) } });
+    return this.current?.comments[id] ? id : null;
+  }
+
+  /** Changes (or with `null` removes) a note of the canvas shown. */
+  async setComment(id: string, comment: CanvasComment | null): Promise<void> {
+    await this.updateLayout({ op: 'set_comment', id, comment });
+  }
+
+  /** Removes a group; its nodes stay where they are. */
+  async ungroup(id: string): Promise<void> {
+    await this.updateLayout({ op: 'set_group', id, group: null });
+  }
+
+  /** Selects the nodes of a group. */
+  selectGroup(id: string): void {
+    const group = this.current?.groups[id];
+    if (!group) return;
+    this.selection = group.nodes.filter((node) => this.current?.nodes[node] !== undefined);
+    this.selectionEpoch += 1;
+  }
+
+  /** Copies the selected nodes of the graph that is shown. */
+  async copySelection(): Promise<boolean> {
+    if (this.selection.length === 0) return false;
+    const nodes = this.selection;
+    const scope = this.scope;
+    let copied = false;
+    await this.#guard(async () => {
+      this.clipboard = await this.#backend.copyNodes(scope, nodes);
+      this.#pastes = 0;
+      copied = true;
+    });
+    return copied;
+  }
+
+  /**
+   * Pastes the clipboard into the graph that is shown, with fresh ids, as
+   * one change (one undo step), and selects the pasted nodes.
+   */
+  async paste(): Promise<boolean> {
+    const fragment = this.clipboard;
+    if (fragment === null || Object.keys(fragment.nodes).length === 0) return false;
+    const scope = this.scope;
+    const step = 40 * (this.#pastes + 1);
+    let commands: EditCommand[] = [];
+    const prepared = await this.#guard(async () => {
+      commands = await this.#backend.pasteCommands(scope, fragment, { x: step, y: step });
+    });
+    if (!prepared || commands.length === 0) return false;
+    // The commands already name the graph they apply to (`within`).
+    const pasted = await this.edit(commands);
+    if (pasted) {
+      this.#pastes += 1;
+      this.selection = commands.flatMap(insertedNode);
+      this.selectionEpoch += 1;
+    }
+    return pasted;
   }
 
   async undo(): Promise<void> {
@@ -515,7 +775,8 @@ export class AppModel {
   /** A change of node positions or of the viewport applies to the graph that is shown. */
   async updateLayout(update: LayoutUpdate): Promise<void> {
     const scope = this.scope;
-    const canvas = update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed';
+    const canvas =
+      update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed' || update.op === 'set_group' || update.op === 'set_comment';
     const sent: LayoutUpdate = scope !== null && canvas ? { op: 'within', subgraph: scope, update } : update;
     await this.#guard(async () => {
       this.doc = await this.#backend.updateLayout(sent);
@@ -530,12 +791,25 @@ export class AppModel {
     this.bottomTab = 'problems';
   }
 
-  async runWorkflow(): Promise<void> {
-    if (this.running) return;
+  /**
+   * Runs the workflow. A run while one is in progress starts only with
+   * `restart`: the backend then stops the older run and never stores its
+   * result (`superseded`), which is not an error. `automatic` runs keep the
+   * bottom panel where it is.
+   */
+  async runWorkflow(
+    options: { restart?: boolean; automatic?: boolean; debug?: { pauseAtStart: boolean; runTo?: Breakpoint | null } } = {},
+  ): Promise<void> {
+    if (this.running && !options.restart) return;
+    const ticket = ++this.#runTicket;
     this.running = true;
     this.progress = null;
+    const debug = options.debug ?? null;
+    this.debug.active = debug !== null;
+    this.debug.paused = null;
+    if (debug) this.bottomTab = 'debug';
     // What the run has done so far, while it runs. Counts, not a fraction:
-    // nothing knows how much is left.
+    // nothing knows how much is left. A debug run is also asked where it waits.
     const poll = setInterval(() => {
       void this.#backend.runProgress().then(
         (progress) => {
@@ -543,16 +817,49 @@ export class AppModel {
         },
         () => undefined,
       );
-    }, 200);
+      if (debug) void this.debug.refresh().catch(() => undefined);
+    }, RUN_POLL_MS);
+    let superseded = false;
     const ok = await this.#guard(async () => {
-      this.run = await this.#backend.runWorkflow();
+      try {
+        this.run = debug
+          ? await this.#backend.debugWorkflow(this.debug.live, debug.pauseAtStart, debug.runTo ?? null)
+          : await this.#backend.runWorkflow();
+      } catch (error) {
+        if (toBackendError(error).kind !== 'superseded') throw error;
+        superseded = true;
+      }
     });
     clearInterval(poll);
+    // A newer run owns the running state and will report its own result.
+    if (superseded || ticket !== this.#runTicket) return;
+    this.debug.active = false;
+    this.debug.paused = null;
+    this.debug.shownImage = null;
     this.running = false;
     this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.
-    this.bottomTab = ok ? 'results' : 'problems';
+    if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
+  }
+
+  /** Pins an image of the last run so that it outlives the next run. */
+  async pinImage(handle: number, label: string): Promise<PinnedImage | null> {
+    let pinned: PinnedImage | null = null;
+    await this.#guard(async () => {
+      pinned = await this.#backend.pinImage(handle, label);
+      this.pins = [...this.pins, pinned];
+    });
+    return pinned;
+  }
+
+  async unpinImage(handle: number): Promise<void> {
+    await this.#guard(async () => {
+      await this.#backend.unpinImage(handle);
+      this.pins = this.pins.filter((pin) => pin.info.handle !== handle);
+      if (this.pinSelection === handle) this.pinSelection = null;
+      if (this.compareKey === `pin:${handle}`) this.compareKey = null;
+    });
   }
 
   async cancelRun(): Promise<void> {
@@ -578,15 +885,47 @@ export class AppModel {
 
   /** The outputs of `node` in the run the canvas shows. */
   outputsOf(node: NodeId): OutputView[] {
+    // While a debug run waits in this graph: what it has computed so far.
+    const paused = this.debug.outputsOf(node);
+    if (paused !== null) return paused;
     return outputsAt(this.run, this.pathOf(node));
   }
 
   /** Draws, or stops drawing, the overlays of one output over the image. */
   toggleOverlay(path: string, port: PortId): void {
     const key = valueKey(path, port);
-    this.shownOverlays = this.shownOverlays.includes(key)
-      ? this.shownOverlays.filter((shown) => shown !== key)
-      : [...this.shownOverlays, key];
+    this.layers = this.layers.some((layer) => layer.key === key)
+      ? this.layers.filter((layer) => layer.key !== key)
+      : [...this.layers, newLayer(key, this.layers)];
+  }
+
+  /** Changes the visibility, style, group or lock of a layer. */
+  setLayer(key: string, change: { visible?: boolean; style?: Partial<LayerStyle>; group?: string; locked?: boolean }): void {
+    this.layers = this.layers.map((layer) =>
+      layer.key === key
+        ? {
+            ...layer,
+            visible: change.visible ?? layer.visible,
+            style: { ...layer.style, ...change.style },
+            group: change.group?.trim() ?? layer.group,
+            locked: change.locked ?? layer.locked,
+          }
+        : layer,
+    );
+  }
+
+  /** Shows or hides every layer of a group at once; each keeps its own visibility. */
+  toggleGroup(group: string): void {
+    this.hiddenGroups = this.hiddenGroups.includes(group) ? this.hiddenGroups.filter((g) => g !== group) : [...this.hiddenGroups, group];
+  }
+
+  /** Moves a layer up (positive) or down in the drawing order. */
+  moveLayer(key: string, delta: number): void {
+    this.layers = moveLayer(this.layers, key, delta);
+  }
+
+  removeLayer(key: string): void {
+    this.layers = this.layers.filter((layer) => layer.key !== key);
   }
 
   /** Shows the handles of a constant input in the image viewer; `null` stops. */

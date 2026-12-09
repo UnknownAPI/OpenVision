@@ -152,13 +152,28 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
 | `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` (as a candidate's problem) | a dynamic fixture is applied to an image of another acquisition |
+| `image-not-found` | io | `std.image.load` | the file does not exist |
+| `image-unreadable` | io | `std.image.load` | the file exists but cannot be read or decoded as an image |
 | `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
 | `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
 | `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
-| `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area` | the calibration is for another frame than the points, region or image measured |
+| `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |
+| `analysis-empty-region` | (session) | `Session::image_histogram`, MCP `image_histogram` | the rectangle lies outside the image or is empty |
+| `analysis-not-finite` | (session) | `Session::image_profile`, MCP `image_profile` | an end point of the profile is not finite |
+| `analysis-too-long` | (session) | `Session::image_profile` (over 100 000 samples), MCP `image_profile` (over 4096) | the profile has too many samples |
+| `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is a float field (`gray32f`): read its values instead |
+| `pixel-mapping-unsupported` | invalid_input | `std.image.crop`, ROI nodes, `std.fixture.locate` | the image's pixels are rotated, sheared or scaled in its frame in a way the node does not handle (ADR 0032) |
+| `invalid-raster-overlay` | invalid_input | `std.draw.mask`, `std.draw.heatmap`, `std.draw.raster`, `std.color_map.make` | a raster overlay that cannot be drawn as asked: wrong pixel format for its kind, a mask or label image interpolated, an empty value range, a malformed palette (ADR 0033) |
+| `overlay-not-renderable` | invalid_input | `std.draw.render` | an overlay cannot be rendered into the image: text (unless omitted explicitly), another frame, a raster of another acquisition, a float image (ADR 0033) |
+| `raster-overlay-limit` | (problem of a raster overlay, not an error) | session presenting a run | more raster overlays than a run stores (32, 256 MiB); the raster is listed without handles (ADR 0033) |
+| `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
+| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a float field |
+| `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
+| `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
+| `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its
@@ -172,6 +187,9 @@ Errors of tools rather than nodes have codes too:
 
 - the editing session and patches: [editing-session.md](editing-session.md)
   and [transactions.md](transactions.md);
+- datasets and batches (`dataset-io`, `dataset-format`, `unknown-sample`,
+  `dataset-too-large`, `dataset-invalid`; session error kinds `dataset`
+  and `batch`): [datasets.md](datasets.md);
 - the MCP server (`invalid-arguments`, `permission-denied`,
   `path-outside-roots`, `unknown-document`, `agent-tool-failed`, …):
   [mcp.md](mcp.md#conventions).
@@ -208,7 +226,8 @@ Implemented since this list was first written, and documented elsewhere:
 subgraph calls ([subgraphs.md](subgraphs.md)); `if`, `match`, `for_each`,
 `repeat` ([control-flow.md](control-flow.md)); state variables, effects and
 `try` ([state-and-effects.md](state-and-effects.md)); variables with scope
-([variables.md](variables.md)).
+([variables.md](variables.md)); breakpoints, pause and stepping in the
+one real run ([debugging.md](debugging.md)).
 
 ## Planned
 
@@ -218,8 +237,7 @@ subgraph calls ([subgraphs.md](subgraphs.md)); `if`, `match`, `for_each`,
   dependencies; side-effecting nodes keep their relative order).
 - Event-driven and streaming execution on top of the same plan/executor.
 - Async and hardware nodes (Tokio introduced when the first one is built).
-- Breakpoints and stepping. (Intermediate values are in the report at
-  trace level `debug`, [tracing.md](tracing.md).)
+- Run to node and conditional breakpoints ([debugging.md](debugging.md)).
 - Node lifecycle beyond `execute`/`reset`/`end_run`: prepare, shutdown,
   state serialization, training.
 - A serializable plan as the basis of the exported runtime.

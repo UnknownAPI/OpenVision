@@ -5,6 +5,8 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod annulus;
+pub mod check;
+pub mod contrast;
 pub mod dimensions;
 pub mod force;
 pub mod journal;
@@ -92,6 +94,7 @@ impl Extension for ExampleExtension {
             stateless(flip),
         );
         journal::register(registrar);
+        contrast::register(registrar);
         force::register(registrar)?;
         dimensions::register(registrar)
     }
@@ -99,6 +102,12 @@ impl Extension for ExampleExtension {
 
 fn invert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
+    if input.format() == PixelFormat::Gray32F {
+        return Err(NodeError::invalid_input(
+            "inverting needs 8-bit channels; this is a float field",
+        )
+        .with_code("unsupported-format"));
+    }
     let channels = input.format().bytes_per_pixel();
     let has_alpha = input.format() == PixelFormat::Rgba8;
     let mut data = Vec::with_capacity(input.pixel_count() * channels);

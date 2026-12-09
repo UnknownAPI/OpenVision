@@ -213,6 +213,15 @@ describe('ValueField', () => {
     expect(onchange).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the label of a structured field above its editor, so nesting does not narrow it', () => {
+    const value: Literal = { center: { x: 1, y: 2, frame: 'image' }, width: 3, height: 4 };
+    render(ValueField, { value, type: 'std.rectangle', types: typeMap(), onchange: vi.fn(), label: 'Box' });
+    // The point is a structure: its label stands on its own line.
+    expect(screen.getByTestId('struct-field-center').className).toContain('flex-col');
+    // A number keeps its label beside it.
+    expect(screen.getByTestId('struct-field-width').className).not.toContain('flex-col');
+  });
+
   it('edits a quantity as a number and a unit of its type', async () => {
     let value: Literal = { value: 2.5, unit: 'mm' };
     const onchange = vi.fn((next: Literal) => (value = next));

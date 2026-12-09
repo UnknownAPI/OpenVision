@@ -1,0 +1,632 @@
+//! Operations that move pixels or place them in another frame: resizing,
+//! rotating, mapping into a frame and attaching a calibration. Each records
+//! what it did in the image's spatial metadata (`to_frame`, `to_source`,
+//! `calibration`; ADR 0032), so positions, overlays and linked views stay
+//! correct on the result.
+
+use std::sync::Arc;
+
+use ov_core::{
+    Affine2, EnumVariant, ExecContext, Image, ImageSpatial, InputDefinition, Literal,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar,
+    TypeDefinition, TypeId, VariantId, core_types, stateless,
+};
+
+use crate::frames::{TRANSFORM, Tf};
+use crate::measure::{CALIBRATION, image_calibration};
+use crate::quantities::ANGLE;
+
+const IMAGE: PortId = PortId::from_static("image");
+const CATEGORY: &str = "Image/Geometry";
+/// How a value between pixel centres is found.
+pub const INTERPOLATION: TypeId = TypeId::from_static("std.image.interpolation");
+
+/// How a resampled pixel is computed from its neighbours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Interpolation {
+    /// The value of the nearest pixel: never invents a value, so masks and
+    /// class labels stay what they were.
+    Nearest,
+    /// Weighted by distance between the four nearest pixels: smooth, for
+    /// images and continuous fields.
+    Bilinear,
+}
+
+impl Interpolation {
+    pub(crate) fn input(ctx: &ExecContext<'_>, port: &str) -> Result<Self, NodeError> {
+        Ok(match ctx.input_variant(port)? {
+            "nearest" => Interpolation::Nearest,
+            _ => Interpolation::Bilinear,
+        })
+    }
+}
+
+fn image_error(error: ov_core::ImageError) -> NodeError {
+    NodeError::internal(error.to_string())
+}
+
+/// The channels of pixel `(x, y)`, or `None` outside the image.
+fn channels(image: &Image, x: i64, y: i64, out: &mut [f64]) -> bool {
+    if x < 0 || y < 0 || x >= i64::from(image.width()) || y >= i64::from(image.height()) {
+        return false;
+    }
+    let (x, y) = (x as usize, y as usize);
+    match image.format() {
+        PixelFormat::Gray32F => {
+            let row = image.row(y);
+            let at = x * 4;
+            let mut word = [0u8; 4];
+            word.copy_from_slice(&row[at..at + 4]);
+            out[0] = f64::from(f32::from_le_bytes(word));
+        }
+        format => {
+            let n = format.bytes_per_pixel();
+            let row = image.row(y);
+            for (c, slot) in out.iter_mut().enumerate().take(n) {
+                *slot = f64::from(row[x * n + c]);
+            }
+        }
+    }
+    true
+}
+
+/// A new `width × height` image whose pixel `(i, j)` takes the value of
+/// `image` at `new_to_old(i + ½, j + ½)`; outside the source it is zero
+/// (or NaN for a float field: no value). The spatial metadata is composed
+/// with `new_to_old`.
+pub(crate) fn resample(
+    image: &Image,
+    width: u32,
+    height: u32,
+    new_to_old: &Affine2,
+    interpolation: Interpolation,
+    cancel: &ov_core::CancellationToken,
+) -> Result<Image, NodeError> {
+    let format = image.format();
+    let float = format == PixelFormat::Gray32F;
+    let n = if float { 1 } else { format.bytes_per_pixel() };
+    let bpp = format.bytes_per_pixel();
+    let mut data = vec![0u8; width as usize * height as usize * bpp];
+    let empty = if float { f64::NAN } else { 0.0 };
+    let mut a = [0.0; 4];
+    let mut b = [0.0; 4];
+    let mut c = [0.0; 4];
+    let mut d = [0.0; 4];
+    let mut value = [0.0; 4];
+    for j in 0..height {
+        if j % 64 == 0 && cancel.is_cancelled() {
+            return Err(NodeError::cancelled());
+        }
+        for i in 0..width {
+            let (sx, sy) = new_to_old.apply(f64::from(i) + 0.5, f64::from(j) + 0.5);
+            let found = match interpolation {
+                Interpolation::Nearest => {
+                    channels(image, sx.floor() as i64, sy.floor() as i64, &mut value)
+                }
+                Interpolation::Bilinear => {
+                    let (fx, fy) = (sx - 0.5, sy - 0.5);
+                    let (x0, y0) = (fx.floor() as i64, fy.floor() as i64);
+                    let (tx, ty) = (fx - fx.floor(), fy - fy.floor());
+                    // Clamp to the edge so the border pixels are not
+                    // darkened, but only inside the image.
+                    let inside = sx >= 0.0
+                        && sy >= 0.0
+                        && sx < f64::from(image.width())
+                        && sy < f64::from(image.height());
+                    if inside {
+                        let cx = |x: i64| x.clamp(0, i64::from(image.width()) - 1);
+                        let cy = |y: i64| y.clamp(0, i64::from(image.height()) - 1);
+                        channels(image, cx(x0), cy(y0), &mut a);
+                        channels(image, cx(x0 + 1), cy(y0), &mut b);
+                        channels(image, cx(x0), cy(y0 + 1), &mut c);
+                        channels(image, cx(x0 + 1), cy(y0 + 1), &mut d);
+                        for k in 0..n {
+                            let top = a[k] + (b[k] - a[k]) * tx;
+                            let bottom = c[k] + (d[k] - c[k]) * tx;
+                            value[k] = top + (bottom - top) * ty;
+                        }
+                    }
+                    inside
+                }
+            };
+            let at = (j as usize * width as usize + i as usize) * bpp;
+            if float {
+                let v = if found { value[0] } else { empty };
+                data[at..at + 4].copy_from_slice(&(v as f32).to_le_bytes());
+            } else {
+                for k in 0..n {
+                    data[at + k] = if found {
+                        value[k].round().clamp(0.0, 255.0) as u8
+                    } else {
+                        0
+                    };
+                }
+            }
+        }
+    }
+    let spatial = image.spatial().resampled(new_to_old);
+    Ok(Image::from_vec(width, height, format, data)
+        .map_err(image_error)?
+        .derived_from(image)
+        .with_spatial(spatial))
+}
+
+fn size(ctx: &ExecContext<'_>, port: &str) -> Result<u32, NodeError> {
+    let v: i64 = ctx.input(port)?;
+    u32::try_from(v)
+        .ok()
+        .filter(|v| (1..=65_536).contains(v))
+        .ok_or_else(|| {
+            NodeError::invalid_input(format!("{port} must be between 1 and 65536, got {v}"))
+        })
+}
+
+fn resize(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (width, height) = (size(ctx, "width")?, size(ctx, "height")?);
+    let interpolation = Interpolation::input(ctx, "interpolation")?;
+    let new_to_old = Affine2::scaling(
+        f64::from(input.width()) / f64::from(width),
+        f64::from(input.height()) / f64::from(height),
+    );
+    let out = resample(
+        &input,
+        width,
+        height,
+        &new_to_old,
+        interpolation,
+        ctx.cancellation(),
+    )?;
+    ctx.set_output("image", out)
+}
+
+/// The map from pixels of an image rotated by `angle` (counter-clockwise as
+/// people see it, y pointing down) to pixels of the original, and the size
+/// of the rotated image (the bounding box of the original).
+pub fn rotation(width: u32, height: u32, angle: f64) -> (u32, u32, Affine2) {
+    let (w, h) = (f64::from(width), f64::from(height));
+    let (sin, cos) = angle.sin_cos();
+    // Snap exact quarter turns so 90° gives the transposed size.
+    let snap = |v: f64| if v.abs() < 1e-12 { 0.0 } else { v };
+    let (sin, cos) = (snap(sin), snap(cos));
+    let new_w = (w * cos.abs() + h * sin.abs() - 1e-9).ceil().max(1.0);
+    let new_h = (w * sin.abs() + h * cos.abs() - 1e-9).ceil().max(1.0);
+    // Turning the content counter-clockwise on screen (y down) is the
+    // matrix [[cos, sin], [-sin, cos]]; old = R⁻¹ (new − c_new) + c_old.
+    let inverse = Affine2 {
+        a: cos,
+        b: -sin,
+        c: sin,
+        d: cos,
+        tx: 0.0,
+        ty: 0.0,
+    };
+    let map = Affine2::translation(-new_w / 2.0, -new_h / 2.0)
+        .then(&inverse)
+        .then(&Affine2::translation(w / 2.0, h / 2.0));
+    (new_w as u32, new_h as u32, map)
+}
+
+fn rotate(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let angle = ctx
+        .input_value("angle")?
+        .as_quantity()
+        .map(|q| q.base_value())
+        .filter(|a| a.is_finite())
+        .ok_or_else(|| NodeError::invalid_input("the angle is not a finite angle"))?;
+    let interpolation = Interpolation::input(ctx, "interpolation")?;
+    let (w, h, map) = rotation(input.width(), input.height(), angle);
+    let out = resample(&input, w, h, &map, interpolation, ctx.cancellation())?;
+    ctx.set_output("image", out)
+}
+
+fn map_frame(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let tf = Tf::input(ctx, "transform")?;
+    if tf.from != input.frame() {
+        return Err(NodeError::invalid_input(format!(
+            "the transform maps frame `{}` but the image is in `{}`",
+            tf.from,
+            input.frame()
+        ))
+        .with_code("frame-mismatch"));
+    }
+    let map = Affine2::similarity(tf.scale, tf.theta, tf.x, tf.y);
+    let spatial = input.spatial();
+    let to_frame = spatial.to_frame.then(&map);
+    if to_frame.inverse().is_none() {
+        return Err(
+            NodeError::invalid_input("the transform collapses the image")
+                .with_code("degenerate-transform"),
+        );
+    }
+    let out = input.with_spatial(ImageSpatial {
+        frame: tf.to.as_str().into(),
+        to_frame,
+        to_source: spatial.to_source,
+        // A calibration describes the units of one frame, not of another.
+        calibration: None,
+    });
+    ctx.set_output("image", out)
+}
+
+fn calibrate(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (frame, calibration) = image_calibration(ctx.input_value("calibration")?)
+        .map_err(|message| NodeError::invalid_input(message).with_code("invalid-calibration"))?;
+    if frame != input.frame() {
+        return Err(NodeError::invalid_input(format!(
+            "the calibration is for frame `{frame}` but the image is in `{}`",
+            input.frame()
+        ))
+        .with_code("calibration-mismatch"));
+    }
+    if let Some(problem) = calibration.problem() {
+        return Err(NodeError::invalid_input(problem).with_code("invalid-calibration"));
+    }
+    let spatial = ImageSpatial {
+        calibration: Some(Arc::new(calibration)),
+        ..input.spatial().clone()
+    };
+    ctx.set_output("image", input.with_spatial(spatial))
+}
+
+pub fn register(registrar: &mut Registrar) {
+    let variant = |id: &'static str, name: &str, description: &str| {
+        EnumVariant::new(VariantId::from_static(id), name).with_description(description)
+    };
+    registrar.register_type(TypeDefinition::enumeration(
+        INTERPOLATION,
+        "Interpolation",
+        "How a value between pixel centres is computed.",
+        vec![
+            variant(
+                "nearest",
+                "Nearest",
+                "The nearest pixel's value. Invents no value: use it for masks and labels.",
+            ),
+            variant(
+                "bilinear",
+                "Bilinear",
+                "Weighted between the four nearest pixels. For images and continuous fields.",
+            ),
+        ],
+    ));
+    let interpolation = |default: &str| {
+        InputDefinition::new(
+            PortId::from_static("interpolation"),
+            "Interpolation",
+            INTERPOLATION,
+        )
+        .with_default(Literal::String(default.into()))
+        .with_description("Nearest for masks and labels, bilinear for images and fields.")
+    };
+    let image_in = || InputDefinition::new(IMAGE, "Image", core_types::IMAGE);
+    let image_out = || OutputDefinition::new(IMAGE, "Image", core_types::IMAGE);
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.resize"), "Resize Image")
+            .with_description(
+                "Resamples the image to a new width and height. The result keeps the frame, \
+                 source and calibration; its pixels are scaled in the frame, so positions \
+                 found in it are in the frame's coordinates and its view links to the \
+                 original's.",
+            )
+            .with_category(CATEGORY)
+            .with_input(image_in())
+            .with_input(
+                InputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                    .with_description("Pixels, 1 to 65536."),
+            )
+            .with_input(
+                InputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                    .with_description("Pixels, 1 to 65536."),
+            )
+            .with_input(interpolation("bilinear"))
+            .with_output(image_out()),
+        stateless(resize),
+    );
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.rotate"), "Rotate Image")
+            .with_description(
+                "Turns the image about its centre, counter-clockwise as people see it, into \
+                 the bounding box of the turned image; uncovered pixels are 0 (NaN for a \
+                 float field). Keeps frame, source and calibration: the pixels are rotated \
+                 in the frame.",
+            )
+            .with_category(CATEGORY)
+            .with_input(image_in())
+            .with_input(
+                InputDefinition::new(PortId::from_static("angle"), "Angle", ANGLE)
+                    .with_description("Counter-clockwise on screen."),
+            )
+            .with_input(interpolation("bilinear"))
+            .with_output(image_out()),
+        stateless(rotate),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.map_frame"),
+            "Place Image in Frame",
+        )
+        .with_description(
+            "The same pixels, placed in another frame through a transform from the image's \
+                 frame (for example the inverse of a fixture's pose, to place an image in the \
+                 part's frame). No pixel is resampled. A calibration is dropped: it described \
+                 the units of the old frame. Fails with `frame-mismatch` when the transform \
+                 does not start in the image's frame.",
+        )
+        .with_category(CATEGORY)
+        .with_input(image_in())
+        .with_input(InputDefinition::new(
+            PortId::from_static("transform"),
+            "Transform",
+            TRANSFORM,
+        ))
+        .with_output(image_out()),
+        stateless(map_frame),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.calibrate"),
+            "Calibrate Image",
+        )
+        .with_description(
+            "Attaches a calibration (the physical size of a unit of the image's frame) to \
+                 the image, so viewers and agents can show physical lengths and areas. The \
+                 pixels are shared. Fails with `calibration-mismatch` when the calibration is \
+                 for another frame and `invalid-calibration` when it has no identity or no \
+                 positive size.",
+        )
+        .with_category(CATEGORY)
+        .with_input(image_in())
+        .with_input(InputDefinition::new(
+            PortId::from_static("calibration"),
+            "Calibration",
+            CALIBRATION,
+        ))
+        .with_output(image_out()),
+        stateless(calibrate),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use ov_core::{Literal, Registry, Type, Value};
+
+    use super::*;
+    use crate::StdExtension;
+    use crate::test_support::{output, run_node};
+
+    fn registry() -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&StdExtension).unwrap();
+        registry
+    }
+
+    fn value(ty: TypeId, json: &str) -> Value {
+        let literal: Literal = serde_json::from_str(json).unwrap();
+        registry()
+            .value_from_literal(&literal, &Type::from(ty))
+            .unwrap()
+    }
+
+    fn image(out: &[(PortId, Value)]) -> Image {
+        match output(out, "image") {
+            Value::Image(image) => image,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A 4 × 2 gray image with values 0, 10, 20, … row by row.
+    fn ramp() -> Image {
+        Image::from_vec(4, 2, PixelFormat::Gray8, (0..8).map(|v| v * 10).collect()).unwrap()
+    }
+
+    #[test]
+    fn resizing_records_the_scale_and_nearest_invents_no_values() {
+        let source = ramp().with_frame("cam");
+        let out = run_node(
+            "std.image.resize",
+            &[
+                ("image", Value::Image(source.clone())),
+                ("width", Value::Int(8)),
+                ("height", Value::Int(4)),
+                (
+                    "interpolation",
+                    Value::enumeration(INTERPOLATION, VariantId::from_static("nearest")),
+                ),
+            ],
+        )
+        .unwrap();
+        let big = image(&out);
+        assert_eq!((big.width(), big.height()), (8, 4));
+        // Every value of the result is a value of the source.
+        assert!(big.data().iter().all(|v| v % 10 == 0));
+        assert_eq!(big.row(0)[..4], [0, 0, 10, 10]);
+        // Same frame and source; pixels are half units of the frame.
+        assert_eq!(big.frame(), "cam");
+        assert_eq!(big.source(), source.source());
+        assert_eq!(big.spatial().to_frame, Affine2::scaling(0.5, 0.5));
+        assert_eq!(big.spatial().to_source, Affine2::scaling(0.5, 0.5));
+        // Bilinear makes values in between.
+        let out = run_node(
+            "std.image.resize",
+            &[
+                ("image", Value::Image(source)),
+                ("width", Value::Int(8)),
+                ("height", Value::Int(2)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(image(&out).row(0)[..4], [0, 3, 8, 13]);
+        assert!(
+            run_node(
+                "std.image.resize",
+                &[
+                    ("image", Value::Image(ramp())),
+                    ("width", Value::Int(0)),
+                    ("height", Value::Int(2))
+                ],
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn rotating_a_quarter_turn_transposes_and_keeps_positions_in_the_frame() {
+        let angle = value(crate::quantities::ANGLE, r#"{"value": 90, "unit": "deg"}"#);
+        let out = run_node(
+            "std.image.rotate",
+            &[
+                ("image", Value::Image(ramp())),
+                ("angle", angle),
+                (
+                    "interpolation",
+                    Value::enumeration(INTERPOLATION, VariantId::from_static("nearest")),
+                ),
+            ],
+        )
+        .unwrap();
+        let turned = image(&out);
+        assert_eq!((turned.width(), turned.height()), (2, 4));
+        // Counter-clockwise on screen: the top-right pixel (30) goes to the
+        // top-left, the top-left (0) to the bottom-left.
+        assert_eq!(turned.row(0), [30, 70]);
+        assert_eq!(turned.row(3), [0, 40]);
+        // A pixel centre of the result maps to the frame position of the
+        // source pixel it came from.
+        let (x, y) = turned.spatial().pixel_to_frame(0.5, 0.5);
+        assert!((x - 3.5).abs() < 1e-9 && (y - 0.5).abs() < 1e-9, "{x} {y}");
+    }
+
+    #[test]
+    fn a_float_field_is_resampled_with_no_value_outside() {
+        let data: Vec<u8> = [0.25f32, 0.75]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let field = Image::from_vec(2, 1, PixelFormat::Gray32F, data).unwrap();
+        let angle = value(crate::quantities::ANGLE, r#"{"value": 45, "unit": "deg"}"#);
+        let out = run_node(
+            "std.image.rotate",
+            &[("image", Value::Image(field)), ("angle", angle)],
+        )
+        .unwrap();
+        let turned = image(&out);
+        assert_eq!(turned.format(), PixelFormat::Gray32F);
+        let values: Vec<f32> = (0..turned.height())
+            .flat_map(|y| (0..turned.width()).map(move |x| (x, y)))
+            .map(|(x, y)| turned.float_at(x, y).unwrap())
+            .collect();
+        assert!(values.iter().any(|v| v.is_nan()), "corners have no value");
+        assert!(
+            values
+                .iter()
+                .filter(|v| v.is_finite())
+                .all(|v| (0.25..=0.75).contains(v))
+        );
+    }
+
+    #[test]
+    fn an_image_is_placed_in_a_frame_and_calibrated_without_copying_pixels() {
+        let source = ramp();
+        let tf = value(
+            crate::frames::TRANSFORM,
+            r#"{"from": "image", "to": "part", "x": -1, "y": 0, "angle": {"value": 0, "unit": "deg"}, "scale": 0.5}"#,
+        );
+        let out = run_node(
+            "std.image.map_frame",
+            &[
+                ("image", Value::Image(source.clone())),
+                ("transform", tf.clone()),
+            ],
+        )
+        .unwrap();
+        let placed = image(&out);
+        assert!(placed.shares_buffer_with(&source));
+        assert_eq!(placed.frame(), "part");
+        assert_eq!(placed.spatial().pixel_to_frame(2.0, 2.0), (0.0, 1.0));
+        assert_eq!(placed.spatial().to_source, Affine2::IDENTITY);
+        // The transform must start in the image's frame.
+        let err = run_node(
+            "std.image.map_frame",
+            &[("image", Value::Image(placed)), ("transform", tf)],
+        )
+        .unwrap_err();
+        assert_eq!(err.code.as_deref(), Some("frame-mismatch"));
+
+        let calibration = value(
+            CALIBRATION,
+            r#"{"pixel_size": {"value": 20, "unit": "um"}, "id": "station-1", "version": 2}"#,
+        );
+        let out = run_node(
+            "std.image.calibrate",
+            &[
+                ("image", Value::Image(source.clone())),
+                ("calibration", calibration),
+            ],
+        )
+        .unwrap();
+        let c = image(&out);
+        let cal = c.spatial().calibration.clone().unwrap();
+        assert_eq!(
+            (cal.id.as_str(), cal.version, cal.unit.as_str()),
+            ("station-1", 2, "um")
+        );
+        assert!((cal.metres_per_unit - 20e-6).abs() < 1e-15);
+        // Without an identity, or for another frame: refused.
+        let anonymous = value(
+            CALIBRATION,
+            r#"{"pixel_size": {"value": 20, "unit": "um"}}"#,
+        );
+        let err = run_node(
+            "std.image.calibrate",
+            &[
+                ("image", Value::Image(source.clone())),
+                ("calibration", anonymous),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(err.code.as_deref(), Some("invalid-calibration"));
+        let other = value(
+            CALIBRATION,
+            r#"{"frame": "part", "pixel_size": {"value": 1, "unit": "mm"}, "id": "x"}"#,
+        );
+        let err = run_node(
+            "std.image.calibrate",
+            &[("image", Value::Image(source)), ("calibration", other)],
+        )
+        .unwrap_err();
+        assert_eq!(err.code.as_deref(), Some("calibration-mismatch"));
+    }
+
+    #[test]
+    fn a_crop_of_a_resized_image_stays_in_the_frame() {
+        let out = run_node(
+            "std.image.resize",
+            &[
+                ("image", Value::Image(ramp())),
+                ("width", Value::Int(8)),
+                ("height", Value::Int(4)),
+            ],
+        )
+        .unwrap();
+        let big = image(&out);
+        // The rectangle [1, 3) × [0, 1) of the frame is 4 × 2 pixels.
+        let rect = value(
+            crate::geometry::RECTANGLE,
+            r#"{"center": {"x": 2, "y": 0.5}, "width": 2, "height": 1}"#,
+        );
+        let out = run_node(
+            "std.image.crop",
+            &[("image", Value::Image(big)), ("rectangle", rect)],
+        )
+        .unwrap();
+        let crop = image(&out);
+        assert_eq!((crop.width(), crop.height()), (4, 2));
+        assert_eq!(crop.spatial().pixel_to_frame(0.0, 0.0), (1.0, 0.0));
+    }
+}

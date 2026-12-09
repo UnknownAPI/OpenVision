@@ -26,17 +26,27 @@
   const types = $derived(model.types);
 
   let name = $state('');
+  let description = $state('');
+  let category = $state('');
+  /** The subgraph shown, for what only a subgraph has (its category). */
+  const subgraph = $derived(inside === null ? null : (model.doc?.workflow.subgraphs?.[inside] ?? null));
   let newId = $state('');
   let newType = $state<Type>('core.float');
 
   $effect(() => {
     name = workflow?.name ?? '';
+    description = workflow?.description ?? '';
+    category = subgraph?.category ?? '';
   });
 
-  function rename() {
-    if (!workflow || name === workflow.name) return;
-    if (inside === null) void model.edit({ op: 'set_metadata', name, description: workflow.description });
-    else void model.edit({ op: 'set_subgraph', id: inside, name, description: workflow.description });
+  /** Saves name, description and category of the shown graph if one changed. */
+  function saveInfo() {
+    if (!workflow) return;
+    if (inside === null) {
+      if (name !== workflow.name || description !== workflow.description) void model.edit({ op: 'set_metadata', name, description });
+    } else if (name !== workflow.name || description !== workflow.description || category !== (subgraph?.category ?? '')) {
+      void model.edit({ op: 'set_subgraph', id: inside, name, description, category });
+    }
   }
 
   async function addInput() {
@@ -54,18 +64,43 @@
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="workflow-panel">
   <div class="ov-section">{inside === null ? 'Workflow' : `Subgraph ${inside}`}</div>
   {#if workflow}
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="min-h-0 flex-1 overflow-y-auto" data-testid="workflow-scroll">
       <div class="flex items-center gap-1.5 border-b p-1.5">
         <span class="text-[10px] text-muted-foreground">Name</span>
         <Input
           class="h-6 px-1.5 text-xs"
           aria-label={inside === null ? 'Workflow name' : 'Subgraph name'}
           bind:value={name}
-          onblur={rename}
+          onblur={saveInfo}
           onkeydown={(event) => {
             if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
           }}
         />
+      </div>
+      <div class="flex flex-col gap-1 border-b p-1.5">
+        <textarea
+          class="min-h-10 rounded border bg-background px-1.5 py-1 text-xs"
+          placeholder="Description"
+          aria-label={inside === null ? 'Workflow description' : 'Subgraph description'}
+          bind:value={description}
+          onblur={saveInfo}
+        ></textarea>
+        {#if inside !== null}
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] text-muted-foreground">Category</span>
+            <Input
+              class="h-6 px-1.5 text-xs"
+              placeholder="e.g. Measurement/Regions"
+              aria-label="Subgraph category"
+              title="Where the node library lists this function; / separates levels"
+              bind:value={category}
+              onblur={saveInfo}
+              onkeydown={(event) => {
+                if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
+              }}
+            />
+          </div>
+        {/if}
       </div>
 
       <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>

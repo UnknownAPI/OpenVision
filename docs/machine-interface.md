@@ -32,7 +32,7 @@ and the MCP server give the same outputs for the same saved workflow.
   | Code | Meaning |
   | --- | --- |
   | 0 | the command was carried out and the answer is yes |
-  | 1 | it was carried out and the answer is no: a run did not complete, a test failed, a patch was refused |
+  | 1 | it was carried out and the answer is no: a run did not complete, a test failed, a patch was refused, a batch sample was invalid, cancelled or disagreed with its expected classification |
   | 2 | it could not be carried out: bad arguments, an unreadable or invalid file, a workflow with errors where a valid one is needed |
 
 - **Errors** with exit code 2 and `--json`:
@@ -43,7 +43,9 @@ and the MCP server give the same outputs for the same saved workflow.
   ```
 
   Codes: `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
-  and `command-failed` for everything not yet told apart (invalid run
+  the dataset codes (`dataset-io`, `dataset-format`, `unknown-sample`,
+  `dataset-too-large`, `dataset-invalid`), `batch-refused`, `invalid-input`,
+  `invalid-workflow`, and `command-failed` for everything not yet told apart (invalid run
   inputs, a workflow that does not compile, …; the message says which).
   Errors in the arguments themselves are reported by the argument parser as
   text, with exit code 2.
@@ -61,6 +63,8 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov run <workflow> --events --json` | `openvision.trace` ([tracing.md](tracing.md#identity-events)) |
 | `ov test <suite> --json` | `openvision.test-report` |
 | `ov bench <workflow> --json` | `openvision.benchmark` |
+| `ov dataset <file> --json` | `openvision.dataset-summary` |
+| `ov batch <workflow> <dataset> --json` | `openvision.batch` ([datasets.md](datasets.md#batch-execution)) |
 
 All at version 1.
 

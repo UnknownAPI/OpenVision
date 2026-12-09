@@ -19,6 +19,9 @@ pnpm tauri build                     # release build and installer
 
 # open a workflow at start-up
 ../../target/debug/openvision-studio ../../examples/foreground-ratio/foreground_ratio.ovflow.json
+# a workflow and a dataset, shown in the Dataset tab
+../../target/debug/openvision-studio ../../examples/vision-studio/part_check.ovflow.json \
+    ../../examples/vision-studio/parts.ovdata.json
 ```
 
 Checks, all run from `apps/desktop`:
@@ -163,6 +166,42 @@ The frontend contains no parser and no typing rules for the language. What
 it knows is how names are spelled (`src/lib/expression.ts`): when a name
 needs backquotes and which sigil a workflow input or node output takes.
 
+### Groups
+
+With nodes selected, the canvas offers a label field and **Group**: the
+selection is framed as a labelled group (`set_group`, layout only — no
+revision, the workflow file unchanged, one undo step). The frame is drawn
+behind the nodes and follows them while they are dragged; clicking its label
+selects its nodes, the dot changes its colour, × removes the group and
+leaves the nodes where they are. A node may belong to several groups.
+
+### Notes, arranging and finding
+
+- **Note** (top right of the canvas) adds a note in the middle of the view
+  (`set_comment`, layout only). It is drawn over the nodes, dragged by its
+  bar, edited in place (saved when the text field loses the focus),
+  recoloured with the dot and removed with ×.
+- With nodes selected, **Fit** shows them; with two or more, the buttons
+  next to it align left edges, top edges or centres, and (three or more)
+  distribute them with equal gaps (`src/lib/graph/arrange.ts`). Each is one
+  `move_nodes`.
+- **Find node** selects the first node whose id or title contains the text
+  and shows it; Enter goes to the next match.
+- Ctrl+Z / Ctrl+Y undo and redo moves, collapsing, groups and notes in the
+  same history as edits ([ADR 0031](adr/0031-layout-undo-and-canvas-notes.md)).
+- Ctrl+click adds a node to the selection; Shift+drag selects a rectangle.
+
+### Copy and paste
+
+Ctrl+C copies the selected nodes of the graph that is shown
+(`Session::copy_nodes`); Ctrl+V pastes them into the graph that is shown,
+which may be another subgraph or another document. Neither key acts inside a
+text field, and Ctrl+C leaves selected page text to the system. The window
+keeps the copied nodes itself — the system clipboard is not used yet. The
+backend prepares the paste (`Session::paste_commands`) and the window applies
+its commands as one batch: one revision, one undo step. Each further paste
+of the same nodes lands 40 px further away; the pasted nodes are selected.
+
 ### Editors and inspectors from type definitions
 
 The frontend never decides what a type is. The catalog carries every
@@ -248,9 +287,22 @@ Pixels never travel as JSON or Base64.
 4. The frontend copies the bytes into an `ImageData` and draws it on a
    canvas (`decodePreview` in `lib/backend/preview.ts`).
 
+5. For detail beyond the preview the viewer requests *regions*:
+   `ovimage://localhost/<handle>?x=<x>&y=<y>&w=<w>&h=<h>&level=<L>`.
+   The answer (`encode_region`, `decodeRegion`) has a 48-byte header of
+   little-endian `u32`s — magic `OVRG`, version 1, the region actually
+   covered after clipping (x, y, width, height in source pixels), level,
+   output width and height, channels, source width and height — followed by
+   `out_w · out_h · channels` bytes. Grey is one channel, RGB three, RGBA
+   four. Level 0 is the exact source; level L averages each `2^L` square.
+   A region starts inside the image, holds at most 4096² output pixels and
+   has a level of at most 12; otherwise `400`. How the viewer uses them:
+   [image-viewer.md](image-viewer.md).
+
 Details:
 
-- **Preview size.** If the image's longer edge exceeds `max` (4096 by
+- **Preview size.** The viewer asks for `max=1024` (an overview) and
+  fetches tiles for detail. If the image's longer edge exceeds `max` (4096 by
   default) it is reduced by an integer factor with nearest-neighbour
   sampling. The header keeps the source size, so the viewer reports pixel
   coordinates in the original image. Smaller images are sent unscaled.
@@ -263,8 +315,11 @@ Details:
 - **Caching.** Responses are `Cache-Control: no-store`, and the viewer
   discards a response that arrives after the selection has moved on.
 - **Memory.** The shell keeps no copy: a response is encoded from the shared
-  buffer on a worker thread and dropped after sending. The frontend holds one
-  preview — the image on screen.
+  buffer on a worker thread and dropped after sending. The frontend holds the
+  overview of the image on screen and a tile cache bounded by bytes
+  (256 MiB). Histograms and profiles are computed by the backend from the
+  source image (`image_histogram`, `image_profile` commands) and cross as
+  small JSON results: statistics, not pixels.
 
 The same bytes are asserted on both sides: `preview_encoding_matches_…` in
 Rust and `decodes the documented byte layout` in TypeScript.
@@ -286,13 +341,64 @@ when the button is released, so undo reverts the whole drag. The image list incl
 subgraph runs (`call/0/load.image`), and inside a subgraph the inspector
 shows the outputs of the run the canvas shows.
 
-Not yet supported: drawing a shape of another frame placed by a fixture
-(a region in frame `part` is named in the status line, not drawn, so it
-cannot be dragged either; its value is edited in the Variables panel).
+A shape in another frame is drawn and edited through the fixture the last
+run found for it (the status line shows `part→image` and the placement); a
+shape in a frame no run placed is named in the status line, not drawn.
 
-Verified by vitest (`spatial.test.ts`, `overlays.test.ts`) against fixtures
-generated by the backend. Not yet run in the built application or the e2e
-suite (Linux container; see the roadmap).
+Verified by vitest (`spatial.test.ts`, `overlays.test.ts`, `probe.test.ts`)
+against fixtures generated by the backend, and in the built application on
+Windows by dragging handles with the mouse (`roi-editing.mjs`, `spatial.mjs`;
+see [testing.md](testing.md#end-to-end-test-of-the-application)).
+
+## Datasets
+
+The **Dataset** tab of the bottom panel (`panels/DatasetPanel.svelte`,
+model `state/datasets.svelte.ts`) opens one dataset beside the document
+([datasets.md](datasets.md)). The backend keeps the manifest: every change
+(import a folder or chosen files, expected classification, tag, remove) is one
+`DatasetEdit`, saved as it is made, with no undo; removing asks first and
+never touches the image files.
+
+- **Showing a sample** sets its absolute path as the run input of the
+  workflow's `core.string` input (the only one, one whose id contains
+  `image`, or the one chosen) with `set_run_input`, and runs the workflow,
+  so the viewer, overlays and inspector show that part. Arrow keys (or
+  `j`/`k`) and the arrow buttons step through the listed samples; the tab
+  stays open while stepping.
+- **Filters** by name, tag and expected classification narrow the list;
+  a batch runs the listed samples.
+- **Run batch** runs the document's workflow over the listed samples on a
+  worker (`run_batch`), polls the results so far (`batch_progress`, shown
+  as *n of m*) and can be cancelled (`cancel_batch`). The verdict is the
+  workflow's only `core.bool` output or the one chosen. Outcomes are a
+  column of their own beside the expected classification: accepted,
+  rejected, invalid (with the failing node and code) and cancelled, and
+  `≠ expected` where the verdict disagrees. A batch never changes an
+  expected classification, and its report is not saved.
+- Missing files, and files changed since import, are named above the list.
+- **Thumbnails** (`SampleThumbnail.svelte`): each row shows a small
+  picture of its file, fetched from `ovimage://…/sample/<id>?max=<px>`
+  when the row scrolls into view and kept until the file changes; a file
+  that cannot be read is marked.
+
+Tested with component tests against the fake backend
+(`panels/datasets.test.ts`); the Tauri commands are thin wrappers around
+`ov_session::OpenDataset` and `Session::begin_batch`. No end-to-end
+scenario drives the panel yet (the native file dialogs cannot be driven).
+
+## Debugging
+
+Breakpoints are set in the inspector (*Break before / after*) and drawn as
+a red dot on the node. *Debug* in the toolbar (Ctrl+F5) runs the workflow
+through `debug_workflow`; Shift+click or Ctrl+Shift+F5 pauses before the
+first node. While the run waits, the toolbar shows continue (F8), step over
+(F10), step into (F11), step out (Shift+F11) and pause, and cancel stops
+it. The model polls `debug_state` with the run's progress; the paused node
+is outlined, the *Debug* tab lists where the run waits, the frames around
+it, the values computed so far and the breakpoints, and the inspector shows
+the paused values of the graph on the canvas. An automatic recomputation
+does not start during a debug run. Semantics and limits:
+[debugging.md](debugging.md).
 
 ## Results inside subgraphs
 
@@ -306,18 +412,18 @@ bar shows how many nodes and iterations have run. See
 
 Stated so that nothing here is mistaken for more than it is.
 
-- **Windows only verified.** The application was built and exercised on
-  Windows 11. The code has no platform-specific parts and CI is configured to
-  build it on Linux, but it has not been run on Linux or macOS, and the CI
-  workflow itself has not run yet (nothing has been pushed).
+- **Windows only verified in use.** The application is exercised on
+  Windows (CI and Windows 11). CI builds it on Linux and macOS too, which
+  proves only that it compiles there; see [platforms.md](platforms.md) for
+  why there is no automated interaction test on macOS and for a manual
+  procedure.
 - **Native dialogs are not covered by automation.** Open, Save As and the
   "discard changes?" confirmation use operating-system dialogs, which the
   end-to-end test cannot drive. The logic around them is unit tested with a
   test double.
 - **One document, one window.** No tabs, no recent files.
-- **No visual grouping, comments, copy/paste, node renaming or alignment
-  tools.** The layout format stores positions, viewport, collapsed state and
-  run inputs only.
+- **No node renaming.** Notes are not attached to nodes and do not move
+  with them.
 - **Expressions draw no wires.** A node output read by an expression orders
   execution but is not shown as an edge; the editor lists what is read.
   There is no syntax highlighting.
@@ -334,7 +440,8 @@ Stated so that nothing here is mistaken for more than it is.
   reloaded, with them a banner offers *Reload* (undoable), *Overwrite* and
   *Keep editing*; an ordinary save never replaces the changed file
   ([transactions.md](transactions.md#files-changed-by-other-programs)).
-- **Layout changes are not undoable.**
+- **The viewport is not undoable**, and undoing a layout step does not move
+  the view to it.
 - **Constants exist for serializable types only.** Images and opaque
   extension values must be connected or bound to a workflow input.
 - **Structure types come from extensions.** They cannot be defined in the

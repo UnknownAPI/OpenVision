@@ -58,6 +58,14 @@
     onchange(items.map((existing, i) => (i === index ? item : existing)));
   }
 
+  /** Whether values of the type are edited field by field or item by item. */
+  function structured(of: Type): boolean {
+    const fieldHead = typeHead(of);
+    if (fieldHead !== null && valueEditors.get(fieldHead) !== undefined) return false;
+    const kind = definitionOf(of, types)?.kind;
+    return kind === 'struct' || kind === 'list';
+  }
+
   function addItem() {
     if (inner === null) return;
     const initial = initialLiteral(inner, types);
@@ -179,8 +187,12 @@
 {:else if definition?.kind === 'struct'}
   <div class="flex flex-col gap-0.5 border-l pl-1.5" data-testid="struct-editor">
     {#each definition.fields as field (field.id)}
-      <div class="flex items-start gap-1.5" title={field.description}>
-        <span class="w-20 shrink-0 truncate text-[10px] leading-6 text-muted-foreground">{field.display_name}</span>
+      <!-- A structured field gets its label on a line of its own: labels
+           side by side at every level would leave a nested editor less
+           width than a narrow panel has. -->
+      {@const nested = structured(field.type)}
+      <div class={nested ? 'flex flex-col' : 'flex items-start gap-1.5'} title={field.description} data-testid="struct-field-{field.id}">
+        <span class="{nested ? '' : 'w-20 shrink-0'} truncate text-[10px] leading-6 text-muted-foreground">{field.display_name}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={record[field.id] ?? field.default ?? null}

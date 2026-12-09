@@ -12,7 +12,7 @@ produces the same bytes for the same content.
 ```json
 {
   "format": "openvision.workflow",
-  "format_version": 3,
+  "format_version": 4,
   "name": "Dark Area Ratio",
   "description": "…",
   "inputs":  { "<input id>":  { "type": "core.float", "description": "…", "default": 0.8 } },
@@ -65,13 +65,16 @@ Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
 | --- | --- | --- |
 | 1 | Milestone 1 | — |
 | 2 | Milestone 2 | structured type expressions, composite constants, `type_args`, `variables` and variable bindings |
+| 3 | Milestone 3 | subgraphs, structured operations on nodes, `after` |
+| 4 | Milestone 5 | a subgraph's `category` |
 
 `Workflow::from_json` reads every version from 1 to the current one and
 upgrades older documents step by step **in memory**
 (`Workflow::from_json_migrating` also reports that it did). Version 1 → 2
 changes nothing but the version number: every version 1 document is a valid
 version 2 document. Version 2 → 3 (subgraphs, `call`, `after`) likewise only
-adds: every version 2 document is a valid version 3 document. A file from a
+adds: every version 2 document is a valid version 3 document, and version
+3 → 4 (a subgraph's `category`) too. A file from a
 newer version is refused with a specific
 error before anything else is parsed.
 
@@ -109,9 +112,11 @@ session ([editing-session.md](editing-session.md),
 ```json
 {
   "format": "openvision.layout",
-  "format_version": 2,
+  "format_version": 4,
   "viewport": { "x": 40.0, "y": 120.0, "zoom": 0.5 },
   "nodes": { "<node id>": { "x": 280, "y": 0, "collapsed": true } },
+  "groups": { "g1": { "label": "Preprocessing", "nodes": ["<node id>", "…"], "color": "#f59e0b" } },
+  "comments": { "c1": { "text": "Threshold tuned on batch 7", "x": 40, "y": -120, "width": 220, "color": "#fde68a" } },
   "run_inputs": { "<input id>": "sample.ppm" },
   "run_variables": { "<variable id>": 0.25 },
   "subgraphs": { "<subgraph id>": { "viewport": { "x": 0.0, "y": 0.0, "zoom": 1.0 },
@@ -123,6 +128,17 @@ session ([editing-session.md](editing-session.md),
   subgraphs that no longer exist are dropped on save. Version 1 files (no
   `subgraphs`) are read as they are.
 - `nodes`: canvas position in whole units; `collapsed` is omitted when false.
+- `groups` (here and in each entry of `subgraphs`): labelled frames around
+  nodes, drawn by the editor. They are layout only and never change what
+  the workflow computes. Members that no longer exist are dropped on save,
+  and so is a group left without members. A file is written as version 3
+  only when it has a group; without one it stays version 2, readable by
+  builds that predate groups. `color` is optional.
+- `comments` (here and in each entry of `subgraphs`): notes on the canvas —
+  text (at most 4000 characters, never empty), position, optional width
+  (80–4000) and colour. Layout only. A file with a note or a coloured group
+  is version 4; otherwise the oldest version that holds its content is
+  written. Versions 1–4 are read.
 - `run_inputs`: literals the editor supplies for workflow inputs when
   running. Omitted when empty.
 - `run_variables`: literals the editor supplies for configuration variables

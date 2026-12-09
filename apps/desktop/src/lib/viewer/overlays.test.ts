@@ -28,7 +28,19 @@ describe('overlays of a run', () => {
 });
 
 describe('overlay coordinates', () => {
-  const info: ImageInfo = { handle: 1, width: 100, height: 50, format: 'gray8', frame: 'image', origin_x: 20, origin_y: 10, source: 1 };
+  const info: ImageInfo = {
+    handle: 1,
+    width: 100,
+    height: 50,
+    format: 'gray8',
+    frame: 'image',
+    origin_x: 20,
+    origin_y: 10,
+    to_frame: { a: 1, b: 0, c: 0, d: 1, tx: 20, ty: 10 },
+    to_source: { a: 1, b: 0, c: 0, d: 1, tx: 20, ty: 10 },
+    calibration: null,
+    source: 1,
+  };
   const view = { scale: 2, x: 5, y: 7 };
 
   it('places frame coordinates on the screen through the origin and a subsampled preview', () => {
@@ -39,6 +51,20 @@ describe('overlay coordinates', () => {
     expect(toScreen(view, info, { width: 50, height: 25 }, 30, 10)).toEqual([15, 7]);
     const [x, y] = fromScreen(view, info, { width: 50, height: 25 }, 15, 7);
     expect([x, y]).toEqual([30, 10]);
+  });
+
+  it('places frame coordinates through a scaled and a rotated pixel mapping', () => {
+    // Pixels of half a frame unit (a resized image).
+    const resized = { ...info, to_frame: { a: 0.5, b: 0, c: 0, d: 0.5, tx: 0, ty: 0 } };
+    expect(toScreen(view, resized, { width: 100, height: 50 }, 1, 1)).toEqual([9, 11]);
+    // Pixel x along the frame's y (a quarter turn): frame (0, 3) is pixel (3, 0).
+    const turned = { ...info, to_frame: { a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 0 } };
+    const [sx, sy] = toScreen(view, turned, { width: 100, height: 50 }, 0, 3);
+    expect(sx).toBeCloseTo(11);
+    expect(sy).toBeCloseTo(7);
+    const [fx, fy] = fromScreen(view, turned, { width: 100, height: 50 }, 11, 7);
+    expect(fx).toBeCloseTo(0);
+    expect(fy).toBeCloseTo(3);
   });
 
   it('picks the nearest handle within reach', () => {

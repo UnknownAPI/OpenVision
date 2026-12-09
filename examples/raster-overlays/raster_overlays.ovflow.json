@@ -1,0 +1,351 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 4,
+  "name": "Raster Overlays",
+  "description": "Masks, class labels and a heat map drawn over the part image through colour maps; a vector outline over a raster; a mask at half resolution placed by its pixel mapping and moved into the part frame; everything rendered into a new image.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image of the part (8-bit gray).",
+      "default": "part.pgm"
+    },
+    "threshold": {
+      "type": "core.int",
+      "description": "Gray value from which a pixel belongs to the part.",
+      "default": 128
+    }
+  },
+  "outputs": {
+    "mask_overlay": {
+      "type": "std.drawing",
+      "description": "Example 1: the threshold mask as a translucent red raster.",
+      "source": {
+        "node": "mask_overlay",
+        "port": "drawing"
+      }
+    },
+    "regions": {
+      "type": "std.drawing",
+      "description": "Example 2: background and part as two classes of a palette (never interpolated).",
+      "source": {
+        "node": "regions",
+        "port": "drawing"
+      }
+    },
+    "heat": {
+      "type": "std.drawing",
+      "description": "Example 3: the gray values as a heat map; the pointer reads the value.",
+      "source": {
+        "node": "heat",
+        "port": "drawing"
+      }
+    },
+    "vector_over_raster": {
+      "type": "std.drawing",
+      "description": "Example 4: a dashed rectangle over the mask raster.",
+      "source": {
+        "node": "vector_over_raster",
+        "port": "drawing"
+      }
+    },
+    "half_overlay": {
+      "type": "std.drawing",
+      "description": "Example 5a: a mask computed at half resolution, aligned by its pixel mapping.",
+      "source": {
+        "node": "half_overlay",
+        "port": "drawing"
+      }
+    },
+    "in_part": {
+      "type": "std.drawing",
+      "description": "Example 5b: the same mask moved into the part frame (origin at the image centre).",
+      "source": {
+        "node": "in_part",
+        "port": "drawing"
+      }
+    },
+    "rendered": {
+      "type": "core.image",
+      "description": "Example 6: the mask and rectangle rendered into a new RGB image.",
+      "source": {
+        "node": "render",
+        "port": "image"
+      }
+    },
+    "omitted": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "What the rendering left out (nothing).",
+      "source": {
+        "node": "render",
+        "port": "omitted"
+      }
+    },
+    "part_pixels": {
+      "type": "core.int",
+      "description": "Pixels of the part.",
+      "source": {
+        "node": "part_pixels",
+        "port": "count"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "mask": {
+      "type": "std.image.threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "threshold": {
+          "input": "threshold"
+        }
+      }
+    },
+    "mask_overlay": {
+      "type": "std.draw.mask",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "color": {
+          "const": "#ff3030"
+        },
+        "opacity": {
+          "const": 0.45
+        }
+      }
+    },
+    "palette": {
+      "type": "std.color_map.make",
+      "type_version": 1,
+      "inputs": {
+        "kind": {
+          "const": "palette"
+        },
+        "classes": {
+          "const": "0 #1b9e7740 background; 255 #d95f02 part"
+        }
+      }
+    },
+    "regions": {
+      "type": "std.draw.raster",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "kind": {
+          "const": "categories"
+        },
+        "color_map": {
+          "connection": {
+            "node": "palette",
+            "port": "color_map"
+          }
+        },
+        "opacity": {
+          "const": 0.7
+        }
+      }
+    },
+    "heat": {
+      "type": "std.draw.heatmap",
+      "type_version": 1,
+      "inputs": {
+        "field": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "map": {
+          "const": "heat"
+        },
+        "opacity": {
+          "const": 0.6
+        }
+      }
+    },
+    "outline": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "box",
+            "port": "value"
+          }
+        },
+        "color": {
+          "const": "lime"
+        },
+        "line": {
+          "const": "dashed"
+        }
+      }
+    },
+    "vector_over_raster": {
+      "type": "std.draw.merge",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "expression": "[$mask_overlay.drawing, $outline.drawing]"
+        }
+      }
+    },
+    "half": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 80
+        },
+        "height": {
+          "const": 60
+        },
+        "interpolation": {
+          "const": "nearest"
+        }
+      }
+    },
+    "half_mask": {
+      "type": "std.image.threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "half",
+            "port": "image"
+          }
+        },
+        "threshold": {
+          "input": "threshold"
+        }
+      }
+    },
+    "half_overlay": {
+      "type": "std.draw.mask",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "half_mask",
+            "port": "image"
+          }
+        },
+        "color": {
+          "const": "#3080ff"
+        },
+        "opacity": {
+          "const": 0.5
+        }
+      }
+    },
+    "in_part": {
+      "type": "std.draw.transform",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "half_overlay",
+            "port": "drawing"
+          }
+        },
+        "from": {
+          "const": "image"
+        },
+        "to": {
+          "const": "part"
+        },
+        "x": {
+          "const": -80
+        },
+        "y": {
+          "const": -60
+        },
+        "angle": {
+          "const": 0
+        },
+        "scale": {
+          "const": 1
+        }
+      }
+    },
+    "render": {
+      "type": "std.draw.render",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "value": {
+          "connection": {
+            "node": "vector_over_raster",
+            "port": "drawing"
+          }
+        }
+      }
+    },
+    "part_pixels": {
+      "type": "std.image.count_nonzero",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "box": {
+      "type": "std.rectangle.make",
+      "type_version": 1,
+      "inputs": {
+        "center": {
+          "expression": "{x: 80.0, y: 60.0}"
+        },
+        "width": {
+          "const": 100
+        },
+        "height": {
+          "const": 60
+        }
+      }
+    }
+  }
+}

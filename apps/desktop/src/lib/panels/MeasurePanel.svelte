@@ -1,0 +1,92 @@
+<!--
+  The measurements of the shown image (criterion 24): what each measures,
+  physically where the calibration allows it and in pixels always, with
+  the limitation stated; an annotation per measurement; remove, undo and
+  redo. Measurements are temporary: they are not part of the workflow and
+  are not saved.
+-->
+<script lang="ts">
+  import Redo2 from '@lucide/svelte/icons/redo-2';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
+  import X from '@lucide/svelte/icons/x';
+  import { Button } from '$lib/components/ui/button';
+  import { formatValue } from '$lib/viewer/measure';
+  import type { MeasureTool } from '$lib/viewer/measure-tool.svelte';
+
+  let { tool }: { tool: MeasureTool } = $props();
+
+  const calibration = $derived(tool.calibration);
+  const status = $derived(
+    calibration === null
+      ? '…'
+      : calibration.status === 'calibrated' && calibration.calibration
+        ? `calibrated (${calibration.calibration.id || 'unnamed'} v${calibration.calibration.version}, ${calibration.calibration.unit} in frame ${calibration.frame})`
+        : `pixels only: ${calibration.problem?.message ?? 'no calibration'}`,
+  );
+</script>
+
+<div class="max-h-[45%] shrink-0 overflow-y-auto border-t bg-panel px-1.5 py-1 text-[11px]" data-testid="measurements">
+  <div class="flex flex-wrap items-center gap-1">
+    <span class="font-medium">Measure</span>
+    <select class="ov-select min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>
+      <option value="segment">Distance and angle</option>
+      <option value="circle">Circle</option>
+      <option value="rectangle">Rectangle</option>
+      <option value="polygon">Polygon (Enter ends)</option>
+    </select>
+    <select
+      class="ov-select min-w-16 max-w-32"
+      aria-label="Measurement unit"
+      value={tool.unit ?? ''}
+      onchange={(e) => tool.setUnit(e.currentTarget.value === '' ? null : e.currentTarget.value)}
+    >
+      <option value="">calibration unit</option>
+      {#each calibration?.units ?? [] as unit (unit.id)}
+        <option value={unit.id}>{unit.symbol}</option>
+      {/each}
+    </select>
+    <span class="order-last basis-full truncate text-muted-foreground" data-testid="measure-calibration" title={status}>{status}</span>
+    <Button variant="ghost" size="icon-xs" title="Undo the last measurement change (Ctrl+Z in the image)" aria-label="Undo measurement" disabled={!tool.canUndo} onclick={() => tool.undo()}>
+      <Undo2 />
+    </Button>
+    <Button variant="ghost" size="icon-xs" title="Redo (Ctrl+Y in the image)" aria-label="Redo measurement" disabled={!tool.canRedo} onclick={() => tool.redo()}>
+      <Redo2 />
+    </Button>
+    <Button variant="ghost" size="icon-xs" title="Remove every measurement of this image" aria-label="Clear measurements" disabled={tool.items.length === 0} onclick={() => tool.clear()}>
+      <Trash2 />
+    </Button>
+  </div>
+  {#if tool.items.length === 0}
+    <p class="text-muted-foreground">Drag on the image to measure; temporary, not part of the workflow.</p>
+  {/if}
+  <ul class="max-h-32 overflow-y-auto">
+    {#each tool.items as measure (measure.id)}
+      {@const result = tool.results.get(measure.id)}
+      <li
+        class="flex flex-wrap items-center gap-x-1 rounded px-0.5 {tool.selected === measure.id ? 'bg-muted' : ''}"
+        data-testid="measurement-{measure.id}"
+      >
+        <button class="shrink-0 font-mono" title="Select" onclick={() => (tool.selected = measure.id)}>#{measure.id} {measure.shape.shape}</button>
+        <input
+          class="min-w-0 flex-1 rounded border bg-background px-1"
+          aria-label="Annotation of measurement {measure.id}"
+          placeholder="note"
+          value={measure.label}
+          onchange={(e) => tool.label(measure.id, e.currentTarget.value)}
+        />
+        <span class="order-last basis-full pl-2" data-testid="measurement-values-{measure.id}">
+          {#if result === undefined}
+            …
+          {:else if 'error' in result}
+            <span class="text-destructive">{result.error}</span>
+          {:else}
+            {result.values.map(formatValue).join(' · ')}
+            {#if result.limitation}<span class="block text-warning" data-testid="measurement-limitation-{measure.id}">{result.limitation}</span>{/if}
+          {/if}
+        </span>
+        <button class="shrink-0" title="Remove (Delete)" aria-label="Remove measurement {measure.id}" onclick={() => tool.remove(measure.id)}><X class="size-3" /></button>
+      </li>
+    {/each}
+  </ul>
+</div>

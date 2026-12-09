@@ -124,6 +124,43 @@
   },
   "diagnostics": [],
   "dirty": false,
+  "functions": {
+    "root": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.control.require",
+        "std.math.abs"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "guard",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    },
+    "zero": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "example.journal.append",
+        "std.math.abs"
+      ],
+      "nodes": 2,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "guard",
+          "role": "fallback",
+          "scope": null
+        }
+      ]
+    }
+  },
+  "inputs_revision": 2,
   "layout": {
     "nodes": {
       "begin": {
@@ -253,6 +290,31 @@
     }
   },
   "path": "guarded_log.ovflow.json",
+  "recompute": {
+    "automatic": false,
+    "blockers": [
+      {
+        "code": "state-variable",
+        "message": "state variable `steps` keeps values between runs"
+      },
+      {
+        "code": "side-effect-node",
+        "message": "node `begin` (example.journal.append) acts outside the workflow",
+        "node": "begin"
+      },
+      {
+        "code": "side-effect-node",
+        "message": "node `end` (example.journal.append) acts outside the workflow",
+        "node": "end"
+      },
+      {
+        "code": "side-effect-node",
+        "message": "node `note` (example.journal.append) acts outside the workflow",
+        "node": "note",
+        "subgraph": "zero"
+      }
+    ]
+  },
   "revision": 1,
   "subgraphs": {
     "root": {
@@ -325,7 +387,7 @@
   "workflow": {
     "description": "A square root that cannot fail: a `try` around a requirement with a fallback, a state variable that counts steps, and journal entries (an effect) in a stated order.",
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "value": {
         "default": 3.0,

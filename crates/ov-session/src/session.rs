@@ -12,15 +12,17 @@ use ov_core::{
 };
 use ov_engine::{
     Binding, BodyChoices, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
-    OperationBody, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
+    OperationBody, PausePoint, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
     WorkflowFileError, backup_path, binding_dependencies, compile, expression_language,
     expression_position,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::edit::{self, EditCommand, EditError, Position};
-use crate::images::{ImageHandle, ImageInfo, ImageStore};
-use crate::layout::{Layout, LayoutLoad, NodeLayout, Viewport, layout_path};
+use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS};
+use crate::layout::{
+    CanvasComment, Layout, LayoutLoad, NodeGroup, NodeLayout, Viewport, layout_path,
+};
 
 /// Number of undo steps kept.
 pub const UNDO_LIMIT: usize = 200;
@@ -130,6 +132,12 @@ pub struct DocumentState {
     pub revision: u64,
     /// The workflow differs from what is on disk.
     pub dirty: bool,
+    /// Counts changes of what a run takes besides the workflow (run inputs,
+    /// run variables, resources). A run of another value is out of date.
+    pub inputs_revision: u64,
+    /// Whether a frontend may recompute the document by itself after a
+    /// change ([`crate::recompute_policy`]).
+    pub recompute: crate::RecomputePolicy,
     /// The layout differs from what is on disk.
     pub layout_dirty: bool,
     pub can_undo: bool,
@@ -159,6 +167,9 @@ pub struct DocumentState {
     /// `node_types`, `variable_expressions`, `definitions` and `bodies` of
     /// every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
+    /// Every subgraph as a reusable function: where it is used and what it
+    /// depends on ([`crate::function_index`]).
+    pub functions: BTreeMap<SubgraphId, crate::FunctionSummary>,
     /// Set when the file was written in an older format version and has
     /// been upgraded in memory. Saving writes the current version and keeps
     /// the original as a backup next to it.
@@ -214,12 +225,48 @@ pub enum LayoutUpdate {
         id: VariableId,
         value: Option<Literal>,
     },
-    /// Applies `MoveNodes`, `SetViewport` or `SetCollapsed` to the canvas
-    /// of a subgraph. Other updates are ignored.
+    /// Creates, replaces or (with `null`) removes a visual group of nodes.
+    /// Nodes the graph does not have are left out; a group with no node
+    /// left is removed. Never changes the workflow.
+    SetGroup {
+        id: String,
+        group: Option<NodeGroup>,
+    },
+    /// Creates, replaces or (with `null`) removes a note on the canvas. A
+    /// comment without text is removed. Never changes the workflow.
+    SetComment {
+        id: String,
+        comment: Option<CanvasComment>,
+    },
+    /// Applies `MoveNodes`, `SetViewport`, `SetCollapsed`, `SetGroup` or
+    /// `SetComment` to the canvas of a subgraph. Other updates are ignored.
     Within {
         subgraph: SubgraphId,
         update: Box<LayoutUpdate>,
     },
+}
+
+impl LayoutUpdate {
+    /// Whether the change is a step of the undo history.
+    fn is_recorded(&self) -> bool {
+        match self {
+            LayoutUpdate::MoveNodes { .. }
+            | LayoutUpdate::SetCollapsed { .. }
+            | LayoutUpdate::SetGroup { .. }
+            | LayoutUpdate::SetComment { .. } => true,
+            LayoutUpdate::Within { update, .. } => update.is_recorded(),
+            LayoutUpdate::SetViewport { .. }
+            | LayoutUpdate::SetRunInput { .. }
+            | LayoutUpdate::SetRunVariable { .. } => false,
+        }
+    }
+}
+
+/// A step of the undo history: what the document or the layout was.
+#[derive(Clone, Debug)]
+enum Step {
+    Document(Box<Workflow>),
+    Layout(Box<Layout>),
 }
 
 /// One output value of an executed node.
@@ -247,6 +294,45 @@ pub struct OutputView {
     pub placement: Option<Placement>,
 }
 
+/// A run waiting in the debugger, as presented to a frontend
+/// ([`Session::pause_view`], `docs/debugging.md`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct PauseView {
+    /// Counts the pauses of the run, from 1.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub sequence: u64,
+    /// The subgraph runs the node is inside, outermost first; empty for a
+    /// node of the workflow's graph.
+    pub frames: Vec<ov_engine::DebugFrame>,
+    pub node: NodeId,
+    pub when: ov_engine::BreakWhen,
+    pub reason: ov_engine::PauseReason,
+    /// Outputs of the nodes of the paused node's graph that have run.
+    pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
+    /// Variables of that graph that hold a value.
+    pub variables: Vec<PausedVariable>,
+    /// The graphs around the paused one, outermost first (one per frame):
+    /// their outputs and variables as they were when they ran the subgraph.
+    pub around: Vec<PausedGraph>,
+}
+
+/// The values of a graph around the paused one ([`PauseView::around`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct PausedGraph {
+    pub node_outputs: BTreeMap<NodeId, Vec<OutputView>>,
+    pub variables: Vec<PausedVariable>,
+}
+
+/// The value of a variable while the run is paused.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct PausedVariable {
+    pub variable: VariableId,
+    pub value: ValueSummary,
+}
+
 /// A run output that could place values of one frame over an image of
 /// another ([`Session::placements_for`]).
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -269,6 +355,8 @@ pub struct RunView {
     /// Document revision the run was computed from. If it differs from the
     /// document's current revision the results are out of date.
     pub revision: u64,
+    /// [`DocumentState::inputs_revision`] the run was computed with.
+    pub inputs_revision: u64,
     pub report: ExecutionReport,
     /// Output values of every successfully executed node, including
     /// unpublished intermediate ones.
@@ -296,6 +384,10 @@ pub enum SessionError {
     Instantiate(#[from] ov_engine::InstantiateError),
     #[error("the workflow has never been saved; a file path is required")]
     NoPath,
+    #[error(transparent)]
+    Dataset(#[from] crate::dataset::DatasetError),
+    #[error("batch: {0}")]
+    Batch(String),
     #[error("cannot write layout `{path}`: {message}")]
     LayoutWrite { path: PathBuf, message: String },
     #[error("the document is at revision {actual}, not {expected}: it changed since it was read")]
@@ -306,7 +398,7 @@ pub enum SessionError {
     NothingToRedo,
     #[error("image handle {} is stale or unknown; images are only available for the most recent run", .0.0)]
     StaleImage(ImageHandle),
-    #[error("the run belongs to a document that is no longer open; its results were discarded")]
+    #[error("a newer run, or another document, replaced this run; its results were discarded")]
     Superseded,
     #[error(
         "{} was changed by another program since it was opened or saved here; \
@@ -330,6 +422,18 @@ pub enum SessionError {
     /// `stale-fixture` (the placement was found in another acquisition).
     #[error("{message}")]
     Placement { code: &'static str, message: String },
+    /// A histogram or profile could not be computed.
+    #[error(transparent)]
+    Analysis(#[from] crate::analysis::AnalysisError),
+    /// A measurement could not be made.
+    #[error(transparent)]
+    Measure(#[from] crate::spatial::MeasureError),
+    /// An image could not be pinned (`pin-limit`).
+    #[error(transparent)]
+    Pin(#[from] crate::images::PinError),
+    /// A new file would replace one that exists (a workflow from a template).
+    #[error("{} exists already; choose another file", .0.display())]
+    FileExists(PathBuf),
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -352,6 +456,8 @@ impl From<&SessionError> for ErrorView {
             SessionError::RunVariable { .. } => "run_variable",
             SessionError::Instantiate(_) => "instantiate",
             SessionError::NoPath => "no_path",
+            SessionError::Dataset(_) => "dataset",
+            SessionError::Batch(_) => "batch",
             SessionError::LayoutWrite { .. } => "layout_write",
             SessionError::StaleRevision { .. } => "stale_revision",
             SessionError::NothingToUndo => "nothing_to_undo",
@@ -362,11 +468,24 @@ impl From<&SessionError> for ErrorView {
             SessionError::DiskRead { .. } => "disk_read",
             SessionError::Overlay(_) => "overlay",
             SessionError::Placement { .. } => "placement",
+            SessionError::Analysis(_) => "analysis",
+            SessionError::Measure(_) => "measure",
+            SessionError::Pin(_) => "pin_limit",
+            SessionError::FileExists(_) => "file_exists",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
             SessionError::Placement { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
+            }
+            SessionError::Analysis(analysis) => {
+                vec![Diagnostic::error(analysis.code(), analysis.to_string())]
+            }
+            SessionError::Dataset(dataset) => {
+                vec![Diagnostic::error(dataset.code(), dataset.to_string())]
+            }
+            SessionError::Measure(measure) => {
+                vec![Diagnostic::error(measure.code(), measure.to_string())]
             }
             _ => Vec::new(),
         };
@@ -468,6 +587,9 @@ pub struct RunProgressView {
 pub struct RunJob {
     document: u64,
     revision: u64,
+    inputs_revision: u64,
+    /// Which run of the session this is; only the latest one is stored.
+    sequence: u64,
     executor: Executor,
     inputs: BTreeMap<InterfaceId, Value>,
     options: RunOptions,
@@ -478,6 +600,8 @@ pub struct RunJob {
 pub struct RunOutcome {
     document: u64,
     revision: u64,
+    inputs_revision: u64,
+    sequence: u64,
     report: ExecutionReport,
     outputs: Vec<(NodeId, PortId, Value)>,
 }
@@ -503,6 +627,8 @@ impl RunJob {
         RunOutcome {
             document: self.document,
             revision: self.revision,
+            inputs_revision: self.inputs_revision,
+            sequence: self.sequence,
             report,
             outputs: collector.0,
         }
@@ -521,6 +647,9 @@ pub struct RunRequest {
     pub budget: Budget,
     /// Stops the run when cancelled; a new token when absent.
     pub cancel: Option<CancellationToken>,
+    /// Runs under a debugger: breakpoints, pause and stepping
+    /// (`docs/debugging.md`).
+    pub debug: Option<Arc<ov_engine::DebugControl>>,
 }
 
 /// One open workflow document with its layout, history and last run.
@@ -547,14 +676,24 @@ pub struct Session {
     revision: u64,
     /// Incremented whenever a different document becomes current.
     document: u64,
-    undo: Vec<Workflow>,
-    redo: Vec<Workflow>,
+    /// One history for the person: document edits and deliberate layout
+    /// changes (moves, collapsing, groups, comments), most recent last.
+    undo: Vec<Step>,
+    redo: Vec<Step>,
     images: ImageStore,
+    /// Handles of the images of the last [`PauseView`].
+    pause_images: Vec<ImageHandle>,
+    /// Raster overlays stored for the current run or pause (count, bytes):
+    /// bounded by [`MAX_RASTER_OVERLAYS`] and [`MAX_RASTER_BYTES`].
+    raster_budget: (usize, usize),
     last_run: Option<RunView>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
     resources: Resources,
+    inputs_revision: u64,
+    /// The number of runs begun; a run that is not the latest is obsolete.
+    runs_begun: u64,
 }
 
 impl Session {
@@ -576,10 +715,14 @@ impl Session {
             undo: Vec::new(),
             redo: Vec::new(),
             images: ImageStore::default(),
+            pause_images: Vec::new(),
+            raster_budget: (0, 0),
             last_run: None,
             cancel: None,
             progress: None,
             resources: Resources::new(),
+            inputs_revision: 0,
+            runs_begun: 0,
         }
     }
 
@@ -588,6 +731,7 @@ impl Session {
     /// document: a workflow cannot reach what was not provided here.
     pub fn set_resources(&mut self, resources: Resources) {
         self.resources = resources;
+        self.inputs_revision += 1;
     }
 
     pub fn registry(&self) -> &Registry {
@@ -867,9 +1011,12 @@ impl Session {
             bodies: compiled.bodies,
             body_choices: compiled.body_choices,
             subgraphs: compiled.subgraphs,
+            functions: crate::function_index(&self.workflow),
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
+            inputs_revision: self.inputs_revision,
+            recompute: crate::recompute_policy(&self.workflow, &self.registry),
             dirty: self.is_dirty(),
             layout_dirty: self.is_layout_dirty(),
             can_undo: !self.undo.is_empty(),
@@ -894,7 +1041,8 @@ impl Session {
         self.document += 1;
         self.undo.clear();
         self.redo.clear();
-        self.images.clear();
+        // Pinned images belong to the document's work: they go with it.
+        self.images.clear_all();
         self.last_run = None;
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
@@ -936,7 +1084,9 @@ impl Session {
                 None,
             ),
         };
-        layout.place_missing_nodes(&workflow);
+        layout.place_missing_nodes(&workflow, &|node| {
+            defined_ports(&self.registry, &workflow, node)
+        });
         self.layout_warning = warning;
         self.migrated_from = migration.map(|migration| migration.from);
         self.replace_document(workflow, layout, Some(path.to_path_buf()));
@@ -948,6 +1098,44 @@ impl Session {
             None => Layout::default(),
         };
         Ok(())
+    }
+
+    /// Starts a workflow from a template: the workflow file `template` (and
+    /// its layout sidecar, if any) is read, never written, and its content
+    /// is saved as `target`, a file that must not exist yet, which becomes
+    /// the open document. Identifiers are those of the template; relative
+    /// paths in it now resolve against `target`'s folder. An older template
+    /// is migrated in memory and the new file is in the current format.
+    ///
+    /// Nothing changes when the template cannot be read or `target`
+    /// exists (`file_exists`). If writing `target` fails, the template's
+    /// content stays open as an unsaved document.
+    pub fn new_from_template(
+        &mut self,
+        template: &Path,
+        target: &Path,
+    ) -> Result<(), SessionError> {
+        if target.exists() {
+            return Err(SessionError::FileExists(target.to_path_buf()));
+        }
+        let text = std::fs::read_to_string(template).map_err(|source| WorkflowFileError::Read {
+            path: template.to_path_buf(),
+            source,
+        })?;
+        let (workflow, _) = Workflow::from_json_migrating(&text)?;
+        let mut layout = match Layout::load(&layout_path(template)) {
+            LayoutLoad::Loaded(layout) => layout,
+            LayoutLoad::Missing | LayoutLoad::Unusable(_) => Layout::default(),
+        };
+        layout.place_missing_nodes(&workflow, &|node| {
+            defined_ports(&self.registry, &workflow, node)
+        });
+        self.layout_warning = None;
+        self.migrated_from = None;
+        self.disk_hash = None;
+        self.replace_document(workflow, layout, None);
+        self.layout_baseline = Layout::default();
+        self.save(Some(target))
     }
 
     /// Saves the workflow and its layout. With `path`, saves under a new
@@ -1073,12 +1261,14 @@ impl Session {
         self.disk_hash = Some(ov_engine::fnv1a64(text.as_bytes()));
         self.migrated_from = migration.map(|migration| migration.from);
         self.baseline = workflow.clone();
-        self.layout.place_missing_nodes(&workflow);
+        let registry = self.registry.clone();
+        self.layout
+            .place_missing_nodes(&workflow, &|node| defined_ports(&registry, &workflow, node));
         if workflow == self.workflow {
             return Ok(false);
         }
         let previous = std::mem::replace(&mut self.workflow, workflow);
-        self.undo.push(previous);
+        self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
@@ -1208,7 +1398,7 @@ impl Session {
             return false;
         }
         let previous = std::mem::replace(&mut self.workflow, edited);
-        self.undo.push(previous);
+        self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
@@ -1223,7 +1413,11 @@ impl Session {
             (Some(placed), Some(graph)) => placed
                 .iter()
                 .filter_map(|(id, node)| {
-                    let height = crate::layout::row_height(graph.nodes.get(id)?);
+                    let instance = graph.nodes.get(id)?;
+                    let height = crate::layout::row_height(
+                        instance,
+                        defined_ports(&self.registry, workflow, instance),
+                    );
                     Some(node.y.saturating_add(height))
                 })
                 .max(),
@@ -1236,26 +1430,53 @@ impl Session {
         }
     }
 
-    /// Reverts the most recent edit. Undo covers the workflow only; node
-    /// positions are kept, so an undone removal reappears where it was.
+    /// Reverts the most recent change: a document edit, or a deliberate
+    /// layout change (moving nodes, collapsing one, a group, a comment).
+    /// Undoing an edit keeps node positions, so an undone removal reappears
+    /// where it was; only a document step changes the revision.
     pub fn undo(&mut self) -> Result<(), SessionError> {
         let previous = self.undo.pop().ok_or(SessionError::NothingToUndo)?;
-        self.redo
-            .push(std::mem::replace(&mut self.workflow, previous));
-        self.revision += 1;
+        let current = self.swap(previous);
+        self.redo.push(current);
         Ok(())
     }
 
     pub fn redo(&mut self) -> Result<(), SessionError> {
         let next = self.redo.pop().ok_or(SessionError::NothingToRedo)?;
-        self.undo.push(std::mem::replace(&mut self.workflow, next));
-        self.revision += 1;
+        let current = self.swap(next);
+        self.undo.push(current);
         Ok(())
     }
 
+    /// Puts `step` in place and returns what it replaced.
+    fn swap(&mut self, step: Step) -> Step {
+        match step {
+            Step::Document(workflow) => {
+                self.revision += 1;
+                Step::Document(Box::new(std::mem::replace(&mut self.workflow, *workflow)))
+            }
+            Step::Layout(layout) => {
+                Step::Layout(Box::new(std::mem::replace(&mut self.layout, *layout)))
+            }
+        }
+    }
+
     /// Applies an editor-only change. Entries for unknown nodes are ignored.
+    /// Moving nodes, collapsing one, groups and comments are steps of the
+    /// undo history; the viewport and run values are not.
     pub fn update_layout(&mut self, update: LayoutUpdate) {
+        let recorded = update.is_recorded();
+        let before = recorded.then(|| self.layout.clone());
         self.update_layout_in(None, update);
+        if let Some(before) = before
+            && before != self.layout
+        {
+            self.undo.push(Step::Layout(Box::new(before)));
+            if self.undo.len() > UNDO_LIMIT {
+                self.undo.remove(0);
+            }
+            self.redo.clear();
+        }
     }
 
     fn update_layout_in(&mut self, subgraph: Option<&SubgraphId>, update: LayoutUpdate) {
@@ -1269,6 +1490,8 @@ impl Session {
                     LayoutUpdate::MoveNodes { .. }
                         | LayoutUpdate::SetViewport { .. }
                         | LayoutUpdate::SetCollapsed { .. }
+                        | LayoutUpdate::SetGroup { .. }
+                        | LayoutUpdate::SetComment { .. }
                 ) {
                     return;
                 }
@@ -1305,22 +1528,52 @@ impl Session {
                     entry.collapsed = collapsed;
                 }
             }
-            LayoutUpdate::SetRunInput { id, value } => match value {
-                Some(value) => {
-                    self.layout.run_inputs.insert(id, value);
+            LayoutUpdate::SetGroup { id, group } => {
+                let kept = group.and_then(|g| g.kept(|n| graph.nodes.contains_key(n)));
+                let groups = self.layout.groups_mut(subgraph);
+                match kept {
+                    Some(group) if !id.is_empty() => {
+                        groups.insert(id, group);
+                    }
+                    _ => {
+                        groups.remove(&id);
+                    }
                 }
-                None => {
-                    self.layout.run_inputs.remove(&id);
+            }
+            LayoutUpdate::SetComment { id, comment } => {
+                let kept = comment.and_then(|c| c.kept());
+                let comments = self.layout.comments_mut(subgraph);
+                match kept {
+                    Some(comment) if !id.is_empty() => {
+                        comments.insert(id, comment);
+                    }
+                    _ => {
+                        comments.remove(&id);
+                    }
                 }
-            },
-            LayoutUpdate::SetRunVariable { id, value } => match value {
-                Some(value) => {
-                    self.layout.run_variables.insert(id, value);
+            }
+            LayoutUpdate::SetRunInput { id, value } => {
+                self.inputs_revision += 1;
+                match value {
+                    Some(value) => {
+                        self.layout.run_inputs.insert(id, value);
+                    }
+                    None => {
+                        self.layout.run_inputs.remove(&id);
+                    }
                 }
-                None => {
-                    self.layout.run_variables.remove(&id);
+            }
+            LayoutUpdate::SetRunVariable { id, value } => {
+                self.inputs_revision += 1;
+                match value {
+                    Some(value) => {
+                        self.layout.run_variables.insert(id, value);
+                    }
+                    None => {
+                        self.layout.run_variables.remove(&id);
+                    }
                 }
-            },
+            }
         }
     }
 
@@ -1338,6 +1591,35 @@ impl Session {
     /// `request.cancel` when one is given. Used by programs and agents that
     /// run a document without changing what the editor shows as run inputs.
     pub fn begin_run_with(&mut self, request: &RunRequest) -> Result<RunJob, SessionError> {
+        let (executor, inputs, options) = self.prepare_run(request)?;
+        // A newer run makes the one in progress obsolete: it is stopped,
+        // and its result is not stored (`finish_run`).
+        if let Some(previous) = self.cancel.take() {
+            previous.cancel();
+        }
+        self.runs_begun += 1;
+        self.cancel = Some(options.cancel.clone());
+        self.progress = options
+            .progress
+            .as_ref()
+            .map(|progress| (std::time::Instant::now(), Arc::clone(progress)));
+        Ok(RunJob {
+            document: self.document,
+            revision: self.revision,
+            inputs_revision: self.inputs_revision,
+            sequence: self.runs_begun,
+            executor,
+            inputs,
+            options,
+        })
+    }
+
+    /// Everything a run needs, without marking a run as in progress: the
+    /// executor of the compiled plan, the decoded inputs and the options.
+    pub(crate) fn prepare_run(
+        &self,
+        request: &RunRequest,
+    ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), SessionError> {
         let compiled = compile(&self.workflow, &self.registry);
         let Some(plan) = compiled.plan else {
             return Err(SessionError::Invalid {
@@ -1405,21 +1687,17 @@ impl Session {
             variables.insert(id.clone(), value);
         }
         let cancel = request.cancel.clone().unwrap_or_default();
-        self.cancel = Some(cancel.clone());
         let progress = Arc::new(ov_engine::RunProgress::default());
-        self.progress = Some((std::time::Instant::now(), Arc::clone(&progress)));
         let base_dir = self
             .path
             .as_deref()
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .unwrap_or_default();
-        Ok(RunJob {
-            document: self.document,
-            revision: self.revision,
-            executor: Executor::new(plan)?,
+        Ok((
+            Executor::new(plan)?,
             inputs,
-            options: RunOptions {
+            RunOptions {
                 base_dir,
                 cancel,
                 variables,
@@ -1432,19 +1710,24 @@ impl Session {
                 },
                 resources: self.resources.clone(),
                 progress: Some(progress),
+                debug: request.debug.clone(),
             },
-        })
+        ))
     }
 
     /// Stores the outcome of a run as the session's last run. Images of the
     /// previous run are released first; images of this run get new handles.
     pub fn finish_run(&mut self, outcome: RunOutcome) -> Result<RunView, SessionError> {
-        if outcome.document != self.document {
+        // A result of another document, or of a run begun before the
+        // latest one, never replaces the current result.
+        if outcome.document != self.document || outcome.sequence != self.runs_begun {
             return Err(SessionError::Superseded);
         }
         self.cancel = None;
         self.progress = None;
         self.images.clear();
+        self.pause_images.clear();
+        self.raster_budget = (0, 0);
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let view = self.output_view(port, &value);
@@ -1457,6 +1740,7 @@ impl Session {
         }
         let view = RunView {
             revision: outcome.revision,
+            inputs_revision: outcome.inputs_revision,
             report,
             node_outputs,
             nested_outputs,
@@ -1465,15 +1749,82 @@ impl Session {
         Ok(view)
     }
 
+    /// Presents a paused debug run. Images of the previous pause view are
+    /// released; those of this one get handles until the next pause or run.
+    pub fn pause_view(&mut self, point: PausePoint) -> PauseView {
+        for handle in std::mem::take(&mut self.pause_images) {
+            self.images.remove(handle);
+        }
+        self.raster_budget = (0, 0);
+        let (node_outputs, variables) = self.paused_graph(point.values, point.variables);
+        let around = point
+            .around
+            .into_iter()
+            .map(|(values, variables)| {
+                let (node_outputs, variables) = self.paused_graph(values, variables);
+                PausedGraph {
+                    node_outputs,
+                    variables,
+                }
+            })
+            .collect();
+        PauseView {
+            sequence: point.sequence,
+            frames: point.frames,
+            node: point.node,
+            when: point.when,
+            reason: point.reason,
+            node_outputs,
+            variables,
+            around,
+        }
+    }
+
+    /// Views of a paused graph's values; images are kept until the next pause.
+    fn paused_graph(
+        &mut self,
+        values: Vec<(NodeId, PortId, Value)>,
+        variables: Vec<(VariableId, Value)>,
+    ) -> (BTreeMap<NodeId, Vec<OutputView>>, Vec<PausedVariable>) {
+        let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
+        for (node, port, value) in values {
+            let view = self.output_view(port, &value);
+            if let Some(image) = &view.image {
+                self.pause_images.push(image.handle);
+            }
+            for raster in view.overlays.iter().flat_map(|o| &o.rasters) {
+                self.pause_images.extend(
+                    raster
+                        .values
+                        .iter()
+                        .chain(&raster.display)
+                        .map(|h| ImageHandle(*h)),
+                );
+            }
+            node_outputs.entry(node).or_default().push(view);
+        }
+        let variables = variables
+            .into_iter()
+            .map(|(variable, value)| PausedVariable {
+                variable,
+                value: value.summary(),
+            })
+            .collect();
+        (node_outputs, variables)
+    }
+
     fn output_view(&mut self, port: PortId, value: &Value) -> OutputView {
         let image = match value {
             Value::Image(image) => Some(self.images.insert(image.clone())),
             _ => None,
         };
-        let (overlays, overlay_error) = match self.registry.overlays_of(value) {
+        let (mut overlays, overlay_error) = match self.registry.overlays_of(value) {
             Ok(overlays) => (overlays, None),
             Err(error) => (Vec::new(), Some(error)),
         };
+        for raster in overlays.iter_mut().flat_map(|o| o.rasters.iter_mut()) {
+            self.store_raster(raster);
+        }
         // A placement that cannot be worked out is reported like an
         // overlay that cannot be drawn.
         let (placement, overlay_error) = match self.registry.placement_of(value) {
@@ -1489,6 +1840,55 @@ impl Session {
             overlay_error,
             placement,
         }
+    }
+
+    /// Stores a raster overlay's values and its coloured raster with the
+    /// images of this run (or pause), so frontends fetch them as binary
+    /// like any image and they are released with the run. Over the run's
+    /// budget, or invalid, it is not stored and says why (`problem`): it
+    /// is listed, never silently dropped.
+    fn store_raster(&mut self, raster: &mut ov_core::RasterOverlay) {
+        let Some(image) = raster.image.take() else {
+            raster
+                .problem
+                .get_or_insert_with(|| "the raster has no image".into());
+            return;
+        };
+        if let Some(problem) = raster.problem() {
+            raster.problem = Some(format!("invalid-raster-overlay: {problem}"));
+            return;
+        }
+        let bytes = image.pixel_count() * (image.format().bytes_per_pixel() + 4);
+        let (count, used) = self.raster_budget;
+        if count >= MAX_RASTER_OVERLAYS || used + bytes > MAX_RASTER_BYTES {
+            raster.problem = Some(format!(
+                "raster-overlay-limit: a run shows at most {MAX_RASTER_OVERLAYS} raster overlays and {} MiB of them",
+                MAX_RASTER_BYTES >> 20
+            ));
+            return;
+        }
+        raster.image = Some(image.clone());
+        let Some(display) = raster.colorize() else {
+            raster.problem = Some("the raster could not be coloured".into());
+            raster.image = None;
+            return;
+        };
+        raster.image = None;
+        self.raster_budget = (count + 1, used + bytes);
+        raster.values = Some(self.images.insert(image).handle.0);
+        raster.display = Some(self.images.insert(display).handle.0);
+    }
+
+    /// Exact values of an image (a raster overlay's values, a float field)
+    /// at pixel `(x, y)`: one number per channel, NaN for no value. `None`
+    /// outside the image.
+    pub fn sample_values(
+        &self,
+        handle: ImageHandle,
+        x: u32,
+        y: u32,
+    ) -> Result<Option<Vec<f64>>, SessionError> {
+        Ok(crate::images::sample_values(&self.image(handle)?, x, y))
     }
 
     /// Moves the values kept in the subgraph runs of `node` (whose path
@@ -1576,6 +1976,52 @@ impl Session {
         self.registry
             .literal_from_value(&moved)
             .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
+    }
+
+    /// Creates a value of type `ty` from the points of its creation
+    /// gesture (`TypeDefinition::creation`), given in frame `frame` of the
+    /// image pointed at. With a placement, the points are in the image's
+    /// frame (`placement.to`) and the value is created in `placement.from`:
+    /// a region of the part frame drawn over the camera image. Changes
+    /// nothing; the frontend applies the literal as one edit.
+    pub fn create_geometry(
+        &self,
+        ty: &Type,
+        frame: &str,
+        points: &[[f64; 2]],
+        placement: Option<&Placement>,
+    ) -> Result<Literal, SessionError> {
+        let Some(id) = ty.id() else {
+            return Err(SessionError::Overlay(format!(
+                "values of `{ty}` cannot be created by pointing"
+            )));
+        };
+        let (frame, points) = match placement {
+            Some(placement) => {
+                if placement.to != frame {
+                    return Err(SessionError::Overlay(format!(
+                        "the placement draws `{}` over images of `{}`, not of `{frame}`",
+                        placement.from, placement.to
+                    )));
+                }
+                let points = points
+                    .iter()
+                    .map(|[x, y]| {
+                        let (x, y) = placement.unapply(*x, *y);
+                        [x, y]
+                    })
+                    .collect();
+                (placement.from.as_str(), points)
+            }
+            None => (frame, points.to_vec()),
+        };
+        let created = self
+            .registry
+            .create_value(id, frame, &points)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&created)
+            .ok_or_else(|| SessionError::Overlay("the created value has no literal form".into()))
     }
 
     /// The outputs of the last run (top level) that place frame `frame` in
@@ -1669,6 +2115,105 @@ impl Session {
             .ok_or(SessionError::StaleImage(handle))
     }
 
+    /// The histograms of an image of the last run over a rectangle of its
+    /// pixels (the whole image when `None`), from the source pixels.
+    pub fn image_histogram(
+        &self,
+        handle: ImageHandle,
+        region: Option<crate::analysis::PixelRect>,
+    ) -> Result<crate::analysis::Histogram, SessionError> {
+        Ok(crate::analysis::histogram(&self.image(handle)?, region)?)
+    }
+
+    /// The values of an image of the last run along a segment, in pixel
+    /// coordinates, from the source pixels.
+    pub fn image_profile(
+        &self,
+        handle: ImageHandle,
+        from: [f64; 2],
+        to: [f64; 2],
+    ) -> Result<crate::analysis::Profile, SessionError> {
+        Ok(crate::analysis::profile(&self.image(handle)?, from, to)?)
+    }
+
+    /// The metadata of an image of the last run or a pinned one.
+    pub fn image_info(
+        &self,
+        handle: ImageHandle,
+    ) -> Result<crate::images::ImageInfo, SessionError> {
+        Ok(crate::images::ImageInfo::of(handle, &self.image(handle)?))
+    }
+
+    /// How image `a` relates to image `b` in space (linked views): see
+    /// [`crate::spatial::relate`].
+    pub fn relate_images(
+        &self,
+        a: ImageHandle,
+        b: ImageHandle,
+    ) -> Result<crate::spatial::ImageRelation, SessionError> {
+        Ok(crate::spatial::relate(
+            &self.image_info(a)?,
+            &self.image_info(b)?,
+        ))
+    }
+
+    /// What can be measured physically in an image: see
+    /// [`crate::spatial::calibration_of`].
+    pub fn image_calibration(
+        &self,
+        handle: ImageHandle,
+    ) -> Result<crate::spatial::CalibrationQuery, SessionError> {
+        Ok(crate::spatial::calibration_of(
+            &self.image_info(handle)?,
+            &self.registry,
+        ))
+    }
+
+    /// Measures a shape drawn on an image, in pixels and where possible in
+    /// a physical unit: see [`crate::spatial::measure`]. Exploratory: the
+    /// workflow is not changed.
+    pub fn measure_image(
+        &self,
+        handle: ImageHandle,
+        shape: &crate::spatial::MeasureShape,
+        unit: Option<&str>,
+    ) -> Result<crate::spatial::Measurement, SessionError> {
+        Ok(crate::spatial::measure(
+            &self.image_info(handle)?,
+            &self.registry,
+            shape,
+            unit,
+        )?)
+    }
+
+    /// Keeps an image of the last run across runs, under a new handle (no
+    /// pixels are copied). Bounded: see `MAX_PINNED_IMAGES` and
+    /// `MAX_PINNED_BYTES`. Pins are released with the document.
+    pub fn pin_image(
+        &mut self,
+        handle: ImageHandle,
+        label: String,
+    ) -> Result<crate::images::PinnedImage, SessionError> {
+        match self.images.pin(handle, label) {
+            Some(result) => Ok(result?),
+            None => Err(SessionError::StaleImage(handle)),
+        }
+    }
+
+    /// Releases a pinned image.
+    pub fn unpin_image(&mut self, handle: ImageHandle) -> Result<(), SessionError> {
+        if self.images.unpin(handle) {
+            Ok(())
+        } else {
+            Err(SessionError::StaleImage(handle))
+        }
+    }
+
+    /// The pinned images, oldest first.
+    pub fn pinned_images(&self) -> Vec<crate::images::PinnedImage> {
+        self.images.pinned()
+    }
+
     /// Number of images currently kept alive for the frontend.
     pub fn retained_images(&self) -> usize {
         self.images.len()
@@ -1719,5 +2264,28 @@ fn expression_problem(diagnostic: &Diagnostic, text: &str) -> ExpressionProblem 
         end: span.map(|span| utf16(span.end)),
         line: position.map(|(line, _)| narrow(line)),
         column: position.map(|(_, column)| narrow(column)),
+    }
+}
+
+/// The ports a node is drawn with: those of its registered definition or,
+/// for a structured operation, of the definition derived from the
+/// subgraphs it runs (0 for an unknown type or a missing subgraph).
+fn defined_ports(
+    registry: &Registry,
+    workflow: &Workflow,
+    node: &ov_engine::NodeInstance,
+) -> usize {
+    let ports = |d: &ov_core::NodeDefinition| d.inputs.len() + d.outputs.len();
+    match &node.kind {
+        ov_engine::NodeKind::Node { ty, .. } => {
+            registry.node(ty).map_or(0, |n| ports(&n.definition))
+        }
+        kind => ov_engine::operation_definition(
+            &workflow.subgraphs,
+            &workflow.variables,
+            registry,
+            kind,
+        )
+        .map_or(0, |d| ports(&d)),
     }
 }

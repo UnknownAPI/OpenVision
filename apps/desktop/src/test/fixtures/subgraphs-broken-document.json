@@ -120,6 +120,30 @@
     }
   ],
   "dirty": true,
+  "functions": {
+    "scale": {
+      "calls": [],
+      "depends_on": [],
+      "node_types": [
+        "std.math.multiply"
+      ],
+      "nodes": 1,
+      "recursive": false,
+      "used_by": [
+        {
+          "node": "again",
+          "role": "body",
+          "scope": null
+        },
+        {
+          "node": "first",
+          "role": "body",
+          "scope": null
+        }
+      ]
+    }
+  },
+  "inputs_revision": 0,
   "layout": {
     "nodes": {
       "again": {
@@ -154,7 +178,7 @@
   },
   "layout_dirty": true,
   "layout_warning": null,
-  "migrated_from": null,
+  "migrated_from": 3,
   "node_types": {
     "again": {
       "expressions": {},
@@ -180,6 +204,10 @@
     }
   },
   "path": "scaled.ovflow.json",
+  "recompute": {
+    "automatic": true,
+    "blockers": []
+  },
   "revision": 2,
   "subgraphs": {
     "scale": {
@@ -206,7 +234,7 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 3,
+    "format_version": 4,
     "inputs": {
       "value": {
         "default": 1.5,

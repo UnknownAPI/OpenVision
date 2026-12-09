@@ -164,12 +164,103 @@ that rejects one component; the saved file, `ov run --json` and
 `ov run --events --json` agree with the application; an invalid
 measurement, from the problem to the node that failed inside the loop.
 
-`spatial.mjs`, 14 checks, opens `examples/fixtured-inspection`: the
+`spatial.mjs`, 21 checks, opens `examples/fixtured-inspection`: the
 verdict of the nominal part, the fixture and the placed regions drawn over
 the loaded image, the part-frame `block_roi` edited over the image through
-the fixture the run found (`through locate.fixture`), a rejected part, a
-rotated part and debris with the same verdicts as `ov run --json`, and an
-image without a part reported as a failed inspection by both.
+the fixture the run found (`through locate.fixture`): its centre handle is
+dragged with the mouse, the saved value stays in frame `part` and equals
+the drop point mapped back through the inverse placement, size and angle
+are unchanged, the handle is drawn where it was dropped, one undo restores
+the value exactly, and a run on the rotated part draws the moved region
+through the new fixture; then a rejected part, a rotated part and debris
+with the same verdicts as `ov run --json`, and an image without a part
+reported as a failed inspection by both.
+
+`roi-editing.mjs` opens `e2e/workflows/roi_editing.ovflow.json` and drags
+handles with the mouse: a rectangle moved and resized, with undo and redo;
+a rotated rectangle turned to 45° and resized; a circle moved and its
+radius changed; the stored value of a `std.rectangle` variable resized;
+the wheel zooms about the pointer, a background drag pans, and a handle is
+dragged in the zoomed view; at a device-pixel ratio of 2 (emulated) the
+canvas has twice the resolution and a drag gives the same values. Each
+drag is checked in the saved workflow file and on the canvas (the edit
+colour where the handle now is). Handle positions come from the read-only
+test interface ([image-viewer.md](image-viewer.md#test-interface)); the
+input is real mouse and keyboard events. A wheel event that leaves the
+scale unchanged is sent again (at most three times per step, each retry
+logged): on the runner one was occasionally lost before reaching the page,
+with no known cause; the element under the pointer is logged before.
+
+`large-image.mjs` generates a 6000 × 4000 grey image whose pixel (x, y) is
+(7x + 13y) mod 251 and checks, in the built application: the first frame is
+an overview of at most 1024 pixels with no tiles; the `1` key shows 100 %
+from level-0 tiles of the visible area only (at most 512 × 512 pixels each,
+no request for the whole image); the canvas shows a source pixel's exact
+value; the readout gives the pixel under the pointer and its value; the
+histogram of the visible part has the minimum, maximum and mean of the
+formula over the same rectangle; a profile drawn with the mouse has the
+formula's values along the line; the arrows pan and `0` fits. It prints the
+times it observed (debug build, polling included: indications only).
+
+`vision-studio.mjs` is the Milestone 5 demonstration
+([examples/vision-studio](../examples/vision-studio)). It starts the
+application with the workflow and its dataset and checks, in the built
+application: the dataset given at start is listed with the missing file
+marked; showing a sample runs it (accepted, rejected, invalid) and the down
+arrow steps to the next one; the three drawing layers are drawn over the
+image; histogram minimum and maximum and a profile across the part come from
+the source pixels; the comparison shows a second image; the part-frame block
+region dragged off the block through the fixture is saved in frame `part`,
+rejects the part, and one undo restores it; a batch reports 3 accepted, 2
+rejected and 4 invalid with each invalid sample's reason; and a breakpoint
+inside the reusable function pauses once in the call for the block and once
+in the call for the ring. Every shown sample's file is checked to be the
+workflow's run input, and the two narrow comparison panes are checked for
+clipped or wrapped status items.
+
+`hidpi.mjs` runs the viewer at device-pixel ratios 1 and 2 (emulated) and at
+the ratio the web view gets from the system (`native`: the emulated factor
+is removed and `window.devicePixelRatio` is read and printed), each at an
+even (1440×900) and an odd (1441×901) window size. Over a generated 160×120
+image whose pixel (x, y) is (7x + 13y) mod 251 it checks that the canvas
+covers exactly the device pixels of its panel; that at 100 % the image
+starts on a device pixel and corners and centre show their source values;
+that the readout names the drawn pixel; that after wheel zoom and keyboard
+pan the pixel under the pointer is still the one drawn there; that after a
+panel resize the image stays exact and nothing is clipped or scrolled
+sideways; that handles are drawn where reported and a drag lands at the
+drop point and is undone in one step; and that a run overlay is drawn at its
+point and picked by a click. Over the vision-studio workflow it drags a
+part-frame region through the fixture at ratio 2 and at the native ratio.
+On a machine whose display is not scaled, `native` is ratio 1: which ratio
+was native is in the scenario's output, and only a run that reports 2 or
+more is evidence of a real high-DPI screen.
+
+`datasets.mjs` creates a dataset in the Dataset tab, imports a folder (ids
+`s000001`… in file-name order) and a chosen file, checks that each row
+scrolled into view gets a thumbnail of its image, classifies and tags
+samples (each change is in the manifest at once), filters by tag,
+expectation and name, shows a sample (its file becomes the run input and
+the workflow runs), runs a batch (4 accepted, 2 rejected, 3 invalid, each
+row its own outcome, no expectation changed, no outcome in the manifest),
+cancels a batch of 209 samples part way (the rest `cancelled`), and closes
+and reopens the dataset. File dialogs cannot be driven through the web
+view: a debug build started with `OV_E2E_DEVTOOLS_PORT` and
+`OV_E2E_DIALOG_ANSWERS` (a JSON list of answers) takes each dialog's answer
+from that list instead (`e2e_dialog_answer`); release builds always show
+the dialog.
+
+`graph-editing.mjs` moves a node and undoes and redoes the move, selects two
+nodes with Ctrl+click and aligns them (one undo step), frames them as a
+group and colours it, adds a note, writes in it and drags it, finds a node
+by name, copies and pastes it (and undoes the paste), and saves: groups and
+notes are in the layout (version 4) and the workflow file is unchanged.
+
+`compare.mjs` pins an image of a run, runs again and shows the pinned
+image under its own handle, opens the comparison pane beside it, checks
+that linked views follow zoom and pan and that unlinked ones keep their
+view, unpins it, and turns *on change* on: changing a run input runs the
+workflow again.
 
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
@@ -177,10 +268,13 @@ engine tests named in [tracing.md](tracing.md).
 
 It needs WebView2's remote-debugging switch and therefore runs on Windows
 only. CI runs every scenario on `windows-latest` (job `Desktop`), each as
-its own step that fails the build; a debug build opens the debugging port
+its own step that fails the build (a new scenario is `continue-on-error`
+until it has passed on the runner; none is at present); a debug build opens the debugging port
 from `OV_E2E_DEVTOOLS_PORT`, because wry replaces
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and the scenarios emulate a
-1440×900 viewport (`OV_E2E_VIEWPORT`). `diagnose.mjs` prints why the web
+1440×900 viewport (`OV_E2E_VIEWPORT`) at a device scale factor of 1
+(`OV_E2E_SCALE`: `1` by default, `2`, or `native` for the system's own; a
+scenario can change both with `page.emulate`). `diagnose.mjs` prints why the web
 view cannot be reached when it cannot. Native file dialogs cannot be driven this way and are not covered.
 Build first: `pnpm tauri build --debug --no-bundle` and `cargo build -p ov-cli`.
 Every scenario starts the application with its own WebView2 profile

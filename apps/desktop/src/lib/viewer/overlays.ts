@@ -4,6 +4,7 @@
 // maps coordinates. Nothing here knows a node or value type.
 
 import type { Handle } from '$lib/bindings/Handle';
+import { IDENTITY, apply, inverse } from './affine';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
 import type { NodeReport } from '$lib/bindings/NodeReport';
 import type { OutputView } from '$lib/bindings/OutputView';
@@ -78,21 +79,30 @@ export interface Raster {
   height: number;
 }
 
+/** Pixel coordinates to the image's frame (`ImageInfo::to_frame`). */
+function toFrame(info: ImageInfo) {
+  return info.to_frame ?? { ...IDENTITY, tx: info.origin_x, ty: info.origin_y };
+}
+
 /**
  * Screen position of a point in the image's frame. Pixel (i, j) covers
- * [origin + i, origin + i + 1): its centre is at origin + i + ½.
+ * [i, i + 1) × [j, j + 1) and is placed in the frame by `to_frame` (for
+ * a full image a translation by the origin; scaled for a resized image,
+ * turned for a rotated one).
  */
 export function toScreen(view: ViewTransform, info: ImageInfo, raster: Raster, x: number, y: number): [number, number] {
   const sx = info.width > 0 ? raster.width / info.width : 1;
   const sy = info.height > 0 ? raster.height / info.height : 1;
-  return [(x - info.origin_x) * sx * view.scale + view.x, (y - info.origin_y) * sy * view.scale + view.y];
+  const back = inverse(toFrame(info)) ?? IDENTITY;
+  const [px, py] = apply(back, x, y);
+  return [px * sx * view.scale + view.x, py * sy * view.scale + view.y];
 }
 
 /** The point in the image's frame under a screen position. */
 export function fromScreen(view: ViewTransform, info: ImageInfo, raster: Raster, px: number, py: number): [number, number] {
   const sx = raster.width > 0 ? info.width / raster.width : 1;
   const sy = raster.height > 0 ? info.height / raster.height : 1;
-  return [((px - view.x) / view.scale) * sx + info.origin_x, ((py - view.y) / view.scale) * sy + info.origin_y];
+  return apply(toFrame(info), ((px - view.x) / view.scale) * sx, ((py - view.y) / view.scale) * sy);
 }
 
 /** The handle within `radius` screen pixels of (px, py), nearest first. */

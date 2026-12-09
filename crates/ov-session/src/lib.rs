@@ -7,29 +7,78 @@
 //! It depends on no GUI toolkit and is tested without one. See
 //! `docs/editing-session.md`.
 
+pub mod analysis;
+pub mod batch;
+pub mod clipboard;
+pub mod dataset;
 pub mod edit;
+pub mod functions;
 pub mod images;
 pub mod layout;
 pub mod patch;
+pub mod recompute;
 mod refactor;
 pub mod session;
+pub mod spatial;
 
+pub use analysis::{
+    AnalysisError, ChannelHistogram, Histogram, MAX_PROFILE_SAMPLES, PixelRect, Profile,
+    ProfileSample, histogram, profile,
+};
+pub use batch::{
+    Agreement, BATCH_SCHEMA, BATCH_SCHEMA_VERSION, BatchCounts, BatchJob, BatchProgress,
+    BatchReport, BatchRequest, Outcome, SampleResult,
+};
+pub use clipboard::Fragment;
+pub use dataset::{
+    Acceptance, DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit,
+    DatasetError, DatasetView, Expected, FileCheck, MAX_OUTCOMES, MAX_SAMPLES, MAX_THUMBNAIL,
+    OpenDataset, OutcomeDefinition, Sample, SampleFilter, SampleId, dataset_folder, thumbnail,
+    valid_outcome_id,
+};
 pub use edit::{EditCommand, EditError, Position};
+pub use functions::{FunctionSummary, FunctionUse, function_index};
 pub use images::{
-    DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageStore, PREVIEW_HEADER_LEN,
-    PREVIEW_MAGIC, PREVIEW_VERSION, encode_preview, parse_preview_request,
+    DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,
+    MAX_PINNED_BYTES, MAX_PINNED_IMAGES, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS, MAX_REGION_LEVEL,
+    MAX_REGION_PIXELS, PREVIEW_HEADER_LEN, PREVIEW_MAGIC, PREVIEW_VERSION, PinError, PinnedImage,
+    REGION_HEADER_LEN, REGION_MAGIC, REGION_VERSION, RegionError, RegionRequest, encode_preview,
+    encode_region, float_range, parse_image_request, parse_preview_request, sample_values,
 };
 pub use layout::{
-    LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, NodeLayout, Viewport, layout_path,
+    CanvasComment, LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_COMMENT_TEXT,
+    MAX_GROUP_LABEL, NodeGroup, NodeLayout, Viewport, layout_path,
 };
+/// The debugger of `ov-engine`, as a frontend drives it through a session.
+pub use ov_engine::{BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, PauseReason};
 pub use patch::{
     ChangeSummary, PATCH_FORMAT, PATCH_FORMAT_VERSION, PATCH_RESULT_SCHEMA,
     PATCH_RESULT_SCHEMA_VERSION, Patch, PatchError, PatchErrorView, PatchOutcome, ValidationPolicy,
     summarize,
 };
+pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use session::{
     Catalog, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus, DocumentState, ErrorView,
-    ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView,
-    PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome, RunProgressView, RunRequest,
-    RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
+    ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PauseView,
+    PausedGraph, PausedVariable, PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome,
+    RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
 };
+pub use spatial::{
+    CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MeasureError,
+    MeasureShape, MeasuredValue, Measurement, PhysicalSupport, RelationKind, RelationProblem,
+    ViewLink, calibration_of, length_units, measure, relate,
+};
+
+/// Types of `ov-engine` that frontends send but no exported type of the
+/// session contains: generated with the session's bindings.
+#[cfg(all(test, feature = "ts"))]
+mod bindings {
+    use ts_rs::TS;
+
+    #[test]
+    fn export_bindings_debugger() {
+        let config = ts_rs::Config::from_env();
+        ov_engine::Breakpoint::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        ov_engine::DebugCommand::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+    }
+}
