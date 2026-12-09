@@ -2090,6 +2090,129 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Frames",
+        "description": "The fields of a Frame Tree.",
+        "display_name": "Frame Tree Fields",
+        "id": "std.frame_tree.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Frame Tree",
+            "id": "value",
+            "type": "std.frame_tree"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "One transform per child frame, from the child to its parent.",
+            "display_name": "Transforms",
+            "id": "transforms",
+            "type": {
+              "args": [
+                "std.transform2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "Builds a Frame Tree from its fields.",
+        "display_name": "Make Frame Tree",
+        "id": "std.frame_tree.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "One transform per child frame, from the child to its parent.",
+            "display_name": "Transforms",
+            "id": "transforms",
+            "type": {
+              "args": [
+                "std.transform2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Frame Tree",
+            "id": "value",
+            "type": "std.frame_tree"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The transform from frame From to frame To through their nearest common ancestor in the tree (the identity when they are the same frame). Fails with `frame-unknown` for a frame the tree does not have and `frame-unreachable` when the two frames have no common ancestor.",
+        "display_name": "Resolve Frames",
+        "id": "std.frames.resolve",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Frame Tree",
+            "id": "tree",
+            "type": "std.frame_tree"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Geometry",
         "description": "The angle from the direction of A to the direction of B, in [0°, 180°]. For undirected lines, the acute angle is the smaller of it and 180° minus it.",
         "display_name": "Angle Between Lines",
@@ -5488,6 +5611,12 @@
             "display_name": "Y",
             "id": "y",
             "type": "core.float"
+          },
+          {
+            "description": "The coordinate frame the point is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
           }
         ],
         "type_params": [],
@@ -5520,6 +5649,13 @@
             "display_name": "Y",
             "id": "y",
             "type": "core.float"
+          },
+          {
+            "default": "image",
+            "description": "The coordinate frame the point is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
           }
         ],
         "outputs": [
@@ -6332,6 +6468,540 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Frames",
+        "description": "The circle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the circle is not in the `from` frame.",
+        "display_name": "Transform Circle",
+        "id": "std.transform.apply_circle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": "std.circle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The line mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the line is not in the `from` frame.",
+        "display_name": "Transform Line",
+        "id": "std.transform.apply_line",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The point mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the point is not in the `from` frame.",
+        "display_name": "Transform Point",
+        "id": "std.transform.apply_point",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The polygon mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the polygon is not in the `from` frame.",
+        "display_name": "Transform Polygon",
+        "id": "std.transform.apply_polygon",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The rotated rectangle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the rotated rectangle is not in the `from` frame.",
+        "display_name": "Transform Rotated Rectangle",
+        "id": "std.transform.apply_rotated_rectangle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Rotated Rectangle",
+            "id": "rectangle",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Rotated Rectangle",
+            "id": "rectangle",
+            "type": "std.rotated_rectangle"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The segment mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the segment is not in the `from` frame.",
+        "display_name": "Transform Segment",
+        "id": "std.transform.apply_segment",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The vector mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the vector is not in the `from` frame.",
+        "display_name": "Transform Vector",
+        "id": "std.transform.apply_vector",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The transform that applies First, then Second: from the `from` frame of First to the `to` frame of Second. Fails with `frame-mismatch` unless First ends in the frame where Second starts.",
+        "display_name": "Compose Transforms",
+        "id": "std.transform.compose",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "First",
+            "id": "first",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Second",
+            "id": "second",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The pose of a new frame whose origin is Origin and whose x axis points towards X Axis Point, as the transform from the new frame to the frame of the points (scale 1). Fails when the points coincide.",
+        "display_name": "Transform from Points",
+        "id": "std.transform.from_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "X Axis Point",
+            "id": "x_axis",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The name of the new frame.",
+            "display_name": "New Frame",
+            "id": "frame",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The transform in the opposite direction: from `to` back to `from`.",
+        "display_name": "Invert Transform",
+        "id": "std.transform.invert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Inverse",
+            "id": "inverse",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The fields of a Transform.",
+        "display_name": "Transform Fields",
+        "id": "std.transform2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "value",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "description": "The x coordinate, in `to`, of the origin of `from`.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "description": "The y coordinate, in `to`, of the origin of `from`.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "description": "The angle of the x axis of `from` in `to`, counter-clockwise.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "description": "How many units of `to` one unit of `from` is.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "Builds a Transform from its fields.",
+        "display_name": "Make Transform",
+        "id": "std.transform2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "default": 0.0,
+            "description": "The x coordinate, in `to`, of the origin of `from`.",
+            "display_name": "X",
+            "id": "x",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "The y coordinate, in `to`, of the origin of `from`.",
+            "display_name": "Y",
+            "id": "y",
+            "type": "core.float"
+          },
+          {
+            "default": {
+              "unit": "deg",
+              "value": 0.0
+            },
+            "description": "The angle of the x axis of `from` in `to`, counter-clockwise.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "default": 1.0,
+            "description": "How many units of `to` one unit of `from` is.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "value",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Value",
         "description": "Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published.",
         "display_name": "Value",
@@ -6401,6 +7071,12 @@
             "display_name": "Y",
             "id": "y",
             "type": "core.float"
+          },
+          {
+            "description": "The coordinate frame the vector is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
           }
         ],
         "type_params": [],
@@ -6433,6 +7109,13 @@
             "display_name": "Y",
             "id": "y",
             "type": "core.float"
+          },
+          {
+            "default": "image",
+            "description": "The coordinate frame the vector is expressed in. `image` is the pixel frame of the inspected image.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
           }
         ],
         "outputs": [
@@ -7053,7 +7736,39 @@
       ],
       "id": "std.circle",
       "invariants": [
+        "All its points are in one frame.",
         "The radius is a finite number and not negative."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Coordinate frames related by child→parent transforms. Every frame has at most one parent and there are no cycles, so the transform between any two frames with a common ancestor is defined.",
+      "display_name": "Frame Tree",
+      "fields": [
+        {
+          "description": "One transform per child frame, from the child to its parent.",
+          "display_name": "Transforms",
+          "id": "transforms",
+          "type": {
+            "args": [
+              "std.transform2d"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.frame_tree",
+      "invariants": [
+        "Every frame has at most one parent and the frames form no cycle."
       ],
       "kind": "struct",
       "params": []
@@ -7231,6 +7946,7 @@
       ],
       "id": "std.line2d",
       "invariants": [
+        "All its points are in one frame.",
         "The direction is not the zero vector."
       ],
       "kind": "struct",
@@ -7363,11 +8079,18 @@
           "display_name": "Y",
           "id": "y",
           "type": "core.float"
+        },
+        {
+          "default": "image",
+          "description": "The coordinate frame the point is expressed in. `image` is the pixel frame of the inspected image.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
         }
       ],
       "id": "std.point2d",
       "invariants": [
-        "The coordinates are finite numbers."
+        "The coordinates are finite numbers and the frame is a valid frame name."
       ],
       "kind": "struct",
       "params": []
@@ -7398,6 +8121,7 @@
       ],
       "id": "std.polygon",
       "invariants": [
+        "All its points are in one frame.",
         "There are at least three vertices."
       ],
       "kind": "struct",
@@ -7436,6 +8160,7 @@
       ],
       "id": "std.rectangle",
       "invariants": [
+        "All its points are in one frame.",
         "Width and height are finite numbers and not negative."
       ],
       "kind": "struct",
@@ -7484,6 +8209,7 @@
       ],
       "id": "std.rotated_rectangle",
       "invariants": [
+        "All its points are in one frame.",
         "Width and height are finite numbers and not negative.",
         "The angle is a finite number."
       ],
@@ -7516,7 +8242,9 @@
         }
       ],
       "id": "std.segment2d",
-      "invariants": [],
+      "invariants": [
+        "All its points are in one frame."
+      ],
       "kind": "struct",
       "params": []
     },
@@ -7614,6 +8342,69 @@
         "quantity": false,
         "serializable": true
       },
+      "description": "A similarity transform that maps coordinates expressed in frame `from` to coordinates expressed in frame `to`: p_to = scale · R(angle) · p_from + (x, y). Equivalently, the pose of `from` in `to`: its origin is at (x, y), its x axis at `angle` counter-clockwise, and one unit of `from` is `scale` units of `to`.",
+      "display_name": "Transform",
+      "fields": [
+        {
+          "description": "The frame of the coordinates the transform takes.",
+          "display_name": "From",
+          "id": "from",
+          "type": "core.string"
+        },
+        {
+          "description": "The frame of the coordinates the transform gives.",
+          "display_name": "To",
+          "id": "to",
+          "type": "core.string"
+        },
+        {
+          "default": 0.0,
+          "description": "The x coordinate, in `to`, of the origin of `from`.",
+          "display_name": "X",
+          "id": "x",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "The y coordinate, in `to`, of the origin of `from`.",
+          "display_name": "Y",
+          "id": "y",
+          "type": "core.float"
+        },
+        {
+          "default": {
+            "unit": "deg",
+            "value": 0.0
+          },
+          "description": "The angle of the x axis of `from` in `to`, counter-clockwise.",
+          "display_name": "Angle",
+          "id": "angle",
+          "type": "std.angle"
+        },
+        {
+          "default": 1.0,
+          "description": "How many units of `to` one unit of `from` is.",
+          "display_name": "Scale",
+          "id": "scale",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.transform2d",
+      "invariants": [
+        "The frames are valid frame names, the numbers are finite, the scale is positive, and a transform from a frame to itself is the identity."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "description": "A displacement in the plane: a direction and a length.",
       "display_name": "Vector",
       "fields": [
@@ -7628,11 +8419,18 @@
           "display_name": "Y",
           "id": "y",
           "type": "core.float"
+        },
+        {
+          "default": "image",
+          "description": "The coordinate frame the vector is expressed in. `image` is the pixel frame of the inspected image.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
         }
       ],
       "id": "std.vector2d",
       "invariants": [
-        "The components are finite numbers."
+        "The components are finite numbers and the frame is a valid frame name."
       ],
       "kind": "struct",
       "params": []

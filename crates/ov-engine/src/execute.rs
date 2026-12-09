@@ -414,7 +414,7 @@ fn as_nanos<S: Serializer>(duration: &Duration, serializer: S) -> Result<S::Ok, 
 pub struct InstantiateError {
     pub node: NodeId,
     pub node_type: NodeTypeId,
-    pub error: NodeError,
+    pub error: Box<NodeError>,
 }
 
 /// Receives nodes as they finish during [`Executor::run_observed`].
@@ -485,7 +485,7 @@ impl Executor {
             let node = step.factory.create().map_err(|error| InstantiateError {
                 node: step.node.clone(),
                 node_type: step.node_type.clone(),
-                error,
+                error: Box::new(error),
             })?;
             nodes.push(node);
         }

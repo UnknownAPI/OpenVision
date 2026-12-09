@@ -23,6 +23,9 @@ parameter resolved per node instance
 | `std.control.assert` | condition: Bool, message: String = "the assertion does not hold" | passed: Bool | Fails with the message when the condition is false (an invalid-input failure). Otherwise Passed is true; order other nodes after this one to make them depend on the condition. |
 | `std.control.fail` | message: String = "this must not be reached", like: T | value: T | Always fails with the message (a processing failure) and never produces its output. For the branch of an If or Match that must not be reached: the output has the type the branch has to produce. |
 | `std.control.require` | condition: Bool, value: T, message: String = "the requirement is not met" | value: T | Passes the value on when the condition is true and fails with the message when it is false (an invalid-input failure). |
+| `std.frame_tree.fields` | value: std.frame_tree | transforms: List<std.transform2d> | The fields of a Frame Tree. |
+| `std.frame_tree.make` | transforms: List<std.transform2d> | value: std.frame_tree | Builds a Frame Tree from its fields. |
+| `std.frames.resolve` | tree: std.frame_tree, from: String, to: String | transform: std.transform2d | The transform from frame From to frame To through their nearest common ancestor in the tree (the identity when they are the same frame). Fails with `frame-unknown` for a frame the tree does not have and `frame-unreachable` when the two frames have no common ancestor. |
 | `std.geometry.angle_between_lines` | a: std.line2d, b: std.line2d | angle: std.angle | The angle from the direction of A to the direction of B, in [0°, 180°]. For undirected lines, the acute angle is the smaller of it and 180° minus it. |
 | `std.geometry.circle_properties` | circle: std.circle | diameter: Float, circumference: Float, area: Float | The diameter, circumference and area of a circle. |
 | `std.geometry.circle_through_points` | a: std.point2d, b: std.point2d, c: std.point2d | circle: std.circle | The circle through three points. Fails when they are collinear. |
@@ -100,8 +103,8 @@ parameter resolved per node instance
 | `std.pixel_length.convert` | value: std.pixel_length, unit: std.pixel_length.unit = "px" | value: std.pixel_length | The same Pixel Length expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
 | `std.pixel_length.from_number` | number: Float, unit: std.pixel_length.unit = "px" | value: std.pixel_length | Attaches a unit to a number, giving a Pixel Length. |
 | `std.pixel_length.to_number` | value: std.pixel_length, unit: std.pixel_length.unit = "px" | number: Float | The magnitude of a Pixel Length in the chosen unit, as a plain number. |
-| `std.point2d.fields` | value: std.point2d | x: Float, y: Float | The fields of a Point. |
-| `std.point2d.make` | x: Float, y: Float | value: std.point2d | Builds a Point from its fields. |
+| `std.point2d.fields` | value: std.point2d | x: Float, y: Float, frame: String | The fields of a Point. |
+| `std.point2d.make` | x: Float, y: Float, frame: String = "image" | value: std.point2d | Builds a Point from its fields. |
 | `std.polygon.fields` | value: std.polygon | vertices: List<std.point2d> | The fields of a Polygon. |
 | `std.polygon.make` | vertices: List<std.point2d> | value: std.polygon | Builds a Polygon from its fields. |
 | `std.quantity.abs` | value: Q | result: Q where Q: quantity | The magnitude of the quantity without its sign, in the same unit. |
@@ -119,9 +122,21 @@ parameter resolved per node instance
 | `std.time.convert` | value: std.time, unit: std.time.unit = "s" | value: std.time | The same Time expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
 | `std.time.from_number` | number: Float, unit: std.time.unit = "s" | value: std.time | Attaches a unit to a number, giving a Time. |
 | `std.time.to_number` | value: std.time, unit: std.time.unit = "s" | number: Float | The magnitude of a Time in the chosen unit, as a plain number. |
+| `std.transform.apply_circle` | transform: std.transform2d, circle: std.circle | circle: std.circle | The circle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the circle is not in the `from` frame. |
+| `std.transform.apply_line` | transform: std.transform2d, line: std.line2d | line: std.line2d | The line mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the line is not in the `from` frame. |
+| `std.transform.apply_point` | transform: std.transform2d, point: std.point2d | point: std.point2d | The point mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the point is not in the `from` frame. |
+| `std.transform.apply_polygon` | transform: std.transform2d, polygon: std.polygon | polygon: std.polygon | The polygon mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the polygon is not in the `from` frame. |
+| `std.transform.apply_rotated_rectangle` | transform: std.transform2d, rectangle: std.rotated_rectangle | rectangle: std.rotated_rectangle | The rotated rectangle mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the rotated rectangle is not in the `from` frame. |
+| `std.transform.apply_segment` | transform: std.transform2d, segment: std.segment2d | segment: std.segment2d | The segment mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the segment is not in the `from` frame. |
+| `std.transform.apply_vector` | transform: std.transform2d, vector: std.vector2d | vector: std.vector2d | The vector mapped by the transform from its `from` frame into its `to` frame. Fails with `frame-mismatch` when the vector is not in the `from` frame. |
+| `std.transform.compose` | first: std.transform2d, second: std.transform2d | transform: std.transform2d | The transform that applies First, then Second: from the `from` frame of First to the `to` frame of Second. Fails with `frame-mismatch` unless First ends in the frame where Second starts. |
+| `std.transform.from_points` | origin: std.point2d, x_axis: std.point2d, frame: String | transform: std.transform2d | The pose of a new frame whose origin is Origin and whose x axis points towards X Axis Point, as the transform from the new frame to the frame of the points (scale 1). Fails when the points coincide. |
+| `std.transform.invert` | transform: std.transform2d | inverse: std.transform2d | The transform in the opposite direction: from `to` back to `from`. |
+| `std.transform2d.fields` | value: std.transform2d | from: String, to: String, x: Float, y: Float, angle: std.angle, scale: Float | The fields of a Transform. |
+| `std.transform2d.make` | from: String, to: String, x: Float = 0.0, y: Float = 0.0, angle: std.angle = {"unit": "deg", "value": 0.0}, scale: Float = 1.0 | value: std.transform2d | Builds a Transform from its fields. |
 | `std.value.identity` | value: T | result: T | Passes its input through unchanged. Gives a constant, a variable or an expression an output port, so that it can be inspected or published. |
-| `std.vector2d.fields` | value: std.vector2d | x: Float, y: Float | The fields of a Vector. |
-| `std.vector2d.make` | x: Float, y: Float | value: std.vector2d | Builds a Vector from its fields. |
+| `std.vector2d.fields` | value: std.vector2d | x: Float, y: Float, frame: String | The fields of a Vector. |
+| `std.vector2d.make` | x: Float, y: Float, frame: String = "image" | value: std.vector2d | Builds a Vector from its fields. |
 
 ## Expression functions
 
@@ -218,11 +233,28 @@ fails when a signature is missing from this table.
   `std.polygon` are structure types with invariants (finite coordinates, a
   non-zero line direction, no negative radius or size, at least three
   polygon vertices), listed in the catalog with each type. Coordinates and
-  lengths are floats in the units of the coordinate system they are given
-  in; angles are `std.angle` quantities, counter-clockwise from the x axis
-  for a y axis pointing up (clockwise on screen in image coordinates, where
-  y points down). Coordinate frames that name the system and its unit are
-  the next increment. `fit_line` minimises perpendicular distances;
+  lengths are floats in the units of the coordinate frame they are given
+  in. Every point and vector names that frame (`frame`, default `image`, the
+  pixel frame of the inspected image); a composite shape is in the frame of
+  its points, which must agree. Operations on several shapes require one
+  frame and fail with the error code `frame-mismatch` otherwise. Angles are
+  `std.angle` quantities, counter-clockwise from the x axis for a y axis
+  pointing up (clockwise on screen in image coordinates, where y points
+  down). `fit_line` minimises perpendicular distances;
   `fit_circle` is the algebraic (Kåsa) fit, which is unbiased for points
   spread around the whole circle and biased towards smaller radii for short
   arcs.
+- **Frames and transforms** ([ADR 0022](adr/0022-frames-and-transforms.md)).
+  `std.transform2d` maps coordinates expressed in its `from` frame to
+  coordinates expressed in its `to` frame:
+  `p_to = scale · R(angle) · p_from + (x, y)`; read the other way it is the
+  pose of `from` in `to`. `compose(first, second)` applies First then
+  Second and requires First to end where Second starts; `invert` reverses
+  the direction; `apply_*` maps a shape that is in the `from` frame (an
+  axis-aligned rectangle converts implicitly to a rotated one, since a
+  rotation does not keep it axis-aligned). `std.frame_tree` lists
+  child→parent transforms; its invariant rejects a frame with two parents
+  and cycles, and `std.frames.resolve` gives the transform between any two
+  frames through their nearest common ancestor. Failures carry the codes
+  `frame-mismatch`, `frame-unknown`, `frame-unreachable`,
+  `degenerate-transform`, `inconsistent-frames` and `invalid-transform`.

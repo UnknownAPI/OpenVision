@@ -89,7 +89,9 @@ impl Extension for TestExtension {
             stateless(|ctx| {
                 let x: i64 = ctx.input("x")?;
                 if x < 0 {
-                    return Err(NodeError::processing(format!("{x} is negative")));
+                    return Err(
+                        NodeError::processing(format!("{x} is negative")).with_code("negative")
+                    );
                 }
                 ctx.set_output("x", x)
             }),

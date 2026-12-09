@@ -3,6 +3,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod structured;
+
 use std::any::Any;
 use std::collections::BTreeMap;
 
@@ -796,5 +798,61 @@ fn the_backup_of_a_migrated_file_is_named_after_its_version() {
     assert_eq!(
         ov_engine::backup_path(&path, 1),
         std::path::Path::new("project").join("part.ovflow.json.v1.bak")
+    );
+}
+
+#[test]
+fn a_node_error_code_survives_a_subgraph_call_and_can_be_expected_by_a_test() {
+    let wf = structured::workflow(serde_json::json!({
+        "inputs": {"x": {"type": "core.int"}},
+        "outputs": {"y": {"type": "core.int", "source": {"node": "call", "port": "y"}}},
+        "subgraphs": {"check": {
+            "inputs": {"x": {"type": "core.int"}},
+            "outputs": {"y": {"type": "core.int", "source": {"node": "positive", "port": "x"}}},
+            "nodes": {"positive": {"type": "test.positive", "type_version": 1,
+                                   "inputs": {"x": {"input": "x"}}}}
+        }},
+        "nodes": {"call": {"call": "check", "inputs": {"x": {"input": "x"}}}}
+    }));
+    let report = structured::run(&wf, &[("x", Value::Int(-3))]);
+    let error = structured::node_report(&report, "call")
+        .error
+        .clone()
+        .unwrap();
+    assert_eq!(error.kind, ov_core::NodeErrorKind::Processing);
+    assert_eq!(error.code.as_deref(), Some("negative"));
+    assert_eq!(error.path_text(), "check/positive");
+    // Serialized with the error, omitted when absent.
+    let json = serde_json::to_value(&error).unwrap();
+    assert_eq!(json["code"], "negative");
+    assert!(
+        serde_json::to_value(NodeError::processing("x"))
+            .unwrap()
+            .get("code")
+            .is_none()
+    );
+
+    // A test case can require the code.
+    let dir = std::env::temp_dir().join(format!("ov-engine-codes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("w.ovflow.json"), wf.to_json().unwrap()).unwrap();
+    let suite = dir.join("w.ovtest.json");
+    std::fs::write(
+        &suite,
+        r#"{"format": "openvision.test", "format_version": 1, "workflow": "w.ovflow.json",
+            "cases": [
+              {"name": "coded", "inputs": {"x": -1}, "status": "failed", "error_code": "negative"},
+              {"name": "other code", "inputs": {"x": -1}, "status": "failed", "error_code": "frame-mismatch"}
+            ]}"#,
+    )
+    .unwrap();
+    let result = ov_engine::run_suite(&suite, &structured::registry()).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(result.cases[0].passed, "{:?}", result.cases[0].failures);
+    assert!(!result.cases[1].passed);
+    assert!(
+        result.cases[1].failures[0].contains("codes were [negative]"),
+        "{:?}",
+        result.cases[1].failures
     );
 }

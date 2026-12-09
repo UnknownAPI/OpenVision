@@ -938,8 +938,18 @@ fn print_nodes(nodes: &[NodeReport], depth: usize) {
             duration
         );
         match &node.error {
-            Some(error) if error.path.is_empty() => println!("  {error}"),
-            Some(error) => println!("  {error} (in {})", error.path_text()),
+            Some(error) => {
+                let code = error
+                    .code
+                    .as_deref()
+                    .map(|code| format!(" [{code}]"))
+                    .unwrap_or_default();
+                if error.path.is_empty() {
+                    println!("  {error}{code}");
+                } else {
+                    println!("  {error}{code} (in {})", error.path_text());
+                }
+            }
             None => println!(),
         }
         for run in &node.nested {

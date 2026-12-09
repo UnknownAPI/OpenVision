@@ -118,6 +118,12 @@ pub(crate) fn angle_value(radians: f64) -> Value {
     Value::quantity(ANGLE, radians, &rad)
 }
 
+/// An angle given in radians, written in degrees (for values people read).
+pub(crate) fn degrees_value(radians: f64) -> Value {
+    let deg = unit("deg", "°", "Degree", std::f64::consts::PI / 180.0);
+    Value::quantity(ANGLE, radians.to_degrees(), &deg)
+}
+
 /// The magnitude in radians of an input of type `ANGLE`.
 pub(crate) fn input_radians(ctx: &ExecContext<'_>, port: &str) -> Result<f64, NodeError> {
     ctx.input_value(port)?

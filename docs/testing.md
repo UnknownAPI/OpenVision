@@ -39,6 +39,9 @@ A suite file sits next to the workflow:
   `max_collection_size` for this case; the engine's defaults otherwise.
 - `error_kind` (optional): the kind of error (`budget`, `invalid_input`, …)
   that a node of the workflow's own graph must have failed with.
+- `error_code` (optional): the stable code of such an error
+  (`frame-mismatch`, `localization-failed`, …; see
+  [execution-model.md](execution-model.md#node-error-codes)).
 - `expect`, per published output:
   - `{"equals": literal}` — valid and exactly equal;
   - `{"approx": {"value", "tolerance"}}` — valid number within tolerance;

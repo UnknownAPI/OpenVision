@@ -2,11 +2,17 @@
 //! foundational operations on them.
 //!
 //! Coordinates and lengths are plain floats in the units of the coordinate
-//! system they are expressed in (pixels for image coordinates). Frames,
-//! which will name that system, arrive in a later increment. Angles are
+//! frame they are expressed in (pixels for image coordinates). Every point
+//! and vector names its frame (`frame`, default `image`, the pixel frame of
+//! the inspected image); a composite shape is in the frame of its points,
+//! and its invariant requires them to agree. Operations on several shapes
+//! require one frame and fail with `frame-mismatch` otherwise; transforms
+//! between frames are in `frames.rs`. Angles are
 //! `std.angle` quantities, measured counter-clockwise from the x axis in a
 //! coordinate system whose y axis points up; in image coordinates, where y
 //! points down, the same angle appears clockwise on screen.
+
+use std::sync::Arc;
 
 use ov_core::{
     ExecContext, FieldDefinition, FieldId, InputDefinition, Literal, NodeDefinition, NodeError,
@@ -27,6 +33,10 @@ pub const POLYGON: TypeId = TypeId::from_static("std.polygon");
 
 const CATEGORY: &str = "Geometry";
 
+/// The frame of a point or vector whose literal names none: the pixel frame
+/// of the inspected image.
+pub const DEFAULT_FRAME: &str = "image";
+
 /// Lines whose directions are closer to parallel than this (as the sine of
 /// the angle between them) have no intersection.
 const PARALLEL: f64 = 1e-12;
@@ -41,6 +51,19 @@ fn float() -> Type {
     core_types::FLOAT.into()
 }
 
+fn frame_field(of: &str) -> FieldDefinition {
+    field(
+        "frame",
+        "Frame",
+        core_types::STRING,
+        &format!(
+            "The coordinate frame the {of} is expressed in. `image` is the pixel frame of the \
+             inspected image."
+        ),
+    )
+    .with_default(Literal::String(DEFAULT_FRAME.into()))
+}
+
 fn types() -> Vec<TypeDefinition> {
     vec![
         TypeDefinition::structure(
@@ -50,6 +73,7 @@ fn types() -> Vec<TypeDefinition> {
             vec![
                 field("x", "X", float(), "The x coordinate."),
                 field("y", "Y", float(), "The y coordinate."),
+                frame_field("point"),
             ],
         ),
         TypeDefinition::structure(
@@ -59,6 +83,7 @@ fn types() -> Vec<TypeDefinition> {
             vec![
                 field("x", "X", float(), "The x component."),
                 field("y", "Y", float(), "The y component."),
+                frame_field("vector"),
             ],
         ),
         TypeDefinition::structure(
@@ -151,7 +176,7 @@ fn types() -> Vec<TypeDefinition> {
     ]
 }
 
-fn number(value: &Value, part: &str) -> Result<f64, String> {
+pub(crate) fn number(value: &Value, part: &str) -> Result<f64, String> {
     match value.as_struct().and_then(|s| s.field(part)) {
         Some(Value::Float(v)) => Ok(*v),
         _ => Err(format!("there is no number `{part}`")),
@@ -179,13 +204,130 @@ fn non_negative_parts(value: &Value, parts: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `name` can name a frame: 1 to 64 ASCII letters, digits, `_`,
+/// `-` or `.`.
+pub(crate) fn check_frame_name(name: &str) -> Result<(), String> {
+    if name.is_empty() || name.len() > 64 {
+        return Err(format!(
+            "`{name}` is not a frame name: it must have 1 to 64 characters"
+        ));
+    }
+    if let Some(c) = name
+        .chars()
+        .find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')))
+    {
+        return Err(format!(
+            "`{name}` is not a frame name: `{c}` is not a letter, digit, `_`, `-` or `.`"
+        ));
+    }
+    Ok(())
+}
+
+fn own_frame(value: &Value) -> Option<&str> {
+    match value.as_struct().and_then(|s| s.field("frame")) {
+        Some(Value::String(name)) => Some(name),
+        _ => None,
+    }
+}
+
+/// Every frame named inside a value, in order of appearance.
+fn collect_frames<'a>(value: &'a Value, frames: &mut Vec<&'a str>) {
+    if let Some(name) = own_frame(value) {
+        frames.push(name);
+        return;
+    }
+    match value {
+        Value::Struct(s) => {
+            for (_, field) in s.fields() {
+                collect_frames(field, frames);
+            }
+        }
+        Value::List(list) => {
+            for item in list.items() {
+                collect_frames(item, frames);
+            }
+        }
+        Value::Optional(optional) => {
+            if let Some(inner) = optional.value() {
+                collect_frames(inner, frames);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The frame a geometric value is expressed in: its own `frame` field, or
+/// the frame of the first point or vector inside it. `None` for a value
+/// that names no frame (an empty list).
+pub(crate) fn frame_of(value: &Value) -> Option<&str> {
+    let mut frames = Vec::new();
+    collect_frames(value, &mut frames);
+    frames.first().copied()
+}
+
+fn single_frame(value: &Value) -> Result<(), String> {
+    let mut frames = Vec::new();
+    collect_frames(value, &mut frames);
+    match frames.iter().find(|f| **f != frames[0]) {
+        Some(other) => Err(format!("it mixes the frames `{}` and `{other}`", frames[0])),
+        None => Ok(()),
+    }
+}
+
+pub(crate) fn frame_mismatch(a: &str, b: &str) -> NodeError {
+    NodeError::invalid_input(format!(
+        "the inputs are in different coordinate frames (`{a}` and `{b}`); transform one \
+         into the frame of the other first"
+    ))
+    .with_code("frame-mismatch")
+}
+
+/// The one frame shared by the geometric inputs of an operation.
+#[derive(Default)]
+pub(crate) struct Frames(Option<Arc<str>>);
+
+impl Frames {
+    /// Records the frame of `value`; fails when it differs from the frame of
+    /// an earlier input.
+    pub(crate) fn add(&mut self, value: &Value) -> Result<(), NodeError> {
+        let Some(name) = frame_of(value) else {
+            return Ok(());
+        };
+        match &self.0 {
+            Some(frame) if &**frame != name => Err(frame_mismatch(frame, name)),
+            Some(_) => Ok(()),
+            None => {
+                self.0 = Some(name.into());
+                Ok(())
+            }
+        }
+    }
+    /// The shared frame; the default frame when no input named one.
+    pub(crate) fn name(&self) -> Arc<str> {
+        self.0.clone().unwrap_or_else(|| DEFAULT_FRAME.into())
+    }
+}
+
 fn register_invariants(registrar: &mut Registrar) {
-    registrar.register_invariant(POINT, "The coordinates are finite numbers.", |value| {
-        finite_parts(value, &["x", "y"])
-    });
-    registrar.register_invariant(VECTOR, "The components are finite numbers.", |value| {
-        finite_parts(value, &["x", "y"])
-    });
+    registrar.register_invariant(
+        POINT,
+        "The coordinates are finite numbers and the frame is a valid frame name.",
+        |value| {
+            finite_parts(value, &["x", "y"])?;
+            check_frame_name(own_frame(value).ok_or("there is no frame")?)
+        },
+    );
+    registrar.register_invariant(
+        VECTOR,
+        "The components are finite numbers and the frame is a valid frame name.",
+        |value| {
+            finite_parts(value, &["x", "y"])?;
+            check_frame_name(own_frame(value).ok_or("there is no frame")?)
+        },
+    );
+    for ty in [SEGMENT, LINE, CIRCLE, RECTANGLE, ROTATED_RECTANGLE, POLYGON] {
+        registrar.register_invariant(ty, "All its points are in one frame.", single_frame);
+    }
     registrar.register_invariant(LINE, "The direction is not the zero vector.", |value| {
         let direction = value
             .as_struct()
@@ -233,37 +375,37 @@ fn register_invariants(registrar: &mut Registrar) {
 // ---------------------------------------------------------------- values
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct P {
-    x: f64,
-    y: f64,
+pub(crate) struct P {
+    pub(crate) x: f64,
+    pub(crate) y: f64,
 }
 
 impl P {
-    fn sub(self, other: P) -> P {
+    pub(crate) fn sub(self, other: P) -> P {
         P {
             x: self.x - other.x,
             y: self.y - other.y,
         }
     }
-    fn add(self, other: P) -> P {
+    pub(crate) fn add(self, other: P) -> P {
         P {
             x: self.x + other.x,
             y: self.y + other.y,
         }
     }
-    fn scale(self, factor: f64) -> P {
+    pub(crate) fn scale(self, factor: f64) -> P {
         P {
             x: self.x * factor,
             y: self.y * factor,
         }
     }
-    fn dot(self, other: P) -> f64 {
+    pub(crate) fn dot(self, other: P) -> f64 {
         self.x * other.x + self.y * other.y
     }
-    fn cross(self, other: P) -> f64 {
+    pub(crate) fn cross(self, other: P) -> f64 {
         self.x * other.y - self.y * other.x
     }
-    fn norm(self) -> f64 {
+    pub(crate) fn norm(self) -> f64 {
         self.x.hypot(self.y)
     }
 }
@@ -272,27 +414,40 @@ fn bad(what: &str) -> NodeError {
     NodeError::internal(format!("the input is not a {what}"))
 }
 
-fn as_p(value: &Value) -> Result<P, NodeError> {
+pub(crate) fn as_p(value: &Value) -> Result<P, NodeError> {
     Ok(P {
         x: number(value, "x").map_err(|_| bad("point or vector"))?,
         y: number(value, "y").map_err(|_| bad("point or vector"))?,
     })
 }
 
-fn part<'a>(value: &'a Value, name: &str) -> Result<&'a Value, NodeError> {
+pub(crate) fn part<'a>(value: &'a Value, name: &str) -> Result<&'a Value, NodeError> {
     value
         .as_struct()
         .and_then(|s| s.field(name))
         .ok_or_else(|| NodeError::internal(format!("the input has no `{name}`")))
 }
 
-fn input_p(ctx: &ExecContext<'_>, port: &str) -> Result<P, NodeError> {
-    as_p(ctx.input_value(port)?)
+fn input_p(ctx: &ExecContext<'_>, port: &str, frames: &mut Frames) -> Result<P, NodeError> {
+    let value = ctx.input_value(port)?;
+    frames.add(value)?;
+    as_p(value)
+}
+
+/// A geometric input whose frame joins the operation's frame.
+fn input_shape<'a>(
+    ctx: &'a ExecContext<'a>,
+    port: &str,
+    frames: &mut Frames,
+) -> Result<&'a Value, NodeError> {
+    let value = ctx.input_value(port)?;
+    frames.add(value)?;
+    Ok(value)
 }
 
 /// A line as an origin and a unit direction.
-fn input_line(ctx: &ExecContext<'_>, port: &str) -> Result<(P, P), NodeError> {
-    let line = ctx.input_value(port)?;
+fn input_line(ctx: &ExecContext<'_>, port: &str, frames: &mut Frames) -> Result<(P, P), NodeError> {
+    let line = input_shape(ctx, port, frames)?;
     let origin = as_p(part(line, "origin")?)?;
     let direction = as_p(part(line, "direction")?)?;
     let length = direction.norm();
@@ -302,15 +457,18 @@ fn input_line(ctx: &ExecContext<'_>, port: &str) -> Result<(P, P), NodeError> {
     Ok((origin, direction.scale(1.0 / length)))
 }
 
-fn input_points(ctx: &ExecContext<'_>, port: &str) -> Result<Vec<P>, NodeError> {
-    let list = ctx
-        .input_value(port)?
+fn input_points(
+    ctx: &ExecContext<'_>,
+    port: &str,
+    frames: &mut Frames,
+) -> Result<Vec<P>, NodeError> {
+    let list = input_shape(ctx, port, frames)?
         .as_list()
         .ok_or_else(|| bad("list of points"))?;
     list.items().iter().map(as_p).collect()
 }
 
-fn finite(v: f64) -> Result<f64, NodeError> {
+pub(crate) fn finite(v: f64) -> Result<f64, NodeError> {
     if v.is_finite() {
         Ok(v)
     } else {
@@ -318,35 +476,39 @@ fn finite(v: f64) -> Result<f64, NodeError> {
     }
 }
 
-fn xy(ty: TypeId, p: P) -> Result<Value, NodeError> {
+pub(crate) fn xy(ty: TypeId, p: P, frame: &str) -> Result<Value, NodeError> {
     Ok(Value::structure(
         ty,
         vec![
             (FieldId::from_static("x"), Value::Float(finite(p.x)?)),
             (FieldId::from_static("y"), Value::Float(finite(p.y)?)),
+            (FieldId::from_static("frame"), Value::String(frame.into())),
         ],
     ))
 }
 
-fn point(p: P) -> Result<Value, NodeError> {
-    xy(POINT, p)
+pub(crate) fn point(p: P, frame: &str) -> Result<Value, NodeError> {
+    xy(POINT, p, frame)
 }
 
-fn line_value(origin: P, direction: P) -> Result<Value, NodeError> {
+pub(crate) fn line_value(origin: P, direction: P, frame: &str) -> Result<Value, NodeError> {
     Ok(Value::structure(
         LINE,
         vec![
-            (FieldId::from_static("origin"), point(origin)?),
-            (FieldId::from_static("direction"), xy(VECTOR, direction)?),
+            (FieldId::from_static("origin"), point(origin, frame)?),
+            (
+                FieldId::from_static("direction"),
+                xy(VECTOR, direction, frame)?,
+            ),
         ],
     ))
 }
 
-fn circle_value(center: P, radius: f64) -> Result<Value, NodeError> {
+pub(crate) fn circle_value(center: P, radius: f64, frame: &str) -> Result<Value, NodeError> {
     Ok(Value::structure(
         CIRCLE,
         vec![
-            (FieldId::from_static("center"), point(center)?),
+            (FieldId::from_static("center"), point(center, frame)?),
             (
                 FieldId::from_static("radius"),
                 Value::Float(finite(radius)?),
@@ -355,10 +517,10 @@ fn circle_value(center: P, radius: f64) -> Result<Value, NodeError> {
     ))
 }
 
-fn polygon_value(vertices: &[P]) -> Result<Value, NodeError> {
+pub(crate) fn polygon_value(vertices: &[P], frame: &str) -> Result<Value, NodeError> {
     let points = vertices
         .iter()
-        .map(|p| point(*p))
+        .map(|p| point(*p, frame))
         .collect::<Result<Vec<_>, _>>()?;
     let list = Value::list(POINT.into(), points).map_err(|e| NodeError::internal(e.to_string()))?;
     Ok(Value::structure(
@@ -369,7 +531,7 @@ fn polygon_value(vertices: &[P]) -> Result<Value, NodeError> {
 
 /// The four corners of a rectangle, counter-clockwise from the corner at
 /// (−width/2, −height/2) in the rectangle's own axes.
-fn corners(center: P, width: f64, height: f64, radians: f64) -> [P; 4] {
+pub(crate) fn corners(center: P, width: f64, height: f64, radians: f64) -> [P; 4] {
     let (sin, cos) = radians.sin_cos();
     let u = P { x: cos, y: sin }.scale(width / 2.0);
     let v = P { x: -sin, y: cos }.scale(height / 2.0);
@@ -499,7 +661,10 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("b", "B", POINT))
         .with_output(output("distance", "Distance", core_types::FLOAT)),
         stateless(|ctx| {
-            let d = input_p(ctx, "b")?.sub(input_p(ctx, "a")?).norm();
+            let mut f = Frames::default();
+            let d = input_p(ctx, "b", &mut f)?
+                .sub(input_p(ctx, "a", &mut f)?)
+                .norm();
             ctx.set_output("distance", finite(d)?)
         }),
     );
@@ -513,8 +678,11 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("b", "B", POINT))
         .with_output(output("point", "Midpoint", POINT)),
         stateless(|ctx| {
-            let m = input_p(ctx, "a")?.add(input_p(ctx, "b")?).scale(0.5);
-            ctx.set_output("point", point(m)?)
+            let mut f = Frames::default();
+            let m = input_p(ctx, "a", &mut f)?
+                .add(input_p(ctx, "b", &mut f)?)
+                .scale(0.5);
+            ctx.set_output("point", point(m, &f.name())?)
         }),
     );
     r.register_node(
@@ -527,8 +695,9 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("to", "To", POINT))
         .with_output(output("vector", "Vector", VECTOR)),
         stateless(|ctx| {
-            let v = input_p(ctx, "to")?.sub(input_p(ctx, "from")?);
-            ctx.set_output("vector", xy(VECTOR, v)?)
+            let mut f = Frames::default();
+            let v = input_p(ctx, "to", &mut f)?.sub(input_p(ctx, "from", &mut f)?);
+            ctx.set_output("vector", xy(VECTOR, v, &f.name())?)
         }),
     );
     r.register_node(
@@ -541,8 +710,9 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("offset", "Offset", VECTOR))
         .with_output(output("point", "Point", POINT)),
         stateless(|ctx| {
-            let p = input_p(ctx, "point")?.add(input_p(ctx, "offset")?);
-            ctx.set_output("point", point(p)?)
+            let mut f = Frames::default();
+            let p = input_p(ctx, "point", &mut f)?.add(input_p(ctx, "offset", &mut f)?);
+            ctx.set_output("point", point(p, &f.name())?)
         }),
     );
     r.register_node(
@@ -556,14 +726,18 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("angle", "Angle", ANGLE))
         .with_output(output("point", "Point", POINT)),
         stateless(|ctx| {
-            let (p, c) = (input_p(ctx, "point")?, input_p(ctx, "center")?);
+            let mut f = Frames::default();
+            let (p, c) = (
+                input_p(ctx, "point", &mut f)?,
+                input_p(ctx, "center", &mut f)?,
+            );
             let (sin, cos) = input_radians(ctx, "angle")?.sin_cos();
             let d = p.sub(c);
             let rotated = P {
                 x: d.x * cos - d.y * sin,
                 y: d.x * sin + d.y * cos,
             };
-            ctx.set_output("point", point(c.add(rotated))?)
+            ctx.set_output("point", point(c.add(rotated), &f.name())?)
         }),
     );
     r.register_node(
@@ -578,13 +752,14 @@ fn register_nodes(r: &mut Registrar) {
         .with_output(output("angle", "Angle", ANGLE))
         .with_output(output("midpoint", "Midpoint", POINT)),
         stateless(|ctx| {
-            let segment = ctx.input_value("segment")?;
+            let mut f = Frames::default();
+            let segment = input_shape(ctx, "segment", &mut f)?;
             let start = as_p(part(segment, "start")?)?;
             let end = as_p(part(segment, "end")?)?;
             let d = end.sub(start);
             ctx.set_output("length", finite(d.norm())?)?;
             ctx.set_output("angle", angle_value(d.y.atan2(d.x)))?;
-            ctx.set_output("midpoint", point(start.add(end).scale(0.5))?)
+            ctx.set_output("midpoint", point(start.add(end).scale(0.5), &f.name())?)
         }),
     );
     r.register_node(
@@ -597,13 +772,14 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("b", "B", POINT))
         .with_output(output("line", "Line", LINE)),
         stateless(|ctx| {
-            let (a, b) = (input_p(ctx, "a")?, input_p(ctx, "b")?);
+            let mut f = Frames::default();
+            let (a, b) = (input_p(ctx, "a", &mut f)?, input_p(ctx, "b", &mut f)?);
             if a == b {
                 return Err(NodeError::invalid_input(
                     "the points coincide, so they determine no line",
                 ));
             }
-            ctx.set_output("line", line_value(a, b.sub(a))?)
+            ctx.set_output("line", line_value(a, b.sub(a), &f.name())?)
         }),
     );
     r.register_node(
@@ -617,8 +793,9 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("line", "Line", LINE))
         .with_output(output("distance", "Distance", core_types::FLOAT)),
         stateless(|ctx| {
-            let p = input_p(ctx, "point")?;
-            let (origin, direction) = input_line(ctx, "line")?;
+            let mut f = Frames::default();
+            let p = input_p(ctx, "point", &mut f)?;
+            let (origin, direction) = input_line(ctx, "line", &mut f)?;
             ctx.set_output("distance", finite(direction.cross(p.sub(origin)))?)
         }),
     );
@@ -632,10 +809,14 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("line", "Line", LINE))
         .with_output(output("point", "Projection", POINT)),
         stateless(|ctx| {
-            let p = input_p(ctx, "point")?;
-            let (origin, direction) = input_line(ctx, "line")?;
+            let mut f = Frames::default();
+            let p = input_p(ctx, "point", &mut f)?;
+            let (origin, direction) = input_line(ctx, "line", &mut f)?;
             let along = p.sub(origin).dot(direction);
-            ctx.set_output("point", point(origin.add(direction.scale(along)))?)
+            ctx.set_output(
+                "point",
+                point(origin.add(direction.scale(along)), &f.name())?,
+            )
         }),
     );
     r.register_node(
@@ -652,14 +833,15 @@ fn register_nodes(r: &mut Registrar) {
             Type::optional(POINT.into()),
         )),
         stateless(|ctx| {
-            let (pa, da) = input_line(ctx, "a")?;
-            let (pb, db) = input_line(ctx, "b")?;
+            let mut f = Frames::default();
+            let (pa, da) = input_line(ctx, "a", &mut f)?;
+            let (pb, db) = input_line(ctx, "b", &mut f)?;
             let denominator = da.cross(db);
             let result = if denominator.abs() < PARALLEL {
                 Value::none(POINT.into())
             } else {
                 let t = pb.sub(pa).cross(db) / denominator;
-                Value::some(point(pa.add(da.scale(t)))?)
+                Value::some(point(pa.add(da.scale(t)), &f.name())?)
             };
             ctx.set_output("point", result)
         }),
@@ -675,8 +857,9 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("b", "B", LINE))
         .with_output(output("angle", "Angle", ANGLE)),
         stateless(|ctx| {
-            let (_, da) = input_line(ctx, "a")?;
-            let (_, db) = input_line(ctx, "b")?;
+            let mut f = Frames::default();
+            let (_, da) = input_line(ctx, "a", &mut f)?;
+            let (_, db) = input_line(ctx, "b", &mut f)?;
             let angle = da.cross(db).abs().atan2(da.dot(db));
             ctx.set_output("angle", angle_value(angle))
         }),
@@ -692,9 +875,14 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("c", "C", POINT))
         .with_output(output("circle", "Circle", CIRCLE)),
         stateless(|ctx| {
-            let points = [input_p(ctx, "a")?, input_p(ctx, "b")?, input_p(ctx, "c")?];
+            let mut f = Frames::default();
+            let points = [
+                input_p(ctx, "a", &mut f)?,
+                input_p(ctx, "b", &mut f)?,
+                input_p(ctx, "c", &mut f)?,
+            ];
             let (center, radius, _) = fit_circle(&points)?;
-            ctx.set_output("circle", circle_value(center, radius)?)
+            ctx.set_output("circle", circle_value(center, radius, &f.name())?)
         }),
     );
     r.register_node(
@@ -727,7 +915,8 @@ fn register_nodes(r: &mut Registrar) {
         .with_output(output("perimeter", "Perimeter", core_types::FLOAT))
         .with_output(output("centroid", "Centroid", POINT)),
         stateless(|ctx| {
-            let polygon = ctx.input_value("polygon")?;
+            let mut f = Frames::default();
+            let polygon = input_shape(ctx, "polygon", &mut f)?;
             let vertices: Vec<P> = part(polygon, "vertices")?
                 .as_list()
                 .ok_or_else(|| bad("polygon"))?
@@ -758,7 +947,7 @@ fn register_nodes(r: &mut Registrar) {
             };
             ctx.set_output("area", finite(twice_area.abs() / 2.0)?)?;
             ctx.set_output("perimeter", finite(perimeter)?)?;
-            ctx.set_output("centroid", point(centroid)?)
+            ctx.set_output("centroid", point(centroid, &f.name())?)
         }),
     );
     r.register_node(
@@ -770,7 +959,8 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("rectangle", "Rectangle", RECTANGLE))
         .with_output(output("polygon", "Polygon", POLYGON)),
         stateless(|ctx| {
-            let rectangle = ctx.input_value("rectangle")?;
+            let mut f = Frames::default();
+            let rectangle = input_shape(ctx, "rectangle", &mut f)?;
             let center = as_p(part(rectangle, "center")?)?;
             let (width, height) = (
                 number(rectangle, "width").map_err(|_| bad("rectangle"))?,
@@ -778,7 +968,7 @@ fn register_nodes(r: &mut Registrar) {
             );
             ctx.set_output(
                 "polygon",
-                polygon_value(&corners(center, width, height, 0.0))?,
+                polygon_value(&corners(center, width, height, 0.0), &f.name())?,
             )
         }),
     );
@@ -791,7 +981,8 @@ fn register_nodes(r: &mut Registrar) {
         .with_input(input("rectangle", "Rectangle", ROTATED_RECTANGLE))
         .with_output(output("polygon", "Polygon", POLYGON)),
         stateless(|ctx| {
-            let rectangle = ctx.input_value("rectangle")?;
+            let mut f = Frames::default();
+            let rectangle = input_shape(ctx, "rectangle", &mut f)?;
             let center = as_p(part(rectangle, "center")?)?;
             let (width, height) = (
                 number(rectangle, "width").map_err(|_| bad("rectangle"))?,
@@ -803,7 +994,7 @@ fn register_nodes(r: &mut Registrar) {
                 .ok_or_else(|| bad("rotated rectangle"))?;
             ctx.set_output(
                 "polygon",
-                polygon_value(&corners(center, width, height, radians))?,
+                polygon_value(&corners(center, width, height, radians), &f.name())?,
             )
         }),
     );
@@ -819,8 +1010,9 @@ fn register_nodes(r: &mut Registrar) {
         .with_output(output("line", "Line", LINE))
         .with_output(output("rms", "RMS Distance", core_types::FLOAT)),
         stateless(|ctx| {
-            let (origin, direction, rms) = fit_line(&input_points(ctx, "points")?)?;
-            ctx.set_output("line", line_value(origin, direction)?)?;
+            let mut f = Frames::default();
+            let (origin, direction, rms) = fit_line(&input_points(ctx, "points", &mut f)?)?;
+            ctx.set_output("line", line_value(origin, direction, &f.name())?)?;
             ctx.set_output("rms", finite(rms)?)
         }),
     );
@@ -836,8 +1028,9 @@ fn register_nodes(r: &mut Registrar) {
         .with_output(output("circle", "Circle", CIRCLE))
         .with_output(output("rms", "RMS Distance", core_types::FLOAT)),
         stateless(|ctx| {
-            let (center, radius, rms) = fit_circle(&input_points(ctx, "points")?)?;
-            ctx.set_output("circle", circle_value(center, radius)?)?;
+            let mut f = Frames::default();
+            let (center, radius, rms) = fit_circle(&input_points(ctx, "points", &mut f)?)?;
+            ctx.set_output("circle", circle_value(center, radius, &f.name())?)?;
             ctx.set_output("rms", finite(rms)?)
         }),
     );
@@ -868,11 +1061,11 @@ mod tests {
     use crate::test_support::{output as out, run_node};
 
     fn pt(x: f64, y: f64) -> Value {
-        point(P { x, y }).unwrap()
+        point(P { x, y }, DEFAULT_FRAME).unwrap()
     }
 
     fn line(ox: f64, oy: f64, dx: f64, dy: f64) -> Value {
-        line_value(P { x: ox, y: oy }, P { x: dx, y: dy }).unwrap()
+        line_value(P { x: ox, y: oy }, P { x: dx, y: dy }, DEFAULT_FRAME).unwrap()
     }
 
     fn float_of(value: &Value) -> f64 {
@@ -907,7 +1100,10 @@ mod tests {
         let circle = registry.type_def(&CIRCLE).unwrap();
         assert_eq!(
             circle.invariants,
-            ["The radius is a finite number and not negative."]
+            [
+                "All its points are in one frame.",
+                "The radius is a finite number and not negative."
+            ]
         );
         let ty = |id: TypeId| Type::from(id);
         // Constants.
@@ -963,6 +1159,51 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.kind, NodeErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn geometry_names_its_frame_and_operations_keep_frames_apart() {
+        let registry = registry();
+        let ty = |id: TypeId| Type::from(id);
+        // A literal without a frame is in the image frame.
+        let p = registry
+            .value_from_literal(&literal(r#"{"x": 1, "y": 2}"#), &ty(POINT))
+            .unwrap();
+        assert_eq!(frame_of(&p), Some("image"));
+        let part = registry
+            .value_from_literal(&literal(r#"{"x": 1, "y": 2, "frame": "part"}"#), &ty(POINT))
+            .unwrap();
+        assert_eq!(frame_of(&part), Some("part"));
+        // Invalid names and mixed frames are rejected when the value is made.
+        for bad_name in ["", "a b", "naïve"] {
+            let json = format!(r#"{{"x": 1, "y": 2, "frame": "{bad_name}"}}"#);
+            assert!(
+                registry
+                    .value_from_literal(&literal(&json), &ty(POINT))
+                    .is_err(),
+                "{bad_name:?}"
+            );
+        }
+        let mixed =
+            literal(r#"{"start": {"x": 0, "y": 0}, "end": {"x": 1, "y": 0, "frame": "part"}}"#);
+        let error = registry
+            .value_from_literal(&mixed, &ty(SEGMENT))
+            .unwrap_err();
+        assert!(error.to_string().contains("mixes the frames"), "{error}");
+        // Operations keep the frame of their inputs ...
+        let a = point(P { x: 0.0, y: 0.0 }, "part").unwrap();
+        let b = point(P { x: 2.0, y: 0.0 }, "part").unwrap();
+        let m = run_node("std.geometry.midpoint", &[("a", a.clone()), ("b", b)]).unwrap();
+        assert_eq!(frame_of(&out(&m, "point")), Some("part"));
+        // ... and refuse to combine frames.
+        let error =
+            run_node("std.geometry.distance", &[("a", a), ("b", pt(1.0, 0.0))]).unwrap_err();
+        assert_eq!(error.kind, NodeErrorKind::InvalidInput);
+        assert_eq!(error.code.as_deref(), Some("frame-mismatch"));
+        assert!(
+            error.message.contains("`part`") && error.message.contains("`image`"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1109,12 +1350,15 @@ mod tests {
         assert!(close(float_of(&out(&p, "area")), PI));
         assert!(close(float_of(&out(&p, "circumference")), 2.0 * PI));
 
-        let square = polygon_value(&[
-            P { x: 0.0, y: 0.0 },
-            P { x: 0.0, y: 2.0 },
-            P { x: 2.0, y: 2.0 },
-            P { x: 2.0, y: 0.0 },
-        ])
+        let square = polygon_value(
+            &[
+                P { x: 0.0, y: 0.0 },
+                P { x: 0.0, y: 2.0 },
+                P { x: 2.0, y: 2.0 },
+                P { x: 2.0, y: 0.0 },
+            ],
+            DEFAULT_FRAME,
+        )
         .unwrap();
         let p = run_node("std.geometry.polygon_properties", &[("polygon", square)]).unwrap();
         assert_eq!(float_of(&out(&p, "area")), 4.0);

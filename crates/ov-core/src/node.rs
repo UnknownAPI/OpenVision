@@ -249,6 +249,13 @@ pub struct ErrorFrame {
 #[error("{message}")]
 pub struct NodeError {
     pub kind: NodeErrorKind,
+    /// A stable kebab-case code for the specific failure (`frame-mismatch`,
+    /// `stale-fixture`, …), when the node gives one. The kind says how the
+    /// failure is handled; the code says what it was. Codes are listed in
+    /// `docs/execution-model.md`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub code: Option<String>,
     pub message: String,
     /// Where inside the reporting node the failure happened, outermost
     /// first. Empty when the reporting node failed itself.
@@ -260,9 +267,15 @@ impl NodeError {
     pub fn new(kind: NodeErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
+            code: None,
             message: message.into(),
             path: Vec::new(),
         }
+    }
+    /// The same failure with a stable code.
+    pub fn with_code(mut self, code: impl Into<String>) -> Self {
+        self.code = Some(code.into());
+        self
     }
     pub fn budget(message: impl Into<String>) -> Self {
         Self::new(NodeErrorKind::Budget, message)

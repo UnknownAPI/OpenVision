@@ -5,7 +5,14 @@ import type { NodeErrorKind } from "./NodeErrorKind";
 /**
  * A structured node failure.
  */
-export type NodeError = { kind: NodeErrorKind, message: string, 
+export type NodeError = { kind: NodeErrorKind, 
+/**
+ * A stable kebab-case code for the specific failure (`frame-mismatch`,
+ * `stale-fixture`, …), when the node gives one. The kind says how the
+ * failure is handled; the code says what it was. Codes are listed in
+ * `docs/execution-model.md`.
+ */
+code?: string, message: string, 
 /**
  * Where inside the reporting node the failure happened, outermost
  * first. Empty when the reporting node failed itself.

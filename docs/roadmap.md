@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-09.
 
 ## Milestone 1 — first vertical slice
 
@@ -245,9 +245,9 @@ to keep it apart from the agent-access milestone 4.5) overlays and the
 spatial desktop · M4.6 measurements and the extension proof · M4.7 the
 fixtured-inspection demonstration · M4.8 hardening and acceptance.
 
-Rows 1–3 were verified on Windows; rows 4–10 (M4.1) on Linux, headless
-tests, example suites and frontend unit tests only (the desktop e2e suite
-needs Windows and was not run for them). Status values: **done**,
+Rows 1–3 were verified on Windows; rows 4 onwards (M4.1 and later) on
+Linux, by headless tests, example suites and frontend unit tests only (the
+desktop e2e suite needs Windows and was not run for them). Status values: **done**,
 **partial**, **open**.
 
 | # | Criterion | Status | Evidence / what is missing |
@@ -262,13 +262,13 @@ needs Windows and was not run for them). Status values: **done**,
 | 8 | Geometry types participate in the existing type system | done | geometry types are ordinary struct types of ov-std (`std.point2d` … `std.polygon`) with generated `make`/`fields` nodes, constants, lists and the generic editor; angles are `std.angle` quantities: engine `quantities_and_invariant_types_work_inside_lists`; std geometry tests. Coordinates are floats in the units of the (future) frame; frame identity is row 11 |
 | 9 | Geometry constructors enforce documented invariants | done | type invariants (`register_invariant`) listed in the catalog and checked for constants, `make` nodes and node outputs ([type-system.md](type-system.md#invariants)): std `constructors_enforce_the_documented_invariants`; ov-core `invariants_are_documented_and_checked_wherever_a_value_is_made`, `a_panicking_invariant_is_a_violation_not_a_crash`, `invariants_belong_to_the_extension_that_registers_the_type`; engine `invariants_reject_constants_and_fail_constructors_as_input_errors` |
 | 10 | Foundational geometry operations execute correctly | done | `std.geometry.*` (distance, midpoint, translate, rotate, line/segment/circle/polygon properties, projection, intersection, angle between lines, circle through three points, line and circle fits) and `std.quantity.*`: std `points_distances_and_transformations`, `segments_and_lines`, `circles_polygons_and_rectangles`, `lines_and_circles_are_fitted_to_points`, `arithmetic_keeps_the_type_and_the_unit_of_the_first_operand` |
-| 11 | Geometry has explicit coordinate-frame identity where required | open | |
-| 12 | Frame relationships are validated | open | |
-| 13 | Nested frames resolve correctly | open | |
-| 14 | Transform direction is unambiguous | open | |
-| 15 | Valid transformations compose correctly | open | |
-| 16 | Valid transformations invert correctly | open | |
-| 17 | Invalid transformations produce structured errors | open | |
+| 11 | Geometry has explicit coordinate-frame identity where required | done | every `std.point2d` and `std.vector2d` names its frame (default `image`); composite shapes have the invariant "all its points are in one frame"; operations on several shapes fail with code `frame-mismatch` ([ADR 0022](adr/0022-frames-and-transforms.md)): std `geometry_names_its_frame_and_operations_keep_frames_apart` |
+| 12 | Frame relationships are validated | done | `std.frame_tree` invariant rejects a frame with two parents and cycles (constants are rejected at compile time): std `frame_trees_are_validated_and_resolve_nested_frames` |
+| 13 | Nested frames resolve correctly | done | `std.frames.resolve` composes through the nearest common ancestor, up, down and across branches: std `frame_trees_are_validated_and_resolve_nested_frames` |
+| 14 | Transform direction is unambiguous | done | `std.transform2d` names `from` and `to` and maps `p_to = scale·R(angle)·p_from + (x, y)`; applying it to a shape not in `from` fails with `frame-mismatch`: std `a_transform_maps_from_its_from_frame_into_its_to_frame` |
+| 15 | Valid transformations compose correctly | done | `std.transform.compose` equals stepwise application for several points; chaining in the wrong order fails: std `transforms_compose_in_order_and_invert` |
+| 16 | Valid transformations invert correctly | done | `std.transform.invert` reverses direction and maps points back; a round trip is exactly the identity: std `transforms_compose_in_order_and_invert` |
+| 17 | Invalid transformations produce structured errors | done | invariants reject zero/negative scale, non-identity self-transforms and invalid names; nodes fail with stable codes (`degenerate-transform`, `frame-unknown`, `frame-unreachable`, `inconsistent-frames`); `NodeError.code` survives subgraph calls and is checkable by test suites: std `invalid_transforms_are_rejected_with_reasons`; engine `a_node_error_code_survives_a_subgraph_call_and_can_be_expected_by_a_test` |
 | 18 | Static fixtures work | open | |
 | 19 | Dynamic fixtures work | open | |
 | 20 | Nested fixtures work | open | |

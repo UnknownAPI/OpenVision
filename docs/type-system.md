@@ -216,11 +216,10 @@ holding an image yields metadata only, at any nesting depth.
   workflow or project rather than by an extension.
 - Explicit conversion nodes inserted on request; conversions between
   parameterized types.
-- Geometry carrying a **coordinate frame** id, **transforms** between frames,
-  contours, and coordinates as quantities (M4.2). Planar geometry without
-  frames is implemented: `std.point2d`, `std.vector2d`, `std.segment2d`,
-  `std.line2d`, `std.circle`, `std.rectangle`, `std.rotated_rectangle`,
-  `std.polygon` and the `std.geometry.*` operations.
+- Contours and coordinates as quantities. Planar geometry with coordinate
+  frames and similarity transforms is implemented (`std.point2d` …
+  `std.polygon`, `std.transform2d`, `std.frame_tree`; see
+  [standard-library.md](standard-library.md) and ADR 0022).
 - **Measurements** with optional uncertainty; affine units; products of
   quantities across dimensions.
 - **Images**: more bit depths, float, Bayer, planar layouts, views/regions

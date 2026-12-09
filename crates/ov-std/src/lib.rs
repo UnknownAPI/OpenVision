@@ -5,6 +5,7 @@
 
 mod collections;
 mod control;
+pub mod frames;
 mod functions;
 pub mod geometry;
 mod image;
@@ -42,6 +43,7 @@ impl Extension for StdExtension {
         functions::register(registrar);
         quantities::register(registrar)?;
         geometry::register(registrar)?;
+        frames::register(registrar)?;
         Ok(())
     }
 }

@@ -421,7 +421,7 @@
           <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
           {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}
           {#if view.runError}
-            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[10px] opacity-70">[{view.runError.kind}]</span></div>
+            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[10px] opacity-70">[{view.runError.code ?? view.runError.kind}]</span></div>
           {/if}
         </div>
       {/if}

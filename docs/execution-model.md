@@ -135,6 +135,23 @@ Node error kinds: `invalid_input`, `io`, `processing`, `cancelled`,
 `budget`, `internal`. An error raised inside a subgraph carries the path of
 calls that led to it.
 
+### Node error codes
+
+The kind says how a failure is handled; a node may add a stable `code` that
+says what it was (`NodeError::with_code`). Codes are kept through subgraph
+calls, shown by the desktop and the CLI, and can be expected by a test case
+(`error_code`). Codes in use:
+
+| Code | Kind | Raised by | Meaning |
+| --- | --- | --- | --- |
+| `frame-mismatch` | invalid_input | geometry and transform nodes | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain |
+| `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
+| `frame-unreachable` | invalid_input | `std.frames.resolve` | the two frames have no common ancestor |
+| `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
+| `degenerate-transform` | invalid_input | `std.transform.from_points` | the points define no direction |
+| `invalid-frame-name` | invalid_input | `std.transform.from_points` | the new frame's name is not a valid frame name |
+| `invalid-transform` | processing | transform nodes | a result is not finite |
+
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its
 criteria is a **completed** run with a valid `false`; a run that could not
