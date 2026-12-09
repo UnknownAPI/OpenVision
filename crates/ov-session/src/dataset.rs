@@ -117,6 +117,9 @@ struct DatasetFile {
     samples: Vec<Sample>,
 }
 
+/// Largest thumbnail edge ([`OpenDataset::thumbnail`]).
+pub const MAX_THUMBNAIL: u32 = 256;
+
 /// Why a dataset could not be read, written or changed.
 #[derive(Debug, thiserror::Error)]
 pub enum DatasetError {
@@ -633,6 +636,46 @@ impl OpenDataset {
         self.dataset.view(&self.path)
     }
 
+    /// A small picture of a sample's file: the image read by `read` (the
+    /// host's reader, as the session knows no file format), reduced to at
+    /// most `max` pixels on its longer edge and encoded as a preview
+    /// ([`crate::encode_preview`]).
+    pub fn thumbnail(
+        &self,
+        sample: &SampleId,
+        max: u32,
+        read: &dyn Fn(&Path) -> Result<ov_core::Image, String>,
+    ) -> Result<Vec<u8>, DatasetError> {
+        thumbnail(&self.sample_file(sample)?, max, read)
+    }
+
+    /// The file of a sample, absolute.
+    pub fn sample_file(&self, sample: &SampleId) -> Result<PathBuf, DatasetError> {
+        let found = self
+            .dataset
+            .samples
+            .iter()
+            .find(|s| &s.id == sample)
+            .ok_or_else(|| DatasetError::UnknownSample(sample.clone()))?;
+        Ok(Dataset::resolve(&self.folder(), found))
+    }
+}
+
+/// A thumbnail of an image file ([`OpenDataset::thumbnail`]), for hosts
+/// that resolve the file first and read it without holding the dataset.
+pub fn thumbnail(
+    path: &Path,
+    max: u32,
+    read: &dyn Fn(&Path) -> Result<ov_core::Image, String>,
+) -> Result<Vec<u8>, DatasetError> {
+    let image = read(path).map_err(|message| DatasetError::Io {
+        path: path.to_path_buf(),
+        message,
+    })?;
+    Ok(crate::encode_preview(&image, max.clamp(1, MAX_THUMBNAIL)))
+}
+
+impl OpenDataset {
     /// Applies and saves one change; on error neither the dataset nor the
     /// file has changed.
     pub fn edit(&mut self, edit: DatasetEdit) -> Result<Vec<SampleId>, DatasetError> {

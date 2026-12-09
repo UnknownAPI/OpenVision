@@ -31,8 +31,8 @@ pub use batch::{
 pub use clipboard::Fragment;
 pub use dataset::{
     DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit, DatasetError,
-    DatasetView, Expected, FileCheck, MAX_SAMPLES, OpenDataset, Sample, SampleFilter, SampleId,
-    dataset_folder,
+    DatasetView, Expected, FileCheck, MAX_SAMPLES, MAX_THUMBNAIL, OpenDataset, Sample,
+    SampleFilter, SampleId, dataset_folder, thumbnail,
 };
 pub use edit::{EditCommand, EditError, Position};
 pub use functions::{FunctionSummary, FunctionUse, function_index};

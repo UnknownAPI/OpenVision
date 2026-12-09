@@ -2,7 +2,7 @@
 // a sample shown in the editor becomes the run input, samples are stepped
 // through, classified by hand, and run as a batch whose outcomes stay apart
 // from the expected classifications.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { registerBuiltins } from '$lib/extensibility/builtins';
 import { AppModel } from '$lib/state/app.svelte';
@@ -35,6 +35,33 @@ describe('the dataset panel', () => {
     // The workflow's only string input and only boolean output are used.
     expect((screen.getByTestId('dataset-input') as HTMLSelectElement).value).toBe('image_path');
     expect((screen.getByTestId('dataset-verdict') as HTMLSelectElement).value).toBe('pass');
+  });
+
+  it('imports chosen files and shows a thumbnail of every sample', async () => {
+    // Without layout, nothing intersects: every row counts as in view.
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe() {
+          this.report([{ isIntersecting: true }]);
+        }
+        disconnect() {}
+      },
+    );
+    const { backend } = await withDataset();
+    await waitFor(() => expect(document.querySelectorAll('[data-testid^="thumbnail-"][data-state="loaded"]')).toHaveLength(3));
+    expect(backend.callsTo('fetchThumbnail').map(([sample]) => sample).sort()).toEqual(['s000001', 's000002', 's000003']);
+    await fireEvent.click(screen.getByTestId('dataset-import-files'));
+    await waitFor(() => expect(backend.callsTo('editDataset').at(-1)).toEqual([{ op: 'import_files', files: ['/more/extra.png'] }]));
+    await waitFor(() => expect(document.querySelectorAll('[data-testid^="thumbnail-"][data-state="loaded"]')).toHaveLength(4));
+    // Thumbnails already loaded are not fetched again.
+    expect(backend.callsTo('fetchThumbnail')).toHaveLength(4);
+    // A cancelled dialog imports nothing.
+    backend.imageFiles = null;
+    await fireEvent.click(screen.getByTestId('dataset-import-files'));
+    expect(backend.callsTo('editDataset')).toHaveLength(2);
+    vi.unstubAllGlobals();
   });
 
   it('shows a dataset the application was started with', async () => {

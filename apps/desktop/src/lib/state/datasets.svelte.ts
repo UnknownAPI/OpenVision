@@ -5,6 +5,7 @@
 // are kept apart: a result never changes what a sample is expected to be.
 
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
+import type { Preview } from '$lib/backend/preview';
 import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
 import type { DatasetView } from '$lib/bindings/DatasetView';
@@ -124,6 +125,27 @@ export class DatasetModel {
   async importFolder(): Promise<void> {
     const folder = await this.#app.backend.pickFolder();
     if (folder) await this.edit({ op: 'import_folder', folder });
+  }
+
+  /** Thumbnails by sample and file version, loaded once (`SampleThumbnail.svelte`). */
+  #thumbnails = new Map<string, Promise<Preview>>();
+
+  /** The thumbnail of a sample; `key` names the file version it shows. */
+  thumbnail(key: string, sample: SampleId, maxDimension: number): Promise<Preview> {
+    let found = this.#thumbnails.get(key);
+    if (!found) {
+      found = this.#app.backend.fetchThumbnail(sample, maxDimension);
+      // A failure is not kept: the file may be readable later.
+      found.catch(() => this.#thumbnails.delete(key));
+      if (this.#thumbnails.size > 2000) this.#thumbnails.clear();
+      this.#thumbnails.set(key, found);
+    }
+    return found;
+  }
+
+  async importFiles(): Promise<void> {
+    const files = await this.#app.backend.pickImageFiles();
+    if (files && files.length > 0) await this.edit({ op: 'import_files', files });
   }
 
   setExpected(sample: SampleId, expected: Expected): Promise<boolean> {

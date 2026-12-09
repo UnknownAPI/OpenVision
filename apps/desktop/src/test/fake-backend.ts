@@ -579,6 +579,11 @@ export class FakeBackend implements Backend {
   cancelBatch = () => this.#answer('cancelBatch', [], () => void (this.batchCancelled = true));
   pickDatasetPath = (create: boolean) => this.#answer('pickDatasetPath', [create], () => this.datasetPath);
   pickFolder = () => this.#answer('pickFolder', [], () => this.folderPath);
+  /** What the image file dialog answers. */
+  imageFiles: string[] | null = ['/more/extra.png'];
+  pickImageFiles = () => this.#answer('pickImageFiles', [], () => this.imageFiles);
+  fetchThumbnail = (sample: string, maxDimension: number): Promise<Preview> =>
+    this.#answer('fetchThumbnail', [sample, maxDimension], () => decodePreview(fixtures.previewBytes()));
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);

@@ -100,10 +100,17 @@ an existing file), `open`, and `edit(DatasetEdit)`, which applies and saves
 one change or neither; `view()` adds each sample's absolute file and the
 file check.
 
+**Thumbnails.** `OpenDataset::thumbnail(sample, max, read)` (or
+`sample_file` and `ov_session::thumbnail`, to read without holding the
+dataset) reduces a sample's image to at most `max` pixels on its longer
+edge (≤ `MAX_THUMBNAIL`, 256) and encodes it as a preview. The session
+knows no file format: the host passes its reader (the desktop uses
+`ov_std::read_image`, the reader of `std.image.load`). An unreadable file
+is `dataset-io`; an unknown sample `unknown-sample`. Test:
+`a_thumbnail_is_the_sample_image_reduced_through_the_hosts_reader`.
+
 ## Not implemented
 
-- Thumbnails: the session reads no image files; the desktop shows a
-  sample's image by running the workflow on it.
 - Parallel batch execution: samples run one after another on one thread.
 - Storing batch results, comparing two batches, or computing metrics
   beyond the four agreement counts.

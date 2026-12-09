@@ -17,8 +17,8 @@ use ov_session::{
     DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck,
     ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRequest, LayoutUpdate, OpenDataset,
     PauseView, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
-    Profile, RunProgressView, RunView, Session, SessionError, encode_preview, encode_region,
-    parse_image_request,
+    Profile, RunProgressView, RunView, SampleId, Session, SessionError, encode_preview,
+    encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -559,6 +559,28 @@ fn test_interface() -> bool {
     cfg!(debug_assertions) && std::env::var_os("OV_E2E_DEVTOOLS_PORT").is_some()
 }
 
+/// The next scripted answer to a file dialog, for the end-to-end scenarios:
+/// only in a debug build started with `OV_E2E_DEVTOOLS_PORT` and
+/// `OV_E2E_DIALOG_ANSWERS` (a file holding a JSON array of answers: a path,
+/// a list of paths or null for a cancelled dialog). The first answer is
+/// taken from the file. `None` when no answer is scripted: the frontend
+/// then shows the real dialog.
+#[tauri::command]
+fn e2e_dialog_answer() -> Option<serde_json::Value> {
+    if !test_interface() {
+        return None;
+    }
+    let file = std::env::var_os("OV_E2E_DIALOG_ANSWERS")?;
+    let text = std::fs::read_to_string(&file).ok()?;
+    let mut answers: Vec<serde_json::Value> = serde_json::from_str(&text).ok()?;
+    if answers.is_empty() {
+        return None;
+    }
+    let answer = answers.remove(0);
+    std::fs::write(&file, serde_json::to_string(&answers).ok()?).ok()?;
+    Some(serde_json::json!({ "answer": answer }))
+}
+
 #[tauri::command(async)]
 fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
     state.session().last_run().cloned()
@@ -584,6 +606,35 @@ fn image_response(
             .body(Cow::Owned(body))
             .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[][..])))
     };
+    // A dataset thumbnail: `…/sample/<id>?max=<pixels>`.
+    if let Some(sample) = path.trim_start_matches('/').strip_prefix("sample/") {
+        let max = query
+            .unwrap_or_default()
+            .split('&')
+            .find_map(|pair| pair.strip_prefix("max="))
+            .and_then(|max| max.parse::<u32>().ok())
+            .unwrap_or(96);
+        // Only the file is looked up under the lock; it is read without it.
+        let file = match state.dataset().as_ref() {
+            Some(open) => open.sample_file(&SampleId(sample.to_string())),
+            None => {
+                return respond(
+                    StatusCode::NOT_FOUND,
+                    "text/plain",
+                    b"no dataset is open".to_vec(),
+                );
+            }
+        };
+        let read = |path: &Path| ov_std::read_image(path).map_err(|e| e.to_string());
+        return match file.and_then(|file| ov_session::thumbnail(&file, max, &read)) {
+            Ok(body) => respond(StatusCode::OK, "application/octet-stream", body),
+            Err(error) => respond(
+                StatusCode::NOT_FOUND,
+                "text/plain",
+                error.to_string().into_bytes(),
+            ),
+        };
+    }
     let request = match parse_image_request(path, query) {
         Ok(request) => request,
         Err(message) => {
@@ -724,6 +775,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_state,
             debug_command,
             debug_run_to,
+            e2e_dialog_answer,
             set_breakpoints,
             new_dataset,
             open_dataset,

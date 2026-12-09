@@ -25,6 +25,18 @@ import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend } from './api';
 import { decodePreview, decodeRegion } from './preview';
 
+/**
+ * A scripted answer to a file dialog (debug builds started by an
+ * end-to-end scenario only; `e2e_dialog_answer` in the shell), or
+ * `undefined` to show the real dialog.
+ */
+async function scripted<T>(): Promise<T | null | undefined> {
+  const answer = await invoke<{ answer: T | null } | null>('e2e_dialog_answer').catch(() => null);
+  return answer ? answer.answer : undefined;
+}
+
+const IMAGE_FILTER = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'tif', 'tiff', 'pgm', 'ppm', 'pnm', 'webp'] }];
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);
@@ -120,13 +132,32 @@ export const tauriBackend: Backend = {
     return typeof selected === 'string' ? selected : null;
   },
   async pickDatasetPath(create) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
     if (create) return save({ filters: DATASET_FILTER, defaultPath: 'parts.ovdata.json' });
     const selected = await open({ multiple: false, directory: false, filters: DATASET_FILTER });
     return typeof selected === 'string' ? selected : null;
   },
   async pickFolder() {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
     const selected = await open({ multiple: false, directory: true });
     return typeof selected === 'string' ? selected : null;
+  },
+  async pickImageFiles() {
+    const answer = await scripted<string[]>();
+    if (answer !== undefined) return answer;
+    const selected = await open({ multiple: true, directory: false, filters: IMAGE_FILTER });
+    return Array.isArray(selected) && selected.length > 0 ? selected : null;
+  },
+  async fetchThumbnail(sample, maxDimension) {
+    // `convertFileSrc` encodes a slash in its path: add the id after it.
+    const base = `${convertFileSrc('sample', 'ovimage')}/${encodeURIComponent(sample)}`;
+    const response = await fetch(`${base}?max=${maxDimension}`, { cache: 'no-store' });
+    if (!response.ok) {
+      throw toBackendError({ kind: 'image_request', message: (await response.text()) || `thumbnail request failed (${response.status})`, diagnostics: [] });
+    }
+    return decodePreview(await response.arrayBuffer());
   },
   pickSavePath: (suggested) =>
     save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' }),

@@ -236,6 +236,20 @@ On a machine whose display is not scaled, `native` is ratio 1: which ratio
 was native is in the scenario's output, and only a run that reports 2 or
 more is evidence of a real high-DPI screen.
 
+`datasets.mjs` creates a dataset in the Dataset tab, imports a folder (ids
+`s000001`… in file-name order) and a chosen file, checks that each row
+scrolled into view gets a thumbnail of its image, classifies and tags
+samples (each change is in the manifest at once), filters by tag,
+expectation and name, shows a sample (its file becomes the run input and
+the workflow runs), runs a batch (4 accepted, 2 rejected, 3 invalid, each
+row its own outcome, no expectation changed, no outcome in the manifest),
+cancels a batch of 209 samples part way (the rest `cancelled`), and closes
+and reopens the dataset. File dialogs cannot be driven through the web
+view: a debug build started with `OV_E2E_DEVTOOLS_PORT` and
+`OV_E2E_DIALOG_ANSWERS` (a JSON list of answers) takes each dialog's answer
+from that list instead (`e2e_dialog_answer`); release builds always show
+the dialog.
+
 A cancelled run cannot be driven from a test suite; it is covered by
 `a_cancelled_component_inspection_is_invalid_and_says_so` and by the
 engine tests named in [tracing.md](tracing.md).

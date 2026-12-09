@@ -12,6 +12,7 @@
   import type { Expected } from '$lib/bindings/Expected';
   import type { Outcome } from '$lib/bindings/Outcome';
   import type { AppModel } from '$lib/state/app.svelte';
+  import SampleThumbnail from './SampleThumbnail.svelte';
 
   let { model }: { model: AppModel } = $props();
   const data = $derived(model.datasets);
@@ -57,6 +58,7 @@
     <Button variant="ghost" size="xs" onclick={() => data.open()} data-testid="dataset-open">Open…</Button>
     {#if view}
       <Button variant="ghost" size="xs" onclick={() => data.importFolder()} data-testid="dataset-import">Import folder…</Button>
+      <Button variant="ghost" size="xs" onclick={() => data.importFiles()} data-testid="dataset-import-files">Import files…</Button>
       <Button variant="ghost" size="xs" onclick={() => data.close()} aria-label="Close the dataset"><X class="size-3" /></Button>
       <span class="mx-1 h-4 w-px bg-border"></span>
       <label class="flex items-center gap-1" title="The workflow input that receives each sample's file">
@@ -136,6 +138,7 @@
       <table class="w-full">
         <thead class="sticky top-0 bg-muted text-left text-[10px] text-muted-foreground">
           <tr>
+            <th class="w-12 px-1 font-normal"></th>
             <th class="px-2 font-normal">Sample</th>
             <th class="px-2 font-normal" title="What a person says the part is">Expected</th>
             <th class="px-2 font-normal">Tags</th>
@@ -147,6 +150,9 @@
           {#each data.samples as sample (sample.id)}
             {@const result = data.results.get(sample.id)}
             <tr class="border-b" class:bg-accent={data.selected === sample.id} data-testid="sample-{sample.id}">
+              <td class="px-1 py-0.5">
+                <SampleThumbnail {model} sample={sample.id} version={`${sample.path}:${sample.checksum ?? ''}:${data.changed.has(sample.id)}`} />
+              </td>
               <td class="px-2">
                 <button
                   class="text-left hover:underline"

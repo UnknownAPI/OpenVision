@@ -181,6 +181,10 @@ export interface Backend {
   pickDatasetPath(create: boolean): Promise<string | null>;
   /** A folder of images to import. */
   pickFolder(): Promise<string | null>;
+  /** Image files to import. */
+  pickImageFiles(): Promise<string[] | null>;
+  /** A small picture of a sample of the open dataset (at most `maxDimension` pixels on its longer edge). */
+  fetchThumbnail(sample: string, maxDimension: number): Promise<Preview>;
   confirm(message: string): Promise<boolean>;
   /**
    * Whether the read-only test interface is installed (`viewer/probe.ts`):

@@ -402,3 +402,41 @@ fn an_open_dataset_saves_every_change_and_never_replaces_an_existing_file() {
     assert_eq!(reopened.dataset(), open.dataset());
     assert_eq!(reopened.view().dataset.samples.len(), 1);
 }
+
+#[test]
+fn a_thumbnail_is_the_sample_image_reduced_through_the_hosts_reader() {
+    let (_session, scratch) = fixtured("thumbnail");
+    let folder = scratch.0.as_path();
+    let manifest = folder.join("parts.ovdata.json");
+    let mut open = OpenDataset::create(&manifest, "parts").unwrap();
+    open.edit(DatasetEdit::ImportFolder {
+        folder: folder.to_string_lossy().into_owned(),
+    })
+    .unwrap();
+    let first = open.dataset().samples[0].id.clone();
+    let read = |path: &Path| ov_std::read_image(path).map_err(|e| e.to_string());
+    let bytes = open.thumbnail(&first, 64, &read).unwrap();
+    let u32_at = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
+    assert_eq!(&bytes[..4], b"OVIM");
+    let (width, height, source_width, source_height) =
+        (u32_at(8), u32_at(12), u32_at(16), u32_at(20));
+    assert!(width.max(height) <= 64 && width.max(height) > 32);
+    assert!(source_width > 64, "the source is reduced");
+    assert_eq!(bytes.len(), 24 + (width * height * 4) as usize);
+    let _ = source_height;
+    // An edge larger than the maximum is limited.
+    let big = open.thumbnail(&first, 100_000, &read).unwrap();
+    assert!(u32::from_le_bytes(big[8..12].try_into().unwrap()) <= ov_session::MAX_THUMBNAIL);
+    // Unknown samples and unreadable files are errors with codes.
+    assert_eq!(
+        open.thumbnail(&SampleId("s999999".into()), 64, &read)
+            .unwrap_err()
+            .code(),
+        "unknown-sample"
+    );
+    std::fs::remove_file(Dataset::resolve(folder, &open.dataset().samples[0])).unwrap();
+    assert_eq!(
+        open.thumbnail(&first, 64, &read).unwrap_err().code(),
+        "dataset-io"
+    );
+}

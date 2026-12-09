@@ -339,7 +339,7 @@ see [testing.md](testing.md#end-to-end-test-of-the-application)).
 The **Dataset** tab of the bottom panel (`panels/DatasetPanel.svelte`,
 model `state/datasets.svelte.ts`) opens one dataset beside the document
 ([datasets.md](datasets.md)). The backend keeps the manifest: every change
-(import a folder, expected classification, tag, remove) is one
+(import a folder or chosen files, expected classification, tag, remove) is one
 `DatasetEdit`, saved as it is made, with no undo; removing asks first and
 never touches the image files.
 
@@ -360,6 +360,10 @@ never touches the image files.
   `≠ expected` where the verdict disagrees. A batch never changes an
   expected classification, and its report is not saved.
 - Missing files, and files changed since import, are named above the list.
+- **Thumbnails** (`SampleThumbnail.svelte`): each row shows a small
+  picture of its file, fetched from `ovimage://…/sample/<id>?max=<px>`
+  when the row scrolls into view and kept until the file changes; a file
+  that cannot be read is marked.
 
 Tested with component tests against the fake backend
 (`panels/datasets.test.ts`); the Tauri commands are thin wrappers around

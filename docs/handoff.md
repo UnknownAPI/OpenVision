@@ -151,8 +151,10 @@ specification; partial rows and what each still lacks):
       run to node, paused images in the viewer without pinning.
 - [x] 19 (done, gaps): modifiers, numeric entry, vertex insertion done;
       still open: removing a vertex in the image.
-- [ ] 32, 35, 36, 40 datasets: built-app scenario for create, import,
-      classify, tag, filter, batch cancel, save and reopen; thumbnails.
+- [x] 32, 34, 35, 36, 40 datasets: `datasets.mjs` (fifteenth scenario, 23
+      checks, local Windows): create, import folder and files, thumbnails,
+      classify, tag, filter, run a sample, batch, batch cancel, reopen.
+      File dialogs answered through `OV_E2E_DIALOG_ANSWERS` (debug only).
 - [ ] 44 (done, gaps): function categories, templates.
 - [ ] 46 MCP: audit and gaps (batch cancel, sample images, overlays).
 - [ ] 53 performance and memory: the measurement list of spec §26.

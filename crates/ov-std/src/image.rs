@@ -40,7 +40,22 @@ fn require_gray(image: &Image, node: &str) -> Result<(), NodeError> {
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
     let full_path = ctx.resolve_path(&path);
-    let decoded = image::open(&full_path).map_err(|e| {
+    let image = read_image(&full_path)?;
+    let frame = input_frame_name(ctx, "frame")?;
+    let image = if &*frame == DEFAULT_IMAGE_FRAME {
+        image
+    } else {
+        image.with_frame(frame)
+    };
+    ctx.set_output("image", image)
+}
+
+/// Reads an image file as `std.image.load` does (8-bit gray, RGB and RGBA
+/// keep their layout; other pixel types become 8-bit RGB), in the default
+/// frame. Hosts use it for what is not a run, such as dataset thumbnails.
+/// Errors carry the codes `image-not-found` and `image-unreadable`.
+pub fn read_image(full_path: &std::path::Path) -> Result<Image, NodeError> {
+    let decoded = image::open(full_path).map_err(|e| {
         let missing = matches!(&e, image::ImageError::IoError(io) if io.kind() == std::io::ErrorKind::NotFound);
         NodeError::io(format!("cannot load image `{}`: {e}", full_path.display())).with_code(
             if missing {
@@ -57,14 +72,7 @@ fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         DynamicImage::ImageRgba8(buffer) => (PixelFormat::Rgba8, buffer.into_raw()),
         other => (PixelFormat::Rgb8, other.to_rgb8().into_raw()),
     };
-    let image = Image::from_vec(width, height, format, data).map_err(image_error)?;
-    let frame = input_frame_name(ctx, "frame")?;
-    let image = if &*frame == DEFAULT_IMAGE_FRAME {
-        image
-    } else {
-        image.with_frame(frame)
-    };
-    ctx.set_output("image", image)
+    Image::from_vec(width, height, format, data).map_err(image_error)
 }
 
 fn input_frame_name(ctx: &ExecContext<'_>, port: &str) -> Result<Arc<str>, NodeError> {
