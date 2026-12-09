@@ -299,6 +299,9 @@ impl AgentService {
             "image_histogram" => json(self.image_histogram(&args)?),
             "image_profile" => json(self.image_profile(&args)?),
             "pin_image" => json(self.pin_image(&args)?),
+            "read_dataset" => json(self.read_dataset(&args)?),
+            "edit_dataset" => json(self.edit_dataset(&args)?),
+            "run_batch" => json(self.run_batch(&args, cancel)?),
             _ => match tools::agent_tool_id(&self.registry, name) {
                 Some(id) => json(self.call_agent_tool(name, &id, args)?),
                 None => Err(ToolError::new(
@@ -1359,6 +1362,183 @@ impl AgentService {
             "placements_for_image",
             json!({"frame": frame, "candidates": candidates}),
         ))
+    }
+
+    // ----- datasets and batches ---------------------------------------------
+
+    fn dataset_path(&self, args: &Args) -> Result<PathBuf, ToolError> {
+        let path = string(args, "dataset")?;
+        if !path.ends_with(ov_session::DATASET_SUFFIX) {
+            return Err(ToolError::invalid_arguments(format!(
+                "a dataset file name ends in `{}`",
+                ov_session::DATASET_SUFFIX
+            )));
+        }
+        self.config.existing(path)
+    }
+
+    /// Every sample file of `dataset` lies under a root, or the call is refused.
+    fn check_samples(&self, dataset: &ov_session::Dataset, folder: &Path) -> Result<(), ToolError> {
+        let outside: Vec<&str> = dataset
+            .samples
+            .iter()
+            .filter(|s| !self.config.holds(&ov_session::Dataset::resolve(folder, s)))
+            .map(|s| s.id.0.as_str())
+            .collect();
+        if outside.is_empty() {
+            Ok(())
+        } else {
+            Err(ToolError::new(
+                "path-outside-roots",
+                format!(
+                    "{} sample(s) name files outside the directories this server may use",
+                    outside.len()
+                ),
+            )
+            .with_details(json!({ "samples": outside })))
+        }
+    }
+
+    fn dataset_summary(
+        &self,
+        path: &Path,
+        dataset: &ov_session::Dataset,
+        args: &Args,
+    ) -> Result<Value, ToolError> {
+        let folder = ov_session::dataset_folder(path);
+        let filter: ov_session::SampleFilter = match args.get("filter") {
+            None | Some(Value::Null) => ov_session::SampleFilter::default(),
+            Some(value) => decode(value, "filter")?,
+        };
+        let listed: Vec<ov_session::Sample> =
+            dataset.filter(&filter).into_iter().cloned().collect();
+        let (samples, next_cursor, total) = page(&listed, args, 500)?;
+        Ok(json!({
+            "dataset": self.config.shown(path),
+            "name": dataset.name,
+            "description": dataset.description,
+            "samples": samples,
+            "listed": total,
+            "total": dataset.samples.len(),
+            "next_cursor": next_cursor,
+            "files": dataset.check_files(&folder),
+        }))
+    }
+
+    fn read_dataset(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let path = self.dataset_path(args)?;
+        let dataset = ov_session::Dataset::load(&path)?;
+        Ok(result(
+            "read_dataset",
+            self.dataset_summary(&path, &dataset, args)?,
+        ))
+    }
+
+    /// Creates a dataset or changes one: every edit applied, then saved once;
+    /// on error nothing is written.
+    fn edit_dataset(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let given = string(args, "dataset")?;
+        if !given.ends_with(ov_session::DATASET_SUFFIX) {
+            return Err(ToolError::invalid_arguments(format!(
+                "a dataset file name ends in `{}`",
+                ov_session::DATASET_SUFFIX
+            )));
+        }
+        let path = self.config.writable(given)?;
+        let mut dataset = match optional_string(args, "create")? {
+            Some(name) => {
+                if path.exists() {
+                    return Err(ToolError::new(
+                        "already-exists",
+                        format!("`{given}` exists; edit it without `create`"),
+                    ));
+                }
+                ov_session::Dataset::new(name)
+            }
+            None => ov_session::Dataset::load(&path)?,
+        };
+        let folder = ov_session::dataset_folder(&path);
+        let edits: Vec<ov_session::DatasetEdit> = match args.get("edits") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => decode(value, "edits")?,
+        };
+        let mut added = Vec::new();
+        for edit in edits {
+            // Imported files must lie under a root, like every file read.
+            let edit = match edit {
+                ov_session::DatasetEdit::ImportFiles { files } => {
+                    let files = files
+                        .iter()
+                        .map(|f| {
+                            let resolved = if Path::new(f).is_absolute() {
+                                PathBuf::from(f)
+                            } else {
+                                folder.join(f)
+                            };
+                            let shown = resolved.to_string_lossy().into_owned();
+                            self.config
+                                .existing(&shown)
+                                .map(|p| p.to_string_lossy().into_owned())
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    ov_session::DatasetEdit::ImportFiles { files }
+                }
+                ov_session::DatasetEdit::ImportFolder { folder: source } => {
+                    let resolved = if Path::new(&source).is_absolute() {
+                        PathBuf::from(&source)
+                    } else {
+                        folder.join(&source)
+                    };
+                    let checked = self.config.existing(&resolved.to_string_lossy())?;
+                    ov_session::DatasetEdit::ImportFolder {
+                        folder: checked.to_string_lossy().into_owned(),
+                    }
+                }
+                other => other,
+            };
+            added.extend(dataset.apply(&folder, edit)?);
+        }
+        dataset.save(&path)?;
+        let mut summary = self.dataset_summary(&path, &dataset, args)?;
+        summary["added"] = to_json(&added);
+        Ok(result("edit_dataset", summary))
+    }
+
+    fn run_batch(
+        &mut self,
+        args: &Args,
+        cancel: Option<CancellationToken>,
+    ) -> Result<Value, ToolError> {
+        let path = self.dataset_path(args)?;
+        let dataset = ov_session::Dataset::load(&path)?;
+        let folder = ov_session::dataset_folder(&path);
+        let interface = |name: &str| -> Result<Option<ov_core::InterfaceId>, ToolError> {
+            optional_string(args, name)?
+                .map(|id| {
+                    ov_core::InterfaceId::new(id)
+                        .map_err(|e| ToolError::invalid_arguments(e.to_string()))
+                })
+                .transpose()
+        };
+        let input = interface("input")?
+            .ok_or_else(|| ToolError::invalid_arguments("`input` (a string) is required"))?;
+        let samples: Vec<ov_session::SampleId> = match args.get("samples") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => decode(value, "samples")?,
+        };
+        let request = ov_session::BatchRequest {
+            input,
+            verdict: interface("verdict")?,
+            samples,
+        };
+        let budget = self.budget(args)?;
+        // Only the samples that run must be readable; check them all, as
+        // an empty selection runs every sample.
+        self.check_samples(&dataset, &folder)?;
+        let (_, session) = self.document_ref(args)?;
+        let job = session.begin_batch(&dataset, &folder, &request, budget)?;
+        let report = job.execute(&cancel.unwrap_or_default(), |_| {});
+        Ok(result("run_batch", json!({ "report": report })))
     }
 
     fn image_histogram(&mut self, args: &Args) -> Result<Value, ToolError> {

@@ -87,6 +87,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `check_expression` | read | Compiles an expression for a target without changing anything. |
 | `literal_overlays` | read | How a value of a spatial type is drawn, optionally placed into another frame. |
 | `move_handle` | read | The value after a handle is dragged to a point. Nothing changes; apply the result with `edit_workflow`. |
+| `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |
 | `undo`, `redo` | edit | One step, guarded by the expected revision. |
@@ -97,9 +98,11 @@ The server lists only the tools its profile allows. Every tool carries
 | `image_histogram` | run | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
 | `pin_image` | run | Keeps an image of the last run across later runs under a new handle, or with `unpin` releases it; returns the pinned images. |
 | `image_profile` | run | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples). |
+| `run_batch` | run | Runs a document once per dataset sample: accepted, rejected, invalid (with the failing node and code) and cancelled kept apart, and agreement with expected classifications. Every sample file must lie under a root. |
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
+| `edit_dataset` | write | Creates a dataset manifest (never over a file) or applies dataset edits, saved once or not at all; imported images must lie under a root. |
 
 `get_output`, `get_image`, `placements_for_image`, `image_histogram` and
 `image_profile` read the results of a run,
@@ -157,6 +160,7 @@ never a protocol error:
 | `run-failed` | A benchmark run did not complete, so nothing was measured. |
 | `invalid-workflow` | A test suite or benchmark of a workflow with errors (with diagnostics). |
 | `test-suite` | A test suite that cannot be read. |
+| `already-exists` | `edit_dataset` with `create` where a file exists. |
 | `agent-tool-failed` | An extension tool refused its arguments or failed (a panic included). |
 | `internal` | The tool stopped unexpectedly. The document is unchanged. |
 
@@ -165,6 +169,9 @@ Codes from the backend pass through unchanged:
 - session errors as their kind, with `-` for `_`: `stale-image`,
   `externally-modified`, `run-input`, `nothing-to-undo`, …;
 - placement errors as their precise code: `frame-mismatch`, `stale-fixture`;
+- dataset errors as their code: `dataset-io`, `dataset-format`,
+  `unknown-sample`, `dataset-too-large`, `dataset-invalid`; a batch that
+  cannot be carried out (no or several boolean outputs) is `batch`;
 - patch errors as their patch code: `stale-revision`, `operation-rejected`,
   `not-executable`, … ([transactions.md](transactions.md)).
 

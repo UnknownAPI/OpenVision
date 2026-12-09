@@ -410,7 +410,7 @@ justification and a later roadmap entry).
 | 43 | Copy and paste preserves valid graph structure | done | `Session::copy_nodes`/`paste_commands` (`crates/ov-session/src/clipboard.rs`): fresh ids, internal connections, `after` and expressions rewritten, outside references kept only if present — `copied_nodes_paste_with_fresh_ids_and_their_connections_as_one_change`, `pasted_expressions_follow_the_copied_nodes`; desktop Ctrl+C/Ctrl+V as one batch — `app.test.ts` (Linux, component tests; not yet driven in the built app) |
 | 44 | Reusable functions are discoverable and navigable | open | |
 | 45 | New semantic operations use shared application services | open | |
-| 46 | Relevant new capabilities are accessible through MCP | partial | New MCP tools: `image_histogram`, `image_profile`, `pin_image` (service tests); `get_image` serves pinned handles. Further M5 capabilities as they are added |
+| 46 | Relevant new capabilities are accessible through MCP | partial | New MCP tools: `image_histogram`, `image_profile`, `pin_image` (service tests); `get_image` serves pinned handles. Datasets and batches: `read_dataset`, `edit_dataset` (write profile, all edits saved once or not at all, imported files under a root), `run_batch` (every sample file under a root): service `datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart` (Linux). Further M5 capabilities as they are added |
 | 47 | Resource and permission restrictions remain effective | open | |
 | 48 | The end-to-end engineering demonstration succeeds | open | |
 | 49 | Existing workflows remain compatible | open | |

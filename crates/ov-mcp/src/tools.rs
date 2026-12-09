@@ -425,6 +425,54 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "read_dataset",
+            "Read a dataset",
+            Permission::Read,
+            true,
+            "A dataset manifest (`*.ovdata.json`): its samples with stable ids, paths, names, tags and expected classification (ground truth set by people), filtered and paged, and which files are missing or changed since import.",
+            object(
+                json!({
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "filter": {"type": "object", "properties": {"tag": {"type": "string"}, "expected": {"enum": ["unknown", "good", "defective"]}, "text": {"type": "string"}}, "additionalProperties": false},
+                    "cursor": cursor.clone(), "limit": limit.clone()
+                }),
+                &["dataset"],
+            ),
+        ),
+        spec(
+            "edit_dataset",
+            "Create or change a dataset",
+            Permission::Write,
+            false,
+            "Applies dataset edits (`import_files`, `import_folder`, `remove`, `set_expected`, `set_tag`, `rename`, `describe`; each an object with `op`) and saves the manifest once; on error nothing is written. With `create` (a name) a new manifest is made, never over an existing file. Images are referenced, not copied, and must lie under a root; ids are never reused.",
+            object(
+                json!({
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "create": {"type": "string", "description": "Name of a new dataset."},
+                    "edits": {"type": "array", "items": {"type": "object"}}
+                }),
+                &["dataset"],
+            ),
+        ),
+        spec(
+            "run_batch",
+            "Run a batch",
+            Permission::Run,
+            false,
+            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications. Changes no file and not the document's last run.",
+            object(
+                json!({
+                    "document": document(),
+                    "dataset": {"type": "string", "description": "Path of the manifest, under a root."},
+                    "input": {"type": "string"},
+                    "verdict": {"type": "string", "description": "Default: the workflow's only `core.bool` output."},
+                    "samples": {"type": "array", "items": {"type": "string"}, "description": "Sample ids, in run order; default: all."},
+                    "budget": budget.clone()
+                }),
+                &["document", "dataset", "input"],
+            ),
+        ),
+        spec(
             "placements_for_image",
             "Placements for an image",
             Permission::Read,

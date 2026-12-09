@@ -786,3 +786,118 @@ fn a_test_suite_cannot_name_a_workflow_outside_the_roots() {
     );
     assert_eq!(refused.code, "path-outside-roots");
 }
+
+#[test]
+fn datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart() {
+    let root = workspace("datasets");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(
+        &mut s,
+        "fixtured-inspection/fixtured_inspection.ovflow.json",
+    );
+    let read = call(
+        &mut s,
+        "read_dataset",
+        json!({"dataset": "fixtured-inspection/parts.ovdata.json", "filter": {"expected": "good"}}),
+    );
+    assert_eq!(read["schema"], "openvision.mcp.read_dataset");
+    assert_eq!(read["total"], 7);
+    assert_eq!(read["listed"], 3, "{read}");
+
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/parts.ovdata.json",
+               "input": "image_path", "verdict": "pass"}),
+    )["report"]
+        .clone();
+    assert_eq!(
+        report["counts"],
+        json!({"accepted": 3, "rejected": 2, "invalid": 2, "cancelled": 0}),
+        "{report}"
+    );
+    assert_eq!(report["agreement"]["defective_rejected"], 2);
+    let missing = report["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "missing")
+        .unwrap();
+    assert_eq!(missing["outcome"], "invalid");
+    assert!(
+        missing["reason"]
+            .as_str()
+            .unwrap()
+            .contains("localization-failed")
+    );
+
+    // A new dataset: created, filled, classified in one call.
+    let created = call(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "create": "Two",
+        "edits": [
+            {"op": "import_files", "files": ["nominal.pgm", "debris.pgm"]},
+            {"op": "set_expected", "sample": "s000002", "expected": "defective"}
+        ]}),
+    );
+    assert_eq!(created["total"], 2, "{created}");
+    assert_eq!(created["added"], json!(["s000001", "s000002"]));
+    // Never over an existing file; a failing edit writes nothing.
+    let again = fail(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "create": "Two"}),
+    );
+    assert_eq!(again.code, "already-exists");
+    let before = std::fs::read_to_string(root.join("fixtured-inspection/two.ovdata.json")).unwrap();
+    let unknown = fail(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json",
+               "edits": [{"op": "rename", "sample": "s000001", "name": "first"},
+                         {"op": "remove", "samples": ["s000009"]}]}),
+    );
+    assert_eq!(unknown.code, "unknown-sample", "{}", unknown.to_json());
+    assert_eq!(
+        std::fs::read_to_string(root.join("fixtured-inspection/two.ovdata.json")).unwrap(),
+        before
+    );
+
+    // Files outside the roots are neither imported nor run.
+    let outside = std::env::temp_dir().join("ov-mcp-outside.pgm");
+    std::fs::write(&outside, "P5").unwrap();
+    let refused = fail(
+        &mut s,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json",
+               "edits": [{"op": "import_files", "files": [outside.to_string_lossy()]}]}),
+    );
+    assert_eq!(refused.code, "path-outside-roots");
+    let mut linked = ov_session::Dataset::new("linked");
+    linked
+        .import_files(
+            &root.join("fixtured-inspection"),
+            std::slice::from_ref(&outside),
+        )
+        .unwrap();
+    linked
+        .save(&root.join("fixtured-inspection/linked.ovdata.json"))
+        .unwrap();
+    let refused = fail(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/linked.ovdata.json", "input": "image_path", "verdict": "pass"}),
+    );
+    assert_eq!(refused.code, "path-outside-roots");
+    let _ = std::fs::remove_file(outside);
+
+    // A run profile runs batches but does not write datasets.
+    let mut runner = service(&root, Permission::Run);
+    let denied = fail(
+        &mut runner,
+        "edit_dataset",
+        json!({"dataset": "fixtured-inspection/two.ovdata.json", "edits": []}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+}
