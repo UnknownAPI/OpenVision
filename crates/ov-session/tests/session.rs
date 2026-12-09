@@ -1772,3 +1772,103 @@ fn generated_positions_follow_expression_dependencies() {
 
 /// A problem's code, UTF-16 start, line and column.
 type Located<'a> = (&'a str, Option<u32>, Option<u32>, Option<u32>);
+
+#[test]
+fn a_file_changed_by_another_program_is_not_overwritten_by_an_ordinary_save() {
+    let project = TempProject::new("external");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    assert_eq!(s.disk_status().unwrap(), ov_session::DiskStatus::Unchanged);
+
+    // A local edit that is not saved yet.
+    s.apply(EditCommand::SetMetadata {
+        name: "mine".into(),
+        description: String::new(),
+    })
+    .unwrap();
+    // Meanwhile another program changes the file.
+    let mut theirs = ov_engine::Workflow::load(&project.workflow()).unwrap();
+    theirs.description = "changed outside".into();
+    theirs.save(&project.workflow()).unwrap();
+    let on_disk = std::fs::read(project.workflow()).unwrap();
+    let actual = match s.disk_status().unwrap() {
+        ov_session::DiskStatus::Modified { actual } => actual,
+        other => panic!("not detected: {other:?}"),
+    };
+    assert_eq!(actual, ov_engine::fnv1a64(&on_disk));
+
+    // The ordinary save is refused and writes nothing.
+    let error = s.save(None).unwrap_err();
+    assert!(
+        matches!(&error, SessionError::ExternallyModified { actual: a, .. } if *a == actual),
+        "{error:?}"
+    );
+    assert_eq!(ErrorView::from(&error).kind, "externally_modified");
+    assert_eq!(std::fs::read(project.workflow()).unwrap(), on_disk);
+    assert!(s.state().dirty);
+
+    // Reloading shows their version as one change; undo brings back the
+    // local edit, which is then unsaved again.
+    let revision = s.revision();
+    assert!(s.reload().unwrap());
+    assert_eq!(s.revision(), revision + 1);
+    let state = s.state();
+    assert_eq!(state.workflow.description, "changed outside");
+    assert!(!state.dirty && state.can_undo);
+    assert_eq!(s.disk_status().unwrap(), ov_session::DiskStatus::Unchanged);
+    s.undo().unwrap();
+    assert_eq!(s.state().workflow.name, "mine");
+    assert!(s.state().dirty);
+
+    // Saving now is the person's decision against a file they have seen:
+    // allowed, since the session read the current file when reloading.
+    s.save(None).unwrap();
+    let saved = ov_engine::Workflow::load(&project.workflow()).unwrap();
+    assert_eq!(saved.name, "mine");
+    assert_eq!(saved.description, "");
+
+    // Changed again outside: an explicit overwrite replaces it.
+    std::fs::write(
+        project.workflow(),
+        std::fs::read_to_string(project.workflow())
+            .unwrap()
+            .replace("\"mine\"", "\"other\""),
+    )
+    .unwrap();
+    assert!(matches!(
+        s.save(None),
+        Err(SessionError::ExternallyModified { .. })
+    ));
+    s.save_overwriting(None).unwrap();
+    assert_eq!(
+        ov_engine::Workflow::load(&project.workflow()).unwrap().name,
+        "mine"
+    );
+    assert_eq!(s.disk_status().unwrap(), ov_session::DiskStatus::Unchanged);
+}
+
+#[test]
+fn a_deleted_file_is_saved_again_and_save_as_is_not_a_conflict() {
+    let project = TempProject::new("deleted");
+    let mut s = session();
+    s.open(&project.workflow()).unwrap();
+    std::fs::remove_file(project.workflow()).unwrap();
+    assert_eq!(s.disk_status().unwrap(), ov_session::DiskStatus::Missing);
+    s.save(None).unwrap();
+    assert!(project.workflow().exists());
+    assert_eq!(s.disk_status().unwrap(), ov_session::DiskStatus::Unchanged);
+
+    // Saving under another name follows that file from then on.
+    let copy = project.0.join("copy.ovflow.json");
+    s.save(Some(&copy)).unwrap();
+    assert_eq!(s.disk_status().unwrap(), ov_session::DiskStatus::Unchanged);
+    // A reload of an unchanged file changes nothing and adds no undo step.
+    assert!(!s.reload().unwrap());
+    assert!(!s.state().can_undo);
+    let mut fresh = session();
+    assert_eq!(
+        fresh.disk_status().unwrap(),
+        ov_session::DiskStatus::Unsaved
+    );
+    assert!(matches!(fresh.reload(), Err(SessionError::NoPath)));
+}

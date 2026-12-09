@@ -211,12 +211,14 @@ ov run workflow.ovflow.json --json
 
 ## Not implemented
 
-- **No coordination with an open document.** `ov patch` works on the file.
-  If the workflow is open in the desktop application, the application
-  does not notice, and saving from it overwrites what the command wrote.
-  The check between reading and writing closes the window inside one
-  `ov patch`; it is not a lock. Live shared sessions belong to the
-  agent-accessibility milestone.
+- **No live coordination with an open document.** `ov patch` works on the
+  file. A desktop document open on the same file notices the change when
+  its window gets the focus or when it saves, and never overwrites it
+  without the person's decision
+  ([transactions.md](transactions.md#files-changed-by-other-programs)).
+  The check between reading and writing is not a lock: a change made
+  between a check and the rename is lost. Live shared sessions belong to
+  the agent-accessibility milestone.
 - JSON Schema documents for these outputs; the Rust types are the
   definition.
 - Queries for one element, or for what a node depends on; `ov inspect`

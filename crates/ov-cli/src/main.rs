@@ -448,23 +448,13 @@ fn inspect(
 /// Replaces `target` with `text` without ever leaving half a file: the
 /// text goes to a new file next to it, which then takes its place.
 fn write_replacing(target: &Path, text: &str) -> Result<(), Failure> {
-    let mut name = target
-        .file_name()
-        .map(|name| name.to_os_string())
-        .unwrap_or_default();
-    name.push(format!(".{}.tmp", std::process::id()));
-    let temporary = target.with_file_name(name);
     let failed = |error: std::io::Error| {
         Failure::new(
             "unwritable-file",
             format!("cannot write {}: {error}", target.display()),
         )
     };
-    std::fs::write(&temporary, text).map_err(failed)?;
-    std::fs::rename(&temporary, target).map_err(|error| {
-        let _ = std::fs::remove_file(&temporary);
-        failed(error)
-    })
+    ov_engine::write_replacing(target, text).map_err(failed)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -45,9 +45,10 @@ pub use testing::{
 };
 pub use trace::{TraceEvent, TraceEventKind, events as trace_events};
 pub use workflow::{
-    Binding, ForEachOperation, Graph, GraphMut, IfOperation, MatchCase, MatchOperation, Migration,
-    NodeDocument, NodeInstance, NodeKind, OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription,
-    OutputSource, RepeatOperation, Subgraph, TryOperation, Variable, VariableScope,
-    WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow, WorkflowFileError, WorkflowInput,
-    WorkflowOutput, backup_path, operations,
+    Binding, BodyChoices, BodyEditError, BodyRole, ForEachOperation, Graph, GraphMut, IfOperation,
+    MatchCase, MatchOperation, Migration, NodeDocument, NodeInstance, NodeKind,
+    OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription, OutputSource, RepeatOperation, Subgraph,
+    TryOperation, Variable, VariableScope, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow,
+    WorkflowFileError, WorkflowInput, WorkflowOutput, backup_path, file_hash, fnv1a64, operations,
+    write_replacing,
 };

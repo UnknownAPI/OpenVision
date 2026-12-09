@@ -15,6 +15,7 @@ import type { NodeLayout } from '$lib/bindings/NodeLayout';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
+import type { BodyChoices } from '$lib/bindings/BodyChoices';
 import type { OperationBody } from '$lib/bindings/OperationBody';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Variable } from '$lib/bindings/Variable';
@@ -97,6 +98,12 @@ export interface NodeView extends Record<string, unknown> {
    * them. Empty for a registered node.
    */
   bodies: OperationBody[];
+  /**
+   * What can be changed about those subgraphs (roles to add or leave
+   * empty, the type of case values), as the backend reports it. Null for a
+   * registered node.
+   */
+  bodyChoices: BodyChoices | null;
   /** The roles of the bodies the last run ran, in order (`then`, `case 1`, …). */
   ran: string[];
   /**
@@ -177,6 +184,7 @@ export interface GraphContent {
   definitions: { [id: string]: NodeDefinition | undefined };
   /** The subgraphs each of those operations can run. */
   bodies: { [id: string]: OperationBody[] | undefined };
+  bodyChoices: { [id: string]: BodyChoices | undefined };
   positions: { [id: string]: NodeLayout | undefined };
   viewport: Viewport;
 }
@@ -195,6 +203,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       nodeTypes: doc.node_types,
       definitions: doc.definitions,
       bodies: doc.bodies,
+      bodyChoices: doc.body_choices,
       positions: doc.layout.nodes,
       viewport: doc.layout.viewport,
     };
@@ -214,6 +223,7 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     nodeTypes: analysis?.node_types ?? {},
     definitions: analysis?.definitions ?? {},
     bodies: analysis?.bodies ?? {},
+    bodyChoices: analysis?.body_choices ?? {},
     positions: layout?.nodes ?? {},
     viewport: layout?.viewport ?? { x: 0, y: 0, zoom: 1 },
   };
@@ -348,6 +358,7 @@ export function projectGraph(
         nodeId,
         typeId,
         bodies: content.bodies[nodeId] ?? [],
+        bodyChoices: content.bodyChoices[nodeId] ?? null,
         ran: (report?.nested ?? []).map((nested) => nested.label ?? 'body'),
         iterations: iterationsOf(report),
         title: definition?.display_name ?? typeId,

@@ -7,6 +7,13 @@
       }
     ]
   },
+  "body_choices": {
+    "each": {
+      "case_type": null,
+      "removable": [],
+      "unused": []
+    }
+  },
   "can_redo": false,
   "can_undo": false,
   "definitions": {
@@ -201,6 +208,7 @@
   "subgraphs": {
     "check_width": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "deviation": {

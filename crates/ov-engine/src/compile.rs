@@ -21,8 +21,8 @@ use serde::Serialize;
 
 use crate::ops;
 use crate::workflow::{
-    Binding, Graph, MatchOperation, NodeInstance, NodeKind, Subgraph, Variable, VariableScope,
-    Workflow,
+    Binding, BodyChoices, Graph, MatchOperation, NodeInstance, NodeKind, Subgraph, Variable,
+    VariableScope, Workflow,
 };
 
 /// A validated workflow lowered to a linear, dependency-ordered list of
@@ -164,17 +164,24 @@ pub struct GraphAnalysis {
     /// The subgraphs every structured operation can run, in the order the
     /// node names them, whether or not they exist.
     pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
+    /// What an editor may change about those subgraphs.
+    pub body_choices: BTreeMap<NodeId, BodyChoices>,
 }
 
 /// One subgraph a structured operation can run.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct OperationBody {
     /// What the subgraph is to the node: `body`, `then`, `else`,
     /// `case <value>`, `default`. [`crate::NestedRun::label`] uses the same
     /// names.
     pub role: String,
     pub subgraph: SubgraphId,
+    /// For a case of a `match`: its value, by which it is changed or
+    /// removed (`set_body`).
+    #[cfg_attr(feature = "ts", ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub case: Option<Literal>,
 }
 
 /// Outcome of [`compile`].
@@ -196,6 +203,8 @@ pub struct CompileResult {
     /// The subgraphs the structured operations in the workflow's own graph
     /// can run.
     pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
+    /// What an editor may change about the subgraphs of each of them.
+    pub body_choices: BTreeMap<NodeId, BodyChoices>,
     /// The same for every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
 }
@@ -1626,6 +1635,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         variable_expressions: root.analysis.variable_expressions,
         definitions: root.analysis.definitions,
         bodies: root.analysis.bodies,
+        body_choices: root.analysis.body_choices,
         subgraphs: analyses,
     }
 }
@@ -1694,13 +1704,20 @@ fn compile_graph(
                 .kind
                 .bodies()
                 .into_iter()
-                .map(|(role, subgraph)| OperationBody {
+                .zip(instance.kind.body_cases())
+                .map(|((role, subgraph), case)| OperationBody {
                     role,
                     subgraph: subgraph.clone(),
+                    case: case.cloned(),
                 })
                 .collect();
             (id.clone(), bodies)
         })
+        .collect();
+    let body_choices: BTreeMap<NodeId, BodyChoices> = workflow
+        .nodes
+        .iter()
+        .filter_map(|(id, instance)| Some((id.clone(), instance.kind.body_choices()?)))
         .collect();
     for (id, instance) in workflow.nodes {
         let NodeKind::Node {
@@ -1943,6 +1960,7 @@ fn compile_graph(
                 variable_expressions,
                 definitions,
                 bodies: bodies.clone(),
+                body_choices: body_choices.clone(),
             },
             capabilities,
         };
@@ -1958,6 +1976,7 @@ fn compile_graph(
                 variable_expressions,
                 definitions,
                 bodies: bodies.clone(),
+                body_choices: body_choices.clone(),
             },
             capabilities,
         };
@@ -2139,6 +2158,7 @@ fn compile_graph(
                 variable_expressions,
                 definitions,
                 bodies: bodies.clone(),
+                body_choices: body_choices.clone(),
             },
             capabilities,
         };
@@ -2157,6 +2177,7 @@ fn compile_graph(
             variable_expressions,
             definitions,
             bodies: bodies.clone(),
+            body_choices: body_choices.clone(),
         },
         capabilities,
     }

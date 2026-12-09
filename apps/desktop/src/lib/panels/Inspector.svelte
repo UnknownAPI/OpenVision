@@ -18,6 +18,8 @@
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
+  import BodiesSection from './BodiesSection.svelte';
+  import OrderSection from './OrderSection.svelte';
 
   let { model }: { model: AppModel } = $props();
 
@@ -211,6 +213,9 @@
           Collapsed on canvas
         </label>
       </div>
+
+      <BodiesSection {model} {view} />
+      <OrderSection {model} node={view.nodeId} />
 
       {#if view.errors.length + view.warnings.length > 0}
         <div class="border-b p-2" data-testid="inspector-diagnostics">

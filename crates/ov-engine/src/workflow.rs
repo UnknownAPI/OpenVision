@@ -456,6 +456,55 @@ pub struct MatchCase {
     pub run: SubgraphId,
 }
 
+/// A role in which a structured operation runs a subgraph: `then`, `else`,
+/// `body`, `fallback`, `default` by name, or a case of a `match` by its
+/// value. In JSON a name is a string and a case `{"case": <literal>}`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum BodyRole {
+    Case { case: Literal },
+    Named(String),
+}
+
+impl std::fmt::Display for BodyRole {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            BodyRole::Named(name) => f.write_str(name),
+            BodyRole::Case { case } => write!(
+                f,
+                "case {}",
+                serde_json::to_string(case).unwrap_or_default()
+            ),
+        }
+    }
+}
+
+/// What an editor may change about the subgraphs of a structured
+/// operation, so that it needs no knowledge of the kinds of operation.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct BodyChoices {
+    /// Optional roles the node does not use now and could be given.
+    pub unused: Vec<String>,
+    /// Optional roles in use that can be left without a subgraph.
+    pub removable: Vec<String>,
+    /// For a node with cases: the type of their values. Cases can then be
+    /// added, given another subgraph and removed.
+    pub case_type: Option<Type>,
+}
+
+/// Why [`NodeKind::set_body`] refused.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum BodyEditError {
+    #[error("a `{kind}` node has no role `{role}`")]
+    UnknownRole { role: String, kind: &'static str },
+    #[error("the role `{role}` cannot be left without a subgraph")]
+    Required { role: String },
+    #[error("the node has no {case}")]
+    UnknownCase { case: String },
+}
+
 impl NodeKind {
     /// Every subgraph the node can run, with the role it has for the node:
     /// `body`, `then`, `else`, `case <value>`, `default`. A run reports
@@ -510,6 +559,110 @@ impl NodeKind {
             .into_iter()
             .map(|(_, subgraph)| subgraph)
             .collect()
+    }
+
+    /// The value of each case of a `match`, in the order of
+    /// [`NodeKind::bodies`]; `None` for every other role.
+    pub fn body_cases(&self) -> Vec<Option<&Literal>> {
+        match self {
+            NodeKind::Match(operation) => operation
+                .cases
+                .iter()
+                .map(|case| Some(&case.when))
+                .chain(operation.default.iter().map(|_| None))
+                .collect(),
+            other => other.bodies().iter().map(|_| None).collect(),
+        }
+    }
+
+    /// What can be changed about the subgraphs a structured operation runs;
+    /// `None` for a node that runs none.
+    pub fn body_choices(&self) -> Option<BodyChoices> {
+        let optional = |role: &str, present: bool| (role.to_owned(), present);
+        let (roles, case_type): (Vec<(String, bool)>, Option<Type>) = match self {
+            NodeKind::Node { .. } | NodeKind::Set { .. } => return None,
+            NodeKind::Call { .. } | NodeKind::ForEach(_) | NodeKind::Repeat(_) => {
+                (Vec::new(), None)
+            }
+            NodeKind::If(operation) => {
+                (vec![optional("else", operation.otherwise.is_some())], None)
+            }
+            NodeKind::Try(operation) => (
+                vec![optional("fallback", operation.fallback.is_some())],
+                None,
+            ),
+            NodeKind::Match(operation) => (
+                vec![optional("default", operation.default.is_some())],
+                Some(operation.ty.clone()),
+            ),
+        };
+        Some(BodyChoices {
+            unused: roles
+                .iter()
+                .filter(|(_, present)| !present)
+                .map(|(role, _)| role.clone())
+                .collect(),
+            removable: roles
+                .into_iter()
+                .filter(|(_, present)| *present)
+                .map(|(role, _)| role)
+                .collect(),
+            case_type,
+        })
+    }
+
+    /// Makes the node run `subgraph` in `role`, or with `None` no longer
+    /// run anything in it. A case of a `match` that does not exist yet is
+    /// added after the others; removing one removes the case. Whether the
+    /// subgraph exists and fits is for the caller and the compiler.
+    pub fn set_body(
+        &mut self,
+        role: &BodyRole,
+        subgraph: Option<SubgraphId>,
+    ) -> Result<(), BodyEditError> {
+        let kind = self.name();
+        let unknown = || BodyEditError::UnknownRole {
+            role: role.to_string(),
+            kind,
+        };
+        let required = |subgraph: Option<SubgraphId>| {
+            subgraph.ok_or_else(|| BodyEditError::Required {
+                role: role.to_string(),
+            })
+        };
+        match (&mut *self, role) {
+            (NodeKind::Match(operation), BodyRole::Case { case }) => {
+                let position = operation.cases.iter().position(|c| &c.when == case);
+                match (position, subgraph) {
+                    (Some(index), Some(subgraph)) => operation.cases[index].run = subgraph,
+                    (Some(index), None) => {
+                        operation.cases.remove(index);
+                    }
+                    (None, Some(subgraph)) => operation.cases.push(MatchCase {
+                        when: case.clone(),
+                        run: subgraph,
+                    }),
+                    (None, None) => {
+                        return Err(BodyEditError::UnknownCase {
+                            case: role.to_string(),
+                        });
+                    }
+                }
+            }
+            (_, BodyRole::Case { .. }) => return Err(unknown()),
+            (kind, BodyRole::Named(name)) => match (kind, name.as_str()) {
+                (NodeKind::Call { subgraph: body }, "body") => *body = required(subgraph)?,
+                (NodeKind::ForEach(operation), "body") => operation.body = required(subgraph)?,
+                (NodeKind::Repeat(operation), "body") => operation.body = required(subgraph)?,
+                (NodeKind::Try(operation), "body") => operation.body = required(subgraph)?,
+                (NodeKind::Try(operation), "fallback") => operation.fallback = subgraph,
+                (NodeKind::If(operation), "then") => operation.then = required(subgraph)?,
+                (NodeKind::If(operation), "else") => operation.otherwise = subgraph,
+                (NodeKind::Match(operation), "default") => operation.default = subgraph,
+                _ => return Err(unknown()),
+            },
+        }
+        Ok(())
     }
 
     /// Stable name of the kind of operation: `node` or the key the
@@ -965,12 +1118,55 @@ impl Workflow {
         Self::from_json(&text)
     }
 
+    /// Writes the workflow to `path` with [`write_replacing`]: a reader
+    /// sees either the old file or the new one, never half of it.
     pub fn save(&self, path: &Path) -> Result<(), WorkflowFileError> {
-        std::fs::write(path, self.to_json()?).map_err(|source| WorkflowFileError::Write {
+        write_replacing(path, &self.to_json()?).map_err(|source| WorkflowFileError::Write {
             path: path.to_path_buf(),
             source,
         })
     }
+}
+
+/// FNV-1a (64 bit) over `bytes`, written `fnv1a64:` and 16 hexadecimal
+/// digits. Detects that something changed; it is not a cryptographic hash
+/// and proves nothing about who changed it.
+pub fn fnv1a64(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("fnv1a64:{hash:016x}")
+}
+
+/// The hash of a file's bytes as [`fnv1a64`] gives it, `None` if the file
+/// does not exist. Unlike [`crate::content_hash`] it changes with the
+/// formatting too: it answers "is this still the file I read?".
+pub fn file_hash(path: &Path) -> std::io::Result<Option<String>> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(fnv1a64(&bytes))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Replaces `target` with `text` without ever leaving half a file: the
+/// text goes to a new file next to it, which then takes its place with a
+/// rename. Another process sees the old content or the new one. This is
+/// not a compare-and-swap: a writer that checked the file before calling
+/// this can still lose a change made between its check and the rename.
+pub fn write_replacing(target: &Path, text: &str) -> std::io::Result<()> {
+    let mut name = target
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_default();
+    name.push(format!(".{}.tmp", std::process::id()));
+    let temporary = target.with_file_name(name);
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(&temporary, target).inspect_err(|_| {
+        let _ = std::fs::remove_file(&temporary);
+    })
 }
 
 #[cfg(test)]

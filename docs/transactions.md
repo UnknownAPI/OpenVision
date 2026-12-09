@@ -241,6 +241,66 @@ This is the one command that changes an identifier, and it is a breaking
 change for whoever supplies the variable from outside (`ov run --var`). To
 change what is displayed, set `name` with `set_variable`.
 
+## Files changed by other programs
+
+A workflow file can be edited by several programs: the desktop
+application, `ov patch`, a text editor, a version-control checkout. They
+share no process, so OpenVision coordinates them through the file itself,
+optimistically:
+
+1. **Every writer knows what it read.** The editing session records the
+   hash of the file's bytes when it opens, saves or reloads it
+   (`fnv1a64:…`, `ov_engine::file_hash`). `ov patch` reads the file
+   and, with `--expect-hash`, compares its content hash with the one the
+   caller based the patch on.
+2. **Every writer checks immediately before writing.** An ordinary save
+   (`Session::save`) to the document's own file is refused with
+   `externally_modified` (`SessionError::ExternallyModified`, with the
+   expected and the actual hash) when the file is not what the session
+   last read or wrote; nothing is written. `ov patch` reads the file again
+   before writing and refuses (`file-changed`) if it changed meanwhile.
+3. **Every writer replaces the file whole.** The text goes to a temporary
+   file next to it, which then takes its place by a rename
+   (`ov_engine::write_replacing`, used by `Workflow::save`, the session
+   and `ov patch`). A reader sees the old file or the new one, never half
+   of one.
+4. **Replacing a changed file is an explicit decision.**
+   `Session::save_overwriting` (the desktop's *Overwrite*) writes without
+   the check.
+
+The desktop asks the session (`disk_status`) whenever its window gets the
+focus. A changed file is reloaded at once if the window has no unsaved
+changes, with a notice. With unsaved changes it shows a banner — *Reload*,
+*Overwrite*, *Keep editing* — and an ordinary save shows the same banner.
+*Reload* (`Session::reload`) replaces the workflow with the file's version
+as **one undoable change**: undo brings back what was shown, including the
+unsaved edits, so reloading loses nothing. After a reload the session has
+seen the file, so saving the restored version is no longer refused — the
+person has made the choice with both versions in front of them.
+
+Limits, stated plainly:
+
+- The check and the rename are two steps. A program that writes between
+  them loses its change. There is no file lock and no cross-process
+  compare-and-swap; a lock file is possible later but helps only programs
+  that honour it.
+- Detection happens on focus and on save; the application does not watch
+  the file. A change made while the window keeps the focus is noticed at
+  the next save.
+- The hash is not cryptographic: it detects accidental change, not
+  tampering, and records nothing about who changed the file.
+- The layout sidecar is not checked: it holds positions only, and the
+  last writer wins.
+- Live shared sessions, where several clients edit one document through
+  one session, are planned with the agent-access milestone.
+
+Tests: `a_file_changed_by_another_program_is_not_overwritten_by_an_ordinary_save`,
+`a_deleted_file_is_saved_again_and_save_as_is_not_a_conflict`
+(`crates/ov-session/tests/session.rs`),
+`a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save`
+(`crates/ov-cli/tests/cli.rs`, with the real `ov patch`), and
+`src/lib/state/disk.test.ts` in the desktop.
+
 ## Not implemented
 
 - Inlining a call (the inverse of extraction).
@@ -248,6 +308,6 @@ change what is displayed, set `name` with `set_variable`.
 - References to things other than created nodes and the subgraphs created
   with them.
 - A patch from a diff of two workflow files.
-- Coordination between a patch applied to a file and a document open in
-  the desktop application: the application only notices on its next edit
-  that *its own session* changed; it does not watch files.
+- Live coordination between a patch applied to a file and a document
+  open in the desktop application: the file is checked on focus and on
+  save (see above), not watched.

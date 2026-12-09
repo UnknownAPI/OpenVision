@@ -5,6 +5,7 @@
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
@@ -153,6 +154,8 @@ export class AppModel {
     this.run = null;
     this.selection = [];
     this.imageSelection = null;
+    this.diskConflict = false;
+    this.notice = null;
     this.documentEpoch += 1;
   }
 
@@ -209,6 +212,62 @@ export class AppModel {
     await this.#guard(async () => {
       this.doc = await this.#backend.saveDocument(null);
     });
+    // Another program changed the file: nothing was written. The person
+    // decides between their version and the file's.
+    if (this.error?.kind === 'externally_modified') this.diskConflict = true;
+  }
+
+  /**
+   * Set when the document's file was changed by another program while
+   * this window has unsaved edits, or a save was refused because of such a
+   * change. Cleared by reloading, overwriting or dismissing.
+   */
+  diskConflict = $state(false);
+  /** A short message about something done for the person, such as a reload. */
+  notice = $state<string | null>(null);
+
+  /**
+   * Asks the backend whether the file is still what the document was read
+   * from (on window focus). Without unsaved edits a changed file is
+   * reloaded; with them the person is asked.
+   */
+  async checkDisk(): Promise<void> {
+    if (!this.doc || this.doc.path === null) return;
+    let status: DiskStatus | null = null;
+    await this.#guard(async () => {
+      status = await this.#backend.diskStatus();
+    });
+    if ((status as DiskStatus | null)?.status !== 'modified') return;
+    if (this.doc.dirty) {
+      this.diskConflict = true;
+      return;
+    }
+    await this.reloadFromDisk();
+    this.notice = 'The file was changed by another program and has been reloaded. Undo shows the previous version.';
+  }
+
+  /** Shows the file's version; undo brings back the one that was shown. */
+  async reloadFromDisk(): Promise<void> {
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.#accept(await this.#backend.reloadDocument());
+        this.diskConflict = false;
+      }),
+    );
+  }
+
+  /** Replaces the changed file with this window's version: the person's decision. */
+  async overwriteDisk(): Promise<void> {
+    await this.#guard(async () => {
+      this.doc = await this.#backend.saveDocument(null, true);
+      this.diskConflict = false;
+    });
+  }
+
+  /** Keeps working on this version; the next save asks again. */
+  dismissDiskConflict(): void {
+    this.diskConflict = false;
+    if (this.error?.kind === 'externally_modified') this.error = null;
   }
 
   async saveAs(): Promise<void> {
@@ -231,21 +290,30 @@ export class AppModel {
   }
 
   /**
-   * Sends one edit command; the returned snapshot replaces the document. A
-   * command that edits a graph applies to the graph that is shown.
+   * Sends one edit command, or several as one change; the returned
+   * snapshot replaces the document. A command that edits a graph applies
+   * to the graph that is shown.
    */
-  async edit(command: EditCommand): Promise<boolean> {
+  async edit(command: EditCommand | EditCommand[]): Promise<boolean> {
     const scope = this.scope;
-    const whole =
-      command.op === 'set_metadata' ||
-      command.op === 'set_subgraph' ||
-      command.op === 'remove_subgraph' ||
-      command.op === 'add_operation' ||
-      command.op === 'within';
-    const sent: EditCommand = scope === null || whole ? command : { op: 'within', subgraph: scope, command };
+    const scoped = (command: EditCommand): EditCommand => {
+      const whole =
+        command.op === 'set_metadata' ||
+        command.op === 'set_subgraph' ||
+        command.op === 'remove_subgraph' ||
+        command.op === 'add_operation' ||
+        command.op === 'within';
+      return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
+    };
     return this.#inOrder(async () => {
       const edited = await this.#guard(async () => {
-        this.#accept(await this.#backend.applyEdit(sent, this.doc?.revision ?? null));
+        const revision = this.doc?.revision ?? null;
+        // Several commands are one change: one revision, one undo step.
+        this.#accept(
+          Array.isArray(command)
+            ? await this.#backend.applyEdits(command.map(scoped), revision)
+            : await this.#backend.applyEdit(scoped(command), revision),
+        );
       });
       // The document changed without this window knowing: show what it is
       // now. The edit was not applied and the message says why.

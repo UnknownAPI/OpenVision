@@ -133,8 +133,15 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   (`ov_engine::rewrite_expression`); never edit expression text with
   string replacement.
 - The frontend sends document changes one at a time, each with the
-  revision it shows (`AppModel.#inOrder`); do not call `applyEdit`, `undo`
-  or `redo` of the backend around it.
+  revision it shows (`AppModel.#inOrder`); do not call `applyEdit`,
+  `applyEdits`, `undo` or `redo` of the backend around it. Several
+  commands that are one change for the person go as one batch.
+- What an editor may change about a structured operation comes from
+  `DocumentState::body_choices` and is sent as `set_body`; the frontend
+  does not build `NodeInstance`s for operations.
+- An ordinary save never replaces a workflow file another program
+  changed (`externally_modified`); overwriting is an explicit, separate
+  call. Every writer of workflow files uses `ov_engine::write_replacing`.
 - `ov … --json` prints exactly one JSON document on stdout with `schema`
   and `schema_version`, also on failure; text for people goes to stderr.
   Exit codes: 0 yes, 1 carried out and the answer is no, 2 could not be
@@ -164,6 +171,6 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs seven scenarios. The connection-drag step of the first has
+- `pnpm e2e` runs eight scenarios. The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

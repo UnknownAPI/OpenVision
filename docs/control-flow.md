@@ -257,9 +257,13 @@ kinds.
   subgraph. After a run the row that ran is marked.
 - A loop shows how many iterations its last run ran (`×3`), including the
   ones the report does not list.
-- Not available in the editor yet: changing which subgraphs a node runs,
-  adding or removing cases of a `match`, changing the matched type, and the
+- The inspector's *Subgraphs* section changes which subgraph a node runs
+  in each role, adds and removes optional roles (`else`, `fallback`,
+  `default`) and adds and removes cases of a `match` by value, creating an
+  empty subgraph in the same change when asked. It knows no kind of
+  operation: what it offers is `DocumentState::body_choices`, and every
+  change is `set_body`. *Runs after* edits `after` (`set_order`).
+- Not available in the editor yet: changing the matched type and the
   fields of a loop (`item`, `index`, `carry`, `keep`, `stop`,
-  `max_iterations`). These need `replace_node`, which programs and tests
-  use; the editor has no form for it. The results of single iterations are
-  not shown either (M3.7).
+  `max_iterations`) or `attempts` of a `try`. These need `replace_node`,
+  which programs, patches and tests use.

@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import type { Backend } from '$lib/backend/api';
 import { decodePreview, type Preview } from '$lib/backend/preview';
 import type { Catalog } from '$lib/bindings/Catalog';
+import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
@@ -115,8 +116,32 @@ export class FakeBackend implements Backend {
   getDocument = () => this.#answer('getDocument', [], () => this.doc);
   newDocument = () => this.#answer('newDocument', [], () => (this.doc = fixtures.emptyDocument()));
   openDocument = (path: string) => this.#answer('openDocument', [path], () => this.doc);
-  saveDocument = (path: string | null) =>
-    this.#answer('saveDocument', [path], () => (this.doc = { ...this.doc, path: path ?? this.doc.path, dirty: false, layout_dirty: false }));
+  /** What `diskStatus` answers: tests set `modified` to simulate another program. */
+  disk: DiskStatus = { status: 'unchanged' };
+  /** The file's version `reloadDocument` shows; by default the document itself. */
+  onDisk: DocumentState | null = null;
+  saveDocument = (path: string | null, overwrite = false) =>
+    this.#answer('saveDocument', overwrite ? [path, overwrite] : [path], () => {
+      if (path === null && !overwrite && this.disk.status === 'modified') {
+        throw {
+          kind: 'externally_modified',
+          message: `${this.doc.path} was changed by another program since it was opened or saved here; reload it, or overwrite it explicitly`,
+          diagnostics: [],
+        };
+      }
+      this.disk = { status: 'unchanged' };
+      return (this.doc = { ...this.doc, path: path ?? this.doc.path, dirty: false, layout_dirty: false });
+    });
+  diskStatus = () => this.#answer('diskStatus', [], () => this.disk);
+  reloadDocument = () =>
+    this.#answer('reloadDocument', [], () => {
+      const next = structuredClone(this.onDisk ?? this.doc);
+      next.revision = this.doc.revision + 1;
+      next.dirty = false;
+      next.can_undo = true;
+      this.disk = { status: 'unchanged' };
+      return (this.doc = next);
+    });
   applyEdit = (command: unknown, expectedRevision: number | null) =>
     this.#answer('applyEdit', [command, expectedRevision], () => {
       if (expectedRevision !== null && expectedRevision !== this.doc.revision) {
@@ -131,6 +156,22 @@ export class FakeBackend implements Backend {
       next.dirty = true;
       next.can_undo = true;
       this.onEdit?.(next, command);
+      return (this.doc = next);
+    });
+  applyEdits = (commands: unknown[], expectedRevision: number | null) =>
+    this.#answer('applyEdits', [commands, expectedRevision], () => {
+      if (expectedRevision !== null && expectedRevision !== this.doc.revision) {
+        throw {
+          kind: 'stale_revision',
+          message: `the document is at revision ${this.doc.revision}, not ${expectedRevision}: it changed since it was read`,
+          diagnostics: [],
+        };
+      }
+      const next = structuredClone(this.doc);
+      next.revision += 1;
+      next.dirty = true;
+      next.can_undo = true;
+      for (const command of commands) this.onEdit?.(next, command);
       return (this.doc = next);
     });
   /** What `connectionCandidates` answers. Tests may replace it. */

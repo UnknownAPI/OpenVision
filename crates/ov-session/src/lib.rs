@@ -28,7 +28,7 @@ pub use patch::{
     summarize,
 };
 pub use session::{
-    Catalog, CatalogFunction, CatalogNode, CatalogOperation, DocumentState, ErrorView,
+    Catalog, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus, DocumentState, ErrorView,
     ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PortDirection,
     PortRef, RunJob, RunOutcome, RunProgressView, RunView, Session, SessionError, UNDO_LIMIT,
 };

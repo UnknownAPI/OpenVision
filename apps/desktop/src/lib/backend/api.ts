@@ -6,6 +6,7 @@
 
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
@@ -27,14 +28,27 @@ export interface Backend {
   getDocument(): Promise<DocumentState>;
   newDocument(): Promise<DocumentState>;
   openDocument(path: string): Promise<DocumentState>;
-  /** `null` saves to the document's current path. */
-  saveDocument(path: string | null): Promise<DocumentState>;
+  /**
+   * `null` saves to the document's current path. Refused with
+   * `externally_modified` when another program changed the file, unless
+   * `overwrite` says the person decided to replace it.
+   */
+  saveDocument(path: string | null, overwrite?: boolean): Promise<DocumentState>;
+  /** Whether the document's file is still what was read or written. */
+  diskStatus(): Promise<DiskStatus>;
+  /** Replaces the document with its file; one change that undo reverts. */
+  reloadDocument(): Promise<DocumentState>;
   /**
    * `expectedRevision` is the revision of the document the edit was made
    * on; the backend refuses the edit (`stale_revision`) if the document
    * has changed since.
    */
   applyEdit(command: EditCommand, expectedRevision: number | null): Promise<DocumentState>;
+  /**
+   * Applies several commands as one change: one revision and one undo
+   * step, or nothing if any of them is refused.
+   */
+  applyEdits(commands: EditCommand[], expectedRevision: number | null): Promise<DocumentState>;
   /**
    * The ports a connection starting at this port could end at, judged by the
    * compiler. `subgraph` is the graph the port is in; `null` is the

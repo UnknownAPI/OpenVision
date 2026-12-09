@@ -31,13 +31,7 @@ pub const INSPECTION_SCHEMA_VERSION: u32 = 1;
 /// between reading and writing; it is not a cryptographic hash and proves
 /// nothing about who wrote a file.
 pub fn content_hash(workflow: &Workflow) -> Result<String, WorkflowFileError> {
-    let text = workflow.to_json()?;
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    Ok(format!("fnv1a64:{hash:016x}"))
+    Ok(crate::workflow::fnv1a64(workflow.to_json()?.as_bytes()))
 }
 
 /// An input port of a node as the workflow uses it.
@@ -257,6 +251,7 @@ pub fn inspect(
         variable_expressions: compiled.variable_expressions,
         definitions: compiled.definitions,
         bodies: compiled.bodies,
+        body_choices: compiled.body_choices,
     };
     let empty = GraphAnalysis::default();
     let mut counts = Counts {

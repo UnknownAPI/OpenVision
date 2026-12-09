@@ -367,3 +367,170 @@ fn the_catalog_lists_the_structured_operations() {
         assert_eq!(s.state().workflow.nodes.len(), 1);
     }
 }
+
+#[test]
+fn branches_and_cases_of_an_existing_node_are_changed_with_set_body() {
+    let mut s = session();
+    guarded_division(&mut s);
+    let choices = &s.state().body_choices[&node("safe")];
+    assert!(choices.unused.is_empty());
+    assert_eq!(choices.removable, ["else"]);
+    assert_eq!(choices.case_type, None);
+
+    // Without `else` the `if` cannot produce its output: a diagnostic, not
+    // a refusal. One undo step brings the branch back.
+    s.apply(command(
+        json!({"op": "set_body", "node": "safe", "role": "else", "subgraph": null}),
+    ))
+    .unwrap();
+    let state = s.state();
+    assert!(!state.valid);
+    assert_eq!(state.body_choices[&node("safe")].unused, ["else"]);
+    s.undo().unwrap();
+    assert!(s.state().valid);
+
+    // Refused, without any change: `then` is required, `if` has no `body`,
+    // the subgraph must exist.
+    let revision = s.revision();
+    let refused = |s: &mut Session, value: serde_json::Value| match s.apply(command(value)) {
+        Err(SessionError::Edit(error)) => error.code(),
+        other => panic!("not refused: {other:?}"),
+    };
+    assert_eq!(
+        refused(
+            &mut s,
+            json!({"op": "set_body", "node": "safe", "role": "then", "subgraph": null})
+        ),
+        "invalid-body"
+    );
+    assert_eq!(
+        refused(
+            &mut s,
+            json!({"op": "set_body", "node": "safe", "role": "body", "subgraph": "safe_then"})
+        ),
+        "invalid-body"
+    );
+    assert_eq!(
+        refused(
+            &mut s,
+            json!({"op": "set_body", "node": "safe", "role": "else", "subgraph": "nowhere"})
+        ),
+        "unknown-subgraph"
+    );
+    assert_eq!(s.revision(), revision);
+
+    // Swapping the branches runs the multiplication when `b` is not zero.
+    s.transact(
+        None,
+        vec![
+            command(
+                json!({"op": "set_body", "node": "safe", "role": "then", "subgraph": "safe_else"}),
+            ),
+            command(
+                json!({"op": "set_body", "node": "safe", "role": "else", "subgraph": "safe_then"}),
+            ),
+        ],
+    )
+    .unwrap();
+    assert_eq!(float(&s.run().unwrap(), "q"), 18.0);
+}
+
+#[test]
+fn cases_of_a_match_are_added_changed_and_removed_by_value() {
+    let mut s = session();
+    s.apply(command(
+        json!({"op": "add_operation", "operation": "match", "within": null, "id": "pick", "position": null}),
+    ))
+    .unwrap();
+    let state = s.state();
+    let cases: Vec<Option<Literal>> = state.bodies[&node("pick")]
+        .iter()
+        .map(|body| body.case.clone())
+        .collect();
+    assert_eq!(
+        cases,
+        [Some(Literal::Bool(true)), Some(Literal::Bool(false))]
+    );
+    let choices = &state.body_choices[&node("pick")];
+    assert_eq!(choices.case_type.as_ref().unwrap().to_string(), "core.bool");
+    assert_eq!(choices.unused, ["default"]);
+
+    // Removing a case leaves `false` uncovered.
+    s.apply(command(
+        json!({"op": "set_body", "node": "pick", "role": {"case": false}, "subgraph": null}),
+    ))
+    .unwrap();
+    let codes: Vec<&str> = s.state().diagnostics.iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"match-not-exhaustive"), "{codes:?}");
+
+    // A case added back with a new subgraph is one change and one undo step.
+    s.transact(
+        None,
+        vec![
+            command(json!({"op": "set_subgraph", "id": "when_false", "name": "", "description": ""})),
+            command(json!({"op": "set_body", "node": "pick", "role": {"case": false}, "subgraph": "when_false"})),
+        ],
+    )
+    .unwrap();
+    let state = s.state();
+    let roles: Vec<(&str, &str)> = state.bodies[&node("pick")]
+        .iter()
+        .map(|body| (body.role.as_str(), body.subgraph.as_str()))
+        .collect();
+    assert_eq!(
+        roles,
+        [("case true", "pick_true"), ("case false", "when_false")]
+    );
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "match-not-exhaustive")
+    );
+    s.undo().unwrap();
+    assert!(
+        !s.state()
+            .workflow
+            .subgraphs
+            .contains_key(&subgraph("when_false"))
+    );
+    s.redo().unwrap();
+
+    // A case value must be of the matched type, and only cases that exist
+    // can be removed.
+    for (role, code) in [
+        (json!({"case": "yes"}), "invalid-case"),
+        (json!({"case": 3}), "invalid-case"),
+    ] {
+        match s.apply(command(
+            json!({"op": "set_body", "node": "pick", "role": role, "subgraph": "pick_true"}),
+        )) {
+            Err(SessionError::Edit(error)) => assert_eq!(error.code(), code),
+            other => panic!("not refused: {other:?}"),
+        }
+    }
+    s.apply(command(
+        json!({"op": "set_body", "node": "pick", "role": {"case": true}, "subgraph": null}),
+    ))
+    .unwrap();
+    match s.apply(command(
+        json!({"op": "set_body", "node": "pick", "role": {"case": true}, "subgraph": null}),
+    )) {
+        Err(SessionError::Edit(error)) => assert_eq!(error.code(), "invalid-body"),
+        other => panic!("not refused: {other:?}"),
+    }
+
+    // The default covers what no case does.
+    s.apply(command(
+        json!({"op": "set_body", "node": "pick", "role": "default", "subgraph": "pick_true"}),
+    ))
+    .unwrap();
+    let state = s.state();
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "match-not-exhaustive")
+    );
+    assert_eq!(state.body_choices[&node("pick")].removable, ["default"]);
+}

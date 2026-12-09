@@ -283,7 +283,7 @@ is scored by the engine, not by the agent:
 | Measure | Source |
 | --- | --- |
 | Workflow validity | compiler diagnostics |
-| Functional correctness, inspection accuracy, false accept and reject rates | test suite and dataset validation (Milestone 4) |
+| Functional correctness, inspection accuracy, false accept and reject rates | test suite and dataset validation (dataset milestone, 8) |
 | Execution performance | `ov bench` |
 | Graph complexity | node, binding and expression counts |
 | Robustness, reproducibility | repeated runs, perturbed inputs; replay of the recorded commands |
@@ -307,7 +307,7 @@ is fixed; when each starts is a planning decision recorded in the
 | **A1 — agent-ready services** | element queries, summary, dependencies and subgraph extraction; diagnostic data fields; examples, constraints and port documentation; JSON Schemas; execution trace and durable image references; test-suite commands; completion as a backend query; a headless way to drive a session from outside a Rust process | Milestone 2 |
 | **A2 — MCP server and safety** | `ov-mcp` adapter; permission classes, approval, workspaces, previews, budgets, audit trail; compact graph form; the desktop sends revisions | A1 |
 | **A3 — embedded assistant** | provider interface and first providers as extensions; proposal workflow in the desktop; agent tool, context and knowledge contributions | A2 |
-| **A4 — agent evaluation** | task format, harness, scripted baseline agent, reference tasks | A2; Milestone 4 for dataset measures |
+| **A4 — agent evaluation** | task format, harness, scripted baseline agent, reference tasks | A2; the dataset milestone (8) for dataset measures |
 
 Not planned until something concrete needs it: a textual workflow DSL,
 per-node tools, agents with access to hardware or deployment.

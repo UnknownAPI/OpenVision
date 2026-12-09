@@ -18,14 +18,37 @@
     ],
     "verdict": [
       {
+        "case": "every",
         "role": "case every",
         "subgraph": "every_within"
       },
       {
+        "case": "mean",
         "role": "case mean",
         "subgraph": "mean_within"
       }
     ]
+  },
+  "body_choices": {
+    "each": {
+      "case_type": null,
+      "removable": [],
+      "unused": []
+    },
+    "stats": {
+      "case_type": null,
+      "removable": [
+        "fallback"
+      ],
+      "unused": []
+    },
+    "verdict": {
+      "case_type": "example.inspection_mode",
+      "removable": [],
+      "unused": [
+        "default"
+      ]
+    }
   },
   "can_redo": false,
   "can_undo": false,
@@ -512,6 +535,7 @@
   "subgraphs": {
     "every_within": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "all": {
@@ -553,6 +577,13 @@
             "subgraph": "judge"
           }
         ]
+      },
+      "body_choices": {
+        "judge": {
+          "case_type": null,
+          "removable": [],
+          "unused": []
+        }
       },
       "definitions": {
         "judge": {
@@ -656,6 +687,7 @@
     },
     "judge": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "deviation": {
@@ -691,6 +723,7 @@
     },
     "mean_within": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "ok": {
@@ -712,6 +745,7 @@
     },
     "no_statistics": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "zero": {
@@ -731,6 +765,7 @@
     },
     "statistics": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "high": {

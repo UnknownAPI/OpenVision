@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ov_core::{NodeId, PortId, Registry, SubgraphId};
 use ov_session::{
-    Catalog, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
+    Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
     LayoutUpdate, PortDirection, PortRef, RunProgressView, RunView, Session, SessionError,
     encode_preview, parse_preview_request,
 };
@@ -66,10 +66,35 @@ fn open_document(state: State<'_, AppState>, path: String) -> CommandResult<Docu
     Ok(session.state())
 }
 
+/// Saves the document. An ordinary save is refused (`externally_modified`)
+/// when another program changed the file; `overwrite` is the person's
+/// explicit decision to replace it anyway.
 #[tauri::command(async)]
-fn save_document(state: State<'_, AppState>, path: Option<String>) -> CommandResult<DocumentState> {
+fn save_document(
+    state: State<'_, AppState>,
+    path: Option<String>,
+    overwrite: Option<bool>,
+) -> CommandResult<DocumentState> {
     let mut session = state.session();
-    session.save(path.as_deref().map(Path::new)).map_err(view)?;
+    let path = path.as_deref().map(Path::new);
+    if overwrite.unwrap_or(false) {
+        session.save_overwriting(path).map_err(view)?;
+    } else {
+        session.save(path).map_err(view)?;
+    }
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn disk_status(state: State<'_, AppState>) -> CommandResult<DiskStatus> {
+    state.session().disk_status().map_err(view)
+}
+
+/// Replaces the document with its file as one change that undo reverts.
+#[tauri::command(async)]
+fn reload_document(state: State<'_, AppState>) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session.reload().map_err(view)?;
     Ok(session.state())
 }
 
@@ -84,6 +109,21 @@ fn apply_edit(
     // edit made from an outdated view is refused instead of applied.
     session
         .transact(expected_revision, vec![command])
+        .map_err(view)?;
+    Ok(session.state())
+}
+
+#[tauri::command(async)]
+fn apply_edits(
+    state: State<'_, AppState>,
+    commands: Vec<EditCommand>,
+    expected_revision: Option<u64>,
+) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    // Several commands that make one change for the person: one revision,
+    // one undo step, or nothing.
+    session
+        .transact(expected_revision, commands)
         .map_err(view)?;
     Ok(session.state())
 }
@@ -245,6 +285,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             open_document,
             save_document,
             apply_edit,
+            apply_edits,
+            disk_status,
+            reload_document,
             connection_candidates,
             check_expression,
             undo,

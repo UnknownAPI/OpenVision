@@ -13,6 +13,18 @@
       }
     ]
   },
+  "body_choices": {
+    "again": {
+      "case_type": null,
+      "removable": [],
+      "unused": []
+    },
+    "first": {
+      "case_type": null,
+      "removable": [],
+      "unused": []
+    }
+  },
   "can_redo": false,
   "can_undo": false,
   "definitions": {
@@ -157,6 +169,7 @@
   "subgraphs": {
     "scale": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "times": {

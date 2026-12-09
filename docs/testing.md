@@ -115,12 +115,15 @@ is created from the library, the breadcrumbs lead back, and the saved
 workflow, the layout sidecar and `ov run --json` on the saved file agree
 with the application.
 
-`branches.mjs`, 19 checks, opens a workflow with an `if` and a `match`: both
+`branches.mjs`, 28 checks, opens a workflow with an `if` and a `match`: both
 are drawn from derived definitions and list their subgraphs; a run marks
 the branch that ran; with a divisor of zero the dividing branch does not run
 and the run completes; a branch is opened from the node; an `if` is added
-from the library with its two subgraphs and removed again by one undo; the
-saved file and `ov run --json` agree with the application.
+from the library with its two subgraphs and removed again by one undo; in
+the inspector a case is added to the `match` with a new subgraph and
+removed by one undo, its default is given another subgraph and undone, and
+the `if` is ordered after the `match`; the saved file and `ov run --json`
+agree with the application.
 
 `loops.mjs`, 18 checks, opens `examples/width-tolerances`: the `for_each`
 is drawn with the ports derived from its body; a run shows the verdict and
@@ -128,6 +131,15 @@ the number of iterations; a changed run value changes the result; the body
 is opened from the node; a loop is added from the library with its body and
 removed again by one undo; the saved file and `ov run --json` agree with
 the application.
+
+`cancel-and-conflict.mjs`, 15 checks: a workflow with a loop of 50 million
+iterations is run, its counts grow in the status bar, it is cancelled from
+the toolbar, ends as `cancelled` within seconds with an invalid output, and
+the next run completes; then the workflow name is edited without saving,
+the real `ov patch` changes the file, the window shows the conflict banner
+on focus, an ordinary save leaves the patched file untouched, *Reload*
+shows the patch, undo brings the local edit back, and saving then writes
+it.
 
 `subgraphs.mjs` also selects a node, extracts it into a new subgraph,
 checks that the workflow is valid and computes the same result, and undoes

@@ -18,9 +18,9 @@ use ov_core::{
     SubgraphId, Type, TypeVarId, VariableId, core_types,
 };
 use ov_engine::{
-    Binding, ForEachOperation, GraphMut, IfOperation, MatchCase, MatchOperation, NodeInstance,
-    NodeKind, RepeatOperation, Subgraph, TryOperation, Variable, Workflow, WorkflowInput,
-    WorkflowOutput, operation_definition,
+    Binding, BodyRole, ForEachOperation, GraphMut, IfOperation, MatchCase, MatchOperation,
+    NodeInstance, NodeKind, RepeatOperation, Subgraph, TryOperation, Variable, Workflow,
+    WorkflowInput, WorkflowOutput, operation_definition,
 };
 use serde::{Deserialize, Serialize};
 
@@ -62,6 +62,17 @@ pub enum EditCommand {
     ReplaceNode {
         node: NodeId,
         with: NodeInstance,
+    },
+    /// Chooses the subgraph a structured operation runs in one of its
+    /// roles (`then`, `else`, `body`, `fallback`, `default`, or a case of
+    /// a `match` given as `{"case": <value>}`), or with `subgraph: null`
+    /// leaves an optional role empty and removes a case. A case that does
+    /// not exist yet is added. Which roles a node has and which of them
+    /// may be empty is in `DocumentState::body_choices`.
+    SetBody {
+        node: NodeId,
+        role: BodyRole,
+        subgraph: Option<SubgraphId>,
     },
     /// Adds a structured operation together with new, empty subgraphs for
     /// it to run: `if` with a `then` and an `else`, `match` on a boolean
@@ -231,6 +242,10 @@ pub enum EditError {
     UnknownOperation(String),
     #[error("this command does not edit a graph and cannot be applied within a subgraph")]
     NotAGraphCommand,
+    #[error("node `{node}`: {reason}")]
+    InvalidBody { node: NodeId, reason: String },
+    #[error("node `{node}`: the case value does not fit: {reason}")]
+    InvalidCase { node: NodeId, reason: String },
     #[error(transparent)]
     InvalidId(#[from] IdError),
 }
@@ -255,6 +270,8 @@ impl EditError {
             EditError::SubgraphInUse { .. } => "subgraph-in-use",
             EditError::UnknownOperation(_) => "unknown-operation",
             EditError::NotAGraphCommand => "not-a-graph-command",
+            EditError::InvalidBody { .. } => "invalid-body",
+            EditError::InvalidCase { .. } => "invalid-case",
             EditError::InvalidId(_) => "invalid-id",
         }
     }
@@ -645,6 +662,36 @@ fn apply_to_graph(
             if matches!(inputs.get(&port), Some(Binding::Connection { .. })) {
                 inputs.remove(&port);
             }
+        }
+        EditCommand::SetBody {
+            node,
+            role,
+            subgraph,
+        } => {
+            if let Some(subgraph) = &subgraph {
+                if !subgraphs.contains_key(subgraph) {
+                    return Err(EditError::UnknownSubgraph(subgraph.clone()));
+                }
+            }
+            let instance = instance_mut(workflow.nodes, &node)?;
+            if let (BodyRole::Case { case }, Some(choices)) = (&role, instance.kind.body_choices())
+            {
+                if let Some(ty) = &choices.case_type {
+                    registry.value_from_literal(case, ty).map_err(|error| {
+                        EditError::InvalidCase {
+                            node: node.clone(),
+                            reason: error.to_string(),
+                        }
+                    })?;
+                }
+            }
+            instance
+                .kind
+                .set_body(&role, subgraph)
+                .map_err(|error| EditError::InvalidBody {
+                    node,
+                    reason: error.to_string(),
+                })?;
         }
         EditCommand::SetOrder { node, after } => {
             for other in &after {

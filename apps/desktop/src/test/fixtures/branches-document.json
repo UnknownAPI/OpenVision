@@ -2,6 +2,7 @@
   "bodies": {
     "by_mode": [
       {
+        "case": "binary",
         "role": "case binary",
         "subgraph": "multiply"
       },
@@ -20,6 +21,22 @@
         "subgraph": "multiply"
       }
     ]
+  },
+  "body_choices": {
+    "by_mode": {
+      "case_type": "std.image.threshold_mode",
+      "removable": [
+        "default"
+      ],
+      "unused": []
+    },
+    "safe": {
+      "case_type": null,
+      "removable": [
+        "else"
+      ],
+      "unused": []
+    }
   },
   "can_redo": false,
   "can_undo": false,
@@ -196,6 +213,7 @@
   "subgraphs": {
     "divide": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "op": {
@@ -214,6 +232,7 @@
     },
     "multiply": {
       "bodies": {},
+      "body_choices": {},
       "definitions": {},
       "node_types": {
         "op": {

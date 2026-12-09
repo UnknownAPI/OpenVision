@@ -74,6 +74,12 @@ async function main() {
   const value = (id) => `(${q(`${tid(`result-${id}`)} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
   const validity = (id) => `(${q(`${tid(`result-${id}`)} td:nth-child(4)`)}?.innerText.trim() ?? '')`;
   const run = () => page.click('[title="Run the workflow (F5)"]');
+  const choose = (selector, value) =>
+    page.evaluate(`(() => {
+      const select = ${q(selector)};
+      select.value = ${JSON.stringify(value)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
   const ran = (node) =>
     page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${tid(`node-${node}`)} [data-ran="true"]`)})].map((e) => e.getAttribute('data-open-subgraph')).join(',')`);
 
@@ -130,12 +136,40 @@ async function main() {
   await page.waitFor(`${count('.ov-node')} === 2 && ${q(tid('library-subgraph-if_then'))} === null`, 'the undo');
   check((await status()).includes('0 errors'), 'one undo step removes the node and its subgraphs');
 
+  console.log('change the cases of the match and the order of the if in the inspector');
+  await page.click(`${tid('node-by_mode')} .truncate`);
+  await page.waitFor(`${q(tid('inspector-bodies'))} !== null && ${text(tid('body-0'))}.includes('case binary')`, 'the subgraphs of the match in the inspector');
+  check(await page.evaluate(`${q(tid('body-remove-1'))} !== null`), 'the default can be removed: the backend says it is optional');
+  await choose('[aria-label="Value of the new case"]', 'binary_inverse');
+  await page.click(tid('case-add-button'));
+  await page.waitFor(`${q(tid('library-subgraph-by_mode_binary_inverse'))} !== null`, 'the new case and its subgraph');
+  check((await page.evaluate(text(`${tid('node-by_mode')} ${tid('bodies')}`))).includes('case binary_inverse'), 'the node lists the new case');
+  check((await status()).includes('error'), 'its empty subgraph does not produce the outputs: reported');
+  await shot('14-branches-case-added');
+  await page.click('[aria-label="Undo"]');
+  await page.waitFor(`${q(tid('library-subgraph-by_mode_binary_inverse'))} === null`, 'the undo of the case');
+  check((await status()).includes('0 errors'), 'one undo step removes the case and its subgraph');
+  await choose(tid('body-select-1'), 'multiply');
+  await page.waitFor(`${q(tid('body-select-1'))}?.value === 'multiply'`, 'the default to run the multiplication');
+  check(true, 'the default runs another subgraph');
+  await page.click('[aria-label="Undo"]');
+  await page.waitFor(`${q(tid('body-select-1'))}?.value === 'divide'`, 'the undo of the default');
+  check(true, 'undo restores the subgraph of the default');
+
+  await page.click(`${tid('node-safe')} .truncate`);
+  await page.waitFor(`${q(tid('order-add'))} !== null && ${text(tid('inspector-order'))}.includes('Only after')`, 'the order of the if in the inspector');
+  await choose(tid('order-add'), 'by_mode');
+  await page.waitFor(`${q(tid('order-by_mode'))} !== null`, 'the if to run after the match');
+  check((await status()).includes('0 errors'), 'an order without a cycle is valid');
+
   console.log('save, then run the saved file with the CLI');
   await page.click('[aria-label="Save"]');
   await page.waitFor(`${text(tid('status-bar'))}.includes('Saved')`, 'the save to finish');
   const saved = JSON.parse(readFileSync(workflowPath, 'utf8'));
   check(saved.nodes.safe.if.then === 'divide' && saved.nodes.safe.if.else === 'multiply', 'the saved workflow stores the if by the ids of its subgraphs');
   check(saved.nodes.by_mode.match.cases[0].when === 'binary' && saved.subgraphs.if_then === undefined, 'and the match with its cases; nothing of the undone edit');
+  check(saved.nodes.by_mode.match.cases.length === 1 && saved.nodes.by_mode.match.default === 'divide', 'nothing of the undone case or default');
+  check(JSON.stringify(saved.nodes.safe.after) === '["by_mode"]', 'the order set in the inspector is saved');
   const cli = JSON.parse(execFileSync(CLI, ['run', workflowPath, '--input', 'b=0', '--json'], { encoding: 'utf8' }));
   const safe = cli.nodes.find((node) => node.node === 'safe');
   check(cli.status === 'completed' && cli.outputs.q.value === 0, 'the CLI result equals the one shown in the application');

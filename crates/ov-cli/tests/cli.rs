@@ -1720,3 +1720,84 @@ fn every_example_has_one_canonical_form_and_one_content_hash() {
         );
     }
 }
+
+/// `ov patch` and an open desktop document edit the same file: the patch
+/// is not lost to an ordinary save of the document, the document can show
+/// it without losing its own unsaved edit, and only an explicit overwrite
+/// replaces it.
+#[test]
+fn a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save() {
+    use ov_session::{DiskStatus, EditCommand, Session, SessionError};
+    use std::sync::Arc;
+
+    let dir = std::env::temp_dir().join(format!("ov-cli-conflict-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for file in [WORKFLOW, "foreground_ratio.ovflow.layout.json"] {
+        std::fs::copy(example(file), dir.join(file)).unwrap();
+    }
+    let path = dir.join(WORKFLOW);
+    let patch = dir.join("rename.ovpatch.json");
+    std::fs::write(
+        &patch,
+        r#"{"format": "openvision.patch", "format_version": 1, "policy": "executable",
+            "operations": [{"op": "set_binding", "node": "threshold", "port": "threshold",
+                            "binding": {"const": 77}}]}"#,
+    )
+    .unwrap();
+
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    let mut session = Session::new(Arc::new(registry));
+    session.open(&path).unwrap();
+    // An unsaved edit in the document ...
+    let edit: EditCommand =
+        serde_json::from_str(r#"{"op": "set_metadata", "name": "local edit", "description": ""}"#)
+            .unwrap();
+    session.apply(edit).unwrap();
+
+    // ... while `ov patch` changes the file.
+    let output = ov(&[
+        "patch",
+        path.to_str().unwrap(),
+        patch.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let patched = std::fs::read(&path).unwrap();
+    assert!(matches!(
+        session.disk_status().unwrap(),
+        DiskStatus::Modified { .. }
+    ));
+
+    // The ordinary save refuses and the patched file is untouched.
+    assert!(matches!(
+        session.save(None),
+        Err(SessionError::ExternallyModified { .. })
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), patched);
+
+    // Reloading shows the patch; undo brings the local edit back on top
+    // of the version before the patch, as the person had it.
+    session.reload().unwrap();
+    let threshold = |session: &Session| {
+        serde_json::to_value(&session.workflow().nodes[&ov_core::NodeId::new("threshold").unwrap()])
+            .unwrap()["inputs"]["threshold"]
+            .clone()
+    };
+    assert_eq!(threshold(&session), serde_json::json!({"const": 77}));
+    session.undo().unwrap();
+    assert_eq!(session.workflow().name, "local edit");
+
+    // Saving now is a decision made after the patch was shown: the file
+    // is the one the session read when reloading, so nothing is refused.
+    session.save(None).unwrap();
+    let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(saved["name"], "local edit");
+}

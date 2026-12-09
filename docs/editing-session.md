@@ -34,7 +34,10 @@ session.save(None)?;
 | `catalog()` | Extensions, types, node definitions and expression functions registered in the backend, and a description of the expression language (operators with precedence, literal and reference forms, keywords, limits). |
 | `state()` | A `DocumentState` snapshot (see below). Validates the workflow. |
 | `new_document()`, `open(path)`, `close_document()` | Replace the document. History, run results and images are dropped. |
-| `save(path)` | Writes the workflow and the layout; `None` saves in place. |
+| `save(path)` | Writes the workflow and the layout; `None` saves in place. A save to the document's own file is refused with `externally_modified` when another program changed the file since the session read or wrote it ([transactions.md](transactions.md#files-changed-by-other-programs)). |
+| `save_overwriting(path)` | The same without that check: for an explicit decision to replace the changed file. |
+| `disk_status()` | `unsaved`, `unchanged`, `modified` (with the hash of the file now) or `missing`. Read-only. |
+| `reload()` | Replaces the workflow with what its file says now, as one change that undo reverts. |
 | `apply(command)` | One semantic edit. All-or-nothing. |
 | `transact(expected_revision, commands)` | Several edits as one change: one revision and one undo step, or — if any command is rejected — no change at all. Each command sees the result of those before it. With `Some(revision)` the batch is refused (`stale_revision`) unless the document is still at that revision; a client that edits from a state it read earlier passes it; the desktop application does, with every edit ([transactions.md](transactions.md)). |
 | `apply_patch(patch)` / `check_patch(patch)` | A transaction as a versioned document with references to what it creates and a validation policy; `check_patch` evaluates it without changing anything ([transactions.md](transactions.md#patches)). |
@@ -54,7 +57,10 @@ whole `workflow`, the whole `layout`, the `diagnostics` of validating the
 current workflow, `valid` (no error diagnostics), `layout_warning`,
 `node_types` (the concrete types the compiler resolved for every node's ports
 and type parameters, and the type of every expression bound to a port),
-`variable_expressions` (the type of every variable's source expression) and
+`variable_expressions` (the type of every variable's source expression),
+`definitions` and `bodies` of the structured operations, `body_choices`
+(for each of them the optional roles it could be given or left without,
+and the type of its case values: what `set_body` accepts) and
 `migrated_from` (set while a file upgraded from an
 older format has not been saved).
 
@@ -84,6 +90,7 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_subgraph` / `remove_subgraph` | `id`, `name`, `description` / `id` ([subgraphs.md](subgraphs.md#editing)) |
 | `within` | `subgraph`, `command` — a graph command applied inside a subgraph |
 | `replace_node` | `node`, `with` — replaces what a node is and its bindings, keeping id, position and references ([control-flow.md](control-flow.md#editing)) |
+| `set_body` | `node`, `role` (`"then"`, `"else"`, `"body"`, `"fallback"`, `"default"` or `{"case": <value>}`), `subgraph` — the subgraph a structured operation runs in that role; `null` leaves an optional role empty or removes a case; a new case value adds one. Refused with `invalid-body` (unknown role, a required role left empty, a case that does not exist), `invalid-case` (a value not of the matched type), `unknown-subgraph` |
 | `add_operation` | `operation`, `within`, optional `id`, optional `position` — an `if`, `match`, `for_each`, `repeat` or `try` together with new subgraphs |
 | `rename_variable` | `id`, `to` — changes the identifier and every binding, expression and `set` node that names it ([transactions.md](transactions.md#renaming-a-variable)) |
 | `extract_subgraph` | `nodes`, `subgraph`, optional `name`, `description`, `node`, `within` — moves nodes into a new subgraph and calls it in their place ([transactions.md](transactions.md#extracting-a-subgraph)) |

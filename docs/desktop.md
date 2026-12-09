@@ -78,8 +78,10 @@ document and shows the reason ([transactions.md](transactions.md)).
 and returns its result:
 
 `get_catalog`, `get_document`, `new_document`, `open_document`,
-`save_document`, `apply_edit`, `undo`, `redo`, `update_layout`,
-`run_workflow`, `cancel_run`, `get_last_run`.
+`save_document` (with `overwrite` for the person's explicit decision),
+`disk_status`, `reload_document`, `apply_edit`, `apply_edits` (several
+commands as one change), `undo`, `redo`, `update_layout`, `run_workflow`,
+`run_progress`, `cancel_run`, `get_last_run`.
 
 - Every command runs on a worker thread, never on the UI thread.
 - `run_workflow` holds the session lock only to prepare and to store the run;
@@ -294,27 +296,28 @@ Stated so that nothing here is mistaken for more than it is.
 - **Expressions draw no wires.** A node output read by an expression orders
   execution but is not shown as an edge; the editor lists what is read.
   There is no syntax highlighting.
-- **Branches are created, not rewired.** An `if` or `match` is added from
-  the library with new empty subgraphs and its branches are opened from the
-  node ([control-flow.md](control-flow.md#in-the-desktop-editor)). Changing
-  which subgraphs it runs, or the cases and the type of a `match`, has no
-  form in the editor yet.
-- **Subgraphs show no run results.** A subgraph can be opened, edited,
-  created and called ([subgraphs.md](subgraphs.md#in-the-desktop-editor)),
-  but status, values and timings are shown on the workflow's own graph only.
-  Selected nodes are extracted into a new subgraph from the library
-  (*Extract selection into subgraph*,
-  [transactions.md](transactions.md#extracting-a-subgraph)); `after` cannot
-  be edited.
+- **The matched type of a `match` and the bounds of loops have no form.**
+  The inspector changes the subgraph of every role of a structured
+  operation, adds and removes optional roles and cases (*Subgraphs*
+  section, driven by `body_choices` from the backend), and edits the
+  explicit order (*Runs after*). The type a `match` compares, `attempts` of
+  a `try` and the bounds of loops are changed with `replace_node`
+  (commands, patches).
 - **Patches have no user interface.** They are applied through the session
-  API; the window would notice one only through the revision check.
+  API or `ov patch`. A patch written to the open file is noticed when the
+  window gets the focus or saves: without unsaved changes the document is
+  reloaded, with them a banner offers *Reload* (undoable), *Overwrite* and
+  *Keep editing*; an ordinary save never replaces the changed file
+  ([transactions.md](transactions.md#files-changed-by-other-programs)).
 - **Layout changes are not undoable.**
 - **Constants exist for serializable types only.** Images and opaque
   extension values must be connected or bound to a workflow input.
 - **Structure types come from extensions.** They cannot be defined in the
   editor yet.
-- **No progress during a run**, and results appear only when it finishes. A
-  run can be cancelled; nodes observe cancellation between steps.
+- **Progress is counts only**, and results appear when the run finishes. A
+  run can be cancelled from the toolbar (verified end to end with a long
+  loop, `e2e/cancel-and-conflict.mjs`); nodes observe cancellation between
+  steps, and a node that does not poll is not interrupted.
 - **Image viewer:** nearest-neighbour previews, 8-bit formats, no overlays,
   no histogram, no side-by-side comparison; pixel values are read from the
   preview, so for a subsampled image they are those of the sampled pixel.

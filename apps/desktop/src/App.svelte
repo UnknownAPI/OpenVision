@@ -60,7 +60,8 @@
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
+<!-- Another program may have changed the file while the window was in the background. -->
+<svelte:window onkeydown={keydown} onfocus={() => void model.checkDisk()} />
 
 <div class="flex h-full flex-col">
   <Toolbar {model} />
@@ -77,6 +78,26 @@
         {/each}
       </div>
       <button title="Dismiss" aria-label="Dismiss" onclick={() => model.dismissError()}><X class="size-3.5" /></button>
+    </div>
+  {/if}
+  {#if model.diskConflict}
+    <div
+      class="ov-text flex shrink-0 flex-wrap items-center gap-2 border-b border-warning/50 bg-warning/10 px-3 py-1.5 text-xs"
+      role="alert"
+      data-testid="disk-conflict"
+    >
+      <span class="min-w-0 flex-1">
+        <span class="font-semibold">The file was changed by another program.</span>
+        This window has unsaved changes. Reload shows the file's version (undo brings yours back); Overwrite replaces the file with yours.
+      </span>
+      <button class="border px-2 py-0.5 hover:bg-accent" data-testid="disk-reload" onclick={() => model.reloadFromDisk()}>Reload</button>
+      <button class="border px-2 py-0.5 hover:bg-accent" data-testid="disk-overwrite" onclick={() => model.overwriteDisk()}>Overwrite</button>
+      <button class="border px-2 py-0.5 hover:bg-accent" data-testid="disk-keep" onclick={() => model.dismissDiskConflict()}>Keep editing</button>
+    </div>
+  {:else if model.notice}
+    <div class="ov-text flex shrink-0 items-center gap-2 border-b bg-accent/40 px-3 py-1 text-xs" role="status" data-testid="notice">
+      <span class="min-w-0 flex-1">{model.notice}</span>
+      <button title="Dismiss" aria-label="Dismiss notice" onclick={() => (model.notice = null)}><X class="size-3.5" /></button>
     </div>
   {/if}
   <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">

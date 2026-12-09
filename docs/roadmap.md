@@ -148,20 +148,14 @@ step starts is not decided; the order is.
 | A1 — agent-ready services | Element queries, dependency extraction; data fields on diagnostics; examples, constraints and port documentation in metadata; JSON Schemas; durable image references; test-suite commands; completion as a backend query; driving a session from outside a Rust process. Delivered with Milestone 3: workflow summary (`ov inspect`), extraction of a subgraph (`extract_subgraph`), execution trace (`ov run --trace / --events`) | partial |
 | A2 — MCP server and safety | Thin MCP adapter over the session and engine; permission classes, approval, isolated workspaces, audit trail; a compact form that is read back. Delivered with Milestone 3: patches with dry runs, run budgets, the read-only compact projection, the desktop sends revisions with its edits | partial |
 | A3 — embedded assistant | Provider-neutral model interface with providers as extensions; proposal workflow in the desktop; agent tool, context and knowledge contributions from extensions | open |
-| A4 — agent evaluation | Task format, harness scored by the engine, scripted baseline agent, reference tasks | open; dataset measures need Milestone 4 |
+| A4 — agent evaluation | Task format, harness scored by the engine, scripted baseline agent, reference tasks | open; dataset measures need the dataset milestone (8) |
 
 Not planned until something concrete needs it: a textual workflow DSL,
 one tool per node type, agents with access to hardware or deployment.
 
-## Later: space and geometry
-
-Geometry types; coordinate frames and transforms; fixtures; units;
-interactive ROIs; overlays in the viewer. (Previously listed under
-Milestone 2.)
-
 ## Milestone 3 — visual programming, composition and control flow
 
-Complete except for the criterion marked **partial** below. Increments:
+Complete; criterion 8 was completed in M4.0. Increments:
 M3.0 baseline and execution architecture · M3.1 subgraphs and nested
 execution · M3.2 lazy conditionals and match · M3.3 bounded loops and
 collection operations · M3.4 state, effects, errors and budgets ·
@@ -174,11 +168,8 @@ only; nothing has been pushed, so CI has not run.
 
 **Deferred, with the reason:**
 
-- Criterion 8 is partial: an existing branching node cannot be given other
-  branches or cases in the editor, and `after` cannot be edited there.
-  Both are possible through `replace_node` and `set_order` (commands,
-  patches, tests); only the editor's controls are missing. Planned with
-  the next desktop work, before Milestone 4's dataset views.
+- Criterion 8 was partial at the end of the milestone and was completed
+  as the first increment of Milestone 4 (M4.0): see its row.
 - From the desktop-debugging list of the specification (not acceptance
   criteria): values of local variables as such, image previews inside
   subgraphs, breakpoints and stepping, and progress beyond counts are not
@@ -203,7 +194,7 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 | 5 | Subgraph-local scope is isolated | done | `a_subgraph_sees_nothing_of_the_graph_that_runs_it`, `a_subgraph_has_constants_and_execution_variables_but_no_configuration`; session `candidates_and_expressions_are_checked_inside_a_subgraph` |
 | 6 | Invalid recursion is detected | done | `recursion_is_rejected_whether_direct_or_indirect`; at run time `the_call_depth_is_limited` |
 | 7 | Subgraphs appear dynamically in the node library | done | `subgraphs.test.ts` "lists the subgraphs in the library, adds calls and creates new ones"; e2e `subgraphs.mjs` "the library lists the new subgraph" |
-| 8 | Users can navigate and edit nested graphs | partial | open from a node, the inspector or the library; breadcrumbs; every panel and every edit follows the shown graph (`subgraphs.test.ts`; e2e `subgraphs.mjs`). Branching nodes list their subgraphs and open them (e2e `branches.mjs`). Run results of a chosen subgraph run on the canvas (`trace.test.ts`, e2e `components.mjs`). Missing: editing `after`, changing the branches or cases of an existing node in the editor |
+| 8 | Users can navigate and edit nested graphs | done (M4.0) | open from a node, the inspector or the library; breadcrumbs; every panel and every edit follows the shown graph (`subgraphs.test.ts`; e2e `subgraphs.mjs`). Branching nodes list their subgraphs and open them (e2e `branches.mjs`). Run results of a chosen subgraph run on the canvas (`trace.test.ts`, e2e `components.mjs`). Completed in M4.0: the inspector changes the subgraph of every role, adds and removes optional roles (`else`, `fallback`, `default`) and cases of a `match` by value, and edits `after` — all through `set_body` / `set_order`, as described by the backend (`body_choices`): session `branches_and_cases_of_an_existing_node_are_changed_with_set_body`, `cases_of_a_match_are_added_changed_and_removed_by_value`; `bodies.test.ts`; e2e `branches.mjs` (case added and undone, default changed and undone, order saved) |
 | 9 | Compatible node groups can be extracted into reusable subgraphs | done | `extract_subgraph`: `nodes_are_extracted_into_a_subgraph_and_everything_is_reconnected` (inputs and outputs derived, bindings, expressions, orderings and published outputs reconnected, ids and arrangement kept, same results, one undo step, also inside a subgraph), `an_extraction_that_would_not_be_equivalent_changes_nothing`; desktop: `e2e/subgraphs.mjs`. Inlining is not implemented (deferred, [transactions.md](transactions.md#not-implemented)) |
 | 10 | Conditional branches execute lazily | done | `only_the_chosen_branch_runs`, `an_if_without_else_runs_nothing_when_the_condition_is_false`; session `an_if_is_added_with_its_subgraphs_filled_and_run`, `select_computes_both_values_where_if_runs_one_subgraph` (the eager `std.logic.select` fails where `if` completes); CLI `branches_run_lazily_from_the_command_line_and_say_which_one_ran`; e2e `branches.mjs` |
 | 11 | Inactive branches cannot perform side effects | done | `the_branch_that_is_not_chosen_can_neither_fail_nor_count` (a panicking node and a counter in the branch not taken: no failure, no count), `only_the_chosen_branch_runs` (the probe of the other branch never logs); capabilities of the node are those of all branches (`a_branch_may_read_the_condition_and_capabilities_are_those_of_all_branches`) |
@@ -243,22 +234,96 @@ Status values as for Milestone 2: **done**, **partial**, **open**.
 | 45 | AI-native architecture requirements remain satisfied | done | every operation added in M3 is an `EditCommand` or a session/engine function with a headless test; patches, dry runs, inspection and the compact projection are reachable without a GUI (`the_component_inspection_is_patched_validated_and_rerun_without_a_gui`); diagnostics, edit errors, patch errors and CLI failures have stable codes; `everything_in_the_catalog_is_described`; no model provider anywhere |
 | 46 | Documentation accurately reflects implementation and limitations | done | [subgraphs.md](subgraphs.md), [control-flow.md](control-flow.md), [state-and-effects.md](state-and-effects.md), [transactions.md](transactions.md), [machine-interface.md](machine-interface.md), [tracing.md](tracing.md), each with a list of what is not implemented; ADR 0019 and 0020; this table |
 
-## Milestone 4 — data and validation
+## Milestone 4 — spatial vision foundations
 
-Project manifest and lockfile; datasets; dataset-driven validation with
-classification and measurement statistics; image and geometry assertions;
-performance baselines; reports.
+In progress. Geometry, physical quantities, coordinate frames, fixtures,
+regions of interest, transformations and overlays as platform concepts.
+Increments: M4.0 M3 closure and baseline · M4.1 quantities and geometry ·
+M4.2 frames and transformations · M4.3 fixtures and image spatial
+metadata · M4.4 regions of interest · M4.5-internal (named **M4.V** here,
+to keep it apart from the agent-access milestone 4.5) overlays and the
+spatial desktop · M4.6 measurements and the extension proof · M4.7 the
+fixtured-inspection demonstration · M4.8 hardening and acceptance.
 
-## Milestone 5 — devices and runtime
+Verified on Windows only. Status values: **done**, **partial**, **open**.
 
-Logical-device abstraction with virtual camera; async nodes; event-driven and
-streaming execution; serializable plan and standalone runtime export; first
-real camera and communication integrations.
+| # | Criterion | Status | Evidence / what is missing |
+| --- | --- | --- | --- |
+| 1 | The remaining M3 editor criterion is completed | done | M3 row 8 above |
+| 2 | External workflow changes cannot be silently overwritten by ordinary desktop saves | done | a save checks the hash of the file's bytes recorded at open/save/reload and refuses with `externally_modified`; overwrite is explicit; reload is one undoable change ([transactions.md](transactions.md#files-changed-by-other-programs)): session `a_file_changed_by_another_program_is_not_overwritten_by_an_ordinary_save`, `a_deleted_file_is_saved_again_and_save_as_is_not_a_conflict`; CLI `a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save` (real `ov patch`); `disk.test.ts`; e2e `cancel-and-conflict.mjs`. Not a lock: a write between check and rename is lost (documented) |
+| 3 | Desktop cancellation is verified | done | e2e `cancel-and-conflict.mjs`: a 50-million-iteration loop is cancelled from the toolbar after its counts grow, ends as `cancelled` with an invalid output, and the next run completes |
+| 4 | Previous workflows remain compatible | open | |
+| 5 | Physical quantities support explicit units | open | |
+| 6 | Compatible units convert correctly | open | |
+| 7 | Incompatible dimensions produce diagnostics | open | |
+| 8 | Geometry types participate in the existing type system | open | |
+| 9 | Geometry constructors enforce documented invariants | open | |
+| 10 | Foundational geometry operations execute correctly | open | |
+| 11 | Geometry has explicit coordinate-frame identity where required | open | |
+| 12 | Frame relationships are validated | open | |
+| 13 | Nested frames resolve correctly | open | |
+| 14 | Transform direction is unambiguous | open | |
+| 15 | Valid transformations compose correctly | open | |
+| 16 | Valid transformations invert correctly | open | |
+| 17 | Invalid transformations produce structured errors | open | |
+| 18 | Static fixtures work | open | |
+| 19 | Dynamic fixtures work | open | |
+| 20 | Nested fixtures work | open | |
+| 21 | Invalid fixtures cannot silently reuse stale poses | open | |
+| 22 | Spatial metadata propagates through supported image operations | open | |
+| 23 | ROI types can be registered and inspected | open | |
+| 24 | ROIs can bind to variables and upstream values | open | |
+| 25 | Fixture-relative ROIs follow component translation | open | |
+| 26 | Fixture-relative ROIs follow component rotation | open | |
+| 27 | ROI visibility and clipping behavior are explicit | open | |
+| 28 | ROI rasterization produces correct masks | open | |
+| 29 | Interactive rectangle editing works | open | |
+| 30 | Interactive rotated rectangle editing works | open | |
+| 31 | Interactive circle editing works | open | |
+| 32 | ROI editing supports undo and redo | open | |
+| 33 | Overlays remain separate from image pixels | open | |
+| 34 | Overlays render in the correct coordinate frame | open | |
+| 35 | Coordinate frames and fixtures can be inspected in the desktop | open | |
+| 36 | Nested execution image and spatial results can be inspected | open | |
+| 37 | Measurements carry appropriate quantity and unit information | open | |
+| 38 | Physical measurements require appropriate calibration | open | |
+| 39 | Tolerance checks distinguish rejected and invalid results | open | |
+| 40 | An independent extension demonstrates spatial extensibility | open | |
+| 41 | Spatial values work inside generic collections and subgraphs | open | |
+| 42 | Spatial values are accessible through machine-readable interfaces | open | |
+| 43 | Spatial edits can be applied through structured patches | open | |
+| 44 | Compact workflow representations support spatial information | open | |
+| 45 | The fixtured inspection example executes successfully | open | |
+| 46 | Translated and rotated component cases are tested | open | |
+| 47 | Missing localization and invalid ROI cases are tested | open | |
+| 48 | CLI and desktop produce equivalent semantic results | open | |
+| 49 | Image ownership remains correct | open | |
+| 50 | Relevant performance and memory measurements are documented | open | |
+| 51 | Previous automated tests remain passing | open | |
+| 52 | New backend and frontend tests pass | open | |
+| 53 | Desktop end-to-end scenarios pass on available platforms | open | |
+| 54 | Documentation reflects actual behavior and limitations | open | |
 
-## Milestone 6 — open extension modes
+## Later milestones
 
-C ABI plugins, WebAssembly, external-process extensions, Python; frontend
-extension points; extension registry.
+Numbered as the project plan numbers them; contents are plans, not
+commitments.
+
+- **4.5 — agent access:** MCP adapter over the session and engine, live
+  shared sessions between clients, programmatic retrieval of intermediate
+  image previews and spatial context.
+- **5:** basic dataset browsing and image playback; breakpoints and
+  stepping in the desktop.
+- **7 — calibration:** target detection, calibration optimisation, lens
+  distortion, calibration uncertainty, wizards.
+- **8 — datasets:** project manifest, dataset management, dataset-driven
+  validation with classification and measurement statistics, image and
+  geometry assertions, reports.
+- **Devices and runtime:** logical devices with a virtual camera, async
+  nodes, event-driven and streaming execution, serializable plan and
+  standalone runtime, first camera and communication integrations.
+- **Open extension modes:** C ABI plugins, WebAssembly, external-process
+  extensions, Python; frontend extension points; extension registry.
 
 ## Rejected approaches
 

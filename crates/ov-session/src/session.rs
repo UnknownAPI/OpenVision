@@ -11,7 +11,7 @@ use ov_core::{
     TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
-    Binding, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
+    Binding, BodyChoices, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
     OperationBody, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
     WorkflowFileError, backup_path, binding_dependencies, compile, expression_language,
     expression_position,
@@ -150,6 +150,9 @@ pub struct DocumentState {
     /// The subgraphs each of those nodes can run, with the role each has
     /// for the node (`then`, `else`, `case 0`, …).
     pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
+    /// What an editor may change about those subgraphs: roles that can be
+    /// added or left empty, and the type of case values (`set_body`).
+    pub body_choices: BTreeMap<NodeId, BodyChoices>,
     /// `node_types`, `variable_expressions`, `definitions` and `bodies` of
     /// every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
@@ -267,6 +270,20 @@ pub enum SessionError {
     StaleImage(ImageHandle),
     #[error("the run belongs to a document that is no longer open; its results were discarded")]
     Superseded,
+    #[error(
+        "{} was changed by another program since it was opened or saved here; \
+         reload it, or overwrite it explicitly",
+        path.display()
+    )]
+    ExternallyModified {
+        path: PathBuf,
+        /// The hash of the file when this session last read or wrote it.
+        expected: Option<String>,
+        /// Its hash now.
+        actual: String,
+    },
+    #[error("cannot read {}: {message}", path.display())]
+    DiskRead { path: PathBuf, message: String },
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -295,6 +312,8 @@ impl From<&SessionError> for ErrorView {
             SessionError::NothingToRedo => "nothing_to_redo",
             SessionError::StaleImage(_) => "stale_image",
             SessionError::Superseded => "superseded",
+            SessionError::ExternallyModified { .. } => "externally_modified",
+            SessionError::DiskRead { .. } => "disk_read",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
@@ -327,6 +346,23 @@ impl Prepared {
         // Just pushed.
         self.effects.last().ok_or(EditError::NotAGraphCommand)
     }
+}
+
+/// Whether the file of a document is still what the session read or wrote.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum DiskStatus {
+    /// The document has no file yet.
+    Unsaved,
+    Unchanged,
+    /// Another program changed the file; `actual` is the hash of its bytes
+    /// now (`fnv1a64:…`).
+    Modified {
+        actual: String,
+    },
+    /// The file no longer exists. Saving creates it again.
+    Missing,
 }
 
 /// How far the run in progress has come. Counts of what has happened; a
@@ -409,6 +445,11 @@ pub struct Session {
     /// the current one and not saved since.
     migrated_from: Option<u32>,
     path: Option<PathBuf>,
+    /// Hash of the bytes of the workflow file as this session last read or
+    /// wrote them (`ov_engine::file_hash`). A save compares it with the
+    /// file first, so that a change made by another program is not
+    /// silently overwritten.
+    disk_hash: Option<String>,
     revision: u64,
     /// Incremented whenever a different document becomes current.
     document: u64,
@@ -435,6 +476,7 @@ impl Session {
             layout_warning: None,
             migrated_from: None,
             path: None,
+            disk_hash: None,
             revision: 0,
             document: 0,
             undo: Vec::new(),
@@ -728,6 +770,7 @@ impl Session {
             variable_expressions: compiled.variable_expressions,
             definitions: compiled.definitions,
             bodies: compiled.bodies,
+            body_choices: compiled.body_choices,
             subgraphs: compiled.subgraphs,
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
@@ -767,6 +810,7 @@ impl Session {
     pub fn new_document(&mut self) {
         self.layout_warning = None;
         self.migrated_from = None;
+        self.disk_hash = None;
         self.replace_document(Workflow::new("Untitled"), Layout::default(), None);
     }
 
@@ -785,6 +829,7 @@ impl Session {
             source,
         })?;
         let (workflow, migration) = Workflow::from_json_migrating(&text)?;
+        let hash = ov_engine::fnv1a64(text.as_bytes());
         let (mut layout, warning, on_disk) = match Layout::load(&layout_path(path)) {
             LayoutLoad::Loaded(layout) => (layout.clone(), None, Some(layout)),
             LayoutLoad::Missing => (Layout::default(), None, None),
@@ -800,6 +845,7 @@ impl Session {
         self.layout_warning = warning;
         self.migrated_from = migration.map(|migration| migration.from);
         self.replace_document(workflow, layout, Some(path.to_path_buf()));
+        self.disk_hash = Some(hash);
         // Generated positions are not on disk yet: report the layout as
         // unsaved unless the file already matched.
         self.layout_baseline = match on_disk {
@@ -813,13 +859,41 @@ impl Session {
     /// name ("save as"). Each file is written only if its content changed or
     /// it does not exist, so layout-only changes never touch the workflow
     /// file.
+    ///
+    /// Saving to the document's own file is refused with
+    /// [`SessionError::ExternallyModified`] when the file is no longer
+    /// what this session read or wrote; see [`Session::save_overwriting`].
     pub fn save(&mut self, path: Option<&Path>) -> Result<(), SessionError> {
+        self.save_with(path, false)
+    }
+
+    /// Saves like [`Session::save`] but replaces the file even if another
+    /// program changed it. Only for when the person or program has decided
+    /// that their version wins.
+    pub fn save_overwriting(&mut self, path: Option<&Path>) -> Result<(), SessionError> {
+        self.save_with(path, true)
+    }
+
+    fn save_with(&mut self, path: Option<&Path>, overwrite: bool) -> Result<(), SessionError> {
         let target = match (path, &self.path) {
             (Some(path), _) => path.to_path_buf(),
             (None, Some(path)) => path.clone(),
             (None, None) => return Err(SessionError::NoPath),
         };
         let relocated = self.path.as_deref() != Some(target.as_path());
+        if !relocated && !overwrite {
+            // Checked as late as possible, but not atomically with the
+            // write: a change made between this check and the rename
+            // below is lost (docs/transactions.md, "Files changed by
+            // other programs").
+            if let DiskStatus::Modified { actual } = self.disk_status_of(&target)? {
+                return Err(SessionError::ExternallyModified {
+                    path: target,
+                    expected: self.disk_hash.clone(),
+                    actual,
+                });
+            }
+        }
 
         if let (Some(version), false) = (self.migrated_from, relocated) {
             // The file on disk is in an older format. Keep it: the first
@@ -832,8 +906,20 @@ impl Session {
                 })?;
             }
         }
-        if relocated || self.is_dirty() || self.migrated_from.is_some() || !target.exists() {
-            self.workflow.save(&target)?;
+        let rewritten = relocated
+            || self.is_dirty()
+            || self.migrated_from.is_some()
+            || !target.exists()
+            || (overwrite && self.disk_status_of(&target)? != DiskStatus::Unchanged);
+        if rewritten {
+            let text = self.workflow.to_json()?;
+            ov_engine::write_replacing(&target, &text).map_err(|source| {
+                WorkflowFileError::Write {
+                    path: target.clone(),
+                    source,
+                }
+            })?;
+            self.disk_hash = Some(ov_engine::fnv1a64(text.as_bytes()));
         }
         self.migrated_from = None;
         self.baseline = self.workflow.clone();
@@ -852,6 +938,58 @@ impl Session {
         self.layout_baseline = layout;
         self.layout_warning = None;
         Ok(())
+    }
+
+    /// Whether the document's file is still what this session last read or
+    /// wrote. A program that changed it (`ov patch`, an editor, a version
+    /// control checkout) makes it `Modified`; the desktop asks on focus and
+    /// before saving.
+    pub fn disk_status(&self) -> Result<DiskStatus, SessionError> {
+        match &self.path {
+            Some(path) => self.disk_status_of(path),
+            None => Ok(DiskStatus::Unsaved),
+        }
+    }
+
+    fn disk_status_of(&self, path: &Path) -> Result<DiskStatus, SessionError> {
+        let actual = ov_engine::file_hash(path).map_err(|error| SessionError::DiskRead {
+            path: path.to_path_buf(),
+            message: error.to_string(),
+        })?;
+        Ok(match actual {
+            None => DiskStatus::Missing,
+            Some(actual) if Some(&actual) == self.disk_hash.as_ref() => DiskStatus::Unchanged,
+            Some(actual) => DiskStatus::Modified { actual },
+        })
+    }
+
+    /// Replaces the workflow with what its file says now, as one change
+    /// that can be undone: undo brings back the version that was shown,
+    /// including edits that were not saved, so reloading loses nothing.
+    /// The layout is kept; nodes it does not know get positions. Returns
+    /// whether the workflow changed.
+    pub fn reload(&mut self) -> Result<bool, SessionError> {
+        let path = self.path.clone().ok_or(SessionError::NoPath)?;
+        let text = std::fs::read_to_string(&path).map_err(|source| WorkflowFileError::Read {
+            path: path.clone(),
+            source,
+        })?;
+        let (workflow, migration) = Workflow::from_json_migrating(&text)?;
+        self.disk_hash = Some(ov_engine::fnv1a64(text.as_bytes()));
+        self.migrated_from = migration.map(|migration| migration.from);
+        self.baseline = workflow.clone();
+        self.layout.place_missing_nodes(&workflow);
+        if workflow == self.workflow {
+            return Ok(false);
+        }
+        let previous = std::mem::replace(&mut self.workflow, workflow);
+        self.undo.push(previous);
+        if self.undo.len() > UNDO_LIMIT {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.revision += 1;
+        Ok(true)
     }
 
     /// Applies one edit command. On success the revision increases and the
