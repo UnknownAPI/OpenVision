@@ -402,6 +402,26 @@ fn a_part_frame_region_is_edited_over_the_image_through_its_fixture() {
             .is_empty()
     );
 
+    // Overlays of run values in the part frame are drawn over the image
+    // through the same placement (`place_overlays`, what the viewer uses
+    // for layers of another frame): every point is mapped by the fixture.
+    let part_overlays = vec![
+        ov_core::Overlay::new("part")
+            .with_shape(ov_core::Shape::Point { x: 5.0, y: 0.0 })
+            .with_shape(ov_core::Shape::Point { x: -2.0, y: 3.5 }),
+    ];
+    let placed_run = ov_session::place_overlays(&part_overlays, &fixture).unwrap();
+    assert!(placed_run.iter().all(|o| o.frame == "image"));
+    for (before, after) in part_overlays.iter().zip(&placed_run) {
+        for (a, b) in before.shapes.iter().zip(&after.shapes) {
+            if let (ov_core::Shape::Point { x, y }, ov_core::Shape::Point { x: px, y: py }) = (a, b)
+            {
+                let expected = fixture.apply(*x, *y);
+                assert!((px - expected.0).abs() < 1e-9 && (py - expected.1).abs() < 1e-9);
+            }
+        }
+    }
+
     // Drawn over the image: the centre handle is where the fixture puts
     // (5, 0) of the part.
     let id = ov_core::VariableId::new("roi").unwrap();

@@ -66,6 +66,13 @@ application on Windows by the end-to-end scenarios named below:
   drawn thicker, its row is marked in the layer list, and the node that
   produced it is selected when it is in the graph shown. Only overlays drawn
   over the shown image can be picked.
+- **Overlays of other frames.** A layer's overlays of another frame than the
+  image's (a measurement in the part frame) are drawn through the placement
+  the run found for that frame (`placements_for`: a fixture, a transform)
+  when exactly one fits the image; the backend maps them
+  (`place_overlays`) and the status line says "frame part through
+  locate.fixture". With none or several the frame is listed as not drawn,
+  as before.
 
 The same histograms and profiles are offered to agents as the MCP tools
 `image_histogram` and `image_profile` ([mcp.md](mcp.md)).
@@ -75,7 +82,7 @@ frames other than the image's, display look-up tables and contrast,
 synchronisation of images of different geometry through their frames,
 more than two panes; for layers: grouping, locking, purposes (debug,
 diagnostic, operator …), presets, filters, styles that come from the
-workflow, and drawing overlays of other frames through a placement; measurements
+workflow, a choice among several fitting placements for run overlays; measurements
 in calibrated units (the profile length is in pixels of the image's
 frame).
 

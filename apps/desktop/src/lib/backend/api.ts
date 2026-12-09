@@ -79,6 +79,8 @@ export interface Backend {
    * nothing.
    */
   literalOverlays(type: Type, literal: Literal, placement?: Placement | null): Promise<Overlay[]>;
+  /** Overlays of the placement's `from` frame, in its `to` frame (`ov_session::place_overlays`). */
+  placeOverlays(overlays: Overlay[], placement: Placement): Promise<Overlay[]>;
   /**
    * The constant with handle `handle` of its overlay moved to (x, y) in its
    * frame, or in the frame a placement maps it to (the point is mapped back,

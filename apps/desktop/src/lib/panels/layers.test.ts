@@ -56,4 +56,29 @@ describe('overlay layers', () => {
     expect(backend.callsTo('applyEdits')).toEqual([]);
     expect(backend.callsTo('updateLayout')).toEqual([]);
   });
+
+  it('draws run overlays of another frame through the one placement the run found for it', async () => {
+    const { model, backend } = await spatial();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    await fireEvent.change(screen.getByLabelText('Image output'), { target: { value: 'load:image' } });
+    model.select(['part']);
+    await waitFor(() => expect(screen.getByTestId('overlay-hidden').textContent).toContain('frame part ≠ image'));
+
+    // With one fitting placement the part's overlays are mapped into the image frame by the backend.
+    const fixture = { from: 'part', to: 'image', x: 1, y: 2, angle: 0, scale: 1 };
+    backend.placements.set('part', [
+      { node: 'locate', port: 'fixture', placement: fixture },
+      { node: 'old', port: 'fixture', placement: { ...fixture, source: 9 }, problem: { severity: 'error', code: 'stale-fixture', message: 'stale', location: { kind: 'workflow' } } },
+    ] as never);
+    model.select([]);
+    await waitFor(() => expect(screen.queryByTestId('overlay-hidden')).toBeNull());
+    model.select(['part']);
+    await waitFor(() => expect(screen.getByTestId('overlay-placed-part').textContent).toBe('frame part through locate.fixture'));
+    expect(screen.queryByTestId('overlay-hidden')).toBeNull();
+    expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays');
+    const [[overlays, placement]] = backend.callsTo('placeOverlays') as [[{ frame: string }[], unknown]];
+    expect(overlays.map((o) => o.frame)).toEqual(['part']);
+    expect(placement).toEqual(fixture);
+  });
 });

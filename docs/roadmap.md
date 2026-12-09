@@ -379,7 +379,7 @@ justification and a later roadmap entry).
 | 12 | Overlay layers can be managed | partial | Layer list in the viewer (`OverlayLayers.svelte`, `viewer/layers.ts`): add from the inspector, remove, hide all — `layers.test.ts` (Linux, component test). Not yet: grouping, locking, purposes, presets, filters |
 | 13 | Overlay visibility and ordering work | done | Per-layer visibility, raise/lower, hide all; drawing order bottom first — `layers.test.ts` (`sceneOf`, panel), presentation only (no edit or layout call). Linux component tests; not yet driven in the built app |
 | 14 | Overlay styling is configurable | partial | Per-layer colour, screen-pixel line width and opacity, global opacity — `layers.test.ts`. Not yet: fill, line style, styles carried by values from the workflow (rows 17–18) |
-| 15 | Overlays support appropriate fixture transformations | open | |
+| 15 | Overlays support appropriate fixture transformations | done | Edited values through a placement since M4; run overlays of another frame drawn through the one fitting placement (`place_overlays`, Tauri `place_overlays`) — `a_part_frame_region_is_edited_over_the_image_through_its_fixture` (placed run overlays), `layers.test.ts` (Linux; component test, not yet driven in the built app) |
 | 16 | Overlay selection and hit testing work | partial | `shapeDistance`/`hitScene` for every `Shape` kind, topmost layer first, only overlays drawn over the shown image; a click picks the layer and selects its node — `layers.test.ts`, `analysis.test.ts` (picking). Not yet: several selected objects, priority beyond layer order |
 | 17 | Programmable overlay construction nodes work | open | |
 | 18 | Conditional overlay styling is possible | open | |

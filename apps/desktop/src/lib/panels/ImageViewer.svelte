@@ -191,7 +191,72 @@
   }
 
   const frame = $derived(current?.info.frame ?? null);
-  const shownRunOverlays = $derived(frame === null ? { drawn: [], hidden: [] } : partition(runOverlays, frame));
+  const ownRunOverlays = $derived(frame === null ? { drawn: [], hidden: [] } : partition(runOverlays, frame));
+
+  // Run overlays of another frame (a measurement in the part frame) are
+  // drawn over the image through the placement the run found for that
+  // frame (a fixture, a transform), when there is exactly one that fits.
+  // The backend maps them (`place_overlays`); with none or several the
+  // frame stays listed as not drawn.
+  interface PlacedRun {
+    byLayer: Map<string, Overlay[]>;
+    via: Map<string, string>;
+  }
+  const noPlaced: PlacedRun = { byLayer: new Map(), via: new Map() };
+  let placedRun = $state.raw<PlacedRun>(noPlaced);
+  let placingRun = false;
+  $effect(() => {
+    const layers = scene;
+    const info = current?.info ?? null;
+    const shownFrame = frame;
+    const foreign = shownFrame === null ? [] : ownRunOverlays.hidden;
+    let cancelled = false;
+    if (!info || foreign.length === 0) {
+      placedRun = noPlaced;
+      placingRun = false;
+      return;
+    }
+    placingRun = true;
+    const backend = model.backend;
+    (async () => {
+      const result: PlacedRun = { byLayer: new Map(), via: new Map() };
+      for (const other of foreign) {
+        const usable = (await backend.placementsFor(info.handle, other)).filter((candidate) => !candidate.problem);
+        if (usable.length !== 1) continue;
+        const used = usable[0]!;
+        result.via.set(other, candidateKey(used));
+        for (const layer of layers) {
+          const own = layer.overlays.filter((overlay) => overlay.frame === other);
+          if (own.length === 0) continue;
+          const placed = await backend.placeOverlays(own, used.placement);
+          result.byLayer.set(layer.key, [...(result.byLayer.get(layer.key) ?? []), ...placed]);
+        }
+      }
+      return result;
+    })().then(
+      (result) => {
+        if (cancelled) return;
+        placingRun = false;
+        placedRun = result;
+      },
+      () => {
+        if (cancelled) return;
+        placingRun = false;
+        placedRun = noPlaced;
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  });
+  /** What is drawn of each layer over the shown image: its own frame's overlays and those placed into it. */
+  const drawnScene = $derived<SceneLayer[]>(
+    scene.map((layer) => ({ ...layer, overlays: [...layer.overlays.filter((o) => o.frame === frame), ...(placedRun.byLayer.get(layer.key) ?? [])] })),
+  );
+  const shownRunOverlays = $derived({
+    drawn: drawnScene.flatMap((layer) => layer.overlays),
+    hidden: ownRunOverlays.hidden.filter((other) => !placedRun.via.has(other)),
+  });
   const shownEdited = $derived(frame === null ? { drawn: [], hidden: [] } : partition(edited, frame));
   const hiddenFrames = $derived([...new Set([...shownRunOverlays.hidden, ...shownEdited.hidden])].sort());
   const handles = $derived(shownEdited.drawn.flatMap((overlay) => overlay.handles ?? []));
@@ -424,10 +489,10 @@
     const map = (x: number, y: number) => toScreen(view, info, source, x, y);
     const unit = view.scale;
     const extent = Math.hypot(size.width, size.height);
-    for (const layer of scene) {
+    for (const layer of drawnScene) {
       const picked = layer.key === pickedLayer;
       const style = { ...layer.style, width: layer.style.width + (picked ? 2 : 0) };
-      for (const overlay of layer.overlays) if (overlay.frame === frame) drawOverlay(context, overlay, map, unit, extent, style, false);
+      for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
     for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true);
     if (line) {
@@ -457,7 +522,7 @@
     const info = current.info;
     const raster = source;
     const map = (x: number, y: number) => toScreen(view, info, raster, x, y);
-    const hit = hitScene(scene, (overlay) => overlay.frame === frame, map, view.scale, point.x, point.y);
+    const hit = hitScene(drawnScene, () => true, map, view.scale, point.x, point.y);
     pickedLayer = hit?.key ?? null;
     if (hit && pane === 'primary') {
       const node = model.graph.nodes.find((n) => model.pathOf(n.id) === hit.path);
@@ -715,6 +780,7 @@
         dragged === null &&
         !committing &&
         !editLoading &&
+        !placingRun &&
         tileTimer === null &&
         queued.size === 0 &&
         inFlight.size === 0 &&
@@ -759,7 +825,7 @@
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
-      layers: scene.map((layer) => ({ key: layer.key, selection: layer.selection, style: { ...layer.style }, overlays: layer.overlays.length })),
+      layers: drawnScene.map((layer) => ({ key: layer.key, selection: layer.selection, style: { ...layer.style }, overlays: layer.overlays.length })),
       picked: pickedLayer,
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
@@ -995,6 +1061,11 @@
       {#if shownRunOverlays.drawn.length + shownEdited.drawn.length > 0}
         <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlays</span>
       {/if}
+      {#each [...placedRun.via] as [other, through] (other)}
+        <span data-testid="overlay-placed-{other}" title="Overlays of this frame are drawn through the placement the run found"
+          >frame {other} through {through}</span
+        >
+      {/each}
       {#if hiddenFrames.length > 0}
         <span class="text-warning" data-testid="overlay-hidden" title="Overlays are drawn only over an image of their frame"
           >not drawn: frame {hiddenFrames.join(', ')} ≠ {current.info.frame}</span

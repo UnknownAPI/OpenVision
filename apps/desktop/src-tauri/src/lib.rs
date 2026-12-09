@@ -231,6 +231,13 @@ fn pinned_images(state: State<'_, AppState>) -> Vec<PinnedImage> {
     state.session().pinned_images()
 }
 
+/// Run overlays of another frame, drawn over an image through a placement
+/// the run found (`placements_for`). Stateless.
+#[tauri::command(async)]
+fn place_overlays(overlays: Vec<Overlay>, placement: Placement) -> CommandResult<Vec<Overlay>> {
+    ov_session::place_overlays(&overlays, &placement).map_err(view)
+}
+
 #[tauri::command(async)]
 fn copy_nodes(
     state: State<'_, AppState>,
@@ -450,6 +457,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             pinned_images,
             copy_nodes,
             paste_commands,
+            place_overlays,
             undo,
             redo,
             update_layout,

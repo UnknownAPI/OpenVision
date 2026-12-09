@@ -232,6 +232,26 @@ export class FakeBackend implements Backend {
         ? (this.overlays.get(JSON.stringify(literal)) ?? [])
         : (this.placedOverlays.get(JSON.stringify([literal, placement])) ?? []),
     );
+  /** Places points, circles, polylines and labels like `Placement::place` (a similarity). */
+  placeOverlays = (overlays: Overlay[], placement: Placement) =>
+    this.#answer('placeOverlays', [overlays, placement], () => {
+      const { x, y, angle, scale } = placement;
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const at = (px: number, py: number): [number, number] => [scale * (c * px - s * py) + x, scale * (s * px + c * py) + y];
+      return overlays.map((overlay) => ({
+        ...overlay,
+        frame: placement.to,
+        shapes: overlay.shapes.map((shape) => {
+          if (shape.kind === 'polyline') return { ...shape, points: shape.points.map(([px, py]) => at(px, py)) };
+          if (shape.kind === 'point' || shape.kind === 'label' || shape.kind === 'circle') {
+            const [px, py] = at(shape.x, shape.y);
+            return shape.kind === 'circle' ? { ...shape, x: px, y: py, radius: shape.radius * scale } : { ...shape, x: px, y: py };
+          }
+          return shape;
+        }),
+        handles: [],
+      }));
+    });
   /** What `placementsFor` answers, by frame. */
   placements = new Map<string, PlacementCandidate[]>();
   placementsFor = (image: number, frame: string) =>

@@ -45,6 +45,7 @@ export const tauriBackend: Backend = {
     call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
   checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),
   literalOverlays: (type, literal, placement = null) => call<Overlay[]>('literal_overlays', { ty: type, literal, placement }),
+  placeOverlays: (overlays, placement) => call<Overlay[]>('place_overlays', { overlays, placement }),
   moveHandle: (type, literal, handle, x, y, placement = null) =>
     call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
   placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
