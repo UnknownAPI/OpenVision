@@ -189,6 +189,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/large-image.mjs
+      - name: End-to-end debugging
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/debugging.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

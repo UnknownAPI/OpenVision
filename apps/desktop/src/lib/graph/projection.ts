@@ -5,6 +5,7 @@
 // descriptions. Everything shown for a node comes from its *definition* —
 // there is no per-node-type code here or anywhere else in the frontend.
 
+import type { BreakWhen } from '$lib/bindings/BreakWhen';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -142,6 +143,10 @@ export interface NodeView extends Record<string, unknown> {
   runError: NodeError | null;
   /** The run shown is older than the current workflow. */
   stale: boolean;
+  /** Where breakpoints of the editor hold on this node. */
+  breakpoints?: BreakWhen[];
+  /** Where a debug run waits at this node, if it does. */
+  paused?: BreakWhen | null;
 }
 
 export interface FlowNode {

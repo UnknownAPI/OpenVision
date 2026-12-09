@@ -30,8 +30,23 @@
   data-testid="node-{data.nodeId}"
   data-status={data.status ?? 'none'}
   data-invalid={invalid}
+  data-paused={data.paused ?? 'none'}
+  class:ring-2={!!data.paused}
+  class:ring-warning={!!data.paused}
 >
   <div class="relative flex items-center gap-1.5 border-b bg-muted px-2 py-1">
+    {#if data.breakpoints && data.breakpoints.length > 0}
+      <span
+        class="size-2 shrink-0 rounded-full bg-destructive"
+        title="Breakpoint {data.breakpoints.join(' and ')} the node"
+        data-testid="breakpoint-marker"
+      ></span>
+    {/if}
+    {#if data.paused}
+      <span class="shrink-0 font-mono text-[10px] text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
+        ⏸ {data.paused}
+      </span>
+    {/if}
     <div class="min-w-0 flex-1">
       <div class="truncate text-xs font-semibold" title={data.description}>{data.title}</div>
       <div class="truncate font-mono text-[10px] text-muted-foreground">{data.nodeId}</div>

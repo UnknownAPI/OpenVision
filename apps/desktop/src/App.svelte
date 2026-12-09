@@ -33,7 +33,14 @@
   function keydown(event: KeyboardEvent) {
     if (event.key === 'F5') {
       event.preventDefault();
-      void model.runWorkflow();
+      // Ctrl+F5 debugs; with Shift it pauses before the first node.
+      void (event.ctrlKey || event.metaKey ? model.debug.start(event.shiftKey) : model.runWorkflow());
+      return;
+    }
+    if (model.debug.paused && ['F8', 'F10', 'F11'].includes(event.key)) {
+      event.preventDefault();
+      const command = event.key === 'F8' ? 'continue' : event.key === 'F10' ? 'step_over' : event.shiftKey ? 'step_out' : 'step_into';
+      void model.debug.command(command);
       return;
     }
     if (event.key === 'F7') {

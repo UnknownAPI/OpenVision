@@ -20,6 +20,7 @@ import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import { toBackendError, type Backend } from './api';
 import { decodePreview, decodeRegion } from './preview';
@@ -66,6 +67,10 @@ export const tauriBackend: Backend = {
   runWorkflow: () => call<RunView>('run_workflow'),
   cancelRun: () => call<void>('cancel_run'),
   runProgress: () => call<RunProgressView | null>('run_progress'),
+  debugWorkflow: (breakpoints, pauseAtStart) => call<RunView>('debug_workflow', { breakpoints, pauseAtStart }),
+  debugState: () => call<PauseView | null>('debug_state'),
+  debugCommand: (command) => call<boolean>('debug_command', { command }),
+  setBreakpoints: (breakpoints) => call<void>('set_breakpoints', { breakpoints }),
   getLastRun: () => call<RunView | null>('get_last_run'),
   testInterface: () => call<boolean>('test_interface'),
   newDataset: (path, name) => call<DatasetView>('new_dataset', { path, name }),

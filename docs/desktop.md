@@ -363,6 +363,20 @@ Tested with component tests against the fake backend
 `ov_session::OpenDataset` and `Session::begin_batch`. No end-to-end
 scenario drives the panel yet (the native file dialogs cannot be driven).
 
+## Debugging
+
+Breakpoints are set in the inspector (*Break before / after*) and drawn as
+a red dot on the node. *Debug* in the toolbar (Ctrl+F5) runs the workflow
+through `debug_workflow`; Shift+click or Ctrl+Shift+F5 pauses before the
+first node. While the run waits, the toolbar shows continue (F8), step over
+(F10), step into (F11), step out (Shift+F11) and pause, and cancel stops
+it. The model polls `debug_state` with the run's progress; the paused node
+is outlined, the *Debug* tab lists where the run waits, the frames around
+it, the values computed so far and the breakpoints, and the inspector shows
+the paused values of the graph on the canvas. An automatic recomputation
+does not start during a debug run. Semantics and limits:
+[debugging.md](debugging.md).
+
 ## Results inside subgraphs
 
 The Timings tab is the trace of the last run as a tree; the canvas of a

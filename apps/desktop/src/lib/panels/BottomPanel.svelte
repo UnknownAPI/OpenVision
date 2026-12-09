@@ -7,6 +7,7 @@
   import { formatDuration } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import DatasetPanel from './DatasetPanel.svelte';
+  import DebugPanel from './DebugPanel.svelte';
   import type { NodeId } from '$lib/bindings/NodeId';
   import type { NodeReport } from '$lib/bindings/NodeReport';
   import { allPaths, runTitle, traceRows, type RunStep, type TraceRow } from '$lib/graph/trace';
@@ -20,6 +21,7 @@
     { id: 'problems', title: 'Problems' },
     { id: 'results', title: 'Results' },
     { id: 'timings', title: 'Timings' },
+    { id: 'debug', title: 'Debug' },
     { id: 'dataset', title: 'Dataset' },
     ...contributed.map(([id, panel]) => ({ id, title: panel.title })),
   ]);
@@ -293,6 +295,9 @@
       <div class="p-3 text-xs text-muted-foreground">Run the workflow (F5) to see per-node execution times.</div>
     {/if}
   </div>
+
+  {:else if model.bottomTab === 'debug'}
+  <div class="min-h-0 flex-1 overflow-hidden" role="tabpanel"><DebugPanel {model} /></div>
 
   {:else if model.bottomTab === 'dataset'}
   <div class="min-h-0 flex-1 overflow-hidden" role="tabpanel"><DatasetPanel {model} /></div>

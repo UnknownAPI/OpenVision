@@ -7,9 +7,11 @@
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
 import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { BatchRequest } from '$lib/bindings/BatchRequest';
+import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
 import type { DatasetView } from '$lib/bindings/DatasetView';
+import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -34,6 +36,7 @@ import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Type } from '$lib/bindings/Type';
@@ -106,6 +109,18 @@ export interface Backend {
   /** What the run in progress has done so far; `null` when none is running. */
   runProgress(): Promise<RunProgressView | null>;
   getLastRun(): Promise<RunView | null>;
+  /**
+   * Runs the workflow under the debugger (docs/debugging.md); answers when
+   * the run ends, like `runWorkflow`. Meanwhile `debugState` tells where it
+   * waits and `debugCommand` moves it on; `cancelRun` stops it.
+   */
+  debugWorkflow(breakpoints: Breakpoint[], pauseAtStart: boolean): Promise<RunView>;
+  /** Where the debug run waits; `null` while it runs or when there is none. */
+  debugState(): Promise<PauseView | null>;
+  /** False when the command does not apply (a step while running). */
+  debugCommand(command: DebugCommand): Promise<boolean>;
+  /** Replaces the breakpoints of the debug run in progress. */
+  setBreakpoints(breakpoints: Breakpoint[]): Promise<void>;
   /** Fetches pixels for an image handle over the binary preview channel. */
   fetchPreview(handle: ImageHandle, maxDimension?: number): Promise<Preview>;
   /**

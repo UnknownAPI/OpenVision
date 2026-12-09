@@ -4,6 +4,9 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { DebugCommand } from '$lib/bindings/DebugCommand';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { Backend } from '$lib/backend/api';
 import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
@@ -302,7 +305,40 @@ export class FakeBackend implements Backend {
     return (this.run = { ...this.nextRun, revision, inputs_revision });
   }
   #runsBegun = 0;
-  cancelRun = () => this.#answer('cancelRun', [], () => undefined);
+  /** Pauses a debug run goes through, in order; each command moves on to the next. */
+  pauses: PauseView[] = [];
+  /** Where the fake debug run waits. */
+  pausedAt: PauseView | null = null;
+  #resume: (() => void) | null = null;
+  debugWorkflow = (breakpoints: Breakpoint[], pauseAtStart: boolean) =>
+    this.#answer('debugWorkflow', [breakpoints, pauseAtStart], () => this.#debugOnce()).then((run) => run);
+  async #debugOnce(): Promise<RunView> {
+    this.pausedAt = this.pauses.shift() ?? null;
+    if (this.pausedAt) await new Promise<void>((resolve) => (this.#resume = resolve));
+    return this.#runOnce();
+  }
+  debugState = () => this.#answer('debugState', [], () => this.pausedAt);
+  debugCommand = (command: DebugCommand) =>
+    this.#answer('debugCommand', [command], () => {
+      if (command === 'pause') return true;
+      if (!this.pausedAt) return false;
+      this.pausedAt = command === 'continue' ? null : (this.pauses.shift() ?? null);
+      if (!this.pausedAt) {
+        this.pauses = [];
+        this.#resume?.();
+        this.#resume = null;
+      }
+      return true;
+    });
+  setBreakpoints = (breakpoints: Breakpoint[]) => this.#answer('setBreakpoints', [breakpoints], () => undefined);
+  cancelRun = () =>
+    this.#answer('cancelRun', [], () => {
+      // Cancellation ends a pause.
+      this.pausedAt = null;
+      this.pauses = [];
+      this.#resume?.();
+      this.#resume = null;
+    });
   /** What `runProgress` answers. */
   progress: RunProgressView | null = null;
   runProgress = () => Promise.resolve(this.progress);

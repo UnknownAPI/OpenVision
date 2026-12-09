@@ -62,14 +62,25 @@ Last updated: 2026-12-09.
   runs (out-of-date results), obsolete runs refused with `superseded`;
   desktop toolbar switch *on change* (debounced). Component tests only in
   the desktop.
-- CI run 48308538123 on `3ecbe97`: all five jobs green and all eleven
-  scenarios pass, `roi-editing.mjs` with 29 checks (ratio 2 included). Its
-  `continue-on-error` is removed: every scenario gates the build.
+- **Debugger.** `ov_engine::DebugControl` in `RunOptions::debug` pauses
+  the one real run before/after any node at any depth: breakpoints, pause,
+  continue, step over/into/out; cancellation ends a pause; paused time is
+  excluded from the budget and durations (ADR 0029, docs/debugging.md,
+  `crates/ov-engine/tests/debugging.rs`). Session `RunRequest::debug`,
+  `Session::pause_view`; Tauri `debug_workflow`, `debug_state`,
+  `debug_command`, `set_breakpoints`; desktop inspector breakpoints,
+  toolbar controls (Ctrl+F5, F8, F10, F11, Shift+F11), Debug tab. Component
+  tests on Linux; `e2e/debugging.mjs` added as the twelfth scenario (runs
+  on Windows CI only).
+- CI run 48309559437 on `00bd64d` (recomputation): green. CI run
+  48308538123 on `3ecbe97`: all eleven scenarios passed, `roi-editing.mjs`
+  with 29 checks; every scenario gates the build.
 
 ## Next task
 
-1. Read the CI result of the latest push (now gating on `roi-editing.mjs`).
-2. Continue M5: interactive geometry creation (19–20), debugger (25–29),
+1. Read the CI result of the latest push (first run of `e2e/debugging.mjs`).
+2. Continue M5: interactive geometry creation (19–20), the rest of the
+   debugger (run to node, paused images in the viewer without pinning),
    functions and templates (44), shared services and restrictions (45, 47),
    the end-to-end demonstration (48), compatibility and test rows (49, 51).
    A built-app scenario for the Dataset tab would need a way to open a

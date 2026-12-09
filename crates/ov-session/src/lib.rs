@@ -59,3 +59,17 @@ pub use session::{
     PausedVariable, PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome,
     RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
 };
+
+/// Types of `ov-engine` that frontends send but no exported type of the
+/// session contains: generated with the session's bindings.
+#[cfg(all(test, feature = "ts"))]
+mod bindings {
+    use ts_rs::TS;
+
+    #[test]
+    fn export_bindings_debugger() {
+        let config = ts_rs::Config::from_env();
+        ov_engine::Breakpoint::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        ov_engine::DebugCommand::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+    }
+}

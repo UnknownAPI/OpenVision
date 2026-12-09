@@ -283,3 +283,64 @@ fn a_pause_asked_for_while_running_stops_before_the_next_node() {
     };
     assert_eq!(report.status, RunStatus::Completed);
 }
+
+#[test]
+fn a_pause_inside_a_subgraph_shows_its_local_variables_and_iteration() {
+    let wf = workflow(json!({
+        "inputs": {"values": {"type": {"type": "core.list", "args": ["core.int"]}}},
+        "subgraphs": {"body": {
+            "inputs": {"item": {"type": "core.int"}},
+            "variables": {
+                "k": {"type": "core.int", "scope": "constant", "value": 3},
+                "next": {"type": "core.int", "scope": "execution", "source": {"expression": "@item + k"}}
+            },
+            "nodes": {"sum": {"type": "test.add", "type_version": 1,
+                              "inputs": {"a": {"input": "item"}, "b": {"variable": "next"}}}}
+        }},
+        "nodes": {"each": {"for_each": {"body": "body", "item": "item", "max_iterations": 10},
+                           "inputs": {"items": {"input": "values"}}}}
+    }));
+    let (registry, _log) = registry_with_log();
+    let mut executor = executor(&wf, &registry);
+    let control = DebugControl::new(
+        [Breakpoint {
+            subgraph: Some(SubgraphId::from_static("body")),
+            node: NodeId::from_static("sum"),
+            when: BreakWhen::After,
+        }],
+        false,
+    );
+    let options = RunOptions {
+        debug: Some(Arc::clone(&control)),
+        ..RunOptions::default()
+    };
+    let inputs = inputs(&[("values", ints(&[10, 20]))]);
+    let run = thread::spawn(move || executor.run(&inputs, &options));
+    let first = paused(&control, 1);
+    assert_eq!(first.frames.len(), 1);
+    assert_eq!(first.frames[0].node.as_str(), "each");
+    let variable = |point: &PausePoint, id: &str| {
+        point
+            .variables
+            .iter()
+            .find(|(v, _)| v.as_str() == id)
+            .map(|(_, value)| value.clone())
+    };
+    // Constants are part of the file, not of the run: only values computed
+    // in this run of the subgraph are listed.
+    assert!(matches!(variable(&first, "next"), Some(Value::Int(13))));
+    assert!(matches!(
+        value_of(&first, "sum", "sum"),
+        Some(Value::Int(23))
+    ));
+    assert!(control.command(DebugCommand::Continue));
+    let second = paused(&control, 2);
+    assert_ne!(first.frames[0].iteration, second.frames[0].iteration);
+    assert!(matches!(variable(&second, "next"), Some(Value::Int(23))));
+    assert!(control.command(DebugCommand::Continue));
+    assert_eq!(
+        run.join().unwrap().status,
+        RunStatus::Completed,
+        "the loop ends"
+    );
+}

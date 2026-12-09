@@ -214,7 +214,8 @@ Implemented since this list was first written, and documented elsewhere:
 subgraph calls ([subgraphs.md](subgraphs.md)); `if`, `match`, `for_each`,
 `repeat` ([control-flow.md](control-flow.md)); state variables, effects and
 `try` ([state-and-effects.md](state-and-effects.md)); variables with scope
-([variables.md](variables.md)).
+([variables.md](variables.md)); breakpoints, pause and stepping in the
+one real run ([debugging.md](debugging.md)).
 
 ## Planned
 
@@ -224,8 +225,7 @@ subgraph calls ([subgraphs.md](subgraphs.md)); `if`, `match`, `for_each`,
   dependencies; side-effecting nodes keep their relative order).
 - Event-driven and streaming execution on top of the same plan/executor.
 - Async and hardware nodes (Tokio introduced when the first one is built).
-- Breakpoints and stepping. (Intermediate values are in the report at
-  trace level `debug`, [tracing.md](tracing.md).)
+- Run to node and conditional breakpoints ([debugging.md](debugging.md)).
 - Node lifecycle beyond `execute`/`reset`/`end_run`: prepare, shutdown,
   state serialization, training.
 - A serializable plan as the basis of the exported runtime.

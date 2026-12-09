@@ -211,6 +211,15 @@ the node id (`call/0/load`, `rows/2/cells/0/add`). Every output view also
 carries the value's `overlays` (how it is drawn over an image of its frame,
 from the type's registered overlay) or an `overlay_error`.
 
+### Debug runs
+
+`RunRequest::debug` attaches an `ov_engine::DebugControl` to the run
+([debugging.md](debugging.md)). The job executes as any other; while it
+waits at a breakpoint or step, `Session::pause_view(control.paused())`
+presents the pause as a `PauseView` (node, frames, values as
+`OutputView`s with image handles, variables). Each call releases the
+images of the previous pause view; `finish_run` releases the last ones.
+
 ### Overlays and handles
 
 `literal_overlays(type, literal, placement)` draws a constant;

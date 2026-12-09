@@ -4,6 +4,7 @@
 
 import { untrack } from 'svelte';
 import { DatasetModel } from './datasets.svelte';
+import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
@@ -42,6 +43,9 @@ import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/la
 export type Theme = 'dark' | 'light';
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
 /** How long automatic recomputation waits for the end of a burst of changes. */
+/** How often a run in progress is asked for its progress (and a debug run where it waits). */
+export const RUN_POLL_MS = 150;
+
 export const AUTO_RUN_DELAY_MS = 300;
 
 export type BottomTab = string;
@@ -147,6 +151,8 @@ export class AppModel {
   readonly #backend: Backend;
   /** The dataset open beside the document, and batches over it. */
   readonly datasets: DatasetModel = new DatasetModel(this);
+  /** Breakpoints and the debug run in progress. */
+  readonly debug: DebugModel = new DebugModel(this);
 
   constructor(backend: Backend) {
     this.#backend = backend;
@@ -169,6 +175,8 @@ export class AppModel {
       this.#autoTimer = null;
       const doc = this.doc;
       if (!this.autoRun || !doc?.valid || !doc.recompute.automatic) return;
+      // A new run would end the debug run the person is stepping through.
+      if (this.debug.active) return;
       // Already run by hand meanwhile.
       if (this.run !== null && !this.runIsStale && !this.running) return;
       // A run of an earlier state is obsolete: a new run replaces it.
@@ -217,11 +225,17 @@ export class AppModel {
   current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
 
   /** What the canvas and the inspector draw, derived from backend state. */
-  graph = $derived.by<Graph>(() =>
-    this.doc
-      ? projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun)
-      : { nodes: [], edges: [] },
-  );
+  graph = $derived.by<Graph>(() => {
+    if (!this.doc) return { nodes: [], edges: [] };
+    const graph = projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun);
+    // Breakpoints and the paused node are the editor's, not the document's.
+    const paused = this.debug.pausedHere ? this.debug.paused : null;
+    for (const node of graph.nodes) {
+      node.data.breakpoints = this.debug.at(node.id);
+      node.data.paused = paused?.node === node.id ? paused.when : null;
+    }
+    return graph;
+  });
 
   diagnostics = $derived<Diagnostic[]>(this.doc?.diagnostics ?? []);
   /** The diagnostics of the graph that is shown. */
@@ -696,13 +710,19 @@ export class AppModel {
    * result (`superseded`), which is not an error. `automatic` runs keep the
    * bottom panel where it is.
    */
-  async runWorkflow(options: { restart?: boolean; automatic?: boolean } = {}): Promise<void> {
+  async runWorkflow(
+    options: { restart?: boolean; automatic?: boolean; debug?: { pauseAtStart: boolean } } = {},
+  ): Promise<void> {
     if (this.running && !options.restart) return;
     const ticket = ++this.#runTicket;
     this.running = true;
     this.progress = null;
+    const debug = options.debug ?? null;
+    this.debug.active = debug !== null;
+    this.debug.paused = null;
+    if (debug) this.bottomTab = 'debug';
     // What the run has done so far, while it runs. Counts, not a fraction:
-    // nothing knows how much is left.
+    // nothing knows how much is left. A debug run is also asked where it waits.
     const poll = setInterval(() => {
       void this.#backend.runProgress().then(
         (progress) => {
@@ -710,11 +730,14 @@ export class AppModel {
         },
         () => undefined,
       );
-    }, 200);
+      if (debug) void this.debug.refresh().catch(() => undefined);
+    }, RUN_POLL_MS);
     let superseded = false;
     const ok = await this.#guard(async () => {
       try {
-        this.run = await this.#backend.runWorkflow();
+        this.run = debug
+          ? await this.#backend.debugWorkflow(this.debug.live, debug.pauseAtStart)
+          : await this.#backend.runWorkflow();
       } catch (error) {
         if (toBackendError(error).kind !== 'superseded') throw error;
         superseded = true;
@@ -723,6 +746,8 @@ export class AppModel {
     clearInterval(poll);
     // A newer run owns the running state and will report its own result.
     if (superseded || ticket !== this.#runTicket) return;
+    this.debug.active = false;
+    this.debug.paused = null;
     this.running = false;
     this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.
@@ -772,6 +797,9 @@ export class AppModel {
 
   /** The outputs of `node` in the run the canvas shows. */
   outputsOf(node: NodeId): OutputView[] {
+    // While a debug run waits in this graph: what it has computed so far.
+    const paused = this.debug.outputsOf(node);
+    if (paused !== null) return paused;
     return outputsAt(this.run, this.pathOf(node));
   }
 

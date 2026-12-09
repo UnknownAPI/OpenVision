@@ -206,7 +206,8 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs eleven scenarios (`roi-editing.mjs` and `large-image.mjs`
-  drive the image viewer through the read-only test interface). The connection-drag step of the first has
+- `pnpm e2e` runs twelve scenarios (`roi-editing.mjs` and `large-image.mjs`
+  drive the image viewer through the read-only test interface;
+  `debugging.mjs` pauses and steps a debug run). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when
   it does. Rerun once before treating it as a regression.

@@ -237,6 +237,21 @@
           />
           Collapsed on canvas
         </label>
+        <div class="mt-1 flex items-center gap-3 text-[10px] text-muted-foreground" title="Pause a debug run (Ctrl+F5) at this node">
+          Break
+          {#each ['before', 'after'] as const as when (when)}
+            <label class="flex items-center gap-1">
+              <input
+                type="checkbox"
+                class="size-3.5 accent-destructive"
+                checked={view.breakpoints?.includes(when) ?? false}
+                onchange={() => model.debug.toggle(view.nodeId, when)}
+                data-testid="breakpoint-{when}"
+              />
+              {when}
+            </label>
+          {/each}
+        </div>
       </div>
 
       <BodiesSection {model} {view} />
