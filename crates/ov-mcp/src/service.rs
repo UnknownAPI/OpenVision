@@ -296,7 +296,7 @@ impl AgentService {
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
             "placements_for_image" => json(self.placements_for_image(&args)?),
-            _ => match tools::agent_tool_id(name) {
+            _ => match tools::agent_tool_id(&self.registry, name) {
                 Some(id) => json(self.call_agent_tool(name, &id, args)?),
                 None => Err(ToolError::new(
                     "unknown-tool",
@@ -541,8 +541,7 @@ impl AgentService {
                     .types()
                     .find(|t| t.id.as_str() == id)
                     .ok_or_else(missing)?;
-                let conversions: Vec<Value> = Vec::new();
-                json!({"definition": ty, "conversions": conversions})
+                json!({"definition": ty})
             }
             "function" => {
                 let signatures: Vec<Value> = self
@@ -1074,6 +1073,17 @@ impl AgentService {
             return Err(ToolError::invalid_arguments(
                 "a test suite file name ends in `.ovtest.json`",
             ));
+        }
+        // The workflow a suite names must lie under the roots as well.
+        if let Ok(text) = std::fs::read_to_string(&path)
+            && let Ok(suite) = serde_json::from_str::<Value>(&text)
+            && let Some(workflow) = suite.get("workflow").and_then(Value::as_str)
+        {
+            let named = path
+                .parent()
+                .map(|dir| dir.join(workflow))
+                .unwrap_or_else(|| PathBuf::from(workflow));
+            self.config.existing(&named.to_string_lossy())?;
         }
         let report = match ov_engine::run_suite(&path, &self.registry) {
             Ok(report) => report,

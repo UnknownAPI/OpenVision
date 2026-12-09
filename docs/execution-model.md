@@ -166,6 +166,19 @@ criteria is a **completed** run with a valid `false`; a run that could not
 measure is **failed** with invalid outputs. The two never collapse into one
 another.
 
+### Error codes outside a run
+
+Errors of tools rather than nodes have codes too:
+
+- the editing session and patches: [editing-session.md](editing-session.md)
+  and [transactions.md](transactions.md);
+- the MCP server (`invalid-arguments`, `permission-denied`,
+  `path-outside-roots`, `unknown-document`, `agent-tool-failed`, …):
+  [mcp.md](mcp.md#conventions).
+
+An extension's agent tool that breaks the contract fails registration with
+`RegistryError::InvalidAgentTool` ([agent-tools.md](agent-tools.md)).
+
 ### Expressions at run time
 
 An input bound to an expression is evaluated when its node gathers its

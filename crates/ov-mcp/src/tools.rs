@@ -26,10 +26,13 @@ pub fn agent_tool_name(id: &str) -> String {
     format!("ext__{}", id.replace('.', "__"))
 }
 
-/// The agent tool id an MCP name stands for.
-pub fn agent_tool_id(name: &str) -> Option<String> {
-    name.strip_prefix("ext__")
-        .map(|rest| rest.replace("__", "."))
+/// The agent tool an MCP name stands for, looked up rather than decoded:
+/// ids may contain `_`, so the name alone is not always reversible.
+pub fn agent_tool_id(registry: &Registry, name: &str) -> Option<String> {
+    registry
+        .agent_tools()
+        .find(|tool| agent_tool_name(&tool.id) == name)
+        .map(|tool| tool.id)
 }
 
 fn object(properties: Value, required: &[&str]) -> Value {

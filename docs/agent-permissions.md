@@ -1,0 +1,133 @@
+# Agent permissions and safety
+
+What the MCP server ([mcp.md](mcp.md)) lets a client do, what it refuses, and
+what it does **not** restrict. Decisions are in
+[ADR 0026](adr/0026-mcp-server.md). The long-term model is in
+[ai-native-architecture.md](ai-native-architecture.md#permissions-and-safety-planned-a2).
+
+## Profiles
+
+The server runs with one profile, chosen by whoever starts it
+(`--profile`). Profiles are cumulative: each allows everything the one before
+it allows.
+
+| Profile | Adds | Tools |
+| --- | --- | --- |
+| `read` | Reading the catalog, workflow files under the roots and the documents the server holds; computing without running (validation, views, overlays, extension agent tools). Opening a file creates a document in memory, which changes nothing on disk. | `server_info`, `catalog_summary`, `search_catalog`, `describe`, `list_files`, `open_workflow`, `new_workflow`, `list_documents`, `close_workflow`, `inspect_workflow`, `check_expression`, `literal_overlays`, `move_handle`, `ext__…` |
+| `edit` | Changing open documents in memory: patches (and their dry runs), undo, redo. Nothing is written to disk. | `edit_workflow`, `undo`, `redo` |
+| `run` (default) | Executing workflows, test suites and benchmarks within the limits, and reading their results and images. | `run_workflow`, `run_tests`, `benchmark_workflow`, `get_output`, `get_image`, `placements_for_image` |
+| `write` (`full`) | Writing workflow files under the roots. | `save_workflow` |
+
+A tool the profile does not allow is not listed (`tools/list`). Called
+anyway, it is refused with `permission-denied`. Both are tested
+(`the_profile_limits_what_is_listed_and_what_may_be_called`,
+`a_read_only_server_refuses_to_run` over stdio).
+
+The default profile, `run`, writes nothing. The `read` profile is safe to
+give an agent that should only explain a workflow.
+
+### Mapping to the classes of the specification
+
+| Class | Here |
+| --- | --- |
+| Read-only inspection | `read` |
+| Workspace modification | `edit` (in memory); `write` (files) |
+| Simulated execution | `run`: workflows run on files, with no hardware |
+| Execution | `run`. The only resource a run gets is the in-memory journal of the example extension. |
+| File writing | `write`. Only workflow files (`.ovflow.json`), only under a root, only through the session's save with its external-modification check. |
+| Extension execution | Extension agent tools are pure and need `read` ([agent-tools.md](agent-tools.md)). Extension nodes run under `run`. |
+| Hardware, production configuration, deployment | Do not exist in OpenVision yet. There is no tool for them and no profile grants them. |
+
+There is no approval step (asking a person during a call). A profile is the
+whole decision, made when the server starts.
+
+## Roots and paths
+
+`--root DIR` (repeatable; the current directory if none is given) bounds
+every path a tool takes:
+
+- Relative paths are taken from the first root.
+- A path is resolved before it is checked: `..` segments and symbolic links
+  are followed (`canonicalize`). A path that resolves outside every root is
+  `path-outside-roots`, as is one that only points outside through a link.
+- A file to be written must be in an existing directory under a root. The
+  directory is resolved, so `root/../elsewhere/x.ovflow.json` is refused too.
+- `save_workflow` writes only `.ovflow.json` files. `run_tests` reads only
+  `.ovtest.json` files, and the workflow a suite names must also lie under a
+  root (`a_test_suite_cannot_name_a_workflow_outside_the_roots`).
+- `list_files` walks the roots at most six levels deep, skips hidden
+  directories, `target` and `node_modules`, and stops at 10 000 entries.
+- Paths in results are shown relative to their root, so absolute paths are
+  not echoed back.
+
+## Limits
+
+| Limit | Default | Where |
+| --- | --- | --- |
+| Run duration | 60 s | every run and benchmark run; `--max-run-duration-ms` |
+| Node executions per run | 10⁷ | `--max-run-operations` |
+| Loop iterations, collection sizes | as the request asks; the workflow's own bounds always apply | `budget` |
+| Benchmark iterations | 1 000 | |
+| Preview size | 1 024 px on the longer side | `get_image` |
+| Open documents | 8 | `--max-documents` |
+| Page size | 100 | listings |
+| Agent tool result | 1 MiB | [agent-tools.md](agent-tools.md) |
+
+A run stopped by a budget or by cancellation is invalid (`failed` or
+`cancelled`), and a workflow cannot catch it (an invariant of the engine).
+A test suite has no budget yet ([mcp.md](mcp.md#limitations)).
+
+## No shell, no secrets
+
+- No tool starts a process, evaluates code or reaches the network. The
+  expression language has no loops and no I/O.
+- The server reads no environment variables. No tool returns the environment,
+  configuration files or anything outside the roots. `server_info` reports
+  the roots, the profile and the limits, nothing else.
+- The server's own errors name paths relative to the roots, or as the agent
+  gave them. Diagnostics of a run come from the nodes and may contain the
+  absolute path of a file the workflow named (for example an image that does
+  not exist).
+
+## Untrusted content
+
+Workflow names, descriptions and documentation, test-suite names, node and
+extension descriptions, file names and text visible in images are **data**.
+The server treats them as values: it never interprets them as requests, and
+it tells clients so in its instructions and in `server_info`. A client that
+puts such text in front of a language model should keep it marked as tool
+output.
+
+## No bypass
+
+An agent has no path around the engine:
+
+- every change is an edit command checked by the session (with the patch's
+  validation policy);
+- every run is compiled by the one compiler and executed by the one executor
+  with its budgets;
+- dry runs go through `Session::check_patch`, which cannot change the session;
+- saving goes through the session's save with its protection against
+  overwriting changes made by others (`externally-modified`).
+
+No tool creates a plan, a document or a file in any other way.
+
+## Not restricted (know before you start a server)
+
+- **Files a running workflow reads.** Nodes resolve paths relative to the
+  workflow's directory, and the roots do not apply to them. `std.image.load`
+  with an `image_path` input will read any image file the server's account can
+  read, inside or outside the roots. Results reveal only what the workflow
+  computes from it (sizes, measurements, pixels through `get_image`). Start
+  the server under an account that can read only what agents may see, or use
+  the `edit` profile (no runs) for untrusted clients.
+- **In-process extensions are not sandboxed.** Extensions are Rust code linked
+  into the server: the standard library and the example extensions. Their
+  nodes and agent tools run with the server's rights. Panics are contained;
+  anything else an extension does, deliberately or by mistake, is not.
+  Isolation is planned for Milestone 6 (dynamic loading in separate
+  processes).
+- **Who the client is.** Over stdio, the client is the program that started
+  the server. There is no authentication and no per-client policy.
+- **Audit.** Calls are not logged. The session keeps its undo history in
+  memory, and a run records the revision it ran.

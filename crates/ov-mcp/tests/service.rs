@@ -662,3 +662,31 @@ fn a_workflow_with_an_effect_runs_as_with_ov_run() {
     );
     assert_eq!(bench["report"]["iterations"], 2, "{bench}");
 }
+
+#[test]
+fn a_test_suite_cannot_name_a_workflow_outside_the_roots() {
+    let root = workspace("suite-escape");
+    let inner = root.join("inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    std::fs::write(
+        inner.join("escape.ovtest.json"),
+        r#"{"format": "openvision.test", "format_version": 1,
+            "workflow": "../guarded-log/guarded_log.ovflow.json", "cases": []}"#,
+    )
+    .unwrap();
+    // Allowed when the workflow is inside a root...
+    let mut wide = service(&root, Permission::Run);
+    call(
+        &mut wide,
+        "run_tests",
+        json!({"path": "inner/escape.ovtest.json"}),
+    );
+    // ...refused when only the suite's directory is a root.
+    let mut narrow = service(&inner, Permission::Run);
+    let refused = fail(
+        &mut narrow,
+        "run_tests",
+        json!({"path": "escape.ovtest.json"}),
+    );
+    assert_eq!(refused.code, "path-outside-roots");
+}
