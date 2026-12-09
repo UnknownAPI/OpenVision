@@ -139,6 +139,9 @@ export function initialLiteral(type: Type, types: TypeMap): Literal | undefined 
       }
       return value;
     }
+    case 'quantity':
+      // Constants always carry their unit: a new one starts in the base unit.
+      return { value: 0, unit: definition.base_unit };
     case 'opaque':
       return undefined;
   }

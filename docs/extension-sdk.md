@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.2.0). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.3.0; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -59,7 +59,9 @@ library `crates/ov-std` is a larger one.
 
 | Item | API | Status |
 | --- | --- | --- |
-| Data types: enums, structures, opaque types | `register_type` | implemented |
+| Data types: enums, structures, quantities, opaque types | `register_type` | implemented |
+| Invariants of structure types | `register_invariant` | implemented |
+| Generated nodes for structures and quantities | `register_struct_nodes`, `register_quantity_nodes` | implemented |
 | Conversions (implicit or explicit) | `register_conversion` | implemented |
 | Nodes | `register_node` | implemented |
 | Functions for expressions | `register_function` | implemented |
@@ -129,7 +131,7 @@ Changing ports or behaviour incompatibly requires bumping the definition's
 ## Custom types
 
 See [type-system.md](type-system.md) for the model. An extension can register
-three kinds of types; none needs a change in the engine or in a frontend.
+four kinds of types; none needs a change in the engine or in a frontend.
 
 **Enum** — a closed set of variants with stable identifiers and labels:
 
@@ -165,6 +167,36 @@ stored in workflows: never rename one. `examples/extensions/ov-ext-example`
 nodes users need to work with it: `<type id>.make` (one input per field) and
 `<type id>.fields` (one output per field).
 
+A structure can have **invariants**, registered by the extension that owns
+the type, before `register_struct_nodes`:
+
+```rust
+registrar.register_invariant(
+    TypeId::from_static("acme.window"),
+    "The width is positive.",
+    |value| match value.as_struct().and_then(|s| s.field("width")) {
+        Some(Value::Float(width)) if *width > 0.0 => Ok(()),
+        _ => Err("the width must be positive".into()),
+    },
+);
+```
+
+The check returns `Err(reason)` when the value breaks the invariant. The
+description is shown in the catalog; constants, the generated `make` node
+and node outputs that break an invariant are rejected
+([type-system.md](type-system.md#invariants)). An invariant for another
+extension's type is refused when the registry loads.
+
+**Quantity** — a number with a unit of a dimension
+(`TypeDefinition::quantity(id, name, description, Dimension, units)`), for
+example a force in N, kN and lbf. `registrar.register_quantity_nodes(&definition,
+"Category")` generates the unit enum and the `from_number`, `to_number` and
+`convert` nodes. Nodes read a quantity with `Value::as_quantity` and build one
+with `Value::quantity(type, magnitude, &unit)`; `QuantityValue::in_unit` and
+`base_value` convert. See `example.force` in
+`examples/extensions/ov-ext-example/src/force.rs` and
+[type-system.md](type-system.md#quantities-and-units).
+
 **Opaque** — any Rust type: implement `CustomValue` for it, register a
 `TypeDefinition` with the same `TypeId`, and wrap instances with
 `Value::custom(..)`. Override `inspect` to expose named parts to inspectors,
@@ -185,7 +217,7 @@ kind and is used by `examples/dimensional-inspection`:
 
 | Item | Identifier | Shows |
 | --- | --- | --- |
-| Structure | `example.tolerance`, `example.dimension_report` | fields with defaults; generated `.make` and `.fields` nodes |
+| Structure | `example.tolerance`, `example.dimension_report` | fields with defaults; generated `.make` and `.fields` nodes; an invariant on `example.tolerance` |
 | Enum | `example.inspection_mode` | a strategy chosen by a variable and compared in an expression (`mode == #every`) |
 | Opaque type | `example.limits` | `CustomValue` with `display`, `inspect` and `equals`; the `equatable` capability; no constant form |
 | Node | `example.limits.bounds` | reading an opaque input with `Value::downcast_ref` |

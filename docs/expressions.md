@@ -96,6 +96,16 @@ and no truthiness: `if count then …` is an error.
 - **Arithmetic** needs numbers. Two integers give an integer, except `/`,
   which always gives a float (`7 / 2` is `3.5`; use `floor(a / b)` for an
   integer quotient). An integer next to a float is converted to float.
+- **Quantities** (see [type-system.md](type-system.md#quantities-and-units)):
+  `+` and `-` take two quantities of one type and give that type; `*` and
+  `/` by a number scale a quantity; `/` between two quantities of one type
+  gives their ratio as a float; unary `-` negates. Comparison and equality
+  take two quantities of one type and compare them in the base unit, so
+  `length_a < length_b` is correct whatever units the values carry. Mixing
+  types of different dimensions (`length + area`) is a `dimension-mismatch`;
+  adding a plain number to a quantity is a `type-mismatch`. Results keep the
+  unit of the left operand. There are no quantity literals in expressions:
+  quantities come from inputs, variables and node outputs.
 - **Comparison** with `<`, `<=`, `>`, `>=` needs two numbers or two values of
   one comparable type (strings compare by Unicode scalar value).
 - **Equality** needs two values of one equatable type; an integer and a float
@@ -191,6 +201,7 @@ the text.
 | `unknown-function` | no function of that name is registered |
 | `unknown-field` | the structure has no such field; the message lists its fields |
 | `type-mismatch` | an operand, argument or the result has the wrong type |
+| `dimension-mismatch` | two quantities of different dimensions are added, subtracted, divided or compared |
 | `untyped-expression` | a context-dependent literal without context |
 | `expression-evaluation` | a constant expression always fails |
 
@@ -231,3 +242,6 @@ are listed separately because they are registered, not built in.
 - Edges on the canvas for the node outputs an expression reads; the node shows
   the expression text and the editor lists what it reads.
 - Renaming support (updating expressions when an identifier changes).
+- Quantity literals (`2.5 mm`) and products of quantities of different
+  dimensions (`length * length` as an area); use `std.quantity.*` nodes and
+  the generated `<type>.from_number` / `.convert` nodes.

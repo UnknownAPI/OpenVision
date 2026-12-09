@@ -28,7 +28,14 @@ import ValueField from './ValueField.svelte';
 
 beforeAll(registerBuiltins);
 
-const derived = { equatable: true, comparable: false, numeric: false, hashable: true, serializable: true };
+const derived = {
+  equatable: true,
+  comparable: false,
+  numeric: false,
+  hashable: true,
+  serializable: true,
+  quantity: false,
+};
 
 /** Definitions a hypothetical third-party extension registers. */
 const acme: TypeDefinition[] = [
@@ -38,6 +45,7 @@ const acme: TypeDefinition[] = [
     description: 'Quality grade.',
     params: [],
     capabilities: derived,
+    invariants: [],
     kind: 'enum',
     default: 'b',
     variants: [
@@ -51,6 +59,7 @@ const acme: TypeDefinition[] = [
     description: 'A nominal value and its limits.',
     params: [],
     capabilities: derived,
+    invariants: [],
     kind: 'struct',
     fields: [
       { id: 'nominal', display_name: 'Nominal', description: '', type: 'core.float', default: null },
@@ -102,6 +111,7 @@ describe('type helpers', () => {
     expect(initialLiteral(optional('core.int'), types)).toBeNull();
     expect(initialLiteral('acme.tolerance', types)).toEqual({ nominal: 0, grade: 'a', note: null });
     expect(initialLiteral('core.image', types)).toBeUndefined();
+    expect(initialLiteral('std.length', types)).toEqual({ value: 0, unit: 'm' });
   });
 
   it('colours a container like its element', () => {
@@ -201,6 +211,25 @@ describe('ValueField', () => {
     await fireEvent.blur(nominal);
     // Not a number: nothing is sent.
     expect(onchange).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits a quantity as a number and a unit of its type', async () => {
+    let value: Literal = { value: 2.5, unit: 'mm' };
+    const onchange = vi.fn((next: Literal) => (value = next));
+    const view = render(ValueField, { value, type: 'std.length', types: typeMap(), onchange, label: 'Gap' });
+    expect(screen.getByTestId('quantity-editor')).toBeTruthy();
+    const unit = screen.getByLabelText('Gap unit') as HTMLSelectElement;
+    expect(unit.value).toBe('mm');
+    expect([...unit.options].map((o) => o.value)).toContain('um');
+
+    await fireEvent.change(unit, { target: { value: 'um' } });
+    expect(onchange).toHaveBeenLastCalledWith({ value: 2.5, unit: 'um' });
+    await view.rerender({ value });
+
+    const number = screen.getByLabelText('Gap') as HTMLInputElement;
+    await fireEvent.input(number, { target: { value: '7' } });
+    await fireEvent.blur(number);
+    expect(onchange).toHaveBeenLastCalledWith({ value: 7, unit: 'um' });
   });
 
   it('shows a type without constants read-only', () => {

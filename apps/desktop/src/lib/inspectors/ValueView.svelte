@@ -2,8 +2,8 @@
   // Read-only, recursive display of a run-time value.
   //
   // Driven by the value summary the backend sends: scalars, enum variants
-  // (shown with the label from the type definition), lists, optionals,
-  // structures, images (metadata only) and opaque values with the named
+  // (shown with the label from the type definition), quantities (with the
+  // symbol of their unit), lists, optionals, structures, images (metadata only) and opaque values with the named
   // parts they expose. A specialised inspector registered for the value's
   // type identifier takes precedence at any depth.
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
@@ -44,6 +44,10 @@
 {:else if typeof value === 'object' && 'kind' in value}
   {#if value.kind === 'enum'}
     <span class="font-mono text-xs" data-testid="value-enum" title="{formatType(value.type, types)} · {value.variant}">
+      {formatValue(value, types)}
+    </span>
+  {:else if value.kind === 'quantity'}
+    <span class="font-mono text-xs" data-testid="value-quantity" title="{formatType(value.type, types)} · {value.unit}">
       {formatValue(value, types)}
     </span>
   {:else if value.kind === 'optional'}

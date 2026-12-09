@@ -245,20 +245,23 @@ to keep it apart from the agent-access milestone 4.5) overlays and the
 spatial desktop · M4.6 measurements and the extension proof · M4.7 the
 fixtured-inspection demonstration · M4.8 hardening and acceptance.
 
-Verified on Windows only. Status values: **done**, **partial**, **open**.
+Rows 1–3 were verified on Windows; rows 4–10 (M4.1) on Linux, headless
+tests, example suites and frontend unit tests only (the desktop e2e suite
+needs Windows and was not run for them). Status values: **done**,
+**partial**, **open**.
 
 | # | Criterion | Status | Evidence / what is missing |
 | --- | --- | --- | --- |
 | 1 | The remaining M3 editor criterion is completed | done | M3 row 8 above |
 | 2 | External workflow changes cannot be silently overwritten by ordinary desktop saves | done | a save checks the hash of the file's bytes recorded at open/save/reload and refuses with `externally_modified`; overwrite is explicit; reload is one undoable change ([transactions.md](transactions.md#files-changed-by-other-programs)): session `a_file_changed_by_another_program_is_not_overwritten_by_an_ordinary_save`, `a_deleted_file_is_saved_again_and_save_as_is_not_a_conflict`; CLI `a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save` (real `ov patch`); `disk.test.ts`; e2e `cancel-and-conflict.mjs`. Not a lock: a write between check and rename is lost (documented) |
 | 3 | Desktop cancellation is verified | done | e2e `cancel-and-conflict.mjs`: a 50-million-iteration loop is cancelled from the toolbar after its counts grow, ends as `cancelled` with an invalid output, and the next run completes |
-| 4 | Previous workflows remain compatible | open | |
-| 5 | Physical quantities support explicit units | open | |
-| 6 | Compatible units convert correctly | open | |
-| 7 | Incompatible dimensions produce diagnostics | open | |
-| 8 | Geometry types participate in the existing type system | open | |
-| 9 | Geometry constructors enforce documented invariants | open | |
-| 10 | Foundational geometry operations execute correctly | open | |
+| 4 | Previous workflows remain compatible | done | workflow format unchanged (v3); quantities and geometry are new types, nothing existing changed meaning. All earlier engine/session/CLI tests and the four example suites pass unchanged. The one tightened rule: `example.tolerance` now rejects negative or non-finite deviations at construction (`an_impossible_tolerance_is_an_error_not_an_empty_interval`) |
+| 5 | Physical quantities support explicit units | done | quantity kind with dimension and units ([type-system.md](type-system.md#quantities-and-units), [ADR 0021](adr/0021-quantities-and-geometry.md)); literals need a unit (`{"value": 2.5, "unit": "mm"}`) and keep it: ov-core `constants_need_an_explicit_unit_which_is_kept`; engine `a_quantity_constant_keeps_its_unit_through_a_run`, `a_bare_number_is_not_a_quantity`; desktop editor (number + unit selector) and display in `editors.test.ts`, `format.test.ts` |
+| 6 | Compatible units convert correctly | done | comparison in the base unit, generated `convert`/`to_number` nodes: ov-core `values_compare_across_units_and_convert`; std `common_conversions_are_correct` (in/mm, deg/rad, min/s, cm²/mm²); example `a_limit_is_compared_across_units` (kN vs lbf). Conversions are floating point; compare with a tolerance (documented) |
+| 7 | Incompatible dimensions produce diagnostics | done | `dimension-mismatch` on connections, generic inference and expressions: engine `connecting_a_quantity_of_another_dimension_is_a_dimension_mismatch`, `a_generic_quantity_node_rejects_mixed_dimensions`, `expressions_compute_with_quantities_and_keep_dimensions_apart`; ov-core `dimensions_of_quantity_types_are_compared` |
+| 8 | Geometry types participate in the existing type system | done | geometry types are ordinary struct types of ov-std (`std.point2d` … `std.polygon`) with generated `make`/`fields` nodes, constants, lists and the generic editor; angles are `std.angle` quantities: engine `quantities_and_invariant_types_work_inside_lists`; std geometry tests. Coordinates are floats in the units of the (future) frame; frame identity is row 11 |
+| 9 | Geometry constructors enforce documented invariants | done | type invariants (`register_invariant`) listed in the catalog and checked for constants, `make` nodes and node outputs ([type-system.md](type-system.md#invariants)): std `constructors_enforce_the_documented_invariants`; ov-core `invariants_are_documented_and_checked_wherever_a_value_is_made`, `a_panicking_invariant_is_a_violation_not_a_crash`, `invariants_belong_to_the_extension_that_registers_the_type`; engine `invariants_reject_constants_and_fail_constructors_as_input_errors` |
+| 10 | Foundational geometry operations execute correctly | done | `std.geometry.*` (distance, midpoint, translate, rotate, line/segment/circle/polygon properties, projection, intersection, angle between lines, circle through three points, line and circle fits) and `std.quantity.*`: std `points_distances_and_transformations`, `segments_and_lines`, `circles_polygons_and_rectangles`, `lines_and_circles_are_fitted_to_points`, `arithmetic_keeps_the_type_and_the_unit_of_the_first_operand` |
 | 11 | Geometry has explicit coordinate-frame identity where required | open | |
 | 12 | Frame relationships are validated | open | |
 | 13 | Nested frames resolve correctly | open | |

@@ -49,6 +49,7 @@ describe('formatting', () => {
     expect(formatValue({ type: 'core.image', width: 4, height: 4, format: 'gray8' })).toBe('image 4×4 gray8');
     expect(formatValue({ type: 'vendor.blob', display: 'blob#1', fields: [] })).toBe('blob#1');
     expect(formatValue(null)).toBe('—');
+    expect(formatValue({ kind: 'quantity', type: 'std.length', value: 2.5, unit: 'mm', symbol: 'mm' })).toBe('2.5 mm');
   });
 
   it('derives names and colours from identifiers', () => {

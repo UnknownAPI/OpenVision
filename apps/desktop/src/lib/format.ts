@@ -47,6 +47,8 @@ export function formatValue(value: ValueSummary | null | undefined, types?: Type
         return value.value === null ? 'none' : formatValue(value.value, types);
       case 'struct':
         return `{${value.fields.map((field) => `${field.name}: ${formatValue(field.value, types)}`).join(', ')}}`;
+      case 'quantity':
+        return `${formatNumber(value.value)} ${value.symbol}`;
     }
   }
   if ('width' in value) return `image ${value.width}×${value.height} ${value.format}`;
@@ -58,14 +60,26 @@ export function formatValue(value: ValueSummary | null | undefined, types?: Type
  * enum variant is shown by the label its type definition gives it.
  */
 export function formatConstant(literal: Literal, type: Type | null, types?: TypeMap): string {
-  if (typeof literal === 'string' && type !== null) {
-    const head = typeHead(type);
-    const definition = head === null ? undefined : types?.get(head);
-    if (definition?.kind === 'enum') {
-      return definition.variants.find((variant) => variant.id === literal)?.display_name ?? literal;
+  const head = type === null ? null : typeHead(type);
+  const definition = head === null ? undefined : types?.get(head);
+  if (typeof literal === 'string' && definition?.kind === 'enum') {
+    return definition.variants.find((variant) => variant.id === literal)?.display_name ?? literal;
+  }
+  if (definition?.kind === 'quantity') {
+    const quantity = quantityLiteral(literal);
+    if (quantity) {
+      const symbol = definition.units.find((unit) => unit.id === quantity.unit)?.symbol ?? quantity.unit;
+      return `${formatNumber(quantity.value)} ${symbol}`;
     }
   }
   return formatLiteral(literal);
+}
+
+/** The parts of a quantity constant, `{"value": 2.5, "unit": "mm"}`; null if it has another shape. */
+export function quantityLiteral(literal: Literal | null): { value: number; unit: string } | null {
+  if (literal === null || typeof literal !== 'object' || Array.isArray(literal)) return null;
+  const { value, unit } = literal;
+  return typeof value === 'number' && typeof unit === 'string' ? { value, unit } : null;
 }
 
 /** Identifier-based short name: `core.float` -> `float`, `core.list<core.float>` -> `list<float>`. */

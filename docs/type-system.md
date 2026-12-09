@@ -33,6 +33,7 @@ A `TypeDefinition` is plain data registered by an extension: `id`,
 | `struct` — ordered `fields` (id, label, type, optional default) | `Value::Struct` | any extension |
 | `list` — one parameter | `Value::List` | core only (`core.list`) |
 | `optional` — one parameter | `Value::Optional` | core only (`core.optional`) |
+| `quantity` — a `dimension`, its `units` and the `base_unit` | `Value::Quantity` | any extension |
 | `opaque` | `Value::Image`, `Value::Custom` | any extension |
 
 Built-in types, registered by `CoreExtension` through the public registrar
@@ -44,9 +45,12 @@ Tuples, maps and result types are **not** implemented (see Planned).
 ### Capabilities
 
 `Capability`: `equatable`, `comparable`, `numeric`, `hashable`,
-`serializable`. Scalar and opaque types declare them. For the other kinds
-the registry derives them and ignores what the definition says:
+`serializable`, `quantity`. Scalar and opaque types declare them. For the
+other kinds the registry derives them and ignores what the definition says:
 
+- quantity: equatable, comparable, serializable, quantity (not numeric: a
+  length is not a number; not hashable: values in different units can be
+  equal);
 - enum: equatable, hashable, serializable;
 - struct: equatable/hashable/serializable if every field is; never comparable;
 - list: equatable/comparable/hashable/serializable if the element is;
@@ -62,7 +66,8 @@ capabilities (`TypeParameter::with_constraint`).
 enum Value {
     Bool(bool), Int(i64), Float(f64), String(Arc<str>), Image(Image),
     Enum(Arc<EnumValue>), List(Arc<ListValue>), Optional(Arc<OptionalValue>),
-    Struct(Arc<StructValue>), Custom(Arc<dyn CustomValue>),
+    Struct(Arc<StructValue>), Quantity(Arc<QuantityValue>),
+    Custom(Arc<dyn CustomValue>),
 }
 ```
 
@@ -97,7 +102,8 @@ the expected type** by `Registry::value_from_literal`:
 | enum | the variant identifier as a string: `"binary_inverse"` |
 | list | array of element literals |
 | optional | `null` for none, otherwise the inner literal |
-| struct | object keyed by field id; a missing field takes its default, or none if optional; unknown fields are errors |
+| struct | object keyed by field id; a missing field takes its default, or none if optional; unknown fields are errors; the type's invariants must hold |
+| quantity | `{"value": 2.5, "unit": "mm"}`; the unit is required, a bare number is rejected with a hint |
 | opaque (image, custom) | none — such a type has no constants |
 
 A literal that does not fit is rejected with the path of the offending part
@@ -142,20 +148,60 @@ Diagnostics: `type-conflict`, `unresolved-type-parameter`,
 [execution-model.md](execution-model.md)). A plan is only produced when every
 port of every node has a concrete, valid type.
 
+## Quantities and units
+
+Design: [ADR 0021](adr/0021-quantities-and-geometry.md). A quantity type
+(`TypeDefinition::quantity`) has a `Dimension` — exponents over the base
+dimensions `length`, `mass`, `time`, `current`, `temperature`, `amount`,
+`luminous_intensity`, `angle` and `pixel` — and a list of `UnitDefinition`s (stable
+`UnitId`, symbol, name, factor to the base unit). Exactly one unit has factor
+1: the base unit. Different quantity types are different types even with the
+same dimension; a connection between quantity types of different dimensions
+is reported as `dimension-mismatch`, not `type-mismatch`.
+
+A `QuantityValue` keeps the magnitude **and the unit as written**, so a
+workflow shows `2.5 mm` where it was written in millimetres. Equality and
+ordering compare the values converted to the base unit; because conversions
+are floating point, compare measured values with a tolerance rather than
+`==`. Affine units (degrees Celsius) are not supported.
+
+`Registrar::register_quantity_nodes(&definition, "Category")` generates, for
+a quantity type `t`: the enum `t.unit` (one variant per unit) and the nodes
+`t.from_number` (number and unit → quantity), `t.to_number` (quantity and
+unit → number in that unit) and `t.convert` (same quantity, other unit).
+The standard library registers `std.length`, `std.area`, `std.angle`,
+`std.time`, `std.pixel_length` and `std.pixel_area` and generic
+`std.quantity.*` arithmetic nodes ([standard-library.md](standard-library.md));
+the example extension registers `example.force` with an SDK-only dimension
+(mass·length·time⁻²).
+
+## Invariants
+
+A structure type can have **invariants**: conditions every value must meet
+(`Registrar::register_invariant(type, description, check)`, only for struct
+types of the same extension). The descriptions are listed in the catalog
+(`TypeDefinition::invariants`). They are checked where values are built:
+when a literal is decoded (a constant that breaks one is rejected at compile
+time), by the generated `make` node (error kind `invalid_input`, recoverable) and by the
+run-time check of node outputs (`invalid-value`, an internal error). A
+panicking check counts as violated. Geometry types use them: a circle's
+radius is positive and finite, a line's direction is not zero, a polygon has
+at least three vertices.
+
 ## Run-time checks
 
 The plan stores the concrete type of every output and workflow input
 together with a precompiled `ValueCheck`. The executor verifies each node
 output against it — including enum variants, list elements and structure
-fields — so a node that returns a value of the wrong shape fails with
-`invalid-value` instead of handing it on.
+fields, quantity units and invariants — so a node that returns a value of
+the wrong shape fails with `invalid-value` instead of handing it on.
 
 ## Frontend
 
 The catalog carries every type definition. The desktop editor renders
 editors and inspectors from the `kind` alone (enum → selector, list → rows,
-optional → presence toggle, struct → field form, recursively), so a type from
-a new extension needs no frontend code. See [desktop.md](desktop.md).
+optional → presence toggle, struct → field form, quantity → number and unit
+selector, recursively), so a type from a new extension needs no frontend code. See [desktop.md](desktop.md).
 
 ## Images
 
@@ -170,9 +216,13 @@ holding an image yields metadata only, at any nesting depth.
   workflow or project rather than by an extension.
 - Explicit conversion nodes inserted on request; conversions between
   parameterized types.
-- **Geometry** (point, line, circle, polygon, contour) carrying a coordinate
-  frame id; **transforms** between frames; **measurements** with unit and
-  optional uncertainty.
+- Geometry carrying a **coordinate frame** id, **transforms** between frames,
+  contours, and coordinates as quantities (M4.2). Planar geometry without
+  frames is implemented: `std.point2d`, `std.vector2d`, `std.segment2d`,
+  `std.line2d`, `std.circle`, `std.rectangle`, `std.rotated_rectangle`,
+  `std.polygon` and the `std.geometry.*` operations.
+- **Measurements** with optional uncertainty; affine units; products of
+  quantities across dimensions.
 - **Images**: more bit depths, float, Bayer, planar layouts, views/regions
   sharing a parent buffer, external (camera) buffers, pooling, frame metadata.
 - **Device and resource handles** as non-serializable types.
