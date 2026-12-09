@@ -917,10 +917,17 @@ impl Executor {
             let node = &mut self.nodes[index];
             let node_started = Instant::now();
             let result = gathered.and_then(|gathered| {
-                let mut ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
+                let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
-                    .with_resources(&host.shared.resources)
                     .with_host(host);
+                // Host resources are reachable only by nodes that declare
+                // side effects: what recomputation and effect ordering rely
+                // on is then enforced, not trusted.
+                let mut ctx = if step.side_effects {
+                    ctx.with_resources(&host.shared.resources)
+                } else {
+                    ctx.refusing_resources()
+                };
                 // A panic in extension code fails this node instead of
                 // unwinding through the engine and its host.
                 match catch_unwind(AssertUnwindSafe(|| node.execute(&mut ctx))) {

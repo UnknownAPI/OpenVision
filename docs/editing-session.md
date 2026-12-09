@@ -276,7 +276,11 @@ workflow or its subgraphs is `stateful` or has `side_effects` and there is
 no state variable. Each reason it may not is a `RecomputeBlocker` with a
 code (`stateful-node`, `side-effect-node`, `state-variable`), message and
 place. Resources the host offers do not block by themselves: a node that
-acts on one declares `side_effects` (capabilities are binding) and blocks.
+acts on one must declare `side_effects`, which blocks, and the engine
+enforces it (a node without the declaration is refused the resource with
+an `internal` error; [state-and-effects.md](state-and-effects.md#resources)).
+Capabilities left at their default (`PURE`) therefore never make an
+effect automatic: they make it fail.
 Until 2026-12-09 any resource blocked (`host-resources`); the desktop always
 offers the example journal, so automatic recomputation never ran there,
 which `e2e/compare.mjs` found.

@@ -62,6 +62,9 @@ pub(crate) struct Step {
     /// A structured operation: it runs subgraphs (the debugger keeps the
     /// values of this graph for pauses inside them).
     pub runs_bodies: bool,
+    /// The node declares side effects: only such a node reaches the
+    /// resources the host gave the run.
+    pub side_effects: bool,
 }
 
 pub(crate) struct StepInput {
@@ -2112,6 +2115,7 @@ fn compile_graph(
                 .nodes
                 .get(*id)
                 .is_some_and(|instance| !instance.kind.bodies().is_empty()),
+            side_effects: definition.capabilities.side_effects,
         });
     }
     let mut state_problems = Vec::new();

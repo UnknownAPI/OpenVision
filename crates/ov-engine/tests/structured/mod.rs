@@ -160,6 +160,20 @@ impl Extension for TestExtension {
                 }),
             Arc::new(|| Ok(Box::new(Lease::default()) as Box<dyn Node>)),
         );
+        // Asks for the run's `Leases` without declaring side effects: the
+        // metadata a careless extension might leave out.
+        r.register_node(
+            def("test.undeclared_lease").with_output(OutputDefinition::new(
+                port("x"),
+                "X",
+                core_types::INT,
+            )),
+            stateless(|ctx| {
+                let leases = ctx.resource::<Leases>()?;
+                leases.0.lock().unwrap().push("open undeclared".into());
+                ctx.set_output("x", 0i64)
+            }),
+        );
         // Requests cancellation of the run it is part of, then succeeds.
         r.register_node(
             def("test.cancel")

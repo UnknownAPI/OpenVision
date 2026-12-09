@@ -331,6 +331,7 @@ pub struct ExecContext<'a> {
     output_types: &'a [(PortId, Type)],
     host: Option<&'a dyn Any>,
     resources: Option<&'a Resources>,
+    resources_refused: bool,
 }
 
 impl<'a> ExecContext<'a> {
@@ -350,6 +351,7 @@ impl<'a> ExecContext<'a> {
             output_types: &[],
             host: None,
             resources: None,
+            resources_refused: false,
         }
     }
 
@@ -357,6 +359,15 @@ impl<'a> ExecContext<'a> {
     /// [`ExecContext::resource`].
     pub fn with_resources(mut self, resources: &'a Resources) -> Self {
         self.resources = Some(resources);
+        self.resources_refused = false;
+        self
+    }
+
+    /// Marks the node as one that declared no side effects: asking for a
+    /// resource is then a contract violation of the node.
+    pub fn refusing_resources(mut self) -> Self {
+        self.resources = None;
+        self.resources_refused = true;
         self
     }
 
@@ -365,7 +376,17 @@ impl<'a> ExecContext<'a> {
     /// Fails with an input/output error if there is none: the workflow
     /// asks for something this host does not offer. That is a failure a
     /// workflow may handle.
+    ///
+    /// A node that does not declare `side_effects` gets an internal error
+    /// instead: acting on what the host offers is an effect, and the engine
+    /// and automatic recomputation rely on the declaration.
     pub fn resource<T: Any + Send + Sync>(&self) -> Result<Arc<T>, NodeError> {
+        if self.resources_refused {
+            return Err(NodeError::internal(format!(
+                "the node asked for a host resource (`{}`) but does not declare side effects; only nodes that do may reach host resources",
+                std::any::type_name::<T>()
+            )));
+        }
         self.resources.and_then(Resources::get::<T>).ok_or_else(|| {
             NodeError::io(format!(
                 "this run has no `{}` to act on",

@@ -219,3 +219,33 @@ fn a_failing_or_panicking_cleanup_is_reported_and_does_not_stop_the_others() {
     assert_eq!(report.status, RunStatus::Completed);
     assert_eq!(leases.open(), 0);
 }
+
+#[test]
+fn only_a_node_that_declares_side_effects_reaches_host_resources() {
+    let registry = registry();
+    // Declared: the lease is taken.
+    let declared = workflow(json!({"nodes": {"a": lease("a", &[])}}));
+    let leases = Arc::new(Leases::default());
+    let report = executor(&declared, &registry).run(&inputs(&[]), &with(&leases));
+    assert_eq!(report.status, RunStatus::Completed);
+    assert_eq!(leases.events(), ["open a", "close a"]);
+
+    // Not declared (the metadata was left out): the node never reaches the
+    // resource, and the run fails with an internal error, which no workflow
+    // may catch, instead of acting where nothing expected an effect.
+    let undeclared = workflow(json!({"nodes": {
+        "sneak": {"type": "test.undeclared_lease", "type_version": 1}
+    }}));
+    let leases = Arc::new(Leases::default());
+    let report = executor(&undeclared, &registry).run(&inputs(&[]), &with(&leases));
+    assert_eq!(report.status, RunStatus::Failed);
+    let error = node_report(&report, "sneak").error.clone().unwrap();
+    assert_eq!(error.kind, NodeErrorKind::Internal);
+    assert!(!error.kind.is_recoverable());
+    assert!(
+        error.message.contains("does not declare side effects"),
+        "{}",
+        error.message
+    );
+    assert!(leases.events().is_empty(), "nothing was acted on");
+}

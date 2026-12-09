@@ -167,7 +167,10 @@ the example crate is a translation with a placement.
 - A node with an effect acts on a **resource** the host provides for the
   run: ask for it with `ctx.resource::<T>()` (an `Arc<T>`; a missing one is
   an `io` failure) instead of opening things named in the workflow. Tests
-  pass `ExecContext::with_resources`.
+  pass `ExecContext::with_resources`. Only a node that declares `side_effects` reaches
+  resources: for any other the engine refuses with an `internal` error, so
+  a node whose author left the declaration out cannot act where the engine,
+  effect ordering and automatic recomputation expect no effect.
 - Implement `Node::end_run` to release what the node acquired for a run. It
   is called once after every run in which the node executed, however the
   run ended. `example.journal.append` (`src/journal.rs` of the example
