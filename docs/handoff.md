@@ -216,7 +216,11 @@ locally at each pushed commit of 2026-12-09.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).
 - `compare.mjs` timed out in CI waiting for the main pane to zoom while two
-  panes are linked (runs 48414602234 on `db8ed9e` and 48417228286 on
-  `a457174`, windows-latest); it passed in CI run 48420568293 on `5312229`
-  and in every local run. Cause unknown; the scenario now reports the
-  wheel counts, links and areas of both panes when it fails.
+  panes are linked (runs 48414602234 on `db8ed9e`, 48417228286 on
+  `a457174`, 48421753652 on `dd1935a`; windows-latest). The added
+  diagnostics showed the cause: the pane's probe had received no wheel
+  event, i.e. the runner dropped the input (cdp.mjs already noted dropped
+  wheels). The scenario now sends a wheel again only when none arrived;
+  one that arrived is never repeated. `cancel-and-conflict.mjs` once timed
+  out at start waiting 10 s for the first node (same run); it now waits
+  30 s like `compare.mjs`.

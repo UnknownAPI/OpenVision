@@ -116,7 +116,7 @@ async function main() {
     page.evaluate(`Number((${text(tid('run-progress'))}.match(/([0-9]+) iterations/) ?? [0, 0])[1])`);
 
   console.log('open a workflow that runs for minutes');
-  await page.waitFor(`${count('.ov-node')} === 1`, 'the node of the workflow');
+  await page.waitFor(`${count('.ov-node')} === 1`, 'the node of the workflow', 30_000);
   check((await status()).includes('0 errors'), 'the document is valid');
 
   console.log('run, watch it progress, cancel it');
