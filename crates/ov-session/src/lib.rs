@@ -29,6 +29,7 @@ pub use patch::{
 };
 pub use session::{
     Catalog, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus, DocumentState, ErrorView,
-    ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView, PortDirection,
-    PortRef, RunJob, RunOutcome, RunProgressView, RunView, Session, SessionError, UNDO_LIMIT,
+    ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate, OutputView,
+    PlacementCandidate, PortDirection, PortRef, RunJob, RunOutcome, RunProgressView, RunView,
+    Session, SessionError, UNDO_LIMIT, place_overlays,
 };

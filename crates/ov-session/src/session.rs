@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
-    InterfaceId, Literal, NodeDefinition, NodeId, Overlay, PortId, Registry, Resources, SubgraphId,
-    Type, TypeDefinition, Value, ValueSummary, VariableId,
+    InterfaceId, Literal, NodeDefinition, NodeId, Overlay, Placement, PortId, Registry, Resources,
+    SubgraphId, Type, TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
     Binding, BodyChoices, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
@@ -236,6 +236,27 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub overlay_error: Option<String>,
+    /// Present when the value is a pose (its type registered a placement,
+    /// `Registry::placement_of`): it places frame `from` in frame `to`, so
+    /// values of `from` can be drawn and edited over images of `to`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub placement: Option<Placement>,
+}
+
+/// A run output that could place values of one frame over an image of
+/// another ([`Session::placements_for`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PlacementCandidate {
+    pub node: NodeId,
+    pub port: PortId,
+    pub placement: Placement,
+    /// Why this placement cannot be used for the image (`stale-fixture`:
+    /// found in another acquisition); `None` when it fits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub problem: Option<Diagnostic>,
 }
 
 /// The result of a run, as presented to a frontend.
@@ -301,6 +322,11 @@ pub enum SessionError {
     /// A value could not be drawn or a handle not moved.
     #[error("{0}")]
     Overlay(String),
+    /// A placement does not fit what it was applied to: `frame-mismatch`
+    /// (a shape is not in the frame the placement starts in) or
+    /// `stale-fixture` (the placement was found in another acquisition).
+    #[error("{message}")]
+    Placement { code: &'static str, message: String },
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -332,9 +358,13 @@ impl From<&SessionError> for ErrorView {
             SessionError::ExternallyModified { .. } => "externally_modified",
             SessionError::DiskRead { .. } => "disk_read",
             SessionError::Overlay(_) => "overlay",
+            SessionError::Placement { .. } => "placement",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
+            SessionError::Placement { code, message } => {
+                vec![Diagnostic::error(code, message.clone())]
+            }
             _ => Vec::new(),
         };
         Self {
@@ -343,6 +373,35 @@ impl From<&SessionError> for ErrorView {
             diagnostics,
         }
     }
+}
+
+/// Overlays of frame `placement.from` drawn in frame `placement.to`. An
+/// overlay of any other frame is a `frame-mismatch`: a placement never
+/// moves a shape it does not start from.
+pub fn place_overlays(
+    overlays: &[Overlay],
+    placement: &Placement,
+) -> Result<Vec<Overlay>, SessionError> {
+    overlays
+        .iter()
+        .map(|overlay| {
+            if overlay.frame != placement.from {
+                return Err(SessionError::Placement {
+                    code: "frame-mismatch",
+                    message: format!(
+                        "the shape is in frame `{}`; the placement maps `{}` to `{}`",
+                        overlay.frame, placement.from, placement.to
+                    ),
+                });
+            }
+            placement
+                .place(overlay)
+                .map_err(|message| SessionError::Placement {
+                    code: "frame-mismatch",
+                    message,
+                })
+        })
+        .collect()
 }
 
 /// A change that has been worked out on a copy of the workflow and has not
@@ -1363,12 +1422,20 @@ impl Session {
             Ok(overlays) => (overlays, None),
             Err(error) => (Vec::new(), Some(error)),
         };
+        // A placement that cannot be worked out is reported like an
+        // overlay that cannot be drawn.
+        let (placement, overlay_error) = match self.registry.placement_of(value) {
+            Some(Ok(placement)) => (Some(placement), overlay_error),
+            Some(Err(error)) => (None, overlay_error.or(Some(error))),
+            None => (None, overlay_error),
+        };
         OutputView {
             port,
             value: value.summary(),
             image,
             overlays,
             overlay_error,
+            placement,
         }
     }
 
@@ -1396,26 +1463,35 @@ impl Session {
         }
     }
 
-    /// How a constant of type `ty` is drawn over an image of its frame.
-    /// Empty when the type has no overlay.
+    /// How a constant of type `ty` is drawn over an image of its frame or,
+    /// with a `placement`, over an image of the frame it places the
+    /// constant's frame in. Empty when the type has no overlay.
     pub fn literal_overlays(
         &self,
         ty: &Type,
         literal: &Literal,
+        placement: Option<&Placement>,
     ) -> Result<Vec<Overlay>, SessionError> {
         let value = self
             .registry
             .value_from_literal(literal, ty)
             .map_err(|e| SessionError::Overlay(e.to_string()))?;
-        self.registry
+        let overlays = self
+            .registry
             .overlays_of(&value)
-            .map_err(SessionError::Overlay)
+            .map_err(SessionError::Overlay)?;
+        match placement {
+            Some(placement) => place_overlays(&overlays, placement),
+            None => Ok(overlays),
+        }
     }
 
     /// The constant `literal` of type `ty` with handle `handle` of its
-    /// overlay moved to (x, y) in its frame. Changes nothing: the caller
-    /// applies the result with an [`EditCommand`], which is what makes the
-    /// change undoable.
+    /// overlay moved to (x, y) in its frame or, with a `placement`, to
+    /// (x, y) in the frame the placement maps to: the point is mapped back
+    /// first, so the constant stays in its own frame. Changes nothing: the
+    /// caller applies the result with an [`EditCommand`], which is what
+    /// makes the change undoable.
     pub fn move_handle(
         &self,
         ty: &Type,
@@ -1423,11 +1499,24 @@ impl Session {
         handle: &str,
         x: f64,
         y: f64,
+        placement: Option<&Placement>,
     ) -> Result<Literal, SessionError> {
         let value = self
             .registry
             .value_from_literal(literal, ty)
             .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        let (x, y) = match placement {
+            Some(placement) => {
+                // The handle's frame must be the one the placement starts in.
+                let overlays = self
+                    .registry
+                    .overlays_of(&value)
+                    .map_err(SessionError::Overlay)?;
+                place_overlays(&overlays, placement)?;
+                placement.unapply(x, y)
+            }
+            None => (x, y),
+        };
         let moved = self
             .registry
             .move_handle(&value, handle, x, y)
@@ -1435,6 +1524,55 @@ impl Session {
         self.registry
             .literal_from_value(&moved)
             .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
+    }
+
+    /// The outputs of the last run (top level) that place frame `frame` in
+    /// the frame of image `image`: the poses a value of `frame` can be
+    /// drawn and edited through over that image. A candidate found in
+    /// another acquisition is listed with a `stale-fixture` problem rather
+    /// than left out, so a frontend can say why it is not used.
+    pub fn placements_for(
+        &self,
+        image: ImageHandle,
+        frame: &str,
+    ) -> Result<Vec<PlacementCandidate>, SessionError> {
+        let pixels = self
+            .images
+            .get(image)
+            .ok_or(SessionError::StaleImage(image))?;
+        let mut found = Vec::new();
+        let Some(run) = &self.last_run else {
+            return Ok(found);
+        };
+        for (node, outputs) in &run.node_outputs {
+            for output in outputs {
+                let Some(placement) = &output.placement else {
+                    continue;
+                };
+                if placement.from != frame || placement.to != pixels.frame() {
+                    continue;
+                }
+                let problem = placement
+                    .source
+                    .filter(|source| *source != pixels.source())
+                    .map(|_| {
+                        Diagnostic::error(
+                            "stale-fixture",
+                            format!(
+                                "`{node}.{}` was found in another acquisition than this image",
+                                output.port
+                            ),
+                        )
+                    });
+                found.push(PlacementCandidate {
+                    node: node.clone(),
+                    port: output.port.clone(),
+                    placement: placement.clone(),
+                    problem,
+                });
+            }
+        }
+        Ok(found)
     }
 
     /// Prepares, executes and stores a run on the calling thread.

@@ -9,6 +9,7 @@
           "height": 4,
           "origin_x": 0.0,
           "origin_y": 0.0,
+          "source": 5969689685003222,
           "width": 4
         },
         "port": "image",
@@ -152,6 +153,7 @@
           "height": 4,
           "origin_x": 0.0,
           "origin_y": 0.0,
+          "source": 5969689685003222,
           "width": 4
         },
         "port": "image",

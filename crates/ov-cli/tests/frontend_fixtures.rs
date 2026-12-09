@@ -227,15 +227,15 @@ fn frontend_fixtures_match_the_backend() {
     let literal: ov_core::Literal =
         serde_json::from_str(r#"{"center": {"x": 4, "y": 3}, "width": 4, "height": 2}"#).unwrap();
     let moved = spatial
-        .move_handle(&rectangle, &literal, "corner", 7.0, 5.0)
+        .move_handle(&rectangle, &literal, "corner", 7.0, 5.0, None)
         .unwrap();
     let handles = serde_json::json!({
         "type": rectangle,
         "literal": literal,
-        "overlays": spatial.literal_overlays(&rectangle, &literal).unwrap(),
+        "overlays": spatial.literal_overlays(&rectangle, &literal, None).unwrap(),
         "handle": "corner", "x": 7.0, "y": 5.0,
         "moved": moved,
-        "moved_overlays": spatial.literal_overlays(&rectangle, &moved).unwrap(),
+        "moved_overlays": spatial.literal_overlays(&rectangle, &moved, None).unwrap(),
     });
     check("spatial-handles.json", &json(&handles), &mut stale);
 

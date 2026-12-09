@@ -16,7 +16,7 @@ use crate::core_types::{self, CoreExtension};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
-use crate::overlay::{Overlay, OverlayDefinition};
+use crate::overlay::{Overlay, OverlayDefinition, Placement};
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -567,6 +567,7 @@ impl Registry {
             definition.invariants = own.iter().map(|i| i.description.clone()).collect();
             if let Some(overlay) = overlays.remove(&definition.id) {
                 definition.overlay = overlay.support();
+                definition.placement = overlay.places();
                 staged.overlays.insert(definition.id.clone(), overlay);
             }
             // Field defaults are decoded during validation; the type's own
@@ -1027,6 +1028,15 @@ impl Registry {
             _ => {}
         }
         Ok(())
+    }
+
+    /// The placement a value stands for, when its own type registered one
+    /// ([`OverlayDefinition::with_placement`]). Values inside it are not
+    /// searched: a placement is the pose a value *is*, not one it holds.
+    pub fn placement_of(&self, value: &Value) -> Option<Result<Placement, String>> {
+        self.overlays
+            .get(value.value_type().id()?)?
+            .placement(value)
     }
 
     /// Moves handle `handle` of a value of a type with an editable overlay

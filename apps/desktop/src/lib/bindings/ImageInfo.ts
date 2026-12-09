@@ -14,4 +14,9 @@ frame: string,
  * The position of pixel (0, 0) in `frame`: overlays in that frame are
  * drawn at their coordinates minus the origin.
  */
-origin_x: number, origin_y: number, };
+origin_x: number, origin_y: number, 
+/**
+ * The acquisition the pixels came from (`Image::source`, below 2^53):
+ * a placement found in an image fits only images of the same source.
+ */
+source: number, };

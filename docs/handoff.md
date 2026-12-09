@@ -31,8 +31,9 @@ Last updated: 2026-12-09.
 
 ## Next task
 
-In the order of the specification: fixture-relative ROI editing; desktop
-end-to-end scenarios running on a hosted Windows runner (all of them,
+Fixture-relative ROI editing is implemented (roadmap M4 row 55, partial
+until the built app runs it). Next, in the order of the specification:
+desktop end-to-end scenarios running on a hosted Windows runner (all of them,
 including `e2e/spatial.mjs`); region benchmarks for 4 to 10 000 vertices;
 then M4.5.1 onwards (MCP server `ov-mcp`).
 
@@ -51,7 +52,9 @@ libraries missing, not installed by policy), so `--workspace` commands and
 - `apps/desktop/e2e/spatial.mjs` has never run.
 - Placing and converting regions costs about 0.42 µs per vertex (regions
   are structured values); most of the fixtured example's 0.45 ms run.
-- Regions in a fixture's frame are not drawn or editable over the image
-  (only their placed copies are drawn).
+- Fixture-relative editing (placements) has headless and component tests
+  only; neither `e2e/spatial.mjs` nor a manual check covers it yet. Only
+  the edited constant is drawn through the placement, not run values of
+  another frame.
 - The connection-drag step of e2e scenario 1 is intermittently slow (known,
   see CLAUDE.md).

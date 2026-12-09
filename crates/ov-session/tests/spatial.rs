@@ -111,7 +111,7 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
     let (mut session, _scratch) = open("rect", SHAPES);
     let rectangle = ty("std.rectangle");
     let before = constant(&session, "rect", "value");
-    let overlays = session.literal_overlays(&rectangle, &before).unwrap();
+    let overlays = session.literal_overlays(&rectangle, &before, None).unwrap();
     let corner = overlays[0]
         .handles
         .iter()
@@ -122,7 +122,7 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
     // A drag: the frontend asks for the moved literal, then applies it as
     // one edit command.
     let moved = session
-        .move_handle(&rectangle, &before, "corner", 15.0, 13.0)
+        .move_handle(&rectangle, &before, "corner", 15.0, 13.0, None)
         .unwrap();
     assert_eq!(
         (number(&moved, &["width"]), number(&moved, &["height"])),
@@ -161,6 +161,7 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
             "radius",
             1.0,
             1.0,
+            None,
         )
         .unwrap_err();
     assert!(error.to_string().contains("std.circle"), "{error}");
@@ -187,12 +188,12 @@ fn rotated_rectangles_and_circles_are_edited_by_handles() {
     .unwrap();
     let rotated = ty("std.rotated_rectangle");
     let turned = session
-        .move_handle(&rotated, &literal, "rotate", 0.0, 3.0)
+        .move_handle(&rotated, &literal, "rotate", 0.0, 3.0, None)
         .unwrap();
     assert!((number(&turned, &["angle", "value"]) - 90.0).abs() < 1e-9);
     assert!((number(&turned, &["width"]) - 6.0).abs() < 1e-9);
     let resized = session
-        .move_handle(&rotated, &turned, "corner", -1.0, 5.0)
+        .move_handle(&rotated, &turned, "corner", -1.0, 5.0, None)
         .unwrap();
     assert!((number(&resized, &["height"]) - 2.0).abs() < 1e-9);
 
@@ -200,7 +201,7 @@ fn rotated_rectangles_and_circles_are_edited_by_handles() {
     // `std.circle.make` and as a whole circle.
     let center = constant(&session, "circle", "center");
     let moved = session
-        .move_handle(&ty("std.point2d"), &center, "point", 7.0, 8.0)
+        .move_handle(&ty("std.point2d"), &center, "point", 7.0, 8.0, None)
         .unwrap();
     session.apply(set("circle", "center", moved)).unwrap();
     assert_eq!(number(&constant(&session, "circle", "center"), &["x"]), 7.0);
@@ -209,7 +210,7 @@ fn rotated_rectangles_and_circles_are_edited_by_handles() {
     let circle: Literal =
         serde_json::from_str(r#"{"center": {"x": 0, "y": 0}, "radius": 1}"#).unwrap();
     let grown = session
-        .move_handle(&ty("std.circle"), &circle, "radius", 0.0, 4.0)
+        .move_handle(&ty("std.circle"), &circle, "radius", 0.0, 4.0, None)
         .unwrap();
     assert_eq!(number(&grown, &["radius"]), 4.0);
 
@@ -220,11 +221,11 @@ fn rotated_rectangles_and_circles_are_edited_by_handles() {
     .unwrap();
     let annulus = ty("example.annulus");
     let wider = session
-        .move_handle(&annulus, &ring, "outer", 5.0, 0.0)
+        .move_handle(&annulus, &ring, "outer", 5.0, 0.0, None)
         .unwrap();
     assert_eq!(number(&wider, &["outer_radius"]), 5.0);
     let error = session
-        .move_handle(&annulus, &ring, "inner", 9.0, 0.0)
+        .move_handle(&annulus, &ring, "inner", 9.0, 0.0, None)
         .unwrap_err();
     assert!(
         error.to_string().contains("inner radius < outer radius"),
@@ -309,7 +310,7 @@ fn a_region_variable_is_edited_by_handles_with_undo() {
     let rectangle = Type::from(TypeId::from_static("std.rectangle"));
     let value = declared.value.clone().unwrap();
     let moved = session
-        .move_handle(&rectangle, &value, "corner", 15.0, 12.0)
+        .move_handle(&rectangle, &value, "corner", 15.0, 12.0, None)
         .unwrap();
     let mut variable = declared.clone();
     variable.value = Some(moved.clone());
@@ -324,4 +325,143 @@ fn a_region_variable_is_edited_by_handles_with_undo() {
     assert_eq!(run["outputs"]["width"]["value"], 10.0);
     session.undo().unwrap();
     assert_eq!(session.workflow().variables[&id], declared);
+}
+
+const FIXTURED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Fixtured",
+  "inputs": {},
+  "variables": {
+    "roi": {"name": "ROI", "type": "std.rectangle", "scope": "configuration",
+            "value": {"center": {"x": 5, "y": 0, "frame": "part"}, "width": 4, "height": 2}}
+  },
+  "outputs": {},
+  "nodes": {
+    "load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "$PART"}}},
+    "other": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "$OTHER"}}},
+    "mask": {"type": "std.image.threshold", "type_version": 1,
+             "inputs": {"image": {"connection": {"node": "load", "port": "image"}}, "threshold": {"const": 128}}},
+    "locate": {"type": "std.fixture.locate", "type_version": 1,
+               "inputs": {"mask": {"connection": {"node": "mask", "port": "image"}}, "min_area": {"const": 200}}}
+  }
+}"#;
+
+fn example_image(name: &str) -> String {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/fixtured-inspection")
+        .join(name)
+        .canonicalize()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .replace('\\', "/")
+}
+
+/// A region defined in the part frame is drawn over the camera image
+/// through the fixture found in it, and a handle dragged there edits the
+/// region in the part frame: the image point is mapped back first.
+#[test]
+fn a_part_frame_region_is_edited_over_the_image_through_its_fixture() {
+    let workflow = FIXTURED
+        .replace("$PART", &example_image("rotated.pgm"))
+        .replace("$OTHER", &example_image("nominal.pgm"));
+    let (mut session, _scratch) = open("fixtured", &workflow);
+    let run = session.run().unwrap();
+    assert_eq!(
+        run.report.status,
+        ov_engine::RunStatus::Completed,
+        "{:?}",
+        run.report
+    );
+    let output = |node: &str| run.node_outputs[&NodeId::new(node).unwrap()].clone();
+    let image = output("load")[0].image.clone().unwrap();
+    let other = output("other")[0].image.clone().unwrap();
+    assert_ne!(image.source, other.source, "two acquisitions");
+    // The located fixture is a placement of `part` in `image`, found in
+    // the first image.
+    let fixture = output("locate")
+        .into_iter()
+        .find_map(|o| o.placement)
+        .expect("the fixture is a placement");
+    assert_eq!(
+        (fixture.from.as_str(), fixture.to.as_str()),
+        ("part", "image")
+    );
+    assert_eq!(fixture.source, Some(image.source));
+    let candidates = session.placements_for(image.handle, "part").unwrap();
+    assert_eq!(candidates.len(), 1, "{candidates:?}");
+    assert_eq!(candidates[0].node.as_str(), "locate");
+    assert!(candidates[0].problem.is_none());
+    // Over the other image the fixture is listed, and said to be stale.
+    let stale = session.placements_for(other.handle, "part").unwrap();
+    assert_eq!(stale[0].problem.as_ref().unwrap().code, "stale-fixture");
+    // No placement maps `part` into another frame.
+    assert!(
+        session
+            .placements_for(image.handle, "nest")
+            .unwrap()
+            .is_empty()
+    );
+
+    // Drawn over the image: the centre handle is where the fixture puts
+    // (5, 0) of the part.
+    let id = ov_core::VariableId::new("roi").unwrap();
+    let declared = session.workflow().variables[&id].clone();
+    let literal = declared.value.clone().unwrap();
+    let rectangle = ty("std.rectangle");
+    let placed = session
+        .literal_overlays(&rectangle, &literal, Some(&fixture))
+        .unwrap();
+    assert_eq!(placed[0].frame, "image");
+    let center = placed[0].handles.iter().find(|h| h.id == "center").unwrap();
+    let expected = fixture.apply(5.0, 0.0);
+    assert!((center.x - expected.0).abs() < 1e-9 && (center.y - expected.1).abs() < 1e-9);
+    // Dragging the centre to where (8, 1) of the part lies in the image
+    // moves the region to (8, 1) in the part frame, which it keeps.
+    let (x, y) = fixture.apply(8.0, 1.0);
+    let moved = session
+        .move_handle(&rectangle, &literal, "center", x, y, Some(&fixture))
+        .unwrap();
+    assert!((number(&moved, &["center", "x"]) - 8.0).abs() < 1e-9);
+    assert!((number(&moved, &["center", "y"]) - 1.0).abs() < 1e-9);
+    let Literal::Map(center) = &moved_center(&moved) else {
+        panic!()
+    };
+    assert_eq!(center["frame"], Literal::String("part".into()));
+    // Applied as one `set_variable`, undone as one.
+    let mut variable = declared.clone();
+    variable.value = Some(moved);
+    session
+        .apply(EditCommand::SetVariable {
+            id: id.clone(),
+            variable,
+        })
+        .unwrap();
+    session.undo().unwrap();
+    assert_eq!(session.workflow().variables[&id], declared);
+
+    // A shape of another frame is not moved by the fixture.
+    let elsewhere: Literal = serde_json::from_str(
+        r#"{"center": {"x": 1, "y": 1, "frame": "nest"}, "width": 2, "height": 2}"#,
+    )
+    .unwrap();
+    let error = session
+        .literal_overlays(&rectangle, &elsewhere, Some(&fixture))
+        .unwrap_err();
+    let view = ov_session::ErrorView::from(&error);
+    assert_eq!(view.kind, "placement");
+    assert_eq!(view.diagnostics[0].code, "frame-mismatch");
+    let error = session
+        .move_handle(&rectangle, &elsewhere, "center", 1.0, 1.0, Some(&fixture))
+        .unwrap_err();
+    assert_eq!(
+        ov_session::ErrorView::from(&error).diagnostics[0].code,
+        "frame-mismatch"
+    );
+}
+
+fn moved_center(literal: &Literal) -> Literal {
+    let Literal::Map(map) = literal else {
+        panic!("{literal:?}")
+    };
+    map["center"].clone()
 }

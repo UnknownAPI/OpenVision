@@ -11,14 +11,14 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::id::TypeId;
 use crate::value::Value;
 
 /// One drawing primitive, in the coordinates of the overlay's frame.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Shape {
     Point {
@@ -63,7 +63,7 @@ pub enum Shape {
 
 /// A point of an overlay that can be dragged to change the value.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Handle {
     /// Stable within the type: what the move function is told.
     pub id: String,
@@ -75,13 +75,13 @@ pub struct Handle {
 
 /// What a value looks like over an image of its frame.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Overlay {
     /// The coordinate frame of every coordinate in it.
     pub frame: String,
     pub shapes: Vec<Shape>,
     /// Empty unless the type registered a move function.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Handle>>", optional))]
     pub handles: Vec<Handle>,
 }
@@ -130,11 +130,171 @@ impl OverlaySupport {
     }
 }
 
+/// How a value places one coordinate frame in another: a similarity
+/// transform taking a point `p` of frame `from` to
+/// `scale · R(angle) · p + (x, y)` in frame `to`.
+///
+/// A type whose values are poses (a transform, a fixture) says so with
+/// [`OverlayDefinition::with_placement`]. A frontend uses a placement to
+/// draw a value of frame `from` over an image of frame `to`, and to map a
+/// pointer on that image back into `from` when a handle is dragged, so an
+/// edit always changes the value in its own frame. `source`, when set,
+/// names the acquisition the placement was found in: it fits only images
+/// of that source.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Placement {
+    pub from: String,
+    pub to: String,
+    pub x: f64,
+    pub y: f64,
+    /// Radians.
+    pub angle: f64,
+    pub scale: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number | null", optional))]
+    pub source: Option<u64>,
+}
+
+impl Placement {
+    /// Checks that the placement can be applied and undone: finite, with a
+    /// positive scale.
+    pub fn check(&self) -> Result<(), String> {
+        let finite = [self.x, self.y, self.angle, self.scale]
+            .iter()
+            .all(|v| v.is_finite());
+        if !finite {
+            return Err("a placement has finite numbers only".into());
+        }
+        if self.scale <= 0.0 {
+            return Err("the scale of a placement must be positive".into());
+        }
+        Ok(())
+    }
+
+    /// A point of `from` in `to`.
+    pub fn apply(&self, x: f64, y: f64) -> (f64, f64) {
+        let (sin, cos) = self.angle.sin_cos();
+        (
+            self.scale * (cos * x - sin * y) + self.x,
+            self.scale * (sin * x + cos * y) + self.y,
+        )
+    }
+
+    /// A point of `to` in `from`: the inverse of [`Placement::apply`].
+    pub fn unapply(&self, x: f64, y: f64) -> (f64, f64) {
+        let (sin, cos) = self.angle.sin_cos();
+        let (dx, dy) = (x - self.x, y - self.y);
+        (
+            (cos * dx + sin * dy) / self.scale,
+            (-sin * dx + cos * dy) / self.scale,
+        )
+    }
+
+    /// A direction of `from` in `to` (rotated, not scaled or moved).
+    fn turn(&self, dx: f64, dy: f64) -> (f64, f64) {
+        let (sin, cos) = self.angle.sin_cos();
+        (cos * dx - sin * dy, sin * dx + cos * dy)
+    }
+
+    /// An overlay of frame `from` drawn in frame `to`. Since a placement is
+    /// a similarity, every shape keeps its kind: circles stay circles and
+    /// axes stay axes.
+    pub fn place(&self, overlay: &Overlay) -> Result<Overlay, String> {
+        if overlay.frame != self.from {
+            return Err(format!(
+                "the overlay is in frame `{}`, the placement starts in `{}`",
+                overlay.frame, self.from
+            ));
+        }
+        self.check()?;
+        let point = |x: f64, y: f64| self.apply(x, y);
+        let shapes = overlay
+            .shapes
+            .iter()
+            .map(|shape| match shape {
+                Shape::Point { x, y } => {
+                    let (x, y) = point(*x, *y);
+                    Shape::Point { x, y }
+                }
+                Shape::Polyline { points, closed } => Shape::Polyline {
+                    points: points
+                        .iter()
+                        .map(|[x, y]| {
+                            let (x, y) = point(*x, *y);
+                            [x, y]
+                        })
+                        .collect(),
+                    closed: *closed,
+                },
+                Shape::Circle { x, y, radius } => {
+                    let (x, y) = point(*x, *y);
+                    Shape::Circle {
+                        x,
+                        y,
+                        radius: radius * self.scale,
+                    }
+                }
+                Shape::Line { x, y, dx, dy } => {
+                    let (x, y) = point(*x, *y);
+                    let (dx, dy) = self.turn(*dx, *dy);
+                    Shape::Line { x, y, dx, dy }
+                }
+                Shape::Axes {
+                    x,
+                    y,
+                    angle,
+                    length,
+                    name,
+                } => {
+                    let (x, y) = point(*x, *y);
+                    Shape::Axes {
+                        x,
+                        y,
+                        angle: angle + self.angle,
+                        length: length * self.scale,
+                        name: name.clone(),
+                    }
+                }
+                Shape::Label { x, y, text } => {
+                    let (x, y) = point(*x, *y);
+                    Shape::Label {
+                        x,
+                        y,
+                        text: text.clone(),
+                    }
+                }
+            })
+            .collect();
+        let handles = overlay
+            .handles
+            .iter()
+            .map(|handle| {
+                let (x, y) = point(handle.x, handle.y);
+                Handle {
+                    id: handle.id.clone(),
+                    name: handle.name.clone(),
+                    x,
+                    y,
+                }
+            })
+            .collect();
+        Ok(Overlay {
+            frame: self.to.clone(),
+            shapes,
+            handles,
+        })
+    }
+}
+
 /// The signature of an overlay's draw function.
 pub type DrawFn = dyn Fn(&Value) -> Result<Overlay, String> + Send + Sync;
 /// The signature of a move function: the value with handle `id` moved to
 /// (x, y) in the value's frame.
 pub type MoveFn = dyn Fn(&Value, &str, f64, f64) -> Result<Value, String> + Send + Sync;
+
+/// The signature of a placement function: the placement a value stands for.
+pub type PlaceFn = dyn Fn(&Value) -> Result<Placement, String> + Send + Sync;
 
 /// The overlay registered for a type.
 #[derive(Clone)]
@@ -142,6 +302,7 @@ pub struct OverlayDefinition {
     pub ty: TypeId,
     draw: Arc<DrawFn>,
     move_handle: Option<Arc<MoveFn>>,
+    place: Option<Arc<PlaceFn>>,
 }
 
 impl OverlayDefinition {
@@ -153,7 +314,36 @@ impl OverlayDefinition {
             ty,
             draw: Arc::new(draw),
             move_handle: None,
+            place: None,
         }
+    }
+
+    /// Says that values of the type are poses: each places one frame in
+    /// another, which frontends use to draw and edit values of the first
+    /// frame over images of the second.
+    pub fn with_placement<F>(mut self, place: F) -> Self
+    where
+        F: Fn(&Value) -> Result<Placement, String> + Send + Sync + 'static,
+    {
+        self.place = Some(Arc::new(place));
+        self
+    }
+
+    /// Whether values of the type are placements.
+    pub fn places(&self) -> bool {
+        self.place.is_some()
+    }
+
+    /// The placement a value stands for; `None` when the type has no
+    /// placement function. Contained like [`OverlayDefinition::draw`], and
+    /// checked with [`Placement::check`].
+    pub fn placement(&self, value: &Value) -> Option<Result<Placement, String>> {
+        let function = self.place.as_ref()?;
+        Some(match catch_unwind(AssertUnwindSafe(|| function(value))) {
+            Ok(Ok(placement)) => placement.check().map(|()| placement),
+            Ok(Err(reason)) => Err(reason),
+            Err(_) => Err(format!("the placement of `{}` panicked", self.ty)),
+        })
     }
 
     /// Makes the overlay editable: handles of drawn overlays are dragged
@@ -295,12 +485,30 @@ mod tests {
                     .with_shape(Shape::Point { x, y })
                     .with_handle("centre", "Centre", x, y))
             });
-            registrar.register_overlay(match self.editable {
+            let overlay = match self.editable {
                 true => overlay.with_handles(|_, handle, x, y| match handle {
                     "centre" => Ok(dot(x, y)),
                     _ => Err(format!("no handle `{handle}`")),
                 }),
                 false => overlay,
+            };
+            // A non-editable dot doubles as a pose: frame `part` moved to
+            // the dot in `image`; a dot at x = 99 panics.
+            registrar.register_overlay(match self.editable {
+                true => overlay,
+                false => overlay.with_placement(|value| {
+                    let (x, y) = xy(value)?;
+                    assert!(x != 99.0, "broken placement");
+                    Ok(Placement {
+                        from: "part".into(),
+                        to: "image".into(),
+                        x,
+                        y,
+                        angle: 0.0,
+                        scale: if x < 50.0 { 1.0 } else { 0.0 },
+                        source: None,
+                    })
+                }),
             });
             Ok(())
         }
@@ -401,6 +609,128 @@ mod tests {
             error.to_string().contains("only be registered by"),
             "{error}"
         );
+    }
+
+    fn quarter_turn() -> Placement {
+        Placement {
+            from: "part".into(),
+            to: "image".into(),
+            x: 10.0,
+            y: 20.0,
+            angle: std::f64::consts::FRAC_PI_2,
+            scale: 2.0,
+            source: Some(7),
+        }
+    }
+
+    fn close(a: (f64, f64), b: (f64, f64)) -> bool {
+        (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9
+    }
+
+    #[test]
+    fn a_placement_maps_points_both_ways() {
+        let placement = quarter_turn();
+        // (1, 0) turns to (0, 1), doubles to (0, 2), moves to (10, 22).
+        assert!(close(placement.apply(1.0, 0.0), (10.0, 22.0)));
+        assert!(close(placement.unapply(10.0, 22.0), (1.0, 0.0)));
+        for (x, y) in [(0.0, 0.0), (3.5, -2.0), (-100.0, 40.25)] {
+            let (u, v) = placement.apply(x, y);
+            assert!(close(placement.unapply(u, v), (x, y)));
+        }
+        let mut broken = quarter_turn();
+        broken.scale = 0.0;
+        assert!(broken.check().unwrap_err().contains("positive"));
+        broken.scale = f64::NAN;
+        assert!(broken.check().unwrap_err().contains("finite"));
+        let json = serde_json::to_string(&placement).unwrap();
+        assert_eq!(serde_json::from_str::<Placement>(&json).unwrap(), placement);
+    }
+
+    #[test]
+    fn a_placed_overlay_keeps_every_shape_kind() {
+        let placement = quarter_turn();
+        let overlay = Overlay::new("part")
+            .with_shape(Shape::Point { x: 1.0, y: 0.0 })
+            .with_shape(Shape::Polyline {
+                points: vec![[0.0, 0.0], [1.0, 0.0]],
+                closed: false,
+            })
+            .with_shape(Shape::Circle {
+                x: 0.0,
+                y: 0.0,
+                radius: 3.0,
+            })
+            .with_shape(Shape::Line {
+                x: 0.0,
+                y: 0.0,
+                dx: 1.0,
+                dy: 0.0,
+            })
+            .with_shape(Shape::Axes {
+                x: 0.0,
+                y: 0.0,
+                angle: 0.5,
+                length: 4.0,
+                name: "inner".into(),
+            })
+            .with_shape(Shape::Label {
+                x: 1.0,
+                y: 0.0,
+                text: "A".into(),
+            })
+            .with_handle("centre", "Centre", 1.0, 0.0);
+        let placed = placement.place(&overlay).unwrap();
+        assert_eq!(placed.frame, "image");
+        let Shape::Point { x, y } = placed.shapes[0] else {
+            panic!("{placed:?}")
+        };
+        assert!(close((x, y), (10.0, 22.0)));
+        let Shape::Polyline { points, .. } = &placed.shapes[1] else {
+            panic!("{placed:?}")
+        };
+        assert!(close((points[1][0], points[1][1]), (10.0, 22.0)));
+        assert!(matches!(placed.shapes[2], Shape::Circle { radius, .. } if radius == 6.0));
+        let Shape::Line { dx, dy, .. } = placed.shapes[3] else {
+            panic!("{placed:?}")
+        };
+        assert!(close((dx, dy), (0.0, 1.0)));
+        let Shape::Axes { angle, length, .. } = placed.shapes[4] else {
+            panic!("{placed:?}")
+        };
+        assert!((angle - (0.5 + std::f64::consts::FRAC_PI_2)).abs() < 1e-12);
+        assert_eq!(length, 8.0);
+        assert!(matches!(&placed.shapes[5], Shape::Label { text, .. } if text == "A"));
+        assert!(close(
+            (placed.handles[0].x, placed.handles[0].y),
+            (10.0, 22.0)
+        ));
+        // Only an overlay of the placement's own frame can be placed.
+        let error = placement.place(&Overlay::new("other")).unwrap_err();
+        assert!(error.contains("`other`"), "{error}");
+    }
+
+    #[test]
+    fn a_type_can_declare_its_values_placements() {
+        let registry = dots(false, false);
+        assert!(registry.type_def(&DOT).unwrap().placement);
+        let catalog = serde_json::to_string(registry.type_def(&DOT).unwrap()).unwrap();
+        assert!(catalog.contains(r#""placement":true"#), "{catalog}");
+        let placement = registry.placement_of(&dot(3.0, 4.0)).unwrap().unwrap();
+        assert_eq!((placement.x, placement.y), (3.0, 4.0));
+        // Placements are not searched inside other values.
+        let list = Value::list(DOT.into(), vec![dot(1.0, 2.0)]).unwrap();
+        assert!(registry.placement_of(&list).is_none());
+        // A placement that cannot be undone, or that panics, is an error.
+        let error = registry.placement_of(&dot(60.0, 0.0)).unwrap().unwrap_err();
+        assert!(error.contains("positive"), "{error}");
+        let error = registry.placement_of(&dot(99.0, 0.0)).unwrap().unwrap_err();
+        assert!(error.contains("panicked"), "{error}");
+        // A type without a placement function has none.
+        let editable = dots(true, false);
+        assert!(!editable.type_def(&DOT).unwrap().placement);
+        assert!(editable.placement_of(&dot(1.0, 2.0)).is_none());
+        let catalog = serde_json::to_string(editable.type_def(&DOT).unwrap()).unwrap();
+        assert!(!catalog.contains("placement"), "{catalog}");
     }
 
     fn registry_with_core() -> Registry {

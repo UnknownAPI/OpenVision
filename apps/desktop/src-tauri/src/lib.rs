@@ -9,11 +9,11 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ov_core::{Literal, NodeId, Overlay, PortId, Registry, SubgraphId, Type};
+use ov_core::{Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type};
 use ov_session::{
     Catalog, DiskStatus, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    LayoutUpdate, PortDirection, PortRef, RunProgressView, RunView, Session, SessionError,
-    encode_preview, parse_preview_request,
+    ImageHandle, LayoutUpdate, PlacementCandidate, PortDirection, PortRef, RunProgressView,
+    RunView, Session, SessionError, encode_preview, parse_preview_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -159,11 +159,21 @@ fn literal_overlays(
     state: State<'_, AppState>,
     ty: Type,
     literal: Literal,
+    placement: Option<Placement>,
 ) -> CommandResult<Vec<Overlay>> {
     state
         .session()
-        .literal_overlays(&ty, &literal)
+        .literal_overlays(&ty, &literal, placement.as_ref())
         .map_err(view)
+}
+
+#[tauri::command(async)]
+fn placements_for(
+    state: State<'_, AppState>,
+    image: ImageHandle,
+    frame: String,
+) -> CommandResult<Vec<PlacementCandidate>> {
+    state.session().placements_for(image, &frame).map_err(view)
 }
 
 #[tauri::command(async)]
@@ -174,10 +184,11 @@ fn move_handle(
     handle: String,
     x: f64,
     y: f64,
+    placement: Option<Placement>,
 ) -> CommandResult<Literal> {
     state
         .session()
-        .move_handle(&ty, &literal, &handle, x, y)
+        .move_handle(&ty, &literal, &handle, x, y, placement.as_ref())
         .map_err(view)
 }
 
@@ -319,6 +330,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             connection_candidates,
             check_expression,
             literal_overlays,
+            placements_for,
             move_handle,
             undo,
             redo,

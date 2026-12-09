@@ -36,6 +36,10 @@ pub struct ImageInfo {
     /// drawn at their coordinates minus the origin.
     pub origin_x: f64,
     pub origin_y: f64,
+    /// The acquisition the pixels came from (`Image::source`, below 2^53):
+    /// a placement found in an image fits only images of the same source.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub source: u64,
 }
 
 /// The images of the most recent run.
@@ -58,6 +62,7 @@ impl ImageStore {
             frame: image.frame().to_owned(),
             origin_x: image.spatial().origin_x,
             origin_y: image.spatial().origin_y,
+            source: image.source(),
         };
         self.images.insert(handle, image);
         info

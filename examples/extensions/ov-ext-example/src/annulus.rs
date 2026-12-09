@@ -202,8 +202,9 @@ impl Extension for ExampleSpatialExtension {
             version: Version::new(0, 1, 0),
             sdk_version: SDK_VERSION,
             license: "Apache-2.0".into(),
-            description: "Demonstrates a region-of-interest shape contributed through the SDK: \
-                          an annulus that every region node of the standard library accepts."
+            description: "Demonstrates spatial types contributed through the SDK: an annulus \
+                          that every region node of the standard library accepts, and a shift \
+                          that places one frame in another for drawing and editing."
                 .into(),
         }
     }
@@ -242,6 +243,7 @@ impl Extension for ExampleSpatialExtension {
             check,
         );
         registrar.register_struct_nodes(&definition, "Regions/Example")?;
+        crate::shift::register(registrar)?;
         registrar.register_overlay(
             OverlayDefinition::new(ANNULUS, |value| Ok(Ring::read(value)?.overlay()))
                 .with_handles(|value, handle, x, y| Ring::read(value)?.moved(handle, x, y)),

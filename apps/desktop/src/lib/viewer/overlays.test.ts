@@ -28,7 +28,7 @@ describe('overlays of a run', () => {
 });
 
 describe('overlay coordinates', () => {
-  const info: ImageInfo = { handle: 1, width: 100, height: 50, format: 'gray8', frame: 'image', origin_x: 20, origin_y: 10 };
+  const info: ImageInfo = { handle: 1, width: 100, height: 50, format: 'gray8', frame: 'image', origin_x: 20, origin_y: 10, source: 1 };
   const view = { scale: 2, x: 5, y: 7 };
 
   it('places frame coordinates on the screen through the origin and a subsampled preview', () => {

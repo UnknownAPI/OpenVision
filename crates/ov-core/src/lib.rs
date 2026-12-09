@@ -34,7 +34,9 @@ pub use node::{
     Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
     NodeErrorKind, NodeFactory, OutputDefinition, stateless,
 };
-pub use overlay::{DrawFn, Handle, MoveFn, Overlay, OverlayDefinition, OverlaySupport, Shape};
+pub use overlay::{
+    DrawFn, Handle, MoveFn, Overlay, OverlayDefinition, OverlaySupport, PlaceFn, Placement, Shape,
+};
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,
     quantity_from_number_node_id, quantity_to_number_node_id, quantity_unit_type_id,

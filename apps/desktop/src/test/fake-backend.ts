@@ -13,6 +13,8 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { Literal } from '$lib/bindings/Literal';
 import type { Overlay } from '$lib/bindings/Overlay';
+import type { Placement } from '$lib/bindings/Placement';
+import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { Type } from '$lib/bindings/Type';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
@@ -211,10 +213,20 @@ export class FakeBackend implements Backend {
   overlays = new Map<string, Overlay[]>();
   /** Moved constants, by the JSON of `[literal, handle]`. Tests may add answers. */
   moves = new Map<string, Literal>();
-  literalOverlays = (type: Type, literal: Literal) =>
-    this.#answer('literalOverlays', [type, literal], () => this.overlays.get(JSON.stringify(literal)) ?? []);
-  moveHandle = (type: Type, literal: Literal, handle: string, x: number, y: number) =>
-    this.#answer('moveHandle', [type, literal, handle, x, y], () => {
+  /** Overlays of constants drawn through a placement, by the JSON of `[literal, placement]`. */
+  placedOverlays = new Map<string, Overlay[]>();
+  literalOverlays = (type: Type, literal: Literal, placement: Placement | null = null) =>
+    this.#answer('literalOverlays', [type, literal, placement], () =>
+      placement === null
+        ? (this.overlays.get(JSON.stringify(literal)) ?? [])
+        : (this.placedOverlays.get(JSON.stringify([literal, placement])) ?? []),
+    );
+  /** What `placementsFor` answers, by frame. */
+  placements = new Map<string, PlacementCandidate[]>();
+  placementsFor = (image: number, frame: string) =>
+    this.#answer('placementsFor', [image, frame], () => this.placements.get(frame) ?? []);
+  moveHandle = (type: Type, literal: Literal, handle: string, x: number, y: number, placement: Placement | null = null) =>
+    this.#answer('moveHandle', [type, literal, handle, x, y, placement], () => {
       const moved = this.moves.get(JSON.stringify([literal, handle]));
       if (moved === undefined) throw { kind: 'overlay', message: `no answer for handle ${handle}`, diagnostics: [] };
       return moved;

@@ -13,6 +13,8 @@ import type { ErrorView } from '$lib/bindings/ErrorView';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { ImageHandle } from '$lib/bindings/ImageHandle';
+import type { Placement } from '$lib/bindings/Placement';
+import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
@@ -65,13 +67,24 @@ export interface Backend {
   ): Promise<PortRef[]>;
   /** What the compiler makes of `text` as the expression of `target`; changes nothing. */
   checkExpression(subgraph: SubgraphId | null, target: ExpressionTarget, text: string): Promise<ExpressionCheck>;
-  /** How a constant of `type` is drawn over an image of its frame; changes nothing. */
-  literalOverlays(type: Type, literal: Literal): Promise<Overlay[]>;
+  /**
+   * How a constant of `type` is drawn over an image of its frame or, with a
+   * placement, over an image of the frame the placement maps it to; changes
+   * nothing.
+   */
+  literalOverlays(type: Type, literal: Literal, placement?: Placement | null): Promise<Overlay[]>;
   /**
    * The constant with handle `handle` of its overlay moved to (x, y) in its
-   * frame; changes nothing. The caller applies the result as an edit.
+   * frame, or in the frame a placement maps it to (the point is mapped back,
+   * the constant keeps its frame); changes nothing. The caller applies the
+   * result as an edit.
    */
-  moveHandle(type: Type, literal: Literal, handle: string, x: number, y: number): Promise<Literal>;
+  moveHandle(type: Type, literal: Literal, handle: string, x: number, y: number, placement?: Placement | null): Promise<Literal>;
+  /**
+   * Outputs of the last run that place frame `frame` in the frame of image
+   * `image` (fixtures, transforms); a stale one carries a problem.
+   */
+  placementsFor(image: ImageHandle, frame: string): Promise<PlacementCandidate[]>;
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;
