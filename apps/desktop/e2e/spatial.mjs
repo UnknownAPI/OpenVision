@@ -86,7 +86,18 @@ async function main() {
     })()`);
   const laidOut = () =>
     page.waitFor(`[...document.querySelectorAll('.svelte-flow__node')].every((n) => getComputedStyle(n).visibility === 'visible')`, 'the nodes to be laid out');
-  const cli = (image) => JSON.parse(execFileSync(CLI, ['run', workflowPath, '-i', `image_path=${image}`, '--json'], { encoding: 'utf8' }));
+  // `ov run --json` prints its report also when it exits non-zero (1: the
+  // run failed), so the report is read from a thrown error as well.
+  const cli = (image) => {
+    let stdout;
+    try {
+      stdout = execFileSync(CLI, ['run', workflowPath, '-i', `image_path=${image}`, '--json'], { encoding: 'utf8' });
+    } catch (error) {
+      if (typeof error.stdout !== 'string' || error.stdout === '') throw error;
+      stdout = error.stdout;
+    }
+    return JSON.parse(stdout);
+  };
   const runOn = async (image) => {
     await page.fill('[aria-label="Run value of image_path"]', image);
     await run();

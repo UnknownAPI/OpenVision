@@ -141,7 +141,6 @@ jobs:
         run: node apps/desktop/e2e/foreground-ratio.mjs
       - name: End-to-end dimensional-inspection
         if: runner.os == 'Windows' && !cancelled()
-        continue-on-error: true
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/dimensional-inspection.mjs
