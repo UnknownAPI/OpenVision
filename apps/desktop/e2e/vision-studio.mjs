@@ -93,16 +93,35 @@ async function main() {
       select.value = ${JSON.stringify(chosen)};
       select.dispatchEvent(new Event('change', { bubbles: true }));
     })()`);
+  /**
+   * Switches the bottom panel to a tab. Showing a sample switches back to
+   * the tab it was started from once its run is done, so the switch is
+   * repeated until it holds.
+   */
   const tab = async (id) => {
-    await page.click(tid(`tab-${id}`));
-    await page.waitFor(`${q(tid(`tab-${id}`))}?.getAttribute('aria-selected') === 'true'`, `the ${id} tab`);
+    const selected = `${q(tid(`tab-${id}`))}?.getAttribute('aria-selected') === 'true'`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await page.click(tid(`tab-${id}`));
+      await page.waitFor(selected, `the ${id} tab`);
+      await page.pause(300);
+      if (await page.evaluate(selected)) return;
+    }
+    throw new Error(`the ${id} tab does not stay selected`);
   };
-  /** Shows a sample, waits for its run, and returns to the results. */
-  const showSample = async (name) => {
+  const lastRun = () => page.evaluate(`(${text(tid('status-bar'))}.match(/Last run: [^\\n]*/) ?? [''])[0]`);
+  /** Shows a sample and waits until its run is over and the panel has settled. */
+  const showSample = async (name, how = null) => {
     await tab('dataset');
-    await page.click(`[aria-label="Show sample ${name}"]`);
-    await page.waitFor(`${q(tid(`sample-${SAMPLE[name]}`))}?.classList.contains('bg-accent')`, `sample ${name} to be selected`);
-    await page.waitFor(`!${text(tid('status-bar'))}.includes('Running')`, `the run of ${name}`, 60_000);
+    const before = await lastRun();
+    if (how) await how();
+    else await page.click(`[aria-label="Show sample ${name}"]`);
+    await page.waitFor(`${q(tid(`sample-${SAMPLE[name]}`))}?.classList.contains('bg-accent')`, `sample ${name} to be selected`, 30_000);
+    await page.waitFor(
+      `!${text(tid('status-bar'))}.includes('Running') && (${text(tid('status-bar'))}.match(/Last run: [^\\n]*/) ?? [''])[0] !== ${JSON.stringify(before)}`,
+      `the run of ${name}`,
+      60_000,
+    );
+    await page.waitFor(`${q(tid('tab-dataset'))}?.getAttribute('aria-selected') === 'true'`, 'the dataset tab after the run');
   };
   const saved = async () => {
     await page.click('[aria-label="Save"]');
@@ -125,12 +144,11 @@ async function main() {
   await tab('results');
   await page.waitFor(`${value('pass')} === 'true' && ${validity('pass')} === 'valid'`, 'the nominal part to pass', 30_000);
   check(true, 'showing a sample runs the workflow on it: the nominal part passes');
-  await tab('dataset');
-  await page.click(`[aria-label="Show sample nominal"]`);
-  await page.waitFor(`${q(tid(`sample-${SAMPLE.nominal}`))}?.classList.contains('bg-accent')`, 'nominal to stay selected');
-  await page.key('ArrowDown', { code: 'ArrowDown', keyCode: 40 });
-  await page.waitFor(`${q(tid(`sample-${SAMPLE.rotated}`))}?.classList.contains('bg-accent')`, 'the arrow key to step to the next sample', 30_000);
-  await page.waitFor(`!${text(tid('status-bar'))}.includes('Running')`, 'the run of the rotated part', 60_000);
+  // The panel takes the arrow keys: focus it (not a sample) first.
+  await showSample('rotated', async () => {
+    await page.click(tid('dataset-name'));
+    await page.key('ArrowDown', { code: 'ArrowDown', keyCode: 40 });
+  });
   await tab('results');
   await page.waitFor(`${value('pass')} === 'true'`, 'the rotated part to pass', 30_000);
   check(true, 'the down arrow steps to the next sample, the rotated part, which passes');
