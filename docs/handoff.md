@@ -36,7 +36,8 @@ Last updated: 2026-12-09.
   generated image's formula in the built app.
 - **Pins and comparison.** `Session::pin_image` (bounded, new handles,
   survives runs), MCP `pin_image`, viewer *Pin*/*Unpin*, a *Compare* pane
-  with *Link views* for images of the same geometry. Component tests only.
+  with *Link views* for images of the same geometry. Driven in the built
+  app by `compare.mjs`.
 - **Graph productivity.** Copy/paste (`Session::copy_nodes`,
   `paste_commands`: ordinary edit commands with fresh ids, applied as one
   batch; Ctrl+C/Ctrl+V on the canvas) and visual node groups (layout
@@ -50,7 +51,7 @@ Last updated: 2026-12-09.
 - **Overlay layers.** Layer list in the viewer (visibility, order, colour,
   width, opacity, hide all, global opacity) and click-to-pick
   (`viewer/layers.ts`, `OverlayLayers.svelte`). Presentation state only.
-  Component tests only.
+  Layer toggles are driven in the built app by `vision-studio.mjs`.
 - **Placed overlays and drawings.** Run overlays of another frame are drawn
   through the run's one placement (`place_overlays`); `std.draw`,
   `std.draw.merge` and composite overlays (ADR 0028) colour and label
@@ -60,13 +61,13 @@ Last updated: 2026-12-09.
   (accepted/rejected/invalid/cancelled, agreement with expected);
   `ov dataset`, `ov batch --json`; `examples/fixtured-inspection/parts.ovdata.json`.
   Desktop: the Dataset tab (browse, step with arrows, classify, tag, run
-  a batch, cancel) — component tests only; the new Tauri commands are
-  compiled by Windows CI only. See docs/datasets.md.
+  a batch, cancel) — driven in the built app by `datasets.mjs`; the Tauri commands are
+  compiled on Windows, Linux and macOS CI. See docs/datasets.md.
 - **Recomputation.** `DocumentState::recompute` (policy from declared
   capabilities, blockers with codes), `inputs_revision` on documents and
   runs (out-of-date results), obsolete runs refused with `superseded`;
-  desktop toolbar switch *on change* (debounced). Component tests only in
-  the desktop.
+  desktop toolbar switch *on change* (debounced), driven in the built app
+  by `compare.mjs`.
 - **Debugger.** `ov_engine::DebugControl` in `RunOptions::debug` pauses
   the one real run before/after any node at any depth: breakpoints, pause,
   continue, step over/into/out, run to a node (`run_to`, inspector
@@ -140,45 +141,29 @@ Last updated: 2026-12-09.
 
 ## Next task
 
-Completion checklist (from the roadmap's M5 table, against the
-specification; partial rows and what each still lacks):
+The owner's review of Milestone 5 (draft PR #4). Do not begin M6 and do
+not merge without the owner's approval.
 
-- [~] 9 linked views: built-app scenario `compare.mjs` done; frames of
-      different geometry still open.
-- [x] 10 pins: `compare.mjs`.
-- [x] 12, 13, 14, 16 layers: groups, lock, filter, line style, fill,
-      multi-pick (built app). Purposes and presets: not done (free groups).
-- [~] 17 overlay nodes: text and dimension done; mask, heatmap,
-      transform/filter and rendering into an image not done.
-- Auto-layout now sizes nodes by every port of their definition (also
-      structured operations), so defaulted inputs no longer overlap.
-- [~] 24 exploratory measurements: distance and angle through the profile
-      tool (backend `Profile::angle`, uncalibrated); calibrated units need a
-      generic calibration contract; circle/rectangle/area tools not built.
-- [x] 25/26 debugger: values of the graphs around a paused subgraph,
-      run to node, paused images in the viewer without pinning.
-- [x] 19 (done, gaps): modifiers, numeric entry, vertex insertion done;
-      still open: removing a vertex in the image.
-- [x] 32, 34, 35, 36, 40 datasets: `datasets.mjs` (fifteenth scenario, 23
-      checks, local Windows): create, import folder and files, thumbnails,
-      classify, tag, filter, run a sample, batch, batch cancel, reopen.
-      File dialogs answered through `OV_E2E_DIALOG_ANSWERS` (debug only).
-- [x] 44 (done, gaps): function categories (workflow format 4: a
-      subgraph's `category`, migrated from 3 by restamping; examples
-      stamped 4), a workflow from a template (session, Tauri, MCP
-      `new_from_template`, toolbar). Still open: importing a function from
-      another workflow; cross-project libraries.
-- [x] 42, 43 graph productivity: notes, colours, arrange, find, layout
-      undo; built-app scenario `graph-editing.mjs`.
-- [x] 46 MCP: audit (docs corrected to the code's permissions), `sample_image`,
-      stdio protocol test of every M5 tool. Batch cancel is wired through the
-      request token (tested over stdio for `run_workflow` only).
-- [x] 53 performance and memory: `m5_bench` on Windows 11 (benchmark-results.md);
-      web-view frame rates, hit testing and app memory not measured.
-- [~] 54 macOS: `macos-latest` added to the headless and desktop CI jobs;
-      platforms.md (no interaction harness for WKWebView, manual procedure).
-      Check the first CI run with macOS.
-- [ ] 55, 56: documentation and final acceptance review.
+Of the 56 criteria, 53 are done and 3 partial (roadmap, Milestone 5 table):
+
+- **9 linked views:** views of images with the same size, frame and origin
+  are linked and driven in the built app (`compare.mjs`); synchronising
+  images of different geometry through their frames is not implemented.
+- **17 overlay nodes:** `std.draw`, `std.draw.merge`, text, dimensions,
+  conditional styling by expressions are done; raster masks, heatmaps,
+  transform/filter nodes and rendering overlays into an image are not
+  (raster overlays need a transport design: images never pass through JSON).
+- **24 exploratory measurements:** distance and angle through the profile
+  tool, uncalibrated; calibrated units need a generic calibration contract
+  in the SDK; circle, rectangle and area tools are not built.
+
+Smaller gaps recorded in their rows: removing a polygon vertex in the image
+(19), layer purposes and presets (12–14), importing a function from another
+workflow (44), web-view frame rates and app memory (53), macOS untested in
+use (54, platforms.md has the manual procedure).
+
+The owner decides whether these are accepted as deferred (PR ready for
+review) or finished first.
 
 ## Verification environment
 
