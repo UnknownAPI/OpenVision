@@ -177,3 +177,50 @@ describe('spatially linked views', () => {
     primary.unmount();
   });
 });
+
+describe('raster overlays', () => {
+  it('draws a raster below its layer, lists one that was not stored and reads the value under the pointer', async () => {
+    const backend = new FakeBackend();
+    backend.doc = fixtures.spatialDocument();
+    const run = fixtures.spatialRun();
+    const mask = {
+      values: 1,
+      display: 1,
+      kind: 'mask' as const,
+      width: 4,
+      height: 4,
+      format: 'gray8' as const,
+      to_frame: { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 },
+      source: 1,
+      color_map: { kind: 'single' as const, color: [255, 0, 0, 255] as [number, number, number, number] },
+      range: null,
+      opacity: 0.5,
+      interpolation: 'nearest' as const,
+      problem: null,
+    };
+    const refused = { ...mask, values: null, display: null, problem: 'raster-overlay-limit: a run shows at most 32 raster overlays' };
+    run.node_outputs['box']![0]!.overlays = [{ frame: 'image', shapes: [], rasters: [mask, refused] }];
+    backend.nextRun = run;
+    backend.fakeValues.set('1:1:2', [255]);
+    const model = new AppModel(backend);
+    await model.init();
+    const viewer = render(ImageViewer, { model });
+    await model.runWorkflow();
+    const main = () => viewerSnapshots().find((s) => s.pane === 'primary' && s.image !== null)!;
+    await waitFor(() => expect(main()?.ready).toBe(true));
+    model.toggleOverlay('box', 'center');
+    await waitFor(() => expect(main().rasters.drawn).toEqual([{ key: 'box:center', kind: 'mask', display: 1, values: 1, loaded: true }]));
+    expect(main().rasters.problems).toEqual([{ key: 'box:center', problem: refused.problem }]);
+    expect(screen.getByTestId('raster-problems').textContent).toContain('1 raster overlay(s) not shown');
+    // The pointer over pixel (1, 2) reads the raster's exact value there.
+    const [area] = screen.getAllByRole('application');
+    const s = main();
+    await fireEvent.pointerMove(area!, { clientX: s.view.x + 1.5 * s.view.scale, clientY: s.view.y + 2.5 * s.view.scale });
+    await waitFor(() => expect(main().rasters.sample).toEqual({ key: 'box:center', x: 1, y: 2, text: '255 (inside)' }));
+    expect(screen.getByTestId('raster-value').textContent).toContain('255 (inside)');
+    // Hidden with its layer.
+    model.toggleOverlay('box', 'center');
+    await waitFor(() => expect(main().rasters.drawn).toEqual([]));
+    viewer.unmount();
+  });
+});

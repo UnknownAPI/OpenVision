@@ -114,16 +114,9 @@ The same histograms and profiles are offered to agents as the MCP tools
 
 Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
 frames other than the image's, display look-up tables and contrast,
-synchronisation of images of different geometry through their frames,
 more than two panes; for layers: grouping, locking, purposes (debug,
 diagnostic, operator …), presets, filters, styles that come from the
-workflow, a choice among several fitting placements for run overlays; measurements
-in calibrated units: the profile tool doubles as the exploratory
-distance and angle measurement (length and direction of the drawn line in
-pixels of the image's frame, angle counter-clockwise from +x as the image
-is read), labelled uncalibrated. Calibrated units would need a generic
-calibration contract in the SDK (`std.calibration` is a std type the
-viewer may not name); circle, rectangle and area tools are not built.
+workflow, a choice among several fitting placements for run overlays.
 
 ## Coordinates
 
@@ -152,6 +145,63 @@ the comparison pane says "approximate" with the reason. Unrelated images
 are not linked; the pane names the code (`images-not-registered`,
 `no-frame-relationship`) and offers *Align by pixel*, which compares by
 pixel position and says "not registered".
+
+## Raster overlays
+
+A layer's raster overlays (ADR 0033: masks, class labels, fields) are drawn
+below its shapes. The backend stores each raster's values and its coloured
+RGBA raster with the run and sends handles only; the viewer fetches the
+coloured raster like an image (`fetchPreview`, at most 2048 pixels on its
+longer edge) and places it with `viewer/rasters.ts`: preview pixels to
+raster pixels, `to_frame` into the frame, the shown image's `to_frame`
+inverse to its pixels, then the view. A mask at half resolution, of a crop
+or moved into a fixture's frame therefore lines up without resampling.
+Masks and class labels are drawn without smoothing (no class is invented);
+fields are smoothed only if the workflow asked for bilinear. The layer's
+visibility and opacity (and the opacity of all overlays) apply; the colours
+are the workflow's colour map and are not changed in the viewer. Under the
+pointer, the topmost raster's exact value is read from its `values` handle
+(`sample_values`) and shown in the status line: a class name for a palette,
+inside/outside for a mask, the number for a field, "no value" for NaN. A
+raster the backend did not store (`raster-overlay-limit`) is counted in the
+status line with the reason, never dropped silently. The bitmaps are
+released with the run.
+
+## Measurements
+
+The measure tool (ruler button) makes temporary measurements of the image
+shown: distance and angle (a dragged segment), circle (centre, then
+radius), rectangle (two corners) and polygon (clicked points; Enter or a
+double click ends it). They are not part of the workflow, are never saved
+and are not workflow outputs; the panel says so. Each pane keeps the
+measurements of each image output (`node.port`) while the session runs,
+so they stay on that image when the workflow runs again and are measured
+again on the new pixels.
+
+- **Interaction:** a press on an outline selects a measurement and drags it;
+  the selected one shows handles (end points, corners, vertices, the
+  radius) that resize it. Delete removes it, Esc cancels a shape being
+  drawn or deselects, Ctrl+Z / Ctrl+Y undo and redo (200 steps per image,
+  `MeasureHistory`). A measurement can carry a note, drawn beside it.
+- **Values:** every measurement goes to the backend's `measure_image`, the
+  same service as the MCP tool, never computed in the viewer: segment
+  length and angle (counter-clockwise from +x as the image is read),
+  circle radius, diameter, circumference and area, rectangle width,
+  height and area, polygon area and perimeter. Pixels are always given;
+  physical values only where the image's calibration query
+  (`image_calibration`, ADR 0032) allows them, in the unit chosen in the
+  panel (the calibration's own by default). Without a calibration, with
+  an invalid one, in a frame the calibration does not belong to, or
+  through a mapping that does not keep distances (shear, non-uniform
+  scale for areas), the value is in pixels and the limitation the backend
+  names is shown under it. There is no global px/mm factor.
+- **Drawing:** dashed magenta, the selected one yellow, labelled with its
+  number, note and main value (length, diameter or area).
+
+The controller is `viewer/measure-tool.svelte.ts`; the shapes, hit
+testing and history are `viewer/measure.ts`. Both have unit tests
+(`measure.test.ts`); `e2e/rasters.mjs` drags a segment on the desktop,
+reads its value and limitation and undoes and redoes it.
 
 ## Raster
 

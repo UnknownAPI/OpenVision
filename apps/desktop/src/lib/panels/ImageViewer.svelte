@@ -18,6 +18,10 @@
   import Spline from '@lucide/svelte/icons/spline';
   import SquareDashedMousePointer from '@lucide/svelte/icons/square-dashed-mouse-pointer';
   import Layers from '@lucide/svelte/icons/layers';
+  import Ruler from '@lucide/svelte/icons/ruler';
+  import MeasurePanel from './MeasurePanel.svelte';
+  import { MeasureTool } from '$lib/viewer/measure-tool.svelte';
+  import { formatValue, headline, measureHandles, outline } from '$lib/viewer/measure';
   import OverlayLayers from './OverlayLayers.svelte';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -42,6 +46,7 @@
   import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
   import { hitScene, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { describeValue, rasterPixel, rasterToScreen, sceneRasters } from '$lib/viewer/rasters';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import {
     cachedPixel,
@@ -295,6 +300,65 @@
     hidden: ownRunOverlays.hidden.filter((other) => !placedRun.via.has(other)),
   });
   const shownEdited = $derived(frame === null ? { drawn: [], hidden: [] } : partition(edited, frame));
+  /** Raster overlays of the drawn layers (ADR 0033) and those the backend did not store. */
+  const sceneRasterList = $derived(sceneRasters(drawnScene));
+  /** Coloured rasters fetched by their `display` handle, like any image of the run. */
+  let rasterBitmaps = $state.raw(new Map<number, { preview: Preview; bitmap: HTMLCanvasElement | null }>());
+  const RASTER_DIMENSION = 2048;
+  $effect(() => {
+    const wanted = new Set(sceneRasterList.drawn.map((r) => r.raster.display!));
+    const have = untrack(() => rasterBitmaps);
+    // Rasters of an earlier run are released with it.
+    if ([...have.keys()].some((h) => !wanted.has(h))) {
+      rasterBitmaps = new Map([...have].filter(([h]) => wanted.has(h)));
+    }
+    for (const display of wanted) {
+      if (have.has(display)) continue;
+      model.backend.fetchPreview(display, RASTER_DIMENSION).then(
+        (result) => {
+          if (!sceneRasterList.drawn.some((r) => r.raster.display === display)) return;
+          rasterBitmaps = new Map(rasterBitmaps).set(display, { preview: result, bitmap: rasterise(result) });
+        },
+        () => {
+          // A stale handle (a newer run) draws nothing; the next run brings its own.
+        },
+      );
+    }
+  });
+  /** The value of the topmost raster under the pointer, read from its exact values. */
+  let rasterSample = $state.raw<{ key: string; x: number; y: number; text: string | null } | null>(null);
+  let rasterReading = '';
+  function readRaster(point: { x: number; y: number } | null) {
+    const frameAt = point ? imagePoint(point) : null;
+    const hit = frameAt
+      ? [...sceneRasterList.drawn].reverse().flatMap((r) => {
+          const pixel = rasterPixel(r.raster, frameAt[0], frameAt[1]);
+          return pixel ? [{ ...r, pixel }] : [];
+        })[0]
+      : undefined;
+    if (!hit) {
+      rasterSample = null;
+      rasterReading = '';
+      return;
+    }
+    const reading = `${hit.raster.values}:${hit.pixel.x}:${hit.pixel.y}`;
+    if (reading === rasterReading) return;
+    rasterReading = reading;
+    rasterSample = { key: hit.key, x: hit.pixel.x, y: hit.pixel.y, text: null };
+    model.backend.sampleValues(hit.raster.values!, hit.pixel.x, hit.pixel.y).then(
+      (values) => {
+        if (rasterReading !== reading) return;
+        const value = values?.[0];
+        rasterSample = { key: hit.key, x: hit.pixel.x, y: hit.pixel.y, text: value === undefined ? 'outside' : describeValue(hit.raster, value) };
+      },
+      () => {
+        // Read again on the next move: a failed request must not stick to the pixel.
+        if (rasterReading !== reading) return;
+        rasterSample = null;
+        rasterReading = '';
+      },
+    );
+  }
   const hiddenFrames = $derived([...new Set([...shownRunOverlays.hidden, ...shownEdited.hidden])].sort());
   const handles = $derived(shownEdited.drawn.flatMap((overlay) => overlay.handles ?? []));
 
@@ -324,7 +388,14 @@
   // Exploratory analysis from source pixels (`ImageAnalysis.svelte`): the
   // profile tool draws a segment in source pixels, the histogram covers the
   // visible part of the image. Both are computed by the backend.
-  let tool = $state<'navigate' | 'profile' | 'draw'>('navigate');
+  let tool = $state<'navigate' | 'profile' | 'draw' | 'measure'>('navigate');
+  // Temporary measurements of the shown image (criterion 24): never part of the workflow.
+  const measures = new MeasureTool(() => model.backend);
+  $effect(() => {
+    const key = current ? `${current.node}.${current.port}` : '';
+    const shown = handle ?? null;
+    untrack(() => measures.show(key, shown));
+  });
   let line = $state<{ from: [number, number]; to: [number, number] } | null>(null);
   let drawingLine = $state(false);
   let showHistogram = $state(false);
@@ -557,6 +628,22 @@
     for (const layer of drawnScene) {
       const picked = pickedLayers.includes(layer.key);
       const style = { ...layer.style, width: layer.style.width + (picked ? 2 : 0) };
+      // A layer's rasters below its shapes, placed by their own pixel
+      // mapping; masks and labels never smoothed (no invented classes).
+      for (const overlay of layer.overlays) {
+        for (const raster of overlay.rasters ?? []) {
+          const shown = raster.display === null ? undefined : rasterBitmaps.get(raster.display);
+          if (!shown?.bitmap || raster.problem !== null) continue;
+          const m = rasterToScreen(view, info, source, raster, shown.preview);
+          if (!m) continue;
+          context.save();
+          context.setTransform(m.a * ratio, m.c * ratio, m.b * ratio, m.d * ratio, m.tx * ratio, m.ty * ratio);
+          context.imageSmoothingEnabled = raster.interpolation === 'bilinear' && raster.kind === 'field';
+          context.globalAlpha = Math.max(0, Math.min(1, layer.style.opacity));
+          context.drawImage(shown.bitmap, 0, 0, shown.preview.width, shown.preview.height);
+          context.restore();
+        }
+      }
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
     for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true, selectedHandle);
@@ -569,6 +656,54 @@
       context.moveTo(line.from[0] * view.scale + view.x, line.from[1] * view.scale + view.y);
       context.lineTo(line.to[0] * view.scale + view.x, line.to[1] * view.scale + view.y);
       context.stroke();
+      context.restore();
+    }
+    // Measurements, dashed, with their main value; the selected one with handles.
+    {
+      const shapes = measures.items.map((m) => ({ id: m.id, shape: measures.shapeOf(m), label: m.label }));
+      if (measures.drawing?.shape) shapes.push({ id: -1, shape: measures.drawing.shape, label: '' });
+      const results = measures.results;
+      context.save();
+      context.lineWidth = 1.5;
+      context.font = '11px sans-serif';
+      for (const { id, shape, label } of shapes) {
+        const { points, closed } = outline(shape);
+        context.strokeStyle = id === measures.selected ? editColor : lineColor;
+        context.setLineDash([5, 3]);
+        context.beginPath();
+        points.forEach(([x, y], i) => {
+          const [sx, sy] = map(x, y);
+          if (i === 0) context.moveTo(sx, sy);
+          else context.lineTo(sx, sy);
+        });
+        if (closed) context.closePath();
+        context.stroke();
+        if (measures.drawing && id === -1) {
+          for (const [x, y] of measures.drawing.points) {
+            const [sx, sy] = map(x, y);
+            context.strokeRect(sx - 2, sy - 2, 4, 4);
+          }
+        }
+        if (id === measures.selected) {
+          context.setLineDash([]);
+          for (const h of measureHandles(shape)) {
+            const [sx, sy] = map(h.x, h.y);
+            context.fillStyle = editColor;
+            context.fillRect(sx - 3, sy - 3, 6, 6);
+          }
+        }
+        const result = results.get(id);
+        const main = result && !('error' in result) && measures.dragging?.id !== id ? headline(shape, result.values) : null;
+        const text = [id > 0 ? `#${id}` : '', label, main ? formatValue(main) : ''].filter(Boolean).join(' ');
+        if (text && points[0]) {
+          const [sx, sy] = map(points[0][0], points[0][1]);
+          context.fillStyle = 'rgba(0,0,0,0.6)';
+          const w = context.measureText(text).width;
+          context.fillRect(sx + 4, sy - 16, w + 6, 14);
+          context.fillStyle = '#ffffff';
+          context.fillText(text, sx + 7, sy - 5);
+        }
+      }
       context.restore();
     }
     // Where the other pane's pointer is, mapped through the images' relation.
@@ -794,6 +929,10 @@
       requestMove(x, y);
       return;
     }
+    if (tool === 'measure' && (measures.dragging || measures.drawing)) {
+      const at = imagePoint(point);
+      if (at) measures.move(at);
+    }
     if (drawingLine && line) line = { from: line.from, to: sourcePoint(point) };
     if (creating && gesture?.kind === 'drag' && creating.points.length === 2) {
       const free = imagePoint(point);
@@ -811,6 +950,7 @@
     }
     if (!preview || !source) return;
     readPixel(toImage(view, source, point.x, point.y));
+    readRaster(point);
   }
 
   /**
@@ -1164,6 +1304,36 @@
       overview: preview ? { width: preview.width, height: preview.height } : null,
       tiles: { level: neededLevel(), cached: cache.size, bytes: cache.bytes, budget: cache.budget, pending: queued.size + inFlight.size, errors: tileErrors },
       sample: sample ? { ...sample, values: sample.values ? [...sample.values] : null } : null,
+      rasters: {
+        drawn: sceneRasterList.drawn.map((r) => ({
+          key: r.key,
+          kind: r.raster.kind,
+          display: r.raster.display!,
+          values: r.raster.values!,
+          loaded: rasterBitmaps.has(r.raster.display!),
+        })),
+        problems: sceneRasterList.problems.map((p) => ({ ...p })),
+        sample: rasterSample ? { ...rasterSample } : null,
+      },
+      measurements: {
+        items: measures.items.map((m) => {
+          const result = measures.results.get(m.id);
+          return {
+            id: m.id,
+            shape: JSON.parse(JSON.stringify(m.shape)),
+            label: m.label,
+            values: result && !('error' in result) ? result.values.map(formatValue) : null,
+            limitation: result && !('error' in result) ? result.limitation : null,
+            error: result && 'error' in result ? result.error : null,
+          };
+        }),
+        selected: measures.selected,
+        drawing: measures.drawing !== null,
+        unit: measures.unit,
+        calibration: measures.calibration?.status ?? null,
+        canUndo: measures.canUndo,
+        canRedo: measures.canRedo,
+      },
       analysis: {
         tool,
         line: line ? { from: [...line.from], to: [...line.to] } : null,
@@ -1186,8 +1356,28 @@
    * + and − zoom about the centre, 0 fits, 1 shows 100 %, Escape cancels a
    * handle drag (nothing is applied).
    */
+  /** The measurement tool's keys: Enter ends a polygon, Esc cancels, Delete removes, Ctrl+Z/Y undo and redo. */
+  function measureKey(event: KeyboardEvent): boolean {
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl && event.key.toLowerCase() === 'z' && !event.shiftKey) measures.undo();
+    else if (ctrl && (event.key.toLowerCase() === 'y' || (event.shiftKey && event.key.toLowerCase() === 'z'))) measures.redo();
+    else if (event.key === 'Enter' && measures.drawing) measures.finish();
+    else if (event.key === 'Escape') {
+      if (!measures.cancel()) {
+        if (measures.selected !== null) measures.selected = null;
+        else tool = 'navigate';
+      }
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && measures.selected !== null) measures.remove();
+    else return false;
+    return true;
+  }
+
   function key(event: KeyboardEvent) {
     if (!source) return;
+    if (tool === 'measure' && measureKey(event)) {
+      event.preventDefault();
+      return;
+    }
     const chosen = selected;
     const nudged = chosen && !dragged && !creating ? nudge([chosen.x, chosen.y], event.key, event.shiftKey ? 10 : 1) : null;
     if (chosen && nudged) {
@@ -1321,6 +1511,21 @@
       </Button>
     {/if}
     <Button
+      variant={tool === 'measure' ? 'secondary' : 'ghost'}
+      size="icon-xs"
+      title="Measure: distance and angle, circle, rectangle, polygon (temporary, not saved in the workflow)"
+      aria-label="Measure tool"
+      aria-pressed={tool === 'measure'}
+      disabled={!preview}
+      data-testid="measure-tool"
+      onclick={() => {
+        measures.cancel();
+        tool = tool === 'measure' ? 'navigate' : 'measure';
+      }}
+    >
+      <Ruler />
+    </Button>
+    <Button
       variant={tool === 'profile' ? 'secondary' : 'ghost'}
       size="icon-xs"
       title="Profile tool: drag over the image to plot the values along a line (Esc clears it)"
@@ -1377,7 +1582,7 @@
     bind:this={container}
     class="relative min-h-0 flex-1 overflow-hidden bg-background"
     class:cursor-grab={preview !== null && tool === 'navigate'}
-    class:cursor-crosshair={preview !== null && (tool === 'profile' || tool === 'draw')}
+    class:cursor-crosshair={preview !== null && (tool === 'profile' || tool === 'draw' || tool === 'measure')}
     role="application"
     tabindex="0"
     aria-roledescription="image viewer"
@@ -1389,7 +1594,12 @@
       const point = local(event);
       const base = editedValue;
       const grabbed = current && source && base !== null ? hitHandle(handles, view, current.info, source, point.x, point.y) : null;
-      if (tool === 'draw' && gesture && editTarget) {
+      const at = tool === 'measure' ? imagePoint(point) : null;
+      if (tool === 'measure' && at && current && source) {
+        const info = current.info;
+        const shown = source;
+        measures.press((x, y) => toScreen(view, info, shown, x, y), at, point.x, point.y);
+      } else if (tool === 'draw' && gesture && editTarget) {
         const at = imagePoint(point);
         if (at && gesture.kind === 'click') void commitCreation([at]);
         else if (at && gesture.kind === 'drag') creating = { points: [at, at], preview: null };
@@ -1423,6 +1633,7 @@
       pressedAt = null;
       dragging = null;
       drawingLine = false;
+      if (tool === 'measure') measures.release();
       if (dragged) void finishDrag();
       // A drag is complete when released, if it moved.
       if (creating && gesture?.kind === 'drag') {
@@ -1434,10 +1645,16 @@
     onpointerleave={() => {
       pointer = null;
       sample = null;
+      readRaster(null);
       shareCursor(null);
     }}
     ondblclick={() => {
       // A double-click finishes a shape clicked point by point.
+      if (tool === 'measure') {
+        // Its two clicks added the last point twice.
+        if (measures.drawing) measures.finish(true);
+        return;
+      }
       if (tool === 'draw' && creating && gesture?.kind === 'clicks') {
         // Its two clicks added the last point twice.
         const points = creating.points.slice(0, -1);
@@ -1566,8 +1783,18 @@
           {/if}
         {/if}
       {/if}
+      {#if sceneRasterList.problems.length > 0}
+        <span class="text-warning" data-testid="raster-problems" title={sceneRasterList.problems.map((p) => `${p.key}: ${p.problem}`).join('\n')}
+          >{sceneRasterList.problems.length} raster overlay(s) not shown</span
+        >
+      {/if}
+      {#if rasterSample}
+        <span class="ml-auto" data-testid="raster-value" title="Exact value of the raster overlay under the pointer"
+          >{rasterSample.key.split(':')[0]}: {rasterSample.text ?? '…'}</span
+        >
+      {/if}
       {#if sample}
-        <span class="ml-auto" data-testid="pixel">x {sample.x} y {sample.y}</span>
+        <span class={rasterSample ? '' : 'ml-auto'} data-testid="pixel">x {sample.x} y {sample.y}</span>
         <span data-testid="pixel-values" title="Values of the source pixel, at full resolution"
           >{#if sample.values === null}…{:else}{#each sample.values as value, index (index)}{(sample.channels === 1 ? ['I'] : ['R', 'G', 'B', 'A'])[index]}
               {value}{' '}{/each}{/if}</span
@@ -1575,6 +1802,9 @@
       {/if}
     {/if}
   </div>
+  {#if tool === 'measure' && current}
+    <MeasurePanel tool={measures} />
+  {/if}
   {#if current && (histogram || profile || analysisError)}
     <ImageAnalysis {histogram} {profile} frame={current.info.frame} origin={{ x: current.info.origin_x, y: current.info.origin_y }} error={analysisError} />
   {/if}

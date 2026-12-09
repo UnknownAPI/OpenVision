@@ -117,12 +117,37 @@ export interface ViewerSnapshot {
   /** The pixel under the pointer; `values` null until its full-resolution tile has arrived. */
   sample: { x: number; y: number; values: number[] | null; channels: number } | null;
   /**
+   * Raster overlays (ADR 0033): those drawn, bottom first, with their
+   * handles and whether the coloured raster has arrived; those the backend
+   * did not store, with why; the value under the pointer (`text` null
+   * until it has arrived).
+   */
+  rasters: {
+    drawn: { key: string; kind: string; display: number; values: number; loaded: boolean }[];
+    problems: { key: string; problem: string }[];
+    sample: { key: string; x: number; y: number; text: string | null } | null;
+  };
+  /**
+   * Temporary measurements (not part of the workflow): their shapes in
+   * image pixels, the values the backend measured (text as listed), and
+   * the calibration status the panel shows.
+   */
+  measurements: {
+    items: { id: number; shape: unknown; label: string; values: string[] | null; limitation: string | null; error: string | null }[];
+    selected: number | null;
+    drawing: boolean;
+    unit: string | null;
+    calibration: string | null;
+    canUndo: boolean;
+    canRedo: boolean;
+  };
+  /**
    * Exploratory analysis: the active tool, the segment drawn with the
    * profile tool (source pixels), and summaries of what the backend
    * computed for it and for the visible part.
    */
   analysis: {
-    tool: 'navigate' | 'profile' | 'draw';
+    tool: 'navigate' | 'profile' | 'draw' | 'measure';
     line: { from: number[]; to: number[] } | null;
     histogram: { region: { x: number; y: number; width: number; height: number }; pixels: number; channels: { name: string; min: number; max: number; mean: number }[] } | null;
     /** Length in pixels, number of samples, and the first channel's values. */

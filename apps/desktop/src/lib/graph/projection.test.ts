@@ -184,7 +184,7 @@ describe('groupLibrary', () => {
     expect(groups.flatMap((g) => g.nodes)).toHaveLength(nodes.length);
     expect(groups.map((g) => g.category)).toEqual([...groups.map((g) => g.category)].sort((a, b) => a.localeCompare(b)));
     const example = groups.find((g) => g.category === 'Image/Example');
-    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.image.flip', 'example.image.invert']);
+    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert']);
   });
 
   it('searches names, ids, categories and descriptions', () => {

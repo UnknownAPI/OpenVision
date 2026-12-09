@@ -24,6 +24,7 @@ const blank = (id: string): ViewerSnapshot => ({
   paints: 0,
   link: null,
   crosshair: null,
+  rasters: { drawn: [], problems: [], sample: null },
   image: null,
   raster: null,
   area: null,
@@ -41,6 +42,7 @@ const blank = (id: string): ViewerSnapshot => ({
   overview: null,
   tiles: { level: null, cached: 0, bytes: 0, budget: 0, pending: 0, errors: 0 },
   sample: null,
+  measurements: { items: [], selected: null, drawing: false, unit: null, calibration: null, canUndo: false, canRedo: false },
   analysis: { tool: 'navigate', line: null, histogram: null, profile: null, error: null },
 });
 
