@@ -970,7 +970,7 @@ fn defect_overlay(value: &Value) -> Result<Overlay, String> {
     Ok(overlay)
 }
 
-fn blob_overlay(value: &Value) -> Result<Overlay, String> {
+pub(crate) fn blob_overlay(value: &Value) -> Result<Overlay, String> {
     let (points, frame) = field(value, "outline")
         .and_then(polyline_of)
         .ok_or("a blob without an outline")?;

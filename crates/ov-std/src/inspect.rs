@@ -1,5 +1,7 @@
 //! Inspection tools built from reusable operations (M6-H): golden-image
-//! comparison. See docs/inspection-tools.md.
+//! comparison, surface inspection, distributed gap measurement and bead
+//! inspection. See
+//! docs/inspection-tools.md.
 //!
 //! The tools report evidence — difference images, defect masks, defect
 //! regions as `std.blob`, statistics and a status — never a single pass or
@@ -10,12 +12,16 @@
 
 use ov_core::{
     Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar,
-    RegistryError, Type, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
+    PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value,
+    VariantId, core_types, stateless,
 };
 
+use crate::caliper::{PairSettings, STATUS as CALIPER_STATUS, pair_probe_inputs, probe_pair};
+use crate::fixtures::{FIXTURE, Fixture};
 use crate::frames::Tf;
-use crate::pattern::{f, optional};
+use crate::geometry::{P, POINT, POLYGON, ROTATED_RECTANGLE, as_p};
+use crate::pattern::{f, field, number, optional, text};
 use crate::segmentation::{BLOB, Connectivity, analyze, blob_value, label_components};
 
 const CATEGORY: &str = "Inspection";
@@ -25,6 +31,14 @@ pub const GOLDEN_STATISTICS: TypeId = TypeId::from_static("std.golden_statistics
 pub const REGISTRATION: TypeId = TypeId::from_static("std.golden_registration");
 pub const BRIGHTNESS: TypeId = TypeId::from_static("std.golden_brightness");
 pub const DEVIATION: TypeId = TypeId::from_static("std.deviation_polarity");
+pub const DEFECT: TypeId = TypeId::from_static("std.defect");
+pub const SURFACE_STATISTICS: TypeId = TypeId::from_static("std.surface_statistics");
+pub const WIDTH_SAMPLE: TypeId = TypeId::from_static("std.width_sample");
+pub const WIDTH_STATISTICS: TypeId = TypeId::from_static("std.width_statistics");
+pub const PATH_SEGMENT: TypeId = TypeId::from_static("std.path_segment");
+
+/// Most calipers of one width tool.
+const MAX_SAMPLES: i64 = 10_000;
 
 /// Gray levels the difference is stored with: |difference| saturates at 255.
 const MAX_LEVEL: f64 = 255.0;
@@ -369,6 +383,834 @@ fn golden(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("statistics", Value::some(statistics))
 }
 
+// ----------------------------------------------------------------- surface
+
+struct SurfaceSettings {
+    window: usize,
+    tolerance: f64,
+    min_area: u64,
+    elongation: f64,
+    scratch_length: f64,
+}
+
+fn read_surface(ctx: &ExecContext<'_>) -> Result<SurfaceSettings, NodeError> {
+    let window: i64 = ctx.input("background_size")?;
+    let tolerance: f64 = ctx.input("tolerance")?;
+    let min_area: i64 = ctx.input("min_area")?;
+    let elongation: f64 = ctx.input("scratch_elongation")?;
+    let scratch_length: f64 = ctx.input("scratch_length")?;
+    if !(3..=1001).contains(&window)
+        || window % 2 == 0
+        || !(tolerance.is_finite() && (0.0..MAX_LEVEL).contains(&tolerance))
+        || min_area < 1
+        || !(elongation.is_finite() && elongation >= 1.0)
+        || !(scratch_length.is_finite() && scratch_length >= 0.0)
+    {
+        return Err(NodeError::invalid_input(
+            "Background Size must be odd, 3 to 1001; Tolerance 0 to 255; Minimum Area at \
+             least 1; Scratch Elongation at least 1; Scratch Length not negative",
+        )
+        .with_code("value-out-of-range"));
+    }
+    Ok(SurfaceSettings {
+        window: window as usize,
+        tolerance,
+        min_area: min_area as u64,
+        elongation,
+        scratch_length,
+    })
+}
+
+/// Each inspected pixel minus the mean of the inspected pixels in the
+/// window around it (summed-area tables); NaN where not inspected.
+fn deviation(image: &Image, care: Option<&Image>, window: usize) -> Vec<f64> {
+    let (w, h) = (image.width() as usize, image.height() as usize);
+    let inspected = |x: usize, y: usize| care.is_none_or(|c| c.row(y)[x] != 0);
+    // Tables of sums and counts, (w + 1) × (h + 1).
+    let mut sum = vec![0.0f64; (w + 1) * (h + 1)];
+    let mut count = vec![0u32; (w + 1) * (h + 1)];
+    for y in 0..h {
+        let row = image.row(y);
+        let (mut rs, mut rc) = (0.0, 0u32);
+        for (x, &value) in row.iter().enumerate().take(w) {
+            if inspected(x, y) {
+                rs += f64::from(value);
+                rc += 1;
+            }
+            let i = (y + 1) * (w + 1) + x + 1;
+            sum[i] = sum[i - (w + 1)] + rs;
+            count[i] = count[i - (w + 1)] + rc;
+        }
+    }
+    let r = window / 2;
+    let mut out = vec![f64::NAN; w * h];
+    for y in 0..h {
+        let (y0, y1) = (y.saturating_sub(r), (y + r + 1).min(h));
+        let row = image.row(y);
+        for x in 0..w {
+            if !inspected(x, y) {
+                continue;
+            }
+            let (x0, x1) = (x.saturating_sub(r), (x + r + 1).min(w));
+            let at = |x: usize, y: usize| y * (w + 1) + x;
+            let s = sum[at(x1, y1)] - sum[at(x0, y1)] - sum[at(x1, y0)] + sum[at(x0, y0)];
+            let n = count[at(x1, y1)] + count[at(x0, y0)] - count[at(x0, y1)] - count[at(x1, y0)];
+            if n > 0 {
+                out[y * w + x] = f64::from(row[x]) - s / f64::from(n);
+            }
+        }
+    }
+    out
+}
+
+fn surface(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let image: Image = ctx.input("image")?;
+    gray(&image, "the image")?;
+    let care = match optional(ctx.input_value("care")?) {
+        Some(Value::Image(care)) => {
+            gray(care, "the care mask")?;
+            if (care.width(), care.height()) != (image.width(), image.height()) {
+                return Err(
+                    NodeError::invalid_input("the care mask must have the image's size")
+                        .with_code("size-mismatch"),
+                );
+            }
+            Some(care.clone())
+        }
+        _ => None,
+    };
+    let set = read_surface(ctx)?;
+    let d = deviation(&image, care.as_ref(), set.window);
+    if ctx.cancellation().is_cancelled() {
+        return Err(NodeError::cancelled());
+    }
+    let (w, h) = (image.width(), image.height());
+    let image_error = |e: ov_core::ImageError| NodeError::internal(e.to_string());
+    let contrast: Vec<u8> = d
+        .iter()
+        .map(|v| {
+            if v.is_nan() {
+                0
+            } else {
+                v.abs().round().min(MAX_LEVEL) as u8
+            }
+        })
+        .collect();
+    let contrast = Image::from_vec(w, h, PixelFormat::Gray8, contrast)
+        .map_err(image_error)?
+        .derived_from(&image);
+    let inspected = d.iter().filter(|v| !v.is_nan()).count();
+    let mean_deviation = if inspected == 0 {
+        0.0
+    } else {
+        d.iter()
+            .filter(|v| !v.is_nan())
+            .map(|v| v.abs())
+            .sum::<f64>()
+            / inspected as f64
+    };
+    let mut defects = Vec::new();
+    let mut keep_mask = vec![0u8; d.len()];
+    let (mut bright, mut dark, mut scratches, mut defect_pixels) = (0i64, 0i64, 0i64, 0u64);
+    for brighter in [true, false] {
+        let mask: Vec<u8> = d
+            .iter()
+            .map(|&v| {
+                let deviates = if brighter {
+                    v > set.tolerance
+                } else {
+                    -v > set.tolerance
+                };
+                if deviates { 255 } else { 0 }
+            })
+            .collect();
+        let mask = Image::from_vec(w, h, PixelFormat::Gray8, mask)
+            .map_err(image_error)?
+            .derived_from(&image);
+        let labels = label_components(&mask, Connectivity::Eight)?;
+        let blobs = analyze(&labels, &mask, Some(&contrast), Connectivity::Eight)?;
+        let mut keep = vec![false; labels.count.max(0) as usize + 1];
+        for blob in blobs.iter().filter(|b| b.pixel_count >= set.min_area) {
+            keep[blob.label as usize] = true;
+            defect_pixels += blob.pixel_count;
+            let scratch =
+                blob.aspect_ratio() >= set.elongation && blob.width() >= set.scratch_length;
+            let kind = match (scratch, brighter) {
+                (true, _) => {
+                    scratches += 1;
+                    "scratch"
+                }
+                (false, true) => {
+                    bright += 1;
+                    "bright_spot"
+                }
+                (false, false) => {
+                    dark += 1;
+                    "dark_spot"
+                }
+            };
+            let (mean, max) = blob
+                .intensity
+                .as_ref()
+                .map(|i| (i.mean, i.max))
+                .unwrap_or((0.0, 0.0));
+            defects.push(Value::structure(
+                DEFECT,
+                vec![
+                    f("kind", Value::String(kind.into())),
+                    f(
+                        "polarity",
+                        Value::enumeration(
+                            DEVIATION,
+                            VariantId::from_static(if brighter { "brighter" } else { "darker" }),
+                        ),
+                    ),
+                    f("region", blob_value(blob, image.frame())?),
+                    f("contrast", Value::Float(mean)),
+                    f("peak", Value::Float(max)),
+                ],
+            ));
+        }
+        for (k, &l) in labels.values.iter().enumerate() {
+            if l > 0 && keep[l as usize] {
+                keep_mask[k] = 255;
+            }
+        }
+    }
+    let mask = Image::from_vec(w, h, PixelFormat::Gray8, keep_mask)
+        .map_err(image_error)?
+        .derived_from(&image);
+    let statistics = Value::structure(
+        SURFACE_STATISTICS,
+        vec![
+            f("inspected_pixels", Value::Int(inspected as i64)),
+            f("defect_pixels", Value::Int(defect_pixels as i64)),
+            f(
+                "defect_ratio",
+                Value::Float(if inspected == 0 {
+                    0.0
+                } else {
+                    defect_pixels as f64 / inspected as f64
+                }),
+            ),
+            f("bright_spots", Value::Int(bright)),
+            f("dark_spots", Value::Int(dark)),
+            f("scratches", Value::Int(scratches)),
+            f("mean_deviation", Value::Float(mean_deviation)),
+        ],
+    );
+    ctx.set_output(
+        "defects",
+        Value::list(DEFECT.into(), defects).map_err(|e| NodeError::internal(e.to_string()))?,
+    )?;
+    ctx.set_output("mask", Value::Image(mask))?;
+    ctx.set_output("contrast", Value::Image(contrast))?;
+    ctx.set_output("statistics", statistics)
+}
+
+fn defect_overlay(value: &Value) -> Result<Overlay, String> {
+    crate::segmentation::blob_overlay(field(value, "region").map_err(|e| e.message)?)
+}
+
+fn register_surface(r: &mut Registrar) {
+    r.register_type(TypeDefinition::structure(
+        DEFECT,
+        "Defect",
+        "A defect candidate found by an inspection tool: its kind (an open vocabulary: \
+         `bright_spot`, `dark_spot`, `scratch` from Inspect Surface; other tools and \
+         models add their own), whether it is brighter or darker than its surroundings, its \
+         region and its contrast. A candidate, not a verdict.",
+        vec![
+            def(
+                "kind",
+                "Kind",
+                core_types::STRING,
+                "What the tool took it for.",
+            ),
+            def(
+                "polarity",
+                "Polarity",
+                DEVIATION,
+                "Brighter or darker than expected.",
+            ),
+            def(
+                "region",
+                "Region",
+                BLOB,
+                "Its pixels, outline and shape measures.",
+            ),
+            def(
+                "contrast",
+                "Contrast",
+                core_types::FLOAT,
+                "Mean |deviation| over its pixels, gray levels.",
+            ),
+            def("peak", "Peak", core_types::FLOAT, "Largest |deviation|."),
+        ],
+    ));
+    r.register_overlay(OverlayDefinition::new(DEFECT, defect_overlay));
+    let int = |id, name, description| def(id, name, core_types::INT, description);
+    let float = |id, name, description| def(id, name, core_types::FLOAT, description);
+    r.register_type(TypeDefinition::structure(
+        SURFACE_STATISTICS,
+        "Surface Statistics",
+        "What a surface inspection found, over the inspected pixels.",
+        vec![
+            int(
+                "inspected_pixels",
+                "Inspected Pixels",
+                "Pixels the care mask selects.",
+            ),
+            int(
+                "defect_pixels",
+                "Defect Pixels",
+                "Pixels of the defects kept.",
+            ),
+            float(
+                "defect_ratio",
+                "Defect Ratio",
+                "Defect pixels over inspected pixels: contamination, 0 to 1.",
+            ),
+            int("bright_spots", "Bright Spots", "Compact brighter defects."),
+            int("dark_spots", "Dark Spots", "Compact darker defects."),
+            int(
+                "scratches",
+                "Scratches",
+                "Elongated defects, either polarity.",
+            ),
+            float(
+                "mean_deviation",
+                "Mean Deviation",
+                "Mean |deviation| from the local background: texture or noise level.",
+            ),
+        ],
+    ));
+    let node = NodeDefinition::new(
+        NodeTypeId::from_static("std.inspect.surface"),
+        "Inspect Surface",
+    )
+    .with_description(
+        "Finds defect candidates on a surface without a reference: every inspected pixel \
+             is compared with the mean of the inspected pixels around it (Background Size); \
+             regions brighter or darker by more than Tolerance and of at least Minimum Area \
+             are defects, elongated ones (Scratch Elongation, Scratch Length) scratches, the \
+             others bright or dark spots. Reports the defects, their mask, the contrast image \
+             and statistics, among them the defect ratio (contamination). No verdict. Classical \
+             only (no learned model). Codes: `unsupported-format`, `size-mismatch`, \
+             `value-out-of-range`.",
+    )
+    .with_category(CATEGORY)
+    .with_input(input("image", "Image", core_types::IMAGE))
+    .with_input(
+        input(
+            "care",
+            "Care Mask",
+            Type::optional(core_types::IMAGE.into()),
+        )
+        .with_default(Literal::Null)
+        .with_description("gray8, the image's size: non-zero pixels are inspected."),
+    )
+    .with_input(
+        input("background_size", "Background Size", core_types::INT)
+            .with_default(Literal::Int(31))
+            .with_description(
+                "Odd window (pixels) the local background is averaged over; larger than \
+                     the defects.",
+            ),
+    )
+    .with_input(
+        input("tolerance", "Tolerance", core_types::FLOAT)
+            .with_default(Literal::Float(25.0))
+            .with_description("Gray levels from the background that make a defect pixel."),
+    )
+    .with_input(
+        input("min_area", "Minimum Area", core_types::INT)
+            .with_default(Literal::Int(5))
+            .with_description("Smaller regions (pixels) are left out as noise."),
+    )
+    .with_input(
+        input(
+            "scratch_elongation",
+            "Scratch Elongation",
+            core_types::FLOAT,
+        )
+        .with_default(Literal::Float(4.0))
+        .with_description("Least length-to-width ratio of a scratch.")
+        .advanced(),
+    )
+    .with_input(
+        input("scratch_length", "Scratch Length", core_types::FLOAT)
+            .with_default(Literal::Float(15.0))
+            .with_description("Least length of a scratch, frame units.")
+            .advanced(),
+    )
+    .with_output(output("defects", "Defects", Type::list(DEFECT.into())))
+    .with_output(output("mask", "Defect Mask", core_types::IMAGE))
+    .with_output(output("contrast", "Contrast", core_types::IMAGE))
+    .with_output(output("statistics", "Statistics", SURFACE_STATISTICS));
+    r.register_node(node, stateless(surface));
+}
+
+// ------------------------------------------------------------------ widths
+
+/// Where one caliper of a width tool stands, in the path's frame.
+struct Station {
+    at: P,
+    /// The search direction (across the path), radians.
+    normal: f64,
+}
+
+/// What one caliper measured, in the image's frame.
+struct Sample {
+    position: P,
+    direction: P,
+    state: &'static str,
+    pair: Option<(P, P, f64)>,
+    region: Value,
+}
+
+impl Sample {
+    /// The pair's centre from the station, along the search direction.
+    fn offset(&self) -> Option<f64> {
+        self.pair.map(|(a, b, _)| {
+            let (mx, my) = ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+            (mx - self.position.x) * self.direction.x + (my - self.position.y) * self.direction.y
+        })
+    }
+}
+
+struct Tolerance {
+    lower: f64,
+    upper: f64,
+    max_offset: f64,
+}
+
+impl Tolerance {
+    fn read(ctx: &ExecContext<'_>) -> Result<Tolerance, NodeError> {
+        let lower: f64 = ctx.input("lower")?;
+        let upper: f64 = ctx.input("upper")?;
+        let max_offset: f64 = ctx.input("max_offset")?;
+        if !(lower.is_finite() && upper.is_finite() && lower <= upper && max_offset >= 0.0) {
+            return Err(NodeError::invalid_input(
+                "the tolerance needs Lower ≤ Upper and a Maximum Offset of at least 0",
+            )
+            .with_code("invalid-range"));
+        }
+        Ok(Tolerance {
+            lower,
+            upper,
+            max_offset,
+        })
+    }
+
+    fn within(&self, sample: &Sample) -> bool {
+        match (sample.pair, sample.offset()) {
+            (Some((_, _, w)), Some(offset)) => {
+                (self.lower..=self.upper).contains(&w) && offset.abs() <= self.max_offset
+            }
+            _ => false,
+        }
+    }
+}
+
+fn samples_input(ctx: &ExecContext<'_>) -> Result<usize, NodeError> {
+    let n: i64 = ctx.input("samples")?;
+    if !(1..=MAX_SAMPLES).contains(&n) {
+        return Err(NodeError::invalid_input(format!(
+            "Samples is {n}, outside 1 to {MAX_SAMPLES}"
+        ))
+        .with_code("value-out-of-range"));
+    }
+    Ok(n as usize)
+}
+
+fn length_input(ctx: &ExecContext<'_>, port: &str) -> Result<f64, NodeError> {
+    let v: f64 = ctx.input(port)?;
+    if !(v.is_finite() && (0.0..=1e6).contains(&v)) {
+        return Err(
+            NodeError::invalid_input(format!("`{port}` is {v}, not a length"))
+                .with_code("value-out-of-range"),
+        );
+    }
+    Ok(v)
+}
+
+/// Runs a caliper at every station.
+#[allow(clippy::too_many_arguments)]
+fn measure_along(
+    ctx: &ExecContext<'_>,
+    image: &Image,
+    fixture: Option<&Fixture>,
+    frame: &str,
+    stations: &[Station],
+    search: f64,
+    width: f64,
+    set: &PairSettings,
+) -> Result<Vec<Sample>, NodeError> {
+    let mut out = Vec::with_capacity(stations.len());
+    for station in stations {
+        if ctx.cancellation().is_cancelled() {
+            return Err(NodeError::cancelled());
+        }
+        // The caliper's search line is centred on the station.
+        let probe = probe_pair(
+            image,
+            fixture,
+            frame,
+            station.at,
+            search,
+            width,
+            station.normal,
+            set,
+        )?;
+        let center = field(&probe.region, "center")?;
+        let angle = field(&probe.region, "angle")?
+            .as_quantity()
+            .map(|a| a.base_value())
+            .ok_or_else(|| NodeError::internal("no angle"))?;
+        out.push(Sample {
+            position: as_p(center)?,
+            direction: P {
+                x: angle.cos(),
+                y: angle.sin(),
+            },
+            state: probe.state,
+            pair: probe.pair,
+            region: probe.region,
+        });
+    }
+    Ok(out)
+}
+
+fn sample_value(index: usize, s: &Sample, tolerance: &Tolerance, frame: &str) -> Value {
+    let point = |p: P| crate::fitting::point_value(p.x, p.y, frame);
+    let opt_point = |p: Option<P>| match p {
+        Some(p) => Value::some(point(p)),
+        None => Value::none(POINT.into()),
+    };
+    let opt_float = |v: Option<f64>| match v {
+        Some(v) => Value::some(Value::Float(v)),
+        None => Value::none(core_types::FLOAT.into()),
+    };
+    Value::structure(
+        WIDTH_SAMPLE,
+        vec![
+            f("index", Value::Int(index as i64)),
+            f("position", point(s.position)),
+            f(
+                "status",
+                Value::enumeration(CALIPER_STATUS, VariantId::from_static(s.state)),
+            ),
+            f("width", opt_float(s.pair.map(|p| p.2))),
+            f("offset", opt_float(s.offset())),
+            f("first", opt_point(s.pair.map(|p| p.0))),
+            f("second", opt_point(s.pair.map(|p| p.1))),
+            f("within", Value::Bool(tolerance.within(s))),
+        ],
+    )
+}
+
+/// The outputs every width tool has; returns the samples' validity.
+fn set_width_outputs(
+    ctx: &mut ExecContext<'_>,
+    samples: Vec<Sample>,
+    tolerance: &Tolerance,
+    frame: &str,
+) -> Result<Vec<bool>, NodeError> {
+    let list = |ty: TypeId, items: Vec<Value>| {
+        Value::list(ty.into(), items).map_err(|e| NodeError::internal(e.to_string()))
+    };
+    let widths: Vec<f64> = samples.iter().filter_map(|s| s.pair.map(|p| p.2)).collect();
+    let offsets: Vec<f64> = samples.iter().filter_map(Sample::offset).collect();
+    let n = samples.len();
+    let valid = widths.len();
+    let statistics = if valid == 0 {
+        Value::none(WIDTH_STATISTICS.into())
+    } else {
+        let mean = widths.iter().sum::<f64>() / valid as f64;
+        let variance = widths.iter().map(|w| (w - mean).powi(2)).sum::<f64>() / valid as f64;
+        let min = widths.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = widths.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let out_of_tolerance = samples
+            .iter()
+            .filter(|s| s.pair.is_some() && !tolerance.within(s))
+            .count();
+        let max_offset = offsets.iter().fold(0.0f64, |m, o| m.max(o.abs()));
+        Value::some(Value::structure(
+            WIDTH_STATISTICS,
+            vec![
+                f("samples", Value::Int(n as i64)),
+                f("valid", Value::Int(valid as i64)),
+                f("invalid", Value::Int((n - valid) as i64)),
+                f("coverage", Value::Float(valid as f64 / n as f64)),
+                f("mean", Value::Float(mean)),
+                f("min", Value::Float(min)),
+                f("max", Value::Float(max)),
+                f("stddev", Value::Float(variance.sqrt())),
+                f("out_of_tolerance", Value::Int(out_of_tolerance as i64)),
+                f("max_offset", Value::Float(max_offset)),
+            ],
+        ))
+    };
+    let validity: Vec<bool> = samples.iter().map(|s| s.pair.is_some()).collect();
+    let all_within = valid == n && samples.iter().all(|s| tolerance.within(s));
+    ctx.set_output(
+        "samples",
+        list(
+            WIDTH_SAMPLE,
+            samples
+                .iter()
+                .enumerate()
+                .map(|(i, s)| sample_value(i, s, tolerance, frame))
+                .collect(),
+        )?,
+    )?;
+    ctx.set_output(
+        "widths",
+        list(
+            core_types::FLOAT,
+            widths.into_iter().map(Value::Float).collect(),
+        )?,
+    )?;
+    ctx.set_output("statistics", statistics)?;
+    ctx.set_output("all_within", Value::Bool(all_within))?;
+    ctx.set_output(
+        "calipers",
+        list(
+            ROTATED_RECTANGLE,
+            samples.into_iter().map(|s| s.region).collect(),
+        )?,
+    )?;
+    Ok(validity)
+}
+
+fn read_fixture(ctx: &ExecContext<'_>) -> Result<Option<Fixture>, NodeError> {
+    match optional(ctx.input_value("fixture")?) {
+        Some(v) => Ok(Some(Fixture::read(v).map_err(NodeError::internal)?)),
+        None => Ok(None),
+    }
+}
+
+/// Gaps (or widths) at evenly spaced calipers across a rotated rectangle.
+fn gaps(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let image: Image = ctx.input("image")?;
+    let fixture = read_fixture(ctx)?;
+    let set = PairSettings::read(ctx)?;
+    let tolerance = Tolerance::read(ctx)?;
+    let region = ctx.input_value("region")?.clone();
+    let center = field(&region, "center")?;
+    let frame = text(field(center, "frame")?)?;
+    let c = as_p(center)?;
+    let extent = number(field(&region, "width")?)?;
+    let search = number(field(&region, "height")?)?;
+    let theta = field(&region, "angle")?
+        .as_quantity()
+        .map(|a| a.base_value())
+        .ok_or_else(|| NodeError::internal("no angle"))?;
+    if !(extent.is_finite() && search.is_finite() && extent > 0.0 && search > 0.0) {
+        return Err(NodeError::invalid_input(
+            "the region needs a positive width (along the gap) and height (across it)",
+        )
+        .with_code("invalid-region"));
+    }
+    let n = samples_input(ctx)?;
+    let width = match length_input(ctx, "caliper_width")? {
+        0.0 => extent / n as f64,
+        w => w,
+    };
+    let u = P {
+        x: theta.cos(),
+        y: theta.sin(),
+    };
+    let stations: Vec<Station> = (0..n)
+        .map(|i| Station {
+            at: c.add(u.scale(extent * ((i as f64 + 0.5) / n as f64 - 0.5))),
+            normal: theta + std::f64::consts::FRAC_PI_2,
+        })
+        .collect();
+    let samples = measure_along(
+        ctx,
+        &image,
+        fixture.as_ref(),
+        &frame,
+        &stations,
+        search,
+        width,
+        &set,
+    )?;
+    set_width_outputs(ctx, samples, &tolerance, image.frame())?;
+    Ok(())
+}
+
+/// Stations evenly spaced by arc length along a polyline, with the spacing.
+fn stations_along(points: &[P], closed: bool, n: usize) -> Option<(Vec<Station>, f64)> {
+    let mut path = points.to_vec();
+    if closed && points.len() > 2 {
+        path.push(points[0]);
+    }
+    let lengths: Vec<f64> = path
+        .windows(2)
+        .map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y))
+        .collect();
+    let total: f64 = lengths.iter().sum();
+    if path.len() < 2 || total.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+        return None;
+    }
+    let spacing = total / n as f64;
+    let mut out = Vec::with_capacity(n);
+    let (mut segment, mut before) = (0usize, 0.0);
+    for i in 0..n {
+        // Open paths: stations at the middle of n equal parts; closed: the
+        // same, around the loop.
+        let s = spacing * (i as f64 + 0.5);
+        while segment + 1 < lengths.len() && before + lengths[segment] < s {
+            before += lengths[segment];
+            segment += 1;
+        }
+        let (a, b) = (path[segment], path[segment + 1]);
+        let t = if lengths[segment] > 0.0 {
+            ((s - before) / lengths[segment]).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let tangent = (b.y - a.y).atan2(b.x - a.x);
+        out.push(Station {
+            at: P {
+                x: a.x + (b.x - a.x) * t,
+                y: a.y + (b.y - a.y) * t,
+            },
+            normal: tangent + std::f64::consts::FRAC_PI_2,
+        });
+    }
+    Some((out, spacing))
+}
+
+/// A bead (glue, sealant, weld) along a path: its width and displacement at
+/// evenly spaced calipers, and where it is missing.
+fn bead(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let image: Image = ctx.input("image")?;
+    let fixture = read_fixture(ctx)?;
+    let set = PairSettings::read(ctx)?;
+    let tolerance = Tolerance::read(ctx)?;
+    let path = ctx.input_value("path")?.clone();
+    let vertices = field(&path, "vertices")?
+        .as_list()
+        .ok_or_else(|| NodeError::internal("the path has no vertices"))?;
+    let frame = match vertices.items().first() {
+        Some(v) => text(field(v, "frame")?)?,
+        None => crate::geometry::DEFAULT_FRAME.to_owned(),
+    };
+    let points = crate::geometry::list_xy(vertices)?;
+    let closed: bool = ctx.input("closed")?;
+    let n = samples_input(ctx)?;
+    let Some((stations, spacing)) = stations_along(&points, closed, n) else {
+        return Err(
+            NodeError::invalid_input("the path needs at least two distinct vertices")
+                .with_code("invalid-region"),
+        );
+    };
+    let search = length_input(ctx, "search_length")?;
+    if search == 0.0 {
+        return Err(NodeError::invalid_input("Search Length must be positive")
+            .with_code("value-out-of-range"));
+    }
+    let width = match length_input(ctx, "caliper_width")? {
+        0.0 => spacing,
+        w => w,
+    };
+    let samples = measure_along(
+        ctx,
+        &image,
+        fixture.as_ref(),
+        &frame,
+        &stations,
+        search,
+        width,
+        &set,
+    )?;
+    // The path's spacing in the image's frame (a fixture may scale).
+    let scale = match samples.as_slice() {
+        [a, b, ..] if !closed || samples.len() > 2 => {
+            (b.position.x - a.position.x).hypot(b.position.y - a.position.y) / spacing
+        }
+        _ => 1.0,
+    };
+    let validity = set_width_outputs(ctx, samples, &tolerance, image.frame())?;
+    // Missing segments: runs of samples without a bead; a closed path's
+    // run may wrap around.
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < validity.len() {
+        if validity[i] {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < validity.len() && !validity[i] {
+            i += 1;
+        }
+        runs.push((start, i - 1));
+    }
+    if closed && runs.len() > 1 {
+        let last = runs[runs.len() - 1];
+        if runs[0].0 == 0 && last.1 == validity.len() - 1 {
+            runs[0].0 = last.0;
+            runs.pop();
+        }
+    }
+    let count = |(a, b): (usize, usize)| {
+        if b >= a {
+            b - a + 1
+        } else {
+            validity.len() - a + b + 1
+        }
+    };
+    let step = spacing * scale;
+    let segments: Vec<Value> = runs
+        .iter()
+        .map(|&run| {
+            Value::structure(
+                PATH_SEGMENT,
+                vec![
+                    f("first", Value::Int(run.0 as i64)),
+                    f("last", Value::Int(run.1 as i64)),
+                    f("samples", Value::Int(count(run) as i64)),
+                    f("length", Value::Float(count(run) as f64 * step)),
+                ],
+            )
+        })
+        .collect();
+    let longest = runs.iter().map(|&r| count(r)).max().unwrap_or(0) as f64 * step;
+    ctx.set_output("continuous", Value::Bool(runs.is_empty()))?;
+    ctx.set_output("longest_missing", Value::Float(longest))?;
+    ctx.set_output(
+        "missing",
+        Value::list(PATH_SEGMENT.into(), segments)
+            .map_err(|e| NodeError::internal(e.to_string()))?,
+    )
+}
+
+/// A width sample: the pair as a line between its edges, the station as a
+/// point; a sample without a pair only its station.
+fn sample_overlay(value: &Value) -> Result<Overlay, String> {
+    let err = |e: NodeError| e.message;
+    let position = field(value, "position").map_err(err)?;
+    let frame = text(field(position, "frame").map_err(err)?).map_err(err)?;
+    let at = as_p(position).map_err(err)?;
+    let mut overlay = Overlay::new(frame).with_shape(Shape::Point { x: at.x, y: at.y });
+    if let (Some(a), Some(b)) = (
+        optional(field(value, "first").map_err(err)?),
+        optional(field(value, "second").map_err(err)?),
+    ) {
+        let (a, b) = (as_p(a).map_err(err)?, as_p(b).map_err(err)?);
+        overlay = overlay.with_shape(Shape::Polyline {
+            points: vec![[a.x, a.y], [b.x, b.y]],
+            closed: false,
+        });
+    }
+    Ok(overlay)
+}
+
 // ------------------------------------------------------------ registration
 
 fn def(id: &'static str, name: &str, ty: impl Into<Type>, description: &str) -> FieldDefinition {
@@ -600,7 +1442,236 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         Type::optional(GOLDEN_STATISTICS.into()),
     ));
     r.register_node(node, stateless(golden));
+    register_widths(r);
+    register_surface(r);
     Ok(())
+}
+
+fn register_widths(r: &mut Registrar) {
+    let float = |id, name, description| def(id, name, core_types::FLOAT, description);
+    let int = |id, name, description| def(id, name, core_types::INT, description);
+    r.register_type(TypeDefinition::structure(
+        WIDTH_SAMPLE,
+        "Width Sample",
+        "What one caliper of a width tool (gaps, beads) measured, in the image's frame. \
+         Width and offset are absent when the caliper found no pair: an invalid sample, \
+         never a width of 0.",
+        vec![
+            int(
+                "index",
+                "Index",
+                "The caliper's place along the path, from 0.",
+            ),
+            def(
+                "position",
+                "Position",
+                POINT,
+                "The station: the caliper's centre.",
+            ),
+            def(
+                "status",
+                "Status",
+                CALIPER_STATUS,
+                "`found`, or why the caliper has no pair.",
+            ),
+            def(
+                "width",
+                "Width",
+                Type::optional(core_types::FLOAT.into()),
+                "From the first edge to the second, frame units.",
+            ),
+            def(
+                "offset",
+                "Offset",
+                Type::optional(core_types::FLOAT.into()),
+                "The pair's centre from the station along the search direction (signed).",
+            ),
+            def(
+                "first",
+                "First Edge",
+                Type::optional(POINT.into()),
+                "The first edge.",
+            ),
+            def(
+                "second",
+                "Second Edge",
+                Type::optional(POINT.into()),
+                "The second edge.",
+            ),
+            def(
+                "within",
+                "Within Tolerance",
+                core_types::BOOL,
+                "A pair whose width is within Lower..Upper and whose offset within Maximum \
+                 Offset. False for an invalid sample.",
+            ),
+        ],
+    ));
+    r.register_overlay(OverlayDefinition::new(WIDTH_SAMPLE, sample_overlay));
+    r.register_type(TypeDefinition::structure(
+        WIDTH_STATISTICS,
+        "Width Statistics",
+        "Statistics of a width tool over its valid samples.",
+        vec![
+            int("samples", "Samples", "Calipers placed."),
+            int("valid", "Valid", "Calipers that found a pair."),
+            int("invalid", "Invalid", "Calipers without a pair."),
+            float("coverage", "Coverage", "Valid over placed, 0 to 1."),
+            float("mean", "Mean", "Mean width, frame units."),
+            float("min", "Minimum", "Smallest width."),
+            float("max", "Maximum", "Largest width."),
+            float(
+                "stddev",
+                "Standard Deviation",
+                "Of the widths (population).",
+            ),
+            int(
+                "out_of_tolerance",
+                "Out of Tolerance",
+                "Valid samples outside Lower..Upper or Maximum Offset.",
+            ),
+            float(
+                "max_offset",
+                "Maximum Offset",
+                "Largest |offset| of a valid sample.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::structure(
+        PATH_SEGMENT,
+        "Path Segment",
+        "A run of consecutive samples along a path (a missing stretch of a bead).",
+        vec![
+            int("first", "First", "Index of its first sample."),
+            int(
+                "last",
+                "Last",
+                "Index of its last sample (below First when it wraps around a closed path).",
+            ),
+            int("samples", "Samples", "How many samples."),
+            float(
+                "length",
+                "Length",
+                "Samples × spacing, in the image's frame units.",
+            ),
+        ],
+    ));
+    let common = |node: NodeDefinition| {
+        node.with_category(CATEGORY)
+            .with_input(input("image", "Image", core_types::IMAGE))
+    };
+    let tail = |node: NodeDefinition| {
+        pair_probe_inputs(
+            node.with_input(
+                input("fixture", "Fixture", Type::optional(FIXTURE.into()))
+                    .with_default(Literal::Null)
+                    .with_description("Places a path given in the fixture's frame."),
+            )
+            .with_input(
+                input("samples", "Samples", core_types::INT)
+                    .with_default(Literal::Int(20))
+                    .with_description("Calipers, evenly spaced."),
+            )
+            .with_input(
+                input("caliper_width", "Caliper Width", core_types::FLOAT)
+                    .with_default(Literal::Float(0.0))
+                    .with_description("Projection width of each caliper; 0: the spacing.")
+                    .advanced(),
+            ),
+        )
+        .with_input(
+            input("lower", "Lower", core_types::FLOAT)
+                .with_default(Literal::Float(0.0))
+                .with_description("Least acceptable width (tolerance, frame units)."),
+        )
+        .with_input(
+            input("upper", "Upper", core_types::FLOAT)
+                .with_default(Literal::Float(1e6))
+                .with_description("Largest acceptable width."),
+        )
+        .with_input(
+            input("max_offset", "Maximum Offset", core_types::FLOAT)
+                .with_default(Literal::Float(1e6))
+                .with_description("Largest acceptable |offset| of a pair from its station."),
+        )
+        .with_output(output(
+            "samples",
+            "Samples",
+            Type::list(WIDTH_SAMPLE.into()),
+        ))
+        .with_output(output(
+            "widths",
+            "Widths",
+            Type::list(core_types::FLOAT.into()),
+        ))
+        .with_output(output(
+            "statistics",
+            "Statistics",
+            Type::optional(WIDTH_STATISTICS.into()),
+        ))
+        .with_output(output("all_within", "All Within", core_types::BOOL))
+        .with_output(output(
+            "calipers",
+            "Calipers",
+            Type::list(ROTATED_RECTANGLE.into()),
+        ))
+    };
+    let gaps_node = common(
+        NodeDefinition::new(NodeTypeId::from_static("std.inspect.gaps"), "Measure Gaps")
+            .with_description(
+                "Measures a gap (or a width) at evenly spaced calipers along a rotated \
+                 rectangle: each caliper searches across it (the rectangle's height) for an \
+                 edge pair. Every caliper is a sample — with its width and offset, or invalid \
+                 with its status — plus widths, statistics with coverage, and whether all are \
+                 within the tolerance. In the image's frame or the fixture's. Codes: \
+                 `invalid-region`, `invalid-range`, `value-out-of-range`, \
+                 `unsupported-format`, `frame-mismatch`.",
+            ),
+    )
+    .with_input(
+        input("region", "Region", ROTATED_RECTANGLE)
+            .with_description("Calipers stand along its width; each searches across its height."),
+    );
+    r.register_node(tail(gaps_node), stateless(gaps));
+    let bead_node = common(
+        NodeDefinition::new(NodeTypeId::from_static("std.inspect.bead"), "Inspect Bead")
+            .with_description(
+                "Inspects a bead (glue, sealant, weld) along a path: calipers across the path \
+                 at evenly spaced stations measure its width and the displacement of its \
+                 centre (offset). Reports every sample (invalid ones with their status), \
+                 statistics, width and offset violations (Out of Tolerance), the missing \
+                 segments (runs without a bead, wrapping around a closed path), the longest \
+                 one and continuity. Codes: `invalid-region`, `invalid-range`, \
+                 `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
+            ),
+    )
+    .with_input(
+        input("path", "Path", POLYGON)
+            .with_description("The bead's expected centre line, in its vertices' frame."),
+    )
+    .with_input(
+        input("closed", "Closed", core_types::BOOL)
+            .with_default(Literal::Bool(false))
+            .with_description("Whether the path returns to its first vertex."),
+    )
+    .with_input(
+        input("search_length", "Search Length", core_types::FLOAT)
+            .with_default(Literal::Float(20.0))
+            .with_description("Length of each caliper, across the path."),
+    );
+    let bead_node = tail(bead_node)
+        .with_output(output(
+            "missing",
+            "Missing Segments",
+            Type::list(PATH_SEGMENT.into()),
+        ))
+        .with_output(output(
+            "longest_missing",
+            "Longest Missing",
+            core_types::FLOAT,
+        ))
+        .with_output(output("continuous", "Continuous", core_types::BOOL));
+    r.register_node(bead_node, stateless(bead));
 }
 
 #[cfg(test)]
@@ -832,5 +1903,420 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e.code.as_deref(), Some("size-mismatch"));
+    }
+
+    // ------------------------------------------------------------ widths
+
+    fn samples(o: &Outputs) -> Vec<Value> {
+        out(o, "samples").as_list().unwrap().items().to_vec()
+    }
+
+    fn sample_width(v: &Value) -> Option<f64> {
+        optional(v.as_struct().unwrap().field("width").unwrap()).map(|w| number(w).unwrap())
+    }
+
+    fn sample_status(v: &Value) -> String {
+        v.as_struct()
+            .unwrap()
+            .field("status")
+            .unwrap()
+            .as_enum()
+            .unwrap()
+            .variant()
+            .as_str()
+            .to_owned()
+    }
+
+    fn width_stat(o: &Outputs, name: &str) -> f64 {
+        match optional(out(o, "statistics"))
+            .and_then(|s| s.as_struct())
+            .and_then(|s| s.field(name))
+        {
+            Some(Value::Int(v)) => *v as f64,
+            Some(Value::Float(v)) => *v,
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+
+    fn rotated(cx: f64, cy: f64, w: f64, h: f64) -> Value {
+        Value::structure(
+            ROTATED_RECTANGLE,
+            vec![
+                f("center", crate::fitting::point_value(cx, cy, "image")),
+                f("width", Value::Float(w)),
+                f("height", Value::Float(h)),
+                f("angle", crate::quantities::degrees_value(0.0)),
+            ],
+        )
+    }
+
+    /// A dark gap from y = 38 widening from 4 px at x = 0 to 8 px at
+    /// x = 160 between bright plates, closed for 30 ≤ x < 46.
+    #[test]
+    fn gaps_are_measured_at_every_caliper_and_invalid_ones_are_shown() {
+        let gap = |x: f64| 4.0 + 4.0 * x / 160.0;
+        let image = render(160, 80, 200.0, 30.0, move |x, y| {
+            !(30.0..46.0).contains(&x) && (38.0..38.0 + gap(x)).contains(&y)
+        });
+        let o = run_node(
+            "std.inspect.gaps",
+            &[
+                ("image", Value::Image(image)),
+                ("region", rotated(80.0, 40.0, 120.0, 24.0)),
+                ("samples", Value::Int(12)),
+                ("caliper_width", Value::Float(2.0)),
+                (
+                    "first",
+                    variant_of(crate::caliper::TRANSITION, "light_to_dark"),
+                ),
+                (
+                    "second",
+                    variant_of(crate::caliper::TRANSITION, "dark_to_light"),
+                ),
+                ("lower", Value::Float(4.5)),
+                ("upper", Value::Float(8.0)),
+            ],
+        )
+        .unwrap();
+        let all = samples(&o);
+        assert_eq!(all.len(), 12);
+        // Stations at x = 25, 35, …, 135; the one at 35 is closed.
+        for (i, v) in all.iter().enumerate() {
+            let x = 25.0 + 10.0 * i as f64;
+            match sample_width(v) {
+                Some(w) => assert!((w - gap(x)).abs() < 0.1, "x {x}: {w} against {}", gap(x)),
+                None => {
+                    assert_eq!(x, 35.0, "only the closed stretch is invalid");
+                    assert_eq!(sample_status(v), "no_edge");
+                }
+            }
+        }
+        assert_eq!(width_stat(&o, "invalid"), 1.0);
+        assert!((width_stat(&o, "coverage") - 11.0 / 12.0).abs() < 1e-9);
+        // x = 25 gives 4.6, inside; nothing beyond 8: all valid ones within,
+        // but not "all within" because one sample is invalid.
+        assert_eq!(width_stat(&o, "out_of_tolerance"), 0.0);
+        assert!(matches!(out(&o, "all_within"), Value::Bool(false)));
+        assert_eq!(out(&o, "widths").as_list().unwrap().len(), 11);
+        assert_eq!(out(&o, "calipers").as_list().unwrap().len(), 12);
+    }
+
+    fn ring_path(cx: f64, cy: f64, r: f64, n: usize) -> Value {
+        let vertices = (0..n)
+            .map(|k| {
+                let a = std::f64::consts::TAU * k as f64 / n as f64;
+                crate::fitting::point_value(cx + r * a.cos(), cy + r * a.sin(), "image")
+            })
+            .collect();
+        Value::structure(
+            POLYGON,
+            vec![f("vertices", Value::list(POINT.into(), vertices).unwrap())],
+        )
+    }
+
+    /// A bright bead 6 px wide on a circle of radius 30, missing where
+    /// `gap` says.
+    fn bead_image(dx: f64, gap: impl Fn(f64) -> bool + 'static) -> Image {
+        render(140, 140, 30.0, 200.0, move |x, y| {
+            let (u, v) = (x - 70.0 - dx, y - 70.0);
+            let r = u.hypot(v);
+            let a = v.atan2(u).to_degrees();
+            (27.0..33.0).contains(&r) && !gap(a)
+        })
+    }
+
+    fn inspect_bead(image: Image, extra: &[(&'static str, Value)]) -> Outputs {
+        let mut inputs = vec![
+            ("image", Value::Image(image)),
+            ("path", ring_path(70.0, 70.0, 30.0, 72)),
+            ("closed", Value::Bool(true)),
+            ("samples", Value::Int(36)),
+            ("search_length", Value::Float(16.0)),
+            ("lower", Value::Float(5.0)),
+            ("upper", Value::Float(7.0)),
+        ];
+        inputs.extend(extra.iter().cloned());
+        run_node("std.inspect.bead", &inputs).unwrap()
+    }
+
+    fn segments(o: &Outputs) -> Vec<(i64, i64, i64)> {
+        out(o, "missing")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|v| {
+                let s = v.as_struct().unwrap();
+                let int = |n: &str| match s.field(n) {
+                    Some(Value::Int(i)) => *i,
+                    _ => panic!(),
+                };
+                (int("first"), int("last"), int("samples"))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_bead_is_measured_along_its_path_and_gaps_are_segments() {
+        // Stations at 5°, 15°, …; the bead is missing from 0° to 40°.
+        let o = inspect_bead(bead_image(0.0, |a| (0.0..40.0).contains(&a)), &[]);
+        for v in samples(&o) {
+            if let Some(w) = sample_width(&v) {
+                assert!((w - 6.0).abs() < 0.15, "{w}");
+            }
+        }
+        assert_eq!(segments(&o), vec![(0, 3, 4)]);
+        assert!(matches!(out(&o, "continuous"), Value::Bool(false)));
+        let spacing = std::f64::consts::TAU * 30.0 / 36.0;
+        let longest = number(out(&o, "longest_missing")).unwrap();
+        // The path is a 72-gon: its length is a little under the circle's.
+        assert!((longest - 4.0 * spacing).abs() < 0.1, "{longest}");
+        assert_eq!(width_stat(&o, "valid"), 32.0);
+        assert_eq!(width_stat(&o, "out_of_tolerance"), 0.0);
+        // A gap across 0° wraps around: one segment from 34 to 1.
+        let wrapped = inspect_bead(bead_image(0.0, |a| (-20.0..20.0).contains(&a)), &[]);
+        assert_eq!(segments(&wrapped), vec![(34, 1, 4)]);
+        // A complete bead is continuous.
+        let whole = inspect_bead(bead_image(0.0, |_| false), &[]);
+        assert!(segments(&whole).is_empty());
+        assert!(matches!(out(&whole, "continuous"), Value::Bool(true)));
+        assert!(matches!(out(&whole, "all_within"), Value::Bool(true)));
+    }
+
+    #[test]
+    fn a_displaced_bead_shows_its_offset() {
+        // The bead 2 px to the right of its path: offsets 2·cos(angle).
+        let o = inspect_bead(
+            bead_image(2.0, |_| false),
+            &[("max_offset", Value::Float(1.0))],
+        );
+        let max = width_stat(&o, "max_offset");
+        assert!((max - 2.0).abs() < 0.15, "{max}");
+        // Where |2·cos| > 1 the sample is out of tolerance: 2/3 of them.
+        let out_of = width_stat(&o, "out_of_tolerance");
+        assert!((22.0..=26.0).contains(&out_of), "{out_of}");
+        assert!(matches!(out(&o, "all_within"), Value::Bool(false)));
+    }
+
+    #[test]
+    fn width_tools_refuse_bad_settings() {
+        let image = bead_image(0.0, |_| false);
+        let e = run_node(
+            "std.inspect.bead",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("path", ring_path(70.0, 70.0, 30.0, 72)),
+                ("lower", Value::Float(8.0)),
+                ("upper", Value::Float(5.0)),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(e.code.as_deref(), Some("invalid-range"));
+        let point = Value::structure(
+            POLYGON,
+            vec![f(
+                "vertices",
+                Value::list(
+                    POINT.into(),
+                    vec![crate::fitting::point_value(1.0, 1.0, "image")],
+                )
+                .unwrap(),
+            )],
+        );
+        let e = run_node(
+            "std.inspect.bead",
+            &[("image", Value::Image(image.clone())), ("path", point)],
+        )
+        .unwrap_err();
+        assert_eq!(e.code.as_deref(), Some("invalid-region"));
+        let e = run_node(
+            "std.inspect.gaps",
+            &[
+                ("image", Value::Image(image)),
+                ("region", rotated(70.0, 70.0, 40.0, 10.0)),
+                ("samples", Value::Int(0)),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(e.code.as_deref(), Some("value-out-of-range"));
+    }
+
+    /// A gap in a part turned 90° and moved: the region in the part's
+    /// frame finds it through the fixture, results in the image's frame.
+    #[test]
+    fn gaps_follow_a_fixture() {
+        // The part's x axis points down the image from (100, 20); its gap
+        // (5 px, part y from 8 to 13) is then a vertical band x 87..92.
+        let image = render(140, 140, 200.0, 30.0, |x, y| {
+            (87.0..92.0).contains(&x) && (20.0..120.0).contains(&y)
+        });
+        let pose = Tf {
+            from: "part".into(),
+            to: "image".into(),
+            x: 100.0,
+            y: 20.0,
+            theta: std::f64::consts::FRAC_PI_2,
+            scale: 1.0,
+        }
+        .value()
+        .unwrap();
+        let fixture = run_node(
+            "std.fixture.found_in",
+            &[("pose", pose), ("image", Value::Image(image.clone()))],
+        )
+        .unwrap()
+        .remove(0)
+        .1;
+        let region = Value::structure(
+            ROTATED_RECTANGLE,
+            vec![
+                f("center", crate::fitting::point_value(50.0, 10.5, "part")),
+                f("width", Value::Float(80.0)),
+                f("height", Value::Float(20.0)),
+                f("angle", crate::quantities::degrees_value(0.0)),
+            ],
+        );
+        let o = run_node(
+            "std.inspect.gaps",
+            &[
+                ("image", Value::Image(image)),
+                ("region", region),
+                ("fixture", Value::some(fixture)),
+                ("samples", Value::Int(5)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(width_stat(&o, "valid"), 5.0);
+        assert!((width_stat(&o, "mean") - 5.0).abs() < 0.05);
+        let first = samples(&o)[0]
+            .as_struct()
+            .unwrap()
+            .field("position")
+            .unwrap()
+            .clone();
+        let at = as_p(&first).unwrap();
+        // Part (18, 10.5) is image (100 − 10.5, 20 + 18).
+        assert!(
+            (at.x - 89.5).abs() < 1e-6 && (at.y - 38.0).abs() < 1e-6,
+            "{at:?}"
+        );
+    }
+
+    // ----------------------------------------------------------- surface
+
+    /// 200 × 120, lit from the left (100 → 160) with a fine texture of ±4,
+    /// a bright spot (r 3) at (40, 30), a dark spot (r 3) at (150, 90) and a
+    /// dark scratch 2 px wide from (60, 80) to (120, 70).
+    fn surface_image(flaws: bool) -> Image {
+        let mut data = Vec::with_capacity(200 * 120);
+        for y in 0..120 {
+            for x in 0..200 {
+                let (fx, fy) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+                let mut v = 100.0 + 60.0 * fx / 200.0 + 4.0 * ((fx * 1.3).sin() * (fy * 0.9).cos());
+                if flaws {
+                    if (fx - 40.0).hypot(fy - 30.0) < 3.0 {
+                        v += 60.0;
+                    }
+                    if (fx - 150.0).hypot(fy - 90.0) < 3.0 {
+                        v -= 60.0;
+                    }
+                    // Distance to the scratch's segment.
+                    let (ax, ay, bx, by) = (60.0, 80.0, 120.0, 70.0);
+                    let t = (((fx - ax) * (bx - ax) + (fy - ay) * (by - ay))
+                        / ((bx - ax).powi(2) + (by - ay).powi(2)))
+                    .clamp(0.0, 1.0);
+                    let d = (fx - ax - t * (bx - ax)).hypot(fy - ay - t * (by - ay));
+                    if d < 1.0 {
+                        v -= 50.0;
+                    }
+                }
+                data.push(v.round().clamp(0.0, 255.0) as u8);
+            }
+        }
+        Image::from_vec(200, 120, PixelFormat::Gray8, data).unwrap()
+    }
+
+    fn surface_stat(o: &Outputs, name: &str) -> f64 {
+        match out(o, "statistics").as_struct().and_then(|s| s.field(name)) {
+            Some(Value::Int(v)) => *v as f64,
+            Some(Value::Float(v)) => *v,
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+
+    fn kinds(o: &Outputs) -> Vec<String> {
+        let mut k: Vec<String> = out(o, "defects")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|d| match d.as_struct().unwrap().field("kind") {
+                Some(Value::String(k)) => k.to_string(),
+                _ => panic!(),
+            })
+            .collect();
+        k.sort();
+        k
+    }
+
+    #[test]
+    fn surface_defects_are_found_and_classified() {
+        let clean = run_node(
+            "std.inspect.surface",
+            &[("image", Value::Image(surface_image(false)))],
+        )
+        .unwrap();
+        // Uneven lighting and texture are not defects.
+        assert!(kinds(&clean).is_empty(), "{:?}", kinds(&clean));
+        assert_eq!(surface_stat(&clean, "defect_ratio"), 0.0);
+        assert!(surface_stat(&clean, "mean_deviation") < 4.0);
+        let flawed = run_node(
+            "std.inspect.surface",
+            &[("image", Value::Image(surface_image(true)))],
+        )
+        .unwrap();
+        assert_eq!(kinds(&flawed), vec!["bright_spot", "dark_spot", "scratch"]);
+        assert_eq!(surface_stat(&flawed, "scratches"), 1.0);
+        let ratio = surface_stat(&flawed, "defect_ratio");
+        assert!(ratio > 0.0 && ratio < 0.01, "{ratio}");
+        // The bright spot's region is where it was drawn.
+        let defects = out(&flawed, "defects").as_list().unwrap().items().to_vec();
+        let bright = defects
+            .iter()
+            .find(|d| matches!(d.as_struct().unwrap().field("kind"), Some(Value::String(k)) if &**k == "bright_spot"))
+            .unwrap();
+        let centroid = field(field(bright, "region").unwrap(), "centroid").unwrap();
+        let c = as_p(centroid).unwrap();
+        assert!(
+            (c.x - 40.0).abs() < 0.5 && (c.y - 30.0).abs() < 0.5,
+            "{c:?}"
+        );
+        assert!(number(field(bright, "contrast").unwrap()).unwrap() > 25.0);
+    }
+
+    #[test]
+    fn the_care_mask_limits_a_surface_inspection() {
+        // Inspect x ≥ 130 only: the dark spot; the bright spot and the
+        // scratch (x 60 to 120) lie outside.
+        let care = render(200, 120, 0.0, 255.0, |x, _| x >= 130.0);
+        let o = run_node(
+            "std.inspect.surface",
+            &[
+                ("image", Value::Image(surface_image(true))),
+                ("care", Value::some(Value::Image(care))),
+            ],
+        )
+        .unwrap();
+        assert_eq!(kinds(&o), vec!["dark_spot"]);
+        assert_eq!(surface_stat(&o, "inspected_pixels"), 70.0 * 120.0);
+        let e = run_node(
+            "std.inspect.surface",
+            &[
+                ("image", Value::Image(surface_image(true))),
+                ("background_size", Value::Int(30)),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(e.code.as_deref(), Some("value-out-of-range"));
     }
 }

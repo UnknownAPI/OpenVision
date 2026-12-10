@@ -784,32 +784,32 @@ impl Pair {
     }
 }
 
-fn find_pair(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-    let (context, profile) = measure(ctx)?;
-    let min_contrast = float_input(ctx, "min_contrast", 0.0, 1e6)?;
-    let subpixel = Subpixel::read(ctx.input_variant("subpixel")?);
-    let first_kind = Transition::read(ctx.input_variant("first")?);
-    let second_kind = Transition::read(ctx.input_variant("second")?);
-    let min_width = float_input(ctx, "min_width", 0.0, 1e6)?;
-    let max_width = float_input(ctx, "max_width", 0.0, 1e6)?;
-    let nominal: f64 = ctx.input("nominal")?;
-    if max_width < min_width {
-        return Err(
-            NodeError::invalid_input("Maximum Width is below Minimum Width")
-                .with_code("invalid-range"),
-        );
-    }
-    let selection = ctx.input_variant("selection")?.to_owned();
-    let all = candidates(&profile, min_contrast, subpixel);
+/// What makes two edges a pair.
+#[derive(Clone, Copy)]
+struct PairRule {
+    first: Transition,
+    second: Transition,
+    min_width: f64,
+    max_width: f64,
+    nominal: f64,
+}
+
+/// Every pair within the width range, the one `selection` picks, and the
+/// caliper status (`found`, or why not).
+fn choose_pair(
+    all: &[Edge],
+    rule: &PairRule,
+    selection: &str,
+) -> (Vec<Pair>, Option<Pair>, &'static str) {
     let firsts: Vec<Edge> = all
         .iter()
         .copied()
-        .filter(|e| first_kind.accepts(e.contrast))
+        .filter(|e| rule.first.accepts(e.contrast))
         .collect();
     let seconds: Vec<Edge> = all
         .iter()
         .copied()
-        .filter(|e| second_kind.accepts(e.contrast))
+        .filter(|e| rule.second.accepts(e.contrast))
         .collect();
     let mut pairs = Vec::new();
     for a in &firsts {
@@ -820,12 +820,13 @@ fn find_pair(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             };
             let w = pair.width();
             // Never a zero width: the second edge lies after the first.
-            if w > 0.0 && w >= min_width && w <= max_width {
+            if w > 0.0 && w >= rule.min_width && w <= rule.max_width {
                 pairs.push(pair);
             }
         }
     }
-    let chosen = match selection.as_str() {
+    let nominal = rule.nominal;
+    let chosen = match selection {
         "closest" => pairs.iter().min_by(|a, b| {
             (a.width() - nominal)
                 .abs()
@@ -857,6 +858,37 @@ fn find_pair(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         None if seconds.is_empty() => "missing_second",
         None => "no_pair_in_range",
     };
+    (pairs, chosen, state)
+}
+
+fn find_pair(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let (context, profile) = measure(ctx)?;
+    let min_contrast = float_input(ctx, "min_contrast", 0.0, 1e6)?;
+    let subpixel = Subpixel::read(ctx.input_variant("subpixel")?);
+    let first_kind = Transition::read(ctx.input_variant("first")?);
+    let second_kind = Transition::read(ctx.input_variant("second")?);
+    let min_width = float_input(ctx, "min_width", 0.0, 1e6)?;
+    let max_width = float_input(ctx, "max_width", 0.0, 1e6)?;
+    let nominal: f64 = ctx.input("nominal")?;
+    if max_width < min_width {
+        return Err(
+            NodeError::invalid_input("Maximum Width is below Minimum Width")
+                .with_code("invalid-range"),
+        );
+    }
+    let selection = ctx.input_variant("selection")?.to_owned();
+    let all = candidates(&profile, min_contrast, subpixel);
+    let (pairs, chosen, state) = choose_pair(
+        &all,
+        &PairRule {
+            first: first_kind,
+            second: second_kind,
+            min_width,
+            max_width,
+            nominal,
+        },
+        &selection,
+    );
     let px = pixel_unit(&PIXEL_LENGTH, "px")?;
     let calibration = match optional(ctx.input_value("calibration")?) {
         Some(v) => {
@@ -1753,6 +1785,191 @@ pub(crate) fn probe(
         direction,
         profile: Some(profile),
     })
+}
+
+/// How the calipers of a width tool (gaps, beads) look for their pair.
+#[derive(Clone)]
+pub(crate) struct PairSettings {
+    min_contrast: f64,
+    smoothing: f64,
+    step: f64,
+    projection_step: f64,
+    subpixel: Subpixel,
+    rule: PairRule,
+    selection: String,
+}
+
+impl PairSettings {
+    /// Reads the inputs `pair_probe_inputs` declares. Widths are in the
+    /// image's frame units; the rule compares in caliper pixels, so they
+    /// are converted per caliper.
+    pub(crate) fn read(ctx: &ExecContext<'_>) -> Result<PairSettings, NodeError> {
+        let min_width = float_input(ctx, "min_width", 0.0, 1e6)?;
+        let max_width = float_input(ctx, "max_width", 0.0, 1e6)?;
+        if max_width < min_width {
+            return Err(
+                NodeError::invalid_input("Maximum Width is below Minimum Width")
+                    .with_code("invalid-range"),
+            );
+        }
+        Ok(PairSettings {
+            min_contrast: float_input(ctx, "min_contrast", 0.0, 1e6)?,
+            smoothing: float_input(ctx, "smoothing", 0.0, 100.0)?,
+            step: float_input(ctx, "sample_step", 0.05, 100.0)?,
+            projection_step: float_input(ctx, "projection_step", 0.05, 100.0)?,
+            subpixel: Subpixel::read(ctx.input_variant("subpixel")?),
+            rule: PairRule {
+                first: Transition::read(ctx.input_variant("first")?),
+                second: Transition::read(ctx.input_variant("second")?),
+                min_width,
+                max_width,
+                nominal: ctx.input("nominal")?,
+            },
+            selection: ctx.input_variant("selection")?.to_owned(),
+        })
+    }
+}
+
+/// What a width tool's caliper found: the pair in the image's frame.
+pub(crate) struct PairProbe {
+    /// First and second edge, and the width in the image's frame units.
+    pub(crate) pair: Option<(P, P, f64)>,
+    /// `found`, or why not (`std.caliper_status`).
+    pub(crate) state: &'static str,
+    /// The caliper as a `std.rotated_rectangle` in the image's frame.
+    pub(crate) region: Value,
+}
+
+/// One caliper looking for a pair; like [`probe`]. A caliper outside the
+/// image finds nothing (`no_edge`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn probe_pair(
+    image: &Image,
+    fixture: Option<&Fixture>,
+    frame: &str,
+    center: P,
+    length: f64,
+    width: f64,
+    theta: f64,
+    set: &PairSettings,
+) -> Result<PairProbe, NodeError> {
+    if image.format() != PixelFormat::Gray8 {
+        return Err(NodeError::invalid_input(format!(
+            "the image is {:?}; calipers read gray8",
+            image.format()
+        ))
+        .with_code("unsupported-format"));
+    }
+    let (placed, to_frame) = place_parts(frame, center, length, width, theta, 0.0, fixture, image)?;
+    let context = Context {
+        placed,
+        to_frame,
+        frame: image.frame().to_owned(),
+    };
+    let s = (to_frame.a * to_frame.d - to_frame.b * to_frame.c)
+        .abs()
+        .sqrt();
+    let middle = placed.at(placed.length / 2.0, 0.0);
+    let (mx, my) = to_frame.apply(middle.x, middle.y);
+    let region = Value::structure(
+        ROTATED_RECTANGLE,
+        vec![
+            f("center", point_value(mx, my, image.frame())),
+            f("width", Value::Float(placed.length * s)),
+            f("height", Value::Float(placed.width * s)),
+            f("angle", degrees_value(context.direction())),
+        ],
+    );
+    let profile = match profile(
+        image,
+        &placed,
+        set.step,
+        set.projection_step,
+        set.smoothing,
+        Border::Clip,
+    ) {
+        Ok(p) => p,
+        Err(e) if e.code.as_deref() == Some("roi-outside-image") => {
+            return Ok(PairProbe {
+                pair: None,
+                state: "no_edge",
+                region,
+            });
+        }
+        Err(e) => return Err(e),
+    };
+    let all = candidates(&profile, set.min_contrast, set.subpixel);
+    let rule = PairRule {
+        min_width: set.rule.min_width / s,
+        max_width: set.rule.max_width / s,
+        nominal: set.rule.nominal / s,
+        ..set.rule
+    };
+    let (_, chosen, state) = choose_pair(&all, &rule, &set.selection);
+    let pair = chosen.map(|p| {
+        let at = |d: f64| {
+            let q = placed.at(d, 0.0);
+            let (x, y) = to_frame.apply(q.x, q.y);
+            P { x, y }
+        };
+        (at(p.first.distance), at(p.second.distance), p.width() * s)
+    });
+    Ok(PairProbe {
+        pair,
+        state,
+        region,
+    })
+}
+
+/// The inputs of a width tool's calipers (after its path and fixture).
+pub(crate) fn pair_probe_inputs(definition: NodeDefinition) -> NodeDefinition {
+    definition
+        .with_input(
+            float_in("min_contrast", "Minimum Contrast", 10.0)
+                .with_description("Least gradient of an edge, gray levels per pixel."),
+        )
+        .with_input(
+            enum_in("first", "First Edge", TRANSITION, "either")
+                .with_description("The transition of the first edge along the search."),
+        )
+        .with_input(
+            enum_in("second", "Second Edge", TRANSITION, "either")
+                .with_description("The transition of the second edge."),
+        )
+        .with_input(
+            float_in("min_width", "Minimum Width", 0.0).with_description(
+                "Pairs narrower than this (frame units) are not candidates — not a tolerance.",
+            ),
+        )
+        .with_input(
+            float_in("max_width", "Maximum Width", 1e6)
+                .with_description("Pairs wider than this are not candidates."),
+        )
+        .with_input(
+            enum_in("selection", "Pair Selection", PAIR_SELECTION, "strongest")
+                .with_description("Which pair each caliper reports (closest uses Nominal)."),
+        )
+        .with_input(
+            float_in("nominal", "Nominal", 0.0)
+                .with_description("The expected width, for selection Closest.")
+                .advanced(),
+        )
+        .with_input(
+            float_in("smoothing", "Smoothing", 1.0)
+                .with_description("Gaussian σ along each caliper, pixels; 0: none.")
+                .advanced(),
+        )
+        .with_input(
+            float_in("sample_step", "Sample Step", 0.5)
+                .with_description("Pixels between samples along a caliper.")
+                .advanced(),
+        )
+        .with_input(
+            float_in("projection_step", "Projection Step", 1.0)
+                .with_description("Pixels between the samples averaged across a caliper.")
+                .advanced(),
+        )
+        .with_input(enum_in("subpixel", "Subpixel", SUBPIXEL, "centroid").advanced())
 }
 
 /// The inputs of a find tool's calipers (after its region and fixture).

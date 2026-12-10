@@ -9492,6 +9492,471 @@
           "stateful": false
         },
         "category": "Inspection",
+        "description": "Inspects a bead (glue, sealant, weld) along a path: calipers across the path at evenly spaced stations measure its width and the displacement of its centre (offset). Reports every sample (invalid ones with their status), statistics, width and offset violations (Out of Tolerance), the missing segments (runs without a bead, wrapping around a closed path), the longest one and continuity. Codes: `invalid-region`, `invalid-range`, `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
+        "display_name": "Inspect Bead",
+        "id": "std.inspect.bead",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The bead's expected centre line, in its vertices' frame.",
+            "display_name": "Path",
+            "id": "path",
+            "type": "std.polygon"
+          },
+          {
+            "default": false,
+            "description": "Whether the path returns to its first vertex.",
+            "display_name": "Closed",
+            "id": "closed",
+            "type": "core.bool"
+          },
+          {
+            "default": 20.0,
+            "description": "Length of each caliper, across the path.",
+            "display_name": "Search Length",
+            "id": "search_length",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Places a path given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 20,
+            "description": "Calipers, evenly spaced.",
+            "display_name": "Samples",
+            "id": "samples",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Projection width of each caliper; 0: the spacing.",
+            "display_name": "Caliper Width",
+            "id": "caliper_width",
+            "type": "core.float"
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "The transition of the first edge along the search.",
+            "display_name": "First Edge",
+            "id": "first",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "either",
+            "description": "The transition of the second edge.",
+            "display_name": "Second Edge",
+            "id": "second",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": 0.0,
+            "description": "Pairs narrower than this (frame units) are not candidates — not a tolerance.",
+            "display_name": "Minimum Width",
+            "id": "min_width",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Pairs wider than this are not candidates.",
+            "display_name": "Maximum Width",
+            "id": "max_width",
+            "type": "core.float"
+          },
+          {
+            "default": "strongest",
+            "description": "Which pair each caliper reports (closest uses Nominal).",
+            "display_name": "Pair Selection",
+            "id": "selection",
+            "type": "std.pair_selection"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "The expected width, for selection Closest.",
+            "display_name": "Nominal",
+            "id": "nominal",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Gaussian σ along each caliper, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along a caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across a caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": 0.0,
+            "description": "Least acceptable width (tolerance, frame units).",
+            "display_name": "Lower",
+            "id": "lower",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Largest acceptable width.",
+            "display_name": "Upper",
+            "id": "upper",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Largest acceptable |offset| of a pair from its station.",
+            "display_name": "Maximum Offset",
+            "id": "max_offset",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Samples",
+            "id": "samples",
+            "type": {
+              "args": [
+                "std.width_sample"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Widths",
+            "id": "widths",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Statistics",
+            "id": "statistics",
+            "type": {
+              "args": [
+                "std.width_statistics"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "All Within",
+            "id": "all_within",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Missing Segments",
+            "id": "missing",
+            "type": {
+              "args": [
+                "std.path_segment"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Longest Missing",
+            "id": "longest_missing",
+            "type": "core.float"
+          },
+          {
+            "description": "",
+            "display_name": "Continuous",
+            "id": "continuous",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Inspection",
+        "description": "Measures a gap (or a width) at evenly spaced calipers along a rotated rectangle: each caliper searches across it (the rectangle's height) for an edge pair. Every caliper is a sample — with its width and offset, or invalid with its status — plus widths, statistics with coverage, and whether all are within the tolerance. In the image's frame or the fixture's. Codes: `invalid-region`, `invalid-range`, `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
+        "display_name": "Measure Gaps",
+        "id": "std.inspect.gaps",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Calipers stand along its width; each searches across its height.",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "default": null,
+            "description": "Places a path given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 20,
+            "description": "Calipers, evenly spaced.",
+            "display_name": "Samples",
+            "id": "samples",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Projection width of each caliper; 0: the spacing.",
+            "display_name": "Caliper Width",
+            "id": "caliper_width",
+            "type": "core.float"
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "The transition of the first edge along the search.",
+            "display_name": "First Edge",
+            "id": "first",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "either",
+            "description": "The transition of the second edge.",
+            "display_name": "Second Edge",
+            "id": "second",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": 0.0,
+            "description": "Pairs narrower than this (frame units) are not candidates — not a tolerance.",
+            "display_name": "Minimum Width",
+            "id": "min_width",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Pairs wider than this are not candidates.",
+            "display_name": "Maximum Width",
+            "id": "max_width",
+            "type": "core.float"
+          },
+          {
+            "default": "strongest",
+            "description": "Which pair each caliper reports (closest uses Nominal).",
+            "display_name": "Pair Selection",
+            "id": "selection",
+            "type": "std.pair_selection"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "The expected width, for selection Closest.",
+            "display_name": "Nominal",
+            "id": "nominal",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Gaussian σ along each caliper, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along a caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across a caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": 0.0,
+            "description": "Least acceptable width (tolerance, frame units).",
+            "display_name": "Lower",
+            "id": "lower",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Largest acceptable width.",
+            "display_name": "Upper",
+            "id": "upper",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Largest acceptable |offset| of a pair from its station.",
+            "display_name": "Maximum Offset",
+            "id": "max_offset",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Samples",
+            "id": "samples",
+            "type": {
+              "args": [
+                "std.width_sample"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Widths",
+            "id": "widths",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Statistics",
+            "id": "statistics",
+            "type": {
+              "args": [
+                "std.width_statistics"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "All Within",
+            "id": "all_within",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Inspection",
         "description": "Compares a gray8 image with a reference (golden) image placed on it — in the same frame, or through an alignment such as a pattern match's pose — pixel by pixel (bilinear). Outputs the absolute difference image, the defect mask (deviations beyond Tolerance, regions of at least Minimum Area), the defect regions as blobs with their difference statistics, and comparison statistics. No pass or fail: decide with the statistics or the regions. Without an alignment when one is asked for, or with too little overlap, there is no evidence and Status says why. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `invalid-transform`, `pixel-mapping-unsupported`, `value-out-of-range`.",
         "display_name": "Compare with Golden Image",
         "id": "std.inspect.golden",
@@ -9636,6 +10101,111 @@
               ],
               "type": "core.optional"
             }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Inspection",
+        "description": "Finds defect candidates on a surface without a reference: every inspected pixel is compared with the mean of the inspected pixels around it (Background Size); regions brighter or darker by more than Tolerance and of at least Minimum Area are defects, elongated ones (Scratch Elongation, Scratch Length) scratches, the others bright or dark spots. Reports the defects, their mask, the contrast image and statistics, among them the defect ratio (contamination). No verdict. Classical only (no learned model). Codes: `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
+        "display_name": "Inspect Surface",
+        "id": "std.inspect.surface",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "gray8, the image's size: non-zero pixels are inspected.",
+            "display_name": "Care Mask",
+            "id": "care",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 31,
+            "description": "Odd window (pixels) the local background is averaged over; larger than the defects.",
+            "display_name": "Background Size",
+            "id": "background_size",
+            "type": "core.int"
+          },
+          {
+            "default": 25.0,
+            "description": "Gray levels from the background that make a defect pixel.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "default": 5,
+            "description": "Smaller regions (pixels) are left out as noise.",
+            "display_name": "Minimum Area",
+            "id": "min_area",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 4.0,
+            "description": "Least length-to-width ratio of a scratch.",
+            "display_name": "Scratch Elongation",
+            "id": "scratch_elongation",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 15.0,
+            "description": "Least length of a scratch, frame units.",
+            "display_name": "Scratch Length",
+            "id": "scratch_length",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Defects",
+            "id": "defects",
+            "type": {
+              "args": [
+                "std.defect"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Defect Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "description": "",
+            "display_name": "Contrast",
+            "id": "contrast",
+            "type": "core.image"
+          },
+          {
+            "description": "",
+            "display_name": "Statistics",
+            "id": "statistics",
+            "type": "std.surface_statistics"
           }
         ],
         "type_params": [],
@@ -17478,6 +18048,55 @@
       "capabilities": {
         "comparable": false,
         "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A defect candidate found by an inspection tool: its kind (an open vocabulary: `bright_spot`, `dark_spot`, `scratch` from Inspect Surface; other tools and models add their own), whether it is brighter or darker than its surroundings, its region and its contrast. A candidate, not a verdict.",
+      "display_name": "Defect",
+      "fields": [
+        {
+          "description": "What the tool took it for.",
+          "display_name": "Kind",
+          "id": "kind",
+          "type": "core.string"
+        },
+        {
+          "description": "Brighter or darker than expected.",
+          "display_name": "Polarity",
+          "id": "polarity",
+          "type": "std.deviation_polarity"
+        },
+        {
+          "description": "Its pixels, outline and shape measures.",
+          "display_name": "Region",
+          "id": "region",
+          "type": "std.blob"
+        },
+        {
+          "description": "Mean |deviation| over its pixels, gray levels.",
+          "display_name": "Contrast",
+          "id": "contrast",
+          "type": "core.float"
+        },
+        {
+          "description": "Largest |deviation|.",
+          "display_name": "Peak",
+          "id": "peak",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.defect",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
         "hashable": true,
         "numeric": false,
         "quantity": false,
@@ -18692,6 +19311,48 @@
         "quantity": false,
         "serializable": true
       },
+      "description": "A run of consecutive samples along a path (a missing stretch of a bead).",
+      "display_name": "Path Segment",
+      "fields": [
+        {
+          "description": "Index of its first sample.",
+          "display_name": "First",
+          "id": "first",
+          "type": "core.int"
+        },
+        {
+          "description": "Index of its last sample (below First when it wraps around a closed path).",
+          "display_name": "Last",
+          "id": "last",
+          "type": "core.int"
+        },
+        {
+          "description": "How many samples.",
+          "display_name": "Samples",
+          "id": "samples",
+          "type": "core.int"
+        },
+        {
+          "description": "Samples × spacing, in the image's frame units.",
+          "display_name": "Length",
+          "id": "length",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.path_segment",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "description": "Where a pattern was found: its origin (Position) and orientation in the searched image's frame, the scale, the normalised correlation Score (−1 to 1; not a probability) and Pose, the transform from the model's frame to the image's frame, usable as a fixture's pose. Rank orders the matches of one search, best first.",
       "display_name": "Pattern Match",
       "fields": [
@@ -19659,6 +20320,66 @@
       ]
     },
     {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "What a surface inspection found, over the inspected pixels.",
+      "display_name": "Surface Statistics",
+      "fields": [
+        {
+          "description": "Pixels the care mask selects.",
+          "display_name": "Inspected Pixels",
+          "id": "inspected_pixels",
+          "type": "core.int"
+        },
+        {
+          "description": "Pixels of the defects kept.",
+          "display_name": "Defect Pixels",
+          "id": "defect_pixels",
+          "type": "core.int"
+        },
+        {
+          "description": "Defect pixels over inspected pixels: contamination, 0 to 1.",
+          "display_name": "Defect Ratio",
+          "id": "defect_ratio",
+          "type": "core.float"
+        },
+        {
+          "description": "Compact brighter defects.",
+          "display_name": "Bright Spots",
+          "id": "bright_spots",
+          "type": "core.int"
+        },
+        {
+          "description": "Compact darker defects.",
+          "display_name": "Dark Spots",
+          "id": "dark_spots",
+          "type": "core.int"
+        },
+        {
+          "description": "Elongated defects, either polarity.",
+          "display_name": "Scratches",
+          "id": "scratches",
+          "type": "core.int"
+        },
+        {
+          "description": "Mean |deviation| from the local background: texture or noise level.",
+          "display_name": "Mean Deviation",
+          "id": "mean_deviation",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.surface_statistics",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
       "base_unit": "s",
       "capabilities": {
         "comparable": true,
@@ -19844,6 +20565,171 @@
       "invariants": [
         "The components are finite numbers and the frame is a valid frame name."
       ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "What one caliper of a width tool (gaps, beads) measured, in the image's frame. Width and offset are absent when the caliper found no pair: an invalid sample, never a width of 0.",
+      "display_name": "Width Sample",
+      "fields": [
+        {
+          "description": "The caliper's place along the path, from 0.",
+          "display_name": "Index",
+          "id": "index",
+          "type": "core.int"
+        },
+        {
+          "description": "The station: the caliper's centre.",
+          "display_name": "Position",
+          "id": "position",
+          "type": "std.point2d"
+        },
+        {
+          "description": "`found`, or why the caliper has no pair.",
+          "display_name": "Status",
+          "id": "status",
+          "type": "std.caliper_status"
+        },
+        {
+          "description": "From the first edge to the second, frame units.",
+          "display_name": "Width",
+          "id": "width",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "The pair's centre from the station along the search direction (signed).",
+          "display_name": "Offset",
+          "id": "offset",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "The first edge.",
+          "display_name": "First Edge",
+          "id": "first",
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "The second edge.",
+          "display_name": "Second Edge",
+          "id": "second",
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "A pair whose width is within Lower..Upper and whose offset within Maximum Offset. False for an invalid sample.",
+          "display_name": "Within Tolerance",
+          "id": "within",
+          "type": "core.bool"
+        }
+      ],
+      "id": "std.width_sample",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Statistics of a width tool over its valid samples.",
+      "display_name": "Width Statistics",
+      "fields": [
+        {
+          "description": "Calipers placed.",
+          "display_name": "Samples",
+          "id": "samples",
+          "type": "core.int"
+        },
+        {
+          "description": "Calipers that found a pair.",
+          "display_name": "Valid",
+          "id": "valid",
+          "type": "core.int"
+        },
+        {
+          "description": "Calipers without a pair.",
+          "display_name": "Invalid",
+          "id": "invalid",
+          "type": "core.int"
+        },
+        {
+          "description": "Valid over placed, 0 to 1.",
+          "display_name": "Coverage",
+          "id": "coverage",
+          "type": "core.float"
+        },
+        {
+          "description": "Mean width, frame units.",
+          "display_name": "Mean",
+          "id": "mean",
+          "type": "core.float"
+        },
+        {
+          "description": "Smallest width.",
+          "display_name": "Minimum",
+          "id": "min",
+          "type": "core.float"
+        },
+        {
+          "description": "Largest width.",
+          "display_name": "Maximum",
+          "id": "max",
+          "type": "core.float"
+        },
+        {
+          "description": "Of the widths (population).",
+          "display_name": "Standard Deviation",
+          "id": "stddev",
+          "type": "core.float"
+        },
+        {
+          "description": "Valid samples outside Lower..Upper or Maximum Offset.",
+          "display_name": "Out of Tolerance",
+          "id": "out_of_tolerance",
+          "type": "core.int"
+        },
+        {
+          "description": "Largest |offset| of a valid sample.",
+          "display_name": "Maximum Offset",
+          "id": "max_offset",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.width_statistics",
+      "invariants": [],
       "kind": "struct",
       "params": []
     }
