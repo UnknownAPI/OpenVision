@@ -214,6 +214,16 @@ convert implicitly. `PixelFormat::is_8bit`, `channels` and
   extension) shows both; see
   [state-and-effects.md](state-and-effects.md#resources).
 
+### Advanced settings and ranges
+
+`InputDefinition::advanced()` marks a setting most uses leave at its default;
+editors fold it away. `with_range(min, max)` declares the values a number
+input accepts (either bound may be `None`): a constant outside it is an error
+of the workflow (`value-out-of-range`), found before running; a connected
+value is the node's to check, with the same code. Both are in the catalog,
+so editors and agents see them. `example.contrast_map` (input `reach`) uses
+both. Since SDK 0.4.
+
 ### Descriptions
 
 Give every node, type, enum variant, structure field, type parameter and

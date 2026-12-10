@@ -52,6 +52,15 @@ describe('projectGraph', () => {
     expect(view.outputs.map((p) => [p.id, p.type])).toEqual([['image', 'core.image']]);
   });
 
+  it('marks advanced inputs and carries their declared range', () => {
+    const doc = fixtures.document();
+    doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    const view = find(projectGraph(doc, definitions(), null), 'contrast');
+    const reach = view.inputs.find((p) => p.id === 'reach');
+    expect(reach).toMatchObject({ advanced: true, range: { min: 1, max: 8 }, kind: 'default' });
+    expect(view.inputs.find((p) => p.id === 'image')).toMatchObject({ advanced: false, range: null });
+  });
+
   it('renders a node type it has never seen from a definition alone', () => {
     // A definition no frontend code knows about, as a new extension would add.
     const custom: CatalogNode = {

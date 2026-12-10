@@ -1260,6 +1260,18 @@
             "display_name": "Image",
             "id": "image",
             "type": "core.image"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "How far away the compared neighbours are, in pixels: 1 for the adjacent ones, more for gradual edges.",
+            "display_name": "Reach",
+            "id": "reach",
+            "range": {
+              "max": 8.0,
+              "min": 1.0
+            },
+            "type": "core.int"
           }
         ],
         "outputs": [

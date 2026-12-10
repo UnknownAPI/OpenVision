@@ -30,6 +30,45 @@ pub struct InputDefinition {
     #[serde(rename = "type")]
     pub ty: Type,
     pub default: Option<Literal>,
+    /// A setting most uses leave at its default: editors fold it away with
+    /// the other advanced settings. It is an ordinary input in every other
+    /// respect.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub advanced: bool,
+    /// For an `Int` or `Float` input: the values it accepts. A constant
+    /// outside it is an error of the workflow (`value-out-of-range`); a
+    /// connected value is checked by the node when it runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub range: Option<NumberRange>,
+}
+
+/// The values a numeric input accepts, bounds included. Either bound may be
+/// absent.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct NumberRange {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+}
+
+impl NumberRange {
+    /// Whether `value` lies in the range.
+    pub fn contains(&self, value: f64) -> bool {
+        self.min.is_none_or(|min| value >= min) && self.max.is_none_or(|max| value <= max)
+    }
+}
+
+impl std::fmt::Display for NumberRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match (self.min, self.max) {
+            (Some(min), Some(max)) => write!(f, "between {min} and {max}"),
+            (Some(min), None) => write!(f, "at least {min}"),
+            (None, Some(max)) => write!(f, "at most {max}"),
+            (None, None) => write!(f, "any number"),
+        }
+    }
 }
 
 impl InputDefinition {
@@ -40,7 +79,21 @@ impl InputDefinition {
             description: String::new(),
             ty: ty.into(),
             default: None,
+            advanced: false,
+            range: None,
         }
+    }
+
+    /// Marks the input as an advanced setting (see [`InputDefinition::advanced`]).
+    pub fn advanced(mut self) -> Self {
+        self.advanced = true;
+        self
+    }
+
+    /// Restricts a numeric input to `min..=max` (either may be `None`).
+    pub fn with_range(mut self, min: Option<f64>, max: Option<f64>) -> Self {
+        self.range = Some(NumberRange { min, max });
+        self
     }
 
     pub fn with_default(mut self, default: Literal) -> Self {

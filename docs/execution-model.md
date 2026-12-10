@@ -47,6 +47,7 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 | `unknown-source-node` | error | connection/output from a nonexistent node |
 | `unknown-output-port` | error | connection/output from a nonexistent port |
 | `unknown-workflow-input` | error | binding to an undeclared input (also: undeclared input supplied at run time) |
+| `value-out-of-range` | error | a constant (or a default) of a number input lies outside the range its definition declares (`InputDefinition::range`); nodes report connected values out of range with the same code |
 | `type-mismatch` | error | source type is not the target type and no implicit conversion exists; a constant that is not a literal of the port's type; a source whose shape cannot match a generic port (a float where `list<T>` is expected) |
 | `dimension-mismatch` | error | a quantity is connected to, inferred with or compared against a quantity of another dimension (a length where an angle is expected); also in expressions |
 | `invalid-type` | error | a type expression is malformed: wrong number of arguments, nested too deeply, a type variable outside a node definition |

@@ -9,6 +9,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import type { Literal } from '$lib/bindings/Literal';
+  import type { NumberRange } from '$lib/bindings/NumberRange';
   import type { Type } from '$lib/bindings/Type';
   import { valueEditors } from '$lib/extensibility/registry';
   import { formatLiteral, quantityLiteral } from '$lib/format';
@@ -25,6 +26,7 @@
     disabled = false,
     placeholder = '',
     label = '',
+    range = null,
   }: {
     /** The constant; `null` is "no value" (and the absent optional). */
     value: Literal | null;
@@ -35,6 +37,8 @@
     placeholder?: string;
     /** Accessible name of the field, e.g. the port's display name. */
     label?: string;
+    /** For a number: the values the port accepts. */
+    range?: NumberRange | null;
   } = $props();
 
   const head = $derived(typeHead(type));
@@ -79,7 +83,7 @@
   {#if definition.repr === 'bool'}
     <BoolEditor {value} {type} {onchange} {disabled} {label} />
   {:else}
-    <ScalarEditor {value} {type} {onchange} {disabled} {placeholder} {label} />
+    <ScalarEditor {value} {type} {onchange} {disabled} {placeholder} {label} {range} />
   {/if}
 {:else if definition?.kind === 'enum'}
   <select

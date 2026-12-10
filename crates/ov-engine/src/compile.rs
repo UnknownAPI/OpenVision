@@ -2819,9 +2819,28 @@ impl NodeContext<'_> {
                     };
                     registry
                         .value_from_literal(&literal, &expected)
-                        .map(|value| (Resolved::Const(value), None))
                         .map_err(|e| {
                             vec![Diagnostic::error("type-mismatch", format!("{what}: {e}"))]
+                        })
+                        .and_then(|value| {
+                            // A constant outside the input's declared range.
+                            let number = match &value {
+                                Value::Int(v) => Some(*v as f64),
+                                Value::Float(v) => Some(*v),
+                                _ => None,
+                            };
+                            match (input.range, number) {
+                                (Some(range), Some(number)) if !range.contains(number) => {
+                                    Err(vec![Diagnostic::error(
+                                        "value-out-of-range",
+                                        format!(
+                                            "{what} {number} of `{}` must be {range}",
+                                            input.display_name
+                                        ),
+                                    )])
+                                }
+                                _ => Ok((Resolved::Const(value), None)),
+                            }
                         })
                 }
                 Sourced::Missing => match registry.default_value(&expected) {

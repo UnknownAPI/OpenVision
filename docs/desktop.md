@@ -117,6 +117,11 @@ from its `NodeDefinition` in the catalog:
   what the backend resolved each one to, with a type picker to choose it
   explicitly or leave it to inference
 - defaults → shown on unbound ports; starting value of a new constant
+- `advanced` inputs → folded into an "Advanced" section of the inspector,
+  opened by itself when one of them is bound or has an error
+- `range` of a number input → the constant field refuses values outside it
+  and names the range in its tooltip (the backend checks constants again:
+  `value-out-of-range`)
 - capabilities → badges (`stateful`, `non-deterministic`, `side effects`)
 
 The example extension's `example.image.invert` appears and works without the

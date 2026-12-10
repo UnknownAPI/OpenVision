@@ -11,6 +11,7 @@ import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { MissingRequirement } from '$lib/bindings/MissingRequirement';
+import type { NumberRange } from '$lib/bindings/NumberRange';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
@@ -71,6 +72,10 @@ export interface InputRow {
   /** The identifier behind `detail` when the source is a variable. */
   variable: string | null;
   hasError: boolean;
+  /** An advanced setting: the inspector folds it away with the others. */
+  advanced: boolean;
+  /** For a number: the values the input accepts, as the definition declares. */
+  range: NumberRange | null;
 }
 
 export interface OutputRow {
@@ -360,6 +365,8 @@ export function projectGraph(
         detail,
         variable: binding && 'variable' in binding ? binding.variable : null,
         hasError: portHasError(port.id),
+        advanced: 'advanced' in port ? port.advanced === true : false,
+        range: 'range' in port ? (port.range ?? null) : null,
       };
     });
 

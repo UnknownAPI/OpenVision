@@ -319,7 +319,7 @@
       {#if view.inputs.length > 0}
         <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>
       {/if}
-      {#each view.inputs as row (row.id)}
+      {#snippet inputRow(row: InputRow)}
         {@const mode = modeOf(row)}
         {@const canEdit = editable(row)}
         <div class="border-b px-2 py-1.5" data-testid="inspector-input-{row.id}">
@@ -362,6 +362,7 @@
                 {#if mode === 'const'}
                   <ValueField
                     value={constValue(row.id)}
+                    range={row.range}
                     type={row.type}
                     types={model.types}
                     label={row.name}
@@ -462,7 +463,25 @@
             </div>
           {/if}
         </div>
+      {/snippet}
+      {#each view.inputs.filter((r) => !r.advanced) as row (row.id)}
+        {@render inputRow(row)}
       {/each}
+      {#if view.inputs.some((r) => r.advanced)}
+        {@const advanced = view.inputs.filter((r) => r.advanced)}
+        <details
+          class="border-b"
+          data-testid="advanced-inputs"
+          open={advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}
+        >
+          <summary class="cursor-pointer px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+            Advanced ({advanced.length})
+          </summary>
+          {#each advanced as row (row.id)}
+            {@render inputRow(row)}
+          {/each}
+        </details>
+      {/if}
 
       {#if view.outputs.length > 0}
         <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Outputs</div>

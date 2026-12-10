@@ -119,6 +119,20 @@ describe('Inspector', () => {
     await waitFor(() => expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('200'));
   });
 
+  it('folds advanced inputs away and opens them once one is set', async () => {
+    const { model, backend } = await ready();
+    backend.doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    await model.validate();
+    render(Inspector, { model });
+    model.focusNode('contrast');
+    const advanced = (await screen.findByTestId('advanced-inputs')) as HTMLDetailsElement;
+    expect(advanced.open).toBe(false);
+    expect(advanced.textContent).toContain('Advanced (1)');
+    expect(within(advanced).getByTestId('inspector-input-reach')).toBeTruthy();
+    // The image is an ordinary input, outside the advanced section.
+    expect(within(advanced).queryByTestId('inspector-input-image')).toBeNull();
+  });
+
   it('does not send a value that is invalid for the port type', async () => {
     const { model, backend } = await ready();
     const inputs = backend.doc.workflow.nodes.threshold?.inputs;

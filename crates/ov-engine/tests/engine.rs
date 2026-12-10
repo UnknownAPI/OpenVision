@@ -1018,3 +1018,84 @@ fn missing_node_types_name_the_extension_or_capability_they_need() {
         ov_engine::content_hash(&workflow).unwrap()
     );
 }
+
+struct RangedExtension;
+
+impl Extension for RangedExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.ranged"),
+            name: "Ranged inputs".into(),
+            version: Version::new(1, 0, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("test.ranged.scale"), "Scale")
+                .with_description("Multiplies by a factor between 0 and 10.")
+                .with_input(
+                    InputDefinition::new(PortId::from_static("x"), "X", core_types::FLOAT)
+                        .with_description("The value."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("factor"), "Factor", core_types::INT)
+                        .with_default(Literal::Int(2))
+                        .with_range(Some(0.0), Some(10.0))
+                        .advanced()
+                        .with_description("At most 10."),
+                )
+                .with_output(OutputDefinition::new(
+                    PortId::from_static("y"),
+                    "Y",
+                    core_types::FLOAT,
+                )),
+            stateless(|ctx| {
+                let x: f64 = ctx.input("x")?;
+                let factor: i64 = ctx.input("factor")?;
+                ctx.set_output("y", x * factor as f64)
+            }),
+        );
+        Ok(())
+    }
+}
+
+/// A constant outside an input's declared range is an error of the
+/// workflow, located at the node, with a stable code; the range and the
+/// advanced flag are part of the catalog's description of the input.
+#[test]
+fn constants_outside_an_inputs_range_are_refused_before_running() {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&RangedExtension).unwrap();
+    let definition = registry
+        .node(&NodeTypeId::from_static("test.ranged.scale"))
+        .unwrap();
+    let factor = &definition.definition.inputs[1];
+    assert!(factor.advanced);
+    let described = serde_json::to_value(factor).unwrap();
+    assert_eq!(described["range"]["max"], 10.0);
+    assert_eq!(described["advanced"], true);
+    // Not advanced, no range: nothing is written.
+    let x = serde_json::to_value(&definition.definition.inputs[0]).unwrap();
+    assert!(x.get("advanced").is_none() && x.get("range").is_none());
+
+    let workflow = |factor: i64| {
+        Workflow::from_json(&format!(
+            r#"{{ "format": "openvision.workflow", "format_version": 5, "name": "Ranged",
+                 "nodes": {{ "s": {{ "type": "test.ranged.scale", "type_version": 1,
+                   "inputs": {{ "x": {{ "const": 1.5 }}, "factor": {{ "const": {factor} }} }} }} }} }}"#
+        ))
+        .unwrap()
+    };
+    let result = compile(&workflow(11), &registry);
+    assert!(result.plan.is_none());
+    let error = &result.diagnostics[0];
+    assert_eq!(error.code, "value-out-of-range", "{error}");
+    assert_eq!(error.location.node.as_ref().unwrap().as_str(), "s");
+    assert!(error.message.contains("between 0 and 10"), "{error}");
+    let result = compile(&workflow(10), &registry);
+    assert!(result.plan.is_some(), "{:?}", result.diagnostics);
+}

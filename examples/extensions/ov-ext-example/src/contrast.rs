@@ -9,10 +9,10 @@ use std::any::Any;
 use std::sync::Arc;
 
 use ov_core::{
-    ColorMap, CustomValue, ExecContext, GradientStop, Image, InputDefinition, NodeDefinition,
-    NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition, PixelFormat, PortId,
-    RasterInterpolation, RasterKind, RasterOverlay, Registrar, Type, TypeDefinition, TypeId,
-    TypeParameter, TypeVarId, Value, core_types, stateless,
+    ColorMap, CustomValue, ExecContext, GradientStop, Image, InputDefinition, Literal,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
+    PixelFormat, PortId, RasterInterpolation, RasterKind, RasterOverlay, Registrar, Type,
+    TypeDefinition, TypeId, TypeParameter, TypeVarId, Value, core_types, stateless,
 };
 
 pub const CONTRAST_MAP: TypeId = TypeId::from_static("example.contrast_map");
@@ -61,8 +61,9 @@ impl CustomValue for ContrastMap {
     }
 }
 
-/// The largest absolute difference to the right and lower neighbour.
-pub fn contrast(image: &Image) -> Result<Image, NodeError> {
+/// The largest absolute difference to the neighbours `reach` pixels to the
+/// right and below (clamped at the border).
+pub fn contrast(image: &Image, reach: usize) -> Result<Image, NodeError> {
     if image.format() != PixelFormat::Gray8 {
         return Err(NodeError::invalid_input(format!(
             "the contrast map needs an 8-bit gray image, not {}",
@@ -74,10 +75,10 @@ pub fn contrast(image: &Image) -> Result<Image, NodeError> {
     let mut data = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         let row = image.row(y);
-        let below = image.row((y + 1).min(h - 1));
+        let below = image.row((y + reach).min(h - 1));
         for x in 0..w {
             let v = i16::from(row[x]);
-            let right = i16::from(row[(x + 1).min(w - 1)]);
+            let right = i16::from(row[(x + reach).min(w - 1)]);
             let down = i16::from(below[x]);
             let value = f32::from((v - right).abs().max((v - down).abs()));
             data.extend_from_slice(&value.to_le_bytes());
@@ -94,7 +95,16 @@ pub fn contrast(image: &Image) -> Result<Image, NodeError> {
 
 fn contrast_map(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let image: Image = ctx.input("image")?;
-    let field = contrast(&image)?;
+    let reach: i64 = ctx.input("reach")?;
+    // The declared range covers constants; a connected value is checked here.
+    let reach = usize::try_from(reach)
+        .ok()
+        .filter(|r| (1..=8).contains(r))
+        .ok_or_else(|| {
+            NodeError::invalid_input(format!("reach must be between 1 and 8, not {reach}"))
+                .with_code("value-out-of-range")
+        })?;
+    let field = contrast(&image, reach)?;
     ctx.set_output("map", Value::Custom(Arc::new(ContrastMap { field })))
 }
 
@@ -144,6 +154,16 @@ pub(crate) fn register(r: &mut Registrar) {
             "Image",
             core_types::IMAGE,
         ))
+        .with_input(
+            InputDefinition::new(PortId::from_static("reach"), "Reach", core_types::INT)
+                .with_default(Literal::Int(1))
+                .with_range(Some(1.0), Some(8.0))
+                .advanced()
+                .with_description(
+                    "How far away the compared neighbours are, in pixels: 1 for the \
+                     adjacent ones, more for gradual edges.",
+                ),
+        )
         .with_output(OutputDefinition::new(
             PortId::from_static("map"),
             "Map",
@@ -204,11 +224,25 @@ mod tests {
     #[test]
     fn a_contrast_map_is_drawn_as_a_field_raster_and_renders() {
         let image = Image::from_vec(3, 1, PixelFormat::Gray8, vec![0, 0, 200]).unwrap();
-        let field = contrast(&image).unwrap();
+        let field = contrast(&image, 1).unwrap();
         assert_eq!(field.float_at(1, 0), Some(200.0));
         assert_eq!(field.float_at(0, 0), Some(0.0));
-        let value = Value::Custom(Arc::new(ContrastMap { field }));
+        // Reach 2 compares pixel 0 with pixel 2 directly.
+        assert_eq!(contrast(&image, 2).unwrap().float_at(0, 0), Some(200.0));
+        // The reach is an advanced setting with a declared range.
         let registry = registry();
+        let definition = &registry
+            .node(&NodeTypeId::from_static("example.contrast_map"))
+            .unwrap()
+            .definition;
+        let reach = definition
+            .inputs
+            .iter()
+            .find(|i| i.id.as_str() == "reach")
+            .unwrap();
+        assert!(reach.advanced);
+        assert_eq!(reach.range.unwrap().max, Some(8.0));
+        let value = Value::Custom(Arc::new(ContrastMap { field }));
         let overlays = registry.overlays_of(&value).unwrap();
         let raster = &overlays[0].rasters[0];
         assert_eq!(raster.kind, RasterKind::Field);
@@ -229,7 +263,7 @@ mod tests {
         let mut node = registered.factory.create().unwrap();
         let image = Image::from_vec(2, 1, PixelFormat::Gray8, vec![0, 9]).unwrap();
         let value = Value::Custom(Arc::new(ContrastMap {
-            field: contrast(&image).unwrap(),
+            field: contrast(&image, 1).unwrap(),
         }));
         let inputs = vec![(PortId::from_static("value"), value)];
         let mut outputs = Vec::new();

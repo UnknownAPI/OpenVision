@@ -38,7 +38,7 @@ pub use image::{
 };
 pub use node::{
     Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
-    NodeErrorKind, NodeFactory, OutputDefinition, stateless,
+    NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
 };
 pub use overlay::{
     ComposeFn, Composition, CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn,
