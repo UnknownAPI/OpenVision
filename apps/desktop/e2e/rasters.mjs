@@ -187,7 +187,21 @@ async function main() {
   check(c.image.width === W / 2 && c.link.exact && c.link.following, 'the half-resolution copy links as the same acquisition, exactly');
   let p = await of('primary');
   const middle = { x: p.area.left + p.area.width / 2, y: p.area.top + p.area.height / 2 };
+  // The wheel; when the hosted runner's real window is smaller than the
+  // emulated page the browser drops it (as in compare.mjs): then the pane's
+  // own "Zoom in" button, and the scenario says so. A wheel that arrived is
+  // never repeated, so a viewer that ignores it still fails.
+  const wheelsBefore = p.wheels.received;
   await page.wheel(middle.x, middle.y, -240);
+  const arrived = await page
+    .waitFor(`(${VIEWERS}.find((v) => v.pane === 'primary')?.wheels.received ?? 0) > ${wheelsBefore}`, 'the wheel event', 2_000)
+    .then(() => true, () => false);
+  if (!arrived) {
+    console.log(`  (the wheel at (${Math.round(middle.x)}, ${Math.round(middle.y)}) did not reach the page, outside the real window; using the Zoom in button)`);
+    await page.evaluate(`(() => { const b = ${pane(0)}.querySelector('[aria-label="Zoom in"]'); b.setAttribute('data-e2e-target', '1'); })()`);
+    await page.click('[data-e2e-target="1"]');
+    await page.evaluate(`document.querySelector('[data-e2e-target="1"]')?.removeAttribute('data-e2e-target')`);
+  }
   p = await settled('primary', `v.view.scale > ${p.view.scale}`, 'the primary pane to zoom in');
   c = await settled('compare', `Math.abs(v.view.scale - ${p.view.scale * 2}) < 1e-6`, 'the half-resolution pane at twice the scale');
   check(true, `spatial zoom: the half-resolution pane shows its pixels twice as large (${p.view.scale.toFixed(3)} and ${c.view.scale.toFixed(3)})`);

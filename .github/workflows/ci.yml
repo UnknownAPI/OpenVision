@@ -165,6 +165,15 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
           pnpm tauri build --debug --no-bundle --features opencv
+      # The scenarios emulate a 1440 × 900 page; on a smaller screen the
+      # browser drops wheel events (and some clicks) outside the real window.
+      - name: Screen large enough for the end-to-end page
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
       - name: End-to-end OpenCV edges
         env:
           OV_E2E_CONNECT_MS: 90000
@@ -361,6 +370,16 @@ jobs:
       - name: Build the CLI for the end-to-end scenarios
         if: runner.os == 'Windows'
         run: cargo build -p ov-cli
+      # The scenarios emulate a 1440 × 900 page; on a smaller screen the
+      # browser drops wheel events (and some clicks) outside the real window.
+      - name: Screen large enough for the end-to-end page
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
       - name: End-to-end diagnosis (web view reachability)
         if: runner.os == 'Windows' && !cancelled()
         continue-on-error: true

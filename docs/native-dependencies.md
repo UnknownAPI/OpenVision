@@ -84,17 +84,27 @@ of the build.
   runtime with the installer (the Visual C++ Redistributable merge module
   or app-local DLLs, which Microsoft permits redistributing) so that users
   install nothing else.
-- Linux and macOS: **open**; with a static OpenCV the expected dependencies
-  are `libstdc++`/`libc++` and the system C library. To be measured with
-  `ldd`/`otool -L` when those builds exist.
+- Linux and macOS: nothing beyond the system's C and C++ runtimes. Measured
+  on the CLI built with `--features opencv` in CI run 48512470659 on
+  `e34b72a` (OpenCV 4.14.0 static from vcpkg):
+  - ubuntu-latest (`x64-linux`), `ldd target/debug/ov`: `linux-vdso`,
+    `libstdc++.so.6`, `libgcc_s.so.1`, `libm.so.6`, `libc.so.6`, the
+    loader. No OpenCV, zlib or libclang library.
+  - macos-latest (`arm64-osx`), `otool -L target/debug/ov`:
+    `/usr/lib/libc++.1.dylib`, `/usr/lib/libiconv.2.dylib`,
+    `/usr/lib/libSystem.B.dylib` (all part of macOS).
+  libclang is needed only while building (the binding generator): from
+  apt's `libclang-dev` on Linux (the newest `/usr/lib/llvm-*/lib` with
+  `libclang.so`), from Xcode on macOS; `native/opencv/env.sh` puts its
+  directory on the loader path.
 
 ## Packaging per platform
 
 | Platform | Core-only | With OpenCV |
 | --- | --- | --- |
 | Windows | Tauri bundle (NSIS/MSI) as today | **planned**: the same bundle from a build with `--features opencv`, plus the C++ runtime (above) and the licence notices (below) |
-| Linux | Tauri bundle (deb/AppImage) | **open**: build the manifest with `x64-linux` (static libraries by default), measure with `ldd` |
-| macOS | Tauri bundle (app/dmg) | **open**: `arm64-osx`; the binding generator needs Xcode's libclang |
+| Linux | Tauri bundle (deb/AppImage) | **planned**: the `x64-linux` manifest builds statically and the CLI's runtime dependencies are the system's only (measured above); the desktop application compiles with OpenCV in CI, but no bundle has been built or run |
+| macOS | Tauri bundle (app/dmg) | **planned**: `arm64-osx` builds statically, runtime dependencies are part of macOS (measured above); the desktop application compiles with OpenCV in CI, no bundle built or run; Intel (`x64-osx`) untried |
 
 A release is offered in two variants per platform, core-only and with
 OpenCV, with the same version number. Which variant a user runs is visible
