@@ -61,7 +61,6 @@ jobs:
     name: OpenCV (windows-latest)
     runs-on: windows-latest
     env:
-      OV_OPENCV_ROOT: ${{ github.workspace }}/../opencv-install/x64-windows-static-md
       # libclang generates the bindings. Pinned, with the checksum GitHub
       # publishes for the official release archive: the runner's own LLVM can
       # be older than its MSVC headers accept (STL1000 needs Clang 22 or newer).
@@ -72,11 +71,13 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - name: Paths
+        run: echo "OV_OPENCV_ROOT=$(cygpath -m "$RUNNER_TEMP")/opencv-install/x64-windows-static-md" >> "$GITHUB_ENV"
       - name: Cached LLVM
         id: llvm-cache
         uses: actions/cache/restore@v4
         with:
-          path: ${{ github.workspace }}/../llvm
+          path: ${{ runner.temp }}/llvm
           key: llvm-${{ env.OV_LLVM_VERSION }}-x86_64-pc-windows-msvc-${{ env.OV_LLVM_SHA256 }}
       - name: Pinned LLVM (libclang), checksum verified
         if: steps.llvm-cache.outputs.cache-hit != 'true'
@@ -84,7 +85,7 @@ jobs:
           name="clang+llvm-$OV_LLVM_VERSION-x86_64-pc-windows-msvc"
           # POSIX paths: Git Bash's tar reads `D:\…` as a remote host.
           archive="$(cygpath -u "$RUNNER_TEMP")/llvm.tar.xz"
-          dest="$(cygpath -u "$GITHUB_WORKSPACE")/../llvm"
+          dest="$(cygpath -u "$RUNNER_TEMP")/llvm"
           curl -fsSL -o "$archive" \
             "https://github.com/llvm/llvm-project/releases/download/llvmorg-$OV_LLVM_VERSION/$name.tar.xz"
           echo "$OV_LLVM_SHA256  $archive" | sha256sum -c -
@@ -95,11 +96,11 @@ jobs:
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ github.workspace }}/../llvm
+          path: ${{ runner.temp }}/llvm
           key: ${{ steps.llvm-cache.outputs.cache-primary-key }}
       - name: Toolchain
         run: |
-          llvm="$(cygpath -m "$GITHUB_WORKSPACE/../llvm")"
+          llvm="$(cygpath -m "$RUNNER_TEMP/llvm")"
           echo "OV_LLVM_BIN=$llvm/bin" >> "$GITHUB_ENV"
           test -f "$llvm/bin/libclang.dll"
           "$llvm/bin/clang" --version | head -1
@@ -111,7 +112,7 @@ jobs:
         id: opencv-cache
         uses: actions/cache/restore@v4
         with:
-          path: ${{ github.workspace }}/../opencv-install
+          path: ${{ runner.temp }}/opencv-install
           key: opencv-x64-windows-static-md-${{ hashFiles('native/opencv/vcpkg.json') }}
       - name: Build OpenCV from the pinned manifest
         if: steps.opencv-cache.outputs.cache-hit != 'true'
@@ -122,12 +123,12 @@ jobs:
           "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
           cd native/opencv
           "$RUNNER_TEMP/vcpkg/vcpkg.exe" install --triplet x64-windows-static-md \
-            --x-install-root="$(cygpath -m "$GITHUB_WORKSPACE/../opencv-install")"
+            --x-install-root="$(cygpath -m "$RUNNER_TEMP/opencv-install")"
       - name: Keep the OpenCV build
         if: steps.opencv-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ github.workspace }}/../opencv-install
+          path: ${{ runner.temp }}/opencv-install
           key: ${{ steps.opencv-cache.outputs.cache-primary-key }}
       - name: The pinned OpenCV is installed
         run: test -f "$OV_OPENCV_ROOT/include/opencv4/opencv2/core/version.hpp" && ls "$OV_OPENCV_ROOT/lib"
@@ -192,10 +193,10 @@ jobs:
             triplet: x64-linux
           - os: macos-latest
             triplet: arm64-osx
-    env:
-      OV_OPENCV_ROOT: ${{ github.workspace }}/../opencv-install/${{ matrix.triplet }}
     steps:
       - uses: actions/checkout@v4
+      - name: Paths
+        run: echo "OV_OPENCV_ROOT=$RUNNER_TEMP/opencv-install/${{ matrix.triplet }}" >> "$GITHUB_ENV"
       - name: Linux system libraries (libclang, Tauri)
         if: runner.os == 'Linux'
         run: |
@@ -204,18 +205,24 @@ jobs:
             curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Toolchain
         run: |
+          # The directory of the libclang the opencv crate loads: on Linux the
+          # newest LLVM that has libclang.so (apt's libclang-dev), on macOS
+          # the one of the Xcode command line tools.
           if [ "$RUNNER_OS" = Linux ]; then
-            llvm="$(llvm-config --libdir 2>/dev/null || ls -d /usr/lib/llvm-*/lib | sort -V | tail -1)"
-            echo "OV_LLVM_BIN=$llvm" >> "$GITHUB_ENV"
-            ls "$llvm"/libclang*.so*
+            lib="$(ls /usr/lib/llvm-*/lib/libclang.so | sort -V | tail -1)"
+          else
+            lib="$(find "$(xcode-select -p)" -name libclang.dylib | head -1)"
           fi
+          test -n "$lib"
+          echo "OV_LLVM_BIN=$(dirname "$lib")" >> "$GITHUB_ENV"
+          echo "libclang: $lib"
           clang --version | head -1
           cmake --version | head -1
       - name: Cached OpenCV
         id: opencv-cache
         uses: actions/cache/restore@v4
         with:
-          path: ${{ github.workspace }}/../opencv-install
+          path: ${{ runner.temp }}/opencv-install
           key: opencv-${{ matrix.triplet }}-${{ hashFiles('native/opencv/vcpkg.json') }}
       - name: Build OpenCV from the pinned manifest
         if: steps.opencv-cache.outputs.cache-hit != 'true'
@@ -226,12 +233,12 @@ jobs:
           "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
           cd native/opencv
           "$RUNNER_TEMP/vcpkg/vcpkg" install --triplet ${{ matrix.triplet }} \
-            --x-install-root="$GITHUB_WORKSPACE/../opencv-install"
+            --x-install-root="$RUNNER_TEMP/opencv-install"
       - name: Keep the OpenCV build
         if: steps.opencv-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ github.workspace }}/../opencv-install
+          path: ${{ runner.temp }}/opencv-install
           key: ${{ steps.opencv-cache.outputs.cache-primary-key }}
       - name: The pinned OpenCV is installed
         run: |

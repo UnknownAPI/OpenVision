@@ -26,6 +26,12 @@ if [ "$ov_platform" = windows ]; then
   export LIBCLANG_PATH="$(cygpath -m "$llvm")"
 elif [ -n "${OV_LLVM_BIN:-}" ]; then
   export LIBCLANG_PATH="$OV_LLVM_BIN"
+  # The binding generator loads libclang when it runs: let the loader find it.
+  if [ "$ov_platform" = macos ]; then
+    export DYLD_FALLBACK_LIBRARY_PATH="$OV_LLVM_BIN${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"
+  else
+    export LD_LIBRARY_PATH="$OV_LLVM_BIN${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  fi
 fi
 export OPENCV_INCLUDE_PATHS="$root/include/opencv4"
 export OPENCV_LINK_PATHS="$root/lib"
