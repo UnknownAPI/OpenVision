@@ -305,7 +305,10 @@ Next:
   packed `ListValue` storage implemented (ADR 0039 amendment). Profiles of
   the find tools (≈30 % of precision-measurement runs) wait for
   diagnostic levels (M6-H item 14).
-- **M6-G next:** failure and frame cases of the find tools.
+- **Find-tool cases verified** (docs/fitting.md table, 7 new tests). Open:
+  no plausibility check of a find result against the expected shape.
+- **Next: M6-H** golden-image comparison, then surface, gap and bead
+  inspection.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

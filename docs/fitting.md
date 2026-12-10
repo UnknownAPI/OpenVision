@@ -179,8 +179,39 @@ ellipse (axes within 0.1 px, angle within 0.3°); a rotated rectangle
 (centre 0.05 px, sizes 0.1 px, angle 0.1°); a blank image and a missing
 side (no geometry, statuses). No evaluation on real images yet.
 
+Failure and frame cases (`find.rs`, `caliper.rs`, M6-G verification):
+
+| Case | Behaviour | Test |
+| --- | --- | --- |
+| Region in a fixture's frame, fixture given | found where the part puts it (within 0.03 px), result in the image's frame | `a_find_tool_follows_a_fixture_and_refuses_a_foreign_frame` |
+| Region in a frame the image is not in | run fails, `frame-mismatch` | same |
+| Image whose pixels are 0.5 frame units | geometry in frame units (radius halved) | `results_are_in_the_image_frame_and_shear_is_refused` |
+| Sheared pixel mapping | run fails, `pixel-mapping-unsupported` | same |
+| Wrong polarity | no circle, `valid` false, `too_few_points`, `found_count` 0, no RMS | `the_wrong_polarity_finds_nothing_and_says_so` |
+| Concentric edges | `first`/`last` pick the inner/outer one | `selection_chooses_among_concentric_edges` |
+| Two calipers for a circle | no circle, `too_few_points` | `insufficient_or_degenerate_edge_points_give_no_circle` |
+| Collinear points | `degenerate`, no geometry | `fitting::tests::too_few_degenerate_or_unsupported_points_give_no_geometry` |
+| Hole half outside the image | found from the visible arc; outside calipers have no profile | `a_partly_visible_circle_is_found_from_its_visible_arc` |
+| Noisy image with a notch, run twice | identical outputs | `find_tools_are_deterministic` |
+| Edge pair with a calibration of another frame | run fails, `calibration-mismatch` | `a_calibrated_pair_gives_a_length` |
+| Edge pair without calibration | width in pixels, no length | same |
+
+Validity and measurement are separate outputs: `valid` and `status`
+say whether there is a fit; the geometry and RMS are absent, never 0,
+when there is none.
+
+**Limitation.** A find tool does not compare what it found with the
+expected shape. Calipers of a circle that all cross one straight edge
+give points that are collinear up to sub-pixel noise, and the fit returns
+a valid circle with a very large radius (712 px for a 12 px expected
+circle in a test image). Check the result with a tolerance (a range on
+the radius, the centre's distance to the expected one) where this can
+happen.
+
 ## Not yet
 
+- A plausibility check of a find result against the expected shape
+  (see the limitation above).
 - An evaluation on real images. `examples/precision-measurement` uses
   the find tools on synthetic images with ground truth, in the CLI, MCP
   and the desktop (`e2e/measurement.mjs`).

@@ -1135,4 +1135,280 @@ mod tests {
         .unwrap_err();
         assert_eq!(error.code.as_deref(), Some("value-out-of-range"));
     }
+
+    // ------------------------------------------- failure and frame cases
+
+    fn circle_region(cx: f64, cy: f64, r: f64, frame: &str) -> Value {
+        Value::structure(
+            CIRCLE,
+            vec![
+                f("center", point_value(cx, cy, frame)),
+                f("radius", Value::Float(r)),
+            ],
+        )
+    }
+
+    fn hole(w: u32, h: u32, cx: f64, cy: f64, r: f64) -> Image {
+        // Dark inside, bright around it.
+        render(w, h, 40.0, 210.0, move |x, y| (x - cx).hypot(y - cy) >= r)
+    }
+
+    fn found_circle(o: &Outputs) -> Option<(f64, f64, f64)> {
+        optional(out(o, "circle")).map(|c| {
+            let center = field(c, "center").unwrap();
+            (num(center, "x"), num(center, "y"), num(c, "radius"))
+        })
+    }
+
+    fn valid(o: &Outputs) -> bool {
+        matches!(out(o, "valid"), Value::Bool(true))
+    }
+
+    fn fixture(image: &Image, x: f64, y: f64, degrees: f64) -> Value {
+        let pose = Value::structure(
+            crate::frames::TRANSFORM,
+            vec![
+                f("from", Value::String("part".into())),
+                f("to", Value::String("image".into())),
+                f("x", Value::Float(x)),
+                f("y", Value::Float(y)),
+                f("angle", degrees_value(degrees.to_radians())),
+                f("scale", Value::Float(1.0)),
+            ],
+        );
+        run_node(
+            "std.fixture.found_in",
+            &[("pose", pose), ("image", Value::Image(image.clone()))],
+        )
+        .unwrap()
+        .remove(0)
+        .1
+    }
+
+    /// Placed through a fixture, the expected circle is in the part's frame
+    /// and the result in the image's: the hole is found where the part put
+    /// it. Without the fixture the frames differ and the node says so.
+    #[test]
+    fn a_find_tool_follows_a_fixture_and_refuses_a_foreign_frame() {
+        let (px, py, turn) = (70.0, 60.0, 30f64);
+        let (s, c) = turn.to_radians().sin_cos();
+        // The hole at (25, 0) of the part.
+        let (hx, hy) = (px + 25.0 * c, py + 25.0 * s);
+        let image = hole(140, 120, hx, hy, 11.0);
+        let fixture = fixture(&image, px, py, turn);
+        let o = run(
+            "std.find.circle",
+            &image,
+            circle_region(25.5, 0.4, 11.6, "part"),
+            &[("fixture", Value::some(fixture))],
+        );
+        let (x, y, r) = found_circle(&o).unwrap();
+        assert!((x - hx).abs() < 0.03 && (y - hy).abs() < 0.03, "({x}, {y})");
+        assert!((r - 11.0).abs() < 0.03, "{r}");
+        let center = field(optional(out(&o, "circle")).unwrap(), "center").unwrap();
+        assert_eq!(text(field(center, "frame").unwrap()).unwrap(), "image");
+        let error = run_node(
+            "std.find.circle",
+            &[
+                ("image", Value::Image(image)),
+                ("region", circle_region(25.5, 0.4, 11.6, "part")),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("frame-mismatch"));
+    }
+
+    /// Geometry is in the image's frame, in its units: an image whose pixels
+    /// are 0.5 units of its frame gives a circle half as large in numbers.
+    /// A frame mapping that is not a similarity is refused, not measured.
+    #[test]
+    fn results_are_in_the_image_frame_and_shear_is_refused() {
+        let image = hole(100, 100, 50.3, 49.6, 15.0);
+        let half = image.with_spatial(ov_core::ImageSpatial {
+            to_frame: ov_core::Affine2 {
+                a: 0.5,
+                b: 0.0,
+                c: 0.0,
+                d: 0.5,
+                tx: 10.0,
+                ty: -4.0,
+            },
+            ..image.spatial().clone()
+        });
+        let o = run(
+            "std.find.circle",
+            &half,
+            circle_region(35.0, 20.9, 7.8, "image"),
+            &[],
+        );
+        let (x, y, r) = found_circle(&o).unwrap();
+        assert!((x - (10.0 + 50.3 / 2.0)).abs() < 0.02 && (y - (-4.0 + 49.6 / 2.0)).abs() < 0.02);
+        assert!((r - 7.5).abs() < 0.02, "{r}");
+        let sheared = image.with_spatial(ov_core::ImageSpatial {
+            to_frame: ov_core::Affine2 {
+                a: 1.0,
+                b: 0.3,
+                c: 0.0,
+                d: 1.0,
+                tx: 0.0,
+                ty: 0.0,
+            },
+            ..image.spatial().clone()
+        });
+        let error = run_node(
+            "std.find.circle",
+            &[
+                ("image", Value::Image(sheared)),
+                ("region", circle_region(50.0, 50.0, 15.0, "image")),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("pixel-mapping-unsupported"));
+    }
+
+    /// Polarity decides which edges count: a dark hole searched outward is
+    /// dark to light; asking for light to dark finds nothing — no circle,
+    /// not valid, no radius of 0 — and says why.
+    #[test]
+    fn the_wrong_polarity_finds_nothing_and_says_so() {
+        let image = hole(80, 80, 40.2, 39.7, 14.0);
+        let wrong = run(
+            "std.find.circle",
+            &image,
+            circle_region(40.0, 40.0, 14.5, "image"),
+            &[(
+                "transition",
+                Value::enumeration(
+                    crate::caliper::TRANSITION,
+                    VariantId::from_static("light_to_dark"),
+                ),
+            )],
+        );
+        assert!(found_circle(&wrong).is_none() && !valid(&wrong));
+        assert_eq!(state(&wrong), "too_few_points");
+        assert!(matches!(out(&wrong, "found_count"), Value::Int(0)));
+        assert!(optional(out(&wrong, "rms")).is_none());
+        let right = run(
+            "std.find.circle",
+            &image,
+            circle_region(40.0, 40.0, 14.5, "image"),
+            &[(
+                "transition",
+                Value::enumeration(
+                    crate::caliper::TRANSITION,
+                    VariantId::from_static("dark_to_light"),
+                ),
+            )],
+        );
+        assert!(valid(&right) && (found_circle(&right).unwrap().2 - 14.0).abs() < 0.03);
+    }
+
+    /// Two concentric edges (a ring): `first` along the outward search
+    /// finds the inner one, `last` the outer one.
+    #[test]
+    fn selection_chooses_among_concentric_edges() {
+        let image = render(100, 100, 40.0, 210.0, |x, y| {
+            let d = (x - 50.4).hypot(y - 49.8);
+            (12.0..20.0).contains(&d)
+        });
+        let pick = |selection: &'static str| {
+            let o = run(
+                "std.find.circle",
+                &image,
+                circle_region(50.0, 50.0, 16.0, "image"),
+                &[
+                    ("search_length", Value::Float(16.0)),
+                    (
+                        "selection",
+                        Value::enumeration(
+                            crate::caliper::SELECTION,
+                            VariantId::from_static(selection),
+                        ),
+                    ),
+                ],
+            );
+            found_circle(&o).unwrap().2
+        };
+        assert!((pick("first") - 12.0).abs() < 0.05);
+        assert!((pick("last") - 20.0).abs() < 0.05);
+    }
+
+    /// Too few calipers for a circle give no circle: a status, not a
+    /// fitted shape and not a radius of 0. (Collinear points are refused by
+    /// the fit itself: `fitting::tests`.)
+    #[test]
+    fn insufficient_or_degenerate_edge_points_give_no_circle() {
+        let image = hole(80, 80, 40.0, 40.0, 14.0);
+        let two = run(
+            "std.find.circle",
+            &image,
+            circle_region(40.0, 40.0, 14.0, "image"),
+            &[("calipers", Value::Int(2))],
+        );
+        assert!(found_circle(&two).is_none() && !valid(&two));
+        assert_eq!(state(&two), "too_few_points");
+        assert!(matches!(out(&two, "found_count"), Value::Int(2)));
+    }
+
+    /// A hole half outside the image: the calipers outside find nothing
+    /// (their profiles are absent), the visible arc still gives the circle.
+    #[test]
+    fn a_partly_visible_circle_is_found_from_its_visible_arc() {
+        let image = hole(60, 80, 52.0, 40.0, 14.0);
+        let o = run(
+            "std.find.circle",
+            &image,
+            circle_region(52.0, 40.0, 14.0, "image"),
+            &[("search_length", Value::Float(8.0))],
+        );
+        let (x, y, r) = found_circle(&o).unwrap();
+        assert!((x - 52.0).abs() < 0.1 && (y - 40.0).abs() < 0.1 && (r - 14.0).abs() < 0.1);
+        let Value::Int(count) = out(&o, "found_count") else {
+            unreachable!()
+        };
+        assert!((10..32).contains(count), "{count}");
+        let absent = out(&o, "profiles")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .filter(|p| optional(p).is_none())
+            .count();
+        assert!(absent > 0);
+    }
+
+    /// The same inputs give the same outputs, bit for bit (RANSAC is
+    /// seeded), on a noisy image with an outlier.
+    #[test]
+    fn find_tools_are_deterministic() {
+        let mut state = 12345u64;
+        let image = render(120, 100, 40.0, 210.0, |x, y| {
+            let notch = (60.0..66.0).contains(&x) && y < 45.0;
+            (30.0..70.0).contains(&y) && (20.0..100.0).contains(&x) && !notch
+        });
+        let noisy: Vec<u8> = image
+            .data()
+            .iter()
+            .map(|&v| {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                (f64::from(v) + ((state >> 33) % 9) as f64 - 4.0).clamp(0.0, 255.0) as u8
+            })
+            .collect();
+        let image = Image::from_vec(120, 100, ov_core::PixelFormat::Gray8, noisy).unwrap();
+        let once = || {
+            run(
+                "std.find.rectangle",
+                &image,
+                rect(60.0, 50.0, 80.0, 40.0, 0.0),
+                &[],
+            )
+        };
+        let (a, b) = (once(), once());
+        assert_eq!(a.len(), b.len());
+        for ((pa, va), (pb, vb)) in a.iter().zip(&b) {
+            assert_eq!(pa, pb);
+            assert_eq!(format!("{va:?}"), format!("{vb:?}"), "{pa}");
+        }
+        assert!(optional(out(&a, "rectangle")).is_some());
+    }
 }

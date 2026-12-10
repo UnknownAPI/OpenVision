@@ -2289,5 +2289,26 @@ mod tests {
             "{}",
             length.base_value()
         );
+        // A calibration of another frame gives no length: the run fails.
+        let other: ov_core::Literal = ov_core::serde_json::from_str(
+            r#"{"frame": "stage", "pixel_size": {"value": 0.05, "unit": "mm"}}"#,
+        )
+        .unwrap();
+        let other = registry
+            .value_from_literal(&other, &CALIBRATION.into())
+            .unwrap();
+        let error = run_node(
+            "std.caliper.find_pair",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("region", rect(50.0, 15.0, 80.0, 8.0, 0.0, "image")),
+                ("calibration", Value::some(other)),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("calibration-mismatch"));
+        // Without a calibration: a width in pixels, no length.
+        let o = pair(&image, &[]);
+        assert!(width(&o).is_some() && optional(out(&o, "length")).is_none());
     }
 }
