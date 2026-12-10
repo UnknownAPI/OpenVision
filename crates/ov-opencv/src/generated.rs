@@ -13,18 +13,31 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.core.bitwise_or",
     "opencv.core.bitwise_xor",
     "opencv.core.count_non_zero",
+    "opencv.core.dft",
+    "opencv.core.divide",
     "opencv.core.extract_channel",
     "opencv.core.flip",
+    "opencv.core.frequency_filter",
     "opencv.core.gamma",
+    "opencv.core.gradient_direction",
+    "opencv.core.gradient_magnitude",
     "opencv.core.in_range",
+    "opencv.core.inverse_dft",
     "opencv.core.maximum",
     "opencv.core.mean",
+    "opencv.core.mean_std_dev",
+    "opencv.core.merge_channels",
     "opencv.core.min_max",
     "opencv.core.minimum",
+    "opencv.core.multiply",
+    "opencv.core.norm",
     "opencv.core.normalize_range",
     "opencv.core.rotate_90",
     "opencv.core.scale_offset",
+    "opencv.core.spectrum_magnitude",
+    "opencv.core.split_channels",
     "opencv.core.subtract",
+    "opencv.core.transpose",
     "opencv.core.weighted_sum",
     "opencv.imgproc.adaptive_threshold",
     "opencv.imgproc.approximate_polygon",
@@ -47,6 +60,9 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.fit_line",
     "opencv.imgproc.gaussian_blur",
     "opencv.imgproc.gray_to_rgb",
+    "opencv.imgproc.hls_to_rgb",
+    "opencv.imgproc.hsv_to_rgb",
+    "opencv.imgproc.lab_to_rgb",
     "opencv.imgproc.laplacian",
     "opencv.imgproc.match_shapes",
     "opencv.imgproc.median_blur",
@@ -59,10 +75,18 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.pyramid_up",
     "opencv.imgproc.resize",
     "opencv.imgproc.rgb_to_gray",
+    "opencv.imgproc.rgb_to_hls",
+    "opencv.imgproc.rgb_to_hsv",
+    "opencv.imgproc.rgb_to_lab",
+    "opencv.imgproc.rgb_to_ycrcb",
     "opencv.imgproc.rotate_about_centre",
     "opencv.imgproc.scharr",
     "opencv.imgproc.sobel",
     "opencv.imgproc.threshold",
+    "opencv.imgproc.triangle_threshold",
+    "opencv.imgproc.warp_affine",
+    "opencv.imgproc.warp_perspective",
+    "opencv.imgproc.ycrcb_to_rgb",
 ];
 
 #[cfg(feature = "native")]
@@ -962,6 +986,181 @@ mod native {
         ctx.set_output("image", output.derived_from(&input))
     }
 
+    fn opencv_core_gradient_magnitude(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F], "Gradient Magnitude")?;
+        let p_kernel = match ctx.input_variant("kernel")? {
+            "sobel_3" => 3,
+            "sobel_5" => 5,
+            "sobel_7" => 7,
+            "scharr" => imgproc::FILTER_SCHARR,
+            other => return Err(unknown_variant("kernel", other)),
+        };
+        let p_border = match ctx.input_variant("border")? {
+            "reflect_101" => core::BORDER_REFLECT_101,
+            "reflect" => core::BORDER_REFLECT,
+            "replicate" => core::BORDER_REPLICATE,
+            "constant" => core::BORDER_CONSTANT,
+            other => return Err(unknown_variant("border", other)),
+        };
+        let format = PixelFormat::Gray32F;
+        let output = lend(&input, |src, _| {
+            let mut dx = Mat::default();
+            let mut dy = Mat::default();
+            imgproc::sobel(src, &mut dx, core::CV_32F, 1, 0, p_kernel, 1.0, 0.0, p_border).map_err(opencv_error)?;
+            imgproc::sobel(src, &mut dy, core::CV_32F, 0, 1, p_kernel, 1.0, 0.0, p_border).map_err(opencv_error)?;
+            let mut dst = Mat::default();
+            core::magnitude(&dx, &dy, &mut dst).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_gradient_direction(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F], "Gradient Direction")?;
+        let p_kernel = match ctx.input_variant("kernel")? {
+            "sobel_3" => 3,
+            "sobel_5" => 5,
+            "sobel_7" => 7,
+            "scharr" => imgproc::FILTER_SCHARR,
+            other => return Err(unknown_variant("kernel", other)),
+        };
+        let p_border = match ctx.input_variant("border")? {
+            "reflect_101" => core::BORDER_REFLECT_101,
+            "reflect" => core::BORDER_REFLECT,
+            "replicate" => core::BORDER_REPLICATE,
+            "constant" => core::BORDER_CONSTANT,
+            other => return Err(unknown_variant("border", other)),
+        };
+        let format = PixelFormat::Gray32F;
+        let output = lend(&input, |src, _| {
+            let mut dx = Mat::default();
+            let mut dy = Mat::default();
+            imgproc::sobel(src, &mut dx, core::CV_32F, 1, 0, p_kernel, 1.0, 0.0, p_border).map_err(opencv_error)?;
+            imgproc::sobel(src, &mut dy, core::CV_32F, 0, 1, p_kernel, 1.0, 0.0, p_border).map_err(opencv_error)?;
+            let mut dst = Mat::default();
+            core::phase(&dx, &dy, &mut dst, true).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_imgproc_triangle_threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8], "Triangle Threshold")?;
+        let p_type = match ctx.input_variant("type")? {
+            "binary" => imgproc::THRESH_BINARY,
+            "binary_inv" => imgproc::THRESH_BINARY_INV,
+            other => return Err(unknown_variant("type", other)),
+        };
+        let format = input.format();
+        let (output, r_threshold) = lend_pointwise(&input, |src, _| {
+            let mut dst = Mat::default();
+            let returned = imgproc::threshold(src, &mut dst, 0.0, 255.0, p_type | imgproc::THRESH_TRIANGLE).map_err(opencv_error)?;
+            let r_threshold: f64 = returned;
+            Ok((image_from_mat(&dst, format)?, r_threshold))
+        })?;
+        ctx.set_output("threshold", r_threshold)?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_mean_std_dev(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F], "Mean and Standard Deviation")?;
+        let format = input.format();
+        let _ = format;
+        let (r_mean, r_std_dev) = lend_pointwise(&input, |src, _| {
+            let mut mean = core::Vector::<f64>::new();
+            let mut deviation = core::Vector::<f64>::new();
+            core::mean_std_dev(src, &mut mean, &mut deviation, &core::no_array()).map_err(opencv_error)?;
+            let r_mean: f64 = mean.get(0).map_err(opencv_error)?;
+            let r_std_dev: f64 = deviation.get(0).map_err(opencv_error)?;
+            Ok((r_mean, r_std_dev))
+        })?;
+        ctx.set_output("mean", r_mean)?;
+        ctx.set_output("std_dev", r_std_dev)?;
+        Ok(())
+    }
+
+    fn opencv_core_norm(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F], "Norm")?;
+        let p_type = match ctx.input_variant("type")? {
+            "l1" => core::NORM_L1,
+            "l2" => core::NORM_L2,
+            "infinity" => core::NORM_INF,
+            other => return Err(unknown_variant("type", other)),
+        };
+        let format = input.format();
+        let _ = format;
+        let r_norm = lend_pointwise(&input, |src, _| {
+            let returned = core::norm(src, p_type, &core::no_array()).map_err(opencv_error)?;
+            let r_norm: f64 = returned;
+            Ok(r_norm)
+        })?;
+        ctx.set_output("norm", r_norm)?;
+        Ok(())
+    }
+
+    fn opencv_core_multiply(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Multiply")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Multiply")?;
+        let p_scale = float_param(ctx, "scale", "Scale", Some(-1000000.0), Some(1000000.0))?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::multiply(src, src2, &mut dst, p_scale, -1).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_divide(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Divide")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Divide")?;
+        let p_scale = float_param(ctx, "scale", "Scale", Some(-1000000.0), Some(1000000.0))?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::divide2(src, src2, &mut dst, p_scale, -1).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_transpose(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Transpose")?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::transpose(src, &mut dst).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = Affine2 { a: 0.0, b: 1.0, c: 1.0, d: 0.0, tx: 0.0, ty: 0.0 };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
     pub fn register(registrar: &mut Registrar) {
         registrar.register_type(TypeDefinition::enumeration(
             TypeId::from_static("opencv.border"),
@@ -1114,6 +1313,27 @@ mod native {
                 EnumVariant::new(VariantId::from_static("green"), "Green").with_description("The second channel."),
                 EnumVariant::new(VariantId::from_static("blue"), "Blue").with_description("The third channel."),
                 EnumVariant::new(VariantId::from_static("alpha"), "Alpha").with_description("The fourth channel of rgba8 images."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.norm_type"),
+            "Norm",
+            "Which norm of the pixel values (OpenCV `NormTypes`).",
+            vec![
+                EnumVariant::new(VariantId::from_static("l1"), "L1").with_description("Sum of absolute values."),
+                EnumVariant::new(VariantId::from_static("l2"), "L2").with_description("Square root of the sum of squares."),
+                EnumVariant::new(VariantId::from_static("infinity"), "Maximum").with_description("Largest absolute value."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.gradient_kernel"),
+            "Gradient Kernel",
+            "The derivative kernel of a gradient.",
+            vec![
+                EnumVariant::new(VariantId::from_static("sobel_3"), "Sobel 3×3").with_description("Sobel, 3×3."),
+                EnumVariant::new(VariantId::from_static("sobel_5"), "Sobel 5×5").with_description("Sobel, 5×5 (smoother)."),
+                EnumVariant::new(VariantId::from_static("sobel_7"), "Sobel 7×7").with_description("Sobel, 7×7 (smoothest)."),
+                EnumVariant::new(VariantId::from_static("scharr"), "Scharr 3×3").with_description("Scharr, 3×3 (more accurate rotation invariance)."),
             ],
         ));
         registrar.register_node(
@@ -1951,6 +2171,126 @@ mod native {
                 .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_distance_transform),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.gradient_magnitude"), "Gradient Magnitude")
+                .with_description("The magnitude √(dx² + dy²) of the image gradient from two first derivatives (OpenCV `cv::Sobel` or Scharr, then `cv::magnitude`), as a gray32f field of the input's size, frame and source: never clipped or turned into 8-bit (use Normalize Range or a heat map to display it). Its unit is intensity per pixel times the kernel's gain (Sobel 3×3: 8, Scharr: 32).")
+                .with_category("OpenCV/Gradients")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("kernel"), "Kernel", TypeId::from_static("opencv.gradient_kernel"))
+                        .with_default(Literal::String("sobel_3".into()))
+                        .with_description("The derivative kernel (Sobel sizes or Scharr)."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("border"), "Border", TypeId::from_static("opencv.border"))
+                        .with_default(Literal::String("reflect_101".into()))
+                        .advanced()
+                        .with_description("How pixels outside the image are taken."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_gradient_magnitude),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.gradient_direction"), "Gradient Direction")
+                .with_description("The direction of the image gradient in degrees, 0 to 360, from two first derivatives (OpenCV `cv::Sobel` or Scharr, then `cv::phase`), as a gray32f field of the input's size, frame and source. Measured from the +x axis towards +y: clockwise on screen, since image y points down. Where the gradient is zero the direction is 0 and meaningless: mask it with Gradient Magnitude.")
+                .with_category("OpenCV/Gradients")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("kernel"), "Kernel", TypeId::from_static("opencv.gradient_kernel"))
+                        .with_default(Literal::String("sobel_3".into()))
+                        .with_description("The derivative kernel (Sobel sizes or Scharr)."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("border"), "Border", TypeId::from_static("opencv.border"))
+                        .with_default(Literal::String("reflect_101".into()))
+                        .advanced()
+                        .with_description("How pixels outside the image are taken."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_gradient_direction),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.triangle_threshold"), "Triangle Threshold")
+                .with_description("Thresholds a gray8 image at the level the triangle method chooses (OpenCV `cv::threshold` with THRESH_TRIANGLE): the level farthest from the line between the histogram's peak and its far end, suited to a small bright or dark object on a large background. The result is a gray8 mask (0/255) of the input's size, frame and source; the level chosen is a second output.")
+                .with_category("OpenCV/Thresholding")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("type"), "Type", TypeId::from_static("opencv.binary_type"))
+                        .with_default(Literal::String("binary".into()))
+                        .with_description("Which side becomes 255."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                .with_output(OutputDefinition::new(PortId::from_static("threshold"), "Threshold", core_types::FLOAT).with_description("The level the triangle method chose; pixels strictly above it are above."))
+                ,
+            stateless(opencv_imgproc_triangle_threshold),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.mean_std_dev"), "Mean and Standard Deviation")
+                .with_description("The mean and the (population) standard deviation of a single-channel image's pixels (OpenCV `cv::meanStdDev`), in the pixel values' own units.")
+                .with_category("OpenCV/Statistics")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("mean"), "Mean", core_types::FLOAT).with_description("The mean of all pixels."))
+                .with_output(OutputDefinition::new(PortId::from_static("std_dev"), "Standard Deviation", core_types::FLOAT).with_description("The population standard deviation (divided by the pixel count)."))
+                ,
+            stateless(opencv_core_mean_std_dev),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.norm"), "Norm")
+                .with_description("The L1, L2 or maximum norm of a single-channel image's pixel values (OpenCV `cv::norm`): a measure of how much signal a difference image holds.")
+                .with_category("OpenCV/Statistics")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("type"), "Norm", TypeId::from_static("opencv.norm_type"))
+                        .with_default(Literal::String("l2".into()))
+                        .with_description("Which norm."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("norm"), "Norm", core_types::FLOAT).with_description("The norm, in the pixel values' units."))
+                ,
+            stateless(opencv_core_norm),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.multiply"), "Multiply")
+                .with_description("Image × Other × Scale pixel by pixel (OpenCV `cv::multiply`), saturated for 8- and 16-bit images (rounded to the nearest integer): gain maps, masking by a 0/1 image.")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second factor: the same format, size and placement. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("scale"), "Scale", core_types::FLOAT)
+                        .with_default(Literal::Float(1.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Multiplies every product."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_multiply),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.divide"), "Divide")
+                .with_description("Image × Scale / Other pixel by pixel (OpenCV `cv::divide`), saturated for 8- and 16-bit images. A division by zero gives 0 for integer images; for gray32f it follows IEEE 754 (±infinity or NaN, read as no value), never a silent finite number.")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The divisor: the same format, size and placement. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("scale"), "Scale", core_types::FLOAT)
+                        .with_default(Literal::Float(1.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Multiplies every numerator."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_divide),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.transpose"), "Transpose")
+                .with_description("Swaps rows and columns (OpenCV `cv::transpose`): pixel (x, y) moves to (y, x). The result stays in the input's frame, placed so that every pixel is where it was.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_core_transpose),
         );
     }
 }

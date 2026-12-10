@@ -1,0 +1,625 @@
+//! Channels, colour spaces, the Fourier transform, frequency filtering,
+//! general warps and the generated gradient and statistics nodes of M6-D,
+//! against values known in closed form.
+
+#![cfg(feature = "native")]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::Path;
+
+use ov_core::{
+    Affine2, CancellationToken, ExecContext, FieldId, Image, ImageSpatial, NodeError, NodeTypeId,
+    PixelFormat, PortId, Registry, Type, TypeId, Value, VariantId,
+};
+use ov_opencv::OpenCvExtension;
+
+fn registry() -> Registry {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&OpenCvExtension).unwrap();
+    registry
+}
+
+fn run(node: &str, inputs: &[(&str, Value)]) -> Result<Vec<(PortId, Value)>, NodeError> {
+    let registry = registry();
+    let registered = registry.node(&NodeTypeId::new(node).unwrap()).unwrap();
+    let mut instance = registered.factory.create().unwrap();
+    let mut values: Vec<(PortId, Value)> = inputs
+        .iter()
+        .map(|(p, v)| (PortId::new(*p).unwrap(), v.clone()))
+        .collect();
+    for input in &registered.definition.inputs {
+        if !values.iter().any(|(p, _)| p == &input.id)
+            && let Some(default) = &input.default
+        {
+            values.push((
+                input.id.clone(),
+                registry.value_from_literal(default, &input.ty).unwrap(),
+            ));
+        }
+    }
+    let types: Vec<(PortId, Type)> = registered
+        .definition
+        .outputs
+        .iter()
+        .map(|o| (o.id.clone(), o.ty.clone()))
+        .collect();
+    let mut outputs = Vec::new();
+    let cancel = CancellationToken::new();
+    let mut ctx =
+        ExecContext::new(&values, &mut outputs, &cancel, Path::new(".")).with_output_types(&types);
+    instance.execute(&mut ctx)?;
+    Ok(outputs)
+}
+
+fn out(outputs: &[(PortId, Value)], port: &str) -> Value {
+    outputs
+        .iter()
+        .find(|(p, _)| p.as_str() == port)
+        .unwrap_or_else(|| panic!("no output {port}"))
+        .1
+        .clone()
+}
+
+fn img(outputs: &[(PortId, Value)], port: &str) -> Image {
+    match out(outputs, port) {
+        Value::Image(i) => i,
+        other => panic!("{port} is not an image: {other:?}"),
+    }
+}
+
+fn num(value: &Value) -> f64 {
+    match value {
+        Value::Float(v) => *v,
+        Value::Int(v) => *v as f64,
+        other => panic!("not a number: {other:?}"),
+    }
+}
+
+fn gray8(width: u32, height: u32, f: impl Fn(u32, u32) -> u8) -> Image {
+    let data = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .map(|(x, y)| f(x, y))
+        .collect();
+    Image::from_vec(width, height, PixelFormat::Gray8, data).unwrap()
+}
+
+fn gray32f(width: u32, height: u32, f: impl Fn(u32, u32) -> f32) -> Image {
+    let data = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .flat_map(|(x, y)| f(x, y).to_ne_bytes())
+        .collect();
+    Image::from_vec(width, height, PixelFormat::Gray32F, data).unwrap()
+}
+
+fn rgb(width: u32, height: u32, pixels: &[[u8; 3]]) -> Image {
+    Image::from_vec(width, height, PixelFormat::Rgb8, pixels.concat()).unwrap()
+}
+
+fn at(image: &Image, x: u32, y: u32) -> f64 {
+    image.scalar_at(x, y).unwrap()
+}
+
+fn placed(image: Image, frame: &str, x: f64, y: f64) -> Image {
+    image.with_spatial(ImageSpatial::at(frame, x, y))
+}
+
+fn variant(ty: &'static str, v: &'static str) -> Value {
+    Value::enumeration(TypeId::from_static(ty), VariantId::from_static(v))
+}
+
+fn f(id: &'static str, v: Value) -> (FieldId, Value) {
+    (FieldId::from_static(id), v)
+}
+
+fn affine(from: &str, to: &str, m: [f64; 6]) -> Value {
+    let mut fields = vec![
+        f("from", Value::String(from.into())),
+        f("to", Value::String(to.into())),
+    ];
+    for (name, v) in ["a", "b", "c", "d", "tx", "ty"].into_iter().zip(m) {
+        fields.push(f(name, Value::Float(v)));
+    }
+    Value::structure(TypeId::from_static("std.affine2d"), fields)
+}
+
+fn polygon(points: &[(f64, f64)], frame: &str) -> Value {
+    let vertices = points
+        .iter()
+        .map(|&(x, y)| {
+            Value::structure(
+                TypeId::from_static("std.point2d"),
+                vec![
+                    f("x", Value::Float(x)),
+                    f("y", Value::Float(y)),
+                    f("frame", Value::String(frame.into())),
+                ],
+            )
+        })
+        .collect();
+    Value::structure(
+        TypeId::from_static("std.polygon"),
+        vec![f(
+            "vertices",
+            Value::list(TypeId::from_static("std.point2d").into(), vertices).unwrap(),
+        )],
+    )
+}
+
+#[test]
+fn channels_split_and_merge_in_port_order() {
+    let image = placed(rgb(2, 1, &[[10, 20, 30], [40, 50, 60]]), "camera", 5.0, 7.0);
+    let o = run(
+        "opencv.core.split_channels",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    let (r, g, b) = (img(&o, "red"), img(&o, "green"), img(&o, "blue"));
+    assert_eq!((at(&r, 0, 0), at(&r, 1, 0)), (10.0, 40.0));
+    assert_eq!((at(&g, 0, 0), at(&g, 1, 0)), (20.0, 50.0));
+    assert_eq!((at(&b, 0, 0), at(&b, 1, 0)), (30.0, 60.0));
+    assert_eq!(r.frame(), "camera");
+    assert_eq!(r.spatial().origin(), (5.0, 7.0));
+    assert_eq!(
+        r.source(),
+        image.source(),
+        "a plane is of the image's acquisition"
+    );
+    assert!(matches!(out(&o, "alpha"), Value::Optional(a) if a.value().is_none()));
+    // Merged in another order: channels go where the ports say.
+    let o = run(
+        "opencv.core.merge_channels",
+        &[
+            ("red", Value::Image(b.clone())),
+            ("green", Value::Image(g.clone())),
+            ("blue", Value::Image(r.clone())),
+        ],
+    )
+    .unwrap();
+    let merged = img(&o, "image");
+    assert_eq!(merged.format(), PixelFormat::Rgb8);
+    assert_eq!(merged.data(), &[30, 20, 10, 60, 50, 40]);
+    assert_eq!(merged.frame(), "camera");
+    // Planes of different sizes or placements are refused.
+    let small = gray8(1, 1, |_, _| 0);
+    let error = run(
+        "opencv.core.merge_channels",
+        &[
+            ("red", Value::Image(r.clone())),
+            ("green", Value::Image(small)),
+            ("blue", Value::Image(b.clone())),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("size-mismatch"));
+    let elsewhere = placed(g, "camera", 6.0, 7.0);
+    let error = run(
+        "opencv.core.merge_channels",
+        &[
+            ("red", Value::Image(r)),
+            ("green", Value::Image(elsewhere)),
+            ("blue", Value::Image(b)),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("frame-mismatch"));
+}
+
+#[test]
+fn colour_spaces_have_documented_ranges_and_round_trip() {
+    let colours = [
+        [255, 0, 0],
+        [0, 255, 0],
+        [0, 0, 255],
+        [128, 128, 128],
+        [255, 255, 255],
+        [200, 120, 40],
+        [13, 77, 201],
+    ];
+    let image = rgb(colours.len() as u32, 1, &colours);
+    let o = run(
+        "opencv.imgproc.rgb_to_hsv",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    let (hue, sat, val) = (img(&o, "hue"), img(&o, "saturation"), img(&o, "value"));
+    assert_eq!(hue.format(), PixelFormat::Gray32F);
+    // Red, green and blue at 0°, 120°, 240°: full degrees, not OpenCV's
+    // halved 8-bit hue.
+    for (x, expected) in [(0, 0.0), (1, 120.0), (2, 240.0)] {
+        assert!((at(&hue, x, 0) - expected).abs() < 1e-3, "hue {x}");
+        assert!((at(&sat, x, 0) - 1.0).abs() < 1e-6 && (at(&val, x, 0) - 1.0).abs() < 1e-6);
+    }
+    assert!(at(&sat, 3, 0).abs() < 1e-6, "a gray has no saturation");
+    assert!((at(&val, 3, 0) - 128.0 / 255.0).abs() < 1e-6);
+    let back = run(
+        "opencv.imgproc.hsv_to_rgb",
+        &[
+            ("hue", Value::Image(hue)),
+            ("saturation", Value::Image(sat)),
+            ("value", Value::Image(val)),
+        ],
+    )
+    .unwrap();
+    assert_eq!(img(&back, "image").data(), image.data(), "HSV round trip");
+
+    let o = run(
+        "opencv.imgproc.rgb_to_lab",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    let (l, a, b) = (img(&o, "lightness"), img(&o, "a"), img(&o, "b"));
+    // White: L* 100, a* = b* = 0; red: a* strongly positive.
+    assert!((at(&l, 4, 0) - 100.0).abs() < 0.01, "{}", at(&l, 4, 0));
+    assert!(at(&a, 4, 0).abs() < 0.01 && at(&b, 4, 0).abs() < 0.01);
+    assert!(at(&a, 0, 0) > 70.0, "red a* = {}", at(&a, 0, 0));
+    assert!(at(&b, 2, 0) < -100.0, "blue b* = {}", at(&b, 2, 0));
+    let back = run(
+        "opencv.imgproc.lab_to_rgb",
+        &[
+            ("lightness", Value::Image(l)),
+            ("a", Value::Image(a)),
+            ("b", Value::Image(b)),
+        ],
+    )
+    .unwrap();
+    let round = img(&back, "image");
+    for (x, y) in round.data().iter().zip(image.data()) {
+        assert!((i32::from(*x) - i32::from(*y)).abs() <= 1, "Lab round trip");
+    }
+    for space in ["hls", "ycrcb"] {
+        let o = run(
+            &format!("opencv.imgproc.rgb_to_{space}"),
+            &[("image", Value::Image(image.clone()))],
+        )
+        .unwrap();
+        let ports: Vec<(&str, Value)> = o.iter().map(|(p, v)| (p.as_str(), v.clone())).collect();
+        let back = run(&format!("opencv.imgproc.{space}_to_rgb"), &ports).unwrap();
+        for (x, y) in img(&back, "image").data().iter().zip(image.data()) {
+            assert!(
+                (i32::from(*x) - i32::from(*y)).abs() <= 1,
+                "{space} round trip"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_fourier_transform_round_trips_and_finds_a_frequency() {
+    let (w, h) = (32u32, 16u32);
+    let wave =
+        |x: u32, _y: u32| 1.0 + (2.0 * std::f32::consts::PI * 3.0 * x as f32 / w as f32).cos();
+    let image = placed(gray32f(w, h, wave), "camera", 10.0, 20.0);
+    let o = run("opencv.core.dft", &[("image", Value::Image(image.clone()))]).unwrap();
+    let (re, im) = (img(&o, "real"), img(&o, "imaginary"));
+    assert_eq!(
+        re.frame(),
+        "frequency",
+        "a spectrum is not in the image's frame"
+    );
+    assert_ne!(re.source(), image.source());
+    assert_eq!(
+        re.source(),
+        im.source(),
+        "real and imaginary parts are linked"
+    );
+    let n = f64::from(w * h);
+    // Centred: zero frequency at (16, 8), the wave at ±3 cycles.
+    assert!((at(&re, 16, 8) - n).abs() < 1e-2, "DC {}", at(&re, 16, 8));
+    assert!((at(&re, 19, 8) - n / 2.0).abs() < 1e-2);
+    assert!((at(&re, 13, 8) - n / 2.0).abs() < 1e-2);
+    assert!(at(&re, 20, 8).abs() < 1e-2 && at(&im, 19, 8).abs() < 1e-2);
+    // Pixel (19, 8) is frequency (3, 0) in the frequency frame.
+    let (u, v) = re.spatial().pixel_to_frame(19.5, 8.5);
+    assert!((u - 3.0).abs() < 1e-12 && v.abs() < 1e-12);
+    // Back to the image, placed like it.
+    let back = run(
+        "opencv.core.inverse_dft",
+        &[
+            ("real", Value::Image(re.clone())),
+            ("imaginary", Value::Image(im.clone())),
+            ("like", Value::some(Value::Image(image.clone()))),
+        ],
+    )
+    .unwrap();
+    let result = img(&back, "image");
+    assert_eq!(result.frame(), "camera");
+    assert_eq!(result.spatial().origin(), (10.0, 20.0));
+    for y in 0..h {
+        for x in 0..w {
+            assert!((at(&result, x, y) - f64::from(wave(x, y))).abs() < 1e-4);
+        }
+    }
+    let residual = img(&back, "imaginary");
+    assert!((0..w).all(|x| at(&residual, x, 0).abs() < 1e-4));
+    // Normalized: the zero frequency is the mean.
+    let o = run(
+        "opencv.core.dft",
+        &[
+            ("image", Value::Image(image)),
+            ("normalized", Value::Bool(true)),
+            ("centred", Value::Bool(false)),
+        ],
+    )
+    .unwrap();
+    assert!((at(&img(&o, "real"), 0, 0) - 1.0).abs() < 1e-5);
+    // The magnitude, explicitly computed for display.
+    let o = run(
+        "opencv.core.spectrum_magnitude",
+        &[
+            ("real", Value::Image(re)),
+            ("imaginary", Value::Image(im)),
+            ("logarithmic", Value::Bool(false)),
+        ],
+    )
+    .unwrap();
+    assert!((at(&img(&o, "magnitude"), 19, 8) - n / 2.0).abs() < 1e-2);
+}
+
+#[test]
+fn a_frequency_filter_keeps_the_mean_or_removes_it() {
+    let flat = gray8(24, 16, |_, _| 100);
+    let low = run(
+        "opencv.core.frequency_filter",
+        &[("image", Value::Image(flat.clone()))],
+    )
+    .unwrap();
+    let low = img(&low, "image");
+    assert_eq!(low.format(), PixelFormat::Gray32F);
+    assert_eq!(low.source(), flat.source());
+    assert!((at(&low, 5, 5) - 100.0).abs() < 1e-3);
+    let high = run(
+        "opencv.core.frequency_filter",
+        &[
+            ("image", Value::Image(flat)),
+            ("kind", variant("opencv.frequency_filter_kind", "high_pass")),
+        ],
+    )
+    .unwrap();
+    assert!(at(&img(&high, "image"), 5, 5).abs() < 1e-3);
+    // A checkerboard is the finest detail: a narrow low pass leaves its mean.
+    let checker = gray8(24, 16, |x, y| if (x + y) % 2 == 0 { 0 } else { 255 });
+    let smooth = run(
+        "opencv.core.frequency_filter",
+        &[("image", Value::Image(checker))],
+    )
+    .unwrap();
+    let smooth = img(&smooth, "image");
+    assert!((at(&smooth, 3, 3) - 127.5).abs() < 0.01 && (at(&smooth, 4, 3) - 127.5).abs() < 0.01);
+}
+
+fn bright_spot(width: u32, height: u32, sx: u32, sy: u32) -> Image {
+    gray8(
+        width,
+        height,
+        |x, y| if (x, y) == (sx, sy) { 255 } else { 0 },
+    )
+}
+
+fn brightest(image: &Image) -> (u32, u32) {
+    let mut best = (0, 0, f64::MIN);
+    for y in 0..image.height() {
+        for x in 0..image.width() {
+            let v = at(image, x, y);
+            if v > best.2 {
+                best = (x, y, v);
+            }
+        }
+    }
+    (best.0, best.1)
+}
+
+#[test]
+fn an_affine_warp_moves_pixels_where_the_transform_says() {
+    let image = bright_spot(20, 10, 5, 3);
+    let warp = |t: Value, origin_x: f64| {
+        run(
+            "opencv.imgproc.warp_affine",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("transform", t),
+                ("width", Value::Int(40)),
+                ("height", Value::Int(20)),
+                ("origin_x", Value::Float(origin_x)),
+                (
+                    "interpolation",
+                    variant("opencv.warp_interpolation", "nearest"),
+                ),
+            ],
+        )
+        .unwrap()
+    };
+    // A translation by (10, 2).
+    let o = warp(
+        affine("image", "moved", [1.0, 0.0, 0.0, 1.0, 10.0, 2.0]),
+        0.0,
+    );
+    let moved = img(&o, "image");
+    assert_eq!(brightest(&moved), (15, 5));
+    assert_eq!(moved.frame(), "moved");
+    assert_eq!(
+        moved.source(),
+        image.source(),
+        "an affine warp keeps the acquisition"
+    );
+    let (sx, sy) = moved.spatial().to_source.apply(15.5, 5.5);
+    assert!((sx - 5.5).abs() < 1e-12 && (sy - 3.5).abs() < 1e-12);
+    assert!(matches!(out(&o, "affine_mapping"), Value::Bool(true)));
+    // A quarter turn, x' = −y, y' = x: (5.5, 3.5) → (−3.5, 5.5); origin −10.
+    let o = warp(
+        affine("image", "turned", [0.0, -1.0, 1.0, 0.0, 0.0, 0.0]),
+        -10.0,
+    );
+    assert_eq!(brightest(&img(&o, "image")), (6, 5));
+    // A transform from another frame is refused.
+    let error = run(
+        "opencv.imgproc.warp_affine",
+        &[
+            ("image", Value::Image(image)),
+            (
+                "transform",
+                affine("part", "x", [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
+            ),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("frame-mismatch"));
+}
+
+#[test]
+fn a_perspective_warp_rectifies_a_quadrilateral() {
+    // The homography from four image points to an 100 × 80 rectangle.
+    let quad = [(10.0, 15.0), (90.0, 5.0), (95.0, 95.0), (5.0, 85.0)];
+    let rect = [(0.0, 0.0), (100.0, 0.0), (100.0, 80.0), (0.0, 80.0)];
+    let o = run(
+        "std.homography.from_points",
+        &[
+            ("source", polygon(&quad, "image")),
+            ("target", polygon(&rect, "plane")),
+        ],
+    )
+    .unwrap();
+    let h = out(&o, "homography");
+    let coefficient = |name: &str| num(h.as_struct().unwrap().field(name).unwrap());
+    let hm: Vec<f64> = [
+        "h00", "h01", "h02", "h10", "h11", "h12", "h20", "h21", "h22",
+    ]
+    .iter()
+    .map(|n| coefficient(n))
+    .collect();
+    let to_plane = |x: f64, y: f64| {
+        let w = hm[6] * x + hm[7] * y + hm[8];
+        (
+            (hm[0] * x + hm[1] * y + hm[2]) / w,
+            (hm[3] * x + hm[4] * y + hm[5]) / w,
+        )
+    };
+    // The image shows the plane's rectangle [30, 70] × [20, 60] in bright.
+    let image = gray8(100, 100, |x, y| {
+        let (u, v) = to_plane(f64::from(x) + 0.5, f64::from(y) + 0.5);
+        if (30.0..70.0).contains(&u) && (20.0..60.0).contains(&v) {
+            255
+        } else {
+            0
+        }
+    });
+    let o = run(
+        "opencv.imgproc.warp_perspective",
+        &[
+            ("image", Value::Image(image.clone())),
+            ("transform", h),
+            ("width", Value::Int(100)),
+            ("height", Value::Int(80)),
+            (
+                "interpolation",
+                variant("opencv.warp_interpolation", "nearest"),
+            ),
+        ],
+    )
+    .unwrap();
+    let rectified = img(&o, "image");
+    assert_eq!(rectified.frame(), "plane");
+    assert_ne!(
+        rectified.source(),
+        image.source(),
+        "projective: a new acquisition"
+    );
+    assert!(matches!(out(&o, "affine_mapping"), Value::Bool(false)));
+    // Inside, outside and near the rectangle's edges (one pixel of slack
+    // for sampling): the rectangle is axis-aligned again.
+    let mut wrong = 0;
+    for v in 0..80u32 {
+        for u in 0..100u32 {
+            let (cu, cv) = (f64::from(u) + 0.5, f64::from(v) + 0.5);
+            let inside = (31.0..69.0).contains(&cu) && (21.0..59.0).contains(&cv);
+            let outside = !(29.0..71.0).contains(&cu) || !(19.0..61.0).contains(&cv);
+            let value = at(&rectified, u, v);
+            if (inside && value != 255.0) || (outside && value != 0.0) {
+                wrong += 1;
+            }
+        }
+    }
+    assert_eq!(wrong, 0);
+    let _ = Affine2::IDENTITY;
+}
+
+#[test]
+fn gradients_of_a_ramp_have_the_kernel_gain_and_the_right_direction() {
+    // A horizontal ramp of slope 2 and a vertical one.
+    let across = gray32f(16, 16, |x, _| 2.0 * x as f32);
+    let down = gray32f(16, 16, |_, y| 2.0 * y as f32);
+    let magnitude = |image: &Image, kernel: &'static str| {
+        let o = run(
+            "opencv.core.gradient_magnitude",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("kernel", variant("opencv.gradient_kernel", kernel)),
+            ],
+        )
+        .unwrap();
+        at(&img(&o, "image"), 8, 8)
+    };
+    // Sobel 3×3 gains 8, Scharr 32 (documented, not divided out).
+    assert!((magnitude(&across, "sobel_3") - 16.0).abs() < 1e-4);
+    assert!((magnitude(&across, "scharr") - 64.0).abs() < 1e-3);
+    let direction = |image: &Image| {
+        let o = run(
+            "opencv.core.gradient_direction",
+            &[("image", Value::Image(image.clone()))],
+        )
+        .unwrap();
+        at(&img(&o, "image"), 8, 8)
+    };
+    assert!(direction(&across).abs() < 0.5 || (direction(&across) - 360.0).abs() < 0.5);
+    assert!(
+        (direction(&down) - 90.0).abs() < 0.5,
+        "+y is 90° (clockwise on screen)"
+    );
+}
+
+#[test]
+fn statistics_thresholds_and_division_have_their_documented_values() {
+    let image = gray8(4, 1, |x, _| if x < 2 { 0 } else { 10 });
+    let o = run(
+        "opencv.core.mean_std_dev",
+        &[("image", Value::Image(image))],
+    )
+    .unwrap();
+    assert!((num(&out(&o, "mean")) - 5.0).abs() < 1e-12);
+    assert!(
+        (num(&out(&o, "std_dev")) - 5.0).abs() < 1e-12,
+        "population deviation"
+    );
+    // The triangle method on a dark background with a small bright object.
+    let scene = gray8(40, 40, |x, y| {
+        if (15..20).contains(&x) && (15..20).contains(&y) {
+            200
+        } else {
+            20 + ((x * 7 + y * 3) % 5) as u8
+        }
+    });
+    let o = run(
+        "opencv.imgproc.triangle_threshold",
+        &[("image", Value::Image(scene))],
+    )
+    .unwrap();
+    let level = num(&out(&o, "threshold"));
+    assert!((24.0..200.0).contains(&level), "level {level}");
+    let mask = img(&o, "image");
+    assert_eq!(at(&mask, 17, 17), 255.0);
+    assert_eq!(at(&mask, 2, 2), 0.0);
+    // A float division by zero is not finite, never a silent number.
+    let one = gray32f(2, 1, |_, _| 1.0);
+    let divisor = gray32f(2, 1, |x, _| x as f32);
+    let o = run(
+        "opencv.core.divide",
+        &[
+            ("image", Value::Image(one)),
+            ("other", Value::Image(divisor)),
+        ],
+    )
+    .unwrap();
+    let quotient = img(&o, "image");
+    assert!(!quotient.float_at(0, 0).unwrap().is_finite());
+    assert_eq!(quotient.float_at(1, 0), Some(1.0));
+}

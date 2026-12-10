@@ -6,8 +6,8 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Awaiting type support | Planned | Excluded | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| core | 220 | 336 | 52 | 19 | 0 | 12 | 1 | 52 | 136 |
-| imgproc | 125 | 146 | 8 | 21 | 16 | 5 | 8 | 11 | 64 |
+| core | 220 | 336 | 52 | 26 | 4 | 5 | 0 | 53 | 132 |
+| imgproc | 125 | 146 | 8 | 21 | 17 | 2 | 8 | 13 | 64 |
 
 ## Modules awaiting binding
 
@@ -42,25 +42,28 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::bitwise_not` | generated | `opencv.core.bitwise_not` |  |
 | `core::bitwise_or` | generated | `opencv.core.bitwise_or` |  |
 | `core::bitwise_xor` | generated | `opencv.core.bitwise_xor` |  |
-| `core::cartToPolar` | awaiting type |  | two outputs of a vector field; planned with gradient magnitude and direction |
+| `core::cartToPolar` | excluded |  | covered by magnitude and phase (opencv.core.gradient_magnitude, gradient_direction): two nodes with one output each are clearer than one with two |
 | `core::countNonZero` | generated, partial | `opencv.core.count_non_zero` | whole image, no region |
-| `core::dft` | awaiting type |  | complex spectra: needs a complex (two-channel float) image format |
+| `core::dft` | supported | `opencv.core.dft`, `opencv.core.spectrum_magnitude`, `opencv.core.frequency_filter` | complex spectra as two gray32f fields (real, imaginary) in the frame `frequency`; centring and normalisation explicit |
+| `core::divide` | generated | `opencv.core.divide` |  |
 | `core::extractChannel` | generated | `opencv.core.extract_channel` |  |
 | `core::flip` | generated | `opencv.core.flip` |  |
 | `core::gemm` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
 | `core::getNumThreads` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
-| `core::idft` | awaiting type |  | complex spectra: needs a complex (two-channel float) image format |
+| `core::idft` | supported | `opencv.core.inverse_dft` | real and imaginary gray32f fields; the imaginary residual is an output |
 | `core::inRange` | generated | `opencv.core.in_range` |  |
 | `core::invert` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
-| `core::magnitude` | awaiting type |  | takes the two parts of a complex spectrum |
+| `core::magnitude` | generated, partial | `opencv.core.gradient_magnitude` | first derivatives only; the kernel gain is not divided out |
 | `core::max` | generated | `opencv.core.maximum` |  |
 | `core::mean` | generated, partial | `opencv.core.mean` | single-channel images, no mask |
-| `core::meanStdDev` | planned |  | two results per channel; next statistics template |
-| `core::merge` | awaiting type |  | a variable number of image inputs: needs list-of-images inputs |
+| `core::meanStdDev` | generated, partial | `opencv.core.mean_std_dev` | single-channel images, no mask |
+| `core::merge` | supported | `opencv.core.merge_channels` | three gray8 planes (and alpha) of one placement to rgb8 or rgba8 |
 | `core::min` | generated | `opencv.core.minimum` |  |
 | `core::minMaxLoc` | generated, partial | `opencv.core.min_max` | values only; locations are not reported yet (they need a frame-aware point result) |
+| `core::multiply` | generated | `opencv.core.multiply` |  |
+| `core::norm` | generated, partial | `opencv.core.norm` | one image, no mask; the norm of a difference is Absolute Difference then Norm |
 | `core::normalize` | generated, partial | `opencv.core.normalize_range` | NORM_MINMAX on single-channel images; other norms and masks not exposed |
-| `core::phase` | awaiting type |  | takes the two parts of a complex spectrum |
+| `core::phase` | generated, partial | `opencv.core.gradient_direction` | about 0.3° accuracy (OpenCV's fast arctangent) |
 | `core::reduce` | awaiting type |  | row or column profiles as one-dimensional arrays |
 | `core::rotate` | generated | `opencv.core.rotate_90` |  |
 | `core::setBreakOnError` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
@@ -68,9 +71,10 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::setRNGSeed` | excluded |  | process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead |
 | `core::setUseOptimized` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
 | `core::solve` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
-| `core::split` | awaiting type |  | several image outputs from one node: needs a generator template for a variable number of outputs (Extract Channel covers one channel) |
+| `core::split` | supported | `opencv.core.split_channels` | rgb8 or rgba8 to gray8 planes, red first |
 | `core::subtract` | generated | `opencv.core.subtract` |  |
 | `core::theRNG` | excluded |  | process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead |
+| `core::transpose` | generated | `opencv.core.transpose` |  |
 | `core::useOptimized` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
 | `core::utils::copyMatAndDumpNamedArguments` | excluded |  | a self-test helper of the binding generator, not an image operation |
 | `core::utils::dumpBool` | excluded |  | a self-test helper of the binding generator, not an image operation |
@@ -140,7 +144,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::convexHull` | supported | `opencv.imgproc.convex_hull` | points returned (not indices); counter-clockwise order as OpenCV gives it |
 | `imgproc::convexityDefects` | planned |  | needs integer contours and hull indices; planned with contour defects on std.contour |
 | `imgproc::createCLAHE` | generated | `opencv.imgproc.clahe` |  |
-| `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only |
+| `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb`, `opencv.imgproc.rgb_to_hsv`, `opencv.imgproc.hsv_to_rgb`, `opencv.imgproc.rgb_to_hls`, `opencv.imgproc.hls_to_rgb`, `opencv.imgproc.rgb_to_lab`, `opencv.imgproc.lab_to_rgb`, `opencv.imgproc.rgb_to_ycrcb`, `opencv.imgproc.ycrcb_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet |
 | `imgproc::dilate` | generated | `opencv.imgproc.dilate` |  |
 | `imgproc::distanceTransform` | generated | `opencv.imgproc.distance_transform` |  |
 | `imgproc::drawContours` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
@@ -155,8 +159,8 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::fitEllipse` | partial | `opencv.imgproc.fit_ellipse` | there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered |
 | `imgproc::fitLine` | supported | `opencv.imgproc.fit_line` | 2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction |
 | `imgproc::floodFill` | planned |  | M6-E segmentation |
-| `imgproc::getAffineTransform` | awaiting type |  | returns an affine matrix: Matrix type (M6-F) |
-| `imgproc::getPerspectiveTransform` | awaiting type |  | returns a homography: Matrix type (M6-F) |
+| `imgproc::getAffineTransform` | excluded |  | computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV |
+| `imgproc::getPerspectiveTransform` | excluded |  | computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV |
 | `imgproc::grabCut` | planned |  | M6-E segmentation |
 | `imgproc::line` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::matchShapes` | supported | `opencv.imgproc.match_shapes` | polygons only (not images) |
@@ -174,7 +178,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::rectangle` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::remap` | awaiting type |  | two coordinate maps as images: needs a map type and non-affine spatial mapping |
 | `imgproc::resize` | generated | `opencv.imgproc.resize` |  |
-| `imgproc::threshold` | generated, partial | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold` | Otsu on gray8; the triangle method is open |
-| `imgproc::warpAffine` | generated, partial | `opencv.imgproc.rotate_about_centre` | rotation and scale about the centre; general affine matrices await the Matrix type |
-| `imgproc::warpPerspective` | awaiting type |  | a 3 × 3 homography input: needs the Matrix type (M6-F) and a projective spatial mapping (ImageSpatial is affine) |
+| `imgproc::threshold` | generated, partial | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold`, `opencv.imgproc.triangle_threshold` | Otsu on gray8; the triangle method is open; gray8 only |
+| `imgproc::warpAffine` | generated, partial | `opencv.imgproc.rotate_about_centre`, `opencv.imgproc.warp_affine` | rotation and scale about the centre; general affine matrices await the Matrix type; custom adapters: std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated) |
+| `imgproc::warpPerspective` | supported | `opencv.imgproc.warp_perspective` | std.homography; a truly projective result is a new acquisition in the target frame |
 | `imgproc::watershed` | planned |  | M6-E segmentation |

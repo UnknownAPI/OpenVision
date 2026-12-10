@@ -12,6 +12,12 @@ parameter resolved per node instance
 
 | Node | Inputs | Outputs | Behaviour |
 | --- | --- | --- | --- |
+| `std.affine2d.fields` | value: std.affine2d | from: String, to: String, a: Float, b: Float, c: Float, d: Float, tx: Float, ty: Float | The fields of an Affine Transform. |
+| `std.affine2d.from_points` | source: std.polygon, target: std.polygon | affine: std.affine2d | The affine transform taking the three vertices of Source exactly to those of Target, from Source's frame to Target's (`degenerate-transform` when collinear, `too-few-points` unless three each). docs/projective.md. |
+| `std.affine2d.from_transform` | transform: std.transform2d | affine: std.affine2d | The affine transform of a similarity (also an implicit conversion). |
+| `std.affine2d.invert` | affine: std.affine2d | inverse: std.affine2d | The inverse affine transform (`degenerate-transform` when singular). |
+| `std.affine2d.make` | from: String, to: String, a: Float = 1.0, b: Float = 0.0, c: Float = 0.0, d: Float = 1.0, tx: Float = 0.0, ty: Float = 0.0 | value: std.affine2d | Builds an Affine Transform: x' = a·x + b·y + tx, y' = c·x + d·y + ty. |
+| `std.affine2d.to_transform` | affine: std.affine2d, tolerance: Float = 1e-6 | transform: std.transform2d | The similarity an affine transform is, for a fixture; `not-a-similarity` when it shears, scales unevenly or mirrors. |
 | `std.angle.convert` | value: std.angle, unit: std.angle.unit = "rad" | value: std.angle | The same Angle expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
 | `std.angle.from_number` | number: Float, unit: std.angle.unit = "rad" | value: std.angle | Attaches a unit to a number, giving a Angle. |
 | `std.angle.to_number` | value: std.angle, unit: std.angle.unit = "rad" | number: Float | The magnitude of a Angle in the chosen unit, as a plain number. |
@@ -69,6 +75,13 @@ parameter resolved per node instance
 | `std.geometry.segment_properties` | segment: std.segment2d | length: Float, angle: std.angle, midpoint: std.point2d | The length of a segment, the angle of its direction from start to end (in (−180°, 180°]) and its midpoint. |
 | `std.geometry.translate` | point: std.point2d, offset: std.vector2d | point: std.point2d | The point moved by a vector. |
 | `std.geometry.vector_between` | from: std.point2d, to: std.point2d | vector: std.vector2d | The displacement from one point to another. |
+| `std.homography.compose` | first: std.homography, second: std.homography | homography: std.homography | First then Second (`frame-mismatch` unless they chain). |
+| `std.homography.fields` | value: std.homography | from: String, to: String, h00 … h22: Float | The fields of a Homography. |
+| `std.homography.from_points` | source: std.polygon, target: std.polygon | homography: std.homography | The homography taking the four vertices of Source exactly to those of Target, in Rust (no OpenCV needed); `degenerate-transform` when three points are collinear. docs/projective.md. |
+| `std.homography.invert` | homography: std.homography | inverse: std.homography | The inverse homography (`degenerate-transform` when singular). |
+| `std.homography.make` | from: String, to: String, h00 … h22: Float (identity by default) | value: std.homography | Builds a Homography (normalised to h22 = 1 where possible). Transforms and affine transforms convert to it implicitly. |
+| `std.homography.map_point` | homography: std.homography, point: std.point2d | point: std.point2d | The point in the `to` frame; `frame-mismatch` unless it is in `from`, `invalid-geometry` behind the projection. |
+| `std.homography.map_polygon` | homography: std.homography, polygon: std.polygon | polygon: std.polygon | Every vertex mapped into the `to` frame; fails like Map Point by Homography. |
 | `std.image.calibrate` | image: Image, calibration: std.calibration | image: Image | Attaches a calibration (the physical size of a unit of the image's frame) to the image, so viewers and agents can show physical lengths and areas. The pixels are shared. Fails with `calibration-mismatch` when the calibration is for another frame and `invalid-calibration` when it has no identity or no positive size. |
 | `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
 | `std.image.crop` | image: Image, rectangle: std.rectangle | image: Image | The pixels whose centres lie inside an axis-aligned rectangle given in the image's frame, clipped to the image. The crop keeps the frame and source and records its offset as its origin, so positions found in it are in the frame's coordinates. Fails with `roi-outside-image` when no pixel is covered and `frame-mismatch` when the rectangle is in another frame. |

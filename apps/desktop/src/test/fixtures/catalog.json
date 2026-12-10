@@ -2215,6 +2215,309 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Frames",
+        "description": "The fields of a Affine Transform.",
+        "display_name": "Affine Transform Fields",
+        "id": "std.affine2d.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Affine Transform",
+            "id": "value",
+            "type": "std.affine2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "description": "x' = a·x + b·y + tx.",
+            "display_name": "a",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "description": "x' = a·x + b·y + tx.",
+            "display_name": "b",
+            "id": "b",
+            "type": "core.float"
+          },
+          {
+            "description": "y' = c·x + d·y + ty.",
+            "display_name": "c",
+            "id": "c",
+            "type": "core.float"
+          },
+          {
+            "description": "y' = c·x + d·y + ty.",
+            "display_name": "d",
+            "id": "d",
+            "type": "core.float"
+          },
+          {
+            "description": "x' = a·x + b·y + tx.",
+            "display_name": "tx",
+            "id": "tx",
+            "type": "core.float"
+          },
+          {
+            "description": "y' = c·x + d·y + ty.",
+            "display_name": "ty",
+            "id": "ty",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The affine transform that takes the three vertices of Source exactly to the three vertices of Target, in order: from the frame of Source to the frame of Target. Fails with `degenerate-transform` when the source points are collinear.",
+        "display_name": "Affine from Three Points",
+        "id": "std.affine2d.from_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Source",
+            "id": "source",
+            "type": "std.polygon"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Target",
+            "id": "target",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Affine",
+            "id": "affine",
+            "type": "std.affine2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The affine transform of a similarity Transform (the same mapping, more general type). Usually not needed: a Transform converts implicitly.",
+        "display_name": "Affine from Transform",
+        "id": "std.affine2d.from_transform",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Affine",
+            "id": "affine",
+            "type": "std.affine2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The affine transform in the opposite direction, from `to` back to `from`. Fails with `degenerate-transform` when it collapses the plane.",
+        "display_name": "Invert Affine Transform",
+        "id": "std.affine2d.invert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Affine",
+            "id": "affine",
+            "type": "std.affine2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Inverse",
+            "id": "inverse",
+            "type": "std.affine2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "Builds a Affine Transform from its fields.",
+        "display_name": "Make Affine Transform",
+        "id": "std.affine2d.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "default": 1.0,
+            "description": "x' = a·x + b·y + tx.",
+            "display_name": "a",
+            "id": "a",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "x' = a·x + b·y + tx.",
+            "display_name": "b",
+            "id": "b",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "y' = c·x + d·y + ty.",
+            "display_name": "c",
+            "id": "c",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "y' = c·x + d·y + ty.",
+            "display_name": "d",
+            "id": "d",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "x' = a·x + b·y + tx.",
+            "display_name": "tx",
+            "id": "tx",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "y' = c·x + d·y + ty.",
+            "display_name": "ty",
+            "id": "ty",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Affine Transform",
+            "id": "value",
+            "type": "std.affine2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The similarity Transform (rotation, uniform scale, translation) an affine transform is, for a fixture or a pose. Fails with `not-a-similarity` when it shears, scales x and y differently or mirrors by more than Tolerance (relative to its scale).",
+        "display_name": "Affine to Transform",
+        "id": "std.affine2d.to_transform",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Affine",
+            "id": "affine",
+            "type": "std.affine2d"
+          },
+          {
+            "default": 1e-6,
+            "description": "Largest shear or scale difference accepted, relative to the scale.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.transform2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Quantities",
         "description": "The same Angle expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
         "display_name": "Convert Angle",
@@ -5306,6 +5609,395 @@
             "display_name": "Vector",
             "id": "vector",
             "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "First, then Second: from the `from` frame of First to the `to` frame of Second. Fails with `frame-mismatch` unless First ends where Second starts.",
+        "display_name": "Compose Homographies",
+        "id": "std.homography.compose",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "First",
+            "id": "first",
+            "type": "std.homography"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Second",
+            "id": "second",
+            "type": "std.homography"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Homography",
+            "id": "homography",
+            "type": "std.homography"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The fields of a Homography.",
+        "display_name": "Homography Fields",
+        "id": "std.homography.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Homography",
+            "id": "value",
+            "type": "std.homography"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "description": "x' = (h00·x + h01·y + h02) / w.",
+            "display_name": "h00",
+            "id": "h00",
+            "type": "core.float"
+          },
+          {
+            "description": "x' = (h00·x + h01·y + h02) / w.",
+            "display_name": "h01",
+            "id": "h01",
+            "type": "core.float"
+          },
+          {
+            "description": "x' = (h00·x + h01·y + h02) / w.",
+            "display_name": "h02",
+            "id": "h02",
+            "type": "core.float"
+          },
+          {
+            "description": "y' = (h10·x + h11·y + h12) / w.",
+            "display_name": "h10",
+            "id": "h10",
+            "type": "core.float"
+          },
+          {
+            "description": "y' = (h10·x + h11·y + h12) / w.",
+            "display_name": "h11",
+            "id": "h11",
+            "type": "core.float"
+          },
+          {
+            "description": "y' = (h10·x + h11·y + h12) / w.",
+            "display_name": "h12",
+            "id": "h12",
+            "type": "core.float"
+          },
+          {
+            "description": "w = h20·x + h21·y + h22.",
+            "display_name": "h20",
+            "id": "h20",
+            "type": "core.float"
+          },
+          {
+            "description": "w = h20·x + h21·y + h22.",
+            "display_name": "h21",
+            "id": "h21",
+            "type": "core.float"
+          },
+          {
+            "description": "w = h20·x + h21·y + h22.",
+            "display_name": "h22",
+            "id": "h22",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The homography that takes the four vertices of Source exactly to the four vertices of Target, in order (OpenCV's getPerspectiveTransform, in Rust): from the frame of Source to the frame of Target. Rectifying a quadrilateral: Source its corners, Target a rectangle. Fails with `degenerate-transform` when three points are collinear.",
+        "display_name": "Homography from Four Points",
+        "id": "std.homography.from_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Source",
+            "id": "source",
+            "type": "std.polygon"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Target",
+            "id": "target",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Homography",
+            "id": "homography",
+            "type": "std.homography"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The homography in the opposite direction, from `to` back to `from`. Affine transforms and Transforms convert implicitly. Fails with `degenerate-transform` when it is singular.",
+        "display_name": "Invert Homography",
+        "id": "std.homography.invert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Homography",
+            "id": "homography",
+            "type": "std.homography"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Inverse",
+            "id": "inverse",
+            "type": "std.homography"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "Builds a Homography from its fields.",
+        "display_name": "Make Homography",
+        "id": "std.homography.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform takes.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The frame of the coordinates the transform gives.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "default": 1.0,
+            "description": "x' = (h00·x + h01·y + h02) / w.",
+            "display_name": "h00",
+            "id": "h00",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "x' = (h00·x + h01·y + h02) / w.",
+            "display_name": "h01",
+            "id": "h01",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "x' = (h00·x + h01·y + h02) / w.",
+            "display_name": "h02",
+            "id": "h02",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "y' = (h10·x + h11·y + h12) / w.",
+            "display_name": "h10",
+            "id": "h10",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "y' = (h10·x + h11·y + h12) / w.",
+            "display_name": "h11",
+            "id": "h11",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "y' = (h10·x + h11·y + h12) / w.",
+            "display_name": "h12",
+            "id": "h12",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "w = h20·x + h21·y + h22.",
+            "display_name": "h20",
+            "id": "h20",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "w = h20·x + h21·y + h22.",
+            "display_name": "h21",
+            "id": "h21",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "w = h20·x + h21·y + h22.",
+            "display_name": "h22",
+            "id": "h22",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Homography",
+            "id": "value",
+            "type": "std.homography"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The point's position in the `to` frame. The point must be in the `from` frame (`frame-mismatch`); a point behind the projection fails with `invalid-geometry`. Affine transforms and Transforms convert implicitly.",
+        "display_name": "Map Point by Homography",
+        "id": "std.homography.map_point",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Homography",
+            "id": "homography",
+            "type": "std.homography"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Frames",
+        "description": "The polygon with every vertex mapped into the `to` frame (straight edges stay straight under a homography). Fails like Map Point by Homography.",
+        "display_name": "Map Polygon by Homography",
+        "id": "std.homography.map_polygon",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Homography",
+            "id": "homography",
+            "type": "std.homography"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
           }
         ],
         "type_params": [],
@@ -11422,6 +12114,80 @@
       "params": []
     },
     {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "An affine transform from frame `from` to frame `to`: x' = a·x + b·y + tx, y' = c·x + d·y + ty. Keeps straight lines and parallels; allows shear and different scales along x and y. A Transform (similarity) converts to it.",
+      "display_name": "Affine Transform",
+      "fields": [
+        {
+          "description": "The frame of the coordinates the transform takes.",
+          "display_name": "From",
+          "id": "from",
+          "type": "core.string"
+        },
+        {
+          "description": "The frame of the coordinates the transform gives.",
+          "display_name": "To",
+          "id": "to",
+          "type": "core.string"
+        },
+        {
+          "default": 1.0,
+          "description": "x' = a·x + b·y + tx.",
+          "display_name": "a",
+          "id": "a",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "x' = a·x + b·y + tx.",
+          "display_name": "b",
+          "id": "b",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "y' = c·x + d·y + ty.",
+          "display_name": "c",
+          "id": "c",
+          "type": "core.float"
+        },
+        {
+          "default": 1.0,
+          "description": "y' = c·x + d·y + ty.",
+          "display_name": "d",
+          "id": "d",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "x' = a·x + b·y + tx.",
+          "display_name": "tx",
+          "id": "tx",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "y' = c·x + d·y + ty.",
+          "display_name": "ty",
+          "id": "ty",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.affine2d",
+      "invariants": [
+        "The frames are valid frame names and the coefficients finite numbers."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
       "base_unit": "rad",
       "capabilities": {
         "comparable": true,
@@ -12096,6 +12862,101 @@
       "id": "std.frame_tree",
       "invariants": [
         "Every frame has at most one parent and the frames form no cycle."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A projective transform (perspective) from frame `from` to frame `to`: x' = (h00·x + h01·y + h02) / w, y' = (h10·x + h11·y + h12) / w with w = h20·x + h21·y + h22. Keeps straight lines, not parallels. Stored normalised (h22 = 1 where possible). A Transform or an Affine Transform converts to it.",
+      "display_name": "Homography",
+      "fields": [
+        {
+          "description": "The frame of the coordinates the transform takes.",
+          "display_name": "From",
+          "id": "from",
+          "type": "core.string"
+        },
+        {
+          "description": "The frame of the coordinates the transform gives.",
+          "display_name": "To",
+          "id": "to",
+          "type": "core.string"
+        },
+        {
+          "default": 1.0,
+          "description": "x' = (h00·x + h01·y + h02) / w.",
+          "display_name": "h00",
+          "id": "h00",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "x' = (h00·x + h01·y + h02) / w.",
+          "display_name": "h01",
+          "id": "h01",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "x' = (h00·x + h01·y + h02) / w.",
+          "display_name": "h02",
+          "id": "h02",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "y' = (h10·x + h11·y + h12) / w.",
+          "display_name": "h10",
+          "id": "h10",
+          "type": "core.float"
+        },
+        {
+          "default": 1.0,
+          "description": "y' = (h10·x + h11·y + h12) / w.",
+          "display_name": "h11",
+          "id": "h11",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "y' = (h10·x + h11·y + h12) / w.",
+          "display_name": "h12",
+          "id": "h12",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "w = h20·x + h21·y + h22.",
+          "display_name": "h20",
+          "id": "h20",
+          "type": "core.float"
+        },
+        {
+          "default": 0.0,
+          "description": "w = h20·x + h21·y + h22.",
+          "display_name": "h21",
+          "id": "h21",
+          "type": "core.float"
+        },
+        {
+          "default": 1.0,
+          "description": "w = h20·x + h21·y + h22.",
+          "display_name": "h22",
+          "id": "h22",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.homography",
+      "invariants": [
+        "The frames are valid frame names and the coefficients finite numbers, not all 0."
       ],
       "kind": "struct",
       "params": []

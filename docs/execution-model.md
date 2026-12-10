@@ -147,13 +147,14 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 
 | Code | Kind | Raised by | Meaning |
 | --- | --- | --- | --- |
-| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`); OpenCV two-image nodes; `std.segment.blobs` (intensity image); OpenCV contour nodes (a polygon with vertices of several frames, a point not in the polygon's frame) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain, or two images combined pixel by pixel are placed differently in their frame |
+| `frame-mismatch` | invalid_input | geometry, transform, homography, image and fixture nodes; OpenCV warps (a transform not from the image's frame); merged channels and spectrum parts placed differently; session placements (`literal_overlays`, `move_handle`); OpenCV two-image nodes; `std.segment.blobs` (intensity image); OpenCV contour nodes (a polygon with vertices of several frames, a point not in the polygon's frame) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain, or two images combined pixel by pixel are placed differently in their frame |
 | `format-mismatch` | invalid_input | OpenCV two-image nodes (`opencv.core.add`, `absolute_difference`, `bitwise_and` …) | the two images have different pixel formats; nothing is converted |
-| `size-mismatch` | invalid_input | OpenCV two-image nodes, `std.segment.blobs` (intensity image) | the two images have different sizes; nothing is resampled |
+| `size-mismatch` | invalid_input | OpenCV two-image nodes, `std.segment.blobs` (intensity image), `opencv.core.merge_channels`, colour conversions to RGB, `opencv.core.inverse_dft` (spectrum parts, Like) | the two images have different sizes; nothing is resampled |
 | `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
 | `frame-unreachable` | invalid_input | `std.frames.resolve` | the two frames have no common ancestor |
 | `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
-| `degenerate-transform` | invalid_input | `std.transform.from_points` | the points define no direction |
+| `degenerate-transform` | invalid_input | `std.transform.from_points`, `std.affine2d.from_points`/`invert`, `std.homography.from_points`/`invert`/`compose`, `opencv.imgproc.warp_affine`/`warp_perspective` | the points define no direction, three points are collinear, or a transform collapses the plane (it has no inverse) |
+| `not-a-similarity` | processing | `std.affine2d.to_transform` | the affine transform shears, scales x and y differently or mirrors beyond the tolerance |
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
 | `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` (as a candidate's problem) | a dynamic fixture is applied to an image of another acquisition |
@@ -167,7 +168,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-kernel-size` | invalid_input | OpenCV nodes with odd kernels (`opencv.imgproc.gaussian_blur`, `median_blur`, `adaptive_threshold`, `sobel`, `laplacian`) | the kernel size is even |
 | `invalid-range` | invalid_input | `opencv.core.in_range`, `std.segment.blobs` | Lower is above Upper; a filter minimum is above its maximum |
 | `too-few-points` | invalid_input | OpenCV contour nodes (`opencv.imgproc.fit_ellipse` needs 5, `fit_line` 2, `match_shapes` 3, others 1) | the polygon has fewer vertices than the operation needs |
-| `invalid-geometry` | invalid_input | OpenCV contour nodes | a vertex is not finite, or no ellipse or line fits the points |
+| `invalid-geometry` | invalid_input | OpenCV contour nodes; `std.homography.map_point`/`map_polygon` (processing) | a vertex is not finite, no ellipse or line fits the points, or a point lies behind a homography's projection |
 | `invalid-channel` | invalid_input | `opencv.core.extract_channel` | the alpha channel of an rgb8 image |
 | `invalid-distance-mask` | invalid_input | `opencv.imgproc.distance_transform` | the precise mask with a metric other than Euclidean |
 | `invalid-derivative-order` | invalid_input | `opencv.imgproc.sobel` | both orders are 0, an order is not below the kernel size, or above 2 with a kernel size of 1 |

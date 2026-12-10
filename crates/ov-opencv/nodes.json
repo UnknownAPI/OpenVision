@@ -394,6 +394,62 @@
           "description": "The fourth channel of rgba8 images."
         }
       ]
+    },
+    {
+      "id": "opencv.norm_type",
+      "name": "Norm",
+      "description": "Which norm of the pixel values (OpenCV `NormTypes`).",
+      "variants": [
+        {
+          "id": "l1",
+          "name": "L1",
+          "value": "core::NORM_L1",
+          "description": "Sum of absolute values."
+        },
+        {
+          "id": "l2",
+          "name": "L2",
+          "value": "core::NORM_L2",
+          "description": "Square root of the sum of squares."
+        },
+        {
+          "id": "infinity",
+          "name": "Maximum",
+          "value": "core::NORM_INF",
+          "description": "Largest absolute value."
+        }
+      ]
+    },
+    {
+      "id": "opencv.gradient_kernel",
+      "name": "Gradient Kernel",
+      "description": "The derivative kernel of a gradient.",
+      "variants": [
+        {
+          "id": "sobel_3",
+          "name": "Sobel 3×3",
+          "value": "3",
+          "description": "Sobel, 3×3."
+        },
+        {
+          "id": "sobel_5",
+          "name": "Sobel 5×5",
+          "value": "5",
+          "description": "Sobel, 5×5 (smoother)."
+        },
+        {
+          "id": "sobel_7",
+          "name": "Sobel 7×7",
+          "value": "7",
+          "description": "Sobel, 7×7 (smoothest)."
+        },
+        {
+          "id": "scharr",
+          "name": "Scharr 3×3",
+          "value": "imgproc::FILTER_SCHARR",
+          "description": "Scharr, 3×3 (more accurate rotation invariance)."
+        }
+      ]
     }
   ],
   "nodes": [
@@ -2202,6 +2258,317 @@
         }
       ],
       "call": "imgproc::distance_transform(src, &mut dst, {metric}, {mask}, core::CV_32F)"
+    },
+    {
+      "id": "opencv.core.gradient_magnitude",
+      "name": "Gradient Magnitude",
+      "description": "The magnitude √(dx² + dy²) of the image gradient from two first derivatives (OpenCV `cv::Sobel` or Scharr, then `cv::magnitude`), as a gray32f field of the input's size, frame and source: never clipped or turned into 8-bit (use Normalize Range or a heat map to display it). Its unit is intensity per pixel times the kernel's gain (Sobel 3×3: 8, Scharr: 32).",
+      "category": "OpenCV/Gradients",
+      "module": "core",
+      "operation": "magnitude",
+      "binding": "magnitude",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f"
+      ],
+      "output_format": "gray32f",
+      "params": [
+        {
+          "id": "kernel",
+          "name": "Kernel",
+          "type": "enum",
+          "enum": "opencv.gradient_kernel",
+          "default": "sobel_3",
+          "description": "The derivative kernel (Sobel sizes or Scharr)."
+        },
+        {
+          "id": "border",
+          "name": "Border",
+          "type": "enum",
+          "enum": "opencv.border",
+          "default": "reflect_101",
+          "advanced": true,
+          "description": "How pixels outside the image are taken."
+        }
+      ],
+      "prelude": [
+        "let mut dx = Mat::default();",
+        "let mut dy = Mat::default();",
+        "imgproc::sobel(src, &mut dx, core::CV_32F, 1, 0, {kernel}, 1.0, 0.0, {border}).map_err(opencv_error)?;",
+        "imgproc::sobel(src, &mut dy, core::CV_32F, 0, 1, {kernel}, 1.0, 0.0, {border}).map_err(opencv_error)?;"
+      ],
+      "call": "core::magnitude(&dx, &dy, &mut dst)",
+      "uniform": {
+        "in": 100,
+        "out": 0
+      },
+      "limits": "first derivatives only; the kernel gain is not divided out"
+    },
+    {
+      "id": "opencv.core.gradient_direction",
+      "name": "Gradient Direction",
+      "description": "The direction of the image gradient in degrees, 0 to 360, from two first derivatives (OpenCV `cv::Sobel` or Scharr, then `cv::phase`), as a gray32f field of the input's size, frame and source. Measured from the +x axis towards +y: clockwise on screen, since image y points down. Where the gradient is zero the direction is 0 and meaningless: mask it with Gradient Magnitude.",
+      "category": "OpenCV/Gradients",
+      "module": "core",
+      "operation": "phase",
+      "binding": "phase",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f"
+      ],
+      "output_format": "gray32f",
+      "params": [
+        {
+          "id": "kernel",
+          "name": "Kernel",
+          "type": "enum",
+          "enum": "opencv.gradient_kernel",
+          "default": "sobel_3",
+          "description": "The derivative kernel (Sobel sizes or Scharr)."
+        },
+        {
+          "id": "border",
+          "name": "Border",
+          "type": "enum",
+          "enum": "opencv.border",
+          "default": "reflect_101",
+          "advanced": true,
+          "description": "How pixels outside the image are taken."
+        }
+      ],
+      "prelude": [
+        "let mut dx = Mat::default();",
+        "let mut dy = Mat::default();",
+        "imgproc::sobel(src, &mut dx, core::CV_32F, 1, 0, {kernel}, 1.0, 0.0, {border}).map_err(opencv_error)?;",
+        "imgproc::sobel(src, &mut dy, core::CV_32F, 0, 1, {kernel}, 1.0, 0.0, {border}).map_err(opencv_error)?;"
+      ],
+      "call": "core::phase(&dx, &dy, &mut dst, true)",
+      "uniform": {
+        "in": 100,
+        "out": 0
+      },
+      "limits": "about 0.3° accuracy (OpenCV's fast arctangent)"
+    },
+    {
+      "id": "opencv.imgproc.triangle_threshold",
+      "name": "Triangle Threshold",
+      "description": "Thresholds a gray8 image at the level the triangle method chooses (OpenCV `cv::threshold` with THRESH_TRIANGLE): the level farthest from the line between the histogram's peak and its far end, suited to a small bright or dark object on a large background. The result is a gray8 mask (0/255) of the input's size, frame and source; the level chosen is a second output.",
+      "category": "OpenCV/Thresholding",
+      "module": "imgproc",
+      "operation": "threshold",
+      "binding": "threshold",
+      "formats": [
+        "gray8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "type",
+          "name": "Type",
+          "type": "enum",
+          "enum": "opencv.binary_type",
+          "default": "binary",
+          "description": "Which side becomes 255."
+        }
+      ],
+      "call": "imgproc::threshold(src, &mut dst, 0.0, 255.0, {type} | imgproc::THRESH_TRIANGLE)",
+      "pointwise": true,
+      "results": [
+        {
+          "id": "threshold",
+          "name": "Threshold",
+          "description": "The level the triangle method chose; pixels strictly above it are above.",
+          "type": "float",
+          "value": "returned"
+        }
+      ],
+      "limits": "gray8 only"
+    },
+    {
+      "id": "opencv.core.mean_std_dev",
+      "name": "Mean and Standard Deviation",
+      "description": "The mean and the (population) standard deviation of a single-channel image's pixels (OpenCV `cv::meanStdDev`), in the pixel values' own units.",
+      "category": "OpenCV/Statistics",
+      "module": "core",
+      "operation": "meanStdDev",
+      "binding": "mean_std_dev",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32s",
+        "gray32f"
+      ],
+      "output_format": "same",
+      "params": [],
+      "image_output": false,
+      "prelude": [
+        "let mut mean = core::Vector::<f64>::new();",
+        "let mut deviation = core::Vector::<f64>::new();"
+      ],
+      "call": "core::mean_std_dev(src, &mut mean, &mut deviation, &core::no_array())",
+      "results": [
+        {
+          "id": "mean",
+          "name": "Mean",
+          "description": "The mean of all pixels.",
+          "type": "float",
+          "value": "mean.get(0).map_err(opencv_error)?"
+        },
+        {
+          "id": "std_dev",
+          "name": "Standard Deviation",
+          "description": "The population standard deviation (divided by the pixel count).",
+          "type": "float",
+          "value": "deviation.get(0).map_err(opencv_error)?"
+        }
+      ],
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "results": {
+          "mean": 100,
+          "std_dev": 0
+        }
+      },
+      "limits": "single-channel images, no mask"
+    },
+    {
+      "id": "opencv.core.norm",
+      "name": "Norm",
+      "description": "The L1, L2 or maximum norm of a single-channel image's pixel values (OpenCV `cv::norm`): a measure of how much signal a difference image holds.",
+      "category": "OpenCV/Statistics",
+      "module": "core",
+      "operation": "norm",
+      "binding": "norm",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32s",
+        "gray32f"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "type",
+          "name": "Norm",
+          "type": "enum",
+          "enum": "opencv.norm_type",
+          "default": "l2",
+          "description": "Which norm."
+        }
+      ],
+      "image_output": false,
+      "call": "core::norm(src, {type}, &core::no_array())",
+      "results": [
+        {
+          "id": "norm",
+          "name": "Norm",
+          "description": "The norm, in the pixel values' units.",
+          "type": "float",
+          "value": "returned"
+        }
+      ],
+      "pointwise": true,
+      "limits": "one image, no mask; the norm of a difference is Absolute Difference then Norm"
+    },
+    {
+      "id": "opencv.core.multiply",
+      "name": "Multiply",
+      "description": "Image × Other × Scale pixel by pixel (OpenCV `cv::multiply`), saturated for 8- and 16-bit images (rounded to the nearest integer): gain maps, masking by a 0/1 image.",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "multiply",
+      "binding": "multiply",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "scale",
+          "name": "Scale",
+          "type": "float",
+          "default": 1,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Multiplies every product."
+        }
+      ],
+      "call": "core::multiply(src, src2, &mut dst, {scale}, -1)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second factor: the same format, size and placement."
+      }
+    },
+    {
+      "id": "opencv.core.divide",
+      "name": "Divide",
+      "description": "Image × Scale / Other pixel by pixel (OpenCV `cv::divide`), saturated for 8- and 16-bit images. A division by zero gives 0 for integer images; for gray32f it follows IEEE 754 (±infinity or NaN, read as no value), never a silent finite number.",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "divide",
+      "binding": "divide2",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "scale",
+          "name": "Scale",
+          "type": "float",
+          "default": 1,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Multiplies every numerator."
+        }
+      ],
+      "call": "core::divide2(src, src2, &mut dst, {scale}, -1)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The divisor: the same format, size and placement."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 2
+      }
+    },
+    {
+      "id": "opencv.core.transpose",
+      "name": "Transpose",
+      "description": "Swaps rows and columns (OpenCV `cv::transpose`): pixel (x, y) moves to (y, x). The result stays in the input's frame, placed so that every pixel is where it was.",
+      "category": "OpenCV/Geometry",
+      "module": "core",
+      "operation": "transpose",
+      "binding": "transpose",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32s",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::transpose(src, &mut dst)",
+      "geometry": "Affine2 { a: 0.0, b: 1.0, c: 1.0, d: 0.0, tx: 0.0, ty: 0.0 }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
     }
   ]
 }

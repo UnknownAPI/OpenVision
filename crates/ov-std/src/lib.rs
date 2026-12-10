@@ -18,6 +18,7 @@ pub mod measure;
 mod overlays;
 #[cfg(test)]
 mod ownership_tests;
+pub mod projective;
 pub mod quantities;
 pub mod raster_overlays;
 pub mod regions;
@@ -56,6 +57,7 @@ impl Extension for StdExtension {
         quantities::register(registrar)?;
         geometry::register(registrar)?;
         frames::register(registrar)?;
+        projective::register(registrar)?;
         fixtures::register(registrar)?;
         regions::register(registrar)?;
         measure::register(registrar)?;

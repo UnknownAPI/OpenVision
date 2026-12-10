@@ -1709,3 +1709,284 @@ fn opencv_imgproc_distance_transform_refuses_other_formats() {
     assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
 }
 
+#[test]
+fn opencv_core_gradient_magnitude_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.gradient_magnitude", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), PixelFormat::Gray32F, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_gradient_magnitude_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.core.gradient_magnitude", format, None);
+    }
+}
+
+#[test]
+fn opencv_core_gradient_magnitude_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        let outputs = run_outputs("opencv.core.gradient_magnitude", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&image_in(&outputs), 0.0, format);
+    }
+}
+
+#[test]
+fn opencv_core_gradient_magnitude_refuses_other_formats() {
+    let error = run_outputs("opencv.core.gradient_magnitude", &image_of(PixelFormat::Gray32S), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_core_gradient_direction_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.gradient_direction", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), PixelFormat::Gray32F, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_gradient_direction_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.core.gradient_direction", format, None);
+    }
+}
+
+#[test]
+fn opencv_core_gradient_direction_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        let outputs = run_outputs("opencv.core.gradient_direction", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&image_in(&outputs), 0.0, format);
+    }
+}
+
+#[test]
+fn opencv_core_gradient_direction_refuses_other_formats() {
+    let error = run_outputs("opencv.core.gradient_direction", &image_of(PixelFormat::Gray32S), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_imgproc_triangle_threshold_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.imgproc.triangle_threshold", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        result_in(&outputs, "threshold");
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_triangle_threshold_ignores_row_padding() {
+    for format in [PixelFormat::Gray8] {
+        assert_padding_is_ignored("opencv.imgproc.triangle_threshold", format, None);
+    }
+}
+
+#[test]
+fn opencv_imgproc_triangle_threshold_refuses_other_formats() {
+    let error = run_outputs("opencv.imgproc.triangle_threshold", &image_of(PixelFormat::Gray16), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_core_mean_std_dev_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.mean_std_dev", &input, &[]).unwrap();
+        result_in(&outputs, "mean");
+        result_in(&outputs, "std_dev");
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_mean_std_dev_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.core.mean_std_dev", format, None);
+    }
+}
+
+#[test]
+fn opencv_core_mean_std_dev_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F] {
+        let outputs = run_outputs("opencv.core.mean_std_dev", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_result(&outputs, "mean", 100.0, format);
+        assert_result(&outputs, "std_dev", 0.0, format);
+    }
+}
+
+#[test]
+fn opencv_core_mean_std_dev_refuses_other_formats() {
+    let error = run_outputs("opencv.core.mean_std_dev", &image_of(PixelFormat::Rgb8), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_core_norm_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.norm", &input, &[]).unwrap();
+        result_in(&outputs, "norm");
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_norm_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.core.norm", format, None);
+    }
+}
+
+#[test]
+fn opencv_core_norm_refuses_other_formats() {
+    let error = run_outputs("opencv.core.norm", &image_of(PixelFormat::Rgb8), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_core_multiply_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.multiply", &input, &[("other", Value::Image(second_of(format, 0, 0)))]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_multiply_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8] {
+        assert_padding_is_ignored("opencv.core.multiply", format, Some("other"));
+    }
+}
+
+#[test]
+fn opencv_core_multiply_refuses_a_parameter_out_of_range() {
+    let error = run_outputs("opencv.core.multiply", &image_of(PixelFormat::Gray8), &[("other", Value::Image(second_of(PixelFormat::Gray8, 0, 0))), ("scale", Value::Float(2000001.0))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("value-out-of-range"), "{error:?}");
+}
+
+#[test]
+fn opencv_core_multiply_refuses_other_formats() {
+    let error = run_outputs("opencv.core.multiply", &image_of(PixelFormat::Gray32S), &[("other", Value::Image(second_of(PixelFormat::Gray8, 0, 0)))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_core_multiply_refuses_images_that_are_not_aligned() {
+    assert_alignment_is_required("opencv.core.multiply", PixelFormat::Gray8, "other");
+}
+
+#[test]
+fn opencv_core_divide_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.divide", &input, &[("other", Value::Image(second_of(format, 0, 0)))]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_divide_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8] {
+        assert_padding_is_ignored("opencv.core.divide", format, Some("other"));
+    }
+}
+
+#[test]
+fn opencv_core_divide_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8] {
+        let outputs = run_outputs("opencv.core.divide", &uniform_of(format, 100.0), &[("other", Value::Image(second_of(format, 0, 0)))]).unwrap();
+        assert_uniform(&image_in(&outputs), 2.0, format);
+    }
+}
+
+#[test]
+fn opencv_core_divide_refuses_a_parameter_out_of_range() {
+    let error = run_outputs("opencv.core.divide", &image_of(PixelFormat::Gray8), &[("other", Value::Image(second_of(PixelFormat::Gray8, 0, 0))), ("scale", Value::Float(2000001.0))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("value-out-of-range"), "{error:?}");
+}
+
+#[test]
+fn opencv_core_divide_refuses_other_formats() {
+    let error = run_outputs("opencv.core.divide", &image_of(PixelFormat::Gray32S), &[("other", Value::Image(second_of(PixelFormat::Gray8, 0, 0)))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_core_divide_refuses_images_that_are_not_aligned() {
+    assert_alignment_is_required("opencv.core.divide", PixelFormat::Gray8, "other");
+}
+
+#[test]
+fn opencv_core_transpose_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.transpose", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_transpose_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.core.transpose", format, None);
+    }
+}
+
+#[test]
+fn opencv_core_transpose_places_its_result_where_the_pixels_came_from() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_square_in_place("opencv.core.transpose", format);
+    }
+}
+
+#[test]
+fn opencv_core_transpose_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        let outputs = run_outputs("opencv.core.transpose", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&image_in(&outputs), 100.0, format);
+    }
+}
+

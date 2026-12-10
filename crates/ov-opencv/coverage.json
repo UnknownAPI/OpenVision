@@ -88,14 +88,27 @@
     {
       "module": "core",
       "operation": "cartToPolar",
-      "status": "awaiting type",
-      "reason": "two outputs of a vector field; planned with gradient magnitude and direction"
+      "status": "excluded",
+      "reason": "covered by magnitude and phase (opencv.core.gradient_magnitude, gradient_direction): two nodes with one output each are clearer than one with two"
     },
     {
       "module": "core",
       "operation": "dft",
-      "status": "awaiting type",
-      "reason": "complex spectra: needs a complex (two-channel float) image format"
+      "nodes": [
+        "opencv.core.dft",
+        "opencv.core.spectrum_magnitude",
+        "opencv.core.frequency_filter"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "complex spectra as two gray32f fields (real, imaginary) in the frame `frequency`; centring and normalisation explicit",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_fourier_transform_round_trips_and_finds_a_frequency",
+        "a_frequency_filter_keeps_the_mean_or_removes_it"
+      ]
     },
     {
       "module": "core",
@@ -112,8 +125,16 @@
     {
       "module": "core",
       "operation": "idft",
-      "status": "awaiting type",
-      "reason": "complex spectra: needs a complex (two-channel float) image format"
+      "node": "opencv.core.inverse_dft",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "real and imaginary gray32f fields; the imaginary residual is an output",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_fourier_transform_round_trips_and_finds_a_frequency"
+      ]
     },
     {
       "module": "core",
@@ -123,33 +144,23 @@
     },
     {
       "module": "core",
-      "operation": "magnitude",
-      "status": "awaiting type",
-      "reason": "takes the two parts of a complex spectrum"
-    },
-    {
-      "module": "core",
-      "operation": "meanStdDev",
-      "status": "planned",
-      "reason": "two results per channel; next statistics template"
-    },
-    {
-      "module": "core",
       "operation": "merge",
-      "status": "awaiting type",
-      "reason": "a variable number of image inputs: needs list-of-images inputs"
+      "node": "opencv.core.merge_channels",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "three gray8 planes (and alpha) of one placement to rgb8 or rgba8",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "channels_split_and_merge_in_port_order"
+      ]
     },
     {
       "module": "core",
       "operation": "PCACompute",
       "status": "awaiting type",
       "reason": "general matrices: needs the Matrix type of M6-F"
-    },
-    {
-      "module": "core",
-      "operation": "phase",
-      "status": "awaiting type",
-      "reason": "takes the two parts of a complex spectrum"
     },
     {
       "module": "core",
@@ -190,8 +201,16 @@
     {
       "module": "core",
       "operation": "split",
-      "status": "awaiting type",
-      "reason": "several image outputs from one node: needs a generator template for a variable number of outputs (Extract Channel covers one channel)"
+      "node": "opencv.core.split_channels",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "rgb8 or rgba8 to gray8 planes, red first",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "channels_split_and_merge_in_port_order"
+      ]
     },
     {
       "module": "core",
@@ -608,6 +627,29 @@
     },
     {
       "module": "imgproc",
+      "operation": "cvtColor",
+      "nodes": [
+        "opencv.imgproc.rgb_to_hsv",
+        "opencv.imgproc.hsv_to_rgb",
+        "opencv.imgproc.rgb_to_hls",
+        "opencv.imgproc.hls_to_rgb",
+        "opencv.imgproc.rgb_to_lab",
+        "opencv.imgproc.lab_to_rgb",
+        "opencv.imgproc.rgb_to_ycrcb",
+        "opencv.imgproc.ycrcb_to_rgb"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "colour_spaces_have_documented_ranges_and_round_trip"
+      ],
+      "parameters": "HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet"
+    },
+    {
+      "module": "imgproc",
       "operation": "drawContours",
       "status": "excluded",
       "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
@@ -688,14 +730,14 @@
     {
       "module": "imgproc",
       "operation": "getAffineTransform",
-      "status": "awaiting type",
-      "reason": "returns an affine matrix: Matrix type (M6-F)"
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV"
     },
     {
       "module": "imgproc",
       "operation": "getPerspectiveTransform",
-      "status": "awaiting type",
-      "reason": "returns a homography: Matrix type (M6-F)"
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV"
     },
     {
       "module": "imgproc",
@@ -836,9 +878,31 @@
     },
     {
       "module": "imgproc",
+      "operation": "warpAffine",
+      "node": "opencv.imgproc.warp_affine",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "an_affine_warp_moves_pixels_where_the_transform_says"
+      ]
+    },
+    {
+      "module": "imgproc",
       "operation": "warpPerspective",
-      "status": "awaiting type",
-      "reason": "a 3 × 3 homography input: needs the Matrix type (M6-F) and a projective spatial mapping (ImageSpatial is affine)"
+      "node": "opencv.imgproc.warp_perspective",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "std.homography; a truly projective result is a new acquisition in the target frame",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "a_perspective_warp_rectifies_a_quadrilateral"
+      ]
     },
     {
       "module": "imgproc",
