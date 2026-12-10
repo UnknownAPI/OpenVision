@@ -62,22 +62,44 @@ jobs:
     runs-on: windows-latest
     env:
       OV_OPENCV_ROOT: ${{ github.workspace }}/../opencv-install/x64-windows-static-md
-      # libclang generates the bindings. Pinned: the runner's own LLVM can be
-      # older than its MSVC headers accept (STL1000 needs Clang 22 or newer).
+      # libclang generates the bindings. Pinned, with the checksum GitHub
+      # publishes for the official release archive: the runner's own LLVM can
+      # be older than its MSVC headers accept (STL1000 needs Clang 22 or newer).
       OV_LLVM_VERSION: 23.1.7
+      OV_LLVM_SHA256: 3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Pinned LLVM (libclang)
-        run: choco upgrade llvm --version="$OV_LLVM_VERSION" --allow-downgrade -y --no-progress
+      - name: Cached LLVM
+        id: llvm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/../llvm
+          key: llvm-${{ env.OV_LLVM_VERSION }}-x86_64-pc-windows-msvc-${{ env.OV_LLVM_SHA256 }}
+      - name: Pinned LLVM (libclang), checksum verified
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        run: |
+          name="clang+llvm-$OV_LLVM_VERSION-x86_64-pc-windows-msvc"
+          curl -fsSL -o "$RUNNER_TEMP/llvm.tar.xz" \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$OV_LLVM_VERSION/$name.tar.xz"
+          echo "$OV_LLVM_SHA256  $RUNNER_TEMP/llvm.tar.xz" | sha256sum -c -
+          mkdir -p "$GITHUB_WORKSPACE/../llvm"
+          tar -xJf "$RUNNER_TEMP/llvm.tar.xz" -C "$GITHUB_WORKSPACE/../llvm" --strip-components=1
+      - name: Keep LLVM
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/../llvm
+          key: ${{ steps.llvm-cache.outputs.cache-primary-key }}
       - name: Toolchain
         run: |
-          echo "OV_LLVM_BIN=C:/Program Files/LLVM/bin" >> "$GITHUB_ENV"
-          test -f "/c/Program Files/LLVM/bin/libclang.dll"
-          "/c/Program Files/LLVM/bin/clang" --version | head -1
-          "/c/Program Files/LLVM/bin/clang" --version | grep -q "version $OV_LLVM_VERSION"
+          llvm="$(cygpath -m "$GITHUB_WORKSPACE/../llvm")"
+          echo "OV_LLVM_BIN=$llvm/bin" >> "$GITHUB_ENV"
+          test -f "$llvm/bin/libclang.dll"
+          "$llvm/bin/clang" --version | head -1
+          "$llvm/bin/clang" --version | grep -q "version $OV_LLVM_VERSION"
           cmake --version | head -1
       # Restored and saved apart, so that a build of OpenCV is kept even when
       # a later step fails.
@@ -141,6 +163,7 @@ jobs:
       - name: End-to-end OpenCV edges
         env:
           OV_E2E_CONNECT_MS: 90000
+          OV_E2E_EXPECT: opencv
         run: node apps/desktop/e2e/opencv.mjs
       - name: End-to-end screenshots
         if: always()
@@ -324,6 +347,12 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/rasters.mjs
+      - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+          OV_E2E_EXPECT: core
+        run: node apps/desktop/e2e/opencv.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4
