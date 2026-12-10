@@ -177,6 +177,105 @@ jobs:
           path: apps/desktop/e2e/output
           if-no-files-found: ignore
 
+  # OpenCV on Linux and macOS: the same pinned manifest built with vcpkg
+  # (static), the same Rust checks, and the desktop application compiled
+  # with OpenCV. Compilation only: no graphical end-to-end run here (the
+  # scenarios need WebView2, i.e. Windows).
+  opencv-unix:
+    name: OpenCV (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            triplet: x64-linux
+          - os: macos-latest
+            triplet: arm64-osx
+    env:
+      OV_OPENCV_ROOT: ${{ github.workspace }}/../opencv-install/${{ matrix.triplet }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system libraries (libclang, Tauri)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev clang libwebkit2gtk-4.1-dev build-essential \
+            curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Toolchain
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            llvm="$(llvm-config --libdir 2>/dev/null || ls -d /usr/lib/llvm-*/lib | sort -V | tail -1)"
+            echo "OV_LLVM_BIN=$llvm" >> "$GITHUB_ENV"
+            ls "$llvm"/libclang*.so*
+          fi
+          clang --version | head -1
+          cmake --version | head -1
+      - name: Cached OpenCV
+        id: opencv-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/../opencv-install
+          key: opencv-${{ matrix.triplet }}-${{ hashFiles('native/opencv/vcpkg.json') }}
+      - name: Build OpenCV from the pinned manifest
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        run: |
+          baseline=$(node -p "require('./native/opencv/vcpkg.json')['builtin-baseline']")
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          cd native/opencv
+          "$RUNNER_TEMP/vcpkg/vcpkg" install --triplet ${{ matrix.triplet }} \
+            --x-install-root="$GITHUB_WORKSPACE/../opencv-install"
+      - name: Keep the OpenCV build
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/../opencv-install
+          key: ${{ steps.opencv-cache.outputs.cache-primary-key }}
+      - name: The pinned OpenCV is installed
+        run: |
+          grep -E "define CV_VERSION_(MAJOR|MINOR|REVISION) " "$OV_OPENCV_ROOT/include/opencv4/opencv2/core/version.hpp"
+          ls "$OV_OPENCV_ROOT/lib"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: opencv
+      - name: Clippy with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo clippy -p ov-opencv -p ov-cli -p ov-mcp --all-targets --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv -- -D warnings
+      - name: Tests with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo test -p ov-opencv -p ov-cli -p ov-mcp -p ov-session --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv
+      - name: OpenCV example suite
+        run: |
+          . native/opencv/env.sh
+          cargo run -p ov-cli --features opencv -- test examples/opencv-edges/opencv_edges.ovtest.json
+      - name: Runtime libraries of the CLI with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo build -p ov-cli --features opencv
+          if [ "$RUNNER_OS" = Linux ]; then ldd target/debug/ov; else otool -L target/debug/ov; fi
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Compile the desktop application with OpenCV (no graphical run)
+        working-directory: apps/desktop
+        run: |
+          . ../../native/opencv/env.sh
+          pnpm install --frozen-lockfile
+          pnpm build
+          cargo build -p ov-desktop --features opencv
+
   # Type checking, unit and component tests and the production bundle of the
   # frontend. Needs no Rust: the tests run on fixtures that the headless job
   # proves identical to real backend output.
