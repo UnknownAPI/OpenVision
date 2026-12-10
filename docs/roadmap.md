@@ -465,13 +465,13 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 | 31 | Feature detection works | partial | ORB, SIFT, AKAZE, BRISK (with descriptors), FAST and Shi-Tomasi/Harris corners (`crates/ov-opencv/src/features.rs`; calib3d, features2d, flann and video now bound) → `std.keypoint` in the frame, `std.descriptors` (ADR 0040); masks, limits, `std.features.select`. Ground-truth test: each descriptor detector recovers a known similarity (corner error 0.13–1.22 px, docs/features.md). Not yet: desktop scenario, MCP example, 4K timings |
 | 32 | Feature matching works | partial | `std.features.match` (Rust, exact: Hamming/L2/L1/cosine, kNN, ratio test, cross-check, maximum distance, comparison limit; `incompatible-descriptors` between unlike sets) and `std.features.matched_points`; tests in ov-std and with every detector. Not yet: FLANN (planned in coverage.json), match overlays across two views |
 | 33 | Image registration works | partial | `std.features.estimate_transform` (seeded RANSAC: translation, rigid, similarity, affine, homography; refit; failures as invalid results), `opencv.imgproc.phase_correlate` (6.52/3.19 for 6.5/3.25), `opencv.video.find_transform_ecc` (affine corner error 0.08 px); one `std.registration` contract with validity, inliers, residuals and failure codes. Not yet: a fixture example from a registration, desktop linked-view scenario |
-| 34 | Reusable pattern model resources exist | open |  |
-| 35 | Pattern preparation is separated from runtime matching | open |  |
-| 36 | Intensity-based pattern matching works | open |  |
-| 37 | Rotation-aware matching works within documented limits | open |  |
+| 34 | Reusable pattern model resources exist | partial | `std.pattern_model` (ADR 0041): name, version, algorithm, frame, template and mask in the model frame, origin, region, source, FNV-1a checksum; no native object. Not yet: a model file and loader (resource contract) |
+| 35 | Pattern preparation is separated from runtime matching | done | `std.pattern.train` prepares and checks the model; `opencv.imgproc.find_pattern` only matches it; tests in ov-std and crates/ov-opencv/tests/pattern.rs |
+| 36 | Intensity-based pattern matching works | partial | `opencv.imgproc.find_pattern`: masked TM_CCOEFF_NORMED, NMS, subpixel position; three instances found at ≤ 0.18 px (docs/pattern-matching.md). Not yet: pyramids, 4K timings |
+| 37 | Rotation-aware matching works within documented limits | partial | angle and scale grid (bounded by Maximum Poses) with angle refinement: ≤ 0.55° on a 2° grid; 1.36° when the scale is searched too (documented limit) |
 | 38 | Initial geometric matching is evaluated and implemented where justified | open |  |
-| 39 | Multiple pattern matches can be represented | open |  |
-| 40 | Pattern results can create dynamic fixtures | open |  |
+| 39 | Multiple pattern matches can be represented | done | `List<std.pattern_match>` best first with rank, NMS across poses, `best`, `found`, `count`; nothing found is a result |
+| 40 | Pattern results can create dynamic fixtures | partial | a match's `pose` (`std.transform2d`, model frame → image frame) builds a fixture with `std.fixture.make` (tested). Not yet: a fixtured example workflow |
 | 41 | Professional calipers work | open |  |
 | 42 | Edge polarity and selection policies work | open |  |
 | 43 | Actual intensity and gradient profiles are inspectable | open |  |

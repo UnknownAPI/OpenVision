@@ -12,6 +12,7 @@ pub mod frames;
 mod functions;
 pub mod geometry;
 mod image;
+pub mod pattern;
 pub use image::{read_image, read_image_with};
 mod logic;
 mod math;
@@ -67,6 +68,7 @@ impl Extension for StdExtension {
         raster_overlays::register(registrar);
         segmentation::register(registrar)?;
         features::register(registrar)?;
+        pattern::register(registrar)?;
         Ok(())
     }
 }

@@ -184,6 +184,9 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `too-many-comparisons` | invalid_input | `std.features.match` | Query × Train exceeds Maximum Comparisons |
 | `invalid-match-index` | invalid_input | `std.features.matched_points` | a match refers to a keypoint outside its list |
 | `unsupported-model` | invalid_input | `opencv.video.find_transform_ecc` | a registration model the method cannot estimate (similarity for ECC) |
+| `pattern-too-small` | invalid_input | `std.pattern.train` | the training region gives a template under 8 × 8 pixels |
+| `pattern-without-contrast` | invalid_input | `std.pattern.train` | the template's used pixels are (nearly) uniform, so correlation is undefined |
+| `too-many-poses` | invalid_input | `opencv.imgproc.find_pattern` | angles × scales exceed Maximum Poses |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |

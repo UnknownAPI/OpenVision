@@ -161,6 +161,11 @@ parameter resolved per node instance
 | `std.optional.require` | optional: Optional<T> | value: T | The held value. Fails when there is none, which makes everything that depends on it invalid rather than rejected. |
 | `std.optional.some` | value: T | optional: Optional<T> | An optional that holds the value. |
 | `std.optional.unwrap_or` | optional: Optional<T>, fallback: T | value: T | The held value, or Fallback when there is none. |
+| `std.pattern.train` | image: Image, region: std.rectangle, origin: Optional<std.point2d>, mask: Optional<Image>, name = pattern, frame = pattern, version = 1 | model: std.pattern_model | Prepares a pattern model (gray8; `pattern-too-small`, `pattern-without-contrast`). docs/pattern-matching.md. |
+| `std.pattern_match.fields` | value: std.pattern_match | model, position, angle, scale, score, pose: std.transform2d, rank | The fields of a pattern match (drawn as axes with the score). |
+| `std.pattern_match.make` | model, position, angle, scale, score, pose, rank | value: std.pattern_match | Builds a pattern match. |
+| `std.pattern_model.fields` | value: std.pattern_model | name, version, algorithm, frame, template: Image, mask: Optional<Image>, origin, region, source, checksum | The fields of a pattern model (ADR 0041). |
+| `std.pattern_model.make` | name, version, algorithm, frame, template, mask, origin, region, source, checksum | value: std.pattern_model | Builds a pattern model. |
 | `std.pixel_area.convert` | value: std.pixel_area, unit: std.pixel_area.unit = "px2" | value: std.pixel_area | The same Pixel Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown. |
 | `std.pixel_area.from_number` | number: Float, unit: std.pixel_area.unit = "px2" | value: std.pixel_area | Attaches a unit to a number, giving a Pixel Area. |
 | `std.pixel_area.to_number` | value: std.pixel_area, unit: std.pixel_area.unit = "px2" | number: Float | The magnitude of a Pixel Area in the chosen unit, as a plain number. |

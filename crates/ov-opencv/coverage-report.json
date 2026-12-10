@@ -1583,8 +1583,12 @@
           "strategy": "custom adapter"
         },
         "matchTemplate": {
-          "reason": "M6-F pattern matching",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.find_pattern"
+          ],
+          "parameters": "TM_CCOEFF_NORMED with the model mask over a bounded grid of angles and scales; NMS, subpixel position and angle; other methods not offered",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "medianBlur": {
           "nodes": [

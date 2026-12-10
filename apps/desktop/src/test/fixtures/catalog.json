@@ -9998,6 +9998,428 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Pattern",
+        "description": "Prepares a pattern model from a region of a gray8 image (the pixels of the region's bounding box): checks it (at least 8×8 pixels: `pattern-too-small`; contrast in the used pixels: `pattern-without-contrast`), places the template in the model's Frame with Origin (default: the region's centre) at (0, 0), and checksums it. Matching is a separate node; a model can be matched in many images and runs.",
+        "display_name": "Train Pattern",
+        "id": "std.pattern.train",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.rectangle"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "gray8 of the image's size; non-zero pixels count.",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "pattern",
+            "description": "",
+            "display_name": "Name",
+            "id": "name",
+            "type": "core.string"
+          },
+          {
+            "default": "pattern",
+            "description": "",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": 1,
+            "description": "",
+            "display_name": "Version",
+            "id": "version",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Model",
+            "id": "model",
+            "type": "std.pattern_model"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Pattern",
+        "description": "The fields of a Pattern Match.",
+        "display_name": "Pattern Match Fields",
+        "id": "std.pattern_match.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pattern Match",
+            "id": "value",
+            "type": "std.pattern_match"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The model's name.",
+            "display_name": "Model",
+            "id": "model",
+            "type": "core.string"
+          },
+          {
+            "description": "The pattern's origin in the image's frame.",
+            "display_name": "Position",
+            "id": "position",
+            "type": "std.point2d"
+          },
+          {
+            "description": "Rotation of the pattern.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "description": "Size relative to the model.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          },
+          {
+            "description": "Normalised correlation at the match.",
+            "display_name": "Score",
+            "id": "score",
+            "type": "core.float"
+          },
+          {
+            "description": "Model frame → image frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "description": "0 for the best match.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Pattern",
+        "description": "Builds a Pattern Match from its fields.",
+        "display_name": "Make Pattern Match",
+        "id": "std.pattern_match.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The model's name.",
+            "display_name": "Model",
+            "id": "model",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The pattern's origin in the image's frame.",
+            "display_name": "Position",
+            "id": "position",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "Rotation of the pattern.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "default": null,
+            "description": "Size relative to the model.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Normalised correlation at the match.",
+            "display_name": "Score",
+            "id": "score",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Model frame → image frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "default": null,
+            "description": "0 for the best match.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pattern Match",
+            "id": "value",
+            "type": "std.pattern_match"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Pattern",
+        "description": "The fields of a Pattern Model.",
+        "display_name": "Pattern Model Fields",
+        "id": "std.pattern_model.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Pattern Model",
+            "id": "value",
+            "type": "std.pattern_model"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Identifies the pattern.",
+            "display_name": "Name",
+            "id": "name",
+            "type": "core.string"
+          },
+          {
+            "description": "Chosen by whoever trains it.",
+            "display_name": "Version",
+            "id": "version",
+            "type": "core.int"
+          },
+          {
+            "description": "How it is matched (`ov.ncc`).",
+            "display_name": "Algorithm",
+            "id": "algorithm",
+            "type": "core.string"
+          },
+          {
+            "description": "The model's coordinate frame.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "The pattern's pixels.",
+            "display_name": "Template",
+            "id": "template",
+            "type": "core.image"
+          },
+          {
+            "description": "Pixels that count (non-zero); all when none.",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "The origin, where it was trained.",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The training region.",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.rectangle"
+          },
+          {
+            "description": "Acquisition it was trained from.",
+            "display_name": "Source",
+            "id": "source",
+            "type": "core.int"
+          },
+          {
+            "description": "Content checksum (hex).",
+            "display_name": "Checksum",
+            "id": "checksum",
+            "type": "core.string"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Pattern",
+        "description": "Builds a Pattern Model from its fields.",
+        "display_name": "Make Pattern Model",
+        "id": "std.pattern_model.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Identifies the pattern.",
+            "display_name": "Name",
+            "id": "name",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "Chosen by whoever trains it.",
+            "display_name": "Version",
+            "id": "version",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "How it is matched (`ov.ncc`).",
+            "display_name": "Algorithm",
+            "id": "algorithm",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The model's coordinate frame.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The pattern's pixels.",
+            "display_name": "Template",
+            "id": "template",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Pixels that count (non-zero); all when none.",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "The origin, where it was trained.",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The training region.",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.rectangle"
+          },
+          {
+            "default": null,
+            "description": "Acquisition it was trained from.",
+            "display_name": "Source",
+            "id": "source",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Content checksum (hex).",
+            "display_name": "Checksum",
+            "id": "checksum",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pattern Model",
+            "id": "value",
+            "type": "std.pattern_model"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Quantities",
         "description": "The same Pixel Area expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
         "display_name": "Convert Pixel Area",
@@ -14705,6 +15127,150 @@
       ],
       "kind": "struct",
       "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Where a pattern was found: its origin (Position) and orientation in the searched image's frame, the scale, the normalised correlation Score (−1 to 1; not a probability) and Pose, the transform from the model's frame to the image's frame, usable as a fixture's pose. Rank orders the matches of one search, best first.",
+      "display_name": "Pattern Match",
+      "fields": [
+        {
+          "description": "The model's name.",
+          "display_name": "Model",
+          "id": "model",
+          "type": "core.string"
+        },
+        {
+          "description": "The pattern's origin in the image's frame.",
+          "display_name": "Position",
+          "id": "position",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Rotation of the pattern.",
+          "display_name": "Angle",
+          "id": "angle",
+          "type": "std.angle"
+        },
+        {
+          "description": "Size relative to the model.",
+          "display_name": "Scale",
+          "id": "scale",
+          "type": "core.float"
+        },
+        {
+          "description": "Normalised correlation at the match.",
+          "display_name": "Score",
+          "id": "score",
+          "type": "core.float"
+        },
+        {
+          "description": "Model frame → image frame.",
+          "display_name": "Pose",
+          "id": "pose",
+          "type": "std.transform2d"
+        },
+        {
+          "description": "0 for the best match.",
+          "display_name": "Rank",
+          "id": "rank",
+          "type": "core.int"
+        }
+      ],
+      "id": "std.pattern_match",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "A prepared pattern: what to search for and how it was made. Template (gray8) and Mask are immutable images in the model's Frame, whose (0, 0) is the pattern's origin; Origin and Region record where it was taken from (in the training image's frame), Source that image's acquisition. Name and Version identify it; Checksum (FNV-1a 64 of pixels, mask, placement, algorithm, version and frame) changes whenever anything that affects matching changes. No native object is held.",
+      "display_name": "Pattern Model",
+      "fields": [
+        {
+          "description": "Identifies the pattern.",
+          "display_name": "Name",
+          "id": "name",
+          "type": "core.string"
+        },
+        {
+          "description": "Chosen by whoever trains it.",
+          "display_name": "Version",
+          "id": "version",
+          "type": "core.int"
+        },
+        {
+          "description": "How it is matched (`ov.ncc`).",
+          "display_name": "Algorithm",
+          "id": "algorithm",
+          "type": "core.string"
+        },
+        {
+          "description": "The model's coordinate frame.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        },
+        {
+          "description": "The pattern's pixels.",
+          "display_name": "Template",
+          "id": "template",
+          "type": "core.image"
+        },
+        {
+          "description": "Pixels that count (non-zero); all when none.",
+          "display_name": "Mask",
+          "id": "mask",
+          "type": {
+            "args": [
+              "core.image"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "The origin, where it was trained.",
+          "display_name": "Origin",
+          "id": "origin",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The training region.",
+          "display_name": "Region",
+          "id": "region",
+          "type": "std.rectangle"
+        },
+        {
+          "description": "Acquisition it was trained from.",
+          "display_name": "Source",
+          "id": "source",
+          "type": "core.int"
+        },
+        {
+          "description": "Content checksum (hex).",
+          "display_name": "Checksum",
+          "id": "checksum",
+          "type": "core.string"
+        }
+      ],
+      "id": "std.pattern_model",
+      "invariants": [],
+      "kind": "struct",
       "params": []
     },
     {

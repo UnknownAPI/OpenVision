@@ -23,6 +23,8 @@ mod features;
 #[cfg(feature = "native")]
 mod frequency;
 #[cfg(feature = "native")]
+mod pattern;
+#[cfg(feature = "native")]
 mod regions;
 #[cfg(feature = "native")]
 mod warp;
@@ -103,6 +105,7 @@ impl Extension for OpenCvExtension {
             frequency::register(registrar);
             regions::register(registrar);
             features::register(registrar);
+            pattern::register(registrar);
             warp::register(registrar);
             generated::register(registrar);
         }

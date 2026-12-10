@@ -947,8 +947,17 @@
     {
       "module": "imgproc",
       "operation": "matchTemplate",
-      "status": "planned",
-      "reason": "M6-F pattern matching"
+      "node": "opencv.imgproc.find_pattern",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "TM_CCOEFF_NORMED with the model mask over a bounded grid of angles and scales; NMS, subpixel position and angle; other methods not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "find_pattern_recovers_rotated_and_scaled_instances",
+        "find_pattern_reports_nothing_found_as_a_result"
+      ]
     },
     {
       "module": "imgproc",

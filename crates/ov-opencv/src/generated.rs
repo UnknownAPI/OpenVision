@@ -63,6 +63,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.equalize_histogram",
     "opencv.imgproc.erode",
     "opencv.imgproc.find_contours",
+    "opencv.imgproc.find_pattern",
     "opencv.imgproc.fit_ellipse",
     "opencv.imgproc.fit_line",
     "opencv.imgproc.flood_fill",

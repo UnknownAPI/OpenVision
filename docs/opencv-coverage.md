@@ -10,7 +10,7 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | core | 220 | 336 | 52 | 26 | 4 | 5 | 0 | 53 | 132 |
 | features2d | 8 | 12 | 19 | 0 | 0 | 0 | 0 | 0 | 8 |
 | flann | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0 |
-| imgproc | 125 | 146 | 8 | 21 | 21 | 2 | 4 | 16 | 61 |
+| imgproc | 125 | 146 | 8 | 21 | 22 | 2 | 3 | 16 | 61 |
 | video | 14 | 15 | 21 | 0 | 1 | 0 | 0 | 0 | 13 |
 
 ## Modules awaiting binding
@@ -178,7 +178,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::grabCut` | supported | `opencv.imgproc.grab_cut` | rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit |
 | `imgproc::line` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::matchShapes` | supported | `opencv.imgproc.match_shapes` | polygons only (not images) |
-| `imgproc::matchTemplate` | planned |  | M6-F pattern matching |
+| `imgproc::matchTemplate` | supported | `opencv.imgproc.find_pattern` | TM_CCOEFF_NORMED with the model mask over a bounded grid of angles and scales; NMS, subpixel position and angle; other methods not offered |
 | `imgproc::medianBlur` | generated | `opencv.imgproc.median_blur` |  |
 | `imgproc::minAreaRect` | supported | `opencv.imgproc.min_area_rectangle` | normalised: width the longer side, angle in (-90, 90] |
 | `imgproc::minEnclosingCircle` | supported | `opencv.imgproc.min_enclosing_circle` |  |
