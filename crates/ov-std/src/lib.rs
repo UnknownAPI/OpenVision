@@ -188,12 +188,46 @@ pub(crate) mod test_support {
         registry
     }
 
+    /// Like [`run_node`], at a diagnostic level (ADR 0045).
+    pub fn run_node_at(
+        level: ov_core::DiagnosticLevel,
+        node_type: &'static str,
+        inputs: &[(&'static str, Value)],
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        run_node_leveled(
+            node_type,
+            inputs,
+            &[],
+            Path::new("."),
+            &CancellationToken::new(),
+            level,
+        )
+    }
+
     fn run_node_with(
         node_type: &'static str,
         inputs: &[(&'static str, Value)],
         output_types: &[(&'static str, Type)],
         base: &Path,
         cancel: &CancellationToken,
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        run_node_leveled(
+            node_type,
+            inputs,
+            output_types,
+            base,
+            cancel,
+            ov_core::DiagnosticLevel::Full,
+        )
+    }
+
+    fn run_node_leveled(
+        node_type: &'static str,
+        inputs: &[(&'static str, Value)],
+        output_types: &[(&'static str, Type)],
+        base: &Path,
+        cancel: &CancellationToken,
+        level: ov_core::DiagnosticLevel,
     ) -> Result<Vec<(PortId, Value)>, NodeError> {
         let mut registry = Registry::with_core().unwrap();
         registry.load(&StdExtension).unwrap();
@@ -228,7 +262,8 @@ pub(crate) mod test_support {
         let overlays = registry.overlay_resolver();
         let mut ctx = ExecContext::new(&values, &mut outputs, cancel, base)
             .with_output_types(&types)
-            .with_overlays(&overlays);
+            .with_overlays(&overlays)
+            .with_diagnostics(level);
         node.execute(&mut ctx)?;
         Ok(outputs)
     }

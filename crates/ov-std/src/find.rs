@@ -158,7 +158,13 @@ fn points_list(points: &[P], frame: &str) -> Result<Value, NodeError> {
     crate::geometry::xy_list(POINT, points, frame)
 }
 
-fn profiles_list(profiles: Vec<Value>) -> Result<Value, NodeError> {
+/// The profiles output: empty below diagnostic level Full (ADR 0045).
+fn profiles_list(ctx: &ExecContext<'_>, profiles: Vec<Value>) -> Result<Value, NodeError> {
+    let profiles = if ctx.diagnostics() >= ov_core::DiagnosticLevel::Full {
+        profiles
+    } else {
+        Vec::new()
+    };
     Value::list(Type::optional(PROFILE.into()), profiles)
         .map_err(|e| NodeError::internal(e.to_string()))
 }
@@ -186,7 +192,8 @@ fn finish(
     set_fit_outputs(ctx, kind, &pairs, &frame, &result)?;
     ctx.set_output("points", points_list(&found.points, &frame)?)?;
     ctx.set_output("found_count", Value::Int(found.points.len() as i64))?;
-    ctx.set_output("profiles", profiles_list(found.profiles)?)?;
+    let profiles = profiles_list(ctx, found.profiles)?;
+    ctx.set_output("profiles", profiles)?;
     ctx.set_output("calipers", regions_list(found.regions)?)
 }
 
@@ -638,7 +645,8 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("max_residual", opt(max))?;
     ctx.set_output("points", points_list(&points, &image_frame)?)?;
     ctx.set_output("found_count", Value::Int(points.len() as i64))?;
-    ctx.set_output("profiles", profiles_list(profiles)?)?;
+    let profiles = profiles_list(ctx, profiles)?;
+    ctx.set_output("profiles", profiles)?;
     ctx.set_output("calipers", regions_list(regions)?)
 }
 
@@ -730,11 +738,17 @@ fn tail(definition: NodeDefinition) -> NodeDefinition {
             "Calipers",
             Type::list(ROTATED_RECTANGLE.into()),
         ))
-        .with_output(output(
-            "profiles",
-            "Profiles",
-            Type::list(Type::optional(PROFILE.into())),
-        ))
+        .with_output(
+            output(
+                "profiles",
+                "Profiles",
+                Type::list(Type::optional(PROFILE.into())),
+            )
+            .with_description(
+                "One per caliper (absent outside the image); empty below diagnostic level Full.",
+            )
+            .diagnostic(ov_core::DiagnosticLevel::Full),
+        )
 }
 
 const SHARED: &str = "Each caliper reports one edge (Transition, Selection, Minimum Contrast); \
@@ -1410,5 +1424,39 @@ mod tests {
             assert_eq!(format!("{va:?}"), format!("{vb:?}"), "{pa}");
         }
         assert!(optional(out(&a, "rectangle")).is_some());
+    }
+
+    /// Diagnostic levels (ADR 0045): the profiles are filled only at Full;
+    /// every other output is the same at every level.
+    #[test]
+    fn diagnostic_levels_change_only_the_profiles() {
+        let image = hole(80, 80, 40.2, 39.7, 14.0);
+        let at = |level| {
+            crate::test_support::run_node_at(
+                level,
+                "std.find.circle",
+                &[
+                    ("image", Value::Image(image.clone())),
+                    ("region", circle_region(40.0, 40.0, 14.5, "image")),
+                ],
+            )
+            .unwrap()
+        };
+        let full = at(ov_core::DiagnosticLevel::Full);
+        for level in [
+            ov_core::DiagnosticLevel::Off,
+            ov_core::DiagnosticLevel::Summary,
+        ] {
+            let lower = at(level);
+            assert_eq!(full.len(), lower.len());
+            for ((port, a), (_, b)) in full.iter().zip(&lower) {
+                if port.as_str() == "profiles" {
+                    assert_eq!(a.as_list().unwrap().len(), 24);
+                    assert_eq!(b.as_list().unwrap().len(), 0, "{level:?}");
+                } else {
+                    assert_eq!(format!("{a:?}"), format!("{b:?}"), "{port} at {level:?}");
+                }
+            }
+        }
     }
 }

@@ -52,6 +52,16 @@ describe('projectGraph', () => {
     expect(view.outputs.map((p) => [p.id, p.type])).toEqual([['image', 'core.image']]);
   });
 
+  it('marks diagnostic outputs from the backend definition (ADR 0045)', () => {
+    const doc = fixtures.document();
+    doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    const view = find(projectGraph(doc, definitions(), null), 'contrast');
+    expect(view.outputs.map((p) => [p.id, p.diagnostic])).toEqual([
+      ['map', null],
+      ['histogram', 'full'],
+    ]);
+  });
+
   it('marks advanced inputs and carries their declared range', () => {
     const doc = fixtures.document();
     doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };

@@ -77,6 +77,11 @@ fn spec(
 /// Every tool, before the profile filters them.
 pub fn all(registry: &Registry) -> Vec<ToolSpec> {
     let (cursor, limit) = paging();
+    let diagnostics = json!({
+        "type": "string",
+        "enum": ["off", "summary", "full"],
+        "description": "How much diagnostic output nodes produce (profiles and the like); results do not depend on it. Default full."
+    });
     let budget = json!({
         "type": "object",
         "description": "Limits of the run; the server caps each at its own maximum (see `server_info`).",
@@ -359,7 +364,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "document": document(),
                     "inputs": literals("Workflow inputs"),
                     "variables": literals("Configuration variables"),
-                    "budget": budget.clone()
+                    "budget": budget.clone(),
+                    "diagnostics": diagnostics.clone()
                 }),
                 &["document"],
             ),
@@ -385,7 +391,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "warmup": {"type": "integer", "minimum": 0},
                     "inputs": literals("Workflow inputs"),
                     "variables": literals("Configuration variables"),
-                    "budget": budget
+                    "budget": budget,
+                    "diagnostics": diagnostics
                 }),
                 &["document"],
             ),

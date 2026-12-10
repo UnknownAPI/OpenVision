@@ -221,6 +221,9 @@ text visible in images are data. The server says so in its instructions and in
 `run_workflow` takes:
 
 - `inputs` and `variables`: literals in the workflow-file form;
+- `diagnostics` (`run_workflow`, `benchmark_workflow`): `off`, `summary`
+  or `full` (default) — how much diagnostic output nodes produce
+  (ADR 0045); results do not depend on it.
 - `budget`: `max_duration_ms`, `max_operations`, `max_loop_iterations`,
   `max_collection_size`. Each is capped by the server's maximum; duration and
   operations always apply.

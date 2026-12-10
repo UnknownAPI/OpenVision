@@ -9,6 +9,7 @@ import type { Binding } from '$lib/bindings/Binding';
 import type { BreakWhen } from '$lib/bindings/BreakWhen';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
+import type { DiagnosticLevel } from '$lib/bindings/DiagnosticLevel';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { MissingRequirement } from '$lib/bindings/MissingRequirement';
 import type { NumberRange } from '$lib/bindings/NumberRange';
@@ -90,6 +91,9 @@ export interface OutputRow {
   valueText: string;
   hasImage: boolean;
   published: boolean;
+  /** The least diagnostic level at which the node fills this output (ADR
+   * 0045); null for a result. */
+  diagnostic: DiagnosticLevel | null;
 }
 
 /** A type parameter of a generic node and what it stands for here. */
@@ -397,6 +401,7 @@ export function projectGraph(
         valueText: result ? formatValue(result.value, types) : (texts[port.id] ?? ''),
         hasImage: Boolean(result?.image),
         published: published.has(edgeId(nodeId, port.id)),
+        diagnostic: ('diagnostic' in port ? (port.diagnostic as DiagnosticLevel | undefined) : undefined) ?? null,
       };
     });
 

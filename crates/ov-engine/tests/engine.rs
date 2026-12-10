@@ -95,6 +95,27 @@ impl Extension for TestExtension {
                 ctx.set_output("sum", sum)
             }),
         );
+        // Reports the diagnostic level it ran at (ADR 0045).
+        r.register_node(
+            def("test.diagnosed")
+                .with_output(OutputDefinition::new(
+                    port("level"),
+                    "Level",
+                    core_types::STRING,
+                ))
+                .with_output(
+                    OutputDefinition::new(port("detail"), "Detail", core_types::INT)
+                        .diagnostic(ov_core::DiagnosticLevel::Summary),
+                ),
+            stateless(|ctx| {
+                let level = ctx.diagnostics();
+                ctx.set_output("level", level.as_str())?;
+                ctx.set_output(
+                    "detail",
+                    i64::from(level >= ov_core::DiagnosticLevel::Summary),
+                )
+            }),
+        );
         r.register_node(
             def("test.half")
                 .with_input(InputDefinition::new(port("x"), "X", core_types::FLOAT))
@@ -1389,4 +1410,43 @@ mod resource_files {
         let described = registry.type_def(&NOTE).unwrap();
         assert_eq!(described.resource.as_ref().unwrap().suffix, ".note.json");
     }
+}
+
+// ----- diagnostic levels (ADR 0045) -----------------------------------------
+
+#[test]
+fn the_diagnostic_level_of_a_run_reaches_every_node() {
+    let mut wf = workflow(vec![("d", node("test.diagnosed", vec![]))]);
+    publish(&mut wf, "level", core_types::STRING, "d", "level");
+    publish(&mut wf, "detail", core_types::INT, "d", "detail");
+    let mut executor = executor(&wf);
+    let level = |report: &ov_engine::ExecutionReport| match output(report, "level") {
+        Value::String(s) => s.to_string(),
+        other => panic!("{other:?}"),
+    };
+    // Full unless the host asks for less.
+    let full = executor.run(&no_inputs(), &RunOptions::default());
+    assert_eq!(level(&full), "full");
+    assert!(matches!(output(&full, "detail"), Value::Int(1)));
+    for (asked, detail) in [
+        (ov_core::DiagnosticLevel::Off, 0),
+        (ov_core::DiagnosticLevel::Summary, 1),
+    ] {
+        let options = RunOptions {
+            diagnostics: asked,
+            ..RunOptions::default()
+        };
+        let report = executor.run(&no_inputs(), &options);
+        assert_eq!(level(&report), asked.as_str());
+        assert!(matches!(output(&report, "detail"), Value::Int(d) if d == detail));
+    }
+    // The catalog says which outputs are diagnostic and from which level.
+    let registry = registry();
+    let definition = &registry
+        .node(&ov_core::NodeTypeId::from_static("test.diagnosed"))
+        .unwrap()
+        .definition;
+    let json = serde_json::to_value(definition).unwrap();
+    assert_eq!(json["outputs"][1]["diagnostic"], "summary");
+    assert!(json["outputs"][0].get("diagnostic").is_none());
 }

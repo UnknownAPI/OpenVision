@@ -138,6 +138,15 @@ Node error kinds: `invalid_input`, `io`, `processing`, `cancelled`,
 `budget`, `internal`. An error raised inside a subgraph carries the path of
 calls that led to it.
 
+### Diagnostic levels
+
+A run has a diagnostic level (ADR 0045): `off`, `summary` or `full`
+(default). Nodes read it with `ExecContext::diagnostics()`; outputs marked
+`diagnostic` in their definition are filled only at their level or above
+and are otherwise empty (an empty list, an absent optional). Results never
+depend on the level. Hosts set it through `RunOptions::diagnostics`,
+`RunRequest::diagnostics`, `ov run --diagnostics` and the MCP run tools.
+
 ### Node error codes
 
 The kind says how a failure is handled; a node may add a stable `code` that

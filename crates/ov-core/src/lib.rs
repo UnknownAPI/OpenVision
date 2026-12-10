@@ -39,8 +39,8 @@ pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };
 pub use node::{
-    Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
-    NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
+    Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
+    NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
 };
 pub use overlay::{
     ComposeFn, Composition, CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn,

@@ -315,8 +315,10 @@ Next:
 - **Presence and code reading done:** `std.inspect.presence`; extension
   `openvision.codes` (`crates/ov-codes`, rxing; ADR 0044,
   docs/code-reading.md), loaded by CLI, MCP and desktop.
-- **Next:** inspectors and diagnostic levels for the M6 tools, the
-  extension proof, the industrial demonstration, M6-H benchmarks.
+- **Diagnostic levels done** (ADR 0045); inspector tags diagnostic
+  outputs.
+- **Next:** the extension proof (row 60), the industrial demonstration
+  (rows 63–66), M6-H benchmarks, then M6-I.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

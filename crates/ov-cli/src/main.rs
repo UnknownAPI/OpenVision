@@ -274,6 +274,30 @@ struct RunArgs {
     /// Keep at most this many entries for nodes inside subgraphs.
     #[arg(long, value_name = "N")]
     max_trace_entries: Option<usize>,
+    /// How much diagnostic output nodes produce (profiles and the like);
+    /// results do not depend on it (ADR 0045).
+    #[arg(long, value_enum, default_value_t = DiagnosticsArg::Full)]
+    diagnostics: DiagnosticsArg,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum DiagnosticsArg {
+    /// Results only: the fastest run.
+    Off,
+    /// Light diagnostics (placements, counts).
+    Summary,
+    /// Everything nodes can show.
+    Full,
+}
+
+impl DiagnosticsArg {
+    fn level(self) -> ov_core::DiagnosticLevel {
+        match self {
+            DiagnosticsArg::Off => ov_core::DiagnosticLevel::Off,
+            DiagnosticsArg::Summary => ov_core::DiagnosticLevel::Summary,
+            DiagnosticsArg::Full => ov_core::DiagnosticLevel::Full,
+        }
+    }
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -1377,6 +1401,7 @@ fn prepare(
                 ..defaults
             }
         },
+        diagnostics: args.diagnostics.level(),
         ..RunOptions::default()
     };
     Ok((Executor::new(plan)?, inputs, options))

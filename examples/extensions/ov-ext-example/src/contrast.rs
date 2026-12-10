@@ -9,8 +9,8 @@ use std::any::Any;
 use std::sync::Arc;
 
 use ov_core::{
-    ColorMap, CustomValue, ExecContext, GradientStop, Image, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
+    ColorMap, CustomValue, DiagnosticLevel, ExecContext, GradientStop, Image, InputDefinition,
+    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
     PixelFormat, PortId, RasterInterpolation, RasterKind, RasterOverlay, Registrar, Type,
     TypeDefinition, TypeId, TypeParameter, TypeVarId, Value, core_types, stateless,
 };
@@ -105,7 +105,35 @@ fn contrast_map(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 .with_code("value-out-of-range")
         })?;
     let field = contrast(&image, reach)?;
+    // A diagnostic output (ADR 0045): computed only when the run asks for
+    // full diagnostics; the map never depends on it.
+    let histogram = if ctx.diagnostics() >= DiagnosticLevel::Full {
+        histogram(&field)
+    } else {
+        Vec::new()
+    };
+    ctx.set_output(
+        "histogram",
+        Value::list(
+            core_types::INT.into(),
+            histogram.into_iter().map(Value::Int).collect(),
+        )
+        .map_err(|e| NodeError::internal(e.to_string()))?,
+    )?;
     ctx.set_output("map", Value::Custom(Arc::new(ContrastMap { field })))
+}
+
+/// Pixels per contrast band of 16 gray levels (16 bands).
+pub fn histogram(field: &Image) -> Vec<i64> {
+    let mut bins = vec![0i64; 16];
+    for y in 0..field.height() {
+        for x in 0..field.width() {
+            if let Some(v) = field.float_at(x, y) {
+                bins[((v.max(0.0) as usize) / 16).min(15)] += 1;
+            }
+        }
+    }
+    bins
 }
 
 fn count_drawn(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -168,7 +196,16 @@ pub(crate) fn register(r: &mut Registrar) {
             PortId::from_static("map"),
             "Map",
             CONTRAST_MAP,
-        )),
+        ))
+        .with_output(
+            OutputDefinition::new(
+                PortId::from_static("histogram"),
+                "Histogram",
+                Type::list(core_types::INT.into()),
+            )
+            .with_description("Pixels per band of 16 contrast levels; empty below Full.")
+            .diagnostic(DiagnosticLevel::Full),
+        ),
         stateless(contrast_map),
     );
     let t = TypeVarId::from_static("t");
@@ -252,6 +289,62 @@ mod tests {
         assert_eq!(&rendered.image.row(0)[0..3], &[0, 0, 0]);
         assert_ne!(&rendered.image.row(0)[3..6], &[0, 0, 0]);
         assert!(rendered.omitted.is_empty());
+    }
+
+    /// The histogram is a diagnostic output: filled at Full, empty below,
+    /// and the map is the same either way.
+    #[test]
+    fn the_histogram_is_filled_only_at_full_diagnostics() {
+        let registry = registry();
+        let registered = registry
+            .node(&NodeTypeId::from_static("example.contrast_map"))
+            .unwrap();
+        let image = Image::from_vec(4, 1, PixelFormat::Gray8, vec![0, 0, 200, 200]).unwrap();
+        let run = |level| {
+            let inputs = vec![
+                (PortId::from_static("image"), Value::Image(image.clone())),
+                (PortId::from_static("reach"), Value::Int(1)),
+            ];
+            let mut outputs = Vec::new();
+            let cancel = CancellationToken::new();
+            let mut ctx =
+                ExecContext::new(&inputs, &mut outputs, &cancel, std::path::Path::new("."))
+                    .with_diagnostics(level);
+            registered
+                .factory
+                .create()
+                .unwrap()
+                .execute(&mut ctx)
+                .unwrap();
+            outputs
+        };
+        let full = run(DiagnosticLevel::Full);
+        let off = run(DiagnosticLevel::Off);
+        let histogram = |o: &[(PortId, Value)]| {
+            o.iter()
+                .find(|(p, _)| p.as_str() == "histogram")
+                .unwrap()
+                .1
+                .as_list()
+                .unwrap()
+                .len()
+        };
+        assert_eq!(histogram(&full), 16);
+        assert_eq!(histogram(&off), 0);
+        let map = |o: &[(PortId, Value)]| {
+            let Value::Custom(c) = &o.iter().find(|(p, _)| p.as_str() == "map").unwrap().1 else {
+                panic!()
+            };
+            c.display()
+        };
+        assert_eq!(map(&full), map(&off));
+        let output = registered
+            .definition
+            .outputs
+            .iter()
+            .find(|o| o.id.as_str() == "histogram")
+            .unwrap();
+        assert_eq!(output.diagnostic, Some(DiagnosticLevel::Full));
     }
 
     #[test]

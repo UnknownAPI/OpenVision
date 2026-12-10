@@ -1398,6 +1398,18 @@
             "display_name": "Map",
             "id": "map",
             "type": "example.contrast_map"
+          },
+          {
+            "description": "Pixels per band of 16 contrast levels; empty below Full.",
+            "diagnostic": "full",
+            "display_name": "Histogram",
+            "id": "histogram",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
           }
         ],
         "type_params": [],
@@ -6028,7 +6040,8 @@
             }
           },
           {
-            "description": "",
+            "description": "One per caliper (absent outside the image); empty below diagnostic level Full.",
+            "diagnostic": "full",
             "display_name": "Profiles",
             "id": "profiles",
             "type": {
@@ -6337,7 +6350,8 @@
             }
           },
           {
-            "description": "",
+            "description": "One per caliper (absent outside the image); empty below diagnostic level Full.",
+            "diagnostic": "full",
             "display_name": "Profiles",
             "id": "profiles",
             "type": {
@@ -6623,7 +6637,8 @@
             }
           },
           {
-            "description": "",
+            "description": "One per caliper (absent outside the image); empty below diagnostic level Full.",
+            "diagnostic": "full",
             "display_name": "Profiles",
             "id": "profiles",
             "type": {
@@ -6949,7 +6964,8 @@
             }
           },
           {
-            "description": "",
+            "description": "One per caliper (absent outside the image); empty below diagnostic level Full.",
+            "diagnostic": "full",
             "display_name": "Profiles",
             "id": "profiles",
             "type": {

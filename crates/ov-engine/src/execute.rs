@@ -11,8 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use ov_core::{
-    CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
-    NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value, VariableId,
+    CancellationToken, Diagnostic, DiagnosticLevel, ExecContext, InterfaceId, Node, NodeError,
+    NodeErrorKind, NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value,
+    VariableId,
 };
 use serde::{Serialize, Serializer};
 
@@ -40,6 +41,9 @@ pub struct RunOptions {
     /// Breakpoints and stepping ([`crate::debug`]); `None`: the run never
     /// pauses and pays nothing for the debugger.
     pub debug: Option<Arc<DebugControl>>,
+    /// How much diagnostic output nodes produce (ADR 0045); results never
+    /// depend on it. `Full` by default.
+    pub diagnostics: DiagnosticLevel,
 }
 
 /// How far a run has come: counts that only grow. They say what has
@@ -151,6 +155,7 @@ impl Default for Budget {
 /// What all graphs of one run share.
 pub(crate) struct Shared {
     pub budget: Budget,
+    pub diagnostics: DiagnosticLevel,
     pub trace: TraceOptions,
     pub resources: Resources,
     pub progress: Option<Arc<RunProgress>>,
@@ -687,6 +692,7 @@ impl Executor {
         let host = Host::new(
             Rc::new(Shared {
                 budget: options.budget.clone(),
+                diagnostics: options.diagnostics,
                 trace: options.trace.clone(),
                 resources: options.resources.clone(),
                 progress: options.progress.clone(),
@@ -920,6 +926,7 @@ impl Executor {
                 let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
                     .with_overlays(&self.plan.overlays)
+                    .with_diagnostics(host.shared.diagnostics)
                     .with_host(host);
                 // Host resources are reachable only by nodes that declare
                 // side effects: what recomputation and effect ordering rely

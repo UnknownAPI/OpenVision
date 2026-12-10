@@ -740,6 +740,9 @@ pub struct RunRequest {
     /// Runs under a debugger: breakpoints, pause and stepping
     /// (`docs/debugging.md`).
     pub debug: Option<Arc<ov_engine::DebugControl>>,
+    /// How much diagnostic output nodes produce (ADR 0045): `Full` by
+    /// default, as an editor shows everything.
+    pub diagnostics: ov_core::DiagnosticLevel,
 }
 
 /// One open workflow document with its layout, history and last run.
@@ -1831,6 +1834,7 @@ impl Session {
                 resources: self.resources.clone(),
                 progress: Some(progress),
                 debug: request.debug.clone(),
+                diagnostics: request.diagnostics,
             },
         ))
     }

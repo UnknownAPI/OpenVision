@@ -230,6 +230,8 @@ struct Workload {
     file: &'static str,
     inputs: Vec<(&'static str, &'static str)>,
     repetitions: usize,
+    /// Diagnostic level of the runs (ADR 0045).
+    diagnostics: ov_core::DiagnosticLevel,
 }
 
 fn measure(registry: &Registry, w: &Workload) {
@@ -242,6 +244,7 @@ fn measure(registry: &Registry, w: &Workload) {
     let mut executor = Executor::new(plan).unwrap();
     let options = RunOptions {
         base_dir: w.dir.clone(),
+        diagnostics: w.diagnostics,
         ..RunOptions::default()
     };
     let inputs: BTreeMap<_, _> = w
@@ -404,6 +407,15 @@ fn main() {
             file: "precision_measurement.ovflow.json",
             inputs: vec![("image_path", "burr.pgm")],
             repetitions: 30,
+            diagnostics: ov_core::DiagnosticLevel::Full,
+        },
+        Workload {
+            name: "precision measurement, diagnostics off (no profiles)",
+            dir: examples.join("precision-measurement"),
+            file: "precision_measurement.ovflow.json",
+            inputs: vec![("image_path", "burr.pgm")],
+            repetitions: 30,
+            diagnostics: ov_core::DiagnosticLevel::Off,
         },
         Workload {
             name: "edge localization (pattern model, fixture transforms)",
@@ -411,6 +423,7 @@ fn main() {
             file: "edge_localization.ovflow.json",
             inputs: vec![("image_path", "rotated.pgm")],
             repetitions: 10,
+            diagnostics: ov_core::DiagnosticLevel::Full,
         },
         Workload {
             name: "pattern training (model)",
@@ -418,6 +431,7 @@ fn main() {
             file: "train_bracket.ovflow.json",
             inputs: vec![],
             repetitions: 10,
+            diagnostics: ov_core::DiagnosticLevel::Full,
         },
         Workload {
             name: "fixtured inspection (repeated transforms)",
@@ -425,6 +439,7 @@ fn main() {
             file: "fixtured_inspection.ovflow.json",
             inputs: vec![("image_path", "rotated.pgm")],
             repetitions: 30,
+            diagnostics: ov_core::DiagnosticLevel::Full,
         },
         Workload {
             name: "multi-component (contours, blobs)",
@@ -432,6 +447,7 @@ fn main() {
             file: "multi_component.ovflow.json",
             inputs: vec![("image_path", "defects.pgm")],
             repetitions: 30,
+            diagnostics: ov_core::DiagnosticLevel::Full,
         },
         Workload {
             name: "multi-component, 4096 × 3000, 1000 parts",
@@ -439,6 +455,7 @@ fn main() {
             file: "multi_component.ovflow.json",
             inputs: vec![("image_path", "many.pgm")],
             repetitions: 5,
+            diagnostics: ov_core::DiagnosticLevel::Full,
         },
     ];
     println!(

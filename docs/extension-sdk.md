@@ -68,6 +68,7 @@ library `crates/ov-std` is a larger one.
 | Overlays and edit handles of a type | `register_overlay` | implemented |
 | Diagnostic plots of a type (profiles, residuals, spectra) | `register_plot` | implemented; ADR 0043 |
 | Compact lists of structures (outlines, point sets) | `Value::packed_list`, `PackedStructs`, `ListValue::packed` | implemented; ADR 0039 |
+| Diagnostic outputs, skipped below the run's level | `OutputDefinition::diagnostic`, `ExecContext::diagnostics` | implemented; ADR 0045 |
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |

@@ -1115,6 +1115,16 @@ impl AgentService {
 
     // ----- execution -------------------------------------------------------
 
+    /// `diagnostics`: `off`, `summary` or `full` (the default).
+    fn diagnostics(args: &Args) -> Result<ov_core::DiagnosticLevel, ToolError> {
+        match args.get("diagnostics") {
+            None | Some(Value::Null) => Ok(ov_core::DiagnosticLevel::Full),
+            Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
+                ToolError::invalid_arguments("`diagnostics` must be off, summary or full")
+            }),
+        }
+    }
+
     fn budget(&self, args: &Args) -> Result<Budget, ToolError> {
         let limits = args.get("budget").cloned().unwrap_or(json!({}));
         let limits = limits
@@ -1150,6 +1160,7 @@ impl AgentService {
         let mut request = RunRequest {
             budget: self.budget(args)?,
             cancel,
+            diagnostics: Self::diagnostics(args)?,
             ..RunRequest::default()
         };
         for (id, literal) in map("inputs")? {
@@ -1313,6 +1324,7 @@ impl AgentService {
             budget: request.budget.clone(),
             cancel: request.cancel.clone().unwrap_or_default(),
             resources: Self::resources(),
+            diagnostics: request.diagnostics,
             ..RunOptions::default()
         };
         let report = ov_engine::run_benchmark(

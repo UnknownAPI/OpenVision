@@ -1655,6 +1655,8 @@ pub(crate) struct ProbeSettings {
     subpixel: Subpixel,
     transition: Transition,
     selection: Selection,
+    /// Build each caliper's profile (diagnostic level Full, ADR 0045).
+    profiles: bool,
 }
 
 impl ProbeSettings {
@@ -1675,6 +1677,7 @@ impl ProbeSettings {
             subpixel: Subpixel::read(ctx.input_variant("subpixel")?),
             transition: Transition::read(ctx.input_variant("transition")?),
             selection,
+            profiles: ctx.diagnostics() >= ov_core::DiagnosticLevel::Full,
         })
     }
 }
@@ -1688,7 +1691,7 @@ pub(crate) struct Probe {
     /// Its search direction in the image's frame (unit).
     pub(crate) direction: P,
     /// What it saw (`std.caliper_profile`); `None` when it lies outside
-    /// the image.
+    /// the image, or when the run asks for no profiles.
     pub(crate) profile: Option<Value>,
 }
 
@@ -1773,7 +1776,12 @@ pub(crate) fn probe(
         set.transition,
         &chosen,
     );
-    let profile = context.profile(&profile, &judged)?;
+    // The profile is diagnostic: the edge does not depend on it.
+    let profile = if set.profiles {
+        Some(context.profile(&profile, &judged)?)
+    } else {
+        None
+    };
     let hit = chosen.first().map(|e| {
         let p = placed.at(e.distance, 0.0);
         let (x, y) = to_frame.apply(p.x, p.y);
@@ -1783,7 +1791,7 @@ pub(crate) fn probe(
         hit,
         region,
         direction,
-        profile: Some(profile),
+        profile,
     })
 }
 
