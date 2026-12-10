@@ -108,6 +108,9 @@ The server lists only the tools its profile allows. Every tool carries
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
+| `export_resource` | write | Saves a node output of the last run as resource files under a root (ADR 0042): refuses existing files unless `overwrite`, reads them back to verify. |
+| `inspect_resource` | read | Reads and checks a resource file under a root: type, format, version, files, size, name, checksum. |
+| `reference_resource` | edit | Checks a resource file and adds its loader node to a document as one change, guarded by the expected revision. |
 | `edit_dataset` | write | Creates a dataset manifest (never over a file) or applies dataset edits, saved once or not at all; imported images must lie under a root. |
 | `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 

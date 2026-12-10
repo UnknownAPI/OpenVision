@@ -27,4 +27,10 @@ overlay_error?: string,
  * `Registry::placement_of`): it places frame `from` in frame `to`, so
  * values of `from` can be drawn and edited over images of `to`.
  */
-placement?: Placement, };
+placement?: Placement, 
+/**
+ * Present when the value can be saved as files (its type registered a
+ * resource format, ADR 0042): the format's identity. The session
+ * keeps the value until the next run, for [`Session::export_output`].
+ */
+resource?: string, };

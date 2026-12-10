@@ -73,6 +73,7 @@ Option 3 for M6.
 ## Open questions
 
 - Whether a host should also be able to provide models as resources, for
-  instance from a model store, without a path in the workflow.
-- Coarse-to-fine search over an image pyramid for large images and wide
-  angle ranges. Today every pose correlates the full image.
+  instance from a model store, without a path in the workflow. Model files
+  are now a generic resource format (ADR 0042); a store is M6.5.
+- Coarse-to-fine search was added later (docs/pattern-matching.md,
+  "Performance").

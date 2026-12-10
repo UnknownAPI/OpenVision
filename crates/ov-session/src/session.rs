@@ -305,6 +305,28 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub placement: Option<Placement>,
+    /// Present when the value can be saved as files (its type registered a
+    /// resource format, ADR 0042): the format's identity. The session
+    /// keeps the value until the next run, for [`Session::export_output`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub resource: Option<String>,
+}
+
+/// What referencing a saved resource from the document takes
+/// ([`Session::reference_resource`]): the file as checked, and the
+/// commands that add its loader node with the path, to be applied as one
+/// change.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct ResourceReference {
+    pub info: ov_engine::ResourceInfo,
+    /// The loader node the commands add.
+    pub node: NodeId,
+    /// The path the node reads, relative to the workflow's folder when the
+    /// file is inside it.
+    pub path: String,
+    pub commands: Vec<EditCommand>,
 }
 
 /// A run waiting in the debugger, as presented to a frontend
@@ -447,6 +469,10 @@ pub enum SessionError {
     /// A new file would replace one that exists (a workflow from a template).
     #[error("{} exists already; choose another file", .0.display())]
     FileExists(PathBuf),
+    /// A resource could not be saved, read or referenced (ADR 0042); its
+    /// code is in the error view's diagnostics.
+    #[error("{}", .0.message)]
+    Resource(ov_core::ResourceError),
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -485,6 +511,7 @@ impl From<&SessionError> for ErrorView {
             SessionError::Measure(_) => "measure",
             SessionError::Pin(_) => "pin_limit",
             SessionError::FileExists(_) => "file_exists",
+            SessionError::Resource(_) => "resource",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
@@ -499,6 +526,9 @@ impl From<&SessionError> for ErrorView {
             }
             SessionError::Measure(measure) => {
                 vec![Diagnostic::error(measure.code(), measure.to_string())]
+            }
+            SessionError::Resource(resource) => {
+                vec![Diagnostic::error(resource.code, resource.message.clone())]
             }
             _ => Vec::new(),
         };
@@ -700,6 +730,10 @@ pub struct Session {
     /// bounded by [`MAX_RASTER_OVERLAYS`] and [`MAX_RASTER_BYTES`].
     raster_budget: (usize, usize),
     last_run: Option<RunView>,
+    /// Values of the last run that can be saved as files (a resource format
+    /// is registered for their type), by node and port. Released with the
+    /// run's other results.
+    exportable: BTreeMap<(NodeId, PortId), Value>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
@@ -740,6 +774,7 @@ impl Session {
             pause_images: Vec::new(),
             raster_budget: (0, 0),
             last_run: None,
+            exportable: BTreeMap::new(),
             cancel: None,
             progress: None,
             resources: Resources::new(),
@@ -1074,6 +1109,7 @@ impl Session {
         // Pinned images belong to the document's work: they go with it.
         self.images.clear_all();
         self.last_run = None;
+        self.exportable.clear();
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
         }
@@ -1760,9 +1796,13 @@ impl Session {
         self.images.clear();
         self.pause_images.clear();
         self.raster_budget = (0, 0);
+        self.exportable.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
-            let view = self.output_view(port, &value);
+            let view = self.output_view(port.clone(), &value);
+            if view.resource.is_some() {
+                self.exportable.insert((node.clone(), port), value);
+            }
             node_outputs.entry(node).or_default().push(view);
         }
         let mut report = outcome.report;
@@ -1864,6 +1904,11 @@ impl Session {
             Some(Err(error)) => (None, overlay_error.or(Some(error))),
             None => (None, overlay_error),
         };
+        let resource = value
+            .value_type()
+            .id()
+            .and_then(|id| self.registry.resource_format(id))
+            .map(|f| f.format.format.clone());
         OutputView {
             port,
             value: value.summary(),
@@ -1871,6 +1916,7 @@ impl Session {
             overlays,
             overlay_error,
             placement,
+            resource,
         }
     }
 
@@ -2136,6 +2182,120 @@ impl Session {
 
     pub fn last_run(&self) -> Option<&RunView> {
         self.last_run.as_ref()
+    }
+
+    /// A path as the document's files are found: relative to the workflow's
+    /// folder (or the working folder for a document never saved).
+    fn document_path(&self, path: &Path) -> PathBuf {
+        match self.path.as_deref().and_then(Path::parent) {
+            Some(folder) if path.is_relative() => folder.join(path),
+            _ => path.to_path_buf(),
+        }
+    }
+
+    /// Saves output `port` of node `node` from the last run as resource
+    /// files at `path` (ADR 0042, `ov_engine::export_resource`): the same
+    /// operation as `ov resource export` and the MCP tool. The value must
+    /// still be held: it is released when the next run finishes or the
+    /// document changes (`resource-unavailable`).
+    pub fn export_output(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        path: &Path,
+        overwrite: ov_engine::Overwrite,
+    ) -> Result<ov_engine::ResourceInfo, SessionError> {
+        let Some(value) = self.exportable.get(&(node.clone(), port.clone())) else {
+            let why = if self.last_run.is_none() {
+                "no run has produced it"
+            } else {
+                "the last run did not produce a value there that can be saved; results are \
+                 released when the next run finishes"
+            };
+            return Err(SessionError::Resource(ov_core::ResourceError::new(
+                "resource-unavailable",
+                format!("output `{port}` of `{node}` is not available to save: {why}"),
+            )));
+        };
+        ov_engine::export_resource(&self.registry, value, &self.document_path(path), overwrite)
+            .map_err(SessionError::Resource)
+    }
+
+    /// Reads and checks a resource file completely and describes it.
+    pub fn inspect_resource(&self, path: &Path) -> Result<ov_engine::ResourceInfo, SessionError> {
+        ov_engine::inspect_resource(&self.registry, &self.document_path(path))
+            .map_err(SessionError::Resource)
+    }
+
+    /// What referencing a resource file from the document takes: the file
+    /// is checked first, then the commands that add its format's loader
+    /// node reading that path are returned, for the frontend to apply as
+    /// one change. Nothing is changed here. `no-resource-loader` when the
+    /// format names no loader node.
+    pub fn reference_resource(&self, path: &Path) -> Result<ResourceReference, SessionError> {
+        let full = self.document_path(path);
+        let info =
+            ov_engine::inspect_resource(&self.registry, &full).map_err(SessionError::Resource)?;
+        let Some(loader) = info.format.loader.clone() else {
+            return Err(SessionError::Resource(ov_core::ResourceError::new(
+                "no-resource-loader",
+                format!(
+                    "{} files have no loader node to reference them",
+                    info.format.format
+                ),
+            )));
+        };
+        let folder = self.path.as_deref().and_then(Path::parent);
+        let shown = match folder.and_then(|f| full.strip_prefix(f).ok()) {
+            Some(relative) => relative.to_string_lossy().replace('\\', "/"),
+            None => full.to_string_lossy().into_owned(),
+        };
+        let stem: String = info
+            .summary
+            .name
+            .clone()
+            .unwrap_or_else(|| "resource".into())
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let base = format!("{}_model", stem.trim_matches('_'));
+        let base = if base.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit()) {
+            base
+        } else {
+            format!("r{base}")
+        };
+        let taken = |id: &str| self.workflow.nodes.keys().any(|n| n.as_str() == id);
+        let mut candidate = base.clone();
+        let mut n = 2;
+        while taken(&candidate) {
+            candidate = format!("{base}_{n}");
+            n += 1;
+        }
+        let node = NodeId::new(candidate).map_err(|e| {
+            SessionError::Resource(ov_core::ResourceError::new(
+                "invalid-resource-name",
+                e.to_string(),
+            ))
+        })?;
+        let commands = vec![
+            EditCommand::AddNode {
+                node_type: loader.node,
+                id: Some(node.clone()),
+                position: None,
+            },
+            EditCommand::SetBinding {
+                node: node.clone(),
+                port: loader.path,
+                binding: Some(Binding::Const(Literal::String(shown.clone()))),
+            },
+        ];
+        Ok(ResourceReference {
+            info,
+            node,
+            path: shown,
+            commands,
+        })
     }
 
     /// The image behind a handle from the most recent run. Cloning the

@@ -289,6 +289,49 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 ),
             )
         },
+        ToolSpec {
+            destructive: true,
+            ..spec(
+                "export_resource",
+                "Save a value as resource files",
+                Permission::Write,
+                false,
+                "Saves output `port` of node `node` from the document's last run as files (ADR 0042), when its type has a resource format (`std.pattern_model`: `*.ovpattern.json` with PNG files beside it). `path`, under a root, ends with the format's suffix; existing files are refused (`resource-exists`) unless `overwrite` is true. The files are read back and verified. Same operation as `ov resource export` and the desktop's Save as file.",
+                object(
+                    json!({
+                        "document": document(),
+                        "node": {"type": "string"},
+                        "port": {"type": "string"},
+                        "path": {"type": "string"},
+                        "overwrite": {"type": "boolean"}
+                    }),
+                    &["document", "node", "port", "path"],
+                ),
+            )
+        },
+        spec(
+            "inspect_resource",
+            "Inspect a resource file",
+            Permission::Read,
+            true,
+            "Reads a resource file under a root completely and checks it (format version, companion files, checksum); returns its type, format, files, size, name, checksum and details. Changes nothing.",
+            object(json!({"path": {"type": "string"}}), &["path"]),
+        ),
+        spec(
+            "reference_resource",
+            "Reference a resource file",
+            Permission::Edit,
+            false,
+            "Checks a resource file under a root and adds its format's loader node (`std.pattern.load` for pattern models) reading that path to the document, as one change. Returns the new node's id and the revision. Saving a trained model and referencing it lets a workflow match without training again.",
+            object(
+                json!({
+                    "document": document(),
+                    "path": {"type": "string"},
+                    "expected_revision": {"type": "integer"}
+                }),
+                &["document", "path", "expected_revision"],
+            ),
+        ),
         spec(
             "run_workflow",
             "Run a workflow",

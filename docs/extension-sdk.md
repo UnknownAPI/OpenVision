@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.4.0; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.5.0; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -352,6 +352,27 @@ different kinds of identifier.
 
 Ports can use parameterized types (`Type::list(..)`, `Type::optional(..)`)
 and nodes can be generic (`NodeDefinition::with_type_param`).
+
+## Resource formats
+
+A type the extension registers can be saved as files and read back
+([ADR 0042](adr/0042-persistent-resources.md)). Register a
+`ResourceFormatDefinition`: the format's identity and version, the file
+suffix (`.name.json`), a size bound, the loader node and its path input,
+and a `ResourceCodec`:
+
+- `encode(value, stem)` returns the main file first, then companion files
+  with plain file names (`{stem}.template.png`), as bytes;
+- `version_of(main)` reads the version a main file declares;
+- `decode(main, companion)` reads companions through `companion(name)`
+  only, and checks what it reads (integrity, ranges);
+- `summarize(value)` gives a name, a checksum and details for people.
+
+The codec never touches the file system: hosts write atomically, refuse to
+overwrite, bound sizes, keep companions beside the main file and verify
+by reading back. A loader node calls `ov_core::read_resource` with the
+same definition. `examples/extensions/ov-ext-example/src/tolerance_file.rs`
+is a complete example.
 
 ## Expression functions
 

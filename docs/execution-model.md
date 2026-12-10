@@ -190,7 +190,29 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `too-many-poses` | invalid_input | `opencv.imgproc.find_pattern` | angles × scales exceed Maximum Poses |
 | `pattern-not-found` | io | `std.pattern.load` | the model file does not exist |
 | `invalid-pattern-file` | invalid_input | `std.pattern.load` | the model file is not an `openvision.pattern` file of a version this build reads, or its template or mask files are missing or malformed |
-| `checksum-mismatch` | invalid_input | `std.pattern.load` | the model's content does not give the checksum recorded in its file |
+| `checksum-mismatch` | invalid_input | `std.pattern.load`, resource export, import and inspection | the model's content does not give the checksum recorded in its file |
+
+Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_resource`, `reference_resource`, the desktop's Save as file and Use a saved file; a loader node reports them as its error code):
+
+| Code | Where | Meaning |
+| --- | --- | --- |
+| `no-resource-format` | export | no resource format is registered for the value's type |
+| `unknown-resource-format` | import, inspect | the file name ends with no registered format's suffix |
+| `wrong-file-suffix` | export | the destination does not end with the format's suffix |
+| `destination-missing` | export | the destination's folder does not exist |
+| `resource-exists` | export | a file of the resource exists and replacing was not asked for |
+| `resource-too-large` | export, import | the files of one resource together exceed the format's bound |
+| `invalid-resource-name` | export, import | a format named a companion file outside the main file's folder, or one file twice |
+| `resource-not-found` | import | a file of the resource does not exist (`std.pattern.load` reports `pattern-not-found`) |
+| `resource-unreadable` | import | a file exists but cannot be read, or is not a file |
+| `incompatible-resource-version` | import | the file's format version is newer than this build reads |
+| `write-failed` | export | a file could not be written or renamed into place (temporary files are removed) |
+| `verification-failed` | export | the written files do not read back as the value (the files stay; nothing is reported as saved) |
+| `resource-unavailable` | session export | the last run holds no saveable value at that output (none yet, or released when the next run finished or the document changed) |
+| `no-resource-loader` | reference | the format names no node that loads its files |
+| `invalid-pattern-model` | export | a pattern model whose fields are inconsistent |
+| `invalid-tolerance-file` | `example.tolerance.load` | the example extension's tolerance file is malformed |
+
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |

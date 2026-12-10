@@ -2,6 +2,7 @@
   // Inspector for the selected node. Every field is derived from the node's
   // definition in the backend catalog: there is no per-node-type code.
   import Eye from '@lucide/svelte/icons/eye';
+  import FileDown from '@lucide/svelte/icons/file-down';
   import Move from '@lucide/svelte/icons/move';
   import Shapes from '@lucide/svelte/icons/shapes';
   import Unlink from '@lucide/svelte/icons/unlink';
@@ -15,7 +16,7 @@
   import TypePicker from '$lib/editors/TypePicker.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
   import { expressionFor } from '$lib/expression';
-  import { formatDuration, typeColor } from '$lib/format';
+  import { fileName, formatDuration, typeColor } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
@@ -166,6 +167,14 @@
 
   function imageOf(port: PortId) {
     return results.find((result) => result.port === port)?.image ?? null;
+  }
+
+  /** The file suffix of the resource format of an output's value, if it can be saved (ADR 0042). */
+  function resourceSuffix(port: PortId): string | null {
+    const format = results.find((result) => result.port === port)?.resource;
+    if (!format) return null;
+    for (const type of model.types.values()) if (type.resource?.format === format) return type.resource.suffix;
+    return null;
   }
 
   function overlaysOf(port: PortId) {
@@ -524,6 +533,17 @@
                 <Shapes />Overlay
               </Button>
             {/if}
+            {#if resourceSuffix(row.id) !== null && model.scope === null && view.nodeId === resultsPath && !view.stale && !model.debug.paused}
+              <Button
+                variant="outline"
+                size="xs"
+                data-testid="export-{row.id}"
+                title="Save this value of the last run as files that a workflow can load again ({resourceSuffix(row.id)})"
+                onclick={() => model.exportOutput(view.nodeId, row.id, resourceSuffix(row.id) ?? '')}
+              >
+                <FileDown />Save as file
+              </Button>
+            {/if}
             <Button
               variant={published ? 'secondary' : 'outline'}
               size="xs"
@@ -534,6 +554,12 @@
             </Button>
           </div>
           {#if published}<div class="mt-0.5 font-mono text-[10px] text-primary">⇢ {published}</div>{/if}
+          {#if model.resource?.action === 'saved' && model.resource.node === view.nodeId && model.resource.port === row.id}
+            {@const saved = model.resource.info}
+            <div class="mt-0.5 text-[10px] text-muted-foreground" data-testid="resource-saved">
+              Saved {fileName(saved.files[0] ?? '')} ({saved.format.format} v{saved.version}{saved.summary.checksum ? `, checksum ${saved.summary.checksum}` : ''}, {saved.files.length} files)
+            </div>
+          {/if}
         </div>
       {/each}
 

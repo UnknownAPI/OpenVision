@@ -10,7 +10,8 @@
 use ov_core::{
     Affine2, ExecContext, FieldDefinition, FieldId, Image, ImageSpatial, InputDefinition, Literal,
     NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
-    PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value,
+    PixelFormat, PortId, Registrar, RegistryError, ResourceCodec, ResourceError, ResourceFile,
+    ResourceFormatDefinition, ResourceSummary, Shape, Type, TypeDefinition, TypeId, Value,
     core_types, stateless,
 };
 
@@ -293,157 +294,241 @@ fn checksum(
 /// The file format of a saved pattern model (`*.ovpattern.json`).
 pub const FILE_FORMAT: &str = "openvision.pattern";
 /// Its version.
-pub const FILE_FORMAT_VERSION: u64 = 1;
+pub const FILE_FORMAT_VERSION: u32 = 1;
 
-fn file_error(message: String) -> NodeError {
-    NodeError::invalid_input(message).with_code("invalid-pattern-file")
-}
-
-/// The template and mask files written beside a model file: for
-/// `bracket.ovpattern.json`, `bracket.template.png` and
-/// `bracket.mask.png`.
-fn image_names(path: &std::path::Path) -> (String, String) {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let stem = name
-        .strip_suffix(".ovpattern.json")
-        .or_else(|| name.strip_suffix(".json"))
-        .unwrap_or(&name)
-        .to_owned();
+/// The template and mask files written beside a model file: for the stem
+/// `bracket`, `bracket.template.png` and `bracket.mask.png`.
+fn image_names(stem: &str) -> (String, String) {
     (format!("{stem}.template.png"), format!("{stem}.mask.png"))
 }
 
-fn write_png(image: &Image, path: &std::path::Path) -> Result<(), NodeError> {
+fn resource_error(code: &'static str, message: String) -> ResourceError {
+    ResourceError::new(code, message)
+}
+
+fn invalid_file(message: String) -> ResourceError {
+    ResourceError::new("invalid-pattern-file", message)
+}
+
+fn png(image: &Image) -> Result<Vec<u8>, ResourceError> {
     let data: Vec<u8> = rows(image).collect();
-    let buffer = image::GrayImage::from_raw(image.width(), image.height(), data)
-        .ok_or_else(|| NodeError::internal("a template of inconsistent size"))?;
-    buffer.save(path).map_err(|e| {
-        NodeError::io(format!("cannot write `{}`: {e}", path.display())).with_code("write-failed")
-    })
+    let buffer =
+        image::GrayImage::from_raw(image.width(), image.height(), data).ok_or_else(|| {
+            resource_error(
+                "invalid-pattern-model",
+                "a template of inconsistent size".into(),
+            )
+        })?;
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    buffer
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .map_err(|e| resource_error("write-failed", format!("cannot encode a PNG: {e}")))?;
+    Ok(bytes.into_inner())
 }
 
-/// Writes a `std.pattern_model` as a model file: a JSON description (its
-/// fields, the template's placement in the model frame and the checksum)
-/// at `path`, with the template and mask as lossless PNG files beside it.
+/// Saves and reads pattern models (ADR 0041, ADR 0042): a JSON description
+/// (its fields, the template's placement in the model frame and the
+/// checksum) with the template and mask as lossless PNG files beside it.
 /// Images never pass through the JSON, and the training image's `source`
-/// (an acquisition of one run) is not written. Returns the files written.
-pub fn write_model(
-    model: &Value,
-    path: &std::path::Path,
-) -> Result<Vec<std::path::PathBuf>, NodeError> {
-    if model.value_type() != MODEL {
-        return Err(NodeError::invalid_input(format!(
-            "a pattern model is needed, not a value of type `{}`",
-            model.value_type()
-        ))
-        .with_code("type-mismatch"));
+/// (an acquisition of one run) is not written.
+pub struct PatternCodec;
+
+impl PatternCodec {
+    fn document(model: &Value, stem: &str) -> Result<Vec<ResourceFile>, NodeError> {
+        if model.value_type() != MODEL {
+            return Err(NodeError::invalid_input(format!(
+                "a pattern model is needed, not a value of type `{}`",
+                model.value_type()
+            ))
+            .with_code("type-mismatch"));
+        }
+        let Value::Image(template) = field(model, "template")? else {
+            return Err(NodeError::internal("a template that is not an image"));
+        };
+        let mask = match optional(field(model, "mask")?) {
+            Some(Value::Image(m)) => Some(m.clone()),
+            _ => None,
+        };
+        let (template_name, mask_name) = image_names(stem);
+        let point = |v: &Value| -> Result<ov_core::serde_json::Value, NodeError> {
+            Ok(ov_core::serde_json::json!({
+                "x": number(field(v, "x")?)?,
+                "y": number(field(v, "y")?)?,
+                "frame": text(field(v, "frame")?)?,
+            }))
+        };
+        let region = field(model, "region")?;
+        let a = template.spatial().to_frame;
+        let document = ov_core::serde_json::json!({
+            "format": FILE_FORMAT,
+            "format_version": FILE_FORMAT_VERSION,
+            "name": text(field(model, "name")?)?,
+            "version": number(field(model, "version")?)? as i64,
+            "algorithm": text(field(model, "algorithm")?)?,
+            "frame": text(field(model, "frame")?)?,
+            "origin": point(field(model, "origin")?)?,
+            "region": {
+                "center": point(field(region, "center")?)?,
+                "width": number(field(region, "width")?)?,
+                "height": number(field(region, "height")?)?,
+            },
+            "template": template_name,
+            "mask": mask.as_ref().map(|_| mask_name.clone()),
+            "placement": [a.a, a.b, a.c, a.d, a.tx, a.ty],
+            "checksum": text(field(model, "checksum")?)?,
+        });
+        let json = ov_core::serde_json::to_string_pretty(&document)
+            .map_err(|e| NodeError::internal(e.to_string()))?;
+        let mut files = vec![ResourceFile {
+            name: format!("{stem}{SUFFIX}"),
+            bytes: (json + "\n").into_bytes(),
+        }];
+        let to_node = |e: ResourceError| NodeError::internal(e.message);
+        files.push(ResourceFile {
+            name: template_name,
+            bytes: png(template).map_err(to_node)?,
+        });
+        if let Some(m) = &mask {
+            files.push(ResourceFile {
+                name: mask_name,
+                bytes: png(m).map_err(to_node)?,
+            });
+        }
+        Ok(files)
     }
-    let Value::Image(template) = field(model, "template")? else {
-        return Err(NodeError::internal("a template that is not an image"));
-    };
-    let mask = match optional(field(model, "mask")?) {
-        Some(Value::Image(m)) => Some(m.clone()),
-        _ => None,
-    };
-    let (template_name, mask_name) = image_names(path);
-    let mut written = Vec::new();
-    write_png(template, &path.with_file_name(&template_name))?;
-    written.push(path.with_file_name(&template_name));
-    if let Some(m) = &mask {
-        write_png(m, &path.with_file_name(&mask_name))?;
-        written.push(path.with_file_name(&mask_name));
-    }
-    let point = |v: &Value| -> Result<ov_core::serde_json::Value, NodeError> {
-        Ok(ov_core::serde_json::json!({
-            "x": number(field(v, "x")?)?,
-            "y": number(field(v, "y")?)?,
-            "frame": text(field(v, "frame")?)?,
-        }))
-    };
-    let region = field(model, "region")?;
-    let a = template.spatial().to_frame;
-    let document = ov_core::serde_json::json!({
-        "format": FILE_FORMAT,
-        "format_version": FILE_FORMAT_VERSION,
-        "name": text(field(model, "name")?)?,
-        "version": number(field(model, "version")?)? as i64,
-        "algorithm": text(field(model, "algorithm")?)?,
-        "frame": text(field(model, "frame")?)?,
-        "origin": point(field(model, "origin")?)?,
-        "region": {
-            "center": point(field(region, "center")?)?,
-            "width": number(field(region, "width")?)?,
-            "height": number(field(region, "height")?)?,
-        },
-        "template": template_name,
-        "mask": mask.as_ref().map(|_| mask_name),
-        "placement": [a.a, a.b, a.c, a.d, a.tx, a.ty],
-        "checksum": text(field(model, "checksum")?)?,
-    });
-    let json = ov_core::serde_json::to_string_pretty(&document)
-        .map_err(|e| NodeError::internal(e.to_string()))?;
-    std::fs::write(path, json + "\n").map_err(|e| {
-        NodeError::io(format!("cannot write `{}`: {e}", path.display())).with_code("write-failed")
-    })?;
-    written.push(path.to_path_buf());
-    Ok(written)
 }
 
-/// Reads a model file written by [`write_model`] and checks it: format and
-/// version, the template and mask files (gray8, of one size) and the
-/// checksum, recomputed from the content (`checksum-mismatch` when it
-/// differs). A missing file is `pattern-not-found`; anything malformed
-/// `invalid-pattern-file`.
-pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
-    let shown = path.display();
-    let source = std::fs::read_to_string(path).map_err(|e| {
-        let code = if e.kind() == std::io::ErrorKind::NotFound {
-            "pattern-not-found"
-        } else {
-            "invalid-pattern-file"
+impl ResourceCodec for PatternCodec {
+    fn encode(&self, value: &Value, stem: &str) -> Result<Vec<ResourceFile>, ResourceError> {
+        Self::document(value, stem).map_err(|e| {
+            let code = if e.code.as_deref() == Some("type-mismatch") {
+                "type-mismatch"
+            } else {
+                "invalid-pattern-model"
+            };
+            ResourceError::new(code, e.message)
+        })
+    }
+
+    fn version_of(&self, main: &[u8]) -> Result<u32, ResourceError> {
+        let doc: ov_core::serde_json::Value = ov_core::serde_json::from_slice(main)
+            .map_err(|e| invalid_file(format!("not JSON: {e}")))?;
+        if doc
+            .get("format")
+            .and_then(ov_core::serde_json::Value::as_str)
+            != Some(FILE_FORMAT)
+        {
+            return Err(invalid_file(format!("not an {FILE_FORMAT} file")));
+        }
+        doc.get("format_version")
+            .and_then(ov_core::serde_json::Value::as_u64)
+            .and_then(|v| u32::try_from(v).ok())
+            .filter(|v| *v > 0)
+            .ok_or_else(|| invalid_file("`format_version` must be a positive integer".into()))
+    }
+
+    fn decode(
+        &self,
+        main: &[u8],
+        companion: &mut dyn FnMut(&str) -> Result<Vec<u8>, ResourceError>,
+    ) -> Result<Value, ResourceError> {
+        decode_model(main, companion)
+    }
+
+    fn summarize(&self, value: &Value) -> ResourceSummary {
+        let text_of = |name: &str| match field(value, name) {
+            Ok(Value::String(s)) => Some(s.to_string()),
+            Ok(Value::Int(i)) => Some(i.to_string()),
+            _ => None,
         };
-        NodeError::io(format!("cannot read pattern model `{shown}`: {e}")).with_code(code)
-    })?;
-    let doc: ov_core::serde_json::Value = ov_core::serde_json::from_str(&source)
-        .map_err(|e| file_error(format!("`{shown}` is not JSON: {e}")))?;
+        let mut details = std::collections::BTreeMap::new();
+        for name in ["algorithm", "frame", "version"] {
+            if let Some(t) = text_of(name) {
+                details.insert(name.to_owned(), t);
+            }
+        }
+        if let Ok(Value::Image(t)) = field(value, "template") {
+            details.insert(
+                "template".to_owned(),
+                format!("{}×{} gray8", t.width(), t.height()),
+            );
+        }
+        let masked = matches!(field(value, "mask").map(optional), Ok(Some(_)));
+        details.insert(
+            "mask".to_owned(),
+            if masked { "yes" } else { "none" }.to_owned(),
+        );
+        ResourceSummary {
+            name: text_of("name"),
+            checksum: text_of("checksum"),
+            details,
+        }
+    }
+}
+
+/// The suffix of a model file.
+pub const SUFFIX: &str = ".ovpattern.json";
+
+/// The resource format of `std.pattern_model` (ADR 0042), loaded in a
+/// workflow by `std.pattern.load`.
+pub fn resource_format() -> ResourceFormatDefinition {
+    ResourceFormatDefinition::new(
+        MODEL,
+        FILE_FORMAT,
+        FILE_FORMAT_VERSION,
+        SUFFIX,
+        "A pattern model: a JSON description with the template and mask as PNG files beside it, \
+         verified by its checksum when read.",
+        std::sync::Arc::new(PatternCodec),
+    )
+    .with_max_bytes(64 * 1024 * 1024)
+    .with_loader(
+        NodeTypeId::from_static("std.pattern.load"),
+        PortId::from_static("path"),
+    )
+}
+
+fn decode_model(
+    main: &[u8],
+    companion: &mut dyn FnMut(&str) -> Result<Vec<u8>, ResourceError>,
+) -> Result<Value, ResourceError> {
+    let doc: ov_core::serde_json::Value = ov_core::serde_json::from_slice(main)
+        .map_err(|e| invalid_file(format!("not JSON: {e}")))?;
     let get = |key: &str| {
         doc.get(key)
-            .ok_or_else(|| file_error(format!("`{shown}` has no `{key}`")))
+            .ok_or_else(|| invalid_file(format!("no `{key}`")))
     };
-    let string = |v: &ov_core::serde_json::Value, key: &str| -> Result<String, NodeError> {
+    let string = |v: &ov_core::serde_json::Value, key: &str| -> Result<String, ResourceError> {
         v.get(key)
             .and_then(ov_core::serde_json::Value::as_str)
             .map(str::to_owned)
-            .ok_or_else(|| file_error(format!("`{shown}`: `{key}` must be text")))
+            .ok_or_else(|| invalid_file(format!("`{key}` must be text")))
     };
-    let float = |v: &ov_core::serde_json::Value, key: &str| -> Result<f64, NodeError> {
+    let float = |v: &ov_core::serde_json::Value, key: &str| -> Result<f64, ResourceError> {
         v.get(key)
             .and_then(ov_core::serde_json::Value::as_f64)
-            .ok_or_else(|| file_error(format!("`{shown}`: `{key}` must be a number")))
+            .ok_or_else(|| invalid_file(format!("`{key}` must be a number")))
     };
     if doc
         .get("format")
         .and_then(ov_core::serde_json::Value::as_str)
         != Some(FILE_FORMAT)
     {
-        return Err(file_error(format!(
-            "`{shown}` is not an {FILE_FORMAT} file"
-        )));
+        return Err(invalid_file(format!("not an {FILE_FORMAT} file")));
     }
     let version_of_file = get("format_version")?.as_u64().unwrap_or(0);
-    if version_of_file != FILE_FORMAT_VERSION {
-        return Err(file_error(format!(
-            "`{shown}` has format version {version_of_file}; this build reads {FILE_FORMAT_VERSION}"
-        )));
+    if version_of_file != u64::from(FILE_FORMAT_VERSION) {
+        return Err(ResourceError::new(
+            "incompatible-resource-version",
+            format!("format version {version_of_file}; this build reads {FILE_FORMAT_VERSION}"),
+        ));
     }
     let name = string(&doc, "name")?;
     let frame = string(&doc, "frame")?;
     let algorithm = string(&doc, "algorithm")?;
     let version = get("version")?
         .as_i64()
-        .ok_or_else(|| file_error(format!("`{shown}`: `version` must be an integer")))?;
+        .ok_or_else(|| invalid_file("`version` must be an integer".into()))?;
     let placement: Vec<f64> = get("placement")?
         .as_array()
         .map(|a| {
@@ -453,22 +538,23 @@ pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
         })
         .unwrap_or_default();
     let [a, b, c, d, tx, ty] = placement[..] else {
-        return Err(file_error(format!(
-            "`{shown}`: `placement` must be six numbers"
-        )));
+        return Err(invalid_file("`placement` must be six numbers".into()));
     };
-    let folder = path.parent().unwrap_or_else(|| std::path::Path::new(""));
     let spatial = ImageSpatial {
         frame: frame.as_str().into(),
         to_frame: Affine2 { a, b, c, d, tx, ty },
         ..ImageSpatial::default()
     };
-    let gray = |file: &str| -> Result<Image, NodeError> {
-        let image = crate::image::read_image(&folder.join(file))
-            .map_err(|e| file_error(format!("`{shown}`: {}", e.message)))?;
-        if image.format() != PixelFormat::Gray8 {
-            return Err(file_error(format!("`{shown}`: `{file}` is not 8-bit gray")));
-        }
+    let mut gray = |file: &str| -> Result<Image, ResourceError> {
+        let bytes = companion(file)?;
+        let decoded = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .map_err(|e| invalid_file(format!("`{file}` is not a PNG image: {e}")))?;
+        let image::DynamicImage::ImageLuma8(buffer) = decoded else {
+            return Err(invalid_file(format!("`{file}` is not 8-bit gray")));
+        };
+        let (w, h) = (buffer.width(), buffer.height());
+        let image = Image::from_vec(w, h, PixelFormat::Gray8, buffer.into_raw())
+            .map_err(|e| invalid_file(format!("`{file}`: {e}")))?;
         Ok(image.with_spatial(spatial.clone()))
     };
     let template = gray(&string(&doc, "template")?)?;
@@ -478,28 +564,26 @@ pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
         ov_core::serde_json::Value::String(file) => {
             let m = gray(file)?;
             if (m.width(), m.height()) != (template.width(), template.height()) {
-                return Err(file_error(format!(
-                    "`{shown}`: the mask and the template differ in size"
-                )));
+                return Err(invalid_file(
+                    "the mask and the template differ in size".into(),
+                ));
             }
             Some(m)
         }
-        _ => {
-            return Err(file_error(format!(
-                "`{shown}`: `mask` must be a file name or null"
-            )));
-        }
+        _ => return Err(invalid_file("`mask` must be a file name or null".into())),
     };
     let stored = string(&doc, "checksum")?;
     let actual = checksum(&template, mask.as_ref(), &algorithm, version, &frame);
     if stored != actual {
-        return Err(NodeError::invalid_input(format!(
-            "`{shown}`: the checksum is {actual}, not {stored} as recorded: the model's files \
-             were changed or belong to another model"
-        ))
-        .with_code("checksum-mismatch"));
+        return Err(ResourceError::new(
+            "checksum-mismatch",
+            format!(
+                "the checksum is {actual}, not {stored} as recorded: the model's files were \
+                 changed or belong to another model"
+            ),
+        ));
     }
-    let point = |v: &ov_core::serde_json::Value| -> Result<Value, NodeError> {
+    let point = |v: &ov_core::serde_json::Value| -> Result<Value, ResourceError> {
         Ok(Value::structure(
             POINT,
             vec![
@@ -510,20 +594,21 @@ pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
         ))
     };
     let region = get("region")?;
-    let region =
-        Value::structure(
-            RECTANGLE,
-            vec![
-                f(
-                    "center",
-                    point(region.get("center").ok_or_else(|| {
-                        file_error(format!("`{shown}`: the region has no centre"))
-                    })?)?,
-                ),
-                f("width", Value::Float(float(region, "width")?)),
-                f("height", Value::Float(float(region, "height")?)),
-            ],
-        );
+    let region = Value::structure(
+        RECTANGLE,
+        vec![
+            f(
+                "center",
+                point(
+                    region
+                        .get("center")
+                        .ok_or_else(|| invalid_file("the region has no centre".into()))?,
+                )?,
+            ),
+            f("width", Value::Float(float(region, "width")?)),
+            f("height", Value::Float(float(region, "height")?)),
+        ],
+    );
     Ok(Value::structure(
         MODEL,
         vec![
@@ -547,6 +632,24 @@ pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
             f("checksum", Value::String(stored.into())),
         ],
     ))
+}
+
+/// Reads a model file and checks it (format and version, the template and
+/// mask files, the checksum), through the generic resource reader. Codes:
+/// `pattern-not-found` for a missing file, `invalid-pattern-file`,
+/// `checksum-mismatch`, and the reader's own (`resource-too-large`, …).
+pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
+    ov_core::read_resource(&resource_format(), path)
+        .map(|read| read.value)
+        .map_err(|e| {
+            let code = match e.code {
+                "resource-not-found" => "pattern-not-found",
+                other => other,
+            };
+            let shown = path.display();
+            NodeError::invalid_input(format!("pattern model `{shown}`: {}", e.message))
+                .with_code(code)
+        })
 }
 
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -656,6 +759,7 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ],
     );
     r.register_type(model.clone());
+    r.register_resource_format(resource_format());
     r.register_struct_nodes(&model, CATEGORY)?;
     let found = TypeDefinition::structure(
         MATCH,
@@ -873,8 +977,11 @@ mod tests {
             .1
             .clone();
         let path = dir.join("bracket.ovpattern.json");
-        let written = write_model(&model, &path).unwrap();
+        let written = PatternCodec.encode(&model, "bracket").unwrap();
         assert_eq!(written.len(), 3);
+        for file in &written {
+            std::fs::write(dir.join(&file.name), &file.bytes).unwrap();
+        }
         assert!(dir.join("bracket.template.png").exists());
         assert!(dir.join("bracket.mask.png").exists());
 
@@ -934,8 +1041,22 @@ mod tests {
         let error = read_model(&dir.join("other.ovpattern.json")).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("invalid-pattern-file"));
         // Only a pattern model can be written.
-        let error = write_model(&Value::Int(1), &path).unwrap_err();
-        assert_eq!(error.code.as_deref(), Some("type-mismatch"));
+        let error = PatternCodec.encode(&Value::Int(1), "x").unwrap_err();
+        assert_eq!(error.code, "type-mismatch");
+        // A file naming a companion outside its folder is refused.
+        let escaping = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("bracket.template.png", "../bracket.template.png");
+        std::fs::write(dir.join("escape.ovpattern.json"), escaping).unwrap();
+        let error = read_model(&dir.join("escape.ovpattern.json")).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("invalid-resource-name"));
+        // A newer format version is refused before anything else is read.
+        let newer = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"format_version\": 1", "\"format_version\": 2");
+        std::fs::write(dir.join("newer.ovpattern.json"), newer).unwrap();
+        let error = read_model(&dir.join("newer.ovpattern.json")).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("incompatible-resource-version"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

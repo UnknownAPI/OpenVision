@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use ov_core::{CancellationToken, Literal, Placement, Registry, SubgraphId, Type};
+use ov_core::{CancellationToken, Literal, NodeId, Placement, PortId, Registry, SubgraphId, Type};
 use ov_engine::{BenchOptions, Budget, Executor, RunOptions, compile};
 use ov_session::{
     ExpressionTarget, ImageHandle, ImageInfo, OutputView, Patch, RunRequest, RunView, Session,
@@ -289,6 +289,9 @@ impl AgentService {
             "edit_workflow" => json(self.edit_workflow(&args)?),
             "undo" | "redo" => json(self.history(name, &args)?),
             "save_workflow" => json(self.save_workflow(&args)?),
+            "export_resource" => json(self.export_resource(&args)?),
+            "inspect_resource" => json(self.inspect_resource(&args)?),
+            "reference_resource" => json(self.reference_resource(&args)?),
             "run_workflow" => json(self.run_workflow(&args, cancel)?),
             "run_tests" => json(self.run_tests(&args)?),
             "benchmark_workflow" => json(self.benchmark(&args, cancel)?),
@@ -993,6 +996,60 @@ impl AgentService {
         }
         let revision = session.revision();
         Ok(result(name, json!({"document": id, "revision": revision})))
+    }
+
+    // ----- persistent resources (ADR 0042) ----------------------------------
+
+    fn resource_json(&self, info: &ov_engine::ResourceInfo) -> Value {
+        let mut value = serde_json::to_value(info).unwrap_or(Value::Null);
+        value["files"] = info
+            .files
+            .iter()
+            .map(|f| Value::String(self.config.shown(f)))
+            .collect();
+        value
+    }
+
+    fn export_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = NodeId::new(string(args, "node")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let port = PortId::new(string(args, "port")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        // The main file under a root; its companions are written beside it.
+        let target = self.config.writable(string(args, "path")?)?;
+        let overwrite = if optional_bool(args, "overwrite")? {
+            ov_engine::Overwrite::Replace
+        } else {
+            ov_engine::Overwrite::Refuse
+        };
+        let (id, session) = self.document(args)?;
+        let info = session.export_output(&node, &port, &target, overwrite)?;
+        let mut out = self.resource_json(&info);
+        out["document"] = json!(id);
+        Ok(result("export_resource", out))
+    }
+
+    fn inspect_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let path = self.config.existing(string(args, "path")?)?;
+        let info = ov_engine::inspect_resource(&self.registry, &path)
+            .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result("inspect_resource", self.resource_json(&info)))
+    }
+
+    fn reference_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let expected = optional_u64(args, "expected_revision")?
+            .ok_or_else(|| ToolError::invalid_arguments("`expected_revision` is required"))?;
+        let path = self.config.existing(string(args, "path")?)?;
+        let (id, session) = self.document(args)?;
+        let reference = session.reference_resource(&path)?;
+        session.transact(Some(expected), reference.commands.clone())?;
+        let revision = session.revision();
+        let mut out = self.resource_json(&reference.info);
+        out["document"] = json!(id);
+        out["revision"] = json!(revision);
+        out["node"] = json!(reference.node);
+        out["path"] = json!(reference.path);
+        Ok(result("reference_resource", out))
     }
 
     fn save_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {

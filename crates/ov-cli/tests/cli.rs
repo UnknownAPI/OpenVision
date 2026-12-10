@@ -1920,3 +1920,94 @@ fn a_trained_pattern_model_is_saved_as_the_example_s_model_file() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(stdout_json(&output)["error"]["code"], "unknown-output");
 }
+
+#[test]
+fn resources_are_exported_inspected_and_never_replaced_silently() {
+    let folder = repo("examples/industrial-localization");
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-resource");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    let to = target.join("bracket.ovpattern.json");
+    let training = folder.join("train_bracket.ovflow.json");
+    let export = |to: &std::path::Path, extra: &[&str]| {
+        let mut args = vec![
+            "resource",
+            "export",
+            training.to_str().unwrap(),
+            "--output",
+            "model",
+            "--to",
+            to.to_str().unwrap(),
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        ov(&args)
+    };
+    let output = export(&to, &[]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.resource-export");
+    assert_eq!(report["ty"], "std.pattern_model");
+    assert_eq!(report["format"]["format"], "openvision.pattern");
+    assert_eq!(report["format"]["loader"]["node"], "std.pattern.load");
+    assert_eq!(report["version"], 1);
+    assert_eq!(report["summary"]["checksum"], "925fccbb83c882f6");
+    assert_eq!(report["summary"]["details"]["template"], "76×76 gray8");
+    assert_eq!(report["files"].as_array().unwrap().len(), 2);
+
+    // The same file again is refused unless replacing is asked for.
+    let output = export(&to, &[]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "resource-exists");
+    let output = export(&to, &["--overwrite"]);
+    assert!(output.status.success(), "{:#}", stdout_json(&output));
+    // No temporary file is left behind.
+    let left: Vec<_> = std::fs::read_dir(&target)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+
+    // A destination without the format's suffix, or in a missing folder.
+    let output = export(&target.join("bracket.json"), &[]);
+    assert_eq!(stdout_json(&output)["error"]["code"], "wrong-file-suffix");
+    let output = export(&target.join("absent").join("b.ovpattern.json"), &[]);
+    assert_eq!(stdout_json(&output)["error"]["code"], "destination-missing");
+
+    // Inspect reads and verifies the files.
+    let output = ov(&["resource", "inspect", to.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.resource-inspect");
+    assert_eq!(report["summary"]["name"], "bracket");
+    assert_eq!(report["summary"]["checksum"], "925fccbb83c882f6");
+    let tampered = std::fs::read_to_string(&to)
+        .unwrap()
+        .replace("925fccbb83c882f6", "925fccbb83c882f7");
+    std::fs::write(&to, tampered).unwrap();
+    let output = ov(&["resource", "inspect", to.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "checksum-mismatch");
+    let output = ov(&[
+        "resource",
+        "inspect",
+        target.join("x.txt").to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(
+        stdout_json(&output)["error"]["code"],
+        "unknown-resource-format"
+    );
+
+    let output = ov(&["resource", "formats", "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success());
+    let formats = report["formats"].as_array().unwrap();
+    assert!(
+        formats
+            .iter()
+            .any(|f| f["type"] == "std.pattern_model" && f["format"]["suffix"] == ".ovpattern.json"),
+        "{report:#}"
+    );
+}

@@ -12,6 +12,7 @@ pub mod dimensions;
 pub mod force;
 pub mod journal;
 pub mod shift;
+pub mod tolerance_file;
 
 pub use annulus::ExampleSpatialExtension;
 pub use journal::Journal;
@@ -109,6 +110,7 @@ impl Extension for ExampleExtension {
         journal::register(registrar);
         contrast::register(registrar);
         force::register(registrar)?;
+        tolerance_file::register(registrar);
         dimensions::register(registrar)
     }
 }

@@ -1099,3 +1099,294 @@ fn constants_outside_an_inputs_range_are_refused_before_running() {
     let result = compile(&workflow(10), &registry);
     assert!(result.plan.is_some(), "{:?}", result.diagnostics);
 }
+
+// ----- persistent resources (ADR 0042) --------------------------------------
+
+mod resource_files {
+    use std::any::Any;
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    use ov_core::{
+        CustomValue, Extension, ExtensionId, ExtensionManifest, Registrar, Registry, RegistryError,
+        ResourceCodec, ResourceError, ResourceFile, ResourceFormatDefinition, ResourceSummary,
+        SDK_VERSION, Type, TypeDefinition, TypeId, Value, Version,
+    };
+    use ov_engine::{Overwrite, export_resource, import_resource, inspect_resource};
+
+    const NOTE: TypeId = TypeId::from_static("test.note");
+
+    #[derive(Debug)]
+    struct Note(String);
+
+    impl CustomValue for Note {
+        fn value_type(&self) -> Type {
+            NOTE.into()
+        }
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+    }
+
+    /// How the codec misbehaves, to check what the engine does about it.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Flaw {
+        None,
+        /// Names a companion file outside the folder.
+        Escapes,
+        /// Reads back something else than it wrote.
+        Forgets,
+    }
+
+    struct NoteCodec(Flaw);
+
+    fn text(value: &Value) -> String {
+        value
+            .downcast_ref::<Note>()
+            .map(|n| n.0.clone())
+            .unwrap_or_default()
+    }
+
+    impl ResourceCodec for NoteCodec {
+        fn encode(&self, value: &Value, stem: &str) -> Result<Vec<ResourceFile>, ResourceError> {
+            let companion = if self.0 == Flaw::Escapes {
+                format!("../{stem}.bin")
+            } else {
+                format!("{stem}.bin")
+            };
+            Ok(vec![
+                ResourceFile {
+                    name: format!("{stem}.note.json"),
+                    bytes: format!(r#"{{"version": 1, "body": "{companion}"}}"#).into_bytes(),
+                },
+                ResourceFile {
+                    name: companion,
+                    bytes: text(value).into_bytes(),
+                },
+            ])
+        }
+        fn version_of(&self, main: &[u8]) -> Result<u32, ResourceError> {
+            let doc: serde_json::Value = serde_json::from_slice(main)
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            Ok(doc["version"].as_u64().unwrap_or(0) as u32)
+        }
+        fn decode(
+            &self,
+            main: &[u8],
+            companion: &mut dyn FnMut(&str) -> Result<Vec<u8>, ResourceError>,
+        ) -> Result<Value, ResourceError> {
+            let doc: serde_json::Value = serde_json::from_slice(main)
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            let body = companion(doc["body"].as_str().unwrap_or_default())?;
+            let mut text = String::from_utf8(body)
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            if self.0 == Flaw::Forgets {
+                text.push('!');
+            }
+            Ok(Value::custom(Note(text)))
+        }
+        fn summarize(&self, value: &Value) -> ResourceSummary {
+            ResourceSummary {
+                name: Some("note".into()),
+                checksum: Some(text(value)),
+                details: Default::default(),
+            }
+        }
+    }
+
+    struct Notes {
+        flaw: Flaw,
+        max_bytes: u64,
+        /// A type of another extension instead of its own.
+        foreign: bool,
+    }
+
+    impl Extension for Notes {
+        fn manifest(&self) -> ExtensionManifest {
+            ExtensionManifest {
+                id: ExtensionId::from_static("test.notes"),
+                name: "Notes".into(),
+                version: Version::new(0, 1, 0),
+                sdk_version: SDK_VERSION,
+                license: "Apache-2.0".into(),
+                description: "Saves notes as files.".into(),
+            }
+        }
+        fn register(&self, r: &mut Registrar) -> Result<(), RegistryError> {
+            r.register_type(TypeDefinition::new(
+                NOTE,
+                "Note",
+                "A text kept in two files.",
+            ));
+            let ty = if self.foreign {
+                TypeId::from_static("core.int")
+            } else {
+                NOTE
+            };
+            r.register_resource_format(
+                ResourceFormatDefinition::new(
+                    ty,
+                    "test.note",
+                    1,
+                    ".note.json",
+                    "A note: a JSON file and its body.",
+                    Arc::new(NoteCodec(self.flaw)),
+                )
+                .with_max_bytes(self.max_bytes),
+            );
+            Ok(())
+        }
+    }
+
+    fn registry(flaw: Flaw, max_bytes: u64) -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry
+            .load(&Notes {
+                flaw,
+                max_bytes,
+                foreign: false,
+            })
+            .unwrap();
+        registry
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ov-engine-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn files_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_value_is_exported_with_its_companions_and_imported_again() {
+        let registry = registry(Flaw::None, 1024);
+        let dir = folder("resource-roundtrip");
+        let note = Value::custom(Note("hello".into()));
+        let main = dir.join("greeting.note.json");
+        let info = export_resource(&registry, &note, &main, Overwrite::Refuse).unwrap();
+        assert_eq!(info.files, vec![main.clone(), dir.join("greeting.bin")]);
+        assert_eq!(files_in(&dir), ["greeting.bin", "greeting.note.json"]);
+        assert_eq!(info.summary.checksum.as_deref(), Some("hello"));
+        // Refused, then replaced on request; no temporary file remains.
+        let other = Value::custom(Note("bye".into()));
+        let refused = export_resource(&registry, &other, &main, Overwrite::Refuse).unwrap_err();
+        assert_eq!(refused.code, "resource-exists");
+        export_resource(&registry, &other, &main, Overwrite::Replace).unwrap();
+        assert_eq!(files_in(&dir), ["greeting.bin", "greeting.note.json"]);
+        let (value, info) = import_resource(&registry, &main).unwrap();
+        assert_eq!(text(&value), "bye");
+        assert_eq!(info.bytes, std::fs::metadata(&main).unwrap().len() + 3);
+        assert_eq!(
+            inspect_resource(&registry, &main)
+                .unwrap()
+                .summary
+                .checksum
+                .as_deref(),
+            Some("bye")
+        );
+
+        let wrong = export_resource(
+            &registry,
+            &note,
+            &dir.join("greeting.txt"),
+            Overwrite::Refuse,
+        );
+        assert_eq!(wrong.unwrap_err().code, "wrong-file-suffix");
+        let missing = export_resource(
+            &registry,
+            &note,
+            &dir.join("no").join("a.note.json"),
+            Overwrite::Refuse,
+        );
+        assert_eq!(missing.unwrap_err().code, "destination-missing");
+        let unknown = import_resource(&registry, &dir.join("greeting.bin"));
+        assert_eq!(unknown.unwrap_err().code, "unknown-resource-format");
+        let absent = import_resource(&registry, &dir.join("absent.note.json"));
+        assert_eq!(absent.unwrap_err().code, "resource-not-found");
+        let no_format = export_resource(&registry, &Value::Int(1), &main, Overwrite::Replace);
+        assert_eq!(no_format.unwrap_err().code, "no-resource-format");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_a_format_may_not_do_is_refused_before_anything_is_written() {
+        let dir = folder("resource-guards");
+        let note = Value::custom(Note("x".repeat(100)));
+        let escaping = registry(Flaw::Escapes, 1024);
+        let error = export_resource(
+            &escaping,
+            &note,
+            &dir.join("a.note.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "invalid-resource-name");
+        let small = registry(Flaw::None, 64);
+        let error = export_resource(&small, &note, &dir.join("a.note.json"), Overwrite::Refuse)
+            .unwrap_err();
+        assert_eq!(error.code, "resource-too-large");
+        assert!(files_in(&dir).is_empty(), "{:?}", files_in(&dir));
+        // Written, but it does not read back as it was: not reported as saved.
+        let forgetful = registry(Flaw::Forgets, 1024);
+        let error = export_resource(
+            &forgetful,
+            &note,
+            &dir.join("a.note.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "verification-failed");
+        // Reading is bounded too.
+        std::fs::write(
+            dir.join("big.note.json"),
+            r#"{"version": 1, "body": "big.bin"}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("big.bin"), vec![b'x'; 100]).unwrap();
+        assert_eq!(
+            import_resource(&small, &dir.join("big.note.json"))
+                .unwrap_err()
+                .code,
+            "resource-too-large"
+        );
+        // And refuses a newer version than the format's.
+        std::fs::write(
+            dir.join("new.note.json"),
+            r#"{"version": 2, "body": "big.bin"}"#,
+        )
+        .unwrap();
+        let normal = registry(Flaw::None, 1024);
+        assert_eq!(
+            import_resource(&normal, &dir.join("new.note.json"))
+                .unwrap_err()
+                .code,
+            "incompatible-resource-version"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_format_belongs_to_the_extension_of_its_type() {
+        let mut registry = Registry::with_core().unwrap();
+        let error = registry
+            .load(&Notes {
+                flaw: Flaw::None,
+                max_bytes: 10,
+                foreign: true,
+            })
+            .unwrap_err();
+        assert!(error.to_string().contains("resource format"), "{error}");
+        let registry = super::resource_files::registry(Flaw::None, 10);
+        let described = registry.type_def(&NOTE).unwrap();
+        assert_eq!(described.resource.as_ref().unwrap().suffix, ".note.json");
+    }
+}

@@ -7,10 +7,17 @@
 //    training region, a configuration variable, is dragged larger in the
 //    image with real mouse input; the next run trains a different model
 //    (other checksum, larger region) and saving writes the new region.
+//    "Save as file" in the inspector saves the retrained model
+//    (`bracket_large.ovpattern.json`, ADR 0042); `ov resource inspect`
+//    reads it back with the checksum the application shows.
 // 2. Localisation: the inspection workflow loads the committed model, finds
 //    the bracket in rotated.pgm and gives the position, angle and outcome
 //    that `ov run --json` gives for the same image, and the match is drawn
 //    over the image as an overlay layer.
+// 3. Reuse after reopening: the application is started again on the
+//    localisation workflow; "Use a saved file" adds the loader of the saved
+//    model (checked first) without training, and with `model_path` set to
+//    that file the run gives what `ov run` gives with the same file.
 //
 // Windows only (WebView2). With OpenCV (docs/opencv.md):
 //
@@ -47,6 +54,10 @@ for (const file of [APP, OV]) {
 }
 
 const work = mkdtempSync(join(tmpdir(), 'ov-e2e-localization-'));
+// Scripted answers to the file dialogs, in order (`e2e_dialog_answer`).
+const answers = join(work, 'dialog-answers.json');
+const answer = (...values) => writeFileSync(answers, JSON.stringify(values));
+answer();
 cpSync(join(root, 'examples', 'industrial-localization'), work, { recursive: true });
 mkdirSync(output, { recursive: true });
 
@@ -76,7 +87,12 @@ function cli(workflow, inputs) {
 /** Starts the application on `workflow` and connects to it. */
 async function launch(workflow, port) {
   const app = spawn(APP, [join(work, workflow)], {
-    env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, `webview-${port}`), OV_E2E_DEVTOOLS_PORT: String(port) },
+    env: {
+      ...process.env,
+      WEBVIEW2_USER_DATA_FOLDER: join(work, `webview-${port}`),
+      OV_E2E_DEVTOOLS_PORT: String(port),
+      OV_E2E_DIALOG_ANSWERS: answers,
+    },
     stdio: 'ignore',
   });
   const page = await connect(port);
@@ -136,6 +152,21 @@ async function authoring() {
     const region = saved.variables.training_region.value;
     check(near(region.width, 92, 2) && near(region.height, 92, 2), `the saved workflow holds the edited region (${region.width} × ${region.height})`);
     check(saved.nodes.train.inputs.region.variable === 'training_region', 'training still reads the variable');
+
+    console.log('save the retrained model as a file');
+    const checksum = (retrained.match(/checksum\s+"([0-9a-f]{16})"/) ?? [])[1];
+    await page.click(`${tid('node-train')} .truncate`);
+    await page.waitFor(`${q(tid('export-model'))} !== null`, 'Save as file on the model output');
+    const target = join(work, 'bracket_large.ovpattern.json');
+    answer(target);
+    await page.click(tid('export-model'));
+    await page.waitFor(`${q(tid('resource-saved'))} !== null`, 'the saved files to be reported', 30_000);
+    const reported = await page.evaluate(text(tid('resource-saved')));
+    check(reported.includes('bracket_large.ovpattern.json') && reported.includes(checksum), `the inspector says what it saved (${reported.trim()})`);
+    check(existsSync(target) && existsSync(join(work, 'bracket_large.template.png')), 'the model file and its template are written');
+    const inspected = JSON.parse(spawnSync(OV, ['resource', 'inspect', target, '--json'], { encoding: 'utf8' }).stdout);
+    check(inspected.summary?.checksum === checksum && inspected.summary?.details?.template === '92×92 gray8', `\`ov resource inspect\` reads it back: checksum ${inspected.summary?.checksum}, template ${inspected.summary?.details?.template}`);
+    writeFileSync(join(output, '94-pattern-saved.png'), await page.screenshot());
   } finally {
     page.close();
     app.kill();
@@ -185,9 +216,46 @@ async function localisation() {
   }
 }
 
+async function reuse() {
+  console.log('reuse: reopen, use the saved model file, match without training');
+  const saved = 'bracket_large.ovpattern.json';
+  const expected = cli('industrial_localization.ovflow.json', { image_path: 'rotated.pgm', model_path: saved });
+  const { app, page } = await launch('industrial_localization.ovflow.json', PORT + 2);
+  try {
+    await page.waitFor(`${text(tid('status-bar'))}.includes('0 errors')`, 'the inspection workflow to be valid');
+    answer(join(work, saved));
+    await page.click(tid('use-resource-file'));
+    await page.waitFor(`${q(tid('node-bracket_large_model'))} !== null || ${q(tid('node-bracket_model'))} !== null`, 'the loader node of the saved file', 30_000);
+    const loader = (await page.evaluate(`${q(tid('node-bracket_model'))} !== null`)) ? 'bracket_model' : 'bracket_large_model';
+    check(true, `"Use a saved file" adds its loader node (${loader}), selected`);
+    const file = JSON.parse(readFileSync(join(work, 'industrial_localization.ovflow.json'), 'utf8'));
+    check(!file.nodes[loader], 'nothing is written until the workflow is saved');
+    await page.fill('[aria-label="Run value of image_path"]', 'rotated.pgm');
+    await page.fill('[aria-label="Run value of model_path"]', saved);
+    await runOnce(page);
+    await showResults(page);
+    await page.waitFor(`${value('outcome')} !== ''`, 'the outcome');
+    for (const id of ['x', 'y', 'angle', 'score']) {
+      const shown = Number.parseFloat(await page.evaluate(value(id)));
+      const cli = expected[id].value;
+      check(near(shown, cli, 1e-6 * Math.max(1, Math.abs(cli))), `with the saved model, ${id} is ${shown}, as \`ov run\` gives with the same file (${cli})`);
+    }
+    check(near(expected.x.value, 241.6, 0.5) && near(expected.angle.value, 33, 1), 'the saved model still finds the true pose within 0.5 px and 1°');
+    await page.click(`${tid(`node-${loader}`)} .truncate`);
+    await page.waitFor(`${text(tid('inspector'))}.includes('std.pattern.load')`, 'the loader in the inspector');
+    const shownModel = await page.evaluate(text(tid('inspector')));
+    check(/92×92 gray8/.test(shownModel), 'the added loader node loads the saved 92×92 model');
+    writeFileSync(join(output, '95-pattern-reused.png'), await page.screenshot());
+  } finally {
+    page.close();
+    app.kill();
+  }
+}
+
 try {
   await authoring();
   await localisation();
+  await reuse();
   console.log(`\n${passed} checks passed`);
 } catch (failure) {
   console.error(failure.message);

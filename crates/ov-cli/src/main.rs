@@ -175,6 +175,49 @@ enum Command {
         #[command(subcommand)]
         action: PatternAction,
     },
+    /// Values saved as files: pattern models and any other type an
+    /// extension registered a resource format for (ADR 0042).
+    Resource {
+        #[command(subcommand)]
+        action: ResourceAction,
+    },
+}
+
+// Parsed once per process: the size of the largest variant does not matter.
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+enum ResourceAction {
+    /// Run a workflow once and save a published output as resource files
+    /// (the format of the output's type; the main file must end with its
+    /// suffix). Existing files are not replaced without --overwrite.
+    Export {
+        workflow: PathBuf,
+        /// The published output to save.
+        #[arg(long)]
+        output: String,
+        /// The main file to write.
+        #[arg(long)]
+        to: PathBuf,
+        /// Replace files that exist.
+        #[arg(long)]
+        overwrite: bool,
+        #[command(flatten)]
+        run: RunArgs,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read a resource file completely, check it (version, companion files,
+    /// integrity) and describe it.
+    Inspect {
+        file: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The registered resource formats.
+    Formats {
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -189,6 +232,9 @@ enum PatternAction {
         /// The model file to write (`*.ovpattern.json`).
         #[arg(long)]
         to: PathBuf,
+        /// Replace files that exist.
+        #[arg(long)]
+        overwrite: bool,
         #[command(flatten)]
         run: RunArgs,
         #[arg(long)]
@@ -257,6 +303,12 @@ impl Command {
             | Command::Bench { json, .. }
             | Command::Pattern {
                 action: PatternAction::Save { json, .. },
+            }
+            | Command::Resource {
+                action:
+                    ResourceAction::Export { json, .. }
+                    | ResourceAction::Inspect { json, .. }
+                    | ResourceAction::Formats { json },
             } => *json,
             Command::Migrate { .. } => false,
         }
@@ -266,22 +318,22 @@ impl Command {
 /// A failure that prevents the command from being carried out (exit code 2).
 struct Failure {
     /// Stable identifier of the kind of failure.
-    code: &'static str,
+    code: std::borrow::Cow<'static, str>,
     message: String,
 }
 
 #[allow(non_snake_case)]
 fn Failure(message: String) -> Failure {
     Failure {
-        code: "command-failed",
+        code: "command-failed".into(),
         message,
     }
 }
 
 impl Failure {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    fn new(code: impl Into<std::borrow::Cow<'static, str>>, message: impl Into<String>) -> Self {
         Self {
-            code,
+            code: code.into(),
             message: message.into(),
         }
     }
@@ -426,10 +478,60 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
                     workflow,
                     output,
                     to,
+                    overwrite,
                     run,
                     json,
                 },
-        } => pattern_save(&registry, &workflow, &output, &to, &run, json),
+        } => pattern_save(&registry, &workflow, &output, &to, overwrite, &run, json),
+        Command::Resource { action } => match action {
+            ResourceAction::Export {
+                workflow,
+                output,
+                to,
+                overwrite,
+                run,
+                json,
+            } => {
+                let info =
+                    export_output(&registry, &workflow, &output, &to, overwrite, &run, None)?;
+                if json {
+                    print_json("openvision.resource-export", &info)?;
+                } else {
+                    describe_resource("saved", &info);
+                }
+                Ok(ExitCode::SUCCESS)
+            }
+            ResourceAction::Inspect { file, json } => {
+                let info = ov_engine::inspect_resource(&registry, &file)
+                    .map_err(|e| Failure::new(e.code, e.message))?;
+                if json {
+                    print_json("openvision.resource-inspect", &info)?;
+                } else {
+                    describe_resource("checked", &info);
+                }
+                Ok(ExitCode::SUCCESS)
+            }
+            ResourceAction::Formats { json } => {
+                let formats: Vec<_> = registry
+                    .resource_formats()
+                    .map(|f| serde_json::json!({ "type": f.ty, "format": f.format }))
+                    .collect();
+                if json {
+                    print_json(
+                        "openvision.resource-formats",
+                        &serde_json::json!({ "formats": formats }),
+                    )?;
+                } else {
+                    for f in registry.resource_formats() {
+                        eprintln!(
+                            "{}  {} v{}  *{}",
+                            f.ty, f.format.format, f.format.version, f.format.suffix
+                        );
+                    }
+                }
+                Ok(ExitCode::SUCCESS)
+            }
+        },
     }
 }
 
@@ -440,17 +542,18 @@ struct PatternSaved {
     files: Vec<PathBuf>,
 }
 
-/// `ov pattern save`: one run of a training workflow, then its model output
-/// written as a model file. A run that fails or leaves the output invalid
-/// cannot be saved (exit 2).
-fn pattern_save(
+/// Runs a workflow once and saves its published output `output` with the
+/// output type's resource format (ADR 0042). A run that fails or leaves the
+/// output invalid has nothing to save (exit 2).
+fn export_output(
     registry: &Registry,
     workflow: &Path,
     output: &str,
     to: &Path,
+    overwrite: bool,
     args: &RunArgs,
-    json: bool,
-) -> Result<ExitCode, Failure> {
+    expect: Option<&str>,
+) -> Result<ov_engine::ResourceInfo, Failure> {
     let (mut executor, inputs, options) = prepare(registry, workflow, args)?;
     let report = executor.run(&inputs, &options);
     let Some((_, published)) = report.outputs.iter().find(|(id, _)| id.as_str() == output) else {
@@ -459,12 +562,12 @@ fn pattern_save(
             format!("the workflow publishes no output `{output}`"),
         ));
     };
-    let model = match (&published.validity, &published.value) {
+    let value = match (&published.validity, &published.value) {
         (Validity::Valid, Some(value)) => value,
         (Validity::Invalid { reason }, _) => {
             return Err(Failure::new(
                 "output-invalid",
-                format!("the output `{output}` is invalid, so there is no model to save: {reason}"),
+                format!("the output `{output}` is invalid, so there is nothing to save: {reason}"),
             ));
         }
         (Validity::Valid, None) => {
@@ -474,24 +577,74 @@ fn pattern_save(
             ));
         }
     };
-    let files = ov_std::pattern::write_model(model, to).map_err(|e| {
-        Failure::new(
-            if e.code.as_deref() == Some("type-mismatch") {
-                "type-mismatch"
-            } else {
-                "write-failed"
-            },
-            e.message,
-        )
-    })?;
-    let text = |name: &str| match model.as_struct().and_then(|s| s.field(name)) {
-        Some(Value::String(s)) => s.to_string(),
-        _ => String::new(),
+    if let Some(expected) = expect {
+        let ty = value.value_type();
+        if ty.id().map(|id| id.as_str()) != Some(expected) {
+            return Err(Failure::new(
+                "type-mismatch",
+                format!("the output `{output}` is a `{ty}`, not a `{expected}`"),
+            ));
+        }
+    }
+    let policy = if overwrite {
+        ov_engine::Overwrite::Replace
+    } else {
+        ov_engine::Overwrite::Refuse
     };
+    ov_engine::export_resource(registry, value, to, policy)
+        .map_err(|e| Failure::new(e.code, e.message))
+}
+
+fn describe_resource(what: &str, info: &ov_engine::ResourceInfo) {
+    for file in &info.files {
+        eprintln!("  {}", file.display());
+    }
+    eprintln!(
+        "{what} {} v{} ({}), {} bytes{}{}",
+        info.format.format,
+        info.version,
+        info.ty,
+        info.bytes,
+        info.summary
+            .name
+            .as_deref()
+            .map(|n| format!(", name {n}"))
+            .unwrap_or_default(),
+        info.summary
+            .checksum
+            .as_deref()
+            .map(|c| format!(", checksum {c}"))
+            .unwrap_or_default(),
+    );
+    for (k, v) in &info.summary.details {
+        eprintln!("  {k}: {v}");
+    }
+}
+
+/// `ov pattern save`: `ov resource export` for a pattern model, with the
+/// pattern's own JSON report. A value of another type is `type-mismatch`.
+fn pattern_save(
+    registry: &Registry,
+    workflow: &Path,
+    output: &str,
+    to: &Path,
+    overwrite: bool,
+    args: &RunArgs,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let info = export_output(
+        registry,
+        workflow,
+        output,
+        to,
+        overwrite,
+        args,
+        Some("std.pattern_model"),
+    )?;
     let saved = PatternSaved {
-        name: text("name"),
-        checksum: text("checksum"),
-        files,
+        name: info.summary.name.clone().unwrap_or_default(),
+        checksum: info.summary.checksum.clone().unwrap_or_default(),
+        files: info.files.clone(),
     };
     if json {
         print_json("openvision.pattern-save", &saved)?;

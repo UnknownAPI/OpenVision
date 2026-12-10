@@ -261,7 +261,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 4,
+        "minor": 5,
         "patch": 0
       },
       "version": {
@@ -277,7 +277,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 4,
+        "minor": 5,
         "patch": 0
       },
       "version": {
@@ -293,12 +293,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 4,
+        "minor": 5,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 4,
+        "minor": 5,
         "patch": 0
       }
     },
@@ -309,7 +309,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 4,
+        "minor": 5,
         "patch": 0
       },
       "version": {
@@ -2154,6 +2154,39 @@
             "display_name": "Plus",
             "id": "plus",
             "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Dimensions/Example",
+        "description": "Reads a tolerance saved as `*.ovtolerance.json` (relative paths from the workflow's folder). Fails with `resource-not-found` or `invalid-tolerance-file`.",
+        "display_name": "Load Tolerance",
+        "id": "example.tolerance.load",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Path",
+            "id": "path",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "type": "example.tolerance"
           }
         ],
         "type_params": [],
@@ -13812,7 +13845,18 @@
         "The permitted deviations are finite and not negative."
       ],
       "kind": "struct",
-      "params": []
+      "params": [],
+      "resource": {
+        "description": "A tolerance as JSON: nominal, minus and plus.",
+        "format": "example.tolerance",
+        "loader": {
+          "node": "example.tolerance.load",
+          "path": "path"
+        },
+        "max_bytes": 65536,
+        "suffix": ".ovtolerance.json",
+        "version": 1
+      }
     },
     {
       "capabilities": {
@@ -15304,7 +15348,18 @@
       "id": "std.pattern_model",
       "invariants": [],
       "kind": "struct",
-      "params": []
+      "params": [],
+      "resource": {
+        "description": "A pattern model: a JSON description with the template and mask as PNG files beside it, verified by its checksum when read.",
+        "format": "openvision.pattern",
+        "loader": {
+          "node": "std.pattern.load",
+          "path": "path"
+        },
+        "max_bytes": 67108864,
+        "suffix": ".ovpattern.json",
+        "version": 1
+      }
     },
     {
       "base_unit": "px2",

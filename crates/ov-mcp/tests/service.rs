@@ -1461,3 +1461,77 @@ fn an_agent_locates_a_part_by_pattern_matching() {
         );
     }
 }
+
+/// An agent trains a pattern model, saves it with the generic resource
+/// tools, checks the file and references it from a document; the loaded
+/// model is the one trained (ADR 0042). Core-only: no OpenCV needed.
+#[test]
+fn an_agent_saves_a_trained_model_and_references_it() {
+    let root = workspace("resources");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(&mut s, "industrial-localization/train_bracket.ovflow.json");
+    let early = s
+        .call(
+            "export_resource",
+            json!({"document": doc, "node": "train", "port": "model", "path": "industrial-localization/saved.ovpattern.json"}),
+            None,
+        )
+        .unwrap_err();
+    assert_eq!(early.code, "resource-unavailable");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let saved = call(
+        &mut s,
+        "export_resource",
+        json!({"document": doc, "node": "train", "port": "model", "path": "industrial-localization/saved.ovpattern.json"}),
+    );
+    assert_eq!(saved["format"]["format"], "openvision.pattern", "{saved}");
+    assert_eq!(saved["summary"]["checksum"], "925fccbb83c882f6", "{saved}");
+    assert_eq!(
+        saved["files"][0],
+        "industrial-localization/saved.ovpattern.json"
+    );
+    let again = s
+        .call(
+            "export_resource",
+            json!({"document": doc, "node": "train", "port": "model", "path": "industrial-localization/saved.ovpattern.json"}),
+            None,
+        )
+        .unwrap_err();
+    assert_eq!(again.code, "resource-exists");
+    // Outside the roots is refused before anything is written.
+    let outside = s
+        .call(
+            "export_resource",
+            json!({"document": doc, "node": "train", "port": "model", "path": "../outside.ovpattern.json"}),
+            None,
+        )
+        .unwrap_err();
+    assert_ne!(outside.code, "resource-exists");
+    assert!(!root.join("../outside.ovpattern.json").exists());
+
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "industrial-localization/saved.ovpattern.json"}),
+    );
+    assert_eq!(inspected["summary"]["name"], "bracket", "{inspected}");
+
+    let revision = run["revision"].as_u64().unwrap();
+    let referenced = call(
+        &mut s,
+        "reference_resource",
+        json!({"document": doc, "path": "industrial-localization/saved.ovpattern.json", "expected_revision": revision}),
+    );
+    assert_eq!(referenced["node"], "bracket_model", "{referenced}");
+    assert_eq!(referenced["path"], "saved.ovpattern.json");
+    assert_eq!(referenced["revision"], revision + 1);
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let output = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": "bracket_model", "port": "model"}),
+    );
+    assert!(output.to_string().contains("925fccbb83c882f6"), "{output}");
+}

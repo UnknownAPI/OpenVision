@@ -14,6 +14,7 @@ pub mod id;
 pub mod image;
 pub mod node;
 pub mod overlay;
+pub mod persistence;
 pub mod quantity;
 pub mod raster;
 pub mod registry;
@@ -44,6 +45,10 @@ pub use overlay::{
     ComposeFn, Composition, CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn,
     Overlay, OverlayDefinition, OverlayResolver, OverlayStyle, OverlaySupport, PartsFn, PlaceFn,
     Placement, Shape,
+};
+pub use persistence::{
+    ReadResource, ResourceCodec, ResourceError, ResourceFile, ResourceFormat,
+    ResourceFormatDefinition, ResourceLoader, ResourceSummary, read_resource,
 };
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,

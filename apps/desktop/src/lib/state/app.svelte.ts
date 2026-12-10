@@ -27,6 +27,7 @@ import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
+import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
 import { graphOf, outOfDate, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
@@ -841,6 +842,56 @@ export class AppModel {
     // A workflow that cannot run has problems to show; a finished run has results.
     if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
+  }
+
+  /** The resource file saved, checked or referenced last (ADR 0042). */
+  resource = $state.raw<{ action: 'saved' | 'referenced'; info: ResourceInfo; node: NodeId; port: PortId | null } | null>(null);
+
+  /** The file suffixes of every registered resource format. */
+  resourceSuffixes = $derived<string[]>(
+    [...this.types.values()].flatMap((type) => (type.resource?.loader ? [type.resource.suffix] : [])),
+  );
+
+  /**
+   * Saves output `port` of `node` from the last run as resource files: the
+   * person picks where; when files exist already, they are asked before
+   * they are replaced. Generic: any type with a resource format.
+   */
+  async exportOutput(node: NodeId, port: PortId, suffix: string): Promise<ResourceInfo | null> {
+    const path = await this.#backend.pickResourceSavePath(`${node}${suffix}`, suffix);
+    if (path === null) return null;
+    let info: ResourceInfo | null = null;
+    await this.#guard(async () => {
+      try {
+        info = await this.#backend.exportOutput(node, port, path, false);
+      } catch (error) {
+        const failure = toBackendError(error);
+        if (failure.diagnostics[0]?.code !== 'resource-exists') throw failure;
+        if (!(await this.#backend.confirm(`${failure.message}\n\nReplace the existing files?`))) return;
+        info = await this.#backend.exportOutput(node, port, path, true);
+      }
+    });
+    if (info !== null) this.resource = { action: 'saved', info, node, port };
+    return info;
+  }
+
+  /**
+   * Adds the loader node of a saved resource file to the graph that is
+   * shown, reading that file, as one change; the file is checked first.
+   */
+  async useResourceFile(): Promise<NodeId | null> {
+    const path = await this.#backend.pickResourcePath(this.resourceSuffixes);
+    if (path === null) return null;
+    let reference: Awaited<ReturnType<Backend['referenceResource']>> | null = null;
+    const checked = await this.#guard(async () => {
+      reference = await this.#backend.referenceResource(path);
+    });
+    if (!checked || reference === null) return null;
+    const { commands, info, node } = reference;
+    if (!(await this.edit(commands))) return null;
+    this.resource = { action: 'referenced', info, node, port: null };
+    this.selection = [node];
+    return node;
   }
 
   /** Pins an image of the last run so that it outlives the next run. */

@@ -12,6 +12,7 @@ pub mod execute;
 mod ops;
 pub mod projection;
 pub mod requirements;
+pub mod resource_files;
 pub mod testing;
 pub mod trace;
 pub mod workflow;
@@ -45,6 +46,9 @@ pub use ov_expr::{
 pub use projection::{
     Counts, GraphInspection, INSPECTION_SCHEMA, INSPECTION_SCHEMA_VERSION, InputInspection,
     Inspection, NodeInspection, Sizes, SubgraphInspection, compact, content_hash, inspect,
+};
+pub use resource_files::{
+    Overwrite, ResourceInfo, export_resource, import_resource, inspect_resource,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,

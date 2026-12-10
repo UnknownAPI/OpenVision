@@ -50,6 +50,16 @@ A model is prepared once and reused across runs and programs:
 ov pattern save train_bracket.ovflow.json --output model --to bracket.ovpattern.json
 ```
 
+or, the same operation for any type with a resource format
+([ADR 0042](adr/0042-persistent-resources.md)):
+`ov resource export train_bracket.ovflow.json --output model --to bracket.ovpattern.json`.
+Existing files are not replaced without `--overwrite`; the files are read
+back and verified before the command reports success. In the desktop
+application, the inspector's **Save as file** on the model output does
+the same; the toolbar's **Use a saved file** adds a `std.pattern.load`
+node reading a saved model. Agents use the MCP tools `export_resource`,
+`inspect_resource` and `reference_resource`.
+
 This runs the training workflow once and writes three files:
 - `bracket.ovpattern.json` (format `openvision.pattern`, version 1): name,
   version, algorithm, frame, origin, region, the template's placement in the

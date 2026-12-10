@@ -50,7 +50,10 @@ pub use layout::{
     MAX_GROUP_LABEL, NodeGroup, NodeLayout, Viewport, layout_path,
 };
 /// The debugger of `ov-engine`, as a frontend drives it through a session.
-pub use ov_engine::{BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, PauseReason};
+pub use ov_engine::{
+    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, Overwrite, PauseReason,
+    ResourceInfo,
+};
 pub use patch::{
     ChangeSummary, PATCH_FORMAT, PATCH_FORMAT_VERSION, PATCH_RESULT_SCHEMA,
     PATCH_RESULT_SCHEMA_VERSION, Patch, PatchError, PatchErrorView, PatchOutcome, ValidationPolicy,
@@ -61,8 +64,8 @@ pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus,
     DocumentState, ErrorView, ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate,
     OutputView, PauseView, PausedGraph, PausedVariable, PlacementCandidate, PortDirection, PortRef,
-    RunJob, RunOutcome, RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT,
-    place_overlays,
+    ResourceReference, RunJob, RunOutcome, RunProgressView, RunRequest, RunView, Session,
+    SessionError, UNDO_LIMIT, place_overlays,
 };
 pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MeasureError,

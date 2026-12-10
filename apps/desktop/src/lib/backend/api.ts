@@ -38,6 +38,8 @@ import type { Overlay } from '$lib/bindings/Overlay';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
+import type { ResourceReference } from '$lib/bindings/ResourceReference';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PauseView } from '$lib/bindings/PauseView';
@@ -200,6 +202,20 @@ export interface Backend {
   /** A small picture of a sample of the open dataset (at most `maxDimension` pixels on its longer edge). */
   fetchThumbnail(sample: string, maxDimension: number): Promise<Preview>;
   confirm(message: string): Promise<boolean>;
+  /**
+   * Saves output `port` of `node` from the last run as resource files
+   * (ADR 0042); existing files are refused (`resource-exists`) unless
+   * `overwrite`.
+   */
+  exportOutput(node: NodeId, port: PortId, path: string, overwrite: boolean): Promise<ResourceInfo>;
+  /** Reads and checks a resource file. */
+  inspectResource(path: string): Promise<ResourceInfo>;
+  /** The commands that reference a resource file from the document (not applied). */
+  referenceResource(path: string): Promise<ResourceReference>;
+  /** Where to save resource files of a format (its file suffix, `.ovpattern.json`). */
+  pickResourceSavePath(suggested: string, suffix: string): Promise<string | null>;
+  /** A resource file to use, of one of the given suffixes. */
+  pickResourcePath(suffixes: string[]): Promise<string | null>;
   /**
    * Whether the read-only test interface is installed (`viewer/probe.ts`):
    * true only in a debug build started for the end-to-end scenarios.

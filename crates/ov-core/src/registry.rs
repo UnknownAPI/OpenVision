@@ -18,6 +18,7 @@ use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
+use crate::persistence::ResourceFormatDefinition;
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -62,7 +63,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 4, 0);
+pub const SDK_VERSION: Version = Version::new(0, 5, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -244,6 +245,7 @@ pub struct Registrar {
     overlays: Vec<OverlayDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
     capabilities: Vec<ExtensionCapability>,
+    resource_formats: Vec<ResourceFormatDefinition>,
 }
 
 impl Registrar {
@@ -260,6 +262,15 @@ impl Registrar {
     /// global state.
     pub fn register_agent_tool(&mut self, tool: AgentToolDefinition) {
         self.agent_tools.push(tool);
+    }
+
+    /// Lets values of a type registered by the same extension be saved as
+    /// files and read back (ADR 0042, [`crate::persistence`]). One format
+    /// per type; its identity and file suffix are unique in the registry,
+    /// and its loader node, if any, is registered by the same extension
+    /// with a string input of the given name.
+    pub fn register_resource_format(&mut self, definition: ResourceFormatDefinition) {
+        self.resource_formats.push(definition);
     }
 
     pub fn register_type(&mut self, definition: TypeDefinition) {
@@ -564,6 +575,7 @@ pub struct Registry {
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
     /// Declared capabilities, per extension, in declaration order.
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
+    resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
 }
 
 impl Registry {
@@ -641,6 +653,46 @@ impl Registry {
             }
             overlays.insert(overlay.ty.clone(), overlay);
         }
+        let mut formats: BTreeMap<TypeId, ResourceFormatDefinition> = BTreeMap::new();
+        for format in registrar.resource_formats {
+            let invalid = |reason: &str| RegistryError::InvalidType {
+                ty: format.ty.clone(),
+                reason: reason.into(),
+            };
+            if !own_types.contains(&format.ty) {
+                return Err(invalid(
+                    "a resource format can only be registered by the extension that registers \
+                     the type",
+                ));
+            }
+            if formats.contains_key(&format.ty) {
+                return Err(invalid("a type has at most one resource format"));
+            }
+            let info = &format.format;
+            let suffix_ok = info.suffix.starts_with('.')
+                && info.suffix.len() > 1
+                && crate::persistence::is_plain_file_name(&info.suffix);
+            if info.format.is_empty() || !suffix_ok || info.version == 0 || info.max_bytes == 0 {
+                return Err(invalid(
+                    "a resource format needs an identity, a version from 1, a suffix such as \
+                     `.name.json` and a size bound",
+                ));
+            }
+            let clash = staged
+                .resource_formats
+                .values()
+                .chain(formats.values())
+                .any(|other| {
+                    other.format.format == info.format
+                        || other.format.suffix.eq_ignore_ascii_case(&info.suffix)
+                });
+            if clash {
+                return Err(invalid(
+                    "another resource format has the same identity or file suffix",
+                ));
+            }
+            formats.insert(format.ty.clone(), format);
+        }
         for mut definition in registrar.types {
             if staged.types.contains_key(&definition.id) {
                 return Err(RegistryError::DuplicateType(definition.id));
@@ -653,6 +705,12 @@ impl Registry {
                 });
             }
             definition.invariants = own.iter().map(|i| i.description.clone()).collect();
+            if let Some(format) = formats.remove(&definition.id) {
+                definition.resource = Some(format.format.clone());
+                staged
+                    .resource_formats
+                    .insert(definition.id.clone(), format);
+            }
             if let Some(overlay) = overlays.remove(&definition.id) {
                 definition.overlay = overlay.support();
                 definition.placement = overlay.places();
@@ -743,6 +801,30 @@ impl Registry {
                 implementation,
                 extension: manifest.id.clone(),
             });
+        }
+        for format in staged.resource_formats.values() {
+            let Some(loader) = &format.format.loader else {
+                continue;
+            };
+            if !own_types.contains(&format.ty) {
+                continue;
+            }
+            let fits = staged.nodes.get(&loader.node).is_some_and(|node| {
+                node.extension == manifest.id
+                    && node.definition.inputs.iter().any(|port| {
+                        port.id == loader.path && port.ty == crate::core_types::STRING
+                    })
+            });
+            if !fits {
+                return Err(RegistryError::InvalidType {
+                    ty: format.ty.clone(),
+                    reason: format!(
+                        "the loader `{}` of its resource format is not a node of the extension \
+                         with a string input `{}`",
+                        loader.node, loader.path
+                    ),
+                });
+            }
         }
         let mut seen = BTreeSet::new();
         let mut unavailable_here = BTreeSet::new();
@@ -1191,6 +1273,26 @@ impl Registry {
         arguments: &serde_json::Value,
     ) -> Option<Result<serde_json::Value, String>> {
         Some(self.agent_tools.get(id)?.0.call(arguments))
+    }
+
+    /// The resource format registered for a type (ADR 0042).
+    pub fn resource_format(&self, ty: &TypeId) -> Option<&ResourceFormatDefinition> {
+        self.resource_formats.get(ty)
+    }
+
+    /// The resource format whose suffix a file name ends with.
+    pub fn resource_format_for_path(
+        &self,
+        path: &std::path::Path,
+    ) -> Option<&ResourceFormatDefinition> {
+        self.resource_formats
+            .values()
+            .find(|format| format.matches(path))
+    }
+
+    /// Every registered resource format, by type.
+    pub fn resource_formats(&self) -> impl Iterator<Item = &ResourceFormatDefinition> {
+        self.resource_formats.values()
     }
 
     /// The overlay registered for a type.

@@ -339,6 +339,52 @@ fn pin_image(
     state.session().pin_image(image, label).map_err(view)
 }
 
+/// Saves an output of the last run as resource files (ADR 0042); existing
+/// files are replaced only with `overwrite`.
+#[tauri::command(async)]
+fn export_output(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    path: String,
+    overwrite: bool,
+) -> CommandResult<ov_session::ResourceInfo> {
+    let policy = if overwrite {
+        ov_session::Overwrite::Replace
+    } else {
+        ov_session::Overwrite::Refuse
+    };
+    state
+        .session()
+        .export_output(&node, &port, std::path::Path::new(&path), policy)
+        .map_err(view)
+}
+
+/// Reads and checks a resource file and describes it.
+#[tauri::command(async)]
+fn inspect_resource(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<ov_session::ResourceInfo> {
+    state
+        .session()
+        .inspect_resource(std::path::Path::new(&path))
+        .map_err(view)
+}
+
+/// The commands that reference a resource file from the document; the
+/// frontend applies them as one change.
+#[tauri::command(async)]
+fn reference_resource(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<ov_session::ResourceReference> {
+    state
+        .session()
+        .reference_resource(std::path::Path::new(&path))
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn unpin_image(state: State<'_, AppState>, image: ImageHandle) -> CommandResult<()> {
     state.session().unpin_image(image).map_err(view)
@@ -797,6 +843,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             });
         })
         .invoke_handler(tauri::generate_handler![
+            export_output,
+            inspect_resource,
+            reference_resource,
             get_catalog,
             get_document,
             new_document,
