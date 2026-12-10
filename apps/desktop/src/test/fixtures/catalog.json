@@ -9750,6 +9750,12 @@
             "type": "core.int"
           },
           {
+            "description": "The label image measured (gray32s, the input's frame and source): the input itself when it was one, else the mask labelled.",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
             "description": "Regions that failed a filter (empty unless Keep Rejected).",
             "display_name": "Rejected",
             "id": "rejected",

@@ -1472,6 +1472,13 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
             core_types::INT,
         ))
         .with_output(
+            OutputDefinition::new(PortId::from_static("labels"), "Labels", core_types::IMAGE)
+                .with_description(
+                    "The label image measured (gray32s, the input's frame and source): the input \
+                     itself when it was one, else the mask labelled.",
+                ),
+        )
+        .with_output(
             OutputDefinition::new(PortId::from_static("rejected"), "Rejected", blob_list())
                 .with_description("Regions that failed a filter (empty unless Keep Rejected)."),
         ),
@@ -1666,6 +1673,12 @@ fn blobs_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     };
     ctx.set_output("count", Value::Int(kept.len() as i64))?;
     ctx.set_output("blobs", to_list(&kept)?)?;
+    let label_image = if image.format() == PixelFormat::Gray8 {
+        labels.to_image(&image)?
+    } else {
+        image.clone()
+    };
+    ctx.set_output("labels", label_image)?;
     ctx.set_output(
         "rejected",
         to_list(if keep_rejected { &rejected } else { &[] })?,

@@ -39,8 +39,10 @@ cargo run -p ov-cli -- batch examples/multi-component/multi_component.ovflow.jso
    `good`.
 
 Published: `components` (`List<example.component_result>`), `outcomes`,
-`part_outcome`, `count` and `blobs` (drawn by the viewer: outline,
-centroid, orientation and label per blob).
+`part_outcome`, `count`, `blobs` (drawn by the viewer: outline, centroid,
+orientation and number per blob) and `labels`, the label image Blob Analysis
+measured, drawn with a colour per label (`std.draw.labels`; the value under
+the pointer reads `label n`).
 
 ## Reference images and ground truth
 

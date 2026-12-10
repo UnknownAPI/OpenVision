@@ -182,14 +182,36 @@ Done so far:
 - **CI.** OpenCV jobs on Windows (LLVM 23.1.7 archive checked by SHA-256,
   OpenCV build cached; e2e in both builds), Linux and macOS (vcpkg static,
   tests, example, `ldd`/`otool -L`, desktop compiled, no graphical run).
-  The Linux/macOS jobs and the LLVM pin had not completed a run at the
-  time of writing: check the latest run on the branch.
+  CI run 48512470659 on `e34b72a`: every OpenCV job green on ubuntu,
+  macos and windows (libclang discovery and the native cache verified).
+  Later pushes have not been checked here (never wait on CI): read the
+  latest run on the branch first.
+- **M6-D (partial).** 27 more generated nodes (`nodes.json`): arithmetic,
+  colour, filters, Otsu, Scharr, resize/rotate/pyramids with spatial
+  mapping. Families still missing: DFT, HSV/Lab, split/merge,
+  meanStdDev, perspective warp, gradient magnitude, triangle threshold.
+  Do not call M6-D complete because the generator works.
+- **M6-E (partial).** ADR 0038 and docs/segmentation.md: label images
+  (`gray32s`, any number of labels, 0 background, negative ignored,
+  scan-order numbering, labels are not identities), `labels` raster
+  kind and colour map, `std.blob`/`std.contour` (shared with future
+  model extensions), `std.segment.label/blobs/select/label_mask`
+  (Blob Analysis also outputs the label image it measured),
+  `std.draw.labels`; OpenCV connected components (renumbered to the same
+  order, identical to std on random masks) and 13 contour nodes
+  (`src/contours.rs`, `tests/contours.rs`). Benchmark
+  `examples/segmentation_bench.rs` (tables in docs/segmentation.md):
+  typed geometry values dominate for many regions and long contours;
+  compact geometry storage is justified, not implemented.
+  `examples/multi-component`: segmentation → blobs → fixture per
+  component → reusable subgraph → good/bad/to_clean/unknown per
+  component and per carrier, invalid kept apart; test suite, dataset,
+  CLI and MCP tests; desktop scenario `e2e/segmentation.mjs`
+  (nineteenth).
 
-Next: read the CI results of the OpenCV jobs and fix what fails; colour
-conversions (explicit RGB/BGR, gray), Otsu, Scharr, resize/warp nodes with
-spatial mapping (M6-D); then templates for geometry results and connected
-components/blobs/contours (M6-E), features and pattern matching (M6-F),
-calipers and fitting (M6-G).
+Next: the remaining M6-D families above; M6-E watershed, flood fill,
+GrabCut, convexity defects, compact geometry storage; then features and
+pattern matching (M6-F), calipers and fitting (M6-G), M6-H and M6-I.
 
 Native toolchain on the development machine (installed 2026-12-10 with the
 owner's approval): LLVM 23.1.7, CMake 4.4.4, vcpkg at `C:/Users/birli/vcpkg`

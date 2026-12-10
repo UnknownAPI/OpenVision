@@ -84,6 +84,14 @@
         "port": "count"
       }
     },
+    "labels": {
+      "type": "std.drawing",
+      "description": "The label image of the regions measured, drawn with a colour per label.",
+      "source": {
+        "node": "label_overlay",
+        "port": "drawing"
+      }
+    },
     "outcomes": {
       "type": {
         "type": "core.list",
@@ -377,6 +385,18 @@
         }
       }
     },
+    "label_overlay": {
+      "type": "std.draw.labels",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "blobs",
+            "port": "labels"
+          }
+        }
+      }
+    },
     "load": {
       "type": "std.image.load",
       "type_version": 1,
@@ -422,6 +442,7 @@
       "version": "0.3.0",
       "node_types": [
         "std.circle.make",
+        "std.draw.labels",
         "std.fixture.found_in",
         "std.image.load",
         "std.image.threshold",

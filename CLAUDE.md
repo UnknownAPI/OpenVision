@@ -224,11 +224,12 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs eighteen scenarios (`datasets.mjs` answers file dialogs
+- `pnpm e2e` runs nineteen scenarios (`datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;
-  `debugging.mjs` pauses and steps a debug run; `rasters.mjs` covers raster
+  `debugging.mjs` pauses and steps a debug run; `segmentation.mjs` checks per-component outcomes, blob
+  overlays and label images; `rasters.mjs` covers raster
   overlays, linked views of a resized image and measurements; `vision-studio.mjs` is the
   M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when

@@ -12,12 +12,13 @@
 //! images: the numbers compare paths on one machine; they are not a claim
 //! about any application.
 
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout)]
+
 use std::path::Path;
 use std::time::Instant;
 
 use opencv::core::{Mat, Point, Point2f, Vec4i, Vector};
 use opencv::imgproc;
-use opencv::prelude::*;
 use ov_core::{
     CancellationToken, ColorMap, ExecContext, FieldId, Image, NodeTypeId, PixelFormat, PortId,
     RasterKind, RasterOverlay, Registry, Type, TypeId, Value,
