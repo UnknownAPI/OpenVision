@@ -290,9 +290,10 @@ Next:
   (docs/calipers.md, `caliper_eval`), robust fitting (docs/fitting.md),
   Find Line/Circle/Ellipse/Rectangle (`find.rs`). Roadmap rows 41, 42,
   44–50 done (headless), 43 partial (profile not plotted in the chart).
-- **M6-G next:** an example workflow with the find tools and calipers (a
-  gauge-like part with ground truth, CLI test suite, MCP test, desktop
-  scenario), plotting a caliper profile in the viewer's chart, the
+- **M6-G demonstration:** `examples/precision-measurement` (8 cases,
+  ground truth, CLI suite in CI, MCP test, desktop scenario
+  `e2e/measurement.mjs`, 10 checks on Windows).
+- **M6-G next:** plotting a caliper profile in the viewer's chart, the
   compact-geometry gate (ADR 0039) with find-tool point lists.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.

@@ -102,8 +102,8 @@ side (no geometry, statuses). No evaluation on real images yet.
 
 ## Not yet
 
-- Find tools driven in the built desktop application (a scenario);
-  an evaluation on real images. `examples/precision-measurement` uses
-  them on synthetic images with ground truth.
+- An evaluation on real images. `examples/precision-measurement` uses
+  the find tools on synthetic images with ground truth, in the CLI, MCP
+  and the desktop (`e2e/measurement.mjs`).
 - Uncertainty of fitted parameters (M7), and geometric (rather than
   algebraic) least squares for ellipses.

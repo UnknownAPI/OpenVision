@@ -492,6 +492,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/segmentation.mjs
+      - name: End-to-end precision measurement with the find tools
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/measurement.mjs
       - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
         if: runner.os == 'Windows' && !cancelled()
         env:
