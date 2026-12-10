@@ -80,6 +80,12 @@
     "report": [
       {
         "image": null,
+        "plots": [
+          {
+            "index": 0,
+            "label": ""
+          }
+        ],
         "port": "value",
         "value": {
           "fields": [

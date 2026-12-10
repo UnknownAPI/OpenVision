@@ -42,6 +42,7 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
+import type { Overlay } from '$lib/bindings/Overlay';
 import { freshGroupId } from '$lib/graph/groups';
 import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
@@ -148,6 +149,12 @@ export class AppModel {
    * of the workflow.
    */
   layers = $state.raw<Layer[]>([]);
+  /**
+   * What a diagnostic plot points at in the image (ADR 0043): the position
+   * under its cursor or its selected marker, drawn highlighted by the viewer
+   * over an image of its frame; `null` when no plot points anywhere.
+   */
+  plotFocus = $state.raw<Overlay | null>(null);
   /** The run values that have a layer. */
   shownOverlays = $derived(this.layers.map((layer) => layer.key));
   /** Hides every overlay at once; the layers keep their own visibility. */

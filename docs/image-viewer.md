@@ -61,6 +61,16 @@ application on Windows by the end-to-end scenarios named below:
   (`Session::image_profile`). The caption gives the end points in the
   image's frame and the length in pixels. `Esc` clears the segment; the
   segment is cleared when another image is shown.
+- **Diagnostic plots.** An output whose type registers a plot (ADR 0043;
+  a caliper profile, one per caliper of a find tool) has a *Plot* button
+  in the inspector. The generic chart shows the series on a left and a
+  right axis with units, the levels, markers told apart by glyph and word
+  (▲ accepted, ✕ rejected with the reason, ◇ expected, ○ candidate), a
+  legend that shows and hides series, a readout under the pointer and x
+  zoom (wheel; double-click resets). When the plot lies along an image,
+  the position under the cursor and the selected marker are drawn in the
+  viewer over an image of that frame (the caliper's axis, a line across
+  its band and, for a marker, a circle and its label).
 
 - **Pinned images.** *Pin* keeps the shown run image after later runs
   (backend `pin_image`: a new handle, no pixel copy, at most 16 images and
@@ -244,7 +254,8 @@ install `window.__openvisionTest`, a frozen object with `version: 1` and
 transform, device-pixel ratio, canvas size, interaction mode (`idle`, `pan`,
 `drag-handle`, `commit`, `draw-line`, `create`), the analysis (tool, drawn segment,
 histogram and profile summaries), the value being edited and its handles with their
-image and screen positions, the overlays drawn and the frames left out, the
+image and screen positions, the overlays drawn and the frames left out, what
+a diagnostic plot points at (`focus`: frame, drawn or not, shapes), the
 overview and tile cache state and the last pixel sample. It changes nothing:
 the scenarios still move the mouse and press keys through the web view's
 debugging protocol, and read results from the saved workflow file and from

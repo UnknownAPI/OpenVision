@@ -5,6 +5,7 @@
 // a command and answered with a complete `DocumentState` snapshot.
 
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { Plot } from '$lib/bindings/Plot';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
@@ -210,6 +211,11 @@ export interface Backend {
    * `overwrite`.
    */
   exportOutput(node: NodeId, port: PortId, path: string, overwrite: boolean): Promise<ResourceInfo>;
+  /**
+   * Plot `index` of an output of the last run (its `OutputView.plots`, ADR 0043),
+   * computed when asked for from the run's own value and bounded for display.
+   */
+  outputPlot(node: NodeId, port: PortId, index: number): Promise<Plot>;
   /** Reads and checks a resource file. */
   inspectResource(path: string): Promise<ResourceInfo>;
   /** The commands that reference a resource file from the document (not applied). */

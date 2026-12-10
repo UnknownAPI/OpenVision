@@ -310,6 +310,22 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             )
         },
         spec(
+            "plot_output",
+            "Plot an output of the last run",
+            Permission::Read,
+            true,
+            "Returns diagnostic plot `index` (default 0) of output `port` of node `node` from the document's last run (ADR 0043): axes with labels and units, series of the value's own numbers (long series decimated for display, `decimated_from` gives their length), markers with a state (candidate, accepted, rejected with `detail`, expected), threshold levels, and `along`: where the x axis lies in an image. `run_workflow` lists the outputs that have plots under `spatial.plots` (a caliper profile, one per caliper of a find tool). Changes nothing.",
+            object(
+                json!({
+                    "document": document(),
+                    "node": {"type": "string"},
+                    "port": {"type": "string"},
+                    "index": {"type": "integer", "minimum": 0}
+                }),
+                &["document", "node", "port"],
+            ),
+        ),
+        spec(
             "inspect_resource",
             "Inspect a resource file",
             Permission::Read,

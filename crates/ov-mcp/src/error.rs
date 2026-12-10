@@ -64,7 +64,9 @@ impl From<&SessionError> for ToolError {
         // A placement error names its precise cause (`frame-mismatch`,
         // `stale-fixture`); other kinds are codes already.
         let code = match error {
-            SessionError::Placement { code, .. } => code.to_string(),
+            SessionError::Placement { code, .. } | SessionError::Plot { code, .. } => {
+                code.to_string()
+            }
             SessionError::Dataset(dataset) => dataset.code().to_owned(),
             SessionError::Measure(measure) => measure.code().to_owned(),
             SessionError::Resource(resource) => resource.code.to_owned(),

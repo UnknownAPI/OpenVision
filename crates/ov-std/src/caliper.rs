@@ -17,9 +17,10 @@
 
 use ov_core::{
     Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
-    PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value,
-    VariantId, core_types, stateless,
+    MarkerState, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay,
+    OverlayDefinition, PixelFormat, Plot, PlotAxis, PlotDefinition, PlotLevel, PlotMarker,
+    PlotPlacement, PlotSeries, PlotSide, PortId, Registrar, RegistryError, Shape, Type,
+    TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
 };
 
 use crate::fixtures::{FIXTURE, Fixture};
@@ -37,6 +38,7 @@ pub const PAIR_SELECTION: TypeId = TypeId::from_static("std.pair_selection");
 pub const BORDER: TypeId = TypeId::from_static("std.caliper_border");
 pub const STATUS: TypeId = TypeId::from_static("std.caliper_status");
 pub const SUBPIXEL: TypeId = TypeId::from_static("std.subpixel_method");
+pub const CANDIDATE_STATUS: TypeId = TypeId::from_static("std.candidate_status");
 
 const CATEGORY: &str = "Calipers";
 /// Most samples along one caliper, and in total.
@@ -164,6 +166,8 @@ fn place_parts(
 
 struct Profile {
     step: f64,
+    /// Values on the caliper's centre line (not averaged across).
+    center: Vec<Option<f64>>,
     /// Projected values (`None`: no sample inside the image).
     raw: Vec<Option<f64>>,
     smoothed: Vec<Option<f64>>,
@@ -256,8 +260,10 @@ fn profile(
         .collect();
     let mut outside = 0;
     let mut raw = Vec::with_capacity(n);
+    let mut center = Vec::with_capacity(n);
     for i in 0..n {
         let t = i as f64 * step;
+        center.push(bilinear(image, placed.at(t, 0.0)));
         let (mut sum, mut count) = (0.0, 0usize);
         for &s in &offsets {
             match bilinear(image, placed.at(t, s)) {
@@ -296,6 +302,7 @@ fn profile(
         .collect();
     Ok(Profile {
         step,
+        center,
         raw,
         smoothed,
         gradient,
@@ -522,7 +529,7 @@ impl Context {
         )
     }
 
-    fn profile(&self, p: &Profile) -> Result<Value, NodeError> {
+    fn profile(&self, p: &Profile, judged: &Judged) -> Result<Value, NodeError> {
         let floats = |v: &[Option<f64>]| {
             Value::list(
                 core_types::FLOAT.into(),
@@ -537,13 +544,87 @@ impl Context {
             vec![
                 f("start", self.point(0.0)),
                 f("end", self.point(self.placed.length)),
+                f("length", Value::Float(self.placed.length)),
+                f("half_width", Value::Float(self.placed.width / 2.0)),
                 f("step", Value::Float(p.step)),
-                f("raw", floats(&p.raw)?),
+                f("center", floats(&p.center)?),
+                f("projected", floats(&p.raw)?),
                 f("smoothed", floats(&p.smoothed)?),
                 f("gradient", floats(&p.gradient)?),
                 f("outside", Value::Int(p.outside as i64)),
+                f("min_contrast", Value::Float(judged.min_contrast)),
+                f(
+                    "expected",
+                    match judged.expected {
+                        Some(e) => Value::some(Value::Float(e)),
+                        None => Value::none(core_types::FLOAT.into()),
+                    },
+                ),
+                f(
+                    "candidates",
+                    Value::list(
+                        EDGE.into(),
+                        judged.candidates.iter().map(|e| self.edge(e)).collect(),
+                    )
+                    .map_err(|e| NodeError::internal(e.to_string()))?,
+                ),
+                f(
+                    "candidate_status",
+                    Value::list(
+                        CANDIDATE_STATUS.into(),
+                        judged
+                            .statuses
+                            .iter()
+                            .map(|s| {
+                                Value::enumeration(CANDIDATE_STATUS, VariantId::from_static(s))
+                            })
+                            .collect(),
+                    )
+                    .map_err(|e| NodeError::internal(e.to_string()))?,
+                ),
             ],
         ))
+    }
+}
+
+/// How a caliper judged its candidates, for its profile.
+struct Judged {
+    min_contrast: f64,
+    /// Where an edge was expected (distance from the start).
+    expected: Option<f64>,
+    candidates: Vec<Edge>,
+    /// One per candidate: `selected`, `not_selected`, `wrong_transition`,
+    /// `unpaired`.
+    statuses: Vec<&'static str>,
+}
+
+impl Judged {
+    /// Candidates of one search: of the wrong transition, chosen, or not.
+    fn edges(
+        min_contrast: f64,
+        expected: Option<f64>,
+        all: &[Edge],
+        transition: Transition,
+        chosen: &[Edge],
+    ) -> Judged {
+        let statuses = all
+            .iter()
+            .map(|e| {
+                if !transition.accepts(e.contrast) {
+                    "wrong_transition"
+                } else if chosen.iter().any(|c| c.distance == e.distance) {
+                    "selected"
+                } else {
+                    "not_selected"
+                }
+            })
+            .collect();
+        Judged {
+            min_contrast,
+            expected,
+            candidates: all.to_vec(),
+            statuses,
+        }
     }
 }
 
@@ -649,7 +730,14 @@ fn find_edges(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("edges", list(edges)?)?;
     ctx.set_output("candidates", list(candidates)?)?;
     ctx.set_output("status", status(state))?;
-    ctx.set_output("profile", context.profile(&profile)?)
+    let judged = Judged::edges(
+        min_contrast,
+        (selection == Selection::Closest).then_some(expected),
+        &all,
+        transition,
+        &chosen,
+    );
+    ctx.set_output("profile", context.profile(&profile, &judged)?)
 }
 
 // ------------------------------------------------------------------- pairs
@@ -799,7 +887,29 @@ fn find_pair(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         Value::list(EDGE.into(), all.iter().map(|e| context.edge(e)).collect())
             .map_err(|e| NodeError::internal(e.to_string()))?,
     )?;
-    ctx.set_output("profile", context.profile(&profile)?)
+    let statuses = all
+        .iter()
+        .map(|e| {
+            let kinds = first_kind.accepts(e.contrast) || second_kind.accepts(e.contrast);
+            let same = |a: &Edge| a.distance == e.distance;
+            if !kinds {
+                "wrong_transition"
+            } else if chosen.is_some_and(|p| same(&p.first) || same(&p.second)) {
+                "selected"
+            } else if pairs.iter().any(|p| same(&p.first) || same(&p.second)) {
+                "not_selected"
+            } else {
+                "unpaired"
+            }
+        })
+        .collect();
+    let judged = Judged {
+        min_contrast,
+        expected: None,
+        candidates: all.clone(),
+        statuses,
+    };
+    ctx.set_output("profile", context.profile(&profile, &judged)?)
 }
 
 // ---------------------------------------------------------------- overlays
@@ -884,6 +994,132 @@ fn profile_overlay(value: &Value) -> Result<Overlay, String> {
             ],
             closed: false,
         }))
+}
+
+/// The profile as a plot (ADR 0043): gray values on the left axis, the
+/// gradient on the right with the contrast threshold either side of zero,
+/// every candidate as a marker (selected ones accepted, the others
+/// rejected with why) and the expected position; its x axis lies along
+/// the caliper in the image.
+fn profile_plot(value: &Value) -> Result<Plot, String> {
+    let e = |r: Result<f64, NodeError>| r.map_err(|e| e.message);
+    let get = |name: &str| field(value, name).map_err(|e| e.message);
+    let step = e(number(get("step")?))?;
+    let length = e(number(get("length")?))?;
+    let half = e(number(get("half_width")?))?;
+    let min_contrast = e(number(get("min_contrast")?))?;
+    let floats = |name: &str| -> Result<Vec<Option<f64>>, String> {
+        get(name)?
+            .as_list()
+            .ok_or_else(|| format!("`{name}` is not a list"))?
+            .items()
+            .iter()
+            .map(|v| e(number(v)).map(|x| x.is_finite().then_some(x)))
+            .collect()
+    };
+    let projected = floats("projected")?;
+    let x: Vec<f64> = (0..projected.len()).map(|i| i as f64 * step).collect();
+    let mut plot = Plot::new(
+        "Caliper profile",
+        PlotAxis::new("Distance along the caliper", Some("px")),
+        PlotAxis::new("Gray value", None),
+    );
+    plot.y2_axis = Some(PlotAxis::new("Gradient", Some("gray/px")));
+    plot.series = vec![
+        PlotSeries::new("center", "Centre line", x.clone(), floats("center")?).hidden(),
+        PlotSeries::new("projected", "Projected (mean across)", x.clone(), projected),
+        PlotSeries::new("smoothed", "Smoothed", x.clone(), floats("smoothed")?),
+        PlotSeries::new("gradient", "Gradient", x, floats("gradient")?).on(PlotSide::Right),
+    ];
+    plot.levels = vec![
+        PlotLevel {
+            value: min_contrast,
+            side: PlotSide::Right,
+            label: "+ minimum contrast".into(),
+        },
+        PlotLevel {
+            value: -min_contrast,
+            side: PlotSide::Right,
+            label: "− minimum contrast".into(),
+        },
+    ];
+    let candidates = get("candidates")?
+        .as_list()
+        .ok_or("the candidates are not a list")?
+        .items();
+    let statuses = get("candidate_status")?
+        .as_list()
+        .ok_or("the candidate statuses are not a list")?
+        .items();
+    let selected = statuses
+        .iter()
+        .filter(|s| {
+            s.as_enum()
+                .is_some_and(|v| v.variant().as_str() == "selected")
+        })
+        .count();
+    for (i, (edge, status)) in candidates.iter().zip(statuses).enumerate() {
+        let distance = e(number(field(edge, "distance").map_err(|e| e.message)?))?;
+        let contrast = e(number(field(edge, "contrast").map_err(|e| e.message)?))?;
+        let status = status
+            .as_enum()
+            .map(|v| v.variant().as_str().to_owned())
+            .unwrap_or_default();
+        let (state, detail) = match status.as_str() {
+            "selected" => (MarkerState::Accepted, None),
+            "wrong_transition" => (MarkerState::Rejected, Some("wrong transition")),
+            "unpaired" => (
+                MarkerState::Rejected,
+                Some("in no pair of a width in range"),
+            ),
+            _ => (
+                MarkerState::Rejected,
+                Some("not selected: another edge was chosen"),
+            ),
+        };
+        let way = if contrast > 0.0 {
+            "dark→light"
+        } else {
+            "light→dark"
+        };
+        plot.markers.push(PlotMarker {
+            x: distance,
+            y: Some(contrast),
+            side: PlotSide::Right,
+            label: format!("edge {i} ({way}, {contrast:.1})"),
+            state,
+            detail: detail.map(str::to_owned),
+            group: (state == MarkerState::Accepted && selected == 2).then(|| "pair".to_owned()),
+        });
+    }
+    if let Some(expected) = optional(get("expected")?) {
+        plot.markers.push(PlotMarker {
+            x: e(number(expected))?,
+            y: None,
+            side: PlotSide::Left,
+            label: "expected".into(),
+            state: MarkerState::Expected,
+            detail: None,
+            group: None,
+        });
+    }
+    let (x0, y0, frame) = read_point(get("start")?)?;
+    let (x1, y1, _) = read_point(get("end")?)?;
+    // Pixels of the caliper to units of the frame.
+    let scale = if length > 0.0 {
+        (x1 - x0).hypot(y1 - y0) / length
+    } else {
+        1.0
+    };
+    plot.along = Some(PlotPlacement {
+        frame,
+        from: [x0, y0],
+        to: [x1, y1],
+        x_from: 0.0,
+        x_to: length,
+        half_width: half * scale,
+    });
+    Ok(plot)
 }
 
 // ------------------------------------------------------------ registration
@@ -1137,32 +1373,80 @@ fn register_types(r: &mut Registrar) {
             def("center", "Center", POINT, "Halfway between them."),
         ],
     ));
+    r.register_type(TypeDefinition::enumeration(
+        CANDIDATE_STATUS,
+        "Candidate Status",
+        "What a caliper did with an edge candidate.",
+        vec![
+            variant(
+                "selected",
+                "Selected",
+                "Reported (alone, or as an edge of the pair).",
+            ),
+            variant(
+                "not_selected",
+                "Not Selected",
+                "Of the asked transition, but the selection chose another.",
+            ),
+            variant(
+                "wrong_transition",
+                "Wrong Transition",
+                "The gray value changes the other way.",
+            ),
+            variant(
+                "unpaired",
+                "Unpaired",
+                "In no pair whose width lies in the range.",
+            ),
+        ],
+    ));
     r.register_type(TypeDefinition::structure(
         PROFILE,
         "Caliper Profile",
-        "What a caliper saw: the projected values, smoothed, and their gradient, one per \
-         sample from Start to End (NaN where no sample was inside the image).",
+        "What a caliper saw and how it judged it: values along the search line (on its centre \
+         line, projected across it, smoothed) and their gradient, one per sample from Start \
+         to End (NaN where no sample was inside the image), the contrast threshold, where an \
+         edge was expected, and every candidate edge with its status. Shown as a plot \
+         (ADR 0043).",
         vec![
             def("start", "Start", POINT, "The first sample, image frame."),
             def("end", "End", POINT, "The end of the search line."),
+            def(
+                "length",
+                "Length",
+                core_types::FLOAT,
+                "Of the search line, pixels.",
+            ),
+            def(
+                "half_width",
+                "Half Width",
+                core_types::FLOAT,
+                "Half the projection width, pixels.",
+            ),
             def("step", "Step", core_types::FLOAT, "Pixels between samples."),
             def(
-                "raw",
-                "Raw",
+                "center",
+                "Centre Line",
                 Type::list(core_types::FLOAT.into()),
-                "Projected gray values.",
+                "Gray values on the caliper's centre line (not averaged).",
+            ),
+            def(
+                "projected",
+                "Projected",
+                Type::list(core_types::FLOAT.into()),
+                "Gray values averaged across the caliper.",
             ),
             def(
                 "smoothed",
                 "Smoothed",
                 Type::list(core_types::FLOAT.into()),
-                "After the Gaussian.",
+                "The projected values after the Gaussian.",
             ),
             def(
                 "gradient",
                 "Gradient",
                 Type::list(core_types::FLOAT.into()),
-                "Gray levels per pixel.",
+                "Of the smoothed values, gray levels per pixel; positive dark to light.",
             ),
             def(
                 "outside",
@@ -1170,8 +1454,33 @@ fn register_types(r: &mut Registrar) {
                 core_types::INT,
                 "Samples that fell outside the image.",
             ),
+            def(
+                "min_contrast",
+                "Minimum Contrast",
+                core_types::FLOAT,
+                "The gradient an edge had to reach.",
+            ),
+            def(
+                "expected",
+                "Expected",
+                Type::optional(core_types::FLOAT.into()),
+                "Where an edge was expected (distance from the start), when the selection used it.",
+            ),
+            def(
+                "candidates",
+                "Candidates",
+                Type::list(EDGE.into()),
+                "Every edge that reached the contrast, in order along the caliper.",
+            ),
+            def(
+                "candidate_status",
+                "Candidate Status",
+                Type::list(CANDIDATE_STATUS.into()),
+                "One per candidate: what the caliper did with it.",
+            ),
         ],
     ));
+    r.register_plot(PlotDefinition::new(PROFILE, profile_plot));
     r.register_overlay(OverlayDefinition::new(EDGE, edge_overlay));
     r.register_overlay(OverlayDefinition::new(PAIR, pair_overlay));
     r.register_overlay(OverlayDefinition::new(PROFILE, profile_overlay));
@@ -1321,6 +1630,9 @@ pub(crate) struct Probe {
     pub(crate) region: Value,
     /// Its search direction in the image's frame (unit).
     pub(crate) direction: P,
+    /// What it saw (`std.caliper_profile`); `None` when it lies outside
+    /// the image.
+    pub(crate) profile: Option<Value>,
 }
 
 /// One caliper (centre, search length, projection width, search angle, in
@@ -1383,25 +1695,36 @@ pub(crate) fn probe(
                 hit: None,
                 region,
                 direction,
+                profile: None,
             });
         }
         Err(e) => return Err(e),
     };
-    let edges: Vec<Edge> = candidates(&profile, set.min_contrast, set.subpixel)
-        .into_iter()
+    let all = candidates(&profile, set.min_contrast, set.subpixel);
+    let edges: Vec<Edge> = all
+        .iter()
+        .copied()
         .filter(|e| set.transition.accepts(e.contrast))
         .collect();
-    let hit = select(&edges, set.selection, placed.length / 2.0, 1)
-        .first()
-        .map(|e| {
-            let p = placed.at(e.distance, 0.0);
-            let (x, y) = to_frame.apply(p.x, p.y);
-            (P { x, y }, e.contrast)
-        });
+    let chosen = select(&edges, set.selection, placed.length / 2.0, 1);
+    let judged = Judged::edges(
+        set.min_contrast,
+        Some(placed.length / 2.0),
+        &all,
+        set.transition,
+        &chosen,
+    );
+    let profile = context.profile(&profile, &judged)?;
+    let hit = chosen.first().map(|e| {
+        let p = placed.at(e.distance, 0.0);
+        let (x, y) = to_frame.apply(p.x, p.y);
+        (P { x, y }, e.contrast)
+    });
     Ok(Probe {
         hit,
         region,
         direction,
+        profile: Some(profile),
     })
 }
 
@@ -1670,7 +1993,7 @@ mod tests {
             ],
         );
         let profile = out(&o, "profile");
-        let raw: Vec<f64> = field(profile, "raw")
+        let raw: Vec<f64> = field(profile, "projected")
             .unwrap()
             .as_list()
             .unwrap()
@@ -1695,6 +2018,88 @@ mod tests {
             "no neighbour before the first sample"
         );
         assert_eq!(number(field(profile, "outside").unwrap()).unwrap(), 0.0);
+    }
+
+    /// The plot of a profile shows the caliper's own numbers: its series
+    /// are the profile's lists, its markers the candidates with what the
+    /// caliper did with each, its levels the threshold, and its x axis
+    /// lies on the caliper.
+    #[test]
+    fn the_plot_of_a_profile_is_what_the_caliper_computed() {
+        // A bright bar from x = 20 to 30: a rising edge, then a falling one.
+        let image = render(60, 20, 40.0, 200.0, |x, _| (20.0..30.0).contains(&x));
+        let o = caliper(
+            &image,
+            rect(30.0, 10.0, 40.0, 6.0, 0.0, "image"),
+            &[
+                ("transition", variant(TRANSITION, "light_to_dark")),
+                ("selection", variant(SELECTION, "closest")),
+                ("expected", Value::Float(18.0)),
+            ],
+        );
+        let profile = out(&o, "profile");
+        let registry = crate::test_support::registry();
+        let entries = registry.plot_entries(profile);
+        assert_eq!(entries.len(), 1);
+        let plot = registry.plot_of(profile, 0).unwrap();
+        let list = |name: &str| -> Vec<Option<f64>> {
+            field(profile, name)
+                .unwrap()
+                .as_list()
+                .unwrap()
+                .items()
+                .iter()
+                .map(|v| Some(number(v).unwrap()).filter(|x| x.is_finite()))
+                .collect()
+        };
+        let series = |id: &str| plot.series.iter().find(|s| s.id == id).unwrap();
+        assert_eq!(series("projected").y, list("projected"));
+        assert_eq!(series("gradient").y, list("gradient"));
+        assert_eq!(series("center").y, list("center"));
+        assert!(series("center").hidden && !series("smoothed").hidden);
+        assert_eq!(series("gradient").side, PlotSide::Right);
+        assert_eq!(
+            plot.levels.iter().map(|l| l.value).collect::<Vec<_>>(),
+            vec![10.0, -10.0]
+        );
+        // Two candidates: the rising edge has the wrong transition, the
+        // falling one is selected; and the expected position.
+        let accepted: Vec<&PlotMarker> = plot
+            .markers
+            .iter()
+            .filter(|m| m.state == MarkerState::Accepted)
+            .collect();
+        let rejected: Vec<&PlotMarker> = plot
+            .markers
+            .iter()
+            .filter(|m| m.state == MarkerState::Rejected)
+            .collect();
+        assert_eq!(
+            (accepted.len(), rejected.len()),
+            (1, 1),
+            "{:?}",
+            plot.markers
+        );
+        let edge = optional(out(&o, "edge")).unwrap();
+        assert_eq!(
+            accepted[0].x,
+            number(field(edge, "distance").unwrap()).unwrap()
+        );
+        assert_eq!(rejected[0].detail.as_deref(), Some("wrong transition"));
+        assert!((accepted[0].x - 20.0).abs() < 0.05 && (rejected[0].x - 10.0).abs() < 0.05);
+        assert!(
+            plot.markers
+                .iter()
+                .any(|m| m.state == MarkerState::Expected && m.x == 18.0)
+        );
+        // The x axis on the image: distance 20 is the falling edge at x = 30.
+        let along = plot.along.unwrap();
+        let at = along.at(accepted[0].x);
+        assert!(
+            (at[0] - 30.0).abs() < 0.05 && (at[1] - 10.0).abs() < 1e-9,
+            "{at:?}"
+        );
+        assert!((along.half_width - 3.0).abs() < 1e-9);
     }
 
     #[test]

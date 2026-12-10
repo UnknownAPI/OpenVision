@@ -27,6 +27,7 @@ import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { Plot } from '$lib/bindings/Plot';
 import { toBackendError, type Backend } from './api';
 import { decodePreview, decodeRegion } from './preview';
 
@@ -178,6 +179,7 @@ export const tauriBackend: Backend = {
   },
   confirm: (message) => ask(message, { title: 'OpenVision Studio', kind: 'warning' }),
   exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
+  outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
   inspectResource: (path) => call<ResourceInfo>('inspect_resource', { path }),
   referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
   async pickResourceSavePath(suggested, suffix) {

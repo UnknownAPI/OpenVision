@@ -3,7 +3,8 @@
 //! This module exercises the parts of the SDK the imaging nodes do not: two
 //! structure types with generated nodes, an enum that selects a strategy, an
 //! opaque value with a declared capability and inspectable parts, a generic
-//! node with a constrained type parameter, and functions for expressions.
+//! node with a constrained type parameter, functions for expressions, and a
+//! diagnostic plot (ADR 0043) that every frontend draws without knowing it.
 //! Everything is registered through `Registrar`; the engine knows none of it.
 
 use std::any::Any;
@@ -11,9 +12,9 @@ use std::any::Any;
 use ov_core::{
     Capability, CustomValue, EnumVariant, ExecContext, FieldDefinition, FieldId,
     FunctionDefinition, FunctionError, FunctionId, InputDefinition, Literal, NodeDefinition,
-    NodeError, NodeTypeId, OutputDefinition, PortId, Registrar, RegistryError, Type,
-    TypeCapabilities, TypeDefinition, TypeId, TypeParameter, TypeVarId, Value, VariantId,
-    core_types, stateless,
+    NodeError, NodeTypeId, OutputDefinition, Plot, PlotAxis, PlotDefinition, PlotLevel, PlotSeries,
+    PlotSide, PortId, Registrar, RegistryError, SeriesKind, Type, TypeCapabilities, TypeDefinition,
+    TypeId, TypeParameter, TypeVarId, Value, VariantId, core_types, stateless,
 };
 
 /// A nominal dimension with its permitted deviations (structure).
@@ -126,6 +127,34 @@ fn report_type() -> TypeDefinition {
             ),
         ],
     )
+}
+
+/// The plot of a dimension report: its smallest, mean and largest
+/// measurement as bars, with the mean as a level. Plain numbers from the
+/// value; how they are drawn is the frontend's business.
+fn report_plot(value: &Value) -> Result<Plot, String> {
+    let get = |name: &str| struct_float(value, name).map_err(|e| e.to_string());
+    let (smallest, mean, largest) = (get("smallest")?, get("mean")?, get("largest")?);
+    let mut plot = Plot::new(
+        "Dimension report",
+        PlotAxis::new("statistic (0 smallest, 1 mean, 2 largest)", None),
+        PlotAxis::new("measurement", None),
+    );
+    plot.series.push(
+        PlotSeries::new(
+            "statistics",
+            "smallest · mean · largest",
+            vec![0.0, 1.0, 2.0],
+            vec![Some(smallest), Some(mean), Some(largest)],
+        )
+        .kind(SeriesKind::Bars),
+    );
+    plot.levels.push(PlotLevel {
+        value: mean,
+        side: PlotSide::Left,
+        label: "mean".into(),
+    });
+    Ok(plot)
 }
 
 fn mode_type() -> TypeDefinition {
@@ -365,6 +394,7 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_struct_nodes(&report, CATEGORY)?;
     r.register_type(tolerance);
     r.register_type(report);
+    r.register_plot(PlotDefinition::new(DIMENSION_REPORT, report_plot));
     r.register_type(mode_type());
     r.register_type(limits_type());
     register_functions(r);
@@ -445,6 +475,36 @@ mod tests {
                 .node(&NodeTypeId::from_static("example.dimension_report.fields"))
                 .is_some()
         );
+    }
+
+    /// The SDK's plot contract from outside the standard library: the
+    /// registry finds the report and plots it, also inside a list.
+    #[test]
+    fn a_dimension_report_has_a_plot() {
+        let registry = registry();
+        assert!(registry.type_def(&DIMENSION_REPORT).unwrap().plot);
+        let report = registry
+            .value_from_literal(
+                &Literal::Map(
+                    [
+                        ("count".to_owned(), Literal::Int(3)),
+                        ("mean".to_owned(), Literal::Float(10.0)),
+                        ("smallest".to_owned(), Literal::Float(9.5)),
+                        ("largest".to_owned(), Literal::Float(10.75)),
+                        ("worst_deviation".to_owned(), Literal::Float(0.75)),
+                    ]
+                    .into(),
+                ),
+                &DIMENSION_REPORT.into(),
+            )
+            .unwrap();
+        let plot = registry.plot_of(&report, 0).unwrap();
+        assert_eq!(plot.series[0].y, vec![Some(9.5), Some(10.0), Some(10.75)]);
+        assert_eq!(plot.levels[0].value, 10.0);
+        let list = Value::list(DIMENSION_REPORT.into(), vec![report.clone(), report]).unwrap();
+        let entries = registry.plot_entries(&list);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[1].label, "item 1");
     }
 
     #[test]

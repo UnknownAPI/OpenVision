@@ -73,7 +73,7 @@ pub use spatial::{
     ViewLink, calibration_of, length_units, measure, relate,
 };
 
-/// Types of `ov-engine` that frontends send but no exported type of the
+/// Types of `ov-engine` and `ov-core` that frontends send but no exported type of the
 /// session contains: generated with the session's bindings.
 #[cfg(all(test, feature = "ts"))]
 mod bindings {
@@ -84,5 +84,7 @@ mod bindings {
         let config = ts_rs::Config::from_env();
         ov_engine::Breakpoint::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         ov_engine::DebugCommand::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        // Plots are fetched on their own (`Session::output_plot`, ADR 0043).
+        ov_core::Plot::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
     }
 }

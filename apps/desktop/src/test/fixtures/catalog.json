@@ -6026,6 +6026,22 @@
               ],
               "type": "core.list"
             }
+          },
+          {
+            "description": "",
+            "display_name": "Profiles",
+            "id": "profiles",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "std.caliper_profile"
+                  ],
+                  "type": "core.optional"
+                }
+              ],
+              "type": "core.list"
+            }
           }
         ],
         "type_params": [],
@@ -6319,6 +6335,22 @@
               ],
               "type": "core.list"
             }
+          },
+          {
+            "description": "",
+            "display_name": "Profiles",
+            "id": "profiles",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "std.caliper_profile"
+                  ],
+                  "type": "core.optional"
+                }
+              ],
+              "type": "core.list"
+            }
           }
         ],
         "type_params": [],
@@ -6586,6 +6618,22 @@
             "type": {
               "args": [
                 "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Profiles",
+            "id": "profiles",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "std.caliper_profile"
+                  ],
+                  "type": "core.optional"
+                }
               ],
               "type": "core.list"
             }
@@ -6896,6 +6944,22 @@
             "type": {
               "args": [
                 "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Profiles",
+            "id": "profiles",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "std.caliper_profile"
+                  ],
+                  "type": "core.optional"
+                }
               ],
               "type": "core.list"
             }
@@ -15955,7 +16019,8 @@
       "id": "example.dimension_report",
       "invariants": [],
       "kind": "struct",
-      "params": []
+      "params": [],
+      "plot": true
     },
     {
       "capabilities": {
@@ -16798,7 +16863,7 @@
         "quantity": false,
         "serializable": true
       },
-      "description": "What a caliper saw: the projected values, smoothed, and their gradient, one per sample from Start to End (NaN where no sample was inside the image).",
+      "description": "What a caliper saw and how it judged it: values along the search line (on its centre line, projected across it, smoothed) and their gradient, one per sample from Start to End (NaN where no sample was inside the image), the contrast threshold, where an edge was expected, and every candidate edge with its status. Shown as a plot (ADR 0043).",
       "display_name": "Caliper Profile",
       "fields": [
         {
@@ -16814,15 +16879,27 @@
           "type": "std.point2d"
         },
         {
+          "description": "Of the search line, pixels.",
+          "display_name": "Length",
+          "id": "length",
+          "type": "core.float"
+        },
+        {
+          "description": "Half the projection width, pixels.",
+          "display_name": "Half Width",
+          "id": "half_width",
+          "type": "core.float"
+        },
+        {
           "description": "Pixels between samples.",
           "display_name": "Step",
           "id": "step",
           "type": "core.float"
         },
         {
-          "description": "Projected gray values.",
-          "display_name": "Raw",
-          "id": "raw",
+          "description": "Gray values on the caliper's centre line (not averaged).",
+          "display_name": "Centre Line",
+          "id": "center",
           "type": {
             "args": [
               "core.float"
@@ -16831,7 +16908,18 @@
           }
         },
         {
-          "description": "After the Gaussian.",
+          "description": "Gray values averaged across the caliper.",
+          "display_name": "Projected",
+          "id": "projected",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "The projected values after the Gaussian.",
           "display_name": "Smoothed",
           "id": "smoothed",
           "type": {
@@ -16842,7 +16930,7 @@
           }
         },
         {
-          "description": "Gray levels per pixel.",
+          "description": "Of the smoothed values, gray levels per pixel; positive dark to light.",
           "display_name": "Gradient",
           "id": "gradient",
           "type": {
@@ -16857,13 +16945,53 @@
           "display_name": "Outside",
           "id": "outside",
           "type": "core.int"
+        },
+        {
+          "description": "The gradient an edge had to reach.",
+          "display_name": "Minimum Contrast",
+          "id": "min_contrast",
+          "type": "core.float"
+        },
+        {
+          "description": "Where an edge was expected (distance from the start), when the selection used it.",
+          "display_name": "Expected",
+          "id": "expected",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "Every edge that reached the contrast, in order along the caliper.",
+          "display_name": "Candidates",
+          "id": "candidates",
+          "type": {
+            "args": [
+              "std.caliper_edge"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "One per candidate: what the caliper did with it.",
+          "display_name": "Candidate Status",
+          "id": "candidate_status",
+          "type": {
+            "args": [
+              "std.candidate_status"
+            ],
+            "type": "core.list"
+          }
         }
       ],
       "id": "std.caliper_profile",
       "invariants": [],
       "kind": "struct",
       "overlay": "drawn",
-      "params": []
+      "params": [],
+      "plot": true
     },
     {
       "capabilities": {
@@ -16911,6 +17039,45 @@
           "description": "Both kinds exist, but no pair has a width in the range.",
           "display_name": "No Pair in Range",
           "id": "no_pair_in_range"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "selected",
+      "description": "What a caliper did with an edge candidate.",
+      "display_name": "Candidate Status",
+      "id": "std.candidate_status",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Reported (alone, or as an edge of the pair).",
+          "display_name": "Selected",
+          "id": "selected"
+        },
+        {
+          "description": "Of the asked transition, but the selection chose another.",
+          "display_name": "Not Selected",
+          "id": "not_selected"
+        },
+        {
+          "description": "The gray value changes the other way.",
+          "display_name": "Wrong Transition",
+          "id": "wrong_transition"
+        },
+        {
+          "description": "In no pair whose width lies in the range.",
+          "display_name": "Unpaired",
+          "id": "unpaired"
         }
       ]
     },

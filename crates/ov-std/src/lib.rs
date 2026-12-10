@@ -179,6 +179,13 @@ pub(crate) mod test_support {
         run_node_with(node_type, inputs, &[], Path::new("."), &cancel)
     }
 
+    /// The core and standard-library registry.
+    pub fn registry() -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&StdExtension).unwrap();
+        registry
+    }
+
     fn run_node_with(
         node_type: &'static str,
         inputs: &[(&'static str, Value)],

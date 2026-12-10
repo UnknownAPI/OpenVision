@@ -290,6 +290,20 @@ fn image_profile(
     state.session().image_profile(image, from, to).map_err(view)
 }
 
+/// Plot `index` of an output of the last run (ADR 0043).
+#[tauri::command(async)]
+fn output_plot(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    index: u32,
+) -> CommandResult<ov_core::Plot> {
+    state
+        .session()
+        .output_plot(&node, &port, index)
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn relate_images(
     state: State<'_, AppState>,
@@ -871,6 +885,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             create_geometry,
             image_histogram,
             image_profile,
+            output_plot,
             relate_images,
             image_calibration,
             sample_values,

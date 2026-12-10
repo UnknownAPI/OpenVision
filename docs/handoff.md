@@ -289,12 +289,18 @@ Next:
 - **M6-G done so far (headless, Windows):** calipers and edge pairs
   (docs/calipers.md, `caliper_eval`), robust fitting (docs/fitting.md),
   Find Line/Circle/Ellipse/Rectangle (`find.rs`). Roadmap rows 41, 42,
-  44–50 done (headless), 43 partial (profile not plotted in the chart).
+  44–50 done (headless).
+- **Diagnostic plots (row 43 done, ADR 0043):** `register_plot` in the
+  SDK, `Session::output_plot`, desktop `PlotView` linked to the image
+  (`plotFocus`), MCP `plot_output`; caliper profiles with every
+  candidate's status; the find tools output one profile per caliper; the
+  example extension plots its dimension report.
 - **M6-G demonstration:** `examples/precision-measurement` (8 cases,
   ground truth, CLI suite in CI, MCP test, desktop scenario
-  `e2e/measurement.mjs`, 10 checks on Windows).
-- **M6-G next:** plotting a caliper profile in the viewer's chart, the
-  compact-geometry gate (ADR 0039) with find-tool point lists.
+  `e2e/measurement.mjs`, 21 checks on Windows with the profile plots).
+- **M6-G next:** the hole-diameter bias investigation (−0.04 to −0.07 px
+  on the example), the compact-geometry gate (ADR 0039) with find-tool
+  point lists, failure and frame cases of the find tools.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

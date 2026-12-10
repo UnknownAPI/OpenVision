@@ -1501,6 +1501,32 @@ fn an_agent_measures_a_part_with_find_tools() {
         !run["spatial"]["overlays"].as_array().unwrap().is_empty(),
         "{run}"
     );
+    // The profiles of the hole's calipers are listed and plotted one by one.
+    let plots = run["spatial"]["plots"].as_array().unwrap();
+    let hole_plots = plots
+        .iter()
+        .find(|p| p["node"] == "hole" && p["port"] == "profiles")
+        .unwrap_or_else(|| panic!("{plots:?}"));
+    assert_eq!(hole_plots["count"], 32, "{hole_plots}");
+    let plot = call(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "hole", "port": "profiles", "index": 3}),
+    );
+    let markers = plot["plot"]["markers"].as_array().unwrap();
+    assert!(markers.iter().any(|m| m["state"] == "accepted"), "{plot}");
+    assert_eq!(plot["plot"]["along"]["frame"], "image", "{plot}");
+    let missing = s
+        .call(
+            "plot_output",
+            json!({"document": doc, "node": "hole", "port": "circle"}),
+            None,
+        )
+        .unwrap_err();
+    assert!(
+        missing.to_string().contains("plot-unavailable"),
+        "{missing}"
+    );
     let empty = call(
         &mut s,
         "run_workflow",

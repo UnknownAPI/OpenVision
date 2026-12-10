@@ -295,6 +295,12 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Overlay>>", optional))]
     pub overlays: Vec<Overlay>,
+    /// The diagnostic plots of the value, fetched one at a time with
+    /// `Session::output_plot` (ADR 0043); listed for outputs of a finished
+    /// run at the top level only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ov_core::PlotEntry>>", optional))]
+    pub plots: Vec<ov_core::PlotEntry>,
     /// Why the overlays could not be drawn, if a draw function failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -509,6 +515,10 @@ pub enum SessionError {
     /// code is in the error view's diagnostics.
     #[error("{}", .0.message)]
     Resource(ov_core::ResourceError),
+    /// A plot could not be shown (ADR 0043): `plot-unavailable` (no such
+    /// plot in the last run) or `plot-failed` (its function failed).
+    #[error("{message}")]
+    Plot { code: &'static str, message: String },
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -548,10 +558,11 @@ impl From<&SessionError> for ErrorView {
             SessionError::Pin(_) => "pin_limit",
             SessionError::FileExists(_) => "file_exists",
             SessionError::Resource(_) => "resource",
+            SessionError::Plot { .. } => "plot",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
-            SessionError::Placement { code, message } => {
+            SessionError::Placement { code, message } | SessionError::Plot { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
             }
             SessionError::Analysis(analysis) => {
@@ -770,6 +781,9 @@ pub struct Session {
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
     exportable: BTreeMap<(NodeId, PortId), Value>,
+    /// Outputs of the last run that have plots (ADR 0043), kept until the
+    /// next run finishes so that plots are computed when asked for.
+    plottable: BTreeMap<(NodeId, PortId), Value>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
@@ -811,6 +825,7 @@ impl Session {
             raster_budget: (0, 0),
             last_run: None,
             exportable: BTreeMap::new(),
+            plottable: BTreeMap::new(),
             cancel: None,
             progress: None,
             resources: Resources::new(),
@@ -1146,6 +1161,7 @@ impl Session {
         self.images.clear_all();
         self.last_run = None;
         self.exportable.clear();
+        self.plottable.clear();
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
         }
@@ -1833,9 +1849,15 @@ impl Session {
         self.pause_images.clear();
         self.raster_budget = (0, 0);
         self.exportable.clear();
+        self.plottable.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
-            let view = self.output_view(port.clone(), &value);
+            let mut view = self.output_view(port.clone(), &value);
+            view.plots = self.registry.plot_entries(&value);
+            if !view.plots.is_empty() {
+                self.plottable
+                    .insert((node.clone(), port.clone()), value.clone());
+            }
             if view.resource.is_some() {
                 self.exportable.insert((node.clone(), port), value);
             }
@@ -1971,6 +1993,7 @@ impl Session {
             value: value.summary(),
             image,
             overlays,
+            plots: Vec::new(),
             overlay_error,
             placement,
             placements,
@@ -2292,6 +2315,42 @@ impl Session {
         };
         ov_engine::export_resource(&self.registry, value, &self.document_path(path), overwrite)
             .map_err(SessionError::Resource)
+    }
+
+    /// Plot `index` of output `port` of `node` of the last run (its
+    /// `OutputView::plots`), bounded for display (ADR 0043). The value
+    /// itself is unchanged; a decimated series says how long it is.
+    pub fn output_plot(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        index: u32,
+    ) -> Result<ov_core::Plot, SessionError> {
+        let Some(value) = self.plottable.get(&(node.clone(), port.clone())) else {
+            return Err(SessionError::Plot {
+                code: "plot-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` has no plot in the last run; results are \
+                     released when the next run finishes"
+                ),
+            });
+        };
+        let entries = self.registry.plot_entries(value);
+        if index as usize >= entries.len() {
+            return Err(SessionError::Plot {
+                code: "plot-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` has {} plots, none at {index}",
+                    entries.len()
+                ),
+            });
+        }
+        self.registry
+            .plot_of(value, index)
+            .map_err(|message| SessionError::Plot {
+                code: "plot-failed",
+                message,
+            })
     }
 
     /// Reads and checks a resource file completely and describes it.

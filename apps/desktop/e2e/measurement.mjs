@@ -9,7 +9,13 @@
 //   (ground truth within 0.1 px), the outcome good;
 // - the burr rejected by RANSAC (one outlier);
 // - the plate, the hole and the 32 calipers Find Rectangle placed drawn as
-//   overlays over the image.
+//   overlays over the image;
+// - the caliper profile plots (ADR 0043): the slot's profile with its
+//   intensity and gradient series and two accepted edges whose distance is
+//   the slot width the workflow measured; one of Find Rectangle's 32
+//   calipers chosen in the plot's selector, whose rejected candidate (the
+//   burr) is told apart by word; a selected edge and the cursor highlighted
+//   in the image at the caliper's position.
 //
 // Windows only (WebView2 remote debugging). Build first:
 //
@@ -137,6 +143,58 @@ async function main() {
   check(v.layers.some((l) => l.key.includes('circle') && l.overlays === 1), 'the hole found is drawn');
   check(true, 'the 32 calipers Find Rectangle placed are drawn');
   await shot('95-measurement-find-tools');
+
+  console.log('caliper profile plots');
+  const panel = (port) => tid(`plot-panel-${port}`);
+  const rows = (port) =>
+    page.evaluate(`JSON.stringify([...document.querySelectorAll('${panel(port)} [data-testid^="plot-marker-row-"]')].map((r) => ({ state: r.dataset.state, text: r.innerText })))`).then(JSON.parse);
+  const at = (row) => Number(row.text.match(/ at (-?\d+(\.\d+)?)/)?.[1] ?? NaN);
+  await select('slot');
+  await page.waitFor(`${q(tid('plot-toggle-profile'))} !== null`, 'the plot button of the slot profile');
+  await page.click(tid('plot-toggle-profile'));
+  await page.waitFor(`${q(`${panel('profile')} [data-testid="plot"]`)} !== null`, 'the slot profile plot');
+  const legend = await page.evaluate(`[...document.querySelectorAll('${panel('profile')} [data-testid^="plot-legend-"]')].map((e) => e.dataset.testid).join(',')`);
+  check(legend.includes('projected') && legend.includes('gradient') && legend.includes('smoothed'), `the profile has intensity and gradient series (${legend})`);
+  check(await page.evaluate(`${q(`${panel('profile')} [data-testid="plot-series-gradient"]`)} !== null && ${q(`${panel('profile')} [data-testid="plot-series-projected"]`)} !== null`), 'the intensity and gradient curves are drawn');
+  check(await page.evaluate(`${q(`${panel('profile')} [data-testid="plot-level-0"]`)} !== null`), 'the contrast threshold is drawn');
+  let marks = await rows('profile');
+  const pair = marks.filter((m) => m.state === 'accepted');
+  check(pair.length === 2, `the slot's two edges are accepted (${marks.map((m) => m.text).join(' | ')})`);
+  const plotted = Math.abs(at(pair[1]) - at(pair[0]));
+  check(Math.abs(plotted - number(slot)) < 0.02, `the plotted edges are the measured slot width apart (${plotted.toFixed(3)} vs ${number(slot)})`);
+  // Selecting the first edge highlights it in the image on the caliper's axis.
+  await page.click(tid('plot-marker-row-0'));
+  v = await settled('primary', `v.focus?.drawn === true`, 'the selected edge highlighted in the image');
+  const ring = v.focus.shapes.find((s) => s.kind === 'circle');
+  check(v.focus.frame === 'image' && ring && Math.abs(ring.y - 150) < 1e-6 && Math.abs(ring.x - (120 + at(pair[0]))) < 0.01, `the selected edge is marked on the slot caliper at x ${ring?.x?.toFixed(2)}`);
+  check(v.focus.shapes.some((s) => s.kind === 'label' && s.text.includes('accepted')), 'the highlight names the edge accepted');
+  // The cursor: a position under the pointer is shown in the image too.
+  await page.click(tid('plot-marker-row-0'));
+  await page.evaluate(`(() => {
+    const svg = document.querySelector('${panel('profile')} svg');
+    const box = svg.getBoundingClientRect();
+    svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }));
+  })()`);
+  await page.waitFor(`${text(`${panel('profile')} [data-testid="plot-readout"]`)}.includes('Gradient')`, 'the readout under the cursor');
+  v = await settled('primary', `v.focus?.drawn === true && !v.focus.shapes.some((s) => s.kind === 'circle')`, 'the cursor position in the image');
+  check(v.focus.shapes.length === 2, 'the cursor position is drawn across the caliper in the image');
+  await shot('96-measurement-slot-profile');
+  await page.click(tid('plot-toggle-profile'));
+
+  // One caliper of a multi-caliper tool.
+  await select('plate');
+  await page.waitFor(`${q(tid('plot-toggle-profiles'))} !== null`, 'the plot button of the plate profiles');
+  await page.click(tid('plot-toggle-profiles'));
+  await page.waitFor(`${q(tid('plot-select'))} !== null`, 'the caliper selector');
+  const options = await page.evaluate(`${q(tid('plot-select'))}.options.length`);
+  check(options === 32, `each of the 32 calipers can be plotted (${options})`);
+  await page.evaluate(`(() => { const s = ${q(tid('plot-select'))}; s.value = '3'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.waitFor(`[...document.querySelectorAll('${panel('profiles')} [data-testid^="plot-marker-row-"]')].some((r) => r.dataset.state === 'rejected')`, 'caliper 3 plotted');
+  marks = await rows('profiles');
+  const rejected = marks.find((m) => m.state === 'rejected');
+  check(rejected && rejected.text.includes('rejected') && rejected.text.includes('another edge was chosen'), `the burr's candidate is rejected, said in words (${rejected?.text})`);
+  check(marks.some((m) => m.state === 'accepted') && marks.some((m) => m.state === 'expected'), 'the plate edge is accepted and the expected position marked');
+  await shot('97-measurement-caliper-profile');
   page.close();
 }
 

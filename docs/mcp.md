@@ -108,6 +108,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
+| `plot_output` | read | A diagnostic plot of a node output of the last run (ADR 0043): axes, series, markers with their state, levels and where it lies in the image; `run_workflow` lists outputs with plots under `spatial.plots`. |
 | `export_resource` | write | Saves a node output of the last run as resource files under a root (ADR 0042): refuses existing files unless `overwrite`, reads them back to verify. |
 | `inspect_resource` | read | Reads and checks a resource file under a root: type, format, version, files, size, name, checksum. |
 | `reference_resource` | edit | Checks a resource file and adds its loader node to a document as one change, guarded by the expected revision. |

@@ -3,6 +3,7 @@ import type { ImageInfo } from "./ImageInfo";
 import type { ItemPlacement } from "./ItemPlacement";
 import type { Overlay } from "./Overlay";
 import type { Placement } from "./Placement";
+import type { PlotEntry } from "./PlotEntry";
 import type { PortId } from "./PortId";
 import type { ValueSummary } from "./ValueSummary";
 
@@ -19,6 +20,12 @@ image: ImageInfo | null,
  * (`Registry::overlays_of`): empty for a value without overlays.
  */
 overlays?: Array<Overlay>, 
+/**
+ * The diagnostic plots of the value, fetched one at a time with
+ * `Session::output_plot` (ADR 0043); listed for outputs of a finished
+ * run at the top level only.
+ */
+plots?: Array<PlotEntry>, 
 /**
  * Why the overlays could not be drawn, if a draw function failed.
  */

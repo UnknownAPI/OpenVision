@@ -243,6 +243,7 @@ pub struct Registrar {
     functions: Vec<(FunctionDefinition, crate::function::FunctionImpl)>,
     invariants: Vec<Invariant>,
     overlays: Vec<OverlayDefinition>,
+    plots: Vec<crate::plot::PlotDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
     capabilities: Vec<ExtensionCapability>,
     resource_formats: Vec<ResourceFormatDefinition>,
@@ -321,6 +322,12 @@ impl Registrar {
     /// overlay per type. Drawing and moving must be pure and fast.
     pub fn register_overlay(&mut self, overlay: OverlayDefinition) {
         self.overlays.push(overlay);
+    }
+
+    /// Shows values of a type this extension registers as a diagnostic
+    /// plot (ADR 0043). A type has at most one plot.
+    pub fn register_plot(&mut self, plot: crate::plot::PlotDefinition) {
+        self.plots.push(plot);
     }
 
     pub fn register_node(&mut self, definition: NodeDefinition, factory: Arc<dyn NodeFactory>) {
@@ -572,6 +579,7 @@ pub struct Registry {
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
+    plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
     /// Declared capabilities, per extension, in declaration order.
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
@@ -653,6 +661,24 @@ impl Registry {
             }
             overlays.insert(overlay.ty.clone(), overlay);
         }
+        let mut plots: BTreeMap<TypeId, crate::plot::PlotDefinition> = BTreeMap::new();
+        for plot in registrar.plots {
+            if !own_types.contains(&plot.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: plot.ty,
+                    reason: "a plot can only be registered by the extension that registers the \
+                             type"
+                        .into(),
+                });
+            }
+            if plots.contains_key(&plot.ty) || self.plots.contains_key(&plot.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: plot.ty,
+                    reason: "a type has at most one plot".into(),
+                });
+            }
+            plots.insert(plot.ty.clone(), plot);
+        }
         let mut formats: BTreeMap<TypeId, ResourceFormatDefinition> = BTreeMap::new();
         for format in registrar.resource_formats {
             let invalid = |reason: &str| RegistryError::InvalidType {
@@ -716,6 +742,10 @@ impl Registry {
                 definition.placement = overlay.places();
                 definition.creation = overlay.creation();
                 Arc::make_mut(&mut staged.overlays).insert(definition.id.clone(), overlay);
+            }
+            if let Some(plot) = plots.remove(&definition.id) {
+                definition.plot = true;
+                staged.plots.insert(definition.id.clone(), plot);
             }
             // Field defaults are decoded during validation; the type's own
             // invariants are known before then.
@@ -1294,6 +1324,84 @@ impl Registry {
     /// Every registered resource format, by type.
     pub fn resource_formats(&self) -> impl Iterator<Item = &ResourceFormatDefinition> {
         self.resource_formats.values()
+    }
+
+    /// The plottable values inside a value (ADR 0043): the value itself
+    /// when its type registered a plot, or else those inside it (list
+    /// items, an optional's value, structure fields), in order, at most
+    /// [`MAX_PLOTS`](crate::MAX_PLOTS), each with where it is.
+    pub fn plot_entries(&self, value: &Value) -> Vec<crate::plot::PlotEntry> {
+        let mut found = Vec::new();
+        self.plottable(value, String::new(), &mut found, 0);
+        found
+            .into_iter()
+            .enumerate()
+            .map(|(index, (label, _))| crate::plot::PlotEntry {
+                index: index as u32,
+                label,
+            })
+            .collect()
+    }
+
+    /// Plot `index` of [`Registry::plot_entries`], bounded for display.
+    pub fn plot_of(&self, value: &Value, index: u32) -> Result<crate::plot::Plot, String> {
+        let mut found = Vec::new();
+        self.plottable(value, String::new(), &mut found, 0);
+        let Some((_, target)) = found.get(index as usize) else {
+            return Err(format!(
+                "the value has {} plots, none at {index}",
+                found.len()
+            ));
+        };
+        let Some(definition) = target.value_type().id().and_then(|id| self.plots.get(id)) else {
+            return Err("the value has no plot".into());
+        };
+        definition.plot(target)
+    }
+
+    fn plottable<'a>(
+        &self,
+        value: &'a Value,
+        label: String,
+        found: &mut Vec<(String, &'a Value)>,
+        depth: usize,
+    ) {
+        if found.len() >= crate::plot::MAX_PLOTS || depth > crate::types::MAX_TYPE_DEPTH {
+            return;
+        }
+        if value
+            .value_type()
+            .id()
+            .is_some_and(|id| self.plots.contains_key(id))
+        {
+            found.push((label, value));
+            return;
+        }
+        let join = |inner: String| {
+            if label.is_empty() {
+                inner
+            } else {
+                format!("{label} › {inner}")
+            }
+        };
+        match value {
+            Value::List(list) => {
+                for (i, item) in list.items().iter().enumerate() {
+                    self.plottable(item, join(format!("item {i}")), found, depth + 1);
+                }
+            }
+            Value::Optional(optional) => {
+                if let Some(inner) = optional.value() {
+                    self.plottable(inner, label, found, depth + 1);
+                }
+            }
+            Value::Struct(structure) => {
+                for (name, field) in structure.fields() {
+                    self.plottable(field, join(name.as_str().to_owned()), found, depth + 1);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// The overlay registered for a type.

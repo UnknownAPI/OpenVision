@@ -56,7 +56,12 @@ creation?: Gesture,
  * `Registrar::register_resource_format` (ADR 0042); `None`: they are
  * not. Filled in by the registry.
  */
-resource?: ResourceFormat, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
+resource?: ResourceFormat, 
+/**
+ * Whether values are shown as a diagnostic plot, as registered with
+ * `Registrar::register_plot` (ADR 0043). Filled in by the registry.
+ */
+plot?: boolean, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
 /**
  * The variant a new constant starts with.
  */

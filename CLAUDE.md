@@ -232,7 +232,7 @@ any time, so committed work is only safe once it is pushed.
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;
   `debugging.mjs` pauses and steps a debug run; `segmentation.mjs` checks per-component outcomes, blob
-  overlays and label images; `measurement.mjs` the find tools' dimensions and overlays; `rasters.mjs` covers raster
+  overlays and label images; `measurement.mjs` the find tools' dimensions, overlays and caliper profile plots; `rasters.mjs` covers raster
   overlays, linked views of a resized image and measurements; `vision-studio.mjs` is the
   M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when

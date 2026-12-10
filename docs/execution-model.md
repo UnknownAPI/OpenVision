@@ -214,6 +214,8 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `incompatible-resource-version` | import | the file's format version is newer than this build reads |
 | `write-failed` | export | a file could not be written or renamed into place (temporary files are removed) |
 | `verification-failed` | export | the written files do not read back as the value (the files stay; nothing is reported as saved) |
+| `plot-unavailable` | session plot | the last run holds no plot at that output and index (none yet, released, or an index past the output's plots) |
+| `plot-failed` | session plot | the type's plot function failed or panicked on the value (contained) |
 | `resource-unavailable` | session export | the last run holds no saveable value at that output (none yet, or released when the next run finished or the document changed) |
 | `no-resource-loader` | reference | the format names no node that loads its files |
 | `invalid-pattern-model` | export | a pattern model whose fields are inconsistent |

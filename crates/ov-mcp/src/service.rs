@@ -290,6 +290,7 @@ impl AgentService {
             "undo" | "redo" => json(self.history(name, &args)?),
             "save_workflow" => json(self.save_workflow(&args)?),
             "export_resource" => json(self.export_resource(&args)?),
+            "plot_output" => json(self.plot_output(&args)?),
             "inspect_resource" => json(self.inspect_resource(&args)?),
             "reference_resource" => json(self.reference_resource(&args)?),
             "run_workflow" => json(self.run_workflow(&args, cancel)?),
@@ -1027,6 +1028,28 @@ impl AgentService {
         let mut out = self.resource_json(&info);
         out["document"] = json!(id);
         Ok(result("export_resource", out))
+    }
+
+    fn plot_output(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = NodeId::new(string(args, "node")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let port = PortId::new(string(args, "port")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let index = match args.get("index") {
+            None | Some(Value::Null) => 0,
+            Some(v) => v
+                .as_u64()
+                .and_then(|i| u32::try_from(i).ok())
+                .ok_or_else(|| {
+                    ToolError::invalid_arguments("`index` must be a non-negative integer")
+                })?,
+        };
+        let (id, session) = self.document(args)?;
+        let plot = session.output_plot(&node, &port, index)?;
+        Ok(result(
+            "plot_output",
+            json!({"document": id, "node": node, "port": port, "index": index, "plot": plot}),
+        ))
     }
 
     fn inspect_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
@@ -2024,6 +2047,7 @@ fn images_of(run: &RunView) -> Vec<Value> {
 fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
     let mut overlays = Vec::new();
     let mut placements = Vec::new();
+    let mut plots = Vec::new();
     let named = run
         .node_outputs
         .iter()
@@ -2044,6 +2068,12 @@ fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
                     "frames": frames, "error": output.overlay_error, "rasters": rasters,
                 }));
             }
+            if !output.plots.is_empty() {
+                plots.push(json!({
+                    "node": node, "port": output.port, "count": output.plots.len(),
+                    "first": output.plots.first().map(|p| p.label.clone()),
+                }));
+            }
             if let Some(placement) = &output.placement {
                 placements.push(json!({"node": node, "port": output.port, "placement": placement}));
             }
@@ -2052,5 +2082,5 @@ fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
             }
         }
     }
-    json!({"overlays": overlays, "placements": placements})
+    json!({"overlays": overlays, "placements": placements, "plots": plots})
 }

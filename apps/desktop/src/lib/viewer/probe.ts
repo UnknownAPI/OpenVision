@@ -15,6 +15,8 @@
 // installed on `window` when the backend says so (`Backend.testInterface`:
 // a debug build started for the end-to-end scenarios).
 
+import type { Shape } from '$lib/bindings/Shape';
+
 /** A handle of the value being edited. */
 export interface ProbeHandle {
   id: string;
@@ -91,6 +93,8 @@ export interface ViewerSnapshot {
   } | null;
   handles: ProbeHandle[];
   overlays: { run: number; edited: number; hiddenFrames: string[] };
+  /** What a diagnostic plot points at (ADR 0043): its frame, whether it is drawn over the shown image, its shapes. */
+  focus: { frame: string; drawn: boolean; shapes: Shape[] } | null;
   /** Every layer picked (Ctrl or Cmd adds one); `picked` is the first. */
   pickedAll: string[];
   /** The overlay layers drawn, bottom first (`viewer/layers.ts`). */

@@ -4,6 +4,7 @@
 
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { Plot } from '$lib/bindings/Plot';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
@@ -767,6 +768,20 @@ export class FakeBackend implements Backend {
       }
       this.existingFiles.add(path);
       return this.resourceInfo(path);
+    });
+  /** The plots `outputPlot` answers, by `node:port:index`. */
+  plots = new Map<string, Plot>();
+  outputPlot = (node: NodeId, port: PortId, index: number) =>
+    this.#answer('outputPlot', [node, port, index], () => {
+      const plot = this.plots.get(`${node}:${port}:${index}`);
+      if (!plot) {
+        throw new BackendError({
+          kind: 'plot',
+          message: `output ${port} of ${node} has no plot ${index}`,
+          diagnostics: [{ severity: 'error', code: 'plot-unavailable', message: 'no plot', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return plot;
     });
   inspectResource = (path: string) => this.#answer('inspectResource', [path], () => this.resourceInfo(path));
   referenceResource = (path: string) =>

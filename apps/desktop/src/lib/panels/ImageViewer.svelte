@@ -299,6 +299,8 @@
     drawn: drawnScene.flatMap((layer) => layer.overlays),
     hidden: ownRunOverlays.hidden.filter((other) => !placedRun.via.has(other)),
   });
+  /** The plot focus (ADR 0043), when it is in the shown image's frame. */
+  const shownFocus = $derived(model.plotFocus && frame !== null && model.plotFocus.frame === frame ? model.plotFocus : null);
   const shownEdited = $derived(frame === null ? { drawn: [], hidden: [] } : partition(edited, frame));
   /** Raster overlays of the drawn layers (ADR 0033) and those the backend did not store. */
   const sceneRasterList = $derived(sceneRasters(drawnScene));
@@ -654,6 +656,8 @@
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
     for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true, selectedHandle);
+    // Where a diagnostic plot points (its cursor or selected marker), over an image of its frame.
+    if (shownFocus) drawOverlay(context, shownFocus, map, unit, extent, { color: focusColor, width: 2, opacity: 1 }, false);
     if (line) {
       context.save();
       context.strokeStyle = lineColor;
@@ -734,6 +738,7 @@
   const lineColor = '#e879f9';
 
   const editColor = '#facc15';
+  const focusColor = '#22d3ee';
 
   /**
    * Picks the topmost overlay within a few pixels of a viewer point:
@@ -1313,6 +1318,13 @@
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
+      focus: model.plotFocus
+        ? {
+            frame: model.plotFocus.frame,
+            drawn: shownFocus !== null,
+            shapes: model.plotFocus.shapes.map((shape) => ({ ...shape })),
+          }
+        : null,
       layers: drawnScene.map((layer) => {
         // A point on the layer's first shape, in window coordinates: where a click picks it.
         const first = layer.overlays[0];

@@ -36,12 +36,29 @@ caliper then follows the part; without the fixture it fails with
 Outputs: the selected edge(s) (`std.caliper_edge`: position in the image's
 frame, distance from the start, signed contrast, transition, direction),
 Found, Count, every candidate, the **profile** (`std.caliper_profile`:
-start, end, step, raw, smoothed and gradient values) and a **status**:
+start, end, length, step, half width, the centre-line samples, the
+projected, smoothed and gradient values, samples outside the image, the
+minimum contrast, the expected distance, every candidate and what the
+caliper did with it: `selected`, `not_selected`, `wrong_transition`,
+`unpaired`) and a **status**:
 `found`, `no_edge` (nothing reaches the contrast) or `wrong_transition`
 (edges exist, none of the asked transition). A failed run (bad input, a
 caliper outside the image with Require Inside) is an invalid result, not a
 status. Overlays: an edge is a tick across the caliper, a profile the
 search line with an arrow, a pair both ticks and the span.
+
+## Profile plots
+
+A profile has a diagnostic plot (ADR 0043): the projected, smoothed and
+(on a right axis) gradient values against the distance along the caliper,
+the centre line hidden until asked for, the minimum contrast as ±levels,
+every candidate as a marker — accepted (▲) or rejected (✕, with the
+reason) — and the expected distance (◇). The plot lies along the caliper
+in the image: in the desktop the selected candidate and the cursor are
+highlighted there. The find tools output the profile of each caliper
+(`profiles`, an absent one where a caliper fell outside the image), one
+plot per caliper; the inspector chooses which. `ov` users read the
+values from the profile; agents use MCP `plot_output`.
 
 ## Edge pairs
 

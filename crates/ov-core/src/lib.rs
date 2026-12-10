@@ -15,6 +15,7 @@ pub mod image;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
+pub mod plot;
 pub mod quantity;
 pub mod raster;
 pub mod registry;
@@ -49,6 +50,10 @@ pub use overlay::{
 pub use persistence::{
     ReadResource, ResourceCodec, ResourceError, ResourceFile, ResourceFormat,
     ResourceFormatDefinition, ResourceLoader, ResourceSummary, read_resource,
+};
+pub use plot::{
+    MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,
+    PlotMarker, PlotPlacement, PlotSeries, PlotSide, SeriesKind,
 };
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,

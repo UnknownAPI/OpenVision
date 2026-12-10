@@ -66,6 +66,7 @@ library `crates/ov-std` is a larger one.
 | Nodes | `register_node` | implemented |
 | Functions for expressions | `register_function` | implemented |
 | Overlays and edit handles of a type | `register_overlay` | implemented |
+| Diagnostic plots of a type (profiles, residuals, spectra) | `register_plot` | implemented; ADR 0043 |
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
@@ -80,6 +81,19 @@ example crate) requires `openvision.std` and adds a ring-shaped region type,
 `example.annulus`, with an implicit conversion to `std.region`. Versions of
 required extensions and declared permissions are planned; nothing would
 enforce them yet.
+
+### Diagnostic plots
+
+`register_plot(PlotDefinition::new(ty, draw))` gives values of a type the
+extension registers a chart (ADR 0043): `draw` returns a `Plot` — axes
+with labels and units, series (`y` may have gaps), markers with a state
+(`candidate`, `accepted`, `rejected` with a `detail`, `expected`),
+levels, and optionally `along`, where the x axis lies in an image. Plain
+numbers: frontends choose the drawing. A plot is computed only when a
+frontend asks for it, bounded to 4000 points per series for display, and
+contained against panics. Values of the type inside lists, optionals and
+structures get plots too. The example extension plots its dimension
+report (`examples/extensions/ov-ext-example/src/dimensions.rs`).
 
 ### Overlays
 

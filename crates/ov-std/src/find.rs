@@ -22,7 +22,7 @@ use ov_core::{
     Value, VariantId, core_types, stateless,
 };
 
-use crate::caliper::{ProbeSettings, probe, probe_inputs};
+use crate::caliper::{PROFILE, ProbeSettings, probe, probe_inputs};
 use crate::fitting::{
     ELLIPSE, Failure, Fit, Kind, Model, STATUS, fit, fit_inputs, fit_outputs, model_value,
     point_value, read_settings, set_fit_outputs,
@@ -53,6 +53,8 @@ struct Found {
     regions: Vec<Value>,
     /// Search direction (image frame) of each caliper.
     directions: Vec<P>,
+    /// What each caliper saw (absent outside the image).
+    profiles: Vec<Value>,
 }
 
 struct Common {
@@ -80,6 +82,7 @@ impl Common {
             points: Vec::new(),
             regions: Vec::with_capacity(specs.len()),
             directions: Vec::with_capacity(specs.len()),
+            profiles: Vec::with_capacity(specs.len()),
         };
         for (i, s) in specs.iter().enumerate() {
             if i % 16 == 0 && ctx.cancellation().is_cancelled() {
@@ -100,6 +103,10 @@ impl Common {
             }
             found.regions.push(p.region);
             found.directions.push(p.direction);
+            found.profiles.push(match p.profile {
+                Some(profile) => Value::some(profile),
+                None => Value::none(PROFILE.into()),
+            });
         }
         Ok(found)
     }
@@ -154,6 +161,11 @@ fn points_list(points: &[P], frame: &str) -> Result<Value, NodeError> {
     .map_err(|e| NodeError::internal(e.to_string()))
 }
 
+fn profiles_list(profiles: Vec<Value>) -> Result<Value, NodeError> {
+    Value::list(Type::optional(PROFILE.into()), profiles)
+        .map_err(|e| NodeError::internal(e.to_string()))
+}
+
 fn regions_list(regions: Vec<Value>) -> Result<Value, NodeError> {
     Value::list(ROTATED_RECTANGLE.into(), regions).map_err(|e| NodeError::internal(e.to_string()))
 }
@@ -177,6 +189,7 @@ fn finish(
     set_fit_outputs(ctx, kind, &pairs, &frame, &result)?;
     ctx.set_output("points", points_list(&found.points, &frame)?)?;
     ctx.set_output("found_count", Value::Int(found.points.len() as i64))?;
+    ctx.set_output("profiles", profiles_list(found.profiles)?)?;
     ctx.set_output("calipers", regions_list(found.regions)?)
 }
 
@@ -405,6 +418,7 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let mut failure: Option<Failure> = None;
     let (mut points, mut regions, mut residuals, mut inlier) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut profiles = Vec::new();
     let mut u_image = None;
     let cancel = ctx.cancellation().clone();
     for (k, (mid, along, length, normal)) in sides.iter().enumerate() {
@@ -446,6 +460,7 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         }
         points.extend(found.points);
         regions.extend(found.regions);
+        profiles.extend(found.profiles);
     }
     let lines: Vec<Model> = models.iter().flatten().copied().collect();
     let corners: Vec<P> = if lines.len() == 4 {
@@ -569,6 +584,7 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("max_residual", opt(max))?;
     ctx.set_output("points", points_list(&points, &image_frame)?)?;
     ctx.set_output("found_count", Value::Int(points.len() as i64))?;
+    ctx.set_output("profiles", profiles_list(profiles)?)?;
     ctx.set_output("calipers", regions_list(regions)?)
 }
 
@@ -659,6 +675,11 @@ fn tail(definition: NodeDefinition) -> NodeDefinition {
             "calipers",
             "Calipers",
             Type::list(ROTATED_RECTANGLE.into()),
+        ))
+        .with_output(output(
+            "profiles",
+            "Profiles",
+            Type::list(Type::optional(PROFILE.into())),
         ))
 }
 
