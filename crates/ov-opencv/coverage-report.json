@@ -1014,15 +1014,16 @@
         },
         "convexHull": {
           "nodes": [
-            "opencv.imgproc.convex_hull"
+            "opencv.imgproc.convex_hull",
+            "opencv.imgproc.convexity_defects"
           ],
           "parameters": "points returned (not indices); counter-clockwise order as OpenCV gives it",
           "status": "supported",
           "strategy": "custom adapter"
         },
         "convexityDefects": {
-          "reason": "needs integer contours and hull indices; planned with contour defects on std.contour",
-          "status": "planned"
+          "reason": "takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices",
+          "status": "excluded"
         },
         "cornerEigenValsAndVecs": {
           "status": "not assessed"
@@ -1167,8 +1168,12 @@
           "strategy": "custom adapter"
         },
         "floodFill": {
-          "reason": "M6-E segmentation",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.flood_fill"
+          ],
+          "parameters": "mask only, on a private copy; seed point in the image frame; fixed or floating range",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "getAffineTransform": {
           "reason": "computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV",
@@ -1212,8 +1217,12 @@
           "status": "not assessed"
         },
         "grabCut": {
-          "reason": "M6-E segmentation",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.grab_cut"
+          ],
+          "parameters": "rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "integral": {
           "status": "not assessed"
@@ -1394,8 +1403,12 @@
           "status": "not assessed"
         },
         "watershed": {
-          "reason": "M6-E segmentation",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.watershed"
+          ],
+          "parameters": "gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "wrapperEMD": {
           "status": "not assessed"

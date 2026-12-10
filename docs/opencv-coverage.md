@@ -7,7 +7,7 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Awaiting type support | Planned | Excluded | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | core | 220 | 336 | 52 | 26 | 4 | 5 | 0 | 53 | 132 |
-| imgproc | 125 | 146 | 8 | 21 | 17 | 2 | 8 | 13 | 64 |
+| imgproc | 125 | 146 | 8 | 21 | 20 | 2 | 4 | 14 | 64 |
 
 ## Modules awaiting binding
 
@@ -141,8 +141,8 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::connectedComponents` | supported | `opencv.imgproc.connected_components` | 8-bit mask; labels renumbered to the scan order of first pixels (OpenCV block labellers number otherwise); CV_32S labels; the algorithm choice (ccltype) is not offered |
 | `imgproc::connectedComponentsWithStats` | supported | `opencv.imgproc.connected_components` | statistics as typed lists (pixel counts, bounds in the frame, centroids at pixel centres in the frame) |
 | `imgproc::contourArea` | supported | `opencv.imgproc.contour_area` | not oriented |
-| `imgproc::convexHull` | supported | `opencv.imgproc.convex_hull` | points returned (not indices); counter-clockwise order as OpenCV gives it |
-| `imgproc::convexityDefects` | planned |  | needs integer contours and hull indices; planned with contour defects on std.contour |
+| `imgproc::convexHull` | supported | `opencv.imgproc.convex_hull`, `opencv.imgproc.convexity_defects` | points returned (not indices); counter-clockwise order as OpenCV gives it |
+| `imgproc::convexityDefects` | excluded |  | takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices |
 | `imgproc::createCLAHE` | generated | `opencv.imgproc.clahe` |  |
 | `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb`, `opencv.imgproc.rgb_to_hsv`, `opencv.imgproc.hsv_to_rgb`, `opencv.imgproc.rgb_to_hls`, `opencv.imgproc.hls_to_rgb`, `opencv.imgproc.rgb_to_lab`, `opencv.imgproc.lab_to_rgb`, `opencv.imgproc.rgb_to_ycrcb`, `opencv.imgproc.ycrcb_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet |
 | `imgproc::dilate` | generated | `opencv.imgproc.dilate` |  |
@@ -158,10 +158,10 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::findContours` | supported | `opencv.imgproc.find_contours` | 8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame |
 | `imgproc::fitEllipse` | partial | `opencv.imgproc.fit_ellipse` | there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered |
 | `imgproc::fitLine` | supported | `opencv.imgproc.fit_line` | 2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction |
-| `imgproc::floodFill` | planned |  | M6-E segmentation |
+| `imgproc::floodFill` | supported | `opencv.imgproc.flood_fill` | mask only, on a private copy; seed point in the image frame; fixed or floating range |
 | `imgproc::getAffineTransform` | excluded |  | computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV |
 | `imgproc::getPerspectiveTransform` | excluded |  | computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV |
-| `imgproc::grabCut` | planned |  | M6-E segmentation |
+| `imgproc::grabCut` | supported | `opencv.imgproc.grab_cut` | rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit |
 | `imgproc::line` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::matchShapes` | supported | `opencv.imgproc.match_shapes` | polygons only (not images) |
 | `imgproc::matchTemplate` | planned |  | M6-F pattern matching |
@@ -181,4 +181,4 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::threshold` | generated, partial | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold`, `opencv.imgproc.triangle_threshold` | Otsu on gray8; the triangle method is open; gray8 only |
 | `imgproc::warpAffine` | generated, partial | `opencv.imgproc.rotate_about_centre`, `opencv.imgproc.warp_affine` | rotation and scale about the centre; general affine matrices await the Matrix type; custom adapters: std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated) |
 | `imgproc::warpPerspective` | supported | `opencv.imgproc.warp_perspective` | std.homography; a truly projective result is a new acquisition in the target frame |
-| `imgproc::watershed` | planned |  | M6-E segmentation |
+| `imgproc::watershed` | supported | `opencv.imgproc.watershed` | gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside |

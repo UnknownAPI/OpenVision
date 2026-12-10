@@ -27,6 +27,7 @@ use crate::quantities::{ANGLE, PIXEL_AREA, PIXEL_LENGTH};
 pub const BLOB: TypeId = TypeId::from_static("std.blob");
 /// One boundary of a region, with its place in a hierarchy.
 pub const CONTOUR: TypeId = TypeId::from_static("std.contour");
+pub const DEFECT: TypeId = TypeId::from_static("std.convexity_defect");
 /// 4- or 8-connectivity.
 pub const CONNECTIVITY: TypeId = TypeId::from_static("std.segment.connectivity");
 const ORDER: TypeId = TypeId::from_static("std.segment.blob_order");
@@ -938,6 +939,36 @@ fn outline_shape(points: Vec<[f64; 2]>) -> Shape {
     }
 }
 
+/// The hull edge from Start to End, dashed, and a line to the deepest
+/// point.
+fn defect_overlay(value: &Value) -> Result<Overlay, String> {
+    let get = |name: &str| field(value, name).and_then(point_of);
+    let (Some(start), Some(end), Some(deep)) = (get("start"), get("end"), get("deepest")) else {
+        return Err("a convexity defect without its points".into());
+    };
+    let mut overlay = Overlay::new(start.2.clone())
+        .with_shape(Shape::Polyline {
+            points: vec![[start.0, start.1], [end.0, end.1]],
+            closed: false,
+        })
+        .with_shape(Shape::Polyline {
+            points: vec![
+                [(start.0 + end.0) / 2.0, (start.1 + end.1) / 2.0],
+                [deep.0, deep.1],
+            ],
+            closed: false,
+        })
+        .with_shape(Shape::Point {
+            x: deep.0,
+            y: deep.1,
+        });
+    overlay.style = Some(OverlayStyle {
+        line: Some(ov_core::LineStyle::Dashed),
+        ..OverlayStyle::default()
+    });
+    Ok(overlay)
+}
+
 fn blob_overlay(value: &Value) -> Result<Overlay, String> {
     let (points, frame) = field(value, "outline")
         .and_then(polyline_of)
@@ -1259,6 +1290,55 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
     );
     r.register_type(contour.clone());
     r.register_struct_nodes(&contour, CATEGORY)?;
+    let defect = TypeDefinition::structure(
+        DEFECT,
+        "Convexity Defect",
+        "A dent in a closed outline: where the outline leaves its convex hull (Start) and \
+         comes back (End), and the outline point farthest from the hull edge between them \
+         (Deepest) with that distance (Depth). Indices refer to the outline's vertices.",
+        vec![
+            def(
+                "start",
+                "Start",
+                POINT,
+                "Where the outline leaves the hull edge.",
+            ),
+            def("end", "End", POINT, "Where it comes back to the hull."),
+            def(
+                "deepest",
+                "Deepest",
+                POINT,
+                "The outline point farthest from the hull edge.",
+            ),
+            def(
+                "depth",
+                "Depth",
+                len(),
+                "Distance from Deepest to the hull edge Start–End, in frame units.",
+            ),
+            def(
+                "start_index",
+                "Start Index",
+                core_types::INT,
+                "Vertex index of Start.",
+            ),
+            def(
+                "end_index",
+                "End Index",
+                core_types::INT,
+                "Vertex index of End.",
+            ),
+            def(
+                "deepest_index",
+                "Deepest Index",
+                core_types::INT,
+                "Vertex index of Deepest.",
+            ),
+        ],
+    );
+    r.register_type(defect.clone());
+    r.register_struct_nodes(&defect, CATEGORY)?;
+    r.register_overlay(OverlayDefinition::new(DEFECT, defect_overlay));
     r.register_overlay(OverlayDefinition::new(BLOB, blob_overlay));
     r.register_overlay(OverlayDefinition::new(CONTOUR, contour_overlay));
     // A contour or a blob is usable wherever a polygon is: its outline.
@@ -1538,7 +1618,130 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
         )),
         stateless(label_mask_node),
     );
+    r.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.segment.markers"),
+            "Make Markers",
+        )
+        .with_description(
+            "Markers for marker-based segmentation (watershed): a gray32s image whose seed \
+             regions keep their labels (1…n from Seeds), whose sure background is one more \
+             label (Background Label, n + 1), and whose other pixels are 0, to be decided. \
+             Seeds is a label image (or a mask, labelled first with 8-connectivity); a pixel \
+             both seed and background fails with `invalid-markers`. Same size and placement \
+             required.",
+        )
+        .with_category(CATEGORY)
+        .with_input(
+            InputDefinition::new(PortId::from_static("seeds"), "Seeds", core_types::IMAGE)
+                .with_description("Sure foreground: a label image, or a gray8 mask."),
+        )
+        .with_input(
+            InputDefinition::new(
+                PortId::from_static("background"),
+                "Background",
+                Type::optional(core_types::IMAGE.into()),
+            )
+            .with_default(Literal::Null)
+            .with_description(
+                "Sure background, a gray8 mask (non-zero); none for no background seed.",
+            ),
+        )
+        .with_output(OutputDefinition::new(
+            PortId::from_static("markers"),
+            "Markers",
+            core_types::IMAGE,
+        ))
+        .with_output(
+            OutputDefinition::new(
+                PortId::from_static("background_label"),
+                "Background Label",
+                core_types::INT,
+            )
+            .with_description("The label of the background seed (0 without one)."),
+        )
+        .with_output(OutputDefinition::new(
+            PortId::from_static("count"),
+            "Seed Count",
+            core_types::INT,
+        )),
+        stateless(markers_node),
+    );
     Ok(())
+}
+
+fn markers_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let seeds_image: Image = ctx.input("seeds")?;
+    let seeds = if seeds_image.format() == PixelFormat::Gray8 {
+        label_components(&seeds_image, Connectivity::Eight)?
+    } else {
+        Labels::of_image(&seeds_image)?
+    };
+    let background = match ctx.input_value("background")? {
+        Value::Optional(o) => match o.value() {
+            Some(Value::Image(i)) => Some(i.clone()),
+            _ => None,
+        },
+        Value::Image(i) => Some(i.clone()),
+        _ => None,
+    };
+    let mut values = seeds.values.clone();
+    for v in &mut values {
+        // Negative (ignored) pixels are left to be decided.
+        if *v < 0 {
+            *v = 0;
+        }
+    }
+    let mut background_label = 0;
+    if let Some(bg) = &background {
+        if bg.format() != PixelFormat::Gray8 {
+            return Err(NodeError::invalid_input(format!(
+                "Make Markers: the background is a gray8 mask, not {}",
+                bg.format()
+            ))
+            .with_code("unsupported-format"));
+        }
+        if (bg.width(), bg.height()) != (seeds.width, seeds.height) {
+            return Err(NodeError::invalid_input(
+                "Make Markers: the background mask and the seeds differ in size",
+            )
+            .with_code("size-mismatch"));
+        }
+        if bg.frame() != seeds_image.frame()
+            || bg.spatial().to_frame != seeds_image.spatial().to_frame
+        {
+            return Err(NodeError::invalid_input(
+                "Make Markers: the background mask is placed differently from the seeds",
+            )
+            .with_code("frame-mismatch"));
+        }
+        background_label = seeds.count + 1;
+        for y in 0..bg.height() {
+            for (x, &b) in bg.row(y as usize)[..bg.width() as usize].iter().enumerate() {
+                if b == 0 {
+                    continue;
+                }
+                let i = y as usize * seeds.width as usize + x;
+                if values[i] > 0 {
+                    return Err(NodeError::invalid_input(format!(
+                        "Make Markers: pixel ({x}, {y}) is both a seed (label {}) and background",
+                        values[i]
+                    ))
+                    .with_code("invalid-markers"));
+                }
+                values[i] = background_label;
+            }
+        }
+    }
+    let markers = Labels {
+        width: seeds.width,
+        height: seeds.height,
+        values,
+        count: seeds.count.max(background_label),
+    };
+    ctx.set_output("markers", markers.to_image(&seeds_image)?)?;
+    ctx.set_output("background_label", Value::Int(i64::from(background_label)))?;
+    ctx.set_output("count", Value::Int(i64::from(seeds.count)))
 }
 
 fn range_input(id: &'static str, name: &str, default: f64, description: &str) -> InputDefinition {
@@ -2071,5 +2274,48 @@ mod tests {
         };
         assert_eq!(one.data(), &[0, 0, 0, 255, 255, 255]);
         assert_eq!(one.frame(), "cam");
+    }
+
+    #[test]
+    fn markers_keep_seed_labels_and_add_one_background_label() {
+        // Two seed blobs in a mask; background on the right edge column.
+        let seeds = mask(6, 3, |x, y| (x == 0 && y == 0) || (x == 3 && y == 1));
+        let background = mask(6, 3, |x, _| x == 5);
+        let out = run_node(
+            "std.segment.markers",
+            &[
+                ("seeds", Value::Image(seeds.clone())),
+                ("background", Value::some(Value::Image(background))),
+            ],
+        )
+        .unwrap();
+        let get = |port: &str| {
+            out.iter()
+                .find(|(p, _)| p.as_str() == port)
+                .unwrap()
+                .1
+                .clone()
+        };
+        let Value::Image(markers) = get("markers") else {
+            panic!()
+        };
+        let labels = Labels::of_image(&markers).unwrap();
+        assert_eq!(labels.at(0, 0), 1);
+        assert_eq!(labels.at(3, 1), 2);
+        assert_eq!(labels.at(5, 2), 3);
+        assert_eq!(labels.at(1, 1), 0, "undecided");
+        assert!(matches!(get("background_label"), Value::Int(3)));
+        assert_eq!(markers.source(), seeds.source());
+        // A pixel that is both is refused.
+        let overlap = mask(6, 3, |x, _| x == 0);
+        let error = run_node(
+            "std.segment.markers",
+            &[
+                ("seeds", Value::Image(seeds)),
+                ("background", Value::some(Value::Image(overlap))),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("invalid-markers"));
     }
 }

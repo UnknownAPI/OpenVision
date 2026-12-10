@@ -50,6 +50,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.contour_area",
     "opencv.imgproc.contour_moments",
     "opencv.imgproc.convex_hull",
+    "opencv.imgproc.convexity_defects",
     "opencv.imgproc.convolve_3x3",
     "opencv.imgproc.dilate",
     "opencv.imgproc.distance_transform",
@@ -58,7 +59,9 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.find_contours",
     "opencv.imgproc.fit_ellipse",
     "opencv.imgproc.fit_line",
+    "opencv.imgproc.flood_fill",
     "opencv.imgproc.gaussian_blur",
+    "opencv.imgproc.grab_cut",
     "opencv.imgproc.gray_to_rgb",
     "opencv.imgproc.hls_to_rgb",
     "opencv.imgproc.hsv_to_rgb",
@@ -86,6 +89,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.triangle_threshold",
     "opencv.imgproc.warp_affine",
     "opencv.imgproc.warp_perspective",
+    "opencv.imgproc.watershed",
     "opencv.imgproc.ycrcb_to_rgb",
 ];
 

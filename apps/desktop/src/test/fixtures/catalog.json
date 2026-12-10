@@ -3711,6 +3711,150 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Segmentation",
+        "description": "The fields of a Convexity Defect.",
+        "display_name": "Convexity Defect Fields",
+        "id": "std.convexity_defect.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Convexity Defect",
+            "id": "value",
+            "type": "std.convexity_defect"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Where the outline leaves the hull edge.",
+            "display_name": "Start",
+            "id": "start",
+            "type": "std.point2d"
+          },
+          {
+            "description": "Where it comes back to the hull.",
+            "display_name": "End",
+            "id": "end",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The outline point farthest from the hull edge.",
+            "display_name": "Deepest",
+            "id": "deepest",
+            "type": "std.point2d"
+          },
+          {
+            "description": "Distance from Deepest to the hull edge Start–End, in frame units.",
+            "display_name": "Depth",
+            "id": "depth",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "Vertex index of Start.",
+            "display_name": "Start Index",
+            "id": "start_index",
+            "type": "core.int"
+          },
+          {
+            "description": "Vertex index of End.",
+            "display_name": "End Index",
+            "id": "end_index",
+            "type": "core.int"
+          },
+          {
+            "description": "Vertex index of Deepest.",
+            "display_name": "Deepest Index",
+            "id": "deepest_index",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Builds a Convexity Defect from its fields.",
+        "display_name": "Make Convexity Defect",
+        "id": "std.convexity_defect.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Where the outline leaves the hull edge.",
+            "display_name": "Start",
+            "id": "start",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "Where it comes back to the hull.",
+            "display_name": "End",
+            "id": "end",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The outline point farthest from the hull edge.",
+            "display_name": "Deepest",
+            "id": "deepest",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "Distance from Deepest to the hull edge Start–End, in frame units.",
+            "display_name": "Depth",
+            "id": "depth",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "Vertex index of Start.",
+            "display_name": "Start Index",
+            "id": "start_index",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Vertex index of End.",
+            "display_name": "End Index",
+            "id": "end_index",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Vertex index of Deepest.",
+            "display_name": "Deepest Index",
+            "id": "deepest_index",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Convexity Defect",
+            "id": "value",
+            "type": "std.convexity_defect"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Overlays",
         "description": "Draws a value that has an overlay (geometry, a region, a fixture, a drawing) in a colour and with a label. Values without an overlay draw nothing.",
         "display_name": "Draw",
@@ -10562,6 +10706,63 @@
           "stateful": false
         },
         "category": "Segmentation",
+        "description": "Markers for marker-based segmentation (watershed): a gray32s image whose seed regions keep their labels (1…n from Seeds), whose sure background is one more label (Background Label, n + 1), and whose other pixels are 0, to be decided. Seeds is a label image (or a mask, labelled first with 8-connectivity); a pixel both seed and background fails with `invalid-markers`. Same size and placement required.",
+        "display_name": "Make Markers",
+        "id": "std.segment.markers",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Sure foreground: a label image, or a gray8 mask.",
+            "display_name": "Seeds",
+            "id": "seeds",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Sure background, a gray8 mask (non-zero); none for no background seed.",
+            "display_name": "Background",
+            "id": "background",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Markers",
+            "id": "markers",
+            "type": "core.image"
+          },
+          {
+            "description": "The label of the background seed (0 without one).",
+            "display_name": "Background Label",
+            "id": "background_label",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Seed Count",
+            "id": "count",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
         "description": "A gray8 mask (255 inside) of the regions of a label image whose labels are those of the given blobs: the mask of what Blob Analysis kept.",
         "display_name": "Select Labels",
         "id": "std.segment.select",
@@ -12744,6 +12945,67 @@
         }
       ],
       "id": "std.contour",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A dent in a closed outline: where the outline leaves its convex hull (Start) and comes back (End), and the outline point farthest from the hull edge between them (Deepest) with that distance (Depth). Indices refer to the outline's vertices.",
+      "display_name": "Convexity Defect",
+      "fields": [
+        {
+          "description": "Where the outline leaves the hull edge.",
+          "display_name": "Start",
+          "id": "start",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Where it comes back to the hull.",
+          "display_name": "End",
+          "id": "end",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The outline point farthest from the hull edge.",
+          "display_name": "Deepest",
+          "id": "deepest",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Distance from Deepest to the hull edge Start–End, in frame units.",
+          "display_name": "Depth",
+          "id": "depth",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "Vertex index of Start.",
+          "display_name": "Start Index",
+          "id": "start_index",
+          "type": "core.int"
+        },
+        {
+          "description": "Vertex index of End.",
+          "display_name": "End Index",
+          "id": "end_index",
+          "type": "core.int"
+        },
+        {
+          "description": "Vertex index of Deepest.",
+          "display_name": "Deepest Index",
+          "id": "deepest_index",
+          "type": "core.int"
+        }
+      ],
+      "id": "std.convexity_defect",
       "invariants": [],
       "kind": "struct",
       "overlay": "drawn",

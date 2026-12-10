@@ -175,7 +175,10 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-threshold` | invalid_input | `opencv.imgproc.canny` | a threshold is negative or not finite, or the low one is above the high one |
 | `invalid-aperture` | invalid_input | `opencv.imgproc.canny` | the Sobel aperture is not 3, 5 or 7 |
 | `opencv-error` | processing | OpenCV nodes (`opencv.*`) | OpenCV raised an error; the message is OpenCV's |
-| `image-too-large` | invalid_input | OpenCV nodes (`opencv.*`) | a dimension of the image exceeds what an OpenCV matrix can hold (2³¹ − 1) |
+| `image-too-large` | invalid_input | OpenCV nodes (`opencv.*`); `opencv.imgproc.grab_cut` (Maximum Pixels) | a dimension of the image exceeds what an OpenCV matrix can hold (2³¹ − 1), or the image has more pixels than the node's explicit limit |
+| `invalid-markers` | invalid_input | `std.segment.markers`, `opencv.imgproc.watershed`, `opencv.imgproc.grab_cut` | a pixel is both seed and background; a watershed marker is negative or there is no seed; a trimap value is not 0, 64, 192 or 255 |
+| `invalid-initialization` | invalid_input | `opencv.imgproc.grab_cut` | not exactly one of rectangle and trimap; the rectangle covers under 2 × 2 pixels or the whole image; the trimap lacks foreground or background |
+| `seed-outside-image` | invalid_input | `opencv.imgproc.flood_fill` | the seed point lies outside the image |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |

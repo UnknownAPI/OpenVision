@@ -21,6 +21,8 @@ mod contours;
 #[cfg(feature = "native")]
 mod frequency;
 #[cfg(feature = "native")]
+mod regions;
+#[cfg(feature = "native")]
 mod warp;
 // Written by tools/codegen.rs from nodes.json (docs/opencv-node-generation.md).
 #[rustfmt::skip]
@@ -97,6 +99,7 @@ impl Extension for OpenCvExtension {
             contours::register(registrar);
             channels::register(registrar);
             frequency::register(registrar);
+            regions::register(registrar);
             warp::register(registrar);
             generated::register(registrar);
         }

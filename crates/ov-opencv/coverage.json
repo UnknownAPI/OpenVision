@@ -617,13 +617,16 @@
       ],
       "tests": [
         "polygons_are_simplified_and_hulled"
+      ],
+      "nodes": [
+        "opencv.imgproc.convexity_defects"
       ]
     },
     {
       "module": "imgproc",
       "operation": "convexityDefects",
-      "status": "planned",
-      "reason": "needs integer contours and hull indices; planned with contour defects on std.contour"
+      "status": "excluded",
+      "reason": "takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices"
     },
     {
       "module": "imgproc",
@@ -724,8 +727,16 @@
     {
       "module": "imgproc",
       "operation": "floodFill",
-      "status": "planned",
-      "reason": "M6-E segmentation"
+      "node": "opencv.imgproc.flood_fill",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "mask only, on a private copy; seed point in the image frame; fixed or floating range",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "flood_fill_takes_the_region_within_range_and_never_writes_the_image"
+      ]
     },
     {
       "module": "imgproc",
@@ -742,8 +753,16 @@
     {
       "module": "imgproc",
       "operation": "grabCut",
-      "status": "planned",
-      "reason": "M6-E segmentation"
+      "node": "opencv.imgproc.grab_cut",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "grab_cut_separates_an_object_from_a_rectangle_deterministically"
+      ]
     },
     {
       "module": "imgproc",
@@ -907,8 +926,16 @@
     {
       "module": "imgproc",
       "operation": "watershed",
-      "status": "planned",
-      "reason": "M6-E segmentation"
+      "node": "opencv.imgproc.watershed",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "watershed_splits_touching_discs_between_their_seeds"
+      ]
     }
   ]
 }

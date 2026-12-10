@@ -120,6 +120,42 @@ Contour conventions:
 - **Order**: the order OpenCV returns, deterministic for one OpenCV version
   and input; it is not a part identity.
 
+## Markers, regions and interactive segmentation
+
+Also custom adapters (`crates/ov-opencv/src/regions.rs`, tests in
+`crates/ov-opencv/tests/regions.rs`), on the same representations:
+
+| Node | OpenCV | Inputs and semantics | Result |
+| --- | --- | --- | --- |
+| `std.segment.markers` (Rust) | — | Seeds (label image, or a mask labelled with 8-connectivity), optional sure-background mask | gray32s markers: seed labels 1…n, background n + 1, 0 to decide; a pixel both seed and background is `invalid-markers` |
+| `opencv.imgproc.watershed` | `watershed` | gray8 or rgb8 image, gray32s markers (0 to decide, n > 0 a seed; negative refused) | label image: each pixel the label of the seed it was reached from, −1 on the lines between regions (ignored); OpenCV's outer border relabelled from inside; Boundaries mask; region count |
+| `opencv.imgproc.flood_fill` | `floodFill` (mask only) | image, seed point in its frame, lower/upper difference, connectivity, fixed (seed value) or floating (neighbour) range | gray8 mask and pixel count; the image is copied for OpenCV, never written |
+| `opencv.imgproc.grab_cut` | `grabCut` | rgb8/gray8 image; exactly one of a rectangle (in the frame) or a trimap (0 background, 64 probably background, 192 probably foreground, 255 foreground) | foreground mask and the trimap of every pixel's class (to refine and rerun) |
+| `opencv.imgproc.convexity_defects` | `convexHull` | a closed outline, minimum depth | `List<std.convexity_defect>`: start, end, deepest point, depth, vertex indices |
+
+Labels from Watershed are the marker labels the caller chose, and labels
+from labelling number the regions of one result: neither is the identity of
+a physical part across images.
+
+GrabCut is bounded and reproducible: Iterations (1–20) are run one OpenCV
+call each with the colour models carried over, and cancellation is checked
+between them; the k-means initialisation draws from OpenCV's per-thread
+random generator, which the node seeds (Random Seed) right before the
+call, so the same inputs give the same mask (tested). Its cost grows with
+the pixel count; images above Maximum Pixels (16 Mpx by default) are
+refused with `image-too-large` — crop to the region first.
+
+Convexity defects are computed in double precision from OpenCV's hull
+indices: OpenCV's `convexityDefects` takes integer points only, which
+would round contours in a frame. A defect's depth is the distance from its
+deepest point to the hull edge, in frame units.
+
+A model extension (ONNX, M6.5 or later) produces the same kinds: a
+foreground probability is a gray32f field, a binary decision a gray8 mask,
+instance or class predictions a gray32s label image or gray8 class image,
+and its regions `std.blob` values (`std.blob.make`) or contours. Nothing
+here depends on how a mask or label image was produced.
+
 ## Performance
 
 `crates/ov-opencv/examples/segmentation_bench.rs` (release build, OpenCV
