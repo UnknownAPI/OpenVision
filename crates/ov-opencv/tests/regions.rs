@@ -438,3 +438,69 @@ fn convexity_defects_find_the_notch_and_its_depth() {
     .unwrap();
     assert_eq!(int(&out(&o, "count")), 0);
 }
+
+#[test]
+fn segmentation_results_draw_in_place_with_the_shared_overlays() {
+    use ov_core::{ColorMap, RasterKind, RasterOverlay, Shape};
+    // A crop placed at (200, 120) in the camera frame: the label image of a
+    // watershed keeps that placement, so its raster overlay lands where the
+    // crop was taken from.
+    let (w, h) = (30u32, 20u32);
+    let placed = ImageSpatial::at("camera", 200.0, 120.0);
+    let image = gray8(w, h, |x, _| if x < 15 { 40 } else { 200 }).with_spatial(placed.clone());
+    let markers = gray32s(w, h, |x, y| match (x, y) {
+        (2, 10) => 1,
+        (27, 10) => 2,
+        _ => 0,
+    })
+    .with_spatial(placed.clone());
+    let o = run(
+        "opencv.imgproc.watershed",
+        &[
+            ("image", Value::Image(image)),
+            ("markers", Value::Image(markers)),
+        ],
+    )
+    .unwrap();
+    let labels = img(&o, "labels");
+    assert_eq!(labels.spatial(), &placed);
+    let mut raster = RasterOverlay::new(labels.clone(), RasterKind::Labels, ColorMap::Labels);
+    raster.opacity = 1.0;
+    assert_eq!(raster.problem(), None);
+    let colours = raster.colorize().unwrap();
+    let alpha = |x: u32, y: u32| colours.data()[((y * w + x) * 4 + 3) as usize];
+    let line = (0..w)
+        .find(|&x| at(&labels, x, 10) < 0.0)
+        .expect("a watershed line");
+    assert_eq!(
+        alpha(line, 10),
+        0,
+        "watershed lines are ignored, so transparent"
+    );
+    assert_ne!(alpha(2, 10), 0);
+    // A convexity defect draws as the hull edge, the depth and the point.
+    let notched = [
+        (0.0, 0.0),
+        (10.0, 0.0),
+        (10.0, 10.0),
+        (6.0, 10.0),
+        (5.0, 5.0),
+        (4.0, 10.0),
+        (0.0, 10.0),
+    ];
+    let o = run(
+        "opencv.imgproc.convexity_defects",
+        &[("polygon", polygon(&notched, "camera"))],
+    )
+    .unwrap();
+    let defect = out(&o, "defects").as_list().unwrap().items()[0].clone();
+    let overlays = registry().overlays_of(&defect).unwrap();
+    assert_eq!(overlays.len(), 1);
+    assert_eq!(overlays[0].frame, "camera");
+    assert!(
+        overlays[0]
+            .shapes
+            .iter()
+            .any(|s| matches!(s, Shape::Point { x, y } if *x == 5.0 && *y == 5.0))
+    );
+}

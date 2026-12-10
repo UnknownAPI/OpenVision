@@ -150,6 +150,19 @@ indices: OpenCV's `convexityDefects` takes integer points only, which
 would round contours in a frame. A defect's depth is the distance from its
 deepest point to the hull edge, in frame units.
 
+Drawing these results needs nothing new. Markers and watershed labels are
+label rasters (−1 lines and other negative values transparent), flood-fill
+and GrabCut masks are mask rasters, a GrabCut trimap is a category raster,
+and a distance transform is a field raster (ADR 0033). Each keeps the
+placement of its input, so it lands where the region was taken from after
+a crop or resize. A convexity defect draws as its hull edge, its depth and
+its deepest point. Blobs draw their outline, centroid, orientation axis and
+label. Kept and rejected blobs are separate outputs, so the viewer gives
+them separate layers. Bounds are a field of each blob, drawn when the field
+is shown. Contour holes are dashed. Tested in
+`segmentation_results_draw_in_place_with_the_shared_overlays`, and in the
+desktop by `e2e/segmentation.mjs` and `e2e/rasters.mjs`.
+
 A model extension (ONNX, M6.5 or later) produces the same kinds: a
 foreground probability is a gray32f field, a binary decision a gray8 mask,
 instance or class predictions a gray32s label image or gray8 class image,
