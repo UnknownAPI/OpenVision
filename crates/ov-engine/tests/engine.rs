@@ -1414,32 +1414,62 @@ mod resource_files {
 
 // ----- diagnostic levels (ADR 0045) -----------------------------------------
 
-#[test]
-fn the_diagnostic_level_of_a_run_reaches_every_node() {
-    let mut wf = workflow(vec![("d", node("test.diagnosed", vec![]))]);
-    publish(&mut wf, "level", core_types::STRING, "d", "level");
-    publish(&mut wf, "detail", core_types::INT, "d", "detail");
-    let mut executor = executor(&wf);
-    let level = |report: &ov_engine::ExecutionReport| match output(report, "level") {
+/// Runs `workflow` (JSON) at `level`.
+fn run_at(
+    workflow: serde_json::Value,
+    level: ov_core::DiagnosticLevel,
+) -> ov_engine::ExecutionReport {
+    let workflow = Workflow::from_json(&workflow.to_string()).unwrap();
+    executor(&workflow).run(
+        &no_inputs(),
+        &RunOptions {
+            diagnostics: level,
+            ..RunOptions::default()
+        },
+    )
+}
+
+fn text(report: &ov_engine::ExecutionReport, id: &str) -> String {
+    match output(report, id) {
         Value::String(s) => s.to_string(),
         other => panic!("{other:?}"),
-    };
-    // Full unless the host asks for less.
-    let full = executor.run(&no_inputs(), &RunOptions::default());
-    assert_eq!(level(&full), "full");
-    assert!(matches!(output(&full, "detail"), Value::Int(1)));
-    for (asked, detail) in [
-        (ov_core::DiagnosticLevel::Off, 0),
-        (ov_core::DiagnosticLevel::Summary, 1),
-    ] {
-        let options = RunOptions {
-            diagnostics: asked,
-            ..RunOptions::default()
-        };
-        let report = executor.run(&no_inputs(), &options);
-        assert_eq!(level(&report), asked.as_str());
-        assert!(matches!(output(&report, "detail"), Value::Int(d) if d == detail));
     }
+}
+
+fn report_of<'a>(report: &'a ov_engine::ExecutionReport, node: &str) -> &'a ov_engine::NodeReport {
+    report
+        .nodes
+        .iter()
+        .find(|n| n.node.as_str() == node)
+        .unwrap()
+}
+
+const DIAGNOSED: &str = "{\"type\": \"test.diagnosed\", \"type_version\": 1}";
+
+fn diagnosed() -> serde_json::Value {
+    serde_json::from_str(DIAGNOSED).unwrap()
+}
+
+#[test]
+fn the_diagnostic_level_of_a_run_reaches_every_node() {
+    // Unused, the diagnostic output follows the run's level and the report
+    // names it when it was not filled.
+    let unused = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {"level": {"type": "core.string", "source": {"node": "d", "port": "level"}}},
+        "nodes": {"d": diagnosed()}
+    });
+    let full = run_at(unused.clone(), ov_core::DiagnosticLevel::Full);
+    assert_eq!(text(&full, "level"), "full");
+    assert!(report_of(&full, "d").omitted_diagnostics.is_empty());
+    let summary = run_at(unused.clone(), ov_core::DiagnosticLevel::Summary);
+    assert_eq!(text(&summary, "level"), "summary");
+    assert!(report_of(&summary, "d").omitted_diagnostics.is_empty());
+    let off = run_at(unused, ov_core::DiagnosticLevel::Off);
+    assert_eq!(text(&off, "level"), "off");
+    assert_eq!(report_of(&off, "d").omitted_diagnostics, [port("detail")]);
+    let json = serde_json::to_value(report_of(&off, "d")).unwrap();
+    assert_eq!(json["omitted_diagnostics"], serde_json::json!(["detail"]));
     // The catalog says which outputs are diagnostic and from which level.
     let registry = registry();
     let definition = &registry
@@ -1449,4 +1479,116 @@ fn the_diagnostic_level_of_a_run_reaches_every_node() {
     let json = serde_json::to_value(definition).unwrap();
     assert_eq!(json["outputs"][1]["diagnostic"], "summary");
     assert!(json["outputs"][0].get("diagnostic").is_none());
+}
+
+#[test]
+fn a_diagnostic_output_something_reads_is_filled_at_every_level() {
+    let level = |report: &ov_engine::ExecutionReport| text(report, "level");
+    let published = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "level": {"type": "core.string", "source": {"node": "d", "port": "level"}},
+            "detail": {"type": "core.int", "source": {"node": "d", "port": "detail"}}
+        },
+        "nodes": {"d": diagnosed()}
+    });
+    let connected = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "level": {"type": "core.string", "source": {"node": "d", "port": "level"}},
+            "sum": {"type": "core.int", "source": {"node": "add", "port": "sum"}}
+        },
+        "nodes": {"d": diagnosed(), "add": {"type": "test.add", "type_version": 1,
+            "inputs": {"a": {"connection": {"node": "d", "port": "detail"}}}}}
+    });
+    let expression = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "level": {"type": "core.string", "source": {"node": "d", "port": "level"}},
+            "sum": {"type": "core.int", "source": {"node": "add", "port": "sum"}}
+        },
+        "nodes": {"d": diagnosed(), "add": {"type": "test.add", "type_version": 1,
+            "inputs": {"a": {"expression": "$d.detail * 10"}}}}
+    });
+    for (name, workflow, id, value) in [
+        ("published", published, "detail", 1),
+        ("connected", connected, "sum", 2),
+        ("expression", expression, "sum", 11),
+    ] {
+        for asked in [
+            ov_core::DiagnosticLevel::Off,
+            ov_core::DiagnosticLevel::Summary,
+            ov_core::DiagnosticLevel::Full,
+        ] {
+            let report = run_at(workflow.clone(), asked);
+            assert_eq!(report.status, RunStatus::Completed, "{name}");
+            // Never a substitute value: the node runs at the level its
+            // read output needs, or above when the run asks for more.
+            assert!(
+                matches!(output(&report, id), Value::Int(v) if v == value),
+                "{name} {asked:?}"
+            );
+            let expected = asked.max(ov_core::DiagnosticLevel::Summary);
+            assert_eq!(level(&report), expected.as_str(), "{name}");
+            assert!(report_of(&report, "d").omitted_diagnostics.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_function_or_branch_that_reads_a_diagnostic_output_gets_it_filled() {
+    // The subgraph publishes the diagnostic output to its caller, which
+    // reads it: inside the subgraph it is a published output.
+    let body = serde_json::json!({
+        "outputs": {"detail": {"type": "core.int", "source": {"node": "d", "port": "detail"}}},
+        "nodes": {"d": diagnosed()}
+    });
+    let unread = serde_json::json!({
+        "outputs": {"level": {"type": "core.string", "source": {"node": "d", "port": "level"}}},
+        "nodes": {"d": diagnosed()}
+    });
+    let workflow = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "detail": {"type": "core.int", "source": {"node": "f", "port": "detail"}},
+            "branch": {"type": "core.string", "source": {"node": "b", "port": "level"}}
+        },
+        "subgraphs": {"measure": body, "plain": unread.clone(), "other": unread},
+        "nodes": {
+            "f": {"call": "measure"},
+            "b": {"if": {"then": "plain", "else": "other"},
+                  "inputs": {"condition": {"const": true}}}
+        }
+    });
+    let report = run_at(workflow, ov_core::DiagnosticLevel::Off);
+    assert_eq!(
+        report.status,
+        RunStatus::Completed,
+        "{:?}",
+        report.diagnostics
+    );
+    assert!(matches!(output(&report, "detail"), Value::Int(1)));
+    // Nested and unread, it follows the run's level and is named as
+    // omitted in the nested report.
+    assert_eq!(text(&report, "branch"), "off");
+    let nested = &report_of(&report, "b").nested[0].nodes[0];
+    assert_eq!(nested.omitted_diagnostics, [port("detail")]);
+    let called = &report_of(&report, "f").nested[0].nodes[0];
+    assert!(called.omitted_diagnostics.is_empty());
+}
+
+#[test]
+fn a_debug_run_keeps_every_diagnostic_output() {
+    let mut wf = workflow(vec![("d", node("test.diagnosed", vec![]))]);
+    publish(&mut wf, "level", core_types::STRING, "d", "level");
+    let control = ov_engine::DebugControl::new(Vec::new(), false);
+    let report = executor(&wf).run(
+        &no_inputs(),
+        &RunOptions {
+            diagnostics: ov_core::DiagnosticLevel::Off,
+            debug: Some(control),
+            ..RunOptions::default()
+        },
+    );
+    assert_eq!(text(&report, "level"), "full");
 }

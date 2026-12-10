@@ -146,6 +146,10 @@ A run has a diagnostic level (ADR 0045): `off`, `summary` or `full`
 and are otherwise empty (an empty list, an absent optional). Results never
 depend on the level. Hosts set it through `RunOptions::diagnostics`,
 `RunRequest::diagnostics`, `ov run --diagnostics` and the MCP run tools.
+A diagnostic output that something reads (a connection, an expression, a
+variable, a published output, also inside a subgraph) is always filled:
+its node runs at that output's level at least. A debug run is at `full`.
+`NodeReport::omitted_diagnostics` names the outputs left unfilled.
 
 ### Node error codes
 

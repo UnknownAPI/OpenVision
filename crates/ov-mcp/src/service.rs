@@ -1195,6 +1195,15 @@ impl AgentService {
             .filter(|n| n.error.is_some())
             .map(|n| json!({"node": n.node, "error": n.error}))
             .collect();
+        // Diagnostic outputs not filled at this run's level (ADR 0045):
+        // their values are empty forms, not results.
+        let omitted: Vec<Value> = run
+            .report
+            .nodes
+            .iter()
+            .filter(|n| !n.omitted_diagnostics.is_empty())
+            .map(|n| json!({"node": n.node, "ports": n.omitted_diagnostics}))
+            .collect();
         Ok(result(
             "run_workflow",
             json!({
@@ -1205,6 +1214,7 @@ impl AgentService {
                 "outputs": report["outputs"],
                 "diagnostics": report["diagnostics"],
                 "failed_nodes": failed,
+                "omitted_diagnostics": omitted,
                 "total_duration_ns": report["total_duration_ns"],
                 "images": images_of(&run),
                 "spatial": spatial_outputs(&run, &config),
@@ -1450,9 +1460,22 @@ impl AgentService {
                 format!("`{node}` has no output of that name"),
             ));
         }
+        let omitted: Vec<&PortId> = run
+            .report
+            .nodes
+            .iter()
+            .find(|n| n.node.as_str() == node)
+            .map(|n| {
+                n.omitted_diagnostics
+                    .iter()
+                    .filter(|p| port.as_deref().is_none_or(|q| p.as_str() == q))
+                    .collect()
+            })
+            .unwrap_or_default();
         Ok(result(
             "get_output",
-            json!({"document": id, "revision": run.revision, "node": node, "outputs": selected}),
+            json!({"document": id, "revision": run.revision, "node": node, "outputs": selected,
+                   "omitted_diagnostics": omitted}),
         ))
     }
 

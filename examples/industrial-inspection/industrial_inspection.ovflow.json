@@ -9,743 +9,126 @@
       "description": "The image to inspect (8-bit gray).",
       "default": "nominal.pgm"
     },
-    "reference_path": {
-      "type": "core.string",
-      "description": "The reference image the pattern model is trained on.",
-      "default": "reference.pgm"
-    },
     "min_score": {
       "type": "core.float",
       "description": "Lowest edge score accepted as the plate.",
       "default": 0.6
-    }
-  },
-  "variables": {
-    "training_region": {
-      "name": "Training Region",
-      "type": "std.rectangle",
-      "scope": "configuration",
-      "value": {
-        "center": {
-          "frame": "image",
-          "x": 320,
-          "y": 240
-        },
-        "width": 420,
-        "height": 280
-      },
-      "description": "The region of the reference image that holds the plate; its centre is the origin of the frame `part`."
     },
-    "home": {
-      "name": "Home Pose",
-      "type": "std.transform2d",
-      "scope": "configuration",
-      "value": {
-        "from": "part",
-        "to": "image",
-        "x": 320,
-        "y": 240,
-        "angle": {
-          "unit": "deg",
-          "value": 0
-        },
-        "scale": 1
-      },
-      "description": "The pose used when no plate is found, so that every tool still has a fixture; the outcome is then unknown and the measurements are ignored."
-    },
-    "hole_expected": {
-      "name": "Expected Hole",
-      "type": "std.circle",
-      "scope": "configuration",
-      "value": {
-        "center": {
-          "frame": "part",
-          "x": -140,
-          "y": -70
-        },
-        "radius": 22
-      },
-      "description": "The bored hole in the part frame; Find Circle searches 6 px either side of its edge."
-    },
-    "top_edge": {
-      "name": "Top Edge",
-      "type": "std.rotated_rectangle",
-      "scope": "configuration",
-      "value": {
-        "center": {
-          "frame": "part",
-          "x": 0,
-          "y": -130
-        },
-        "width": 320,
-        "height": 30,
-        "angle": {
-          "unit": "deg",
-          "value": 0
-        }
-      },
-      "description": "Where Find Line looks for the top edge of the plate."
-    },
-    "bottom_edge": {
-      "name": "Bottom Edge",
-      "type": "std.rotated_rectangle",
-      "scope": "configuration",
-      "value": {
-        "center": {
-          "frame": "part",
-          "x": 0,
-          "y": 130
-        },
-        "width": 320,
-        "height": 30,
-        "angle": {
-          "unit": "deg",
-          "value": 0
-        }
-      },
-      "description": "Where Find Line looks for the bottom edge of the plate."
-    },
-    "reference_line": {
-      "name": "Reference Line",
-      "type": "std.line2d",
-      "scope": "configuration",
-      "value": {
-        "origin": {
-          "frame": "image",
-          "x": 0,
-          "y": 0
-        },
-        "direction": {
-          "frame": "image",
-          "x": 1,
-          "y": 0
-        }
-      },
-      "description": "Stands in for a line that was not found; the height is then −1."
-    },
-    "slot_region": {
-      "name": "Slot Region",
-      "type": "std.rotated_rectangle",
-      "scope": "configuration",
-      "value": {
-        "center": {
-          "frame": "part",
-          "x": -130,
-          "y": 55
-        },
-        "width": 80,
-        "height": 40,
-        "angle": {
-          "unit": "deg",
-          "value": 0
-        }
-      },
-      "description": "The slot: nine calipers along its length measure its width."
-    },
-    "bead_path": {
-      "name": "Bead Path",
-      "type": "std.polygon",
-      "scope": "configuration",
-      "value": {
-        "vertices": [
-          {
-            "frame": "part",
-            "x": -80,
-            "y": -100
-          },
-          {
-            "frame": "part",
-            "x": 170,
-            "y": -100
-          },
-          {
-            "frame": "part",
-            "x": 170,
-            "y": -30
-          }
-        ]
-      },
-      "description": "The expected centre line of the glue bead."
-    },
-    "screw_regions": {
-      "name": "Screw Regions",
-      "type": {
-        "type": "core.list",
-        "args": [
-          "std.rotated_rectangle"
-        ]
-      },
-      "scope": "configuration",
-      "value": [
-        {
-          "center": {
-            "frame": "part",
-            "x": -40,
-            "y": 95
-          },
-          "width": 22,
-          "height": 22,
-          "angle": {
-            "unit": "deg",
-            "value": 0
-          }
-        },
-        {
-          "center": {
-            "frame": "part",
-            "x": 0,
-            "y": 95
-          },
-          "width": 22,
-          "height": 22,
-          "angle": {
-            "unit": "deg",
-            "value": 0
-          }
-        },
-        {
-          "center": {
-            "frame": "part",
-            "x": 40,
-            "y": 95
-          },
-          "width": 22,
-          "height": 22,
-          "angle": {
-            "unit": "deg",
-            "value": 0
-          }
-        }
-      ],
-      "description": "One region per screw head."
-    },
-    "surface_zone": {
-      "name": "Surface Zone",
-      "type": "std.rotated_rectangle",
-      "scope": "configuration",
-      "value": {
-        "center": {
-          "frame": "part",
-          "x": -10,
-          "y": -22.5
-        },
-        "width": 170,
-        "height": 105,
-        "angle": {
-          "unit": "deg",
-          "value": 0
-        }
-      },
-      "description": "The plain part of the plate inspected for scratches and contamination."
-    },
-    "hole_nominal": {
-      "name": "Hole Diameter",
-      "type": "core.float",
-      "scope": "configuration",
-      "value": 44,
-      "description": "Nominal hole diameter (px)."
-    },
-    "height_nominal": {
-      "name": "Plate Height",
-      "type": "core.float",
-      "scope": "configuration",
-      "value": 260,
-      "description": "Nominal plate height (px)."
-    },
-    "tolerance": {
-      "name": "Tolerance",
-      "type": "core.float",
-      "scope": "configuration",
-      "value": 0.5,
-      "description": "Allowed deviation of the hole diameter and the plate height (px)."
-    }
-  },
-  "nodes": {
-    "load": {
-      "type": "std.image.load",
-      "type_version": 1,
-      "inputs": {
-        "path": {
-          "input": "image_path"
-        }
-      }
-    },
-    "load_reference": {
-      "type": "std.image.load",
-      "type_version": 1,
-      "inputs": {
-        "path": {
-          "input": "reference_path"
-        }
-      }
-    },
-    "train": {
-      "type": "std.pattern.train",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load_reference",
-            "port": "image"
-          }
-        },
-        "region": {
-          "variable": "training_region"
-        },
-        "name": {
-          "const": "plate"
-        },
-        "frame": {
-          "const": "part"
-        }
-      }
-    },
-    "find": {
-      "type": "std.pattern.find_shape",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "model": {
-          "connection": {
-            "node": "train",
-            "port": "model"
-          }
-        },
-        "min_angle": {
-          "const": -10
-        },
-        "max_angle": {
-          "const": 10
-        },
-        "min_score": {
-          "input": "min_score"
-        }
-      }
-    },
-    "pose": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$find.pose ?? home"
-        }
-      }
-    },
-    "fixture": {
-      "type": "std.fixture.found_in",
-      "type_version": 1,
-      "inputs": {
-        "pose": {
-          "connection": {
-            "node": "pose",
-            "port": "result"
-          }
-        },
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        }
-      }
-    },
-    "hole": {
-      "type": "std.find.circle",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "region": {
-          "variable": "hole_expected"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        },
-        "calipers": {
-          "const": 24
-        },
-        "search_length": {
-          "const": 12
-        },
-        "transition": {
-          "const": "dark_to_light"
-        }
-      }
-    },
-    "top": {
-      "type": "std.find.line",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "region": {
-          "variable": "top_edge"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        },
-        "calipers": {
-          "const": 12
-        }
-      }
-    },
-    "bottom": {
-      "type": "std.find.line",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "region": {
-          "variable": "bottom_edge"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        },
-        "calipers": {
-          "const": 12
-        }
-      }
-    },
-    "distance": {
-      "type": "std.geometry.point_line_distance",
-      "type_version": 1,
-      "inputs": {
-        "point": {
-          "expression": "($top.line ?? reference_line).origin"
-        },
-        "line": {
-          "expression": "$bottom.line ?? reference_line"
-        }
-      }
-    },
-    "slot": {
-      "type": "std.inspect.gaps",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "region": {
-          "variable": "slot_region"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        },
-        "samples": {
-          "const": 9
-        },
-        "first": {
-          "const": "light_to_dark"
-        },
-        "second": {
-          "const": "dark_to_light"
-        },
-        "min_width": {
-          "const": 10
-        },
-        "max_width": {
-          "const": 30
-        },
-        "nominal": {
-          "const": 18
-        },
-        "lower": {
-          "const": 17.5
-        },
-        "upper": {
-          "const": 18.5
-        }
-      }
-    },
-    "bead": {
-      "type": "std.inspect.bead",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "path": {
-          "variable": "bead_path"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        },
-        "search_length": {
-          "const": 24
-        },
-        "samples": {
-          "const": 18
-        },
-        "caliper_width": {
-          "const": 4
-        },
-        "first": {
-          "const": "light_to_dark"
-        },
-        "second": {
-          "const": "dark_to_light"
-        },
-        "min_width": {
-          "const": 3
-        },
-        "max_width": {
-          "const": 16
-        },
-        "nominal": {
-          "const": 8
-        },
-        "lower": {
-          "const": 6.5
-        },
-        "upper": {
-          "const": 9.5
-        },
-        "max_offset": {
-          "const": 2
-        }
-      }
-    },
-    "screws": {
-      "type": "std.inspect.presence",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "regions": {
-          "variable": "screw_regions"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        },
-        "measure": {
-          "const": "mean_intensity"
-        },
-        "present_min": {
-          "const": 0
-        },
-        "present_max": {
-          "const": 130
-        }
-      }
-    },
-    "care": {
-      "type": "std.roi.mask",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "roi": {
-          "variable": "surface_zone"
-        },
-        "fixture": {
-          "expression": "$fixture.fixture"
-        }
-      }
-    },
-    "surface": {
-      "type": "std.inspect.surface",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "care": {
-          "expression": "$care.mask"
-        },
-        "tolerance": {
-          "const": 25
-        },
-        "min_area": {
-          "const": 8
-        }
-      }
-    },
-    "codes": {
-      "type": "codes.read",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "load",
-            "port": "image"
-          }
-        },
-        "symbology": {
-          "const": "data_matrix"
-        }
-      }
-    },
-    "serial": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "if $codes.found then $codes.codes[0].text else \"\""
-        }
-      }
-    },
-    "check_digit": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$codes.found and codes.gs1_check($serial.result)"
-        }
-      }
-    },
-    "hole_diameter": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "if $hole.valid then ($hole.circle ?? hole_expected).radius * 2.0 else -1.0"
-        }
-      }
-    },
-    "plate_height": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "if $top.valid and $bottom.valid then abs($distance.distance) else -1.0"
-        }
-      }
-    },
-    "plate_angle": {
-      "type": "std.angle.to_number",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$pose.result.angle"
-        },
-        "unit": {
-          "const": "deg"
-        }
-      }
-    },
-    "hole_ok": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$hole.valid and abs($hole_diameter.result - hole_nominal) <= tolerance"
-        }
-      }
-    },
-    "height_ok": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$plate_height.result >= 0.0 and abs($plate_height.result - height_nominal) <= tolerance"
-        }
-      }
-    },
-    "slot_ok": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$slot.all_within"
-        }
-      }
-    },
-    "bead_ok": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$bead.all_within and $bead.continuous"
-        }
-      }
-    },
-    "screws_ok": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$screws.complete"
-        }
-      }
-    },
-    "scratch_free": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$surface.statistics.scratches == 0"
-        }
-      }
-    },
-    "screws_absent": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "if $find.found then $screws.absent else -1"
-        }
-      }
-    },
-    "clean": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$surface.statistics.bright_spots + $surface.statistics.dark_spots == 0"
-        }
-      }
-    },
-    "outcome": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "if not $find.found then \"unknown\" else if not ($hole_ok.result and $height_ok.result and $slot_ok.result and $bead_ok.result and $scratch_free.result) or $screws.absent > 0 or ($codes.found and not $check_digit.result) then \"bad\" else if not $codes.found or $screws.unknown > 0 then \"unknown\" else if not $clean.result then \"to_clean\" else \"good\""
-        }
-      }
+    "reference_path": {
+      "type": "core.string",
+      "description": "The reference image the pattern model is trained on.",
+      "default": "reference.pgm"
     }
   },
   "outputs": {
-    "outcome": {
-      "type": "core.string",
-      "description": "good, bad, to_clean or unknown.",
+    "bead_missing": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.path_segment"
+        ]
+      },
+      "description": "Missing stretches of the bead.",
       "source": {
-        "node": "outcome",
+        "node": "bead",
+        "port": "missing"
+      }
+    },
+    "bead_ok": {
+      "type": "core.bool",
+      "description": "Finding: bead ok.",
+      "source": {
+        "node": "bead_ok",
         "port": "result"
+      }
+    },
+    "bead_samples": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.width_sample"
+        ]
+      },
+      "description": "Bead width and offset at each station.",
+      "source": {
+        "node": "bead",
+        "port": "samples"
+      }
+    },
+    "bead_statistics": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.width_statistics"
+        ]
+      },
+      "description": "Bead width statistics.",
+      "source": {
+        "node": "bead",
+        "port": "statistics"
+      }
+    },
+    "bottom_edge": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.line2d"
+        ]
+      },
+      "description": "The fitted bottom edge.",
+      "source": {
+        "node": "bottom",
+        "port": "line"
+      }
+    },
+    "check_digit_ok": {
+      "type": "core.bool",
+      "description": "Whether the label holds a valid GS1 check digit.",
+      "source": {
+        "node": "check_digit",
+        "port": "result"
+      }
+    },
+    "clean": {
+      "type": "core.bool",
+      "description": "Finding: clean.",
+      "source": {
+        "node": "clean",
+        "port": "result"
+      }
+    },
+    "codes": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "codes.code"
+        ]
+      },
+      "description": "The codes read (text, raw bytes, corners).",
+      "source": {
+        "node": "codes",
+        "port": "codes"
+      }
+    },
+    "defect_mask": {
+      "type": "core.image",
+      "description": "Pixels deviating from their surroundings (raster overlay).",
+      "source": {
+        "node": "surface",
+        "port": "mask"
+      }
+    },
+    "defects": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.defect"
+        ]
+      },
+      "description": "Surface defects, classified.",
+      "source": {
+        "node": "surface",
+        "port": "defects"
       }
     },
     "found": {
@@ -756,25 +139,12 @@
         "port": "found"
       }
     },
-    "matches": {
-      "type": {
-        "type": "core.list",
-        "args": [
-          "std.pattern_match"
-        ]
-      },
-      "description": "The pattern match (drawn with its score).",
+    "height_ok": {
+      "type": "core.bool",
+      "description": "Finding: height ok.",
       "source": {
-        "node": "find",
-        "port": "matches"
-      }
-    },
-    "plate_angle": {
-      "type": "core.float",
-      "description": "The plate's rotation (degrees).",
-      "source": {
-        "node": "plate_angle",
-        "port": "number"
+        "node": "height_ok",
+        "port": "result"
       }
     },
     "hole": {
@@ -799,30 +169,41 @@
         "port": "result"
       }
     },
-    "top_edge": {
-      "type": {
-        "type": "core.optional",
-        "args": [
-          "std.line2d"
-        ]
-      },
-      "description": "The fitted top edge.",
+    "hole_ok": {
+      "type": "core.bool",
+      "description": "Finding: hole ok.",
       "source": {
-        "node": "top",
-        "port": "line"
+        "node": "hole_ok",
+        "port": "result"
       }
     },
-    "bottom_edge": {
+    "matches": {
       "type": {
-        "type": "core.optional",
+        "type": "core.list",
         "args": [
-          "std.line2d"
+          "std.pattern_match"
         ]
       },
-      "description": "The fitted bottom edge.",
+      "description": "The pattern match (drawn with its score).",
       "source": {
-        "node": "bottom",
-        "port": "line"
+        "node": "find",
+        "port": "matches"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, bad, to_clean or unknown.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "plate_angle": {
+      "type": "core.float",
+      "description": "The plate's rotation (degrees).",
+      "source": {
+        "node": "plate_angle",
+        "port": "number"
       }
     },
     "plate_height": {
@@ -831,6 +212,59 @@
       "unit": "px",
       "source": {
         "node": "plate_height",
+        "port": "result"
+      }
+    },
+    "scratch_free": {
+      "type": "core.bool",
+      "description": "Finding: scratch free.",
+      "source": {
+        "node": "scratch_free",
+        "port": "result"
+      }
+    },
+    "screws": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.presence_item"
+        ]
+      },
+      "description": "Each screw: present, absent or unknown.",
+      "source": {
+        "node": "screws",
+        "port": "items"
+      }
+    },
+    "screws_absent": {
+      "type": "core.int",
+      "description": "Screws missing (−1 when no plate is found).",
+      "source": {
+        "node": "screws_absent",
+        "port": "result"
+      }
+    },
+    "screws_ok": {
+      "type": "core.bool",
+      "description": "Finding: screws ok.",
+      "source": {
+        "node": "screws_ok",
+        "port": "result"
+      }
+    },
+    "serial": {
+      "type": "core.string",
+      "description": "The label's content (\"\" when unreadable).",
+      "source": {
+        "node": "serial",
+        "port": "result"
+      }
+    },
+    "slot_ok": {
+      "type": "core.bool",
+      "description": "Finding: slot ok.",
+      "source": {
+        "node": "slot_ok",
         "port": "result"
       }
     },
@@ -860,64 +294,12 @@
         "port": "statistics"
       }
     },
-    "bead_samples": {
-      "type": {
-        "type": "core.list",
-        "args": [
-          "std.width_sample"
-        ]
-      },
-      "description": "Bead width and offset at each station.",
+    "surface_statistics": {
+      "type": "std.surface_statistics",
+      "description": "Counts of scratches and spots.",
       "source": {
-        "node": "bead",
-        "port": "samples"
-      }
-    },
-    "bead_statistics": {
-      "type": {
-        "type": "core.optional",
-        "args": [
-          "std.width_statistics"
-        ]
-      },
-      "description": "Bead width statistics.",
-      "source": {
-        "node": "bead",
+        "node": "surface",
         "port": "statistics"
-      }
-    },
-    "bead_missing": {
-      "type": {
-        "type": "core.list",
-        "args": [
-          "std.path_segment"
-        ]
-      },
-      "description": "Missing stretches of the bead.",
-      "source": {
-        "node": "bead",
-        "port": "missing"
-      }
-    },
-    "screws": {
-      "type": {
-        "type": "core.list",
-        "args": [
-          "std.presence_item"
-        ]
-      },
-      "description": "Each screw: present, absent or unknown.",
-      "source": {
-        "node": "screws",
-        "port": "items"
-      }
-    },
-    "screws_absent": {
-      "type": "core.int",
-      "description": "Screws missing (−1 when no plate is found).",
-      "source": {
-        "node": "screws_absent",
-        "port": "result"
       }
     },
     "surface_zone_mask": {
@@ -928,118 +310,803 @@
         "port": "mask"
       }
     },
-    "defects": {
+    "top_edge": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.line2d"
+        ]
+      },
+      "description": "The fitted top edge.",
+      "source": {
+        "node": "top",
+        "port": "line"
+      }
+    }
+  },
+  "variables": {
+    "bead_path": {
+      "name": "Bead Path",
+      "type": "std.polygon",
+      "scope": "configuration",
+      "value": {
+        "vertices": [
+          {
+            "frame": "part",
+            "x": -80,
+            "y": -100
+          },
+          {
+            "frame": "part",
+            "x": 170,
+            "y": -100
+          },
+          {
+            "frame": "part",
+            "x": 170,
+            "y": -30
+          }
+        ]
+      },
+      "description": "The expected centre line of the glue bead."
+    },
+    "bottom_edge": {
+      "name": "Bottom Edge",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        },
+        "center": {
+          "frame": "part",
+          "x": 0,
+          "y": 130
+        },
+        "height": 30,
+        "width": 320
+      },
+      "description": "Where Find Line looks for the bottom edge of the plate."
+    },
+    "code_zone": {
+      "name": "Code Zone",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        },
+        "center": {
+          "frame": "part",
+          "x": 140,
+          "y": 30
+        },
+        "height": 90,
+        "width": 90
+      },
+      "description": "The label, with the quiet zone around its code: the code reader sees only the image's pixels around it (the bounding box of the placed zone)."
+    },
+    "height_nominal": {
+      "name": "Plate Height",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 260,
+      "description": "Nominal plate height (px)."
+    },
+    "hole_expected": {
+      "name": "Expected Hole",
+      "type": "std.circle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "part",
+          "x": -140,
+          "y": -70
+        },
+        "radius": 22
+      },
+      "description": "The bored hole in the part frame; Find Circle searches 6 px either side of its edge."
+    },
+    "hole_nominal": {
+      "name": "Hole Diameter",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 44,
+      "description": "Nominal hole diameter (px)."
+    },
+    "home": {
+      "name": "Home Pose",
+      "type": "std.transform2d",
+      "scope": "configuration",
+      "value": {
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        },
+        "from": "part",
+        "scale": 1,
+        "to": "image",
+        "x": 320,
+        "y": 240
+      },
+      "description": "The pose used when no plate is found, so that every tool still has a fixture; the outcome is then unknown and the measurements are ignored."
+    },
+    "reference_line": {
+      "name": "Reference Line",
+      "type": "std.line2d",
+      "scope": "configuration",
+      "value": {
+        "direction": {
+          "frame": "image",
+          "x": 1,
+          "y": 0
+        },
+        "origin": {
+          "frame": "image",
+          "x": 0,
+          "y": 0
+        }
+      },
+      "description": "Stands in for a line that was not found; the height is then −1."
+    },
+    "screw_regions": {
+      "name": "Screw Regions",
       "type": {
         "type": "core.list",
         "args": [
-          "std.defect"
+          "std.rotated_rectangle"
         ]
       },
-      "description": "Surface defects, classified.",
-      "source": {
-        "node": "surface",
-        "port": "defects"
-      }
+      "scope": "configuration",
+      "value": [
+        {
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          },
+          "center": {
+            "frame": "part",
+            "x": -40,
+            "y": 95
+          },
+          "height": 22,
+          "width": 22
+        },
+        {
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          },
+          "center": {
+            "frame": "part",
+            "x": 0,
+            "y": 95
+          },
+          "height": 22,
+          "width": 22
+        },
+        {
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          },
+          "center": {
+            "frame": "part",
+            "x": 40,
+            "y": 95
+          },
+          "height": 22,
+          "width": 22
+        }
+      ],
+      "description": "One region per screw head."
     },
-    "defect_mask": {
-      "type": "core.image",
-      "description": "Pixels deviating from their surroundings (raster overlay).",
-      "source": {
-        "node": "surface",
-        "port": "mask"
-      }
-    },
-    "surface_statistics": {
-      "type": "std.surface_statistics",
-      "description": "Counts of scratches and spots.",
-      "source": {
-        "node": "surface",
-        "port": "statistics"
-      }
-    },
-    "codes": {
-      "type": {
-        "type": "core.list",
-        "args": [
-          "codes.code"
-        ]
+    "slot_region": {
+      "name": "Slot Region",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        },
+        "center": {
+          "frame": "part",
+          "x": -130,
+          "y": 55
+        },
+        "height": 40,
+        "width": 80
       },
-      "description": "The codes read (text, raw bytes, corners).",
-      "source": {
-        "node": "codes",
-        "port": "codes"
-      }
+      "description": "The slot: nine calipers along its length measure its width."
     },
-    "serial": {
-      "type": "core.string",
-      "description": "The label's content (\"\" when unreadable).",
-      "source": {
-        "node": "serial",
-        "port": "result"
-      }
+    "surface_zone": {
+      "name": "Surface Zone",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        },
+        "center": {
+          "frame": "part",
+          "x": -10,
+          "y": -22.5
+        },
+        "height": 105,
+        "width": 170
+      },
+      "description": "The plain part of the plate inspected for scratches and contamination."
     },
-    "check_digit_ok": {
-      "type": "core.bool",
-      "description": "Whether the label holds a valid GS1 check digit.",
-      "source": {
-        "node": "check_digit",
-        "port": "result"
-      }
+    "tolerance": {
+      "name": "Tolerance",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 0.5,
+      "description": "Allowed deviation of the hole diameter and the plate height (px)."
     },
-    "hole_ok": {
-      "type": "core.bool",
-      "description": "Finding: hole ok.",
-      "source": {
-        "node": "hole_ok",
-        "port": "result"
-      }
+    "top_edge": {
+      "name": "Top Edge",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        },
+        "center": {
+          "frame": "part",
+          "x": 0,
+          "y": -130
+        },
+        "height": 30,
+        "width": 320
+      },
+      "description": "Where Find Line looks for the top edge of the plate."
     },
-    "height_ok": {
-      "type": "core.bool",
-      "description": "Finding: height ok.",
-      "source": {
-        "node": "height_ok",
-        "port": "result"
-      }
-    },
-    "slot_ok": {
-      "type": "core.bool",
-      "description": "Finding: slot ok.",
-      "source": {
-        "node": "slot_ok",
-        "port": "result"
+    "training_region": {
+      "name": "Training Region",
+      "type": "std.rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "image",
+          "x": 320,
+          "y": 240
+        },
+        "height": 280,
+        "width": 420
+      },
+      "description": "The region of the reference image that holds the plate; its centre is the origin of the frame `part`."
+    }
+  },
+  "nodes": {
+    "bead": {
+      "type": "std.inspect.bead",
+      "type_version": 1,
+      "inputs": {
+        "caliper_width": {
+          "const": 4
+        },
+        "first": {
+          "const": "light_to_dark"
+        },
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "lower": {
+          "const": 6.5
+        },
+        "max_offset": {
+          "const": 2
+        },
+        "max_width": {
+          "const": 16
+        },
+        "min_width": {
+          "const": 3
+        },
+        "nominal": {
+          "const": 8
+        },
+        "path": {
+          "variable": "bead_path"
+        },
+        "samples": {
+          "const": 18
+        },
+        "search_length": {
+          "const": 24
+        },
+        "second": {
+          "const": "dark_to_light"
+        },
+        "upper": {
+          "const": 9.5
+        }
       }
     },
     "bead_ok": {
-      "type": "core.bool",
-      "description": "Finding: bead ok.",
-      "source": {
-        "node": "bead_ok",
-        "port": "result"
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$bead.all_within and $bead.continuous"
+        }
       }
     },
-    "screws_ok": {
-      "type": "core.bool",
-      "description": "Finding: screws ok.",
-      "source": {
-        "node": "screws_ok",
-        "port": "result"
+    "bottom": {
+      "type": "std.find.line",
+      "type_version": 1,
+      "inputs": {
+        "calipers": {
+          "const": 12
+        },
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "region": {
+          "variable": "bottom_edge"
+        }
       }
     },
-    "scratch_free": {
-      "type": "core.bool",
-      "description": "Finding: scratch free.",
-      "source": {
-        "node": "scratch_free",
-        "port": "result"
+    "care": {
+      "type": "std.roi.mask",
+      "type_version": 1,
+      "inputs": {
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "roi": {
+          "variable": "surface_zone"
+        }
+      }
+    },
+    "check_digit": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$codes.found and codes.gs1_check($serial.result)"
+        }
       }
     },
     "clean": {
-      "type": "core.bool",
-      "description": "Finding: clean.",
-      "source": {
-        "node": "clean",
-        "port": "result"
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$surface.statistics.bright_spots + $surface.statistics.dark_spots == 0"
+        }
+      }
+    },
+    "code_bounds": {
+      "type": "std.roi.properties",
+      "type_version": 1,
+      "inputs": {
+        "roi": {
+          "connection": {
+            "node": "code_placed",
+            "port": "roi"
+          }
+        }
+      }
+    },
+    "code_image": {
+      "type": "std.image.crop",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "rectangle": {
+          "connection": {
+            "node": "code_bounds",
+            "port": "bounds"
+          }
+        }
+      }
+    },
+    "code_placed": {
+      "type": "std.roi.place",
+      "type_version": 1,
+      "inputs": {
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "roi": {
+          "variable": "code_zone"
+        }
+      }
+    },
+    "codes": {
+      "type": "codes.read",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "code_image",
+            "port": "image"
+          }
+        },
+        "symbology": {
+          "const": "data_matrix"
+        }
+      }
+    },
+    "distance": {
+      "type": "std.geometry.point_line_distance",
+      "type_version": 1,
+      "inputs": {
+        "line": {
+          "expression": "$bottom.line ?? reference_line"
+        },
+        "point": {
+          "expression": "($top.line ?? reference_line).origin"
+        }
+      }
+    },
+    "find": {
+      "type": "std.pattern.find_shape",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "max_angle": {
+          "const": 10
+        },
+        "min_angle": {
+          "const": -10
+        },
+        "min_score": {
+          "input": "min_score"
+        },
+        "model": {
+          "connection": {
+            "node": "train",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "fixture": {
+      "type": "std.fixture.found_in",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "pose",
+            "port": "result"
+          }
+        }
+      }
+    },
+    "height_ok": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$plate_height.result >= 0.0 and abs($plate_height.result - height_nominal) <= tolerance"
+        }
+      }
+    },
+    "hole": {
+      "type": "std.find.circle",
+      "type_version": 1,
+      "inputs": {
+        "calipers": {
+          "const": 24
+        },
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "region": {
+          "variable": "hole_expected"
+        },
+        "search_length": {
+          "const": 12
+        },
+        "transition": {
+          "const": "dark_to_light"
+        }
+      }
+    },
+    "hole_diameter": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $hole.valid then ($hole.circle ?? hole_expected).radius * 2.0 else -1.0"
+        }
+      }
+    },
+    "hole_ok": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$hole.valid and abs($hole_diameter.result - hole_nominal) <= tolerance"
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "load_reference": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "reference_path"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $find.found then \"unknown\" else if not ($hole_ok.result and $height_ok.result and $slot_ok.result and $bead_ok.result and $scratch_free.result) or $screws.absent > 0 or ($codes.found and not $check_digit.result) then \"bad\" else if not $codes.found or $screws.unknown > 0 then \"unknown\" else if not $clean.result then \"to_clean\" else \"good\""
+        }
+      }
+    },
+    "plate_angle": {
+      "type": "std.angle.to_number",
+      "type_version": 1,
+      "inputs": {
+        "unit": {
+          "const": "deg"
+        },
+        "value": {
+          "expression": "$pose.result.angle"
+        }
+      }
+    },
+    "plate_height": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $top.valid and $bottom.valid then abs($distance.distance) else -1.0"
+        }
+      }
+    },
+    "pose": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$find.pose ?? home"
+        }
+      }
+    },
+    "scratch_free": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$surface.statistics.scratches == 0"
+        }
+      }
+    },
+    "screws": {
+      "type": "std.inspect.presence",
+      "type_version": 1,
+      "inputs": {
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "measure": {
+          "const": "mean_intensity"
+        },
+        "present_max": {
+          "const": 130
+        },
+        "present_min": {
+          "const": 0
+        },
+        "regions": {
+          "variable": "screw_regions"
+        }
+      }
+    },
+    "screws_absent": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $find.found then $screws.absent else -1"
+        }
+      }
+    },
+    "screws_ok": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$screws.complete"
+        }
+      }
+    },
+    "serial": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $codes.found then $codes.codes[0].text else \"\""
+        }
+      }
+    },
+    "slot": {
+      "type": "std.inspect.gaps",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "const": "light_to_dark"
+        },
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "lower": {
+          "const": 17.5
+        },
+        "max_width": {
+          "const": 30
+        },
+        "min_width": {
+          "const": 10
+        },
+        "nominal": {
+          "const": 18
+        },
+        "region": {
+          "variable": "slot_region"
+        },
+        "samples": {
+          "const": 9
+        },
+        "second": {
+          "const": "dark_to_light"
+        },
+        "upper": {
+          "const": 18.5
+        }
+      }
+    },
+    "slot_ok": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$slot.all_within"
+        }
+      }
+    },
+    "surface": {
+      "type": "std.inspect.surface",
+      "type_version": 1,
+      "inputs": {
+        "care": {
+          "expression": "$care.mask"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "min_area": {
+          "const": 8
+        },
+        "tolerance": {
+          "const": 25
+        }
+      }
+    },
+    "top": {
+      "type": "std.find.line",
+      "type_version": 1,
+      "inputs": {
+        "calipers": {
+          "const": 12
+        },
+        "fixture": {
+          "expression": "$fixture.fixture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "region": {
+          "variable": "top_edge"
+        }
+      }
+    },
+    "train": {
+      "type": "std.pattern.train",
+      "type_version": 1,
+      "inputs": {
+        "frame": {
+          "const": "part"
+        },
+        "image": {
+          "connection": {
+            "node": "load_reference",
+            "port": "image"
+          }
+        },
+        "name": {
+          "const": "plate"
+        },
+        "region": {
+          "variable": "training_region"
+        }
       }
     }
   },
@@ -1058,6 +1125,7 @@
         "std.find.line",
         "std.fixture.found_in",
         "std.geometry.point_line_distance",
+        "std.image.crop",
         "std.image.load",
         "std.inspect.bead",
         "std.inspect.gaps",
@@ -1066,6 +1134,8 @@
         "std.pattern.find_shape",
         "std.pattern.train",
         "std.roi.mask",
+        "std.roi.place",
+        "std.roi.properties",
         "std.value.identity"
       ]
     }

@@ -556,6 +556,9 @@
             {#if row.diagnostic}
               <span class="rounded border px-1 text-[9px] text-muted-foreground" data-testid="diagnostic-tag" title="A diagnostic output: filled only when a run asks for {row.diagnostic} diagnostics; results do not depend on it.">diagnostic</span>
             {/if}
+            {#if row.omitted}
+              <span class="rounded border border-dashed px-1 text-[9px] text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
+            {/if}
             <span class="ml-auto font-mono text-[10px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
           </div>
           {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}

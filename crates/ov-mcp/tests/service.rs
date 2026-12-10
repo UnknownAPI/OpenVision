@@ -1849,6 +1849,29 @@ fn an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration() {
         "{}",
         run["outputs"]
     );
+    // At `off` the caliper profiles of the find tools, which nothing reads,
+    // are not computed, and the agent is told so.
+    let omitted = run["omitted_diagnostics"].to_string();
+    assert!(
+        omitted.contains("\"hole\"") && omitted.contains("profiles"),
+        "{omitted}"
+    );
+    let hole = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": "hole", "port": "profiles"}),
+    );
+    assert_eq!(hole["omitted_diagnostics"], json!(["profiles"]), "{hole}");
+    let full = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "small_hole.pgm"}}),
+    );
+    assert_eq!(full["omitted_diagnostics"], json!([]));
+    assert_eq!(
+        full["outputs"], run["outputs"],
+        "results do not depend on the level"
+    );
 
     let bench = call(
         &mut s,

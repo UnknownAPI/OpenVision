@@ -52,14 +52,38 @@ capability through the public SDK.
   `diagnostic_levels_change_only_the_profiles` (find tools: every other
   output equal at all levels), `the_histogram_is_filled_only_at_full_diagnostics`
   (example extension), a frontend test of the inspector projection.
-- A workflow that connects a diagnostic output to a result-producing
-  node makes that result depend on the level. The engine does not forbid
-  it; the catalog mark lets editors and agents see it.
+- ~~A workflow that connects a diagnostic output to a result-producing
+  node makes that result depend on the level.~~ Superseded by the
+  amendment below: a diagnostic output something reads is always filled.
+
+## Amendment (M6-I): a read diagnostic output is never left empty
+
+Skipping an output a workflow reads would substitute an empty value for
+a result. The compiler therefore records, per node, the highest level
+among its diagnostic outputs that something in the same graph reads: a
+connection, an expression reference, a computed variable or a published
+output (a subgraph's published outputs are read by the operation that
+runs it, so a reusable function that returns a diagnostic output gets it
+filled). The node runs at `max(run level, that level)`. Only unread
+diagnostic outputs follow the run's level.
+
+- A debug run (`RunOptions::debug`) runs at `full`: pausing to look at
+  a node is what diagnostic outputs are for.
+- `NodeReport::omitted_diagnostics` names the outputs a node was not
+  asked to fill, so an empty value is never mistaken for a result: MCP
+  `run_workflow` and `get_output` return it, the desktop inspector tags
+  such an output "not computed".
+- Tests: `a_diagnostic_output_something_reads_is_filled_at_every_level`
+  (published, connected, read in an expression),
+  `a_function_or_branch_that_reads_a_diagnostic_output_gets_it_filled`
+  (call and if, the unread nested output reported as omitted),
+  `a_debug_run_keeps_every_diagnostic_output` (engine);
+  `an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration`
+  (MCP: omitted profiles reported, outputs equal at `off` and `full`);
+  a frontend projection test.
 
 ## Open questions
 
-- A compile-time warning when a diagnostic output feeds a published
-  output.
 - Per-node levels (diagnostics only for the node being debugged).
 - Which outputs of other tools are diagnostic (caliper regions at
   `summary`, intermediate images).

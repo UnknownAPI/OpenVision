@@ -113,6 +113,15 @@ and a dark 2 px scratch the three are found and classified, the bright
 spot's centroid within 0.5 px; a care mask restricts the inspection;
 an even window is refused.
 
+**Work restricted to the care region.** Only care pixels are inspected and
+each one's background is the mean of the care pixels in its window, so
+the tool works on the bounding box of the care mask, one pixel larger so
+that a defect touches the edge of the region only where it touches the
+image's edge. Every output is what the whole image gives (pixels of
+`mask` and `contrast`, statistics exactly; defect geometry within 1e-9
+from the order of sums): `surface_on_the_care_region_equals_the_whole_image`.
+Without a care mask the whole image is the region.
+
 ## Distributed gap measurement — `std.inspect.gaps`
 
 Measures a gap (or any width between two edges) at Samples calipers

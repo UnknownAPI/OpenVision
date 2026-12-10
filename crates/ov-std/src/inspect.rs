@@ -483,8 +483,118 @@ fn surface(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         _ => None,
     };
     let set = read_surface(ctx)?;
-    let d = deviation(&image, care.as_ref(), set.window);
-    if ctx.cancellation().is_cancelled() {
+    // Only care pixels are inspected, and each one's background is the
+    // mean of the care pixels around it: the bounding box of the care
+    // mask holds everything the result depends on. One pixel more on each
+    // side (inside the image) keeps a defect off the edge of the region
+    // unless it touches the image's own edge, so every output is what the
+    // whole image gives (`surface_on_the_care_region_equals_the_whole_image`).
+    let (w, h) = (image.width(), image.height());
+    let window = care.as_ref().and_then(care_box).unwrap_or((0, 0, w, h));
+    let (region, region_care) = if window == (0, 0, w, h) {
+        (image.clone(), care.clone())
+    } else {
+        (
+            crop_pixels(&image, window)?,
+            care.as_ref().map(|c| crop_pixels(c, window)).transpose()?,
+        )
+    };
+    let found = inspect_surface(&region, region_care.as_ref(), &set, ctx.cancellation())?;
+    let (contrast, mask) = if window == (0, 0, w, h) {
+        (found.contrast, found.mask)
+    } else {
+        (
+            embed(&image, window, &found.contrast)?,
+            embed(&image, window, &found.mask)?,
+        )
+    };
+    ctx.set_output(
+        "defects",
+        Value::list(DEFECT.into(), found.defects)
+            .map_err(|e| NodeError::internal(e.to_string()))?,
+    )?;
+    ctx.set_output("mask", Value::Image(mask))?;
+    ctx.set_output("contrast", Value::Image(contrast))?;
+    ctx.set_output("statistics", found.statistics)
+}
+
+/// The pixels `x0..x1` × `y0..y1` of the image that contain every non-zero
+/// pixel of `care`, one pixel larger on each side where the image allows;
+/// `None` if no pixel is set.
+fn care_box(care: &Image) -> Option<(u32, u32, u32, u32)> {
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
+    for (y, row) in care.rows().enumerate() {
+        let first = row.iter().position(|&v| v != 0);
+        let last = row.iter().rposition(|&v| v != 0);
+        if let (Some(a), Some(b)) = (first, last) {
+            x0 = x0.min(a as u32);
+            x1 = x1.max(b as u32 + 1);
+            y0 = y0.min(y as u32);
+            y1 = y1.max(y as u32 + 1);
+        }
+    }
+    (x1 > x0).then(|| {
+        (
+            x0.saturating_sub(1),
+            y0.saturating_sub(1),
+            (x1 + 1).min(care.width()),
+            (y1 + 1).min(care.height()),
+        )
+    })
+}
+
+/// The pixels `x0..x1` × `y0..y1` of a one-channel 8-bit image, placed
+/// where they are in the image's frame.
+fn crop_pixels(image: &Image, (x0, y0, x1, y1): (u32, u32, u32, u32)) -> Result<Image, NodeError> {
+    let mut data = Vec::with_capacity(((x1 - x0) * (y1 - y0)) as usize);
+    for row in image.rows().skip(y0 as usize).take((y1 - y0) as usize) {
+        data.extend_from_slice(&row[x0 as usize..x1 as usize]);
+    }
+    Ok(Image::from_vec(x1 - x0, y1 - y0, PixelFormat::Gray8, data)
+        .map_err(|e| NodeError::internal(e.to_string()))?
+        .derived_from(image)
+        .with_spatial(
+            image
+                .spatial()
+                .resampled(&ov_core::Affine2::translation(f64::from(x0), f64::from(y0))),
+        ))
+}
+
+/// A one-channel image the size of `like`, zero but for `region` (the
+/// pixels of `window`).
+fn embed(
+    like: &Image,
+    (x0, y0, x1, y1): (u32, u32, u32, u32),
+    region: &Image,
+) -> Result<Image, NodeError> {
+    let (w, h) = (like.width() as usize, like.height() as usize);
+    let mut data = vec![0u8; w * h];
+    for (row, y) in region.rows().zip(y0 as usize..y1 as usize) {
+        data[y * w + x0 as usize..y * w + x1 as usize].copy_from_slice(&row[..(x1 - x0) as usize]);
+    }
+    Ok(
+        Image::from_vec(like.width(), like.height(), PixelFormat::Gray8, data)
+            .map_err(|e| NodeError::internal(e.to_string()))?
+            .derived_from(like),
+    )
+}
+
+struct SurfaceFound {
+    contrast: Image,
+    mask: Image,
+    defects: Vec<Value>,
+    statistics: Value,
+}
+
+/// The surface inspection of `image` (the whole image or the care region).
+fn inspect_surface(
+    image: &Image,
+    care: Option<&Image>,
+    set: &SurfaceSettings,
+    cancel: &ov_core::CancellationToken,
+) -> Result<SurfaceFound, NodeError> {
+    let d = deviation(image, care, set.window);
+    if cancel.is_cancelled() {
         return Err(NodeError::cancelled());
     }
     let (w, h) = (image.width(), image.height());
@@ -501,7 +611,7 @@ fn surface(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         .collect();
     let contrast = Image::from_vec(w, h, PixelFormat::Gray8, contrast)
         .map_err(image_error)?
-        .derived_from(&image);
+        .derived_from(image);
     let inspected = d.iter().filter(|v| !v.is_nan()).count();
     let mean_deviation = if inspected == 0 {
         0.0
@@ -529,7 +639,7 @@ fn surface(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             .collect();
         let mask = Image::from_vec(w, h, PixelFormat::Gray8, mask)
             .map_err(image_error)?
-            .derived_from(&image);
+            .derived_from(image);
         let labels = label_components(&mask, Connectivity::Eight)?;
         let blobs = analyze(&labels, &mask, Some(&contrast), Connectivity::Eight)?;
         let mut keep = vec![false; labels.count.max(0) as usize + 1];
@@ -582,7 +692,7 @@ fn surface(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     }
     let mask = Image::from_vec(w, h, PixelFormat::Gray8, keep_mask)
         .map_err(image_error)?
-        .derived_from(&image);
+        .derived_from(image);
     let statistics = Value::structure(
         SURFACE_STATISTICS,
         vec![
@@ -602,13 +712,12 @@ fn surface(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             f("mean_deviation", Value::Float(mean_deviation)),
         ],
     );
-    ctx.set_output(
-        "defects",
-        Value::list(DEFECT.into(), defects).map_err(|e| NodeError::internal(e.to_string()))?,
-    )?;
-    ctx.set_output("mask", Value::Image(mask))?;
-    ctx.set_output("contrast", Value::Image(contrast))?;
-    ctx.set_output("statistics", statistics)
+    Ok(SurfaceFound {
+        contrast,
+        mask,
+        defects,
+        statistics,
+    })
 }
 
 fn defect_overlay(value: &Value) -> Result<Overlay, String> {
@@ -2721,6 +2830,114 @@ mod tests {
     }
 
     // ----------------------------------------------------------- surface
+
+    /// The care region is all the surface inspection reads: working on its
+    /// bounding box gives the outputs of the whole image, wherever the care
+    /// mask lies (inside, on the image's edge, a ring that is not a
+    /// rectangle) and through a placed image.
+    #[test]
+    fn surface_on_the_care_region_equals_the_whole_image() {
+        let image =
+            surface_image(true).with_spatial(ov_core::ImageSpatial::at("plate", -20.0, 7.5));
+        let set = SurfaceSettings {
+            window: 15,
+            tolerance: 10.0,
+            min_area: 3,
+            elongation: 3.0,
+            scratch_length: 12.0,
+        };
+        let ring = |x: u32, y: u32| {
+            let (dx, dy) = (f64::from(x) - 90.0, f64::from(y) - 70.0);
+            let r = (dx * dx + dy * dy).sqrt();
+            (20.0..60.0).contains(&r)
+        };
+        let masks: [&dyn Fn(u32, u32) -> bool; 3] = [
+            &|x, y| (30..170).contains(&x) && (20..100).contains(&y),
+            &|x, y| x < 70 && y < 50,
+            &ring,
+        ];
+        for care in masks {
+            let mut data = vec![0u8; 200 * 120];
+            for y in 0..120 {
+                for x in 0..200 {
+                    if care(x, y) {
+                        data[(y * 200 + x) as usize] = 255;
+                    }
+                }
+            }
+            let care = Image::from_vec(200, 120, PixelFormat::Gray8, data)
+                .unwrap()
+                .derived_from(&image);
+            let whole = inspect_surface(&image, Some(&care), &set, &Default::default()).unwrap();
+            let o = crate::test_support::run_node_typed(
+                "std.inspect.surface",
+                &[
+                    ("image", Value::Image(image.clone())),
+                    ("care", Value::some(Value::Image(care.clone()))),
+                    ("background_size", Value::Int(15)),
+                    ("tolerance", Value::Float(10.0)),
+                    ("min_area", Value::Int(3)),
+                    ("scratch_elongation", Value::Float(3.0)),
+                    ("scratch_length", Value::Float(12.0)),
+                ],
+                &[],
+            )
+            .unwrap();
+            let get = |name: &str| {
+                o.iter()
+                    .find(|(p, _)| p.as_str() == name)
+                    .unwrap()
+                    .1
+                    .clone()
+            };
+            let (Value::Image(mask), Value::Image(contrast)) = (get("mask"), get("contrast"))
+            else {
+                panic!()
+            };
+            assert_eq!(mask.data(), whole.mask.data());
+            assert_eq!(contrast.data(), whole.contrast.data());
+            assert_eq!(mask.spatial(), image.spatial());
+            assert_eq!(
+                serde_json::to_value(get("statistics")).unwrap(),
+                serde_json::to_value(&whole.statistics).unwrap()
+            );
+            let defects = get("defects");
+            let defects = defects.as_list().unwrap();
+            assert_eq!(defects.len(), whole.defects.len());
+            assert!(!defects.is_empty());
+            // Geometry equal up to rounding (sums of other coordinates).
+            for (a, b) in defects.items().iter().zip(&whole.defects) {
+                let (a, b) = (
+                    serde_json::to_value(a).unwrap(),
+                    serde_json::to_value(b).unwrap(),
+                );
+                assert_eq!(a["kind"], b["kind"]);
+                close_json(&a, &b);
+            }
+        }
+    }
+
+    fn close_json(a: &serde_json::Value, b: &serde_json::Value) {
+        match (a, b) {
+            (serde_json::Value::Number(x), serde_json::Value::Number(y)) => {
+                let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+                assert!((x - y).abs() <= 1e-9 * x.abs().max(1.0), "{x} vs {y}");
+            }
+            (serde_json::Value::Object(x), serde_json::Value::Object(y)) => {
+                assert_eq!(x.len(), y.len());
+                for (k, v) in x {
+                    close_json(v, &y[k]);
+                }
+            }
+            (serde_json::Value::Array(x), serde_json::Value::Array(y)) => {
+                assert_eq!(x.len(), y.len());
+                for (v, w) in x.iter().zip(y) {
+                    close_json(v, w);
+                }
+            }
+            _ => assert_eq!(a, b),
+        }
+    }
 
     /// 200 × 120, lit from the left (100 → 160) with a fine texture of ±4,
     /// a bright spot (r 3) at (40, 30), a dark spot (r 3) at (150, 90) and a

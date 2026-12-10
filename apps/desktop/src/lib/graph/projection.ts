@@ -94,6 +94,9 @@ export interface OutputRow {
   /** The least diagnostic level at which the node fills this output (ADR
    * 0045); null for a result. */
   diagnostic: DiagnosticLevel | null;
+  /** The last run did not fill this diagnostic output at its level: the
+   * value shown is an empty form, not a result. */
+  omitted: boolean;
 }
 
 /** A type parameter of a generic node and what it stands for here. */
@@ -387,6 +390,7 @@ export function projectGraph(
         description: '',
         type: null as Type | null,
       }));
+    const omitted = new Set(reports.get(nodeId)?.omitted_diagnostics ?? []);
     const outputs: OutputRow[] = outputPorts.map((port) => {
       const result = results.find((r) => r.port === port.id);
       const type = resolved?.outputs[port.id] ?? port.type;
@@ -402,6 +406,7 @@ export function projectGraph(
         hasImage: Boolean(result?.image),
         published: published.has(edgeId(nodeId, port.id)),
         diagnostic: ('diagnostic' in port ? (port.diagnostic as DiagnosticLevel | undefined) : undefined) ?? null,
+        omitted: omitted.has(port.id),
       };
     });
 

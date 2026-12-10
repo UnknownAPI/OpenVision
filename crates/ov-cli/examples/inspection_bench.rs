@@ -14,7 +14,7 @@
 //! (loading, pattern search, the surface mask, code reading) sees the larger
 //! image. The pattern model is trained on the 640 × 480 reference in every
 //! case. *Cold* is the first run of a new executor (training included);
-//! *warm* the median of the following runs.
+//! *warm* the median of the following runs, *slowest* the slowest of them.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeMap;
@@ -34,7 +34,10 @@ const STAGES: [(&str, &[&str]); 7] = [
     ),
     ("presence", &["screws"]),
     ("surface", &["care", "surface"]),
-    ("codes", &["codes"]),
+    (
+        "codes",
+        &["code_placed", "code_bounds", "code_image", "codes"],
+    ),
     ("logic", &[]),
 ];
 
@@ -132,7 +135,7 @@ fn main() {
     let cold = executor.run(&inputs, &options);
     let cold_total = started.elapsed();
     check(&cold);
-    let repetitions = if w * h > 4_000_000 { 5 } else { 15 };
+    let repetitions = if w * h > 4_000_000 { 9 } else { 15 };
     let mut totals = Vec::new();
     let mut per_stage: BTreeMap<&str, Vec<Duration>> = BTreeMap::new();
     for _ in 0..repetitions {
@@ -154,17 +157,44 @@ fn main() {
         level.as_str(),
         ms(compiled)
     );
-    println!("| Stage | Cold (ms) | Warm median (ms) |");
-    println!("| --- | ---: | ---: |");
+    println!("| Stage | Cold (ms) | Warm median (ms) | Warm slowest (ms) |");
+    println!("| --- | ---: | ---: | ---: |");
     for (stage, _) in STAGES {
-        let warm = per_stage.get_mut(stage).map_or(Duration::ZERO, median);
+        let mut runs = per_stage.get(stage).cloned().unwrap_or_default();
+        let warm = if runs.is_empty() {
+            Duration::ZERO
+        } else {
+            median(&mut runs)
+        };
+        let slowest = runs.iter().max().copied().unwrap_or_default();
         let cold = cold_stages.get(stage).copied().unwrap_or_default();
-        println!("| {stage} | {} | {} |", ms(cold), ms(warm));
+        println!(
+            "| {stage} | {} | {} | {} |",
+            ms(cold),
+            ms(warm),
+            ms(slowest)
+        );
     }
+    let slowest = totals.iter().max().copied().unwrap_or_default();
     println!(
-        "| **run** | **{}** | **{}** |",
+        "| **run** | **{}** | **{}** | **{}** |",
         ms(cold_total),
-        ms(median(&mut totals))
+        ms(median(&mut totals)),
+        ms(slowest)
     );
+    // The nodes that cost most in the last warm run.
+    let last = executor.run(&inputs, &options);
+    let mut nodes: Vec<_> = last
+        .nodes
+        .iter()
+        .map(|n| (n.duration, n.node.as_str()))
+        .collect();
+    nodes.sort_by_key(|n| std::cmp::Reverse(n.0));
+    let top: Vec<String> = nodes
+        .iter()
+        .take(6)
+        .map(|(d, n)| format!("{n} {}", ms(*d)))
+        .collect();
+    println!("costliest nodes (ms): {}", top.join(", "));
     let _ = std::fs::remove_dir_all(&dir);
 }

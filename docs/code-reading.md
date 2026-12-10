@@ -32,6 +32,18 @@ top to bottom, then left to right.
 Codes draw as their points joined (a quadrilateral, or the scan line)
 and their centre.
 
+### Reading a zone
+
+The node reads the image it is given. To read a code where it is expected,
+crop that zone first: `std.roi.place` (the zone through a fixture),
+`std.roi.properties` (its axis-aligned bounds in the image) and
+`std.image.crop`, which keeps the frame mapping, so the code's points and
+centre are still in the frame of the full image. Leave the quiet zone in
+the crop. The industrial demonstration does this: on its 12 images the
+decoded text and codewords are those of the whole image, and the corners
+differ by up to 0.11 px, because rxing's binarizer works in blocks that
+depend on the image's size. Its corners are a position, not a measurement.
+
 ## `codes.gs1_check` — expression function
 
 `codes.gs1_check(text)` is true when `text` is digits whose last is the

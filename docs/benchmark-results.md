@@ -656,19 +656,24 @@ process's peak working set. Intel Core Ultra 7 356H (16 logical
 processors), 31.4 GiB, Windows 11, release, diagnostics off, 2026-12-10.
 Full table: [the example's README](../examples/industrial-inspection/README.md#performance).
 
-| Image | Cold run | Warm run (median) | Peak working set |
-| --- | ---: | ---: | ---: |
-| 640 × 480 | 59.6 ms | 28.3 ms | 19.9 MiB |
-| 1920 × 1200 | 120.6 ms | 102.9 ms | 65.8 MiB |
-| 4096 × 3000 | 482.2 ms | 474.3 ms | 294.1 MiB |
+| Image | Cold run | Warm run (median) | Slowest warm | Peak working set | Before M6-I (warm, peak) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 640 × 480 | 43.1 ms | 27.5 ms | 28.7 ms | 16.9 MiB | 28.3 ms, 19.9 MiB |
+| 1920 × 1200 | 71.8 ms | 53.3 ms | 60.5 ms | 28.2 MiB | 102.9 ms, 65.8 MiB |
+| 4096 × 3000 | 226.2 ms | 210.3 ms | 217.2 ms | 73.8 MiB | 474.3 ms, 294.1 MiB |
 
-Warm, the part's measurements (circle, two lines, slot, bead, presence)
-take about 1 ms at every size; what grows with the image is the pattern
-search (18 → 179 ms), the surface tool (5 → 192 ms: it works on the whole
-image although its care mask covers a 170 × 105 zone) and code reading
-(3 → 95 ms, whole image). At `full` diagnostics the warm runs are equal
-within noise. Cold runs add the first file read; the model is trained in
-every run (about 18 ms of the localisation stage at 640 × 480).
+M6-I restricted the two tools that read a zone to that zone: the surface
+inspection works on the bounding box of its care mask (exactly the same
+outputs, tested), and the code is read in a crop of the placed label zone
+(`std.roi.place` → `std.roi.properties` → `std.image.crop`, the frame
+mapping kept; decoded content identical on all 12 images, corners within
+0.11 px). Surface 192 → 10 ms and code reading 95 → 0.1 ms at 4096 × 3000.
+What grows with the image now is the pattern search over the whole image
+(19 → 190 ms), the zone mask and loading: restricting the search to a
+region is an M9 target, measured here. At `full` diagnostics the warm
+runs are 22.9, 54.0 and 214.3 ms. The model is trained in every run
+(about 1 ms); a synthetic part on a uniform canvas says nothing about
+production cycle times.
 
 ### Diagnostic levels (ADR 0045)
 

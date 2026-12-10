@@ -37,7 +37,7 @@ zone mask and the defect mask are raster overlays.
 | 11 | Presence of three screws | `std.inspect.presence` |
 | 12 | Mask of the inspected zone | `std.roi.mask` |
 | 13 | Classical surface inspection (scratches, spots) | `std.inspect.surface` |
-| 14 | Read the label's code (extension node) | `codes.read` |
+| 14 | Read the label's code (extension node) in its placed zone | `std.roi.place`, `std.roi.properties`, `std.image.crop`, `codes.read` |
 | 15 | Verify its GS1 check digit (extension expression function) | `codes.gs1_check` |
 | 16 | Findings per check and a non-binary outcome | expressions |
 | 17 | Vector and raster overlays | outputs (drawn by type) |
@@ -101,11 +101,25 @@ not the accuracy or robustness of a camera system.
   the other leg and finds no second edge. With 18 samples no station lies
   within 7 px of the corner; with 25, one does and is reported as an
   invalid sample (`missing_second`), not as a width.
-- `std.inspect.surface` and `codes.read` work on the whole image even when
-  the zone is small: they dominate the run on large images (see the
-  benchmark below).
-- The pattern model is trained at every run (18 ms of the 640 × 480 run);
-  a production line would save the model once (`std.pattern.load`).
+- The code is read only in the label zone (`code_zone`, 90 × 90 px in
+  the part frame, the label's white quiet zone included): the zone is
+  placed through the fixture, and the bounding box of the placed zone is
+  cropped with its frame mapping, so the code's points are still in the
+  image frame. A code elsewhere in the image is not read. Against reading
+  the whole image, the decoded text and codewords of all 12 images are
+  identical; the corner points move by up to 0.11 px (rxing's binarizer
+  works in blocks that depend on the image's size), so its sub-pixel
+  corners are not a measurement.
+- `std.inspect.surface` reads only the pixels of its care mask: it works on
+  the care mask's bounding box (one pixel larger) and gives exactly what
+  the whole image gives (`surface_on_the_care_region_equals_the_whole_image`).
+  The zone mask itself (`std.roi.mask`) and the outputs `mask` and
+  `contrast` are still images of the whole size.
+- The pattern search covers the whole image and is now the dominant cost
+  on large images (190 ms at 4096 × 3000): restricting it to a search
+  region is a measured M9 target.
+- The pattern model is trained at every run (about 1 ms warm, more in the
+  cold run); a production line would save the model once (`std.pattern.load`).
 
 ## Performance
 
@@ -114,20 +128,28 @@ centre of a larger dark canvas (the part keeps its size, whole-image work
 grows), one size per process. Intel Core Ultra 7 356H (16 logical
 processors), 31.4 GiB, Windows 11, release build, 2026-12-10; cold = the
 first run of a new executor (model training and first file read), warm =
-median of 15 runs (5 at 4096 × 3000); diagnostics off; peak working set of
+median of 15 runs (9 at 4096 × 3000), slowest = the slowest of them; diagnostics off; peak working set of
 the whole process sampled by PowerShell.
 
 | Stage | 640 × 480 cold / warm | 1920 × 1200 cold / warm | 4096 × 3000 cold / warm |
 | --- | ---: | ---: | ---: |
-| load (image and reference) | 31.2 / 0.5 ms | 20.3 / 1.7 ms | 26.9 / 7.3 ms |
-| localization (train, find, fixture) | 18.2 / 18.1 ms | 45.9 / 45.5 ms | 178.2 / 178.6 ms |
-| measurement (circle, lines, slot, bead) | 1.0 / 0.9 ms | 1.0 / 0.9 ms | 1.0 / 0.9 ms |
+| load (image and reference) | 19.8 / 0.5 ms | 20.1 / 1.7 ms | 24.4 / 8.5 ms |
+| localization (train, find, fixture) | 19.7 / 24.3 ms | 47.7 / 47.5 ms | 189.4 / 189.8 ms |
+| measurement (circle, lines, slot, bead) | 1.6 / 1.3 ms | 1.0 / 1.2 ms | 1.6 / 0.9 ms |
 | presence | < 0.1 ms | < 0.1 ms | < 0.1 ms |
-| surface (zone mask and inspection) | 4.9 / 5.1 ms | 34.4 / 35.8 ms | 186.2 / 192.4 ms |
-| codes | 3.8 / 3.3 ms | 18.6 / 18.6 ms | 89.1 / 94.5 ms |
-| **run** | **59.6 / 28.3 ms** | **120.6 / 102.9 ms** | **482.2 / 474.3 ms** |
-| peak working set | 19.9 MiB | 65.8 MiB | 294.1 MiB |
+| surface (zone mask and inspection) | 1.0 / 0.9 ms | 2.2 / 2.2 ms | 9.7 / 10.0 ms |
+| codes (zone, crop, reading) | 0.4 / 0.1 ms | 0.4 / 0.1 ms | 0.2 / 0.1 ms |
+| **run** | **43.1 / 27.5 ms** | **71.8 / 53.3 ms** | **226.2 / 210.3 ms** |
+| slowest warm run | 28.7 ms | 60.5 ms | 217.2 ms |
+| peak working set | 16.9 MiB | 28.2 MiB | 73.8 MiB |
 
-At `full` diagnostics the warm runs are the same within noise (28.1,
-102.7, 472.6 ms); the measurement stage takes 1.1 instead of 0.9 ms (the
-caliper profiles).
+Costliest nodes in a warm run at 4096 × 3000: `find` 190.7 ms, `surface`
+10.0 ms, `load` 9.9 ms, `train` 1.1 ms. At `full` diagnostics the warm
+runs are 22.9, 54.0 and 214.3 ms (the measurement stage 1.3–1.5 ms with
+the caliper profiles), the peak working set the same within 0.2 MiB.
+
+Before the region-restricted surface and code reading (same machine and
+inputs, 2026-12-10): warm 28.3, 102.9 and 474.3 ms, peak 19.9, 65.8 and
+294.1 MiB; the surface stage took 5.1, 35.8 and 192.4 ms and code reading
+3.3, 18.6 and 94.5 ms. The 640 × 480 localization varies between 18 and
+25 ms from run to run of the benchmark.

@@ -62,6 +62,28 @@ describe('projectGraph', () => {
     ]);
   });
 
+  it('says which diagnostic outputs the last run did not compute', () => {
+    const doc = fixtures.document();
+    doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    const run = fixtures.run();
+    run.revision = doc.revision;
+    run.report.nodes.push({
+      node: 'contrast',
+      node_type: 'example.contrast_map',
+      status: 'ok',
+      duration_ns: 1,
+      exclusive_duration_ns: 1,
+      error: null,
+      nested: [],
+      omitted_diagnostics: ['histogram'],
+    });
+    const view = find(projectGraph(doc, definitions(), run), 'contrast');
+    expect(view.outputs.map((p) => [p.id, p.omitted])).toEqual([
+      ['map', false],
+      ['histogram', true],
+    ]);
+  });
+
   it('marks advanced inputs and carries their declared range', () => {
     const doc = fixtures.document();
     doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
