@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10 (M6-F: edge matcher `std.pattern.find_shape`, its systematic evaluation, match outcomes and pose validity).
+Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final verification).
 
 ## Branches
 
@@ -320,11 +320,12 @@ Next:
 - **Industrial demonstration done:** `examples/industrial-inspection`
   (12 images, 13 cases, dataset, in CI; uses `ov-codes`, the extension
   proof of row 60), `inspection_bench` at three sizes (benchmark-results.md).
-- **Next:** M6-I: review the 80 criteria and OpenCV coverage counts,
-  full verification (e2e, OpenCV builds, CI on the final head), docs,
-  PR #5 body, final report.
-- **Then:** M6-H inspection tools and the extension proof, M6-I
-  demonstration and acceptance review.
+- **M6-I review:** [m6-acceptance-review.md](m6-acceptance-review.md):
+  status of the 80 criteria (done, done headless or synthetic, partial with
+  what each lacks), OpenCV coverage counts, final verification. Desktop
+  scenario `e2e/inspection.mjs` for the demonstration (in `pnpm e2e` and
+  CI).
+- **Next:** the owner's milestone review of PR #5. M6.5 is not started.
 - **Known limit:** the pattern angle refinement is weaker when the scale
   is searched too (1.36° on a 2° grid).
 
