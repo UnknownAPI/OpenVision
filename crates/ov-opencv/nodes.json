@@ -1,0 +1,297 @@
+{
+  "format": "openvision.opencv-nodes",
+  "format_version": 1,
+  "enums": [
+    {
+      "id": "opencv.border",
+      "name": "Border",
+      "description": "How pixels outside the image are taken when a neighbourhood reaches past the border (OpenCV border types).",
+      "variants": [
+        { "id": "reflect_101", "name": "Reflect 101", "value": "core::BORDER_REFLECT_101", "description": "Mirrored without repeating the edge pixel: gfedcb|abcdefgh|gfedcba. OpenCV's default." },
+        { "id": "reflect", "name": "Reflect", "value": "core::BORDER_REFLECT", "description": "Mirrored with the edge pixel repeated: fedcba|abcdefgh|hgfedcb." },
+        { "id": "replicate", "name": "Replicate", "value": "core::BORDER_REPLICATE", "description": "The edge pixel repeated: aaaaaa|abcdefgh|hhhhhhh." },
+        { "id": "constant", "name": "Constant", "value": "core::BORDER_CONSTANT", "description": "Zero outside the image." }
+      ]
+    },
+    {
+      "id": "opencv.threshold_type",
+      "name": "Threshold Type",
+      "description": "What a fixed threshold makes of a pixel above and at or below it.",
+      "variants": [
+        { "id": "binary", "name": "Binary", "value": "imgproc::THRESH_BINARY", "description": "Maximum above the threshold, 0 otherwise: a mask when the maximum is 255." },
+        { "id": "binary_inv", "name": "Binary Inverted", "value": "imgproc::THRESH_BINARY_INV", "description": "0 above the threshold, the maximum otherwise." },
+        { "id": "truncate", "name": "Truncate", "value": "imgproc::THRESH_TRUNC", "description": "The threshold above it, the value otherwise." },
+        { "id": "to_zero", "name": "To Zero", "value": "imgproc::THRESH_TOZERO", "description": "The value above the threshold, 0 otherwise." },
+        { "id": "to_zero_inv", "name": "To Zero Inverted", "value": "imgproc::THRESH_TOZERO_INV", "description": "0 above the threshold, the value otherwise." }
+      ]
+    },
+    {
+      "id": "opencv.adaptive_method",
+      "name": "Adaptive Method",
+      "description": "How the local threshold of adaptive thresholding is computed from the block around a pixel.",
+      "variants": [
+        { "id": "mean", "name": "Mean", "value": "imgproc::ADAPTIVE_THRESH_MEAN_C", "description": "The mean of the block, minus the offset." },
+        { "id": "gaussian", "name": "Gaussian", "value": "imgproc::ADAPTIVE_THRESH_GAUSSIAN_C", "description": "A Gaussian-weighted mean of the block, minus the offset." }
+      ]
+    },
+    {
+      "id": "opencv.adaptive_type",
+      "name": "Adaptive Threshold Type",
+      "description": "What adaptive thresholding makes of a pixel above its local threshold.",
+      "variants": [
+        { "id": "binary", "name": "Binary", "value": "imgproc::THRESH_BINARY", "description": "255 above the local threshold, 0 otherwise." },
+        { "id": "binary_inv", "name": "Binary Inverted", "value": "imgproc::THRESH_BINARY_INV", "description": "0 above the local threshold, 255 otherwise." }
+      ]
+    },
+    {
+      "id": "opencv.kernel_shape",
+      "name": "Kernel Shape",
+      "description": "The shape of a morphological structuring element inside its square.",
+      "variants": [
+        { "id": "rectangle", "name": "Rectangle", "value": "imgproc::MORPH_RECT", "description": "Every pixel of the square." },
+        { "id": "cross", "name": "Cross", "value": "imgproc::MORPH_CROSS", "description": "The middle row and column." },
+        { "id": "ellipse", "name": "Ellipse", "value": "imgproc::MORPH_ELLIPSE", "description": "The disc inscribed in the square." }
+      ]
+    },
+    {
+      "id": "opencv.morphology_operation",
+      "name": "Morphology Operation",
+      "description": "A morphological operation built from erosion and dilation.",
+      "variants": [
+        { "id": "open", "name": "Open", "value": "imgproc::MORPH_OPEN", "description": "Erosion then dilation: removes bright specks smaller than the kernel." },
+        { "id": "close", "name": "Close", "value": "imgproc::MORPH_CLOSE", "description": "Dilation then erosion: fills dark holes smaller than the kernel." },
+        { "id": "gradient", "name": "Gradient", "value": "imgproc::MORPH_GRADIENT", "description": "Dilation minus erosion: the outline of shapes." },
+        { "id": "top_hat", "name": "Top Hat", "value": "imgproc::MORPH_TOPHAT", "description": "The image minus its opening: bright details smaller than the kernel." },
+        { "id": "black_hat", "name": "Black Hat", "value": "imgproc::MORPH_BLACKHAT", "description": "The closing minus the image: dark details smaller than the kernel." }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "opencv.imgproc.gaussian_blur",
+      "name": "Gaussian Blur",
+      "description": "Smooths the image with a Gaussian kernel (OpenCV `cv::GaussianBlur`). Same size, format, frame and source as the input.",
+      "category": "OpenCV/Filtering",
+      "module": "imgproc",
+      "operation": "GaussianBlur",
+      "binding": "gaussian_blur",
+      "formats": ["gray8", "gray16", "gray32f", "rgb8", "rgba8"],
+      "output_format": "same",
+      "params": [
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 5, "min": 1, "max": 255, "odd": true, "description": "Width and height of the kernel in pixels; odd." },
+        { "id": "sigma", "name": "Sigma", "type": "float", "default": 0.0, "min": 0.0, "max": 1000.0, "description": "Standard deviation in pixels; 0 derives it from the kernel size." },
+        { "id": "border", "name": "Border", "type": "enum", "enum": "opencv.border", "default": "reflect_101", "advanced": true, "description": "How pixels outside the image are taken." }
+      ],
+      "call": "imgproc::gaussian_blur(src, &mut dst, core::Size::new({kernel_size}, {kernel_size}), {sigma}, {sigma}, {border}, core::AlgorithmHint::ALGO_HINT_DEFAULT)",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.median_blur",
+      "name": "Median Blur",
+      "description": "Replaces each pixel by the median of its square neighbourhood (OpenCV `cv::medianBlur`): removes salt-and-pepper noise and keeps edges. Same size, format, frame and source as the input.",
+      "category": "OpenCV/Filtering",
+      "module": "imgproc",
+      "operation": "medianBlur",
+      "binding": "median_blur",
+      "formats": ["gray8", "gray16", "gray32f", "rgb8", "rgba8"],
+      "output_format": "same",
+      "params": [
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 3, "min": 3, "max": 255, "odd": true, "description": "Width and height of the neighbourhood; odd. Above 5 only 8-bit images are accepted." }
+      ],
+      "validate": [
+        { "when": "{kernel_size} > 5 && !matches!(input.format(), PixelFormat::Gray8 | PixelFormat::Rgb8 | PixelFormat::Rgba8)", "code": "unsupported-pixel-format", "message": "a median kernel larger than 5 needs an 8-bit image" }
+      ],
+      "call": "imgproc::median_blur(src, &mut dst, {kernel_size})",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.box_blur",
+      "name": "Box Blur",
+      "description": "Mean of the square neighbourhood of each pixel (OpenCV `cv::blur`). Same size, format, frame and source as the input.",
+      "category": "OpenCV/Filtering",
+      "module": "imgproc",
+      "operation": "blur",
+      "binding": "blur",
+      "formats": ["gray8", "gray16", "gray32f", "rgb8", "rgba8"],
+      "output_format": "same",
+      "params": [
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 5, "min": 1, "max": 255, "description": "Width and height of the neighbourhood in pixels." },
+        { "id": "border", "name": "Border", "type": "enum", "enum": "opencv.border", "default": "reflect_101", "advanced": true, "description": "How pixels outside the image are taken." }
+      ],
+      "call": "imgproc::blur(src, &mut dst, core::Size::new({kernel_size}, {kernel_size}), core::Point::new(-1, -1), {border})",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.bilateral_filter",
+      "name": "Bilateral Filter",
+      "description": "Edge-preserving smoothing (OpenCV `cv::bilateralFilter`): neighbours are weighted by distance and by how close their value is. Same size, format, frame and source as the input.",
+      "category": "OpenCV/Filtering",
+      "module": "imgproc",
+      "operation": "bilateralFilter",
+      "binding": "bilateral_filter",
+      "formats": ["gray8", "gray32f", "rgb8"],
+      "output_format": "same",
+      "params": [
+        { "id": "diameter", "name": "Diameter", "type": "int", "default": 9, "min": 1, "max": 63, "description": "Diameter of the neighbourhood in pixels." },
+        { "id": "sigma_color", "name": "Sigma Colour", "type": "float", "default": 75.0, "min": 0.0, "max": 100000.0, "description": "How different values may be and still be averaged, in the image's units." },
+        { "id": "sigma_space", "name": "Sigma Space", "type": "float", "default": 75.0, "min": 0.0, "max": 10000.0, "description": "How far neighbours count, in pixels." },
+        { "id": "border", "name": "Border", "type": "enum", "enum": "opencv.border", "default": "reflect_101", "advanced": true, "description": "How pixels outside the image are taken." }
+      ],
+      "call": "imgproc::bilateral_filter(src, &mut dst, {diameter}, {sigma_color}, {sigma_space}, {border})",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.threshold",
+      "name": "Threshold (OpenCV)",
+      "description": "Compares every pixel with a fixed threshold (OpenCV `cv::threshold`). With Binary and a maximum of 255 on a gray8 image the result is a mask. Same size, format, frame and source as the input.",
+      "category": "OpenCV/Thresholding",
+      "module": "imgproc",
+      "operation": "threshold",
+      "binding": "threshold",
+      "formats": ["gray8", "gray16", "gray32f"],
+      "output_format": "same",
+      "params": [
+        { "id": "threshold", "name": "Threshold", "type": "float", "default": 127.0, "min": -1000000000.0, "max": 1000000000.0, "description": "Pixels strictly above it count as above." },
+        { "id": "maximum", "name": "Maximum", "type": "float", "default": 255.0, "min": 0.0, "max": 1000000000.0, "description": "The value Binary and Binary Inverted give." },
+        { "id": "type", "name": "Type", "type": "enum", "enum": "opencv.threshold_type", "default": "binary", "description": "What becomes of pixels above and at or below the threshold." }
+      ],
+      "call": "imgproc::threshold(src, &mut dst, {threshold}, {maximum}, {type})",
+      "pointwise": true,
+      "uniform": { "in": 100, "out": 0 }
+    },
+    {
+      "id": "opencv.imgproc.adaptive_threshold",
+      "name": "Adaptive Threshold",
+      "description": "Thresholds each pixel against the mean of its block minus an offset (OpenCV `cv::adaptiveThreshold`): robust to uneven lighting. The result is a gray8 mask (0/255) of the input's size, frame and source.",
+      "category": "OpenCV/Thresholding",
+      "module": "imgproc",
+      "operation": "adaptiveThreshold",
+      "binding": "adaptive_threshold",
+      "formats": ["gray8"],
+      "output_format": "same",
+      "params": [
+        { "id": "block_size", "name": "Block Size", "type": "int", "default": 11, "min": 3, "max": 255, "odd": true, "description": "Width and height of the block the local threshold is computed over; odd." },
+        { "id": "offset", "name": "Offset", "type": "float", "default": 2.0, "min": -255.0, "max": 255.0, "description": "Subtracted from the local mean to give the threshold." },
+        { "id": "method", "name": "Method", "type": "enum", "enum": "opencv.adaptive_method", "default": "mean", "description": "Plain or Gaussian-weighted mean." },
+        { "id": "type", "name": "Type", "type": "enum", "enum": "opencv.adaptive_type", "default": "binary", "description": "Which side becomes 255." }
+      ],
+      "call": "imgproc::adaptive_threshold(src, &mut dst, 255.0, {method}, {type}, {block_size}, {offset})",
+      "uniform": { "in": 100, "out": 255 }
+    },
+    {
+      "id": "opencv.imgproc.erode",
+      "name": "Erode",
+      "description": "Minimum over the kernel around each pixel (OpenCV `cv::erode`): shrinks bright regions. Same size, format, frame and source as the input.",
+      "category": "OpenCV/Morphology",
+      "module": "imgproc",
+      "operation": "erode",
+      "binding": "erode",
+      "formats": ["gray8", "gray16", "gray32f", "rgb8", "rgba8"],
+      "output_format": "same",
+      "params": [
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 3, "min": 1, "max": 255, "description": "Width and height of the structuring element." },
+        { "id": "shape", "name": "Shape", "type": "enum", "enum": "opencv.kernel_shape", "default": "rectangle", "description": "Shape of the structuring element." },
+        { "id": "iterations", "name": "Iterations", "type": "int", "default": 1, "min": 1, "max": 100, "advanced": true, "description": "How many times the erosion is applied." }
+      ],
+      "prelude": ["let kernel = imgproc::get_structuring_element({shape}, core::Size::new({kernel_size}, {kernel_size}), core::Point::new(-1, -1)).map_err(opencv_error)?;"],
+      "call": "imgproc::erode(src, &mut dst, &kernel, core::Point::new(-1, -1), {iterations}, core::BORDER_CONSTANT, imgproc::morphology_default_border_value().map_err(opencv_error)?)",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.dilate",
+      "name": "Dilate",
+      "description": "Maximum over the kernel around each pixel (OpenCV `cv::dilate`): grows bright regions. Same size, format, frame and source as the input.",
+      "category": "OpenCV/Morphology",
+      "module": "imgproc",
+      "operation": "dilate",
+      "binding": "dilate",
+      "formats": ["gray8", "gray16", "gray32f", "rgb8", "rgba8"],
+      "output_format": "same",
+      "params": [
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 3, "min": 1, "max": 255, "description": "Width and height of the structuring element." },
+        { "id": "shape", "name": "Shape", "type": "enum", "enum": "opencv.kernel_shape", "default": "rectangle", "description": "Shape of the structuring element." },
+        { "id": "iterations", "name": "Iterations", "type": "int", "default": 1, "min": 1, "max": 100, "advanced": true, "description": "How many times the dilation is applied." }
+      ],
+      "prelude": ["let kernel = imgproc::get_structuring_element({shape}, core::Size::new({kernel_size}, {kernel_size}), core::Point::new(-1, -1)).map_err(opencv_error)?;"],
+      "call": "imgproc::dilate(src, &mut dst, &kernel, core::Point::new(-1, -1), {iterations}, core::BORDER_CONSTANT, imgproc::morphology_default_border_value().map_err(opencv_error)?)",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.morphology",
+      "name": "Morphology",
+      "description": "Opening, closing, gradient, top hat or black hat (OpenCV `cv::morphologyEx`). Same size, format, frame and source as the input.",
+      "category": "OpenCV/Morphology",
+      "module": "imgproc",
+      "operation": "morphologyEx",
+      "binding": "morphology_ex",
+      "formats": ["gray8", "gray16", "gray32f", "rgb8", "rgba8"],
+      "output_format": "same",
+      "params": [
+        { "id": "operation", "name": "Operation", "type": "enum", "enum": "opencv.morphology_operation", "default": "open", "description": "The operation." },
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 3, "min": 1, "max": 255, "description": "Width and height of the structuring element." },
+        { "id": "shape", "name": "Shape", "type": "enum", "enum": "opencv.kernel_shape", "default": "rectangle", "description": "Shape of the structuring element." },
+        { "id": "iterations", "name": "Iterations", "type": "int", "default": 1, "min": 1, "max": 100, "advanced": true, "description": "How many times erosion and dilation are each applied." }
+      ],
+      "prelude": ["let kernel = imgproc::get_structuring_element({shape}, core::Size::new({kernel_size}, {kernel_size}), core::Point::new(-1, -1)).map_err(opencv_error)?;"],
+      "call": "imgproc::morphology_ex(src, &mut dst, {operation}, &kernel, core::Point::new(-1, -1), {iterations}, core::BORDER_CONSTANT, imgproc::morphology_default_border_value().map_err(opencv_error)?)",
+      "uniform": { "in": 100, "out": 100 }
+    },
+    {
+      "id": "opencv.imgproc.sobel",
+      "name": "Sobel Derivative",
+      "description": "First, second or third derivative by a Sobel operator (OpenCV `cv::Sobel`), as a gray32f field of the input's size, frame and source (signed: no clipping, no absolute value).",
+      "category": "OpenCV/Gradients",
+      "module": "imgproc",
+      "operation": "Sobel",
+      "binding": "sobel",
+      "formats": ["gray8", "gray16", "gray32f"],
+      "output_format": "gray32f",
+      "params": [
+        { "id": "order_x", "name": "Order in X", "type": "int", "default": 1, "min": 0, "max": 3, "description": "Order of the derivative along x." },
+        { "id": "order_y", "name": "Order in Y", "type": "int", "default": 0, "min": 0, "max": 3, "description": "Order of the derivative along y." },
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 3, "min": 1, "max": 7, "odd": true, "description": "1, 3, 5 or 7; must exceed both orders (1 means a 3x1 or 1x3 kernel)." },
+        { "id": "scale", "name": "Scale", "type": "float", "default": 1.0, "min": -1000000.0, "max": 1000000.0, "advanced": true, "description": "Multiplies the derivative." },
+        { "id": "border", "name": "Border", "type": "enum", "enum": "opencv.border", "default": "reflect_101", "advanced": true, "description": "How pixels outside the image are taken." }
+      ],
+      "validate": [
+        { "when": "{order_x} + {order_y} == 0", "code": "invalid-derivative-order", "message": "at least one of the orders must be above 0" },
+        { "when": "{kernel_size} > 1 && ({order_x} >= {kernel_size} || {order_y} >= {kernel_size})", "code": "invalid-derivative-order", "message": "the kernel size must exceed both orders" },
+        { "when": "{kernel_size} == 1 && ({order_x} > 2 || {order_y} > 2)", "code": "invalid-derivative-order", "message": "a kernel size of 1 allows orders up to 2" }
+      ],
+      "call": "imgproc::sobel(src, &mut dst, core::CV_32F, {order_x}, {order_y}, {kernel_size}, {scale}, 0.0, {border})",
+      "uniform": { "in": 100, "out": 0 }
+    },
+    {
+      "id": "opencv.imgproc.laplacian",
+      "name": "Laplacian",
+      "description": "Sum of the second derivatives in x and y (OpenCV `cv::Laplacian`), as a gray32f field of the input's size, frame and source (signed).",
+      "category": "OpenCV/Gradients",
+      "module": "imgproc",
+      "operation": "Laplacian",
+      "binding": "laplacian",
+      "formats": ["gray8", "gray16", "gray32f"],
+      "output_format": "gray32f",
+      "params": [
+        { "id": "kernel_size", "name": "Kernel Size", "type": "int", "default": 1, "min": 1, "max": 31, "odd": true, "description": "Aperture of the second-derivative filters; odd." },
+        { "id": "scale", "name": "Scale", "type": "float", "default": 1.0, "min": -1000000.0, "max": 1000000.0, "advanced": true, "description": "Multiplies the result." },
+        { "id": "border", "name": "Border", "type": "enum", "enum": "opencv.border", "default": "reflect_101", "advanced": true, "description": "How pixels outside the image are taken." }
+      ],
+      "call": "imgproc::laplacian(src, &mut dst, core::CV_32F, {kernel_size}, {scale}, 0.0, {border})",
+      "uniform": { "in": 100, "out": 0 }
+    },
+    {
+      "id": "opencv.imgproc.equalize_histogram",
+      "name": "Equalize Histogram",
+      "description": "Spreads the gray levels so that their histogram is about flat (OpenCV `cv::equalizeHist`). gray8 only; same size, frame and source as the input.",
+      "category": "OpenCV/Intensity",
+      "module": "imgproc",
+      "operation": "equalizeHist",
+      "binding": "equalize_hist",
+      "formats": ["gray8"],
+      "output_format": "same",
+      "params": [],
+      "call": "imgproc::equalize_hist(src, &mut dst)",
+      "pointwise": true
+    }
+  ]
+}

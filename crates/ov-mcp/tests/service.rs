@@ -1283,7 +1283,14 @@ fn an_agent_sees_whether_opencv_is_available_and_runs_its_nodes() {
     let doc = open(&mut s, path);
     if cfg!(feature = "opencv") {
         assert!(description.contains("Calls OpenCV 4."), "{description}");
-        assert_eq!(nodes["items"][0]["id"], "opencv.imgproc.canny", "{nodes}");
+        let ids: Vec<&str> = nodes["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| item["id"].as_str())
+            .collect();
+        assert!(ids.contains(&"opencv.imgproc.canny"), "{nodes}");
+        assert!(ids.contains(&"opencv.imgproc.gaussian_blur"), "{nodes}");
         let run = call(
             &mut s,
             "run_workflow",

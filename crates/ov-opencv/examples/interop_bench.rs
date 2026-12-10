@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use opencv::prelude::*;
 use ov_core::{Image, PixelFormat};
-use ov_opencv::interop::{Lending, image_from_mat, lend};
+use ov_opencv::interop::{Lending, image_from_mat, lend, lend_pointwise};
 
 const RUNS: usize = 21;
 
@@ -53,26 +53,34 @@ fn main() -> Result<(), String> {
     ];
     for (name, format, padding) in cases {
         let input = image(format, width, height, padding)?;
-        let mut path = None;
-        let lend_ms = median_ms(|| {
-            let lending = lend(&input, |mat, lending| {
-                std::hint::black_box(mat.rows());
-                Ok(lending)
+        for pointwise in [false, true] {
+            let mut path = None;
+            let lend_ms = median_ms(|| {
+                let probe = |mat: &opencv::boxed_ref::BoxedRef<'_, opencv::core::Mat>, lending| {
+                    std::hint::black_box(mat.rows());
+                    Ok(lending)
+                };
+                let lending = if pointwise {
+                    lend_pointwise(&input, probe)
+                } else {
+                    lend(&input, probe)
+                };
+                path = lending.ok();
             });
-            path = lending.ok();
-        });
-        let path = match path {
-            Some(Lending::Contiguous) => "view",
-            Some(Lending::Strided) => "view (ROI)",
-            Some(Lending::Copied) => "copy",
-            None => return Err(format!("{name}: lending failed")),
-        };
-        println!(
-            "{:<50} {:>10} {:>10.4}",
-            format!("lend {name}"),
-            path,
-            lend_ms
-        );
+            let path = match path {
+                Some(Lending::Contiguous) => "view",
+                Some(Lending::Strided) => "view (ROI)",
+                Some(Lending::Copied) => "copy",
+                None => return Err(format!("{name}: lending failed")),
+            };
+            let how = if pointwise { "lend_pointwise" } else { "lend" };
+            println!(
+                "{:<50} {:>10} {:>10.4}",
+                format!("{how} {name}"),
+                path,
+                lend_ms
+            );
+        }
         let back_ms = median_ms(|| {
             let back = lend(&input, |mat, _| image_from_mat(mat, format));
             std::hint::black_box(back.ok());

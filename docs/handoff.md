@@ -155,20 +155,41 @@ Last updated: 2026-12-10.
 ## Next task
 
 Milestone 6, [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md),
-on `claude/m6-classical-vision`, increment M6-A. Done: OpenCV strategy
-(ADR 0034: `opencv` crate 0.102, OpenCV 4.14.0 from a pinned vcpkg
-manifest, optional `native`/`opencv` features), the extension
-`ov-opencv` (always loaded, says whether it calls OpenCV), the first node
-`opencv.imgproc.canny`, a coverage inventory with a consistency test, and
-the example `examples/opencv-edges` verified through CLI, MCP and the
-desktop (`e2e/opencv.mjs`) on Windows. Status per criterion: roadmap,
-Milestone 6.
+on `claude/m6-classical-vision` (draft PR #5; never merge without the
+owner's explicit approval). Status per criterion: roadmap, Milestone 6.
 
-Next: OpenCV-enabled CI (Windows job building the vcpkg manifest with a
-binary cache; the core-only jobs unchanged), a diagnostic naming the
-missing backend instead of plain `unknown-node-type`, image/matrix
-interoperability for the other formats (M6-B), then the generator and the
-core image-processing nodes (M6-C/D). Linux/macOS OpenCV builds untried.
+Done so far:
+- **M6-A.** OpenCV strategy (ADR 0034: `opencv` crate 0.102, OpenCV
+  4.14.0 from a pinned vcpkg manifest, optional `native`/`opencv`
+  features); `ov-opencv` always loaded; Canny; `examples/opencv-edges`
+  through CLI, MCP and desktop. Missing extensions and capabilities
+  (ADR 0035, workflow format 5 with `requires`): structured diagnostics
+  (`capability-unavailable`, `extension-missing`), placeholders in the
+  desktop, nodes saved unchanged; generic (the example extension declares
+  an unavailable `example-accelerator`). `e2e/opencv.mjs` runs in both
+  builds (`OV_E2E_EXPECT`). Packaging and runtime dependencies:
+  docs/native-dependencies.md (dumpbin results).
+- **M6-B.** Formats `gray16` and `gray32s` (ADR 0036,
+  docs/image-interoperability.md); `ov_opencv::interop` (`lend`,
+  `lend_pointwise`, `image_from_mat`), measured by `interop_bench`.
+- **M6-C.** Inventory (`examples/inventory.rs`,
+  `inventory/opencv-4.14.0.json`), generator (`tools/codegen.rs`,
+  ADR 0037, docs/opencv-node-generation.md), SDK `advanced` and `range`
+  inputs (engine code `value-out-of-range`, inspector "Advanced"
+  section), 12 generated nodes (filters, thresholds, morphology, Sobel,
+  Laplacian, histogram equalisation) with generated tests,
+  docs/opencv-coverage.md (generated).
+- **CI.** OpenCV jobs on Windows (LLVM 23.1.7 archive checked by SHA-256,
+  OpenCV build cached; e2e in both builds), Linux and macOS (vcpkg static,
+  tests, example, `ldd`/`otool -L`, desktop compiled, no graphical run).
+  The Linux/macOS jobs and the LLVM pin had not completed a run at the
+  time of writing: check the latest run on the branch.
+
+Next: read the CI results of the OpenCV jobs and fix what fails; colour
+conversions (explicit RGB/BGR, gray), Otsu, Scharr, resize/warp nodes with
+spatial mapping (M6-D); then templates for geometry results and connected
+components/blobs/contours (M6-E), features and pattern matching (M6-F),
+calipers and fitting (M6-G).
 
 Native toolchain on the development machine (installed 2026-12-10 with the
 owner's approval): LLVM 23.1.7, CMake 4.4.4, vcpkg at `C:/Users/birli/vcpkg`
@@ -216,6 +237,10 @@ locally at each pushed commit of 2026-12-09.
 - Screenshots 70–76 and 80–81 were looked at by Claude on the Windows
   machine (not by a person). The two layout faults seen in 70–76 are fixed.
 - macOS is untested; the Tauri shell does not build in the Linux container.
+- OpenCV region-of-interest views leak row padding into neighbourhood
+  operations (found by generated tests, 2026-12-10): `lend` copies padded
+  rows; `lend_pointwise` keeps the view only for pointwise operations.
+- The OpenCV inventory covers the bound modules (core, imgproc) only.
 - Placing and converting regions costs 0.2–0.5 µs per vertex (structured
   values); compact storage deferred (benchmark-results.md).
 - Found by the new scenarios and fixed (2026-12-09): automatic

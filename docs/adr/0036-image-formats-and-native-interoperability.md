@@ -40,16 +40,20 @@ copied padded ones.
   with the new `keep_depth` input (default off, the old behaviour, so
   existing workflows load the same images).
 - `ov_opencv::interop` lends images to OpenCV with the crate's safe
-  borrowing constructors: a header over the buffer for packed rows, a
-  header over the full stride plus a region of interest for rows padded by
-  whole pixels, one copy otherwise (and when the buffer is not aligned for
-  the element type). Results are copied into new images whose matrix type
-  must match the format exactly. Nothing of OpenCV leaves the crate.
+  borrowing constructors: a header over the buffer for packed rows, one
+  copy otherwise (and when the buffer is not aligned for the element type).
+  `lend_pointwise` also lends rows padded by whole pixels as a region of
+  interest of the full stride, for operations that never read neighbours:
+  OpenCV extends the border of a region with its parent's pixels, i.e. the
+  padding (found by the generated tests; pinned by a test). Results are
+  copied into new images whose matrix type must match the format exactly.
+  Nothing of OpenCV leaves the crate.
 
 ## Consequences
 
-- Zero copy into OpenCV for every format whose rows are padded by whole
-  pixels; one copy per output image (measured in
+- Zero copy into OpenCV for packed images of every format (and padded ones
+  for pointwise operations); one copy per padded input of a neighbourhood
+  operation and per output image (measured in
   `docs/image-interoperability.md`).
 - Every exhaustive match on `PixelFormat` handles the new formats; display
   paths stretch them to gray, analysis (histograms, profiles) refuses them

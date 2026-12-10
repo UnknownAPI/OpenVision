@@ -6,14 +6,18 @@
 //! header's lifetime is tied to the borrow of the image (`BoxedRef<'_, Mat>`),
 //! so it cannot outlive the pixels, and only read-only (`&`) access is given
 //! out, so a shared image is never written. The pixels are not copied when
+//! the rows are packed and the buffer is aligned for the element type;
+//! otherwise they are copied once into a private, packed matrix.
 //!
-//! - the buffer is aligned for the element type, and
-//! - the stride is a whole number of pixels (padding included: the matrix
-//!   spans the full stride and a region of interest cuts it to the width,
-//!   which OpenCV treats as a non-contiguous matrix).
-//!
-//! Otherwise the rows are copied once into a private, tightly packed buffer.
-//! [`Lending`] says which path was taken.
+//! Rows padded by a whole number of pixels can also be lent without a copy,
+//! as a region of interest of a matrix spanning the full stride. OpenCV
+//! treats such a view as part of its parent: functions that extend borders
+//! (filters, morphology, derivatives) read the padding as if it were image
+//! pixels. That view is therefore offered only by [`lend_pointwise`], for
+//! operations that read each pixel by itself (thresholds, histograms, colour
+//! conversions); [`lend`] copies padded rows. A generated test caught the
+//! difference (padding bytes in a blurred border). [`Lending`] says which
+//! path was taken.
 //!
 //! **Out of OpenCV** every result is copied into a new image
 //! ([`image_from_mat`]): OpenCV owns the memory of the matrices it allocates,
@@ -46,11 +50,12 @@ pub enum Lending {
     /// The matrix is a view of the image's own buffer, contiguous rows.
     Contiguous,
     /// The matrix is a view of the image's own buffer whose rows are
-    /// padded (a non-contiguous matrix with the image's stride).
+    /// padded (a region of interest of the full stride): only from
+    /// [`lend_pointwise`].
     Strided,
-    /// The rows were copied into a private, tightly packed buffer: the
-    /// stride is not a whole number of pixels or the buffer is not aligned
-    /// for the element type.
+    /// The rows were copied into a private, tightly packed buffer: they are
+    /// padded (and the operation reads neighbours, or the padding is not a
+    /// whole number of pixels) or the buffer is not aligned.
     Copied,
 }
 
@@ -96,23 +101,43 @@ pub fn require_format(image: &Image, formats: &[PixelFormat], node: &str) -> Res
 }
 
 /// Lends `image` to OpenCV as a read-only matrix and calls `work` with it
-/// and the way it was lent. See the module documentation.
+/// and the way it was lent: a view when the rows are packed, a packed copy
+/// otherwise. Safe for every operation. See the module documentation.
 pub fn lend<R>(
     image: &Image,
     work: impl FnOnce(&BoxedRef<'_, Mat>, Lending) -> Result<R, NodeError>,
 ) -> Result<R, NodeError> {
+    lend_with(image, false, work)
+}
+
+/// Like [`lend`], but rows padded by whole pixels are lent as a view too
+/// (a region of interest whose parent includes the padding). Only for
+/// operations that read every pixel by itself and never extend borders.
+pub fn lend_pointwise<R>(
+    image: &Image,
+    work: impl FnOnce(&BoxedRef<'_, Mat>, Lending) -> Result<R, NodeError>,
+) -> Result<R, NodeError> {
+    lend_with(image, true, work)
+}
+
+fn lend_with<R>(
+    image: &Image,
+    strided: bool,
+    work: impl FnOnce(&BoxedRef<'_, Mat>, Lending) -> Result<R, NodeError>,
+) -> Result<R, NodeError> {
     match image.format() {
-        PixelFormat::Gray8 => lend_as::<u8, R>(image, work),
-        PixelFormat::Rgb8 => lend_as::<Vec3b, R>(image, work),
-        PixelFormat::Rgba8 => lend_as::<Vec4b, R>(image, work),
-        PixelFormat::Gray16 => lend_as::<u16, R>(image, work),
-        PixelFormat::Gray32S => lend_as::<i32, R>(image, work),
-        PixelFormat::Gray32F => lend_as::<f32, R>(image, work),
+        PixelFormat::Gray8 => lend_as::<u8, R>(image, strided, work),
+        PixelFormat::Rgb8 => lend_as::<Vec3b, R>(image, strided, work),
+        PixelFormat::Rgba8 => lend_as::<Vec4b, R>(image, strided, work),
+        PixelFormat::Gray16 => lend_as::<u16, R>(image, strided, work),
+        PixelFormat::Gray32S => lend_as::<i32, R>(image, strided, work),
+        PixelFormat::Gray32F => lend_as::<f32, R>(image, strided, work),
     }
 }
 
 fn lend_as<T: DataType, R>(
     image: &Image,
+    strided: bool,
     work: impl FnOnce(&BoxedRef<'_, Mat>, Lending) -> Result<R, NodeError>,
 ) -> Result<R, NodeError> {
     let rows = dimension(image.height(), "tall")?;
@@ -126,7 +151,7 @@ fn lend_as<T: DataType, R>(
         let mat = Mat::new_rows_cols_with_bytes::<T>(rows, cols, data).map_err(opencv_error)?;
         return work(&mat, Lending::Contiguous);
     }
-    if aligned && stride.is_multiple_of(pixel) {
+    if strided && aligned && stride.is_multiple_of(pixel) {
         // The whole buffer, padding included, then the image's columns.
         let full_cols = i32::try_from(stride / pixel)
             .map_err(|_| NodeError::invalid_input("the image rows are too long for OpenCV"))?;
@@ -224,29 +249,36 @@ mod tests {
                     bytes_of(format, w, h, stride),
                 )
                 .unwrap();
-                let (back, lending) = lend(&image, |mat, lending| {
-                    assert_eq!((mat.cols(), mat.rows()), (5, 3));
-                    assert_eq!(mat.typ(), mat_type(format));
-                    Ok((image_from_mat(mat, format)?, lending))
-                })
-                .unwrap();
-                let expected = if padding == 0 {
-                    Lending::Contiguous
-                } else if padding % pixel == 0 {
-                    Lending::Strided
-                } else {
-                    Lending::Copied
-                };
-                assert_eq!(
-                    lending, expected,
-                    "{format} with {padding} bytes of padding"
-                );
-                for y in 0..h as usize {
+                for pointwise in [false, true] {
+                    let check = |mat: &BoxedRef<'_, Mat>, lending| {
+                        assert_eq!((mat.cols(), mat.rows()), (5, 3));
+                        assert_eq!(mat.typ(), mat_type(format));
+                        Ok((image_from_mat(mat, format)?, lending))
+                    };
+                    let (back, lending) = if pointwise {
+                        lend_pointwise(&image, check)
+                    } else {
+                        lend(&image, check)
+                    }
+                    .unwrap();
+                    let expected = if padding == 0 {
+                        Lending::Contiguous
+                    } else if pointwise && padding % pixel == 0 {
+                        Lending::Strided
+                    } else {
+                        Lending::Copied
+                    };
                     assert_eq!(
-                        back.row(y),
-                        image.row(y),
-                        "{format}, padding {padding}, row {y}"
+                        lending, expected,
+                        "{format} with {padding} bytes of padding, pointwise {pointwise}"
                     );
+                    for y in 0..h as usize {
+                        assert_eq!(
+                            back.row(y),
+                            image.row(y),
+                            "{format}, padding {padding}, row {y}"
+                        );
+                    }
                 }
             }
         }
@@ -257,7 +289,7 @@ mod tests {
         let image =
             Image::from_vec_with_stride(3, 2, PixelFormat::Gray8, 4, vec![1, 2, 3, 0, 4, 5, 6, 0])
                 .unwrap();
-        lend(&image, |mat, lending| {
+        lend_pointwise(&image, |mat, lending| {
             assert_eq!(lending, Lending::Strided);
             assert!(!mat.is_continuous());
             assert_eq!(mat.data(), image.data().as_ptr());
@@ -265,6 +297,38 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    /// Why `lend` copies padded rows: OpenCV extends the border of a region
+    /// of interest with its parent's pixels, here the padding.
+    #[test]
+    fn a_neighbourhood_operation_never_sees_row_padding() {
+        // A uniform 4 × 3 image whose rows carry a 255 of padding.
+        let image = Image::from_vec_with_stride(4, 3, PixelFormat::Gray8, 5, {
+            [[10, 10, 10, 10, 255]; 3].concat()
+        })
+        .unwrap();
+        let dilate = |mat: &BoxedRef<'_, Mat>, _| {
+            let kernel = Mat::new_rows_cols_with_default(3, 3, CV_8UC1, Scalar::all(1.0))
+                .map_err(opencv_error)?;
+            let mut out = Mat::default();
+            opencv::imgproc::dilate(
+                mat,
+                &mut out,
+                &kernel,
+                core::Point::new(-1, -1),
+                1,
+                core::BORDER_REFLECT_101,
+                Scalar::default(),
+            )
+            .map_err(opencv_error)?;
+            image_from_mat(&out, PixelFormat::Gray8)
+        };
+        let safe = lend(&image, dilate).unwrap();
+        assert!(safe.rows().all(|row| row == [10, 10, 10, 10]));
+        // The view leaks the padding into the last column.
+        let leaked = lend_pointwise(&image, dilate).unwrap();
+        assert_eq!(leaked.row(0)[3], 255);
     }
 
     #[test]

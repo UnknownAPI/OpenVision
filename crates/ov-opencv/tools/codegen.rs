@@ -1,0 +1,731 @@
+//! The OpenCV node generator (docs/opencv-node-generation.md).
+//!
+//! Inputs, all checked in:
+//! - `nodes.json`: curated specifications of generated nodes (ports,
+//!   parameters, ranges, enums, the OpenCV call, behaviour checks);
+//! - `coverage.json`: curated statuses of everything else (custom adapters,
+//!   excluded and planned operations, with reasons);
+//! - `inventory/opencv-<version>.json`: what the bindings offer
+//!   (`examples/inventory.rs`).
+//!
+//! Outputs, never edited by hand:
+//! - `src/generated.rs`: enum types, node definitions, adapters,
+//!   registration and the list of node types;
+//! - `tests/generated_nodes.rs`: behaviour tests for every generated node;
+//! - `coverage-report.json`: every inventoried operation with its status;
+//! - `docs/opencv-coverage.md`: the same for people.
+//!
+//! Everything is a pure function of the inputs: maps are sorted, nothing
+//! depends on time, paths or the machine. A test regenerates and compares
+//! (`OV_UPDATE_GENERATED=1` writes instead).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+use serde::Deserialize;
+use serde_json::Value as Json;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Specs {
+    pub format: String,
+    pub format_version: u32,
+    pub enums: Vec<EnumSpec>,
+    pub nodes: Vec<NodeSpec>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnumSpec {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub variants: Vec<VariantSpec>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VariantSpec {
+    pub id: String,
+    pub name: String,
+    pub value: String,
+    pub description: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeSpec {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub module: String,
+    pub operation: String,
+    pub binding: String,
+    pub formats: Vec<String>,
+    pub output_format: String,
+    pub params: Vec<ParamSpec>,
+    #[serde(default)]
+    pub validate: Vec<Rule>,
+    #[serde(default)]
+    pub prelude: Vec<String>,
+    pub call: String,
+    #[serde(default)]
+    pub uniform: Option<Uniform>,
+    /// The operation reads every pixel by itself and never extends borders:
+    /// padded rows may be lent as a view (`lend_pointwise`).
+    #[serde(default)]
+    pub pointwise: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParamSpec {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub ty: String,
+    #[serde(default, rename = "enum")]
+    pub enumeration: Option<String>,
+    pub default: Json,
+    #[serde(default)]
+    pub min: Option<f64>,
+    #[serde(default)]
+    pub max: Option<f64>,
+    #[serde(default)]
+    pub odd: bool,
+    #[serde(default)]
+    pub advanced: bool,
+    pub description: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub when: String,
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Uniform {
+    #[serde(rename = "in")]
+    pub input: f64,
+    pub out: f64,
+}
+
+/// Pixel formats by their serialized name, as Rust paths.
+const FORMATS: &[(&str, &str)] = &[
+    ("gray8", "PixelFormat::Gray8"),
+    ("gray16", "PixelFormat::Gray16"),
+    ("gray32s", "PixelFormat::Gray32S"),
+    ("gray32f", "PixelFormat::Gray32F"),
+    ("rgb8", "PixelFormat::Rgb8"),
+    ("rgba8", "PixelFormat::Rgba8"),
+];
+
+fn format_path(name: &str) -> Result<&'static str, String> {
+    FORMATS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, p)| *p)
+        .ok_or_else(|| format!("`{name}` is not a pixel format"))
+}
+
+fn lit(text: &str) -> String {
+    format!("{text:?}")
+}
+
+fn float_lit(value: f64) -> String {
+    let text = format!("{value:?}");
+    if text.contains('.') || text.contains('e') {
+        text
+    } else {
+        format!("{text}.0")
+    }
+}
+
+fn option_lit(value: Option<f64>) -> String {
+    value.map_or("None".into(), |v| format!("Some({})", float_lit(v)))
+}
+
+fn fn_name(id: &str) -> String {
+    id.replace(['.', '-'], "_")
+}
+
+/// `{param}` → the adapter's local variable of that parameter.
+fn substitute(template: &str, params: &[ParamSpec]) -> Result<String, String> {
+    let mut out = String::new();
+    let mut rest = template;
+    while let Some(start) = rest.find('{') {
+        let end = rest[start..]
+            .find('}')
+            .ok_or_else(|| format!("unclosed `{{` in `{template}`"))?;
+        let name = &rest[start + 1..start + end];
+        if !params.iter().any(|p| p.id == name) {
+            return Err(format!("`{{{name}}}` in `{template}` is not a parameter"));
+        }
+        out.push_str(&rest[..start]);
+        write!(out, "p_{name}").map_err(|e| e.to_string())?;
+        rest = &rest[start + end + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+fn check_id(id: &str, what: &str) -> Result<(), String> {
+    let ok = !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.');
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("{what} `{id}` is not a lower-case identifier"))
+    }
+}
+
+/// The checks a specification must pass before anything is generated:
+/// what is not checked here is not generated.
+pub fn check(specs: &Specs, inventory: &Json) -> Result<(), String> {
+    if specs.format != "openvision.opencv-nodes" || specs.format_version != 1 {
+        return Err("nodes.json is not openvision.opencv-nodes version 1".into());
+    }
+    let enums: BTreeMap<&str, &EnumSpec> = specs.enums.iter().map(|e| (e.id.as_str(), e)).collect();
+    if enums.len() != specs.enums.len() {
+        return Err("two enums have the same id".into());
+    }
+    for e in &specs.enums {
+        check_id(&e.id, "enum")?;
+        if !e.id.starts_with("opencv.") {
+            return Err(format!(
+                "enum `{}` must be in the `opencv.` namespace",
+                e.id
+            ));
+        }
+        let ids: BTreeSet<&str> = e.variants.iter().map(|v| v.id.as_str()).collect();
+        if ids.len() != e.variants.len() || e.variants.is_empty() {
+            return Err(format!("enum `{}` has no or duplicate variants", e.id));
+        }
+        for v in &e.variants {
+            check_id(&v.id, "variant")?;
+        }
+    }
+    let mut seen = BTreeSet::new();
+    for node in &specs.nodes {
+        check_id(&node.id, "node")?;
+        if !node.id.starts_with(&format!("opencv.{}.", node.module)) {
+            return Err(format!(
+                "node `{}` must be in `opencv.{}.`",
+                node.id, node.module
+            ));
+        }
+        if !seen.insert(node.id.as_str()) {
+            return Err(format!("node `{}` is specified twice", node.id));
+        }
+        // The operation and its binding exist in the inventory.
+        let function = &inventory["modules"][&node.module]["function_list"][&node.operation];
+        let bound = function["rust"].as_array().is_some_and(|names| {
+            names
+                .iter()
+                .any(|n| n == &Json::String(node.binding.clone()))
+        });
+        if !bound {
+            return Err(format!(
+                "node `{}`: `{}::{}` is not bound as `{}` in the inventory",
+                node.id, node.module, node.operation, node.binding
+            ));
+        }
+        if !node.call.contains(&format!("::{}(", node.binding)) {
+            return Err(format!(
+                "node `{}`: the call does not call `{}`",
+                node.id, node.binding
+            ));
+        }
+        if node.formats.is_empty() {
+            return Err(format!("node `{}` accepts no format", node.id));
+        }
+        for f in &node.formats {
+            format_path(f)?;
+        }
+        if node.output_format != "same" {
+            format_path(&node.output_format)?;
+        }
+        let mut ids = BTreeSet::new();
+        for p in &node.params {
+            check_id(&p.id, "parameter")?;
+            if p.id == "image" || !ids.insert(p.id.as_str()) {
+                return Err(format!(
+                    "node `{}`: parameter `{}` is repeated or reserved",
+                    node.id, p.id
+                ));
+            }
+            let fits = |v: f64| p.min.is_none_or(|m| v >= m) && p.max.is_none_or(|m| v <= m);
+            match p.ty.as_str() {
+                "int" => {
+                    let d = p
+                        .default
+                        .as_i64()
+                        .ok_or(format!("{}: integer default", p.id))?;
+                    if !fits(d as f64) || (p.odd && d % 2 == 0) {
+                        return Err(format!(
+                            "node `{}`: default of `{}` is not allowed",
+                            node.id, p.id
+                        ));
+                    }
+                }
+                "float" => {
+                    let d = p
+                        .default
+                        .as_f64()
+                        .ok_or(format!("{}: number default", p.id))?;
+                    if !fits(d) {
+                        return Err(format!(
+                            "node `{}`: default of `{}` is out of range",
+                            node.id, p.id
+                        ));
+                    }
+                }
+                "bool" => {
+                    p.default
+                        .as_bool()
+                        .ok_or(format!("{}: boolean default", p.id))?;
+                }
+                "enum" => {
+                    let e = p
+                        .enumeration
+                        .as_deref()
+                        .and_then(|id| enums.get(id))
+                        .ok_or(format!("node `{}`: `{}` names no enum", node.id, p.id))?;
+                    let d = p
+                        .default
+                        .as_str()
+                        .ok_or(format!("{}: variant default", p.id))?;
+                    if !e.variants.iter().any(|v| v.id == d) {
+                        return Err(format!(
+                            "node `{}`: `{d}` is not a variant of `{}`",
+                            node.id, e.id
+                        ));
+                    }
+                }
+                other => {
+                    return Err(format!(
+                        "node `{}`: unknown parameter type `{other}`",
+                        node.id
+                    ));
+                }
+            }
+            if p.ty != "int" && p.odd {
+                return Err(format!("node `{}`: only integers can be odd", node.id));
+            }
+        }
+        for rule in &node.validate {
+            substitute(&rule.when, &node.params)?;
+            check_id(&rule.code.replace('-', "_"), "code")?;
+        }
+        substitute(&node.call, &node.params)?;
+        for line in &node.prelude {
+            substitute(line, &node.params)?;
+        }
+    }
+    Ok(())
+}
+
+const HEADER: &str = "// @generated by crates/ov-opencv/tools/codegen.rs from nodes.json.\n// Do not edit: change nodes.json and run\n//   OV_UPDATE_GENERATED=1 cargo test -p ov-opencv --test generation\n";
+
+/// The node types of the extension: generated ones and those of
+/// `coverage.json` with a custom adapter.
+pub fn node_types(specs: &Specs, coverage: &Json) -> BTreeSet<String> {
+    let mut ids: BTreeSet<String> = specs.nodes.iter().map(|n| n.id.clone()).collect();
+    for op in coverage["operations"].as_array().into_iter().flatten() {
+        if let Some(node) = op["node"].as_str() {
+            ids.insert(node.to_owned());
+        }
+    }
+    ids
+}
+
+pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
+    let mut o = String::from(HEADER);
+    o.push_str("//\n// Node types, definitions and adapters of the generated OpenCV nodes.\n\n");
+    o.push_str("/// Every node type of the extension (generated and custom adapters).\n");
+    o.push_str("pub const NODE_TYPES: &[&str] = &[\n");
+    for id in node_types(specs, coverage) {
+        writeln!(o, "    {},", lit(&id)).map_err(|e| e.to_string())?;
+    }
+    o.push_str("];\n\n");
+    o.push_str("#[cfg(feature = \"native\")]\npub use native::register;\n\n");
+    o.push_str("#[cfg(feature = \"native\")]\nmod native {\n");
+    o.push_str("    use opencv::core::{self, Mat};\n    use opencv::imgproc;\n");
+    o.push_str("    use ov_core::{\n        EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId,\n        OutputDefinition, PixelFormat, PortId, Registrar, TypeDefinition, TypeId, VariantId, core_types,\n        stateless,\n    };\n\n");
+    o.push_str("    use crate::adapter::{float_param, int_param, invalid, require_odd, unknown_variant};\n");
+    o.push_str("    use crate::interop::{image_from_mat, lend, lend_pointwise, opencv_error, require_format};\n\n");
+    let enums: BTreeMap<&str, &EnumSpec> = specs.enums.iter().map(|e| (e.id.as_str(), e)).collect();
+    for node in &specs.nodes {
+        let f = fn_name(&node.id);
+        writeln!(
+            o,
+            "    fn {f}(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {{"
+        )
+        .map_err(|e| e.to_string())?;
+        o.push_str("        let input: Image = ctx.input(\"image\")?;\n");
+        let formats: Result<Vec<&str>, String> =
+            node.formats.iter().map(|f| format_path(f)).collect();
+        writeln!(
+            o,
+            "        require_format(&input, &[{}], {})?;",
+            formats?.join(", "),
+            lit(&node.name)
+        )
+        .map_err(|e| e.to_string())?;
+        for p in &node.params {
+            let var = format!("p_{}", p.id);
+            match p.ty.as_str() {
+                "int" => {
+                    writeln!(
+                        o,
+                        "        let {var} = int_param(ctx, {}, {}, {}, {})?;",
+                        lit(&p.id),
+                        lit(&p.name),
+                        option_lit(p.min),
+                        option_lit(p.max)
+                    )
+                    .map_err(|e| e.to_string())?;
+                    if p.odd {
+                        writeln!(o, "        require_odd({var}, {})?;", lit(&p.name))
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
+                "float" => {
+                    writeln!(
+                        o,
+                        "        let {var} = float_param(ctx, {}, {}, {}, {})?;",
+                        lit(&p.id),
+                        lit(&p.name),
+                        option_lit(p.min),
+                        option_lit(p.max)
+                    )
+                    .map_err(|e| e.to_string())?;
+                }
+                "bool" => {
+                    writeln!(o, "        let {var}: bool = ctx.input({})?;", lit(&p.id))
+                        .map_err(|e| e.to_string())?;
+                }
+                _ => {
+                    let e = p
+                        .enumeration
+                        .as_deref()
+                        .and_then(|id| enums.get(id))
+                        .ok_or("enum")?;
+                    writeln!(
+                        o,
+                        "        let {var} = match ctx.input_variant({})? {{",
+                        lit(&p.id)
+                    )
+                    .map_err(|e| e.to_string())?;
+                    for v in &e.variants {
+                        writeln!(o, "            {} => {},", lit(&v.id), v.value)
+                            .map_err(|e| e.to_string())?;
+                    }
+                    writeln!(
+                        o,
+                        "            other => return Err(unknown_variant({}, other)),",
+                        lit(&p.id)
+                    )
+                    .map_err(|e| e.to_string())?;
+                    o.push_str("        };\n");
+                }
+            }
+        }
+        for rule in &node.validate {
+            writeln!(o, "        if {} {{", substitute(&rule.when, &node.params)?)
+                .map_err(|e| e.to_string())?;
+            writeln!(
+                o,
+                "            return Err(invalid({}, {}.to_owned()));",
+                lit(&rule.code),
+                lit(&rule.message)
+            )
+            .map_err(|e| e.to_string())?;
+            o.push_str("        }\n");
+        }
+        if node.output_format == "same" {
+            o.push_str("        let format = input.format();\n");
+        } else {
+            writeln!(
+                o,
+                "        let format = {};",
+                format_path(&node.output_format)?
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        let lend = if node.pointwise {
+            "lend_pointwise"
+        } else {
+            "lend"
+        };
+        writeln!(o, "        let output = {lend}(&input, |src, _| {{")
+            .map_err(|e| e.to_string())?;
+        for line in &node.prelude {
+            writeln!(o, "            {}", substitute(line, &node.params)?)
+                .map_err(|e| e.to_string())?;
+        }
+        o.push_str("            let mut dst = Mat::default();\n");
+        writeln!(
+            o,
+            "            {}.map_err(opencv_error)?;",
+            substitute(&node.call, &node.params)?
+        )
+        .map_err(|e| e.to_string())?;
+        o.push_str("            image_from_mat(&dst, format)\n        })?;\n");
+        o.push_str("        // Pixel-preserving: the input's size, frame, origin and source.\n");
+        o.push_str("        ctx.set_output(\"image\", output.derived_from(&input))\n    }\n\n");
+    }
+    // Registration.
+    o.push_str("    pub fn register(registrar: &mut Registrar) {\n");
+    for e in &specs.enums {
+        writeln!(o, "        registrar.register_type(TypeDefinition::enumeration(\n            TypeId::from_static({}),\n            {},\n            {},\n            vec![", lit(&e.id), lit(&e.name), lit(&e.description)).map_err(|e| e.to_string())?;
+        for v in &e.variants {
+            writeln!(o, "                EnumVariant::new(VariantId::from_static({}), {}).with_description({}),", lit(&v.id), lit(&v.name), lit(&v.description)).map_err(|e| e.to_string())?;
+        }
+        o.push_str("            ],\n        ));\n");
+    }
+    for node in &specs.nodes {
+        writeln!(o, "        registrar.register_node(\n            NodeDefinition::new(NodeTypeId::from_static({}), {})", lit(&node.id), lit(&node.name)).map_err(|e| e.to_string())?;
+        writeln!(
+            o,
+            "                .with_description({})",
+            lit(&node.description)
+        )
+        .map_err(|e| e.to_string())?;
+        writeln!(o, "                .with_category({})", lit(&node.category))
+            .map_err(|e| e.to_string())?;
+        let accepted = node.formats.join(", ");
+        writeln!(o, "                .with_input(InputDefinition::new(PortId::from_static(\"image\"), \"Image\", core_types::IMAGE).with_description({}))", lit(&format!("Accepted formats: {accepted}; others are refused (unsupported-pixel-format)."))).map_err(|e| e.to_string())?;
+        for p in &node.params {
+            let (ty, default) = match p.ty.as_str() {
+                "int" => (
+                    "core_types::INT".to_owned(),
+                    format!("Literal::Int({})", p.default.as_i64().unwrap_or_default()),
+                ),
+                "float" => (
+                    "core_types::FLOAT".to_owned(),
+                    format!(
+                        "Literal::Float({})",
+                        float_lit(p.default.as_f64().unwrap_or_default())
+                    ),
+                ),
+                "bool" => (
+                    "core_types::BOOL".to_owned(),
+                    format!("Literal::Bool({})", p.default.as_bool().unwrap_or_default()),
+                ),
+                _ => (
+                    format!(
+                        "TypeId::from_static({})",
+                        lit(p.enumeration.as_deref().unwrap_or_default())
+                    ),
+                    format!(
+                        "Literal::String({}.into())",
+                        lit(p.default.as_str().unwrap_or_default())
+                    ),
+                ),
+            };
+            write!(o, "                .with_input(\n                    InputDefinition::new(PortId::from_static({}), {}, {ty})\n                        .with_default({default})", lit(&p.id), lit(&p.name)).map_err(|e| e.to_string())?;
+            if (p.ty == "int" || p.ty == "float") && (p.min.is_some() || p.max.is_some()) {
+                write!(
+                    o,
+                    "\n                        .with_range({}, {})",
+                    option_lit(p.min),
+                    option_lit(p.max)
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            if p.advanced {
+                o.push_str("\n                        .advanced()");
+            }
+            writeln!(
+                o,
+                "\n                        .with_description({}),\n                )",
+                lit(&p.description)
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        let out_description = if node.output_format == "same" {
+            "Same format, size, frame and source as the input.".to_owned()
+        } else {
+            format!(
+                "A {} image of the input's size, frame and source.",
+                node.output_format
+            )
+        };
+        writeln!(o, "                .with_output(OutputDefinition::new(PortId::from_static(\"image\"), \"Image\", core_types::IMAGE).with_description({})),", lit(&out_description)).map_err(|e| e.to_string())?;
+        writeln!(
+            o,
+            "            stateless({}),\n        );",
+            fn_name(&node.id)
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    o.push_str("    }\n}\n");
+    Ok(o)
+}
+
+pub fn generate_tests(specs: &Specs) -> Result<String, String> {
+    let mut o = String::from(HEADER);
+    o.push_str("//\n// Behaviour tests of every generated node, in every accepted format, with\n// rows padded so that strided lending is exercised.\n\n");
+    o.push_str("use ov_core::PixelFormat;\n\nuse super::support::{assert_uniform, image_of, run, run_with, uniform_of};\n\n");
+    for node in &specs.nodes {
+        let f = fn_name(&node.id);
+        let formats: Result<Vec<&str>, String> =
+            node.formats.iter().map(|f| format_path(f)).collect();
+        let formats = formats?.join(", ");
+        let out = if node.output_format == "same" {
+            "format".to_owned()
+        } else {
+            format_path(&node.output_format)?.to_owned()
+        };
+        writeln!(o, "#[test]\nfn {f}_keeps_size_frame_source_and_input() {{\n    for format in [{formats}] {{\n        let input = image_of(format);\n        let before = input.data().to_vec();\n        let output = run({}, &input, &[]).unwrap();\n        assert_eq!((output.width(), output.height()), (input.width(), input.height()), \"{{format}}\");\n        assert_eq!(output.format(), {out}, \"{{format}}\");\n        assert_eq!(output.frame(), input.frame());\n        assert_eq!(output.source(), input.source());\n        assert_eq!(input.data(), before.as_slice(), \"the input was changed\");\n    }}\n}}\n", lit(&node.id)).map_err(|e| e.to_string())?;
+        if let Some(u) = &node.uniform {
+            writeln!(o, "#[test]\nfn {f}_maps_a_uniform_image_as_specified() {{\n    for format in [{formats}] {{\n        let output = run({}, &uniform_of(format, {}), &[]).unwrap();\n        assert_uniform(&output, {}, format);\n    }}\n}}\n", lit(&node.id), float_lit(u.input), float_lit(u.out)).map_err(|e| e.to_string())?;
+        }
+        if let Some(p) = node
+            .params
+            .iter()
+            .find(|p| (p.ty == "int" || p.ty == "float") && p.max.is_some())
+        {
+            let max = p.max.unwrap_or_default();
+            let value = if p.ty == "int" {
+                format!("ov_core::Value::Int({})", max as i64 + 1)
+            } else {
+                format!("ov_core::Value::Float({})", float_lit(max * 2.0 + 1.0))
+            };
+            writeln!(o, "#[test]\nfn {f}_refuses_a_parameter_out_of_range() {{\n    let input = image_of({});\n    let error = run_with({}, &input, &[({}, {value})]).unwrap_err();\n    assert_eq!(error.code.as_deref(), Some(\"value-out-of-range\"), \"{{error:?}}\");\n}}\n", format_path(&node.formats[0])?, lit(&node.id), lit(&p.id)).map_err(|e| e.to_string())?;
+        }
+        if let Some(refused) = FORMATS
+            .iter()
+            .find(|(n, _)| !node.formats.iter().any(|f| f == n))
+        {
+            writeln!(o, "#[test]\nfn {f}_refuses_other_formats() {{\n    let error = run({}, &image_of({}), &[]).unwrap_err();\n    assert_eq!(error.code.as_deref(), Some(\"unsupported-pixel-format\"));\n}}\n", lit(&node.id), refused.1).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(o)
+}
+
+/// Every inventoried function with its status: from `nodes.json`
+/// (generated), `coverage.json` (curated), or not assessed yet.
+pub fn generate_report(
+    specs: &Specs,
+    coverage: &Json,
+    inventory: &Json,
+) -> Result<(Json, String), String> {
+    let mut assessed: BTreeMap<(String, String), Json> = BTreeMap::new();
+    for node in &specs.nodes {
+        assessed.insert(
+            (node.module.clone(), node.operation.clone()),
+            serde_json::json!({ "status": "generated", "node": node.id, "binding": node.binding }),
+        );
+    }
+    for op in coverage["operations"].as_array().into_iter().flatten() {
+        let module = op["module"]
+            .as_str()
+            .ok_or("coverage.json: operation without module")?;
+        let operation = op["operation"]
+            .as_str()
+            .ok_or("coverage.json: operation without name")?;
+        let key = (module.to_owned(), operation.to_owned());
+        if assessed.contains_key(&key) {
+            return Err(format!(
+                "{module}::{operation} is both generated and in coverage.json"
+            ));
+        }
+        let function = &inventory["modules"][module]["function_list"][operation];
+        let class = &inventory["modules"][module]["class_list"][operation];
+        if function.is_null() && class.is_null() && op["status"] != "unavailable" {
+            return Err(format!(
+                "coverage.json: {module}::{operation} is not in the inventory"
+            ));
+        }
+        let mut entry = serde_json::json!({ "status": op["status"] });
+        for field in ["node", "strategy", "reason", "parameters"] {
+            if !op[field].is_null() {
+                entry[field] = op[field].clone();
+            }
+        }
+        assessed.insert(key, entry);
+    }
+    let modules = inventory["modules"]
+        .as_object()
+        .ok_or("inventory without modules")?;
+    let mut report_modules = serde_json::Map::new();
+    let mut md = String::from("# OpenCV coverage\n\n");
+    md.push_str("Generated by `crates/ov-opencv/tools/codegen.rs` from `nodes.json`, `coverage.json` and the inventory of the bindings; do not edit. Unique operations are counted by C++ name: overloads and default-argument variants are not counted separately.\n\n");
+    let _ = writeln!(
+        md,
+        "OpenCV {}; modules not bound in this build are listed in `crates/ov-opencv/coverage.json`.\n",
+        coverage["opencv"].as_str().unwrap_or("?")
+    );
+    md.push_str("| Module | Functions | Overloads | Classes | Generated | Custom adapter | Excluded | Planned | Not assessed |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    let mut rows = String::new();
+    for (module, data) in modules {
+        let list = data["function_list"].as_object().ok_or("function_list")?;
+        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut functions = serde_json::Map::new();
+        for name in list.keys() {
+            let entry = assessed
+                .get(&(module.clone(), name.clone()))
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({ "status": "not assessed" }));
+            let status = entry["status"].as_str().unwrap_or("?").to_owned();
+            *counts
+                .entry(match status.as_str() {
+                    "generated" => "generated",
+                    "supported" | "custom adapter" | "partial" => "custom",
+                    "excluded" => "excluded",
+                    "planned" => "planned",
+                    _ => "not assessed",
+                })
+                .or_default() += 1;
+            if status != "not assessed" {
+                let _ = writeln!(
+                    rows,
+                    "| `{module}::{name}` | {status} | {} | {} |",
+                    entry["node"]
+                        .as_str()
+                        .map(|n| format!("`{n}`"))
+                        .unwrap_or_default(),
+                    entry["reason"]
+                        .as_str()
+                        .or(entry["parameters"].as_str())
+                        .unwrap_or("")
+                );
+            }
+            functions.insert(name.clone(), entry);
+        }
+        let _ = writeln!(
+            md,
+            "| {module} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            data["functions"],
+            data["overloads"],
+            data["classes"],
+            counts.get("generated").unwrap_or(&0),
+            counts.get("custom").unwrap_or(&0),
+            counts.get("excluded").unwrap_or(&0),
+            counts.get("planned").unwrap_or(&0),
+            counts.get("not assessed").unwrap_or(&0)
+        );
+        report_modules.insert(module.clone(), serde_json::json!({
+            "functions": data["functions"], "overloads": data["overloads"], "classes": data["classes"],
+            "function_status": functions,
+        }));
+    }
+    md.push_str("\n## Assessed operations\n\n| Operation | Status | Node | Reason or parameters |\n| --- | --- | --- | --- |\n");
+    md.push_str(&rows);
+    let report = serde_json::json!({
+        "format": "openvision.opencv-coverage-report",
+        "format_version": 1,
+        "opencv": coverage["opencv"],
+        "modules": report_modules,
+    });
+    Ok((report, md))
+}

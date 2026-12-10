@@ -4,23 +4,351 @@
   "opencv": "4.14.0",
   "build": "native/opencv/vcpkg.json (vcpkg baseline c36b16e186507d561b18f6034d98639ec123cfda)",
   "modules": [
-    { "module": "core", "in_build": true, "bound": true },
-    { "module": "imgproc", "in_build": true, "bound": true },
-    { "module": "calib3d", "in_build": true, "bound": false },
-    { "module": "features2d", "in_build": true, "bound": false },
-    { "module": "flann", "in_build": true, "bound": false },
-    { "module": "objdetect", "in_build": true, "bound": false },
-    { "module": "photo", "in_build": true, "bound": false },
-    { "module": "video", "in_build": true, "bound": false },
-    { "module": "ml", "in_build": true, "bound": false },
-    { "module": "imgcodecs", "in_build": true, "bound": false, "note": "OpenVision decodes images itself; built without codec libraries" },
-    { "module": "videoio", "in_build": true, "bound": false },
-    { "module": "stitching", "in_build": true, "bound": false },
-    { "module": "dnn", "in_build": false, "bound": false, "note": "not in the build (port feature off)" },
-    { "module": "gapi", "in_build": false, "bound": false, "note": "not in the build (port feature off)" },
-    { "module": "highgui", "in_build": false, "bound": false, "note": "a GUI; not wanted in nodes" }
+    {
+      "module": "core",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "imgproc",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "calib3d",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "features2d",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "flann",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "objdetect",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "photo",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "video",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "ml",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "imgcodecs",
+      "in_build": true,
+      "bound": false,
+      "note": "OpenVision decodes images itself; built without codec libraries"
+    },
+    {
+      "module": "videoio",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "stitching",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "dnn",
+      "in_build": false,
+      "bound": false,
+      "note": "not in the build (port feature off)"
+    },
+    {
+      "module": "gapi",
+      "in_build": false,
+      "bound": false,
+      "note": "not in the build (port feature off)"
+    },
+    {
+      "module": "highgui",
+      "in_build": false,
+      "bound": false,
+      "note": "a GUI; not wanted in nodes"
+    }
   ],
   "operations": [
+    {
+      "module": "core",
+      "operation": "getNumThreads",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "setBreakOnError",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "setNumThreads",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "setRNGSeed",
+      "status": "excluded",
+      "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead"
+    },
+    {
+      "module": "core",
+      "operation": "setUseOptimized",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "theRNG",
+      "status": "excluded",
+      "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead"
+    },
+    {
+      "module": "core",
+      "operation": "useOptimized",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::copyMatAndDumpNamedArguments",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpBool",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpCString",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpDouble",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpFloat",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputArray",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputArrayOfArrays",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputOutputArray",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputOutputArrayOfArrays",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInt",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInt64",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpRange",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpRotatedRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpSizeT",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpString",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpTermCriteria",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVec2i",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVectorOfDouble",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVectorOfInt",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVectorOfRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::fs",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::generateVectorOfInt",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::generateVectorOfMat",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::generateVectorOfRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::getThreadID",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::nested",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testAsyncArray",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testAsyncException",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testOverloadResolution",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testOverwriteNativeMethod",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testRaiseGeneralException",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testReservedKeywordConversion",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testRotatedRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testRotatedRectVector",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "imgproc",
+      "operation": "arrowedLine",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
     {
       "module": "imgproc",
       "operation": "Canny",
@@ -29,8 +357,74 @@
       "status": "supported",
       "strategy": "custom adapter",
       "parameters": "8-bit single-channel input; the overload taking precomputed dx/dy is not offered",
-      "platforms": ["windows-x64"],
-      "tests": ["edges_lie_on_the_border_of_the_square_and_nowhere_else", "a_uniform_image_has_no_edges_and_a_padded_one_gives_the_same_result", "invalid_parameters_and_formats_are_refused_with_codes"]
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "edges_lie_on_the_border_of_the_square_and_nowhere_else",
+        "a_uniform_image_has_no_edges_and_a_padded_one_gives_the_same_result",
+        "invalid_parameters_and_formats_are_refused_with_codes"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "circle",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "drawContours",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "drawMarker",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "ellipse",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "fillConvexPoly",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "fillPoly",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "line",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "polylines",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "putText",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "rectangle",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
     }
   ]
 }

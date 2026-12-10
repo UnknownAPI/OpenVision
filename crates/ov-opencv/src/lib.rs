@@ -13,6 +13,11 @@
 //! for the decision.
 
 #[cfg(feature = "native")]
+mod adapter;
+// Written by tools/codegen.rs from nodes.json (docs/opencv-node-generation.md).
+#[rustfmt::skip]
+mod generated;
+#[cfg(feature = "native")]
 pub mod interop;
 #[cfg(feature = "native")]
 mod native;
@@ -28,10 +33,11 @@ pub const EXTENSION_ID: &str = "openvision.opencv";
 /// The id of the capability every OpenCV node needs.
 pub const CAPABILITY_ID: &str = "opencv";
 
-/// Every node type of the extension, registered when OpenCV is available
+/// Every node type of the extension (generated from `nodes.json` and the
+/// custom adapters of `coverage.json`), registered when OpenCV is available
 /// and declared unavailable otherwise. A test checks it against the
-/// registered nodes and `coverage.json`.
-pub const NODE_TYPES: &[&str] = &["opencv.imgproc.canny"];
+/// registered nodes.
+pub use generated::NODE_TYPES;
 
 /// The OpenCV library this build calls, e.g. `"4.14.0"`, or `None` when it
 /// was built without the `native` feature.
@@ -72,7 +78,10 @@ impl Extension for OpenCvExtension {
 
     fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
         #[cfg(feature = "native")]
-        native::register(registrar);
+        {
+            native::register(registrar);
+            generated::register(registrar);
+        }
         let capability = match backend() {
             Some(version) => {
                 ExtensionCapability::available(CAPABILITY_ID, "OpenCV", format!("OpenCV {version}"))
@@ -149,14 +158,23 @@ mod tests {
             "unavailable",
             "excluded",
         ];
-        let mut supported = BTreeSet::new();
         for entry in inventory["operations"].as_array().unwrap() {
             let status = entry["status"].as_str().unwrap();
             assert!(statuses.contains(&status), "{entry}");
-            if status == "supported" || status == "generated" {
-                supported.insert(entry["node"].as_str().unwrap().to_owned());
+        }
+        // Every node of the merged report (generated and custom adapters).
+        let report: ov_core::serde_json::Value =
+            ov_core::serde_json::from_str(include_str!("../coverage-report.json")).unwrap();
+        let mut supported = BTreeSet::new();
+        for module in report["modules"].as_object().unwrap().values() {
+            for entry in module["function_status"].as_object().unwrap().values() {
+                if let Some(node) = entry["node"].as_str() {
+                    supported.insert(node.to_owned());
+                }
             }
         }
+        let listed: BTreeSet<String> = NODE_TYPES.iter().map(|id| (*id).to_owned()).collect();
+        assert_eq!(listed, supported);
         let mut registry = Registry::with_core().unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let registered: BTreeSet<String> = registry

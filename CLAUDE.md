@@ -171,6 +171,13 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   OpenCV: `. native/opencv/env.sh`, then `--features opencv` on the
   application (`native` on `ov-opencv`); its scenario `e2e/opencv.mjs`
   is not part of `pnpm e2e`.
+- OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
+  docs/opencv-node-generation.md); `src/generated.rs`,
+  `tests/generated_nodes/cases.rs`, `coverage-report.json` and
+  `docs/opencv-coverage.md` are never edited by hand:
+  `OV_UPDATE_GENERATED=1 cargo test -p ov-opencv --test generation`.
+  A neighbourhood operation lends images with `interop::lend` (padded rows
+  copied); `lend_pointwise` only for operations that read no neighbour.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow

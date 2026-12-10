@@ -1,0 +1,1077 @@
+{
+  "format": "openvision.opencv-coverage-report",
+  "format_version": 1,
+  "modules": {
+    "core": {
+      "classes": 52,
+      "function_status": {
+        "Cholesky": {
+          "status": "not assessed"
+        },
+        "LU": {
+          "status": "not assessed"
+        },
+        "LUT": {
+          "status": "not assessed"
+        },
+        "Mahalanobis": {
+          "status": "not assessed"
+        },
+        "PCABackProject": {
+          "status": "not assessed"
+        },
+        "PCACompute": {
+          "status": "not assessed"
+        },
+        "PCAProject": {
+          "status": "not assessed"
+        },
+        "PSNR": {
+          "status": "not assessed"
+        },
+        "SVBackSubst": {
+          "status": "not assessed"
+        },
+        "SVDecomp": {
+          "status": "not assessed"
+        },
+        "abs": {
+          "status": "not assessed"
+        },
+        "absdiff": {
+          "status": "not assessed"
+        },
+        "add": {
+          "status": "not assessed"
+        },
+        "addWeighted": {
+          "status": "not assessed"
+        },
+        "batchDistance": {
+          "status": "not assessed"
+        },
+        "bitwise": {
+          "status": "not assessed"
+        },
+        "borderInterpolate": {
+          "status": "not assessed"
+        },
+        "broadcast": {
+          "status": "not assessed"
+        },
+        "calcCovarMatrix": {
+          "status": "not assessed"
+        },
+        "cartToPolar": {
+          "status": "not assessed"
+        },
+        "checkHardwareSupport": {
+          "status": "not assessed"
+        },
+        "checkRange": {
+          "status": "not assessed"
+        },
+        "compare": {
+          "status": "not assessed"
+        },
+        "completeSymm": {
+          "status": "not assessed"
+        },
+        "convertFp16": {
+          "status": "not assessed"
+        },
+        "convertScaleAbs": {
+          "status": "not assessed"
+        },
+        "copyMakeBorder": {
+          "status": "not assessed"
+        },
+        "copyTo": {
+          "status": "not assessed"
+        },
+        "countNonZero": {
+          "status": "not assessed"
+        },
+        "cubeRoot": {
+          "status": "not assessed"
+        },
+        "dct": {
+          "status": "not assessed"
+        },
+        "depthToString": {
+          "status": "not assessed"
+        },
+        "detail::check": {
+          "status": "not assessed"
+        },
+        "determinant": {
+          "status": "not assessed"
+        },
+        "dft": {
+          "status": "not assessed"
+        },
+        "divide": {
+          "status": "not assessed"
+        },
+        "eigen": {
+          "status": "not assessed"
+        },
+        "eigenNonSymmetric": {
+          "status": "not assessed"
+        },
+        "error": {
+          "status": "not assessed"
+        },
+        "exp": {
+          "status": "not assessed"
+        },
+        "extractChannel": {
+          "status": "not assessed"
+        },
+        "fastAtan2": {
+          "status": "not assessed"
+        },
+        "findNonZero": {
+          "status": "not assessed"
+        },
+        "flip": {
+          "status": "not assessed"
+        },
+        "flipND": {
+          "status": "not assessed"
+        },
+        "gemm": {
+          "status": "not assessed"
+        },
+        "getBuildInformation": {
+          "status": "not assessed"
+        },
+        "getCPUFeaturesLine": {
+          "status": "not assessed"
+        },
+        "getCPUTickCount": {
+          "status": "not assessed"
+        },
+        "getDefaultAlgorithmHint": {
+          "status": "not assessed"
+        },
+        "getElemSize": {
+          "status": "not assessed"
+        },
+        "getHardwareFeatureName": {
+          "status": "not assessed"
+        },
+        "getNumThreads": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "getNumberOfCPUs": {
+          "status": "not assessed"
+        },
+        "getOptimalDFTSize": {
+          "status": "not assessed"
+        },
+        "getThreadNum": {
+          "status": "not assessed"
+        },
+        "getTickCount": {
+          "status": "not assessed"
+        },
+        "getTickFrequency": {
+          "status": "not assessed"
+        },
+        "getVersionMajor": {
+          "status": "not assessed"
+        },
+        "getVersionMinor": {
+          "status": "not assessed"
+        },
+        "getVersionRevision": {
+          "status": "not assessed"
+        },
+        "getVersionString": {
+          "status": "not assessed"
+        },
+        "glob": {
+          "status": "not assessed"
+        },
+        "hasNonZero": {
+          "status": "not assessed"
+        },
+        "haveOpenVX": {
+          "status": "not assessed"
+        },
+        "hconcat": {
+          "status": "not assessed"
+        },
+        "idct": {
+          "status": "not assessed"
+        },
+        "idft": {
+          "status": "not assessed"
+        },
+        "inRange": {
+          "status": "not assessed"
+        },
+        "insertChannel": {
+          "status": "not assessed"
+        },
+        "instr::getFlags": {
+          "status": "not assessed"
+        },
+        "instr::resetTrace": {
+          "status": "not assessed"
+        },
+        "instr::setFlags": {
+          "status": "not assessed"
+        },
+        "instr::setUseInstrumentation": {
+          "status": "not assessed"
+        },
+        "instr::useInstrumentation": {
+          "status": "not assessed"
+        },
+        "invert": {
+          "status": "not assessed"
+        },
+        "ipp::getIppErrorLocation": {
+          "status": "not assessed"
+        },
+        "ipp::getIppFeatures": {
+          "status": "not assessed"
+        },
+        "ipp::getIppStatus": {
+          "status": "not assessed"
+        },
+        "ipp::getIppVersion": {
+          "status": "not assessed"
+        },
+        "ipp::setIppStatus": {
+          "status": "not assessed"
+        },
+        "ipp::setUseIPP": {
+          "status": "not assessed"
+        },
+        "ipp::useIPP": {
+          "status": "not assessed"
+        },
+        "kmeans": {
+          "status": "not assessed"
+        },
+        "log": {
+          "status": "not assessed"
+        },
+        "magnitude": {
+          "status": "not assessed"
+        },
+        "max": {
+          "status": "not assessed"
+        },
+        "mean": {
+          "status": "not assessed"
+        },
+        "meanStdDev": {
+          "status": "not assessed"
+        },
+        "merge": {
+          "status": "not assessed"
+        },
+        "min": {
+          "status": "not assessed"
+        },
+        "minMaxIdx": {
+          "status": "not assessed"
+        },
+        "minMaxLoc": {
+          "status": "not assessed"
+        },
+        "mixChannels": {
+          "status": "not assessed"
+        },
+        "mulSpectrums": {
+          "status": "not assessed"
+        },
+        "mulTransposed": {
+          "status": "not assessed"
+        },
+        "multiply": {
+          "status": "not assessed"
+        },
+        "noArray": {
+          "status": "not assessed"
+        },
+        "norm": {
+          "status": "not assessed"
+        },
+        "normalize": {
+          "status": "not assessed"
+        },
+        "operatorA": {
+          "status": "not assessed"
+        },
+        "operatorD": {
+          "status": "not assessed"
+        },
+        "operatorEQ": {
+          "status": "not assessed"
+        },
+        "operatorG": {
+          "status": "not assessed"
+        },
+        "operatorGE": {
+          "status": "not assessed"
+        },
+        "operatorL": {
+          "status": "not assessed"
+        },
+        "operatorLE": {
+          "status": "not assessed"
+        },
+        "operatorNE": {
+          "status": "not assessed"
+        },
+        "operatorNOTB": {
+          "status": "not assessed"
+        },
+        "operatorOR": {
+          "status": "not assessed"
+        },
+        "operatorR": {
+          "status": "not assessed"
+        },
+        "operatorS": {
+          "status": "not assessed"
+        },
+        "operatorX": {
+          "status": "not assessed"
+        },
+        "operatorXOR": {
+          "status": "not assessed"
+        },
+        "parallel::for": {
+          "status": "not assessed"
+        },
+        "patchNaNs": {
+          "status": "not assessed"
+        },
+        "perspectiveTransform": {
+          "status": "not assessed"
+        },
+        "phase": {
+          "status": "not assessed"
+        },
+        "polarToCart": {
+          "status": "not assessed"
+        },
+        "pow": {
+          "status": "not assessed"
+        },
+        "randShuffle": {
+          "status": "not assessed"
+        },
+        "randn": {
+          "status": "not assessed"
+        },
+        "randu": {
+          "status": "not assessed"
+        },
+        "read": {
+          "status": "not assessed"
+        },
+        "rectangleIntersectionArea": {
+          "status": "not assessed"
+        },
+        "reduce": {
+          "status": "not assessed"
+        },
+        "reduceArgMax": {
+          "status": "not assessed"
+        },
+        "reduceArgMin": {
+          "status": "not assessed"
+        },
+        "repeat": {
+          "status": "not assessed"
+        },
+        "rotate": {
+          "status": "not assessed"
+        },
+        "samples::addSamplesDataSearchPath": {
+          "status": "not assessed"
+        },
+        "samples::addSamplesDataSearchSubDirectory": {
+          "status": "not assessed"
+        },
+        "samples::findFile": {
+          "status": "not assessed"
+        },
+        "samples::findFileOrKeep": {
+          "status": "not assessed"
+        },
+        "scaleAdd": {
+          "status": "not assessed"
+        },
+        "setBreakOnError": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "setIdentity": {
+          "status": "not assessed"
+        },
+        "setNumThreads": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "setRNGSeed": {
+          "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead",
+          "status": "excluded"
+        },
+        "setUseOpenVX": {
+          "status": "not assessed"
+        },
+        "setUseOptimized": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "solve": {
+          "status": "not assessed"
+        },
+        "solveCubic": {
+          "status": "not assessed"
+        },
+        "solveLP": {
+          "status": "not assessed"
+        },
+        "solvePoly": {
+          "status": "not assessed"
+        },
+        "sort": {
+          "status": "not assessed"
+        },
+        "sortIdx": {
+          "status": "not assessed"
+        },
+        "split": {
+          "status": "not assessed"
+        },
+        "sqrt": {
+          "status": "not assessed"
+        },
+        "subtract": {
+          "status": "not assessed"
+        },
+        "sum": {
+          "status": "not assessed"
+        },
+        "swap": {
+          "status": "not assessed"
+        },
+        "tempfile": {
+          "status": "not assessed"
+        },
+        "terminate": {
+          "status": "not assessed"
+        },
+        "theRNG": {
+          "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead",
+          "status": "excluded"
+        },
+        "trace": {
+          "status": "not assessed"
+        },
+        "transform": {
+          "status": "not assessed"
+        },
+        "transpose": {
+          "status": "not assessed"
+        },
+        "transposeND": {
+          "status": "not assessed"
+        },
+        "typeToString": {
+          "status": "not assessed"
+        },
+        "useOpenVX": {
+          "status": "not assessed"
+        },
+        "useOptimized": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::copyMatAndDumpNamedArguments": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpBool": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpCString": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpDouble": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpFloat": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputArray": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputArrayOfArrays": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputOutputArray": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputOutputArrayOfArrays": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInt": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInt64": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpRange": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpRotatedRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpSizeT": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpString": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpTermCriteria": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVec2i": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVectorOfDouble": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVectorOfInt": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVectorOfRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::fs": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::generateVectorOfInt": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::generateVectorOfMat": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::generateVectorOfRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::getThreadID": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::logging": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::nested": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testAsyncArray": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testAsyncException": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testOverloadResolution": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testOverwriteNativeMethod": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testRaiseGeneralException": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testReservedKeywordConversion": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testRotatedRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testRotatedRectVector": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "vconcat": {
+          "status": "not assessed"
+        },
+        "write": {
+          "status": "not assessed"
+        },
+        "writeScalar": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 201,
+      "overloads": 336
+    },
+    "imgproc": {
+      "classes": 8,
+      "function_status": {
+        "Canny": {
+          "node": "opencv.imgproc.canny",
+          "parameters": "8-bit single-channel input; the overload taking precomputed dx/dy is not offered",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "EMD": {
+          "status": "not assessed"
+        },
+        "GaussianBlur": {
+          "binding": "gaussian_blur",
+          "node": "opencv.imgproc.gaussian_blur",
+          "status": "generated"
+        },
+        "HoughCircles": {
+          "status": "not assessed"
+        },
+        "HoughLines": {
+          "status": "not assessed"
+        },
+        "HoughLinesP": {
+          "status": "not assessed"
+        },
+        "HoughLinesPointSet": {
+          "status": "not assessed"
+        },
+        "HuMoments": {
+          "status": "not assessed"
+        },
+        "Laplacian": {
+          "binding": "laplacian",
+          "node": "opencv.imgproc.laplacian",
+          "status": "generated"
+        },
+        "Scharr": {
+          "status": "not assessed"
+        },
+        "Sobel": {
+          "binding": "sobel",
+          "node": "opencv.imgproc.sobel",
+          "status": "generated"
+        },
+        "accumulate": {
+          "status": "not assessed"
+        },
+        "accumulateProduct": {
+          "status": "not assessed"
+        },
+        "accumulateSquare": {
+          "status": "not assessed"
+        },
+        "accumulateWeighted": {
+          "status": "not assessed"
+        },
+        "adaptiveThreshold": {
+          "binding": "adaptive_threshold",
+          "node": "opencv.imgproc.adaptive_threshold",
+          "status": "generated"
+        },
+        "applyColorMap": {
+          "status": "not assessed"
+        },
+        "approxPolyDP": {
+          "status": "not assessed"
+        },
+        "approxPolyN": {
+          "status": "not assessed"
+        },
+        "arcLength": {
+          "status": "not assessed"
+        },
+        "arrowedLine": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "bilateralFilter": {
+          "binding": "bilateral_filter",
+          "node": "opencv.imgproc.bilateral_filter",
+          "status": "generated"
+        },
+        "blendLinear": {
+          "status": "not assessed"
+        },
+        "blur": {
+          "binding": "blur",
+          "node": "opencv.imgproc.box_blur",
+          "status": "generated"
+        },
+        "boundingRect": {
+          "status": "not assessed"
+        },
+        "boxFilter": {
+          "status": "not assessed"
+        },
+        "boxPoints": {
+          "status": "not assessed"
+        },
+        "buildPyramid": {
+          "status": "not assessed"
+        },
+        "calcBackProject": {
+          "status": "not assessed"
+        },
+        "calcHist": {
+          "status": "not assessed"
+        },
+        "circle": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "clipLine": {
+          "status": "not assessed"
+        },
+        "compareHist": {
+          "status": "not assessed"
+        },
+        "connectedComponents": {
+          "status": "not assessed"
+        },
+        "connectedComponentsWithStats": {
+          "status": "not assessed"
+        },
+        "contourArea": {
+          "status": "not assessed"
+        },
+        "convertMaps": {
+          "status": "not assessed"
+        },
+        "convexHull": {
+          "status": "not assessed"
+        },
+        "convexityDefects": {
+          "status": "not assessed"
+        },
+        "cornerEigenValsAndVecs": {
+          "status": "not assessed"
+        },
+        "cornerHarris": {
+          "status": "not assessed"
+        },
+        "cornerMinEigenVal": {
+          "status": "not assessed"
+        },
+        "cornerSubPix": {
+          "status": "not assessed"
+        },
+        "createCLAHE": {
+          "status": "not assessed"
+        },
+        "createGeneralizedHoughBallard": {
+          "status": "not assessed"
+        },
+        "createGeneralizedHoughGuil": {
+          "status": "not assessed"
+        },
+        "createHanningWindow": {
+          "status": "not assessed"
+        },
+        "createLineSegmentDetector": {
+          "status": "not assessed"
+        },
+        "cvtColor": {
+          "status": "not assessed"
+        },
+        "cvtColorTwoPlane": {
+          "status": "not assessed"
+        },
+        "demosaicing": {
+          "status": "not assessed"
+        },
+        "dilate": {
+          "binding": "dilate",
+          "node": "opencv.imgproc.dilate",
+          "status": "generated"
+        },
+        "distanceTransform": {
+          "status": "not assessed"
+        },
+        "divSpectrums": {
+          "status": "not assessed"
+        },
+        "drawContours": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "drawMarker": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "ellipse": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "ellipse2Poly": {
+          "status": "not assessed"
+        },
+        "equalizeHist": {
+          "binding": "equalize_hist",
+          "node": "opencv.imgproc.equalize_histogram",
+          "status": "generated"
+        },
+        "erode": {
+          "binding": "erode",
+          "node": "opencv.imgproc.erode",
+          "status": "generated"
+        },
+        "fillConvexPoly": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "fillPoly": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "filter2D": {
+          "status": "not assessed"
+        },
+        "findContours": {
+          "status": "not assessed"
+        },
+        "findContoursLinkRuns": {
+          "status": "not assessed"
+        },
+        "fitEllipse": {
+          "status": "not assessed"
+        },
+        "fitEllipseAMS": {
+          "status": "not assessed"
+        },
+        "fitEllipseDirect": {
+          "status": "not assessed"
+        },
+        "fitLine": {
+          "status": "not assessed"
+        },
+        "floodFill": {
+          "status": "not assessed"
+        },
+        "getAffineTransform": {
+          "status": "not assessed"
+        },
+        "getClosestEllipsePoints": {
+          "status": "not assessed"
+        },
+        "getDerivKernels": {
+          "status": "not assessed"
+        },
+        "getFontScaleFromHeight": {
+          "status": "not assessed"
+        },
+        "getGaborKernel": {
+          "status": "not assessed"
+        },
+        "getGaussianKernel": {
+          "status": "not assessed"
+        },
+        "getPerspectiveTransform": {
+          "status": "not assessed"
+        },
+        "getRectSubPix": {
+          "status": "not assessed"
+        },
+        "getRotationMatrix2D": {
+          "status": "not assessed"
+        },
+        "getStructuringElement": {
+          "status": "not assessed"
+        },
+        "getTextSize": {
+          "status": "not assessed"
+        },
+        "goodFeaturesToTrack": {
+          "status": "not assessed"
+        },
+        "grabCut": {
+          "status": "not assessed"
+        },
+        "integral": {
+          "status": "not assessed"
+        },
+        "intersectConvexConvex": {
+          "status": "not assessed"
+        },
+        "invertAffineTransform": {
+          "status": "not assessed"
+        },
+        "isContourConvex": {
+          "status": "not assessed"
+        },
+        "line": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "linearPolar": {
+          "status": "not assessed"
+        },
+        "logPolar": {
+          "status": "not assessed"
+        },
+        "matchShapes": {
+          "status": "not assessed"
+        },
+        "matchTemplate": {
+          "status": "not assessed"
+        },
+        "medianBlur": {
+          "binding": "median_blur",
+          "node": "opencv.imgproc.median_blur",
+          "status": "generated"
+        },
+        "minAreaRect": {
+          "status": "not assessed"
+        },
+        "minEnclosingCircle": {
+          "status": "not assessed"
+        },
+        "minEnclosingConvexPolygon": {
+          "status": "not assessed"
+        },
+        "minEnclosingTriangle": {
+          "status": "not assessed"
+        },
+        "moments": {
+          "status": "not assessed"
+        },
+        "morphologyDefaultBorderValue": {
+          "status": "not assessed"
+        },
+        "morphologyEx": {
+          "binding": "morphology_ex",
+          "node": "opencv.imgproc.morphology",
+          "status": "generated"
+        },
+        "phaseCorrelate": {
+          "status": "not assessed"
+        },
+        "phaseCorrelateIterative": {
+          "status": "not assessed"
+        },
+        "pointPolygonTest": {
+          "status": "not assessed"
+        },
+        "polylines": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "preCornerDetect": {
+          "status": "not assessed"
+        },
+        "putText": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "pyrDown": {
+          "status": "not assessed"
+        },
+        "pyrMeanShiftFiltering": {
+          "status": "not assessed"
+        },
+        "pyrUp": {
+          "status": "not assessed"
+        },
+        "rectangle": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "remap": {
+          "status": "not assessed"
+        },
+        "resize": {
+          "status": "not assessed"
+        },
+        "rotatedRectangleIntersection": {
+          "status": "not assessed"
+        },
+        "sepFilter2D": {
+          "status": "not assessed"
+        },
+        "spatialGradient": {
+          "status": "not assessed"
+        },
+        "sqrBoxFilter": {
+          "status": "not assessed"
+        },
+        "stackBlur": {
+          "status": "not assessed"
+        },
+        "threshold": {
+          "binding": "threshold",
+          "node": "opencv.imgproc.threshold",
+          "status": "generated"
+        },
+        "thresholdWithMask": {
+          "status": "not assessed"
+        },
+        "warpAffine": {
+          "status": "not assessed"
+        },
+        "warpPerspective": {
+          "status": "not assessed"
+        },
+        "warpPolar": {
+          "status": "not assessed"
+        },
+        "watershed": {
+          "status": "not assessed"
+        },
+        "wrapperEMD": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 124,
+      "overloads": 146
+    }
+  },
+  "opencv": "4.14.0"
+}

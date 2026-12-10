@@ -79,8 +79,25 @@ read-only matrix:
 | Path (`Lending`) | When | Cost |
 | --- | --- | --- |
 | `Contiguous` | rows are packed (`stride = width × bytes`), buffer aligned for the element type | a matrix header, no pixel copied |
-| `Strided` | rows are padded by a whole number of pixels, buffer aligned | a header over the full stride and a region of interest of the image's width (a non-contiguous matrix); no pixel copied |
-| `Copied` | padding is not a whole number of pixels (e.g. `rgb8` rows padded by one byte), or the buffer is not aligned for the element type | one copy into a packed matrix OpenCV allocates |
+| `Copied` | rows are padded, or the buffer is not aligned for the element type | one copy into a packed matrix OpenCV allocates |
+
+`lend_pointwise` adds one path, for operations that read each pixel by
+itself and never extend a border (thresholds, histograms, colour
+conversions):
+
+| Path | When | Cost |
+| --- | --- | --- |
+| `Strided` | rows padded by a whole number of pixels, buffer aligned | a header over the full stride and a region of interest of the image's width; no pixel copied |
+
+Why two functions: OpenCV treats a region of interest as part of its parent
+matrix. A function that extends the border (a filter, morphology, a
+derivative) reads the parent's pixels next to the region instead of
+extrapolating, so a view over a padded buffer would read the padding as if
+it were image pixels. The generated tests found this (a blurred border
+containing padding bytes), and `a_neighbourhood_operation_never_sees_row_padding`
+pins it: the same dilation over `lend` and `lend_pointwise` gives the
+correct and the leaked result. A generated node uses `lend_pointwise` only
+when its specification says `"pointwise": true`.
 
 Safety of borrowed views, without `unsafe` in OpenVision:
 
@@ -92,7 +109,7 @@ Safety of borrowed views, without `unsafe` in OpenVision:
   that an image is byte-for-byte unchanged after an operation on it.
 - A test checks that a lent matrix's data pointer is the image buffer's
   (zero copy is real, not assumed), and that every format round-trips
-  exactly with every kind of padding.
+  exactly with every kind of padding through both functions.
 - The crate fails to compile on big-endian targets, where a header over a
   little-endian buffer would be wrong.
 
@@ -118,25 +135,21 @@ it is.
 (4096 × 3000 pixels, median of 21 runs, OpenCV 4.14.0 static, Windows 11
 development machine, 2026-12-10):
 
-| Case | Path | ms |
-| --- | --- | --- |
-| lend gray8, contiguous | view | 0.0001 |
-| lend gray8, rows padded by 64 bytes | view (ROI) | 0.0002 |
-| lend gray16, contiguous | view | 0.0001 |
-| lend gray32f, rows padded by 64 bytes | view (ROI) | 0.0001 |
-| lend rgb8, contiguous | view | 0.0001 |
-| lend rgb8, rows padded by 1 byte | copy | 10.15 |
-| lend + copy back gray8, contiguous | copy | 3.54 |
-| lend + copy back gray8, padded by 64 bytes | copy | 2.46 |
-| lend + copy back gray16, contiguous | copy | 7.37 |
-| lend + copy back gray32f, padded by 64 bytes | copy | 11.18 |
-| lend + copy back rgb8, contiguous | copy | 11.30 |
-| lend + copy back rgb8, padded by 1 byte | copy + copy | 21.73 |
+| Case | `lend` | `lend_pointwise` | lend + copy back (`lend`) |
+| --- | --- | --- | --- |
+| gray8, contiguous | view, 0.0001 ms | view, 0.0001 ms | 3.68 ms |
+| gray8, rows padded by 64 bytes | copy, 3.31 ms | view, 0.0001 ms | 6.67 ms |
+| gray16, contiguous | view, 0.0001 ms | view, 0.0001 ms | 7.48 ms |
+| gray32f, rows padded by 64 bytes | copy, 13.53 ms | view, 0.0001 ms | 28.76 ms |
+| rgb8, contiguous | view, 0.0001 ms | view, 0.0001 ms | 11.35 ms |
+| rgb8, rows padded by 1 byte | copy, 10.31 ms | copy, 10.19 ms | 21.79 ms |
 
 A view costs a matrix header (well under a microsecond) whatever the image
-size; the copy back of a result costs roughly 1 ms per 10–12 MB on this
-machine and is paid once per output image. The numbers are of one machine
-and one run; they show the paths, not a performance guarantee.
+size. A copy costs roughly 1 ms per 3–4 MB here, once per padded input and
+once per output image. Images OpenVision creates are packed (padding comes
+only from external buffers), so the common path is a view in and one copy
+out. The numbers are of one machine and one run; they show the paths, not a
+performance guarantee.
 
 ## Spatial metadata through chains
 

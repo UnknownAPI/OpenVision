@@ -16,6 +16,12 @@ native = ["dep:opencv"]
 ov-core.workspace = true
 opencv = { version = "0.102", default-features = false, features = ["imgproc"], optional = true }
 
+[dev-dependencies]
+# The generator (tools/codegen.rs) runs as a test; not a dependency of the
+# extension itself.
+serde.workspace = true
+serde_json.workspace = true
+
 [lints]
 workspace = true
 
