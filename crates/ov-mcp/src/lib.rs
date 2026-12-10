@@ -31,5 +31,7 @@ pub fn registry() -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
     registry.load(&ov_ext_example::ExampleSpatialExtension)?;
+    registry.load(&ov_opencv::OpenCvExtension)?;
+    registry.load(&ov_codes::CodesExtension)?;
     Ok(Arc::new(registry))
 }

@@ -6,20 +6,22 @@
 
 pub mod annulus;
 pub mod check;
+pub mod component_result;
 pub mod contrast;
 pub mod dimensions;
 pub mod force;
 pub mod journal;
 pub mod shift;
+pub mod tolerance_file;
 
 pub use annulus::ExampleSpatialExtension;
 pub use journal::Journal;
 
 use ov_core::{
-    EnumVariant, ExecContext, Extension, ExtensionId, ExtensionManifest, Image, InputDefinition,
-    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId,
-    Registrar, RegistryError, SDK_VERSION, TypeDefinition, TypeId, VariantId, Version, core_types,
-    stateless,
+    EnumVariant, ExecContext, Extension, ExtensionCapability, ExtensionId, ExtensionManifest,
+    Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
+    PixelFormat, PortId, Registrar, RegistryError, SDK_VERSION, TypeDefinition, TypeId, VariantId,
+    Version, core_types, stateless,
 };
 
 /// An enum defined by this extension. Neither the engine nor any frontend
@@ -93,19 +95,33 @@ impl Extension for ExampleExtension {
                 )),
             stateless(flip),
         );
+        // A capability this extension can never provide here: it shows how an
+        // extension that depends on hardware or a native library declares
+        // what it would bring, so that a workflow using it elsewhere is
+        // reported with the reason and kept intact.
+        registrar.declare_capability(
+            ExtensionCapability::unavailable(
+                "example-accelerator",
+                "Example accelerator",
+                "the example extension has no accelerated implementation; use example.image.invert",
+            )
+            .with_node_types([NodeTypeId::from_static("example.image.invert_accelerated")]),
+        );
         journal::register(registrar);
         contrast::register(registrar);
         force::register(registrar)?;
+        tolerance_file::register(registrar);
         dimensions::register(registrar)
     }
 }
 
 fn invert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
-    if input.format() == PixelFormat::Gray32F {
-        return Err(NodeError::invalid_input(
-            "inverting needs 8-bit channels; this is a float field",
-        )
+    if !input.format().is_8bit() {
+        return Err(NodeError::invalid_input(format!(
+            "inverting needs 8-bit channels; this is {}",
+            input.format()
+        ))
         .with_code("unsupported-format"));
     }
     let channels = input.format().bytes_per_pixel();
@@ -179,6 +195,18 @@ mod tests {
             Some((_, Value::Image(image))) => image,
             other => panic!("unexpected {other:?}"),
         }
+    }
+
+    #[test]
+    fn the_accelerated_variant_is_declared_unavailable_with_its_reason() {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&ExampleExtension).unwrap();
+        let ty = NodeTypeId::from_static("example.image.invert_accelerated");
+        assert!(registry.node(&ty).is_none());
+        let missing = registry.unavailable_node(&ty).unwrap();
+        assert_eq!(missing.extension.as_str(), "example.imaging");
+        assert_eq!(missing.capability.id, "example-accelerator");
+        assert!(missing.capability.detail.contains("example.image.invert"));
     }
 
     fn run_flip(axis: &'static str) -> Vec<u8> {

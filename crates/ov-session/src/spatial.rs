@@ -24,6 +24,10 @@ pub enum RelationKind {
     /// Different acquisitions placed in the same named frame (for example
     /// each placed in a part's frame through its own fixture).
     SharedFrame,
+    /// Related through a pose of the last run that places one image's
+    /// frame in the other's (a pattern match, a fixture, a transform), for
+    /// the acquisition it was found in: `via` names it.
+    Placed,
     /// No known relation: views are not linked spatially.
     Unrelated,
 }
@@ -66,9 +70,23 @@ pub struct ImageRelation {
     pub a_to_b: Option<Affine2>,
     pub view: Option<ViewLink>,
     pub problem: Option<RelationProblem>,
+    /// For `placed`: the pose the images are related through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub via: Option<crate::session::PlacementCandidate>,
+    /// Poses of the last run between the two images' frames, when they
+    /// could relate them: the usable ones (no `problem`) when they disagree
+    /// (`ambiguous-placement`, a person or agent picks one), the one used,
+    /// or those that do not fit (found in another acquisition).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<Vec<crate::session::PlacementCandidate>>", optional)
+    )]
+    pub candidates: Vec<crate::session::PlacementCandidate>,
 }
 
-fn unrelated(code: &str, message: String) -> ImageRelation {
+pub(crate) fn unrelated(code: &str, message: String) -> ImageRelation {
     ImageRelation {
         kind: RelationKind::Unrelated,
         a_to_b: None,
@@ -77,6 +95,97 @@ fn unrelated(code: &str, message: String) -> ImageRelation {
             code: code.into(),
             message,
         }),
+        via: None,
+        candidates: Vec::new(),
+    }
+}
+
+/// The affine map of a placement (`from` → `to`), checked.
+fn placement_map(p: &ov_core::Placement) -> Option<Affine2> {
+    p.check().ok()?;
+    let (sin, cos) = p.angle.sin_cos();
+    Some(Affine2 {
+        a: p.scale * cos,
+        b: -p.scale * sin,
+        c: p.scale * sin,
+        d: p.scale * cos,
+        tx: p.x,
+        ty: p.y,
+    })
+}
+
+/// Whether `placement` relates `a` to `b`: it places one image's frame in
+/// the other's, and was found in (or applies to every acquisition of) the
+/// image it maps into. `None` when it is between other frames.
+pub fn placement_fits(
+    a: &ImageInfo,
+    b: &ImageInfo,
+    placement: &ov_core::Placement,
+) -> Option<Result<(), RelationProblem>> {
+    let target = if placement.from == a.frame && placement.to == b.frame {
+        b
+    } else if placement.from == b.frame && placement.to == a.frame {
+        a
+    } else {
+        return None;
+    };
+    Some(match placement.source {
+        Some(source) if source != target.source => Err(RelationProblem {
+            code: "stale-fixture".into(),
+            message: format!(
+                "the pose was found in another acquisition than the image in frame `{}`",
+                target.frame
+            ),
+        }),
+        _ => Ok(()),
+    })
+}
+
+/// How `a` relates to `b` through `placement`, which places one image's
+/// frame in the other's (see [`placement_fits`]). Pixels of `a` go to its
+/// frame, through the placement (or its inverse) to `b`'s frame, and to
+/// `b`'s pixels: exact for every point. A placement between other frames,
+/// found in another acquisition or not invertible relates nothing.
+pub fn relate_through(
+    a: &ImageInfo,
+    b: &ImageInfo,
+    placement: &ov_core::Placement,
+) -> ImageRelation {
+    match placement_fits(a, b, placement) {
+        None => {
+            return unrelated(
+                "placement-not-between-images",
+                format!(
+                    "the pose places `{}` in `{}`; the images are in `{}` and `{}`",
+                    placement.from, placement.to, a.frame, b.frame
+                ),
+            );
+        }
+        Some(Err(problem)) => return unrelated(&problem.code, problem.message),
+        Some(Ok(())) => {}
+    }
+    let Some(forward) = placement_map(placement) else {
+        return unrelated(
+            "invalid-placement",
+            "the pose is not finite or its scale is not positive".into(),
+        );
+    };
+    let between = if placement.from == a.frame && placement.to == b.frame {
+        Some(forward)
+    } else {
+        forward.inverse()
+    };
+    let (Some(between), Some(back)) = (between, b.to_frame.inverse()) else {
+        return unrelated("invalid-pixel-mapping", "not invertible".into());
+    };
+    let a_to_b = a.to_frame.then(&between).then(&back);
+    ImageRelation {
+        kind: RelationKind::Placed,
+        a_to_b: Some(a_to_b),
+        view: Some(view_link(&a_to_b)),
+        problem: None,
+        via: None,
+        candidates: Vec::new(),
     }
 }
 
@@ -129,6 +238,8 @@ pub fn relate(a: &ImageInfo, b: &ImageInfo) -> ImageRelation {
         a_to_b: Some(a_to_b),
         view: Some(view_link(&a_to_b)),
         problem: None,
+        via: None,
+        candidates: Vec::new(),
     }
 }
 

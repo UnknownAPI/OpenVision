@@ -119,6 +119,20 @@ describe('Inspector', () => {
     await waitFor(() => expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('200'));
   });
 
+  it('folds advanced inputs away and opens them once one is set', async () => {
+    const { model, backend } = await ready();
+    backend.doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    await model.validate();
+    render(Inspector, { model });
+    model.focusNode('contrast');
+    const advanced = (await screen.findByTestId('advanced-inputs')) as HTMLDetailsElement;
+    expect(advanced.open).toBe(false);
+    expect(advanced.textContent).toContain('Advanced (1)');
+    expect(within(advanced).getByTestId('inspector-input-reach')).toBeTruthy();
+    // The image is an ordinary input, outside the advanced section.
+    expect(within(advanced).queryByTestId('inspector-input-image')).toBeNull();
+  });
+
   it('does not send a value that is invalid for the port type', async () => {
     const { model, backend } = await ready();
     const inputs = backend.doc.workflow.nodes.threshold?.inputs;
@@ -195,10 +209,10 @@ describe('BottomPanel', () => {
     render(BottomPanel, { model });
 
     const problems = screen.getAllByTestId('problem');
-    expect(problems).toHaveLength(3);
-    expect(screen.getByTestId('tab-problems').textContent).toContain('(3)');
+    expect(problems).toHaveLength(4);
+    expect(screen.getByTestId('tab-problems').textContent).toContain('(4)');
     const text = screen.getByTestId('problems').textContent ?? '';
-    for (const code of ['unknown-node-type', 'type-mismatch', 'missing-input']) expect(text).toContain(code);
+    for (const code of ['unknown-node-type', 'extension-missing', 'type-mismatch', 'missing-input']) expect(text).toContain(code);
     expect(text).toContain('compare.a');
 
     const mismatch = problems.find((p) => p.textContent?.includes('type-mismatch'));
@@ -356,7 +370,7 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
 
     backend.doc = fixtures.brokenDocument();
     await model.validate();
-    await waitFor(() => expect(screen.getByTestId('toolbar-status').textContent).toContain('3 errors'));
+    await waitFor(() => expect(screen.getByTestId('toolbar-status').textContent).toContain('4 errors'));
   });
 
   it('toolbar buttons drive the model', async () => {

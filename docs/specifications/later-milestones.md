@@ -37,22 +37,47 @@ Filtering, morphology, edges, contours, blobs, pattern matching, code
 reading and classical OCR as ordinary nodes, with OpenCV (or alternatives)
 behind extension boundaries; licences checked per dependency.
 
-## 6.5 — portable AI inference, tensors and model management
+## 6.5 — Deep Learning and AI Inference
 
-- **Typed tensors** (element type, shape, layout) and tensor operations as
-  types and nodes of the ordinary type system.
-- **Extensible inference backends** behind an extension contract; ONNX
-  first (e.g. ONNX Runtime or a pure-Rust runtime, chosen by licence and
-  portability). CPU first; GPU and accelerators later (M12+).
-- **Tasks as ordinary nodes:** classification, object detection, oriented
-  detection, semantic and instance segmentation, anomaly detection,
-  keypoints, pose, deep-learning OCR, embeddings and similarity search,
-  custom networks. Results are typed values (boxes and polygons are M4
-  geometry in a frame), so hybrid workflows combine inference with
-  fixtures, metrology and decision logic.
-- **Model management (registry part):** versioned models with metadata,
-  checksums, pre- and postprocessing specifications, licence, training
-  dataset references; fully local and offline in production.
+Renamed 2026-12-10 (was "portable AI inference"). Edge deployment is one
+important place inference runs, not a limit on the architecture. Direction
+only: M6.5 is not started and gets its own specification.
+
+- **Where inference runs.** Local CPU, local GPU, industrial PCs,
+  high-performance workstations, embedded accelerators, dedicated
+  inference servers, remote inference backends, cloud inference where
+  explicitly configured, and backends provided by extensions. Local,
+  offline execution stays a first-class requirement: a workflow that runs
+  offline today keeps running offline. Remote execution is optional and
+  needs explicit permission for the network, for sending data and for
+  credentials (host resources, never names inside the workflow: the
+  resource rule of CLAUDE.md).
+- **Backends behind an extension contract.** Workflow semantics name a
+  task and a model, not a runtime: the same node runs on ONNX Runtime, a
+  pure-Rust runtime, a vendor accelerator or a remote server, chosen by the
+  host. No backend is special-cased in the engine (invariant 2).
+- **Types.** Typed tensors and numerical arrays (element type, shape,
+  layout) as ordinary types, distinct from images, masks, label maps and
+  scalar fields (as the M6 image interoperability already keeps them).
+- **Model resources.** Models as persistent resources (ADR 0042): identity,
+  version, checksum, compatibility (input and output signatures, opset or
+  runtime requirements), pre- and postprocessing specifications, licence,
+  training dataset references.
+- **Tasks as ordinary nodes:** preprocessing, postprocessing,
+  classification, object and oriented detection, semantic and instance
+  segmentation, anomaly-model inference, keypoint and pose estimation,
+  embeddings, deep-learning OCR, and arbitrary custom model inputs and
+  outputs.
+- **Shared representations.** Results reuse what classical vision already
+  produces: images, masks, label maps, scalar fields (anomaly maps),
+  contours, geometry in coordinate frames, component poses, inspection
+  findings, measurements, application-defined outcomes, overlays and
+  diagnostics (with diagnostic levels, ADR 0045). A detection is M4
+  geometry in a frame; a segmentation is an `std.segment`-style mask or
+  label image (ADR 0038). Hybrid workflows mix them freely.
+- **Not in M6.5:** training, fine-tuning, active learning and full
+  annotation workflows (M8 and M8.5); the embedded LLM engineering
+  assistant (M9.5).
 
 ## 7 — calibration and precision metrology
 

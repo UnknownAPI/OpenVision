@@ -45,6 +45,19 @@ pub struct Catalog {
     /// Operations extensions offer to programs and agents
     /// (`Registrar::register_agent_tool`): pure, JSON in and out.
     pub agent_tools: Vec<ov_core::AgentToolDescription>,
+    /// Optional capabilities extensions declared (a native library, an
+    /// inference backend …), available or not, with the node types that
+    /// come with each.
+    pub capabilities: Vec<CatalogCapability>,
+}
+
+/// A declared capability with the extension that declared it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogCapability {
+    #[serde(flatten)]
+    pub capability: ov_core::ExtensionCapability,
+    pub extension: ov_core::ExtensionId,
 }
 
 /// A kind of structured operation, by the key it has in a workflow file.
@@ -282,6 +295,12 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Overlay>>", optional))]
     pub overlays: Vec<Overlay>,
+    /// The diagnostic plots of the value, fetched one at a time with
+    /// `Session::output_plot` (ADR 0043); listed for outputs of a finished
+    /// run at the top level only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ov_core::PlotEntry>>", optional))]
+    pub plots: Vec<ov_core::PlotEntry>,
     /// Why the overlays could not be drawn, if a draw function failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -292,6 +311,35 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub placement: Option<Placement>,
+    /// The poses among the items of a list (in order, at most
+    /// [`MAX_ITEM_PLACEMENTS`]), as `placement` for one value: the
+    /// matches of a pattern search, each placing the model's frame.
+    /// An optional value's pose is its `placement`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ItemPlacement>>", optional))]
+    pub placements: Vec<ItemPlacement>,
+    /// Present when the value can be saved as files (its type registered a
+    /// resource format, ADR 0042): the format's identity. The session
+    /// keeps the value until the next run, for [`Session::export_output`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub resource: Option<String>,
+}
+
+/// What referencing a saved resource from the document takes
+/// ([`Session::reference_resource`]): the file as checked, and the
+/// commands that add its loader node with the path, to be applied as one
+/// change.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct ResourceReference {
+    pub info: ov_engine::ResourceInfo,
+    /// The loader node the commands add.
+    pub node: NodeId,
+    /// The path the node reads, relative to the workflow's folder when the
+    /// file is inside it.
+    pub path: String,
+    pub commands: Vec<EditCommand>,
 }
 
 /// A run waiting in the debugger, as presented to a frontend
@@ -333,6 +381,30 @@ pub struct PausedVariable {
     pub value: ValueSummary,
 }
 
+/// One pose of the last run, as a person or agent chooses it to relate two
+/// images ([`Session::relate_images_through`]): output `port` of `node`,
+/// or item `index` of that list output.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlacementRef {
+    pub node: NodeId,
+    pub port: PortId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub index: Option<u32>,
+}
+
+/// Most poses listed for the items of one output.
+pub const MAX_ITEM_PLACEMENTS: usize = 256;
+
+/// The pose of item `index` of a list output.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ItemPlacement {
+    pub index: u32,
+    pub placement: Placement,
+}
+
 /// A run output that could place values of one frame over an image of
 /// another ([`Session::placements_for`]).
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -340,6 +412,11 @@ pub struct PausedVariable {
 pub struct PlacementCandidate {
     pub node: NodeId,
     pub port: PortId,
+    /// The item of a list output (a match among several), `None` for the
+    /// output's own value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub index: Option<u32>,
     pub placement: Placement,
     /// Why this placement cannot be used for the image (`stale-fixture`:
     /// found in another acquisition); `None` when it fits.
@@ -434,6 +511,14 @@ pub enum SessionError {
     /// A new file would replace one that exists (a workflow from a template).
     #[error("{} exists already; choose another file", .0.display())]
     FileExists(PathBuf),
+    /// A resource could not be saved, read or referenced (ADR 0042); its
+    /// code is in the error view's diagnostics.
+    #[error("{}", .0.message)]
+    Resource(ov_core::ResourceError),
+    /// A plot could not be shown (ADR 0043): `plot-unavailable` (no such
+    /// plot in the last run) or `plot-failed` (its function failed).
+    #[error("{message}")]
+    Plot { code: &'static str, message: String },
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -472,10 +557,12 @@ impl From<&SessionError> for ErrorView {
             SessionError::Measure(_) => "measure",
             SessionError::Pin(_) => "pin_limit",
             SessionError::FileExists(_) => "file_exists",
+            SessionError::Resource(_) => "resource",
+            SessionError::Plot { .. } => "plot",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
-            SessionError::Placement { code, message } => {
+            SessionError::Placement { code, message } | SessionError::Plot { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
             }
             SessionError::Analysis(analysis) => {
@@ -486,6 +573,9 @@ impl From<&SessionError> for ErrorView {
             }
             SessionError::Measure(measure) => {
                 vec![Diagnostic::error(measure.code(), measure.to_string())]
+            }
+            SessionError::Resource(resource) => {
+                vec![Diagnostic::error(resource.code, resource.message.clone())]
             }
             _ => Vec::new(),
         };
@@ -650,6 +740,9 @@ pub struct RunRequest {
     /// Runs under a debugger: breakpoints, pause and stepping
     /// (`docs/debugging.md`).
     pub debug: Option<Arc<ov_engine::DebugControl>>,
+    /// How much diagnostic output nodes produce (ADR 0045): `Full` by
+    /// default, as an editor shows everything.
+    pub diagnostics: ov_core::DiagnosticLevel,
 }
 
 /// One open workflow document with its layout, history and last run.
@@ -687,6 +780,13 @@ pub struct Session {
     /// bounded by [`MAX_RASTER_OVERLAYS`] and [`MAX_RASTER_BYTES`].
     raster_budget: (usize, usize),
     last_run: Option<RunView>,
+    /// Values of the last run that can be saved as files (a resource format
+    /// is registered for their type), by node and port. Released with the
+    /// run's other results.
+    exportable: BTreeMap<(NodeId, PortId), Value>,
+    /// Outputs of the last run that have plots (ADR 0043), kept until the
+    /// next run finishes so that plots are computed when asked for.
+    plottable: BTreeMap<(NodeId, PortId), Value>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
@@ -698,6 +798,15 @@ pub struct Session {
 
 impl Session {
     /// Starts with a new, empty, unsaved workflow.
+    /// The document as a save writes it: with `requires` brought up to date
+    /// from the registry (see [`ov_engine::requirements`]). For writers
+    /// that do not go through [`Session::save`].
+    pub fn workflow_to_save(&self) -> Workflow {
+        let mut workflow = self.workflow.clone();
+        workflow.requires = ov_engine::requirements::requirements(&workflow, &self.registry);
+        workflow
+    }
+
     pub fn new(registry: Arc<Registry>) -> Self {
         let workflow = Workflow::new("Untitled");
         Self {
@@ -718,6 +827,8 @@ impl Session {
             pause_images: Vec::new(),
             raster_budget: (0, 0),
             last_run: None,
+            exportable: BTreeMap::new(),
+            plottable: BTreeMap::new(),
             cancel: None,
             progress: None,
             resources: Resources::new(),
@@ -763,6 +874,14 @@ impl Session {
             expression_language: expression_language(),
             operations: edit::operations(),
             agent_tools: self.registry.agent_tools().collect(),
+            capabilities: self
+                .registry
+                .declared_capabilities()
+                .map(|(extension, capability)| CatalogCapability {
+                    capability: capability.clone(),
+                    extension: extension.clone(),
+                })
+                .collect(),
         }
     }
 
@@ -1044,6 +1163,8 @@ impl Session {
         // Pinned images belong to the document's work: they go with it.
         self.images.clear_all();
         self.last_run = None;
+        self.exportable.clear();
+        self.plottable.clear();
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
         }
@@ -1195,6 +1316,8 @@ impl Session {
             || !target.exists()
             || (overwrite && self.disk_status_of(&target)? != DiskStatus::Unchanged);
         if rewritten {
+            self.workflow.requires =
+                ov_engine::requirements::requirements(&self.workflow, &self.registry);
             let text = self.workflow.to_json()?;
             ov_engine::write_replacing(&target, &text).map_err(|source| {
                 WorkflowFileError::Write {
@@ -1711,6 +1834,7 @@ impl Session {
                 resources: self.resources.clone(),
                 progress: Some(progress),
                 debug: request.debug.clone(),
+                diagnostics: request.diagnostics,
             },
         ))
     }
@@ -1728,9 +1852,19 @@ impl Session {
         self.images.clear();
         self.pause_images.clear();
         self.raster_budget = (0, 0);
+        self.exportable.clear();
+        self.plottable.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
-            let view = self.output_view(port, &value);
+            let mut view = self.output_view(port.clone(), &value);
+            view.plots = self.registry.plot_entries(&value);
+            if !view.plots.is_empty() {
+                self.plottable
+                    .insert((node.clone(), port.clone()), value.clone());
+            }
+            if view.resource.is_some() {
+                self.exportable.insert((node.clone(), port), value);
+            }
             node_outputs.entry(node).or_default().push(view);
         }
         let mut report = outcome.report;
@@ -1827,18 +1961,47 @@ impl Session {
         }
         // A placement that cannot be worked out is reported like an
         // overlay that cannot be drawn.
-        let (placement, overlay_error) = match self.registry.placement_of(value) {
+        let own = match value {
+            Value::Optional(optional) => {
+                optional.value().and_then(|v| self.registry.placement_of(v))
+            }
+            _ => self.registry.placement_of(value),
+        };
+        let (placement, mut overlay_error) = match own {
             Some(Ok(placement)) => (Some(placement), overlay_error),
             Some(Err(error)) => (None, overlay_error.or(Some(error))),
             None => (None, overlay_error),
         };
+        let mut placements = Vec::new();
+        if let Some(list) = value.as_list() {
+            for (index, item) in list.items().iter().enumerate().take(MAX_ITEM_PLACEMENTS) {
+                match self.registry.placement_of(item) {
+                    Some(Ok(placement)) => placements.push(ItemPlacement {
+                        index: index as u32,
+                        placement,
+                    }),
+                    Some(Err(error)) => {
+                        overlay_error.get_or_insert(error);
+                    }
+                    None => {}
+                }
+            }
+        }
+        let resource = value
+            .value_type()
+            .id()
+            .and_then(|id| self.registry.resource_format(id))
+            .map(|f| f.format.format.clone());
         OutputView {
             port,
             value: value.summary(),
             image,
             overlays,
+            plots: Vec::new(),
             overlay_error,
             placement,
+            placements,
+            resource,
         }
     }
 
@@ -2039,38 +2202,53 @@ impl Session {
             .get(image)
             .ok_or(SessionError::StaleImage(image))?;
         let mut found = Vec::new();
+        for mut candidate in self.run_placements() {
+            let placement = &candidate.placement;
+            if placement.from != frame || placement.to != pixels.frame() {
+                continue;
+            }
+            candidate.problem = placement
+                .source
+                .filter(|source| *source != pixels.source())
+                .map(|_| {
+                    Diagnostic::error(
+                        "stale-fixture",
+                        format!(
+                            "`{}` was found in another acquisition than this image",
+                            candidate.label()
+                        ),
+                    )
+                });
+            found.push(candidate);
+        }
+        Ok(found)
+    }
+
+    /// Every pose of the last run: the outputs that are poses and the
+    /// poses among the items of list outputs, without problems.
+    fn run_placements(&self) -> Vec<PlacementCandidate> {
+        let mut found = Vec::new();
         let Some(run) = &self.last_run else {
-            return Ok(found);
+            return found;
         };
         for (node, outputs) in &run.node_outputs {
             for output in outputs {
-                let Some(placement) = &output.placement else {
-                    continue;
-                };
-                if placement.from != frame || placement.to != pixels.frame() {
-                    continue;
-                }
-                let problem = placement
-                    .source
-                    .filter(|source| *source != pixels.source())
-                    .map(|_| {
-                        Diagnostic::error(
-                            "stale-fixture",
-                            format!(
-                                "`{node}.{}` was found in another acquisition than this image",
-                                output.port
-                            ),
-                        )
-                    });
-                found.push(PlacementCandidate {
+                let candidate = |index, placement: &Placement| PlacementCandidate {
                     node: node.clone(),
                     port: output.port.clone(),
+                    index,
                     placement: placement.clone(),
-                    problem,
-                });
+                    problem: None,
+                };
+                if let Some(placement) = &output.placement {
+                    found.push(candidate(None, placement));
+                }
+                for item in &output.placements {
+                    found.push(candidate(Some(item.index), &item.placement));
+                }
             }
         }
-        Ok(found)
+        found
     }
 
     /// Prepares, executes and stores a run on the calling thread.
@@ -2104,6 +2282,156 @@ impl Session {
 
     pub fn last_run(&self) -> Option<&RunView> {
         self.last_run.as_ref()
+    }
+
+    /// A path as the document's files are found: relative to the workflow's
+    /// folder (or the working folder for a document never saved).
+    fn document_path(&self, path: &Path) -> PathBuf {
+        match self.path.as_deref().and_then(Path::parent) {
+            Some(folder) if path.is_relative() => folder.join(path),
+            _ => path.to_path_buf(),
+        }
+    }
+
+    /// Saves output `port` of node `node` from the last run as resource
+    /// files at `path` (ADR 0042, `ov_engine::export_resource`): the same
+    /// operation as `ov resource export` and the MCP tool. The value must
+    /// still be held: it is released when the next run finishes or the
+    /// document changes (`resource-unavailable`).
+    pub fn export_output(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        path: &Path,
+        overwrite: ov_engine::Overwrite,
+    ) -> Result<ov_engine::ResourceInfo, SessionError> {
+        let Some(value) = self.exportable.get(&(node.clone(), port.clone())) else {
+            let why = if self.last_run.is_none() {
+                "no run has produced it"
+            } else {
+                "the last run did not produce a value there that can be saved; results are \
+                 released when the next run finishes"
+            };
+            return Err(SessionError::Resource(ov_core::ResourceError::new(
+                "resource-unavailable",
+                format!("output `{port}` of `{node}` is not available to save: {why}"),
+            )));
+        };
+        ov_engine::export_resource(&self.registry, value, &self.document_path(path), overwrite)
+            .map_err(SessionError::Resource)
+    }
+
+    /// Plot `index` of output `port` of `node` of the last run (its
+    /// `OutputView::plots`), bounded for display (ADR 0043). The value
+    /// itself is unchanged; a decimated series says how long it is.
+    pub fn output_plot(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        index: u32,
+    ) -> Result<ov_core::Plot, SessionError> {
+        let Some(value) = self.plottable.get(&(node.clone(), port.clone())) else {
+            return Err(SessionError::Plot {
+                code: "plot-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` has no plot in the last run; results are \
+                     released when the next run finishes"
+                ),
+            });
+        };
+        let entries = self.registry.plot_entries(value);
+        if index as usize >= entries.len() {
+            return Err(SessionError::Plot {
+                code: "plot-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` has {} plots, none at {index}",
+                    entries.len()
+                ),
+            });
+        }
+        self.registry
+            .plot_of(value, index)
+            .map_err(|message| SessionError::Plot {
+                code: "plot-failed",
+                message,
+            })
+    }
+
+    /// Reads and checks a resource file completely and describes it.
+    pub fn inspect_resource(&self, path: &Path) -> Result<ov_engine::ResourceInfo, SessionError> {
+        ov_engine::inspect_resource(&self.registry, &self.document_path(path))
+            .map_err(SessionError::Resource)
+    }
+
+    /// What referencing a resource file from the document takes: the file
+    /// is checked first, then the commands that add its format's loader
+    /// node reading that path are returned, for the frontend to apply as
+    /// one change. Nothing is changed here. `no-resource-loader` when the
+    /// format names no loader node.
+    pub fn reference_resource(&self, path: &Path) -> Result<ResourceReference, SessionError> {
+        let full = self.document_path(path);
+        let info =
+            ov_engine::inspect_resource(&self.registry, &full).map_err(SessionError::Resource)?;
+        let Some(loader) = info.format.loader.clone() else {
+            return Err(SessionError::Resource(ov_core::ResourceError::new(
+                "no-resource-loader",
+                format!(
+                    "{} files have no loader node to reference them",
+                    info.format.format
+                ),
+            )));
+        };
+        let folder = self.path.as_deref().and_then(Path::parent);
+        let shown = match folder.and_then(|f| full.strip_prefix(f).ok()) {
+            Some(relative) => relative.to_string_lossy().replace('\\', "/"),
+            None => full.to_string_lossy().into_owned(),
+        };
+        let stem: String = info
+            .summary
+            .name
+            .clone()
+            .unwrap_or_else(|| "resource".into())
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let base = format!("{}_model", stem.trim_matches('_'));
+        let base = if base.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit()) {
+            base
+        } else {
+            format!("r{base}")
+        };
+        let taken = |id: &str| self.workflow.nodes.keys().any(|n| n.as_str() == id);
+        let mut candidate = base.clone();
+        let mut n = 2;
+        while taken(&candidate) {
+            candidate = format!("{base}_{n}");
+            n += 1;
+        }
+        let node = NodeId::new(candidate).map_err(|e| {
+            SessionError::Resource(ov_core::ResourceError::new(
+                "invalid-resource-name",
+                e.to_string(),
+            ))
+        })?;
+        let commands = vec![
+            EditCommand::AddNode {
+                node_type: loader.node,
+                id: Some(node.clone()),
+                position: None,
+            },
+            EditCommand::SetBinding {
+                node: node.clone(),
+                port: loader.path,
+                binding: Some(Binding::Const(Literal::String(shown.clone()))),
+            },
+        ];
+        Ok(ResourceReference {
+            info,
+            node,
+            path: shown,
+            commands,
+        })
     }
 
     /// The image behind a handle from the most recent run. Cloning the
@@ -2146,15 +2474,139 @@ impl Session {
 
     /// How image `a` relates to image `b` in space (linked views): see
     /// [`crate::spatial::relate`].
+    ///
+    /// Images that are not related through their pixels or a shared frame
+    /// may be related through a pose of the last run that places one
+    /// image's frame in the other's and was found in the acquisition it
+    /// maps into (a pattern match: model frame → searched image). When
+    /// every such pose relates them the same way, the relation is `placed`
+    /// through it (`via`); when they disagree (several matches), the images
+    /// stay unrelated with `ambiguous-placement` and the `candidates`, of
+    /// which one is chosen with [`Session::relate_images_through`].
     pub fn relate_images(
         &self,
         a: ImageHandle,
         b: ImageHandle,
     ) -> Result<crate::spatial::ImageRelation, SessionError> {
-        Ok(crate::spatial::relate(
-            &self.image_info(a)?,
-            &self.image_info(b)?,
-        ))
+        use crate::spatial::{RelationKind, relate, relate_through, unrelated};
+        let (ia, ib) = (self.image_info(a)?, self.image_info(b)?);
+        let mut relation = relate(&ia, &ib);
+        let unregistered = relation.problem.as_ref().is_some_and(|p| {
+            matches!(
+                p.code.as_str(),
+                "images-not-registered" | "no-frame-relationship"
+            )
+        });
+        if relation.kind != RelationKind::Unrelated || !unregistered {
+            return Ok(relation);
+        }
+        let (fitting, stale) = self.placements_between(&ia, &ib);
+        let Some((first, map)) = fitting.first().cloned() else {
+            relation.candidates = stale;
+            return Ok(relation);
+        };
+        let agree = fitting.iter().all(|(_, other)| same_map(&map, other));
+        let mut distinct: Vec<ov_core::Affine2> = Vec::new();
+        for (_, other) in &fitting {
+            if !distinct.iter().any(|seen| same_map(seen, other)) {
+                distinct.push(*other);
+            }
+        }
+        let candidates: Vec<_> = fitting.into_iter().map(|(c, _)| c).collect();
+        if agree {
+            let mut placed = relate_through(&ia, &ib, &first.placement);
+            placed.via = Some(first);
+            placed.candidates = candidates;
+            return Ok(placed);
+        }
+        let mut ambiguous = unrelated(
+            "ambiguous-placement",
+            format!(
+                "the last run relates these images in {} different ways ({} poses: {}): choose one",
+                distinct.len(),
+                candidates.len(),
+                candidates
+                    .iter()
+                    .take(4)
+                    .map(PlacementCandidate::label)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
+        ambiguous.candidates = candidates;
+        Ok(ambiguous)
+    }
+
+    /// How image `a` relates to image `b` through one pose of the last run:
+    /// output `port` of `node`, or item `index` of it. The pose must place
+    /// one image's frame in the other's and have been found in the
+    /// acquisition it maps into; otherwise the relation is `unrelated` with
+    /// the reason (`unknown-placement`, `placement-not-between-images`,
+    /// `stale-fixture`, `invalid-placement`).
+    /// The poses of the last run between the frames of `a` and `b`: those
+    /// that relate them (with the pixel map they give) and those found in
+    /// another acquisition (with `stale-fixture`).
+    fn placements_between(
+        &self,
+        a: &ImageInfo,
+        b: &ImageInfo,
+    ) -> (
+        Vec<(PlacementCandidate, ov_core::Affine2)>,
+        Vec<PlacementCandidate>,
+    ) {
+        use crate::spatial::{placement_fits, relate_through};
+        let (mut fitting, mut stale) = (Vec::new(), Vec::new());
+        for mut candidate in self.run_placements() {
+            match placement_fits(a, b, &candidate.placement) {
+                None => {}
+                Some(Ok(())) => {
+                    if let Some(map) = relate_through(a, b, &candidate.placement).a_to_b {
+                        fitting.push((candidate, map));
+                    }
+                }
+                Some(Err(problem)) => {
+                    candidate.problem = Some(Diagnostic::error("stale-fixture", problem.message));
+                    stale.push(candidate);
+                }
+            }
+        }
+        (fitting, stale)
+    }
+
+    pub fn relate_images_through(
+        &self,
+        a: ImageHandle,
+        b: ImageHandle,
+        node: &NodeId,
+        port: &PortId,
+        index: Option<u32>,
+    ) -> Result<crate::spatial::ImageRelation, SessionError> {
+        let (ia, ib) = (self.image_info(a)?, self.image_info(b)?);
+        let Some(candidate) = self
+            .run_placements()
+            .into_iter()
+            .find(|c| &c.node == node && &c.port == port && c.index == index)
+        else {
+            return Ok(crate::spatial::unrelated(
+                "unknown-placement",
+                format!(
+                    "the last run has no pose at `{node}.{port}`{}",
+                    index.map(|i| format!("[{i}]")).unwrap_or_default()
+                ),
+            ));
+        };
+        let mut relation = crate::spatial::relate_through(&ia, &ib, &candidate.placement);
+        if relation.problem.is_none() {
+            relation.via = Some(candidate);
+            // The others to choose from, as `relate_images` lists them.
+            relation.candidates = self
+                .placements_between(&ia, &ib)
+                .0
+                .into_iter()
+                .map(|(c, _)| c)
+                .collect();
+        }
+        Ok(relation)
     }
 
     /// What can be measured physically in an image: see
@@ -2288,4 +2740,25 @@ fn defined_ports(
         )
         .map_or(0, |d| ports(&d)),
     }
+}
+
+impl PlacementCandidate {
+    /// `node.port`, or `node.port[index]` for an item of a list.
+    pub fn label(&self) -> String {
+        match self.index {
+            Some(index) => format!("{}.{}[{index}]", self.node, self.port),
+            None => format!("{}.{}", self.node, self.port),
+        }
+    }
+}
+
+/// Two pixel maps that agree to well under a pixel.
+fn same_map(a: &ov_core::Affine2, b: &ov_core::Affine2) -> bool {
+    let linear = [(a.a, b.a), (a.b, b.b), (a.c, b.c), (a.d, b.d)];
+    linear
+        .iter()
+        .all(|(x, y)| (x - y).abs() <= 1e-9 * (1.0 + x.abs()))
+        && [(a.tx, b.tx), (a.ty, b.ty)]
+            .iter()
+            .all(|(x, y)| (x - y).abs() <= 1e-6 * (1.0 + x.abs()))
 }

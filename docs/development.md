@@ -91,11 +91,33 @@ files opt out with a crate-level `allow`).
 | tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
 | rmcp 3.12 (`server`, `transport-io`; `client`, `transport-child-process` in tests and examples) | mcp | the official Rust MCP SDK (modelcontextprotocol/rust-sdk); protocol versions to 2026-07-28 | Apache-2.0 |
 | tokio (`rt-multi-thread`, `macros`, `io-std`, `sync`; `process`, `time` in tests) | mcp | async runtime that rmcp needs | MIT |
+| opencv 0.102 (optional, `native` feature; only `imgproc`) | opencv | Rust bindings to OpenCV, generated with libclang at build time | MIT |
+| rxing 0.9.4 (features qrcode, datamatrix, oned, decoders, encoders, multi_barcode_readers, encoding_rs) | codes | decoding QR, Data Matrix and 1D codes (ADR 0044) | Apache-2.0 |
 
 `ov-mcp` brings 55 crates that the CLI does not use, all under MIT,
 Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `Zlib OR Apache-2.0 OR
 MIT` or `(MIT OR Apache-2.0) AND Unicode-3.0` (checked with
 `cargo tree -p ov-mcp -f '{p} | {l}'`, December 2026).
+
+The `native` feature of `ov-opencv` brings 34 crates besides `opencv` that `ov-core` does not use (build and normal dependencies), all under MIT,
+Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `CC0-1.0 OR MIT-0 OR
+Apache-2.0` or `(MIT OR Apache-2.0) AND Unicode-3.0` (`cargo tree -p
+ov-opencv --features native -e normal,build -f '{p} | {l}'`, December 2026).
+
+`rxing` brings about 30 further crates (num, regex, encoding_rs, chrono,
+unicode-segmentation and their dependencies) under MIT, Apache-2.0,
+Unlicense, BSD-3-Clause (encoding_rs data), Unicode-3.0 (unicode-ident) and
+BSL-1.0 (ryu, alternatively Apache-2.0) — all compatible with Apache-2.0
+(checked with `cargo metadata` on 2026-12-10).
+
+Native libraries of a build with OpenCV (`native/opencv/vcpkg.json`, linked
+statically; a distributed binary carries their notices, docs/opencv.md):
+
+| Library | Version | Why | Licence |
+| --- | --- | --- | --- |
+| OpenCV (core, imgproc, …) | 4.14.0 | the operations behind `opencv.*` nodes | Apache-2.0, with BSD-style notices for bundled code |
+| quirc | from the vcpkg baseline | QR-code decoding inside OpenCV | ISC |
+| zlib | 1.4 | compression inside OpenCV's core | Zlib |
 
 Frontend packages (`apps/desktop/package.json`):
 

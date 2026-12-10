@@ -10,7 +10,7 @@ use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cancel::CancellationToken;
 use crate::id::{NodeId, NodeTypeId, PortId, SubgraphId};
@@ -30,6 +30,45 @@ pub struct InputDefinition {
     #[serde(rename = "type")]
     pub ty: Type,
     pub default: Option<Literal>,
+    /// A setting most uses leave at its default: editors fold it away with
+    /// the other advanced settings. It is an ordinary input in every other
+    /// respect.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub advanced: bool,
+    /// For an `Int` or `Float` input: the values it accepts. A constant
+    /// outside it is an error of the workflow (`value-out-of-range`); a
+    /// connected value is checked by the node when it runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub range: Option<NumberRange>,
+}
+
+/// The values a numeric input accepts, bounds included. Either bound may be
+/// absent.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct NumberRange {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+}
+
+impl NumberRange {
+    /// Whether `value` lies in the range.
+    pub fn contains(&self, value: f64) -> bool {
+        self.min.is_none_or(|min| value >= min) && self.max.is_none_or(|max| value <= max)
+    }
+}
+
+impl std::fmt::Display for NumberRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match (self.min, self.max) {
+            (Some(min), Some(max)) => write!(f, "between {min} and {max}"),
+            (Some(min), None) => write!(f, "at least {min}"),
+            (None, Some(max)) => write!(f, "at most {max}"),
+            (None, None) => write!(f, "any number"),
+        }
+    }
 }
 
 impl InputDefinition {
@@ -40,7 +79,21 @@ impl InputDefinition {
             description: String::new(),
             ty: ty.into(),
             default: None,
+            advanced: false,
+            range: None,
         }
+    }
+
+    /// Marks the input as an advanced setting (see [`InputDefinition::advanced`]).
+    pub fn advanced(mut self) -> Self {
+        self.advanced = true;
+        self
+    }
+
+    /// Restricts a numeric input to `min..=max` (either may be `None`).
+    pub fn with_range(mut self, min: Option<f64>, max: Option<f64>) -> Self {
+        self.range = Some(NumberRange { min, max });
+        self
     }
 
     pub fn with_default(mut self, default: Literal) -> Self {
@@ -64,6 +117,13 @@ pub struct OutputDefinition {
     /// May contain the node definition's type parameters.
     #[serde(rename = "type")]
     pub ty: Type,
+    /// The least [`DiagnosticLevel`] at which the node fills this output;
+    /// `None`: a result, always filled. Below that level the node sets
+    /// the output to its empty value (an empty list, an absent optional)
+    /// and its results do not change (ADR 0045).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub diagnostic: Option<DiagnosticLevel>,
 }
 
 impl OutputDefinition {
@@ -73,12 +133,51 @@ impl OutputDefinition {
             display_name: display_name.into(),
             description: String::new(),
             ty: ty.into(),
+            diagnostic: None,
         }
     }
 
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
         self
+    }
+
+    /// Marks the output as diagnostic: filled only at `level` or above
+    /// (see [`ExecContext::diagnostics`]).
+    pub fn diagnostic(mut self, level: DiagnosticLevel) -> Self {
+        self.diagnostic = Some(level);
+        self
+    }
+}
+
+/// How much diagnostic output a run asks nodes for (ADR 0045). Results
+/// never depend on it: only outputs marked
+/// [`OutputDefinition::diagnostic`] do, and a node may skip the work
+/// behind them. The default is `Full`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagnosticLevel {
+    /// Results only: the cheapest run (production).
+    Off,
+    /// Light diagnostics: what places and summarises (caliper regions,
+    /// counts).
+    Summary,
+    /// Everything a node can show (per-caliper profiles, intermediate
+    /// images).
+    #[default]
+    Full,
+}
+
+impl DiagnosticLevel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DiagnosticLevel::Off => "off",
+            DiagnosticLevel::Summary => "summary",
+            DiagnosticLevel::Full => "full",
+        }
     }
 }
 
@@ -334,6 +433,7 @@ pub struct ExecContext<'a> {
     resources: Option<&'a Resources>,
     resources_refused: bool,
     overlays: Option<&'a OverlayResolver>,
+    diagnostics: DiagnosticLevel,
 }
 
 impl<'a> ExecContext<'a> {
@@ -355,7 +455,22 @@ impl<'a> ExecContext<'a> {
             resources: None,
             resources_refused: false,
             overlays: None,
+            diagnostics: DiagnosticLevel::Full,
         }
+    }
+
+    /// Sets how much diagnostic output the run asks for.
+    pub fn with_diagnostics(mut self, level: DiagnosticLevel) -> Self {
+        self.diagnostics = level;
+        self
+    }
+
+    /// How much diagnostic output the run asks for (`Full` unless the host
+    /// says otherwise). A node fills an output marked diagnostic at level
+    /// `l` only when `ctx.diagnostics() >= l`, and never lets the level
+    /// change its other outputs.
+    pub fn diagnostics(&self) -> DiagnosticLevel {
+        self.diagnostics
     }
 
     /// Lets the node resolve how values are drawn ([`ExecContext::overlays_of`]).

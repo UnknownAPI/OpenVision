@@ -9,10 +9,10 @@ use std::any::Any;
 use std::sync::Arc;
 
 use ov_core::{
-    ColorMap, CustomValue, ExecContext, GradientStop, Image, InputDefinition, NodeDefinition,
-    NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition, PixelFormat, PortId,
-    RasterInterpolation, RasterKind, RasterOverlay, Registrar, Type, TypeDefinition, TypeId,
-    TypeParameter, TypeVarId, Value, core_types, stateless,
+    ColorMap, CustomValue, DiagnosticLevel, ExecContext, GradientStop, Image, InputDefinition,
+    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
+    PixelFormat, PortId, RasterInterpolation, RasterKind, RasterOverlay, Registrar, Type,
+    TypeDefinition, TypeId, TypeParameter, TypeVarId, Value, core_types, stateless,
 };
 
 pub const CONTRAST_MAP: TypeId = TypeId::from_static("example.contrast_map");
@@ -61,8 +61,9 @@ impl CustomValue for ContrastMap {
     }
 }
 
-/// The largest absolute difference to the right and lower neighbour.
-pub fn contrast(image: &Image) -> Result<Image, NodeError> {
+/// The largest absolute difference to the neighbours `reach` pixels to the
+/// right and below (clamped at the border).
+pub fn contrast(image: &Image, reach: usize) -> Result<Image, NodeError> {
     if image.format() != PixelFormat::Gray8 {
         return Err(NodeError::invalid_input(format!(
             "the contrast map needs an 8-bit gray image, not {}",
@@ -74,10 +75,10 @@ pub fn contrast(image: &Image) -> Result<Image, NodeError> {
     let mut data = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         let row = image.row(y);
-        let below = image.row((y + 1).min(h - 1));
+        let below = image.row((y + reach).min(h - 1));
         for x in 0..w {
             let v = i16::from(row[x]);
-            let right = i16::from(row[(x + 1).min(w - 1)]);
+            let right = i16::from(row[(x + reach).min(w - 1)]);
             let down = i16::from(below[x]);
             let value = f32::from((v - right).abs().max((v - down).abs()));
             data.extend_from_slice(&value.to_le_bytes());
@@ -94,8 +95,45 @@ pub fn contrast(image: &Image) -> Result<Image, NodeError> {
 
 fn contrast_map(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let image: Image = ctx.input("image")?;
-    let field = contrast(&image)?;
+    let reach: i64 = ctx.input("reach")?;
+    // The declared range covers constants; a connected value is checked here.
+    let reach = usize::try_from(reach)
+        .ok()
+        .filter(|r| (1..=8).contains(r))
+        .ok_or_else(|| {
+            NodeError::invalid_input(format!("reach must be between 1 and 8, not {reach}"))
+                .with_code("value-out-of-range")
+        })?;
+    let field = contrast(&image, reach)?;
+    // A diagnostic output (ADR 0045): computed only when the run asks for
+    // full diagnostics; the map never depends on it.
+    let histogram = if ctx.diagnostics() >= DiagnosticLevel::Full {
+        histogram(&field)
+    } else {
+        Vec::new()
+    };
+    ctx.set_output(
+        "histogram",
+        Value::list(
+            core_types::INT.into(),
+            histogram.into_iter().map(Value::Int).collect(),
+        )
+        .map_err(|e| NodeError::internal(e.to_string()))?,
+    )?;
     ctx.set_output("map", Value::Custom(Arc::new(ContrastMap { field })))
+}
+
+/// Pixels per contrast band of 16 gray levels (16 bands).
+pub fn histogram(field: &Image) -> Vec<i64> {
+    let mut bins = vec![0i64; 16];
+    for y in 0..field.height() {
+        for x in 0..field.width() {
+            if let Some(v) = field.float_at(x, y) {
+                bins[((v.max(0.0) as usize) / 16).min(15)] += 1;
+            }
+        }
+    }
+    bins
 }
 
 fn count_drawn(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -144,11 +182,30 @@ pub(crate) fn register(r: &mut Registrar) {
             "Image",
             core_types::IMAGE,
         ))
+        .with_input(
+            InputDefinition::new(PortId::from_static("reach"), "Reach", core_types::INT)
+                .with_default(Literal::Int(1))
+                .with_range(Some(1.0), Some(8.0))
+                .advanced()
+                .with_description(
+                    "How far away the compared neighbours are, in pixels: 1 for the \
+                     adjacent ones, more for gradual edges.",
+                ),
+        )
         .with_output(OutputDefinition::new(
             PortId::from_static("map"),
             "Map",
             CONTRAST_MAP,
-        )),
+        ))
+        .with_output(
+            OutputDefinition::new(
+                PortId::from_static("histogram"),
+                "Histogram",
+                Type::list(core_types::INT.into()),
+            )
+            .with_description("Pixels per band of 16 contrast levels; empty below Full.")
+            .diagnostic(DiagnosticLevel::Full),
+        ),
         stateless(contrast_map),
     );
     let t = TypeVarId::from_static("t");
@@ -204,11 +261,25 @@ mod tests {
     #[test]
     fn a_contrast_map_is_drawn_as_a_field_raster_and_renders() {
         let image = Image::from_vec(3, 1, PixelFormat::Gray8, vec![0, 0, 200]).unwrap();
-        let field = contrast(&image).unwrap();
+        let field = contrast(&image, 1).unwrap();
         assert_eq!(field.float_at(1, 0), Some(200.0));
         assert_eq!(field.float_at(0, 0), Some(0.0));
-        let value = Value::Custom(Arc::new(ContrastMap { field }));
+        // Reach 2 compares pixel 0 with pixel 2 directly.
+        assert_eq!(contrast(&image, 2).unwrap().float_at(0, 0), Some(200.0));
+        // The reach is an advanced setting with a declared range.
         let registry = registry();
+        let definition = &registry
+            .node(&NodeTypeId::from_static("example.contrast_map"))
+            .unwrap()
+            .definition;
+        let reach = definition
+            .inputs
+            .iter()
+            .find(|i| i.id.as_str() == "reach")
+            .unwrap();
+        assert!(reach.advanced);
+        assert_eq!(reach.range.unwrap().max, Some(8.0));
+        let value = Value::Custom(Arc::new(ContrastMap { field }));
         let overlays = registry.overlays_of(&value).unwrap();
         let raster = &overlays[0].rasters[0];
         assert_eq!(raster.kind, RasterKind::Field);
@@ -220,6 +291,62 @@ mod tests {
         assert!(rendered.omitted.is_empty());
     }
 
+    /// The histogram is a diagnostic output: filled at Full, empty below,
+    /// and the map is the same either way.
+    #[test]
+    fn the_histogram_is_filled_only_at_full_diagnostics() {
+        let registry = registry();
+        let registered = registry
+            .node(&NodeTypeId::from_static("example.contrast_map"))
+            .unwrap();
+        let image = Image::from_vec(4, 1, PixelFormat::Gray8, vec![0, 0, 200, 200]).unwrap();
+        let run = |level| {
+            let inputs = vec![
+                (PortId::from_static("image"), Value::Image(image.clone())),
+                (PortId::from_static("reach"), Value::Int(1)),
+            ];
+            let mut outputs = Vec::new();
+            let cancel = CancellationToken::new();
+            let mut ctx =
+                ExecContext::new(&inputs, &mut outputs, &cancel, std::path::Path::new("."))
+                    .with_diagnostics(level);
+            registered
+                .factory
+                .create()
+                .unwrap()
+                .execute(&mut ctx)
+                .unwrap();
+            outputs
+        };
+        let full = run(DiagnosticLevel::Full);
+        let off = run(DiagnosticLevel::Off);
+        let histogram = |o: &[(PortId, Value)]| {
+            o.iter()
+                .find(|(p, _)| p.as_str() == "histogram")
+                .unwrap()
+                .1
+                .as_list()
+                .unwrap()
+                .len()
+        };
+        assert_eq!(histogram(&full), 16);
+        assert_eq!(histogram(&off), 0);
+        let map = |o: &[(PortId, Value)]| {
+            let Value::Custom(c) = &o.iter().find(|(p, _)| p.as_str() == "map").unwrap().1 else {
+                panic!()
+            };
+            c.display()
+        };
+        assert_eq!(map(&full), map(&off));
+        let output = registered
+            .definition
+            .outputs
+            .iter()
+            .find(|o| o.id.as_str() == "histogram")
+            .unwrap();
+        assert_eq!(output.diagnostic, Some(DiagnosticLevel::Full));
+    }
+
     #[test]
     fn a_node_resolves_how_any_value_is_drawn() {
         let registry = registry();
@@ -229,7 +356,7 @@ mod tests {
         let mut node = registered.factory.create().unwrap();
         let image = Image::from_vec(2, 1, PixelFormat::Gray8, vec![0, 9]).unwrap();
         let value = Value::Custom(Arc::new(ContrastMap {
-            field: contrast(&image).unwrap(),
+            field: contrast(&image, 1).unwrap(),
         }));
         let inputs = vec![(PortId::from_static("value"), value)];
         let mut outputs = Vec::new();

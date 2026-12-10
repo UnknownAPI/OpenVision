@@ -1,0 +1,1851 @@
+{
+  "format": "openvision.opencv-coverage-report",
+  "format_version": 1,
+  "modules": {
+    "calib3d": {
+      "class_status": {},
+      "classes": 5,
+      "function_status": {
+        "RQDecomp3x3": {
+          "status": "not assessed"
+        },
+        "Rodrigues": {
+          "status": "not assessed"
+        },
+        "calibrateCamera": {
+          "status": "not assessed"
+        },
+        "calibrateCameraRO": {
+          "status": "not assessed"
+        },
+        "calibrateHandEye": {
+          "status": "not assessed"
+        },
+        "calibrateRobotWorldHandEye": {
+          "status": "not assessed"
+        },
+        "calibrationMatrixValues": {
+          "status": "not assessed"
+        },
+        "checkChessboard": {
+          "status": "not assessed"
+        },
+        "composeRT": {
+          "status": "not assessed"
+        },
+        "computeCorrespondEpilines": {
+          "status": "not assessed"
+        },
+        "convertPointsFromHomogeneous": {
+          "status": "not assessed"
+        },
+        "convertPointsHomogeneous": {
+          "status": "not assessed"
+        },
+        "convertPointsToHomogeneous": {
+          "status": "not assessed"
+        },
+        "correctMatches": {
+          "status": "not assessed"
+        },
+        "decomposeEssentialMat": {
+          "status": "not assessed"
+        },
+        "decomposeHomographyMat": {
+          "status": "not assessed"
+        },
+        "decomposeProjectionMatrix": {
+          "status": "not assessed"
+        },
+        "drawChessboardCorners": {
+          "status": "not assessed"
+        },
+        "drawFrameAxes": {
+          "status": "not assessed"
+        },
+        "estimateAffine2D": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "estimateAffine3D": {
+          "status": "not assessed"
+        },
+        "estimateAffinePartial2D": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "estimateChessboardSharpness": {
+          "status": "not assessed"
+        },
+        "estimateTranslation2D": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "estimateTranslation3D": {
+          "status": "not assessed"
+        },
+        "filterHomographyDecompByVisibleRefpoints": {
+          "status": "not assessed"
+        },
+        "filterSpeckles": {
+          "status": "not assessed"
+        },
+        "find4QuadCornerSubpix": {
+          "status": "not assessed"
+        },
+        "findChessboardCorners": {
+          "status": "not assessed"
+        },
+        "findChessboardCornersSB": {
+          "status": "not assessed"
+        },
+        "findCirclesGrid": {
+          "status": "not assessed"
+        },
+        "findEssentialMat": {
+          "status": "not assessed"
+        },
+        "findFundamentalMat": {
+          "status": "not assessed"
+        },
+        "findHomography": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "fisheye::calibrate": {
+          "status": "not assessed"
+        },
+        "fisheye::distortPoints": {
+          "status": "not assessed"
+        },
+        "fisheye::estimateNewCameraMatrixForUndistortRectify": {
+          "status": "not assessed"
+        },
+        "fisheye::initUndistortRectifyMap": {
+          "status": "not assessed"
+        },
+        "fisheye::projectPoints": {
+          "status": "not assessed"
+        },
+        "fisheye::solvePnP": {
+          "status": "not assessed"
+        },
+        "fisheye::solvePnPRansac": {
+          "status": "not assessed"
+        },
+        "fisheye::stereoCalibrate": {
+          "status": "not assessed"
+        },
+        "fisheye::stereoRectify": {
+          "status": "not assessed"
+        },
+        "fisheye::undistortImage": {
+          "status": "not assessed"
+        },
+        "fisheye::undistortPoints": {
+          "status": "not assessed"
+        },
+        "getDefaultNewCameraMatrix": {
+          "status": "not assessed"
+        },
+        "getOptimalNewCameraMatrix": {
+          "status": "not assessed"
+        },
+        "getValidDisparityROI": {
+          "status": "not assessed"
+        },
+        "initCameraMatrix2D": {
+          "status": "not assessed"
+        },
+        "initInverseRectificationMap": {
+          "status": "not assessed"
+        },
+        "initUndistortRectifyMap": {
+          "status": "not assessed"
+        },
+        "initWideAngleProjMap": {
+          "status": "not assessed"
+        },
+        "matMulDeriv": {
+          "status": "not assessed"
+        },
+        "projectPoints": {
+          "status": "not assessed"
+        },
+        "recoverPose": {
+          "status": "not assessed"
+        },
+        "rectify3Collinear": {
+          "status": "not assessed"
+        },
+        "reprojectImageTo3D": {
+          "status": "not assessed"
+        },
+        "sampsonDistance": {
+          "status": "not assessed"
+        },
+        "solveP3P": {
+          "status": "not assessed"
+        },
+        "solvePnP": {
+          "status": "not assessed"
+        },
+        "solvePnPGeneric": {
+          "status": "not assessed"
+        },
+        "solvePnPRansac": {
+          "status": "not assessed"
+        },
+        "solvePnPRefineLM": {
+          "status": "not assessed"
+        },
+        "solvePnPRefineVVS": {
+          "status": "not assessed"
+        },
+        "stereoCalibrate": {
+          "status": "not assessed"
+        },
+        "stereoRectify": {
+          "status": "not assessed"
+        },
+        "stereoRectifyUncalibrated": {
+          "status": "not assessed"
+        },
+        "triangulatePoints": {
+          "status": "not assessed"
+        },
+        "undistort": {
+          "status": "not assessed"
+        },
+        "undistortImagePoints": {
+          "status": "not assessed"
+        },
+        "undistortPoints": {
+          "status": "not assessed"
+        },
+        "validateDisparity": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 72,
+      "overloads": 98
+    },
+    "core": {
+      "class_status": {},
+      "classes": 52,
+      "function_status": {
+        "Cholesky": {
+          "status": "not assessed"
+        },
+        "LU": {
+          "status": "not assessed"
+        },
+        "LUT": {
+          "nodes": [
+            "opencv.core.gamma",
+            "opencv.core.lut"
+          ],
+          "reason": "gamma tables on 8-bit images; arbitrary lookup tables await an array input; custom adapters: Lookup Table: gray8, rgb8, rgba8 through one 256-entry table of 0–255 integers (`invalid-table`)",
+          "status": "generated, partial"
+        },
+        "Mahalanobis": {
+          "status": "not assessed"
+        },
+        "PCABackProject": {
+          "status": "not assessed"
+        },
+        "PCACompute": {
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
+        },
+        "PCAProject": {
+          "status": "not assessed"
+        },
+        "PSNR": {
+          "status": "not assessed"
+        },
+        "SVBackSubst": {
+          "status": "not assessed"
+        },
+        "SVDecomp": {
+          "status": "not assessed"
+        },
+        "abs": {
+          "status": "not assessed"
+        },
+        "absdiff": {
+          "nodes": [
+            "opencv.core.absolute_difference"
+          ],
+          "status": "generated"
+        },
+        "add": {
+          "nodes": [
+            "opencv.core.add"
+          ],
+          "status": "generated"
+        },
+        "addWeighted": {
+          "nodes": [
+            "opencv.core.weighted_sum",
+            "opencv.core.scale_offset"
+          ],
+          "status": "generated"
+        },
+        "batchDistance": {
+          "status": "not assessed"
+        },
+        "bitwise_and": {
+          "nodes": [
+            "opencv.core.bitwise_and"
+          ],
+          "status": "generated"
+        },
+        "bitwise_not": {
+          "nodes": [
+            "opencv.core.bitwise_not"
+          ],
+          "status": "generated"
+        },
+        "bitwise_or": {
+          "nodes": [
+            "opencv.core.bitwise_or"
+          ],
+          "status": "generated"
+        },
+        "bitwise_xor": {
+          "nodes": [
+            "opencv.core.bitwise_xor"
+          ],
+          "status": "generated"
+        },
+        "borderInterpolate": {
+          "status": "not assessed"
+        },
+        "broadcast": {
+          "status": "not assessed"
+        },
+        "calcCovarMatrix": {
+          "status": "not assessed"
+        },
+        "cartToPolar": {
+          "reason": "covered by magnitude and phase (opencv.core.gradient_magnitude, gradient_direction): two nodes with one output each are clearer than one with two",
+          "status": "excluded"
+        },
+        "checkHardwareSupport": {
+          "status": "not assessed"
+        },
+        "checkRange": {
+          "status": "not assessed"
+        },
+        "compare": {
+          "status": "not assessed"
+        },
+        "completeSymm": {
+          "status": "not assessed"
+        },
+        "convertFp16": {
+          "status": "not assessed"
+        },
+        "convertScaleAbs": {
+          "status": "not assessed"
+        },
+        "copyMakeBorder": {
+          "nodes": [
+            "opencv.core.make_border"
+          ],
+          "status": "generated"
+        },
+        "copyTo": {
+          "status": "not assessed"
+        },
+        "countNonZero": {
+          "nodes": [
+            "opencv.core.count_non_zero"
+          ],
+          "reason": "whole image, no region",
+          "status": "generated, partial"
+        },
+        "cubeRoot": {
+          "status": "not assessed"
+        },
+        "dct": {
+          "nodes": [
+            "opencv.core.dct"
+          ],
+          "parameters": "gray8, gray16 or gray32f in, gray32f coefficients in the frame `frequency`; even sizes only (`odd-size`)",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "depthToString": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_MatChannels": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_MatDepth": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_MatType": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_auto": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_false": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_true": {
+          "status": "not assessed"
+        },
+        "determinant": {
+          "status": "not assessed"
+        },
+        "dft": {
+          "nodes": [
+            "opencv.core.dft",
+            "opencv.core.spectrum_magnitude",
+            "opencv.core.frequency_filter"
+          ],
+          "parameters": "complex spectra as two gray32f fields (real, imaginary) in the frame `frequency`; centring and normalisation explicit",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "divide": {
+          "nodes": [
+            "opencv.core.divide"
+          ],
+          "status": "generated"
+        },
+        "eigen": {
+          "status": "not assessed"
+        },
+        "eigenNonSymmetric": {
+          "status": "not assessed"
+        },
+        "error": {
+          "status": "not assessed"
+        },
+        "exp": {
+          "status": "not assessed"
+        },
+        "extractChannel": {
+          "nodes": [
+            "opencv.core.extract_channel"
+          ],
+          "status": "generated"
+        },
+        "fastAtan2": {
+          "status": "not assessed"
+        },
+        "findNonZero": {
+          "status": "not assessed"
+        },
+        "flip": {
+          "nodes": [
+            "opencv.core.flip"
+          ],
+          "status": "generated"
+        },
+        "flipND": {
+          "status": "not assessed"
+        },
+        "gemm": {
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
+        },
+        "getBuildInformation": {
+          "status": "not assessed"
+        },
+        "getCPUFeaturesLine": {
+          "status": "not assessed"
+        },
+        "getCPUTickCount": {
+          "status": "not assessed"
+        },
+        "getDefaultAlgorithmHint": {
+          "status": "not assessed"
+        },
+        "getElemSize": {
+          "status": "not assessed"
+        },
+        "getHardwareFeatureName": {
+          "status": "not assessed"
+        },
+        "getNumThreads": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "getNumberOfCPUs": {
+          "status": "not assessed"
+        },
+        "getOptimalDFTSize": {
+          "status": "not assessed"
+        },
+        "getThreadNum": {
+          "status": "not assessed"
+        },
+        "getTickCount": {
+          "status": "not assessed"
+        },
+        "getTickFrequency": {
+          "status": "not assessed"
+        },
+        "getVersionMajor": {
+          "status": "not assessed"
+        },
+        "getVersionMinor": {
+          "status": "not assessed"
+        },
+        "getVersionRevision": {
+          "status": "not assessed"
+        },
+        "getVersionString": {
+          "status": "not assessed"
+        },
+        "glob": {
+          "status": "not assessed"
+        },
+        "hasNonZero": {
+          "status": "not assessed"
+        },
+        "haveOpenVX": {
+          "status": "not assessed"
+        },
+        "hconcat": {
+          "status": "not assessed"
+        },
+        "idct": {
+          "nodes": [
+            "opencv.core.inverse_dct"
+          ],
+          "parameters": "gray32f coefficients; placed like `like` when given",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "idft": {
+          "nodes": [
+            "opencv.core.inverse_dft"
+          ],
+          "parameters": "real and imaginary gray32f fields; the imaginary residual is an output",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "inRange": {
+          "nodes": [
+            "opencv.core.in_range"
+          ],
+          "status": "generated"
+        },
+        "insertChannel": {
+          "status": "not assessed"
+        },
+        "instr::getFlags": {
+          "status": "not assessed"
+        },
+        "instr::resetTrace": {
+          "status": "not assessed"
+        },
+        "instr::setFlags": {
+          "status": "not assessed"
+        },
+        "instr::setUseInstrumentation": {
+          "status": "not assessed"
+        },
+        "instr::useInstrumentation": {
+          "status": "not assessed"
+        },
+        "invert": {
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
+        },
+        "ipp::getIppErrorLocation": {
+          "status": "not assessed"
+        },
+        "ipp::getIppFeatures": {
+          "status": "not assessed"
+        },
+        "ipp::getIppStatus": {
+          "status": "not assessed"
+        },
+        "ipp::getIppVersion": {
+          "status": "not assessed"
+        },
+        "ipp::setIppStatus": {
+          "status": "not assessed"
+        },
+        "ipp::setUseIPP": {
+          "status": "not assessed"
+        },
+        "ipp::setUseIPP_NotExact": {
+          "status": "not assessed"
+        },
+        "ipp::useIPP": {
+          "status": "not assessed"
+        },
+        "ipp::useIPP_NotExact": {
+          "status": "not assessed"
+        },
+        "kmeans": {
+          "status": "not assessed"
+        },
+        "log": {
+          "status": "not assessed"
+        },
+        "magnitude": {
+          "nodes": [
+            "opencv.core.gradient_magnitude",
+            "opencv.imgproc.colour_distance"
+          ],
+          "reason": "first derivatives only; the kernel gain is not divided out; custom adapters: Colour Distance: ΔE 1976 in Lab or Euclidean RGB to a colour, gray32f field (`invalid-colour`)",
+          "status": "generated, partial"
+        },
+        "max": {
+          "nodes": [
+            "opencv.core.maximum"
+          ],
+          "status": "generated"
+        },
+        "mean": {
+          "nodes": [
+            "opencv.core.mean"
+          ],
+          "reason": "single-channel images, no mask",
+          "status": "generated, partial"
+        },
+        "meanStdDev": {
+          "nodes": [
+            "opencv.core.mean_std_dev",
+            "opencv.core.channel_statistics"
+          ],
+          "reason": "single-channel images, no mask; custom adapters: Channel Statistics: per channel (red first), optional gray8 mask, pixel count; `empty-mask`",
+          "status": "generated, partial"
+        },
+        "merge": {
+          "nodes": [
+            "opencv.core.merge_channels"
+          ],
+          "parameters": "three gray8 planes (and alpha) of one placement to rgb8 or rgba8",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "min": {
+          "nodes": [
+            "opencv.core.minimum"
+          ],
+          "status": "generated"
+        },
+        "minMaxIdx": {
+          "status": "not assessed"
+        },
+        "minMaxLoc": {
+          "nodes": [
+            "opencv.core.min_max"
+          ],
+          "status": "generated"
+        },
+        "mixChannels": {
+          "status": "not assessed"
+        },
+        "mulSpectrums": {
+          "status": "not assessed"
+        },
+        "mulTransposed": {
+          "status": "not assessed"
+        },
+        "multiply": {
+          "nodes": [
+            "opencv.core.multiply",
+            "opencv.imgproc.white_balance"
+          ],
+          "reason": "custom adapters: White Balance: per-channel gains from gray world or a neutral reference mask (`dark-reference`)",
+          "status": "generated"
+        },
+        "noArray": {
+          "status": "not assessed"
+        },
+        "norm": {
+          "nodes": [
+            "opencv.core.norm"
+          ],
+          "reason": "one image, no mask; the norm of a difference is Absolute Difference then Norm",
+          "status": "generated, partial"
+        },
+        "normalize": {
+          "nodes": [
+            "opencv.core.normalize_range"
+          ],
+          "reason": "NORM_MINMAX on single-channel images; other norms and masks not exposed",
+          "status": "generated, partial"
+        },
+        "operatorA": {
+          "status": "not assessed"
+        },
+        "operatorD": {
+          "status": "not assessed"
+        },
+        "operatorEQ": {
+          "status": "not assessed"
+        },
+        "operatorG": {
+          "status": "not assessed"
+        },
+        "operatorGE": {
+          "status": "not assessed"
+        },
+        "operatorL": {
+          "status": "not assessed"
+        },
+        "operatorLE": {
+          "status": "not assessed"
+        },
+        "operatorNE": {
+          "status": "not assessed"
+        },
+        "operatorNOTB": {
+          "status": "not assessed"
+        },
+        "operatorOR": {
+          "status": "not assessed"
+        },
+        "operatorR": {
+          "status": "not assessed"
+        },
+        "operatorS": {
+          "status": "not assessed"
+        },
+        "operatorX": {
+          "status": "not assessed"
+        },
+        "operatorXOR": {
+          "status": "not assessed"
+        },
+        "parallel::for": {
+          "status": "not assessed"
+        },
+        "patchNaNs": {
+          "status": "not assessed"
+        },
+        "perspectiveTransform": {
+          "status": "not assessed"
+        },
+        "phase": {
+          "nodes": [
+            "opencv.core.gradient_direction"
+          ],
+          "reason": "about 0.3° accuracy (OpenCV's fast arctangent)",
+          "status": "generated, partial"
+        },
+        "polarToCart": {
+          "status": "not assessed"
+        },
+        "pow": {
+          "status": "not assessed"
+        },
+        "randShuffle": {
+          "status": "not assessed"
+        },
+        "randn": {
+          "status": "not assessed"
+        },
+        "randu": {
+          "status": "not assessed"
+        },
+        "read": {
+          "status": "not assessed"
+        },
+        "rectangleIntersectionArea": {
+          "status": "not assessed"
+        },
+        "reduce": {
+          "reason": "row or column profiles as one-dimensional arrays",
+          "status": "awaiting type"
+        },
+        "reduceArgMax": {
+          "status": "not assessed"
+        },
+        "reduceArgMin": {
+          "status": "not assessed"
+        },
+        "repeat": {
+          "status": "not assessed"
+        },
+        "rotate": {
+          "nodes": [
+            "opencv.core.rotate_90"
+          ],
+          "status": "generated"
+        },
+        "samples::addSamplesDataSearchPath": {
+          "status": "not assessed"
+        },
+        "samples::addSamplesDataSearchSubDirectory": {
+          "status": "not assessed"
+        },
+        "samples::findFile": {
+          "status": "not assessed"
+        },
+        "samples::findFileOrKeep": {
+          "status": "not assessed"
+        },
+        "scaleAdd": {
+          "status": "not assessed"
+        },
+        "setBreakOnError": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "setIdentity": {
+          "status": "not assessed"
+        },
+        "setNumThreads": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "setRNGSeed": {
+          "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead",
+          "status": "excluded"
+        },
+        "setUseOpenVX": {
+          "status": "not assessed"
+        },
+        "setUseOptimized": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "solve": {
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
+        },
+        "solveCubic": {
+          "status": "not assessed"
+        },
+        "solveLP": {
+          "status": "not assessed"
+        },
+        "solvePoly": {
+          "status": "not assessed"
+        },
+        "sort": {
+          "status": "not assessed"
+        },
+        "sortIdx": {
+          "status": "not assessed"
+        },
+        "split": {
+          "nodes": [
+            "opencv.core.split_channels"
+          ],
+          "parameters": "rgb8 or rgba8 to gray8 planes, red first",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "sqrt": {
+          "status": "not assessed"
+        },
+        "subtract": {
+          "nodes": [
+            "opencv.core.subtract"
+          ],
+          "status": "generated"
+        },
+        "sum": {
+          "status": "not assessed"
+        },
+        "swap": {
+          "status": "not assessed"
+        },
+        "tempfile": {
+          "status": "not assessed"
+        },
+        "terminate": {
+          "status": "not assessed"
+        },
+        "theRNG": {
+          "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead",
+          "status": "excluded"
+        },
+        "trace": {
+          "status": "not assessed"
+        },
+        "transform": {
+          "status": "not assessed"
+        },
+        "transpose": {
+          "nodes": [
+            "opencv.core.transpose"
+          ],
+          "status": "generated"
+        },
+        "transposeND": {
+          "status": "not assessed"
+        },
+        "typeToString": {
+          "status": "not assessed"
+        },
+        "useOpenVX": {
+          "status": "not assessed"
+        },
+        "useOptimized": {
+          "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::copyMatAndDumpNamedArguments": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpBool": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpCString": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpDouble": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpFloat": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputArray": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputArrayOfArrays": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputOutputArray": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInputOutputArrayOfArrays": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInt": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpInt64": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpRange": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpRotatedRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpSizeT": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpString": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpTermCriteria": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVec2i": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVectorOfDouble": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVectorOfInt": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::dumpVectorOfRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::fs::getCacheDirectoryForDownloads": {
+          "reason": "a file-system helper of OpenCV (download cache), not an image operation",
+          "status": "excluded"
+        },
+        "utils::generateVectorOfInt": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::generateVectorOfMat": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::generateVectorOfRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::getThreadID": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::logging::getLogLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::getLogTagLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::getGlobalLogTag": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::replaceWriteLogMessage": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::replaceWriteLogMessageEx": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::writeLogMessage": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::writeLogMessageEx": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::registerLogTag": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::setLogLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::setLogTagLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::nested::testEchoBooleanFunction": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testAsyncArray": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testAsyncException": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testOverloadResolution": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testOverwriteNativeMethod": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testRaiseGeneralException": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testReservedKeywordConversion": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testRotatedRect": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "utils::testRotatedRectVector": {
+          "reason": "a self-test helper of the binding generator, not an image operation",
+          "status": "excluded"
+        },
+        "vconcat": {
+          "status": "not assessed"
+        },
+        "write": {
+          "status": "not assessed"
+        },
+        "writeScalar": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 220,
+      "overloads": 336
+    },
+    "features2d": {
+      "class_status": {
+        "AKAZE": {
+          "nodes": [
+            "opencv.features2d.akaze"
+          ],
+          "parameters": "MLDB full size (486 bits), 3 channels, PM_G2 diffusivity; threshold, octaves, layers, max points",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "BFMatcher": {
+          "reason": "exact brute-force matching (Hamming, L2, L1, cosine; kNN, ratio test, cross-check) is std.features.match in Rust: deterministic, bounded and available without OpenCV",
+          "status": "excluded"
+        },
+        "BRISK": {
+          "nodes": [
+            "opencv.features2d.brisk"
+          ],
+          "parameters": "512 bits, Hamming; threshold, octaves, pattern scale",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "FastFeatureDetector": {
+          "nodes": [
+            "opencv.features2d.fast"
+          ],
+          "parameters": "TYPE_9_16; threshold, non-maximum suppression; keypoints only",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "FlannBasedMatcher": {
+          "nodes": [
+            "opencv.flann.match"
+          ],
+          "parameters": "K, ratio, checks, KD-trees (float, L2) or LSH tables and key size (binary, Hamming), seed of OpenCV's generator",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "GFTTDetector": {
+          "nodes": [
+            "opencv.features2d.corners"
+          ],
+          "parameters": "Shi-Tomasi or Harris measure, max corners, quality level, minimum distance, block size, Harris k; response kept",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "ORB": {
+          "nodes": [
+            "opencv.features2d.orb"
+          ],
+          "parameters": "Harris score, WTA_K 2 (256-bit Hamming); max features, scale factor, levels, FAST threshold, patch size; optional mask",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "SIFT": {
+          "nodes": [
+            "opencv.features2d.sift"
+          ],
+          "parameters": "128 float components, L2; max features (0 all), octave layers, contrast and edge thresholds, sigma; optional mask",
+          "status": "supported",
+          "strategy": "custom adapter"
+        }
+      },
+      "classes": 19,
+      "function_status": {
+        "AGAST": {
+          "status": "not assessed"
+        },
+        "FAST": {
+          "status": "not assessed"
+        },
+        "computeRecallPrecisionCurve": {
+          "status": "not assessed"
+        },
+        "drawKeypoints": {
+          "status": "not assessed"
+        },
+        "drawMatches": {
+          "status": "not assessed"
+        },
+        "evaluateFeatureDetector": {
+          "status": "not assessed"
+        },
+        "getNearestPoint": {
+          "status": "not assessed"
+        },
+        "getRecall": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 8,
+      "overloads": 12
+    },
+    "flann": {
+      "class_status": {},
+      "classes": 11,
+      "function_status": {},
+      "functions": 0,
+      "overloads": 0
+    },
+    "imgproc": {
+      "class_status": {
+        "GeneralizedHoughBallard": {
+          "reason": "translation only; its rotation-aware variant GeneralizedHoughGuil was evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher",
+          "status": "excluded"
+        },
+        "GeneralizedHoughGuil": {
+          "reason": "evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher",
+          "status": "excluded"
+        }
+      },
+      "classes": 8,
+      "function_status": {
+        "Canny": {
+          "nodes": [
+            "opencv.imgproc.canny"
+          ],
+          "parameters": "8-bit single-channel input; the overload taking precomputed dx/dy is not offered",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "EMD": {
+          "status": "not assessed"
+        },
+        "GaussianBlur": {
+          "nodes": [
+            "opencv.imgproc.gaussian_blur"
+          ],
+          "status": "generated"
+        },
+        "HoughCircles": {
+          "reason": "M6-G geometry results",
+          "status": "planned"
+        },
+        "HoughLines": {
+          "reason": "M6-G geometry results",
+          "status": "planned"
+        },
+        "HoughLinesP": {
+          "status": "not assessed"
+        },
+        "HoughLinesPointSet": {
+          "status": "not assessed"
+        },
+        "HuMoments": {
+          "nodes": [
+            "opencv.imgproc.contour_moments"
+          ],
+          "parameters": "the seven invariants of a polygon's moments",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "Laplacian": {
+          "nodes": [
+            "opencv.imgproc.laplacian"
+          ],
+          "status": "generated"
+        },
+        "Scharr": {
+          "nodes": [
+            "opencv.imgproc.scharr"
+          ],
+          "status": "generated"
+        },
+        "Sobel": {
+          "nodes": [
+            "opencv.imgproc.sobel"
+          ],
+          "status": "generated"
+        },
+        "accumulate": {
+          "status": "not assessed"
+        },
+        "accumulateProduct": {
+          "status": "not assessed"
+        },
+        "accumulateSquare": {
+          "status": "not assessed"
+        },
+        "accumulateWeighted": {
+          "status": "not assessed"
+        },
+        "adaptiveThreshold": {
+          "nodes": [
+            "opencv.imgproc.adaptive_threshold"
+          ],
+          "status": "generated"
+        },
+        "applyColorMap": {
+          "status": "not assessed"
+        },
+        "approxPolyDP": {
+          "nodes": [
+            "opencv.imgproc.approximate_polygon"
+          ],
+          "parameters": "float points (f32) in the polygon's frame",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "approxPolyN": {
+          "status": "not assessed"
+        },
+        "arcLength": {
+          "nodes": [
+            "opencv.imgproc.arc_length"
+          ],
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "arrowedLine": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "bilateralFilter": {
+          "nodes": [
+            "opencv.imgproc.bilateral_filter"
+          ],
+          "status": "generated"
+        },
+        "blendLinear": {
+          "status": "not assessed"
+        },
+        "blur": {
+          "nodes": [
+            "opencv.imgproc.box_blur"
+          ],
+          "status": "generated"
+        },
+        "boundingRect": {
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
+        },
+        "boxFilter": {
+          "status": "not assessed"
+        },
+        "boxPoints": {
+          "status": "not assessed"
+        },
+        "buildPyramid": {
+          "status": "not assessed"
+        },
+        "calcBackProject": {
+          "status": "not assessed"
+        },
+        "calcHist": {
+          "reason": "histograms as arrays; OpenVision has its own histogram analysis (ov-session) for display",
+          "status": "awaiting type"
+        },
+        "circle": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "clipLine": {
+          "status": "not assessed"
+        },
+        "compareHist": {
+          "status": "not assessed"
+        },
+        "connectedComponents": {
+          "nodes": [
+            "opencv.imgproc.connected_components"
+          ],
+          "parameters": "8-bit mask; labels renumbered to the scan order of first pixels (OpenCV block labellers number otherwise); CV_32S labels; the algorithm choice (ccltype) is not offered",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "connectedComponentsWithStats": {
+          "nodes": [
+            "opencv.imgproc.connected_components"
+          ],
+          "parameters": "statistics as typed lists (pixel counts, bounds in the frame, centroids at pixel centres in the frame)",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "contourArea": {
+          "nodes": [
+            "opencv.imgproc.contour_area"
+          ],
+          "parameters": "not oriented",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "convertMaps": {
+          "status": "not assessed"
+        },
+        "convexHull": {
+          "nodes": [
+            "opencv.imgproc.convex_hull",
+            "opencv.imgproc.convexity_defects"
+          ],
+          "parameters": "points returned (not indices); counter-clockwise order as OpenCV gives it",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "convexityDefects": {
+          "reason": "takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices",
+          "status": "excluded"
+        },
+        "cornerEigenValsAndVecs": {
+          "status": "not assessed"
+        },
+        "cornerHarris": {
+          "status": "not assessed"
+        },
+        "cornerMinEigenVal": {
+          "status": "not assessed"
+        },
+        "cornerSubPix": {
+          "status": "not assessed"
+        },
+        "createCLAHE": {
+          "nodes": [
+            "opencv.imgproc.clahe"
+          ],
+          "status": "generated"
+        },
+        "createGeneralizedHoughBallard": {
+          "status": "not assessed"
+        },
+        "createGeneralizedHoughGuil": {
+          "status": "not assessed"
+        },
+        "createHanningWindow": {
+          "reason": "used inside Phase Correlation (its Window input)",
+          "status": "excluded"
+        },
+        "createLineSegmentDetector": {
+          "status": "not assessed"
+        },
+        "cvtColor": {
+          "nodes": [
+            "opencv.imgproc.rgb_to_gray",
+            "opencv.imgproc.gray_to_rgb",
+            "opencv.imgproc.rgb_to_hsv",
+            "opencv.imgproc.hsv_to_rgb",
+            "opencv.imgproc.rgb_to_hls",
+            "opencv.imgproc.hls_to_rgb",
+            "opencv.imgproc.rgb_to_lab",
+            "opencv.imgproc.lab_to_rgb",
+            "opencv.imgproc.rgb_to_ycrcb",
+            "opencv.imgproc.ycrcb_to_rgb",
+            "opencv.imgproc.rgb_to_luv",
+            "opencv.imgproc.luv_to_rgb",
+            "opencv.imgproc.rgb_to_xyz",
+            "opencv.imgproc.xyz_to_rgb",
+            "opencv.imgproc.rgb_to_yuv",
+            "opencv.imgproc.yuv_to_rgb"
+          ],
+          "reason": "RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab, YCrCb, Luv, XYZ and YUV both ways as gray32f fields; Bayer demosaicing (camera raw input, M7 acquisition) not wrapped yet",
+          "status": "generated, partial"
+        },
+        "cvtColorTwoPlane": {
+          "status": "not assessed"
+        },
+        "demosaicing": {
+          "status": "not assessed"
+        },
+        "dilate": {
+          "nodes": [
+            "opencv.imgproc.dilate"
+          ],
+          "status": "generated"
+        },
+        "distanceTransform": {
+          "nodes": [
+            "opencv.imgproc.distance_transform"
+          ],
+          "status": "generated"
+        },
+        "divSpectrums": {
+          "status": "not assessed"
+        },
+        "drawContours": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "drawMarker": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "ellipse": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "ellipse2Poly": {
+          "status": "not assessed"
+        },
+        "equalizeHist": {
+          "nodes": [
+            "opencv.imgproc.equalize_histogram"
+          ],
+          "status": "generated"
+        },
+        "erode": {
+          "nodes": [
+            "opencv.imgproc.erode"
+          ],
+          "status": "generated"
+        },
+        "fillConvexPoly": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "fillPoly": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "filter2D": {
+          "nodes": [
+            "opencv.imgproc.convolve_3x3"
+          ],
+          "reason": "3 × 3 kernels from nine parameters; larger kernels await a Matrix input",
+          "status": "generated, partial"
+        },
+        "findContours": {
+          "nodes": [
+            "opencv.imgproc.find_contours"
+          ],
+          "parameters": "8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "findContoursLinkRuns": {
+          "status": "not assessed"
+        },
+        "fitEllipse": {
+          "nodes": [
+            "opencv.imgproc.fit_ellipse"
+          ],
+          "reason": "there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered",
+          "status": "partial",
+          "strategy": "custom adapter"
+        },
+        "fitEllipseAMS": {
+          "status": "not assessed"
+        },
+        "fitEllipseDirect": {
+          "status": "not assessed"
+        },
+        "fitLine": {
+          "nodes": [
+            "opencv.imgproc.fit_line"
+          ],
+          "parameters": "2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "floodFill": {
+          "nodes": [
+            "opencv.imgproc.flood_fill"
+          ],
+          "parameters": "mask only, on a private copy; seed point in the image frame; fixed or floating range",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "getAffineTransform": {
+          "reason": "computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV",
+          "status": "excluded"
+        },
+        "getClosestEllipsePoints": {
+          "status": "not assessed"
+        },
+        "getDerivKernels": {
+          "status": "not assessed"
+        },
+        "getFontScaleFromHeight": {
+          "status": "not assessed"
+        },
+        "getGaborKernel": {
+          "status": "not assessed"
+        },
+        "getGaussianKernel": {
+          "status": "not assessed"
+        },
+        "getPerspectiveTransform": {
+          "reason": "computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV",
+          "status": "excluded"
+        },
+        "getRectSubPix": {
+          "status": "not assessed"
+        },
+        "getRotationMatrix2D": {
+          "status": "not assessed"
+        },
+        "getRotationMatrix2D_": {
+          "status": "not assessed"
+        },
+        "getStructuringElement": {
+          "status": "not assessed"
+        },
+        "getTextSize": {
+          "status": "not assessed"
+        },
+        "goodFeaturesToTrack": {
+          "reason": "Corners (opencv.features2d.corners, GFTTDetector) runs the same detector and also returns the corner measure",
+          "status": "excluded"
+        },
+        "grabCut": {
+          "nodes": [
+            "opencv.imgproc.grab_cut"
+          ],
+          "parameters": "rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "integral": {
+          "status": "not assessed"
+        },
+        "intersectConvexConvex": {
+          "status": "not assessed"
+        },
+        "invertAffineTransform": {
+          "status": "not assessed"
+        },
+        "isContourConvex": {
+          "status": "not assessed"
+        },
+        "line": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "linearPolar": {
+          "status": "not assessed"
+        },
+        "logPolar": {
+          "status": "not assessed"
+        },
+        "matchShapes": {
+          "nodes": [
+            "opencv.imgproc.match_shapes"
+          ],
+          "parameters": "polygons only (not images)",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "matchTemplate": {
+          "nodes": [
+            "opencv.imgproc.find_pattern"
+          ],
+          "parameters": "TM_CCOEFF_NORMED with the model mask over a bounded grid of angles and scales; NMS, subpixel position and angle; other methods not offered",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "medianBlur": {
+          "nodes": [
+            "opencv.imgproc.median_blur"
+          ],
+          "status": "generated"
+        },
+        "minAreaRect": {
+          "nodes": [
+            "opencv.imgproc.min_area_rectangle"
+          ],
+          "parameters": "normalised: width the longer side, angle in (-90, 90]",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "minEnclosingCircle": {
+          "nodes": [
+            "opencv.imgproc.min_enclosing_circle"
+          ],
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "minEnclosingConvexPolygon": {
+          "status": "not assessed"
+        },
+        "minEnclosingTriangle": {
+          "status": "not assessed"
+        },
+        "moments": {
+          "nodes": [
+            "opencv.imgproc.contour_moments"
+          ],
+          "parameters": "moments of polygons (not of raster images); m00, centroid, mu20, mu11, mu02",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "morphologyDefaultBorderValue": {
+          "status": "not assessed"
+        },
+        "morphologyEx": {
+          "nodes": [
+            "opencv.imgproc.morphology"
+          ],
+          "status": "generated"
+        },
+        "phaseCorrelate": {
+          "nodes": [
+            "opencv.imgproc.phase_correlate"
+          ],
+          "parameters": "gray8/gray32f of one size; Hann window; peak response as score with a minimum; translation as std.registration between the frames",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "phaseCorrelateIterative": {
+          "status": "not assessed"
+        },
+        "pointPolygonTest": {
+          "nodes": [
+            "opencv.imgproc.point_in_polygon"
+          ],
+          "parameters": "always measures the signed distance",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "polylines": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "preCornerDetect": {
+          "status": "not assessed"
+        },
+        "putText": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "pyrDown": {
+          "nodes": [
+            "opencv.imgproc.pyramid_down"
+          ],
+          "status": "generated"
+        },
+        "pyrMeanShiftFiltering": {
+          "status": "not assessed"
+        },
+        "pyrUp": {
+          "nodes": [
+            "opencv.imgproc.pyramid_up"
+          ],
+          "status": "generated"
+        },
+        "rectangle": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "remap": {
+          "reason": "two coordinate maps as images: needs a map type and non-affine spatial mapping",
+          "status": "awaiting type"
+        },
+        "resize": {
+          "nodes": [
+            "opencv.imgproc.resize"
+          ],
+          "status": "generated"
+        },
+        "rotatedRectangleIntersection": {
+          "status": "not assessed"
+        },
+        "sepFilter2D": {
+          "status": "not assessed"
+        },
+        "spatialGradient": {
+          "status": "not assessed"
+        },
+        "sqrBoxFilter": {
+          "status": "not assessed"
+        },
+        "stackBlur": {
+          "status": "not assessed"
+        },
+        "threshold": {
+          "nodes": [
+            "opencv.imgproc.threshold",
+            "opencv.imgproc.otsu_threshold",
+            "opencv.imgproc.triangle_threshold",
+            "opencv.imgproc.masked_threshold"
+          ],
+          "reason": "Otsu on gray8; the triangle method is open; gray8 only; custom adapters: Threshold in Mask: gray8 inside a gray8 mask, fixed level or Otsu over the masked pixels only",
+          "status": "generated, partial"
+        },
+        "thresholdWithMask": {
+          "status": "not assessed"
+        },
+        "warpAffine": {
+          "nodes": [
+            "opencv.imgproc.rotate_about_centre",
+            "opencv.imgproc.warp_affine"
+          ],
+          "reason": "rotation and scale about the centre; general affine matrices await the Matrix type; custom adapters: std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated)",
+          "status": "generated, partial"
+        },
+        "warpPerspective": {
+          "nodes": [
+            "opencv.imgproc.warp_perspective"
+          ],
+          "parameters": "std.homography; a truly projective result is a new acquisition in the target frame",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "warpPolar": {
+          "status": "not assessed"
+        },
+        "watershed": {
+          "nodes": [
+            "opencv.imgproc.watershed"
+          ],
+          "parameters": "gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "wrapperEMD": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 125,
+      "overloads": 146
+    },
+    "video": {
+      "class_status": {},
+      "classes": 21,
+      "function_status": {
+        "CamShift": {
+          "status": "not assessed"
+        },
+        "buildOpticalFlowPyramid": {
+          "status": "not assessed"
+        },
+        "calcOpticalFlowFarneback": {
+          "status": "not assessed"
+        },
+        "calcOpticalFlowPyrLK": {
+          "status": "not assessed"
+        },
+        "computeECC": {
+          "status": "not assessed"
+        },
+        "createBackgroundSubtractorKNN": {
+          "status": "not assessed"
+        },
+        "createBackgroundSubtractorMOG2": {
+          "status": "not assessed"
+        },
+        "estimateRigidTransform": {
+          "status": "not assessed"
+        },
+        "findTransformECC": {
+          "nodes": [
+            "opencv.video.find_transform_ecc"
+          ],
+          "parameters": "translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "findTransformECCMultiScale": {
+          "status": "not assessed"
+        },
+        "findTransformECCWithMask": {
+          "status": "not assessed"
+        },
+        "meanShift": {
+          "status": "not assessed"
+        },
+        "readOpticalFlow": {
+          "status": "not assessed"
+        },
+        "writeOpticalFlow": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 14,
+      "overloads": 15
+    }
+  },
+  "opencv": "4.14.0"
+}

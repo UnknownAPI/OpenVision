@@ -52,6 +52,47 @@ describe('projectGraph', () => {
     expect(view.outputs.map((p) => [p.id, p.type])).toEqual([['image', 'core.image']]);
   });
 
+  it('marks diagnostic outputs from the backend definition (ADR 0045)', () => {
+    const doc = fixtures.document();
+    doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    const view = find(projectGraph(doc, definitions(), null), 'contrast');
+    expect(view.outputs.map((p) => [p.id, p.diagnostic])).toEqual([
+      ['map', null],
+      ['histogram', 'full'],
+    ]);
+  });
+
+  it('says which diagnostic outputs the last run did not compute', () => {
+    const doc = fixtures.document();
+    doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    const run = fixtures.run();
+    run.revision = doc.revision;
+    run.report.nodes.push({
+      node: 'contrast',
+      node_type: 'example.contrast_map',
+      status: 'ok',
+      duration_ns: 1,
+      exclusive_duration_ns: 1,
+      error: null,
+      nested: [],
+      omitted_diagnostics: ['histogram'],
+    });
+    const view = find(projectGraph(doc, definitions(), run), 'contrast');
+    expect(view.outputs.map((p) => [p.id, p.omitted])).toEqual([
+      ['map', false],
+      ['histogram', true],
+    ]);
+  });
+
+  it('marks advanced inputs and carries their declared range', () => {
+    const doc = fixtures.document();
+    doc.workflow.nodes.contrast = { type: 'example.contrast_map', type_version: 1, inputs: {} };
+    const view = find(projectGraph(doc, definitions(), null), 'contrast');
+    const reach = view.inputs.find((p) => p.id === 'reach');
+    expect(reach).toMatchObject({ advanced: true, range: { min: 1, max: 8 }, kind: 'default' });
+    expect(view.inputs.find((p) => p.id === 'image')).toMatchObject({ advanced: false, range: null });
+  });
+
   it('renders a node type it has never seen from a definition alone', () => {
     // A definition no frontend code knows about, as a new extension would add.
     const custom: CatalogNode = {
@@ -118,6 +159,17 @@ describe('projectGraph', () => {
     expect(ghost.inputs.map((p) => [p.id, p.type, p.kind, p.detail])).toEqual([['x', null, 'const', '1']]);
     expect(ghost.outputs).toEqual([]);
     expect(ghost.errors.map((d) => d.code)).toEqual(['unknown-node-type']);
+    expect(ghost.missing).toBeNull();
+
+    // A node of an extension that is not installed is a placeholder with
+    // what the workflow says: its constants and the outputs read from it.
+    const blobs = find(graph, 'blobs');
+    expect(blobs.known).toBe(false);
+    expect(blobs.errors.map((d) => d.code)).toEqual(['extension-missing']);
+    expect(blobs.missing).toMatchObject({ extension: 'acme.vision', recorded_version: '2.1.0', node_type: 'acme.vision.blobs' });
+    expect(blobs.missingText).toContain('acme.vision');
+    expect(blobs.inputs.map((p) => [p.id, p.kind, p.detail])).toEqual([['min_area', 'const', '12']]);
+    expect(blobs.outputs.map((p) => [p.id, p.published])).toEqual([['count', true]]);
 
     const gray = find(graph, 'gray');
     expect(gray.errors.map((d) => d.code)).toEqual(['missing-input']);

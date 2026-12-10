@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use ov_core::{CancellationToken, Literal, Placement, Registry, SubgraphId, Type};
+use ov_core::{CancellationToken, Literal, NodeId, Placement, PortId, Registry, SubgraphId, Type};
 use ov_engine::{BenchOptions, Budget, Executor, RunOptions, compile};
 use ov_session::{
     ExpressionTarget, ImageHandle, ImageInfo, OutputView, Patch, RunRequest, RunView, Session,
@@ -289,6 +289,10 @@ impl AgentService {
             "edit_workflow" => json(self.edit_workflow(&args)?),
             "undo" | "redo" => json(self.history(name, &args)?),
             "save_workflow" => json(self.save_workflow(&args)?),
+            "export_resource" => json(self.export_resource(&args)?),
+            "plot_output" => json(self.plot_output(&args)?),
+            "inspect_resource" => json(self.inspect_resource(&args)?),
+            "reference_resource" => json(self.reference_resource(&args)?),
             "run_workflow" => json(self.run_workflow(&args, cancel)?),
             "run_tests" => json(self.run_tests(&args)?),
             "benchmark_workflow" => json(self.benchmark(&args, cancel)?),
@@ -396,10 +400,16 @@ impl AgentService {
                     "functions": self.registry.functions().count(),
                     "operations": ov_engine::operations().len(),
                     "agent_tools": self.registry.agent_tools().count(),
+                    "capabilities": self.registry.declared_capabilities().count(),
+                    "unavailable_capabilities": self
+                        .registry
+                        .declared_capabilities()
+                        .filter(|(_, c)| !c.available)
+                        .count(),
                 },
                 "extensions": extensions,
                 "node_categories": categories,
-                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools"],
+                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities"],
             }),
         )
     }
@@ -501,10 +511,22 @@ impl AgentService {
                     extension: t.extension,
                 })
                 .collect(),
+            "capabilities" => self
+                .registry
+                .declared_capabilities()
+                .map(|(extension, c)| Entry {
+                    id: c.id.clone(),
+                    name: c.name.clone(),
+                    description: c.detail.clone(),
+                    category: String::new(),
+                    extension: extension.to_string(),
+                    extra: json!({"available": c.available, "node_types": c.node_types}),
+                })
+                .collect(),
             other => {
                 return Err(ToolError::invalid_arguments(format!(
                     "`{other}` is not a kind; use nodes, types, functions, operations, \
-                     extensions or agent_tools"
+                     extensions, agent_tools or capabilities"
                 )));
             }
         };
@@ -977,6 +999,82 @@ impl AgentService {
         Ok(result(name, json!({"document": id, "revision": revision})))
     }
 
+    // ----- persistent resources (ADR 0042) ----------------------------------
+
+    fn resource_json(&self, info: &ov_engine::ResourceInfo) -> Value {
+        let mut value = serde_json::to_value(info).unwrap_or(Value::Null);
+        value["files"] = info
+            .files
+            .iter()
+            .map(|f| Value::String(self.config.shown(f)))
+            .collect();
+        value
+    }
+
+    fn export_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = NodeId::new(string(args, "node")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let port = PortId::new(string(args, "port")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        // The main file under a root; its companions are written beside it.
+        let target = self.config.writable(string(args, "path")?)?;
+        let overwrite = if optional_bool(args, "overwrite")? {
+            ov_engine::Overwrite::Replace
+        } else {
+            ov_engine::Overwrite::Refuse
+        };
+        let (id, session) = self.document(args)?;
+        let info = session.export_output(&node, &port, &target, overwrite)?;
+        let mut out = self.resource_json(&info);
+        out["document"] = json!(id);
+        Ok(result("export_resource", out))
+    }
+
+    fn plot_output(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = NodeId::new(string(args, "node")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let port = PortId::new(string(args, "port")?)
+            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let index = match args.get("index") {
+            None | Some(Value::Null) => 0,
+            Some(v) => v
+                .as_u64()
+                .and_then(|i| u32::try_from(i).ok())
+                .ok_or_else(|| {
+                    ToolError::invalid_arguments("`index` must be a non-negative integer")
+                })?,
+        };
+        let (id, session) = self.document(args)?;
+        let plot = session.output_plot(&node, &port, index)?;
+        Ok(result(
+            "plot_output",
+            json!({"document": id, "node": node, "port": port, "index": index, "plot": plot}),
+        ))
+    }
+
+    fn inspect_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let path = self.config.existing(string(args, "path")?)?;
+        let info = ov_engine::inspect_resource(&self.registry, &path)
+            .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result("inspect_resource", self.resource_json(&info)))
+    }
+
+    fn reference_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let expected = optional_u64(args, "expected_revision")?
+            .ok_or_else(|| ToolError::invalid_arguments("`expected_revision` is required"))?;
+        let path = self.config.existing(string(args, "path")?)?;
+        let (id, session) = self.document(args)?;
+        let reference = session.reference_resource(&path)?;
+        session.transact(Some(expected), reference.commands.clone())?;
+        let revision = session.revision();
+        let mut out = self.resource_json(&reference.info);
+        out["document"] = json!(id);
+        out["revision"] = json!(revision);
+        out["node"] = json!(reference.node);
+        out["path"] = json!(reference.path);
+        Ok(result("reference_resource", out))
+    }
+
     fn save_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {
         let target = match optional_string(args, "path")? {
             Some(path) => {
@@ -1017,6 +1115,16 @@ impl AgentService {
 
     // ----- execution -------------------------------------------------------
 
+    /// `diagnostics`: `off`, `summary` or `full` (the default).
+    fn diagnostics(args: &Args) -> Result<ov_core::DiagnosticLevel, ToolError> {
+        match args.get("diagnostics") {
+            None | Some(Value::Null) => Ok(ov_core::DiagnosticLevel::Full),
+            Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
+                ToolError::invalid_arguments("`diagnostics` must be off, summary or full")
+            }),
+        }
+    }
+
     fn budget(&self, args: &Args) -> Result<Budget, ToolError> {
         let limits = args.get("budget").cloned().unwrap_or(json!({}));
         let limits = limits
@@ -1052,6 +1160,7 @@ impl AgentService {
         let mut request = RunRequest {
             budget: self.budget(args)?,
             cancel,
+            diagnostics: Self::diagnostics(args)?,
             ..RunRequest::default()
         };
         for (id, literal) in map("inputs")? {
@@ -1086,6 +1195,15 @@ impl AgentService {
             .filter(|n| n.error.is_some())
             .map(|n| json!({"node": n.node, "error": n.error}))
             .collect();
+        // Diagnostic outputs not filled at this run's level (ADR 0045):
+        // their values are empty forms, not results.
+        let omitted: Vec<Value> = run
+            .report
+            .nodes
+            .iter()
+            .filter(|n| !n.omitted_diagnostics.is_empty())
+            .map(|n| json!({"node": n.node, "ports": n.omitted_diagnostics}))
+            .collect();
         Ok(result(
             "run_workflow",
             json!({
@@ -1096,6 +1214,7 @@ impl AgentService {
                 "outputs": report["outputs"],
                 "diagnostics": report["diagnostics"],
                 "failed_nodes": failed,
+                "omitted_diagnostics": omitted,
                 "total_duration_ns": report["total_duration_ns"],
                 "images": images_of(&run),
                 "spatial": spatial_outputs(&run, &config),
@@ -1215,6 +1334,7 @@ impl AgentService {
             budget: request.budget.clone(),
             cancel: request.cancel.clone().unwrap_or_default(),
             resources: Self::resources(),
+            diagnostics: request.diagnostics,
             ..RunOptions::default()
         };
         let report = ov_engine::run_benchmark(
@@ -1340,9 +1460,22 @@ impl AgentService {
                 format!("`{node}` has no output of that name"),
             ));
         }
+        let omitted: Vec<&PortId> = run
+            .report
+            .nodes
+            .iter()
+            .find(|n| n.node.as_str() == node)
+            .map(|n| {
+                n.omitted_diagnostics
+                    .iter()
+                    .filter(|p| port.as_deref().is_none_or(|q| p.as_str() == q))
+                    .collect()
+            })
+            .unwrap_or_default();
         Ok(result(
             "get_output",
-            json!({"document": id, "revision": run.revision, "node": node, "outputs": selected}),
+            json!({"document": id, "revision": run.revision, "node": node, "outputs": selected,
+                   "omitted_diagnostics": omitted}),
         ))
     }
 
@@ -1710,7 +1843,34 @@ impl AgentService {
         };
         let (a, b) = (handle("a")?, handle("b")?);
         let (_, session) = self.document_ref(args)?;
-        let relation = session.relate_images(a, b)?;
+        let relation = match args.get("through") {
+            None | Some(Value::Null) => session.relate_images(a, b)?,
+            Some(through) => {
+                let text = |name: &str| -> Result<&str, ToolError> {
+                    through.get(name).and_then(Value::as_str).ok_or_else(|| {
+                        ToolError::invalid_arguments(format!("`through.{name}` is required"))
+                    })
+                };
+                let node = NodeId::new(text("node")?)
+                    .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+                let port = PortId::new(text("port")?)
+                    .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+                let index = match through.get("index") {
+                    None | Some(Value::Null) => None,
+                    Some(index) => Some(
+                        index
+                            .as_u64()
+                            .and_then(|i| u32::try_from(i).ok())
+                            .ok_or_else(|| {
+                                ToolError::invalid_arguments(
+                                    "`through.index` is a non-negative integer",
+                                )
+                            })?,
+                    ),
+                };
+                session.relate_images_through(a, b, &node, &port, index)?
+            }
+        };
         Ok(result(
             "relate_images",
             json!({"a": a, "b": b, "relation": relation}),
@@ -1922,6 +2082,7 @@ fn images_of(run: &RunView) -> Vec<Value> {
 fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
     let mut overlays = Vec::new();
     let mut placements = Vec::new();
+    let mut plots = Vec::new();
     let named = run
         .node_outputs
         .iter()
@@ -1942,10 +2103,19 @@ fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
                     "frames": frames, "error": output.overlay_error, "rasters": rasters,
                 }));
             }
+            if !output.plots.is_empty() {
+                plots.push(json!({
+                    "node": node, "port": output.port, "count": output.plots.len(),
+                    "first": output.plots.first().map(|p| p.label.clone()),
+                }));
+            }
             if let Some(placement) = &output.placement {
                 placements.push(json!({"node": node, "port": output.port, "placement": placement}));
             }
+            for item in &output.placements {
+                placements.push(json!({"node": node, "port": output.port, "index": item.index, "placement": item.placement}));
+            }
         }
     }
-    json!({"overlays": overlays, "placements": placements})
+    json!({"overlays": overlays, "placements": placements, "plots": plots})
 }

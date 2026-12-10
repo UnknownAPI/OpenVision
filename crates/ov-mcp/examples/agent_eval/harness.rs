@@ -381,7 +381,8 @@ async fn publish_bright_pixels(a: &mut Agent, doc: &Value) -> Result<(), String>
     let found = a
         .call(
             "search_catalog",
-            json!({"kind": "nodes", "query": "subtract"}),
+            // Numbers, not images: with OpenCV there is an image Subtract too.
+            json!({"kind": "nodes", "query": "subtract", "category": "Math"}),
         )
         .await
         .map_err(|e| text(&e))?;

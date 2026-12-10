@@ -61,6 +61,16 @@ application on Windows by the end-to-end scenarios named below:
   (`Session::image_profile`). The caption gives the end points in the
   image's frame and the length in pixels. `Esc` clears the segment; the
   segment is cleared when another image is shown.
+- **Diagnostic plots.** An output whose type registers a plot (ADR 0043;
+  a caliper profile, one per caliper of a find tool) has a *Plot* button
+  in the inspector. The generic chart shows the series on a left and a
+  right axis with units, the levels, markers told apart by glyph and word
+  (▲ accepted, ✕ rejected with the reason, ◇ expected, ○ candidate), a
+  legend that shows and hides series, a readout under the pointer and x
+  zoom (wheel; double-click resets). When the plot lies along an image,
+  the position under the cursor and the selected marker are drawn in the
+  viewer over an image of that frame (the caliper's axis, a line across
+  its band and, for a marker, a circle and its label).
 
 - **Pinned images.** *Pin* keeps the shown run image after later runs
   (backend `pin_image`: a new handle, no pixel copy, at most 16 images and
@@ -145,6 +155,19 @@ the comparison pane says "approximate" with the reason. Unrelated images
 are not linked; the pane names the code (`images-not-registered`,
 `no-frame-relationship`) and offers *Align by pixel*, which compares by
 pixel position and says "not registered".
+
+Images of different acquisitions and frames also relate through a pose
+of the last run that places one frame in the other and was found in the
+image it maps into: a pattern match places the model's template over the
+searched image (kind `placed`, "Linked (through find.matches[0])"). Poses
+that agree (the best match, the first of the list, the fixture made from
+it) are one; when they disagree (two matches), the panes stay unlinked
+(`ambiguous-placement`) and the status line offers *Relate the images
+through* with each candidate; the choice is shared by both panes
+(`AppModel.linkThrough`) and dropped when the run no longer has it. A
+pose found in another acquisition is never used (`stale-fixture`). A pose
+with no source (a configured transform) applies to every image of its
+frame, as for overlays.
 
 ## Raster overlays
 
@@ -231,7 +254,8 @@ install `window.__openvisionTest`, a frozen object with `version: 1` and
 transform, device-pixel ratio, canvas size, interaction mode (`idle`, `pan`,
 `drag-handle`, `commit`, `draw-line`, `create`), the analysis (tool, drawn segment,
 histogram and profile summaries), the value being edited and its handles with their
-image and screen positions, the overlays drawn and the frames left out, the
+image and screen positions, the overlays drawn and the frames left out, what
+a diagnostic plot points at (`focus`: frame, drawn or not, shapes), the
 overview and tile cache state and the last pixel sample. It changes nothing:
 the scenarios still move the mouse and press keys through the web view's
 debugging protocol, and read results from the saved workflow file and from

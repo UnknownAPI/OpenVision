@@ -608,6 +608,17 @@ pub struct TypeDefinition {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub creation: Option<crate::overlay::Gesture>,
+    /// How values are saved as files and read back, as registered with
+    /// `Registrar::register_resource_format` (ADR 0042); `None`: they are
+    /// not. Filled in by the registry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub resource: Option<crate::persistence::ResourceFormat>,
+    /// Whether values are shown as a diagnostic plot, as registered with
+    /// `Registrar::register_plot` (ADR 0043). Filled in by the registry.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub plot: bool,
 }
 
 impl TypeDefinition {
@@ -628,6 +639,8 @@ impl TypeDefinition {
             overlay: OverlaySupport::None,
             placement: false,
             creation: None,
+            resource: None,
+            plot: false,
         }
     }
 

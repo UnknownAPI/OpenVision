@@ -4,7 +4,9 @@
 
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { Plot } from '$lib/bindings/Plot';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import { compose, inverse, meanScale } from '$lib/viewer/affine';
@@ -14,7 +16,12 @@ import { resolve } from 'node:path';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { PauseView } from '$lib/bindings/PauseView';
-import type { Backend } from '$lib/backend/api';
+import { BackendError, type Backend } from '$lib/backend/api';
+import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { NodeId } from '$lib/bindings/NodeId';
+import type { PortId } from '$lib/bindings/PortId';
+import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
+import type { ResourceReference } from '$lib/bindings/ResourceReference';
 import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
 import type { BatchReport } from '$lib/bindings/BatchReport';
@@ -459,8 +466,10 @@ export class FakeBackend implements Backend {
     return info;
   }
   /** A small mirror of `ov_session::relate` (the backend's is tested in `linked_views.rs`). */
-  relateImages = (a: number, b: number) =>
-    this.#answer('relateImages', [a, b], (): ImageRelation => {
+  relateImages = (a: number, b: number, through?: PlacementRef | null) =>
+    this.#answer('relateImages', through ? [a, b, through] : [a, b], (): ImageRelation => {
+      if (through) return this.placedRelation ?? { kind: 'unrelated', a_to_b: null, view: null, problem: { code: 'unknown-placement', message: 'no such pose' } };
+      if (this.defaultRelation) return this.defaultRelation;
       const ia = this.#info(a);
       const ib = this.#info(b);
       const unrelated = (code: string, message: string): ImageRelation => ({ kind: 'unrelated', a_to_b: null, view: null, problem: { code, message } });
@@ -724,6 +733,70 @@ export class FakeBackend implements Backend {
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
+  /** What the resource dialogs answer. */
+  /** What `relateImages` answers when a pose is chosen (`through`). */
+  placedRelation: ImageRelation | null = null;
+  /** What `relateImages` answers without a chosen pose, instead of the mirror of the backend. */
+  defaultRelation: ImageRelation | null = null;
+  resourceSavePath: string | null = 'C:/work/bracket.ovpattern.json';
+  resourcePath: string | null = 'C:/work/bracket.ovpattern.json';
+  /** Files that exist: exporting over one is refused unless `overwrite`. */
+  existingFiles = new Set<string>();
+  resourceInfo = (path: string): ResourceInfo => ({
+    ty: 'std.pattern_model',
+    format: {
+      format: 'openvision.pattern',
+      version: 1,
+      suffix: '.ovpattern.json',
+      description: 'A pattern model.',
+      max_bytes: 67108864,
+      loader: { node: 'std.pattern.load', path: 'path' },
+    },
+    version: 1,
+    files: [path, path.replace('.ovpattern.json', '.template.png')],
+    bytes: 1234,
+    summary: { name: 'bracket', checksum: '925fccbb83c882f6', details: { template: '76×76 gray8' } },
+  });
+  exportOutput = (node: NodeId, port: PortId, path: string, overwrite: boolean) =>
+    this.#answer('exportOutput', [node, port, path, overwrite], () => {
+      if (this.existingFiles.has(path) && !overwrite) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `${path} exists already`,
+          diagnostics: [{ severity: 'error', code: 'resource-exists', message: 'exists', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      this.existingFiles.add(path);
+      return this.resourceInfo(path);
+    });
+  /** The plots `outputPlot` answers, by `node:port:index`. */
+  plots = new Map<string, Plot>();
+  outputPlot = (node: NodeId, port: PortId, index: number) =>
+    this.#answer('outputPlot', [node, port, index], () => {
+      const plot = this.plots.get(`${node}:${port}:${index}`);
+      if (!plot) {
+        throw new BackendError({
+          kind: 'plot',
+          message: `output ${port} of ${node} has no plot ${index}`,
+          diagnostics: [{ severity: 'error', code: 'plot-unavailable', message: 'no plot', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return plot;
+    });
+  inspectResource = (path: string) => this.#answer('inspectResource', [path], () => this.resourceInfo(path));
+  referenceResource = (path: string) =>
+    this.#answer('referenceResource', [path], (): ResourceReference => ({
+      info: this.resourceInfo(path),
+      node: 'bracket_model',
+      path: 'bracket.ovpattern.json',
+      commands: [
+        { op: 'add_node', node_type: 'std.pattern.load', id: 'bracket_model', position: null },
+        { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: { string: 'bracket.ovpattern.json' } } },
+      ] as unknown as EditCommand[],
+    }));
+  pickResourceSavePath = (suggested: string, suffix: string) =>
+    this.#answer('pickResourceSavePath', [suggested, suffix], () => this.resourceSavePath);
+  pickResourcePath = (suffixes: string[]) => this.#answer('pickResourcePath', [suffixes], () => this.resourcePath);
   /** What `testInterface` answers. */
   testInterfaceEnabled = false;
   testInterface = () => Promise.resolve(this.testInterfaceEnabled);

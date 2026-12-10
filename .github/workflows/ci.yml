@@ -47,11 +47,262 @@ jobs:
           cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
           cargo run -p ov-cli -- test examples/raster-overlays/raster_overlays.ovtest.json
           cargo run -p ov-cli -- test examples/inspection-outcomes/inspection_outcomes.ovtest.json
+          cargo run -p ov-cli -- test examples/multi-component/multi_component.ovtest.json
+          cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
+          cargo run -p ov-cli -- test examples/precision-measurement/precision_measurement.ovtest.json
+          cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
           cargo test -p ov-session --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
+
+  # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the
+  # OpenCV that native/opencv/vcpkg.json pins. Its install tree is cached by
+  # the manifest's hash, so OpenCV is rebuilt only when the manifest changes.
+  # Kept apart so that the core-only jobs above never need a native library.
+  opencv:
+    name: OpenCV (windows-latest)
+    runs-on: windows-latest
+    env:
+      # libclang generates the bindings. Pinned, with the checksum GitHub
+      # publishes for the official release archive: the runner's own LLVM can
+      # be older than its MSVC headers accept (STL1000 needs Clang 22 or newer).
+      OV_LLVM_VERSION: 23.1.7
+      OV_LLVM_SHA256: 3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Paths
+        run: echo "OV_OPENCV_ROOT=$(cygpath -m "$RUNNER_TEMP")/opencv-install/x64-windows-static-md" >> "$GITHUB_ENV"
+      - name: Cached LLVM
+        id: llvm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/llvm
+          key: llvm-${{ env.OV_LLVM_VERSION }}-x86_64-pc-windows-msvc-${{ env.OV_LLVM_SHA256 }}
+      - name: Pinned LLVM (libclang), checksum verified
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        run: |
+          name="clang+llvm-$OV_LLVM_VERSION-x86_64-pc-windows-msvc"
+          # POSIX paths: Git Bash's tar reads `D:\…` as a remote host.
+          archive="$(cygpath -u "$RUNNER_TEMP")/llvm.tar.xz"
+          dest="$(cygpath -u "$RUNNER_TEMP")/llvm"
+          curl -fsSL -o "$archive" \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$OV_LLVM_VERSION/$name.tar.xz"
+          echo "$OV_LLVM_SHA256  $archive" | sha256sum -c -
+          mkdir -p "$dest"
+          tar --force-local -xJf "$archive" -C "$dest" --strip-components=1
+          rm "$archive"
+      - name: Keep LLVM
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/llvm
+          key: ${{ steps.llvm-cache.outputs.cache-primary-key }}
+      - name: Toolchain
+        run: |
+          llvm="$(cygpath -m "$RUNNER_TEMP/llvm")"
+          echo "OV_LLVM_BIN=$llvm/bin" >> "$GITHUB_ENV"
+          test -f "$llvm/bin/libclang.dll"
+          "$llvm/bin/clang" --version | head -1
+          "$llvm/bin/clang" --version | grep -q "version $OV_LLVM_VERSION"
+          cmake --version | head -1
+      # Restored and saved apart, so that a build of OpenCV is kept even when
+      # a later step fails.
+      - name: Cached OpenCV
+        id: opencv-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/opencv-install
+          key: opencv-x64-windows-static-md-${{ hashFiles('native/opencv/vcpkg.json') }}
+      - name: Build OpenCV from the pinned manifest
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        run: |
+          baseline=$(node -p "require('./native/opencv/vcpkg.json')['builtin-baseline']")
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          cd native/opencv
+          "$RUNNER_TEMP/vcpkg/vcpkg.exe" install --triplet x64-windows-static-md \
+            --x-install-root="$(cygpath -m "$RUNNER_TEMP/opencv-install")"
+      - name: Keep the OpenCV build
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/opencv-install
+          key: ${{ steps.opencv-cache.outputs.cache-primary-key }}
+      - name: The pinned OpenCV is installed
+        run: test -f "$OV_OPENCV_ROOT/include/opencv4/opencv2/core/version.hpp" && ls "$OV_OPENCV_ROOT/lib"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: opencv
+      - name: Clippy with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo clippy -p ov-opencv -p ov-cli -p ov-mcp --all-targets --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv -- -D warnings
+      - name: Tests with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo test -p ov-opencv -p ov-cli -p ov-mcp -p ov-session --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv
+      - name: OpenCV example suite
+        run: |
+          . native/opencv/env.sh
+          cargo run -p ov-cli --features opencv -- test examples/opencv-edges/opencv_edges.ovtest.json
+          cargo run -p ov-cli --features opencv -- test examples/industrial-localization/industrial_localization.ovtest.json
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Build the application with OpenCV
+        working-directory: apps/desktop
+        run: |
+          . ../../native/opencv/env.sh
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm tauri build --debug --no-bundle --features opencv
+      # The scenarios emulate a 1440 × 900 page; on a smaller screen the
+      # browser drops wheel events (and some clicks) outside the real window.
+      - name: Screen large enough for the end-to-end page
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      # The OpenCV desktop scenarios (`pnpm e2e:opencv`): Canny edges and
+      # pattern training and localisation. localization.mjs compares the
+      # application with `ov run --json`, so `ov` is built with OpenCV too.
+      - name: End-to-end OpenCV scenarios
+        working-directory: apps/desktop
+        env:
+          OV_E2E_CONNECT_MS: 90000
+          OV_E2E_EXPECT: opencv
+        run: |
+          . ../../native/opencv/env.sh
+          cargo build -p ov-cli --features opencv
+          pnpm e2e:opencv
+      - name: End-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-opencv-screenshots
+          path: apps/desktop/e2e/output
+          if-no-files-found: ignore
+
+  # OpenCV on Linux and macOS: the same pinned manifest built with vcpkg
+  # (static), the same Rust checks, and the desktop application compiled
+  # with OpenCV. Compilation only: no graphical end-to-end run here (the
+  # scenarios need WebView2, i.e. Windows).
+  opencv-unix:
+    name: OpenCV (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            triplet: x64-linux
+          - os: macos-latest
+            triplet: arm64-osx
+    steps:
+      - uses: actions/checkout@v4
+      - name: Paths
+        run: echo "OV_OPENCV_ROOT=$RUNNER_TEMP/opencv-install/${{ matrix.triplet }}" >> "$GITHUB_ENV"
+      - name: Linux system libraries (libclang, Tauri)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev clang libwebkit2gtk-4.1-dev build-essential \
+            curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Toolchain
+        run: |
+          # The directory of the libclang the opencv crate loads: on Linux the
+          # newest LLVM that has libclang.so (apt's libclang-dev), on macOS
+          # the one of the Xcode command line tools.
+          if [ "$RUNNER_OS" = Linux ]; then
+            lib="$(ls /usr/lib/llvm-*/lib/libclang.so | sort -V | tail -1)"
+          else
+            lib="$(find "$(xcode-select -p)" -name libclang.dylib | head -1)"
+          fi
+          test -n "$lib"
+          echo "OV_LLVM_BIN=$(dirname "$lib")" >> "$GITHUB_ENV"
+          echo "libclang: $lib"
+          clang --version | head -1
+          cmake --version | head -1
+      - name: Cached OpenCV
+        id: opencv-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/opencv-install
+          key: opencv-${{ matrix.triplet }}-${{ hashFiles('native/opencv/vcpkg.json') }}
+      - name: Build OpenCV from the pinned manifest
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        run: |
+          baseline=$(node -p "require('./native/opencv/vcpkg.json')['builtin-baseline']")
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          cd native/opencv
+          "$RUNNER_TEMP/vcpkg/vcpkg" install --triplet ${{ matrix.triplet }} \
+            --x-install-root="$RUNNER_TEMP/opencv-install"
+      - name: Keep the OpenCV build
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/opencv-install
+          key: ${{ steps.opencv-cache.outputs.cache-primary-key }}
+      - name: The pinned OpenCV is installed
+        run: |
+          grep -E "define CV_VERSION_(MAJOR|MINOR|REVISION) " "$OV_OPENCV_ROOT/include/opencv4/opencv2/core/version.hpp"
+          ls "$OV_OPENCV_ROOT/lib"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: opencv
+      - name: Clippy with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo clippy -p ov-opencv -p ov-cli -p ov-mcp --all-targets --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv -- -D warnings
+      - name: Tests with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo test -p ov-opencv -p ov-cli -p ov-mcp -p ov-session --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv
+      - name: OpenCV example suite
+        run: |
+          . native/opencv/env.sh
+          cargo run -p ov-cli --features opencv -- test examples/opencv-edges/opencv_edges.ovtest.json
+      - name: Runtime libraries of the CLI with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo build -p ov-cli --features opencv
+          if [ "$RUNNER_OS" = Linux ]; then ldd target/debug/ov; else otool -L target/debug/ov; fi
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Compile the desktop application with OpenCV (no graphical run)
+        working-directory: apps/desktop
+        run: |
+          . ../../native/opencv/env.sh
+          pnpm install --frozen-lockfile
+          pnpm build
+          cargo build -p ov-desktop --features opencv
 
   # Type checking, unit and component tests and the production bundle of the
   # frontend. Needs no Rust: the tests run on fixtures that the headless job
@@ -131,6 +382,16 @@ jobs:
       - name: Build the CLI for the end-to-end scenarios
         if: runner.os == 'Windows'
         run: cargo build -p ov-cli
+      # The scenarios emulate a 1440 × 900 page; on a smaller screen the
+      # browser drops wheel events (and some clicks) outside the real window.
+      - name: Screen large enough for the end-to-end page
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
       - name: End-to-end diagnosis (web view reachability)
         if: runner.os == 'Windows' && !cancelled()
         continue-on-error: true
@@ -227,6 +488,27 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/rasters.mjs
+      - name: End-to-end segmentation, blobs and label images
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/segmentation.mjs
+      - name: End-to-end precision measurement with the find tools
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/measurement.mjs
+      - name: End-to-end industrial-inspection demonstration
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/inspection.mjs
+      - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+          OV_E2E_EXPECT: core
+        run: node apps/desktop/e2e/opencv.mjs
       - name: End-to-end screenshots
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4

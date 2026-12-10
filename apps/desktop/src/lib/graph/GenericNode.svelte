@@ -62,7 +62,7 @@
       </button>
     {/each}
     {#if !data.known}
-      <span title={data.bodies.length > 0 ? 'A subgraph this node runs does not exist' : `Node type ${data.typeId} is not registered`}><CircleAlert class="size-3.5 text-destructive" /></span>
+      <span title={data.bodies.length > 0 ? 'A subgraph this node runs does not exist' : (data.missingText ?? `Node type ${data.typeId} is not registered`)} data-testid="unavailable-node"><CircleAlert class="size-3.5 text-destructive" /></span>
     {:else if data.errors.length > 0}
       <span title={data.errors.map((d) => d.message).join('\n')}><CircleAlert class="size-3.5 text-destructive" /></span>
     {:else if data.warnings.length > 0}

@@ -11,8 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use ov_core::{
-    CancellationToken, Diagnostic, ExecContext, InterfaceId, Node, NodeError, NodeErrorKind,
-    NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value, VariableId,
+    CancellationToken, Diagnostic, DiagnosticLevel, ExecContext, InterfaceId, Node, NodeError,
+    NodeErrorKind, NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value,
+    VariableId,
 };
 use serde::{Serialize, Serializer};
 
@@ -40,6 +41,9 @@ pub struct RunOptions {
     /// Breakpoints and stepping ([`crate::debug`]); `None`: the run never
     /// pauses and pays nothing for the debugger.
     pub debug: Option<Arc<DebugControl>>,
+    /// How much diagnostic output nodes produce (ADR 0045); results never
+    /// depend on it. `Full` by default.
+    pub diagnostics: DiagnosticLevel,
 }
 
 /// How far a run has come: counts that only grow. They say what has
@@ -151,6 +155,7 @@ impl Default for Budget {
 /// What all graphs of one run share.
 pub(crate) struct Shared {
     pub budget: Budget,
+    pub diagnostics: DiagnosticLevel,
     pub trace: TraceOptions,
     pub resources: Resources,
     pub progress: Option<Arc<RunProgress>>,
@@ -396,6 +401,13 @@ pub struct NodeReport {
     #[serde(skip_serializing_if = "is_zero")]
     #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub nested_omitted: u64,
+    /// Diagnostic outputs the node was not asked to fill at the run's
+    /// diagnostic level (ADR 0045): their value is the node's empty form,
+    /// not a result. Never an output something reads: such an output
+    /// raises the node's level instead.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(type = "Array<string>", optional))]
+    pub omitted_diagnostics: Vec<PortId>,
     /// With [`TraceOptions::keep_nested_values`]: the output values of a
     /// node inside a subgraph, in port order. Never serialized (images
     /// do not pass through JSON); empty for top-level nodes, whose values
@@ -687,6 +699,13 @@ impl Executor {
         let host = Host::new(
             Rc::new(Shared {
                 budget: options.budget.clone(),
+                // A debug run keeps every diagnostic output: pausing to
+                // look at a node is what they are for (ADR 0045).
+                diagnostics: if options.debug.is_some() {
+                    DiagnosticLevel::Full
+                } else {
+                    options.diagnostics
+                },
                 trace: options.trace.clone(),
                 resources: options.resources.clone(),
                 progress: options.progress.clone(),
@@ -865,6 +884,7 @@ impl Executor {
                     outputs: BTreeMap::new(),
                     nested: Vec::new(),
                     nested_omitted: 0,
+                    omitted_diagnostics: Vec::new(),
                     values: Vec::new(),
                 });
                 continue;
@@ -893,6 +913,7 @@ impl Executor {
                         outputs: BTreeMap::new(),
                         nested: Vec::new(),
                         nested_omitted: 0,
+                        omitted_diagnostics: Vec::new(),
                         values: Vec::new(),
                     });
                     continue;
@@ -916,10 +937,17 @@ impl Executor {
             }
             let node = &mut self.nodes[index];
             let node_started = Instant::now();
+            // A diagnostic output something reads is filled at any level.
+            let level = step
+                .required_diagnostics
+                .map_or(host.shared.diagnostics, |required| {
+                    required.max(host.shared.diagnostics)
+                });
             let result = gathered.and_then(|gathered| {
                 let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
                     .with_overlays(&self.plan.overlays)
+                    .with_diagnostics(level)
                     .with_host(host);
                 // Host resources are reachable only by nodes that declare
                 // side effects: what recomputation and effect ordering rely
@@ -988,6 +1016,15 @@ impl Executor {
                 outputs: BTreeMap::new(),
                 nested: host.nested.take(),
                 nested_omitted: host.omitted.take(),
+                omitted_diagnostics: if status == NodeStatus::Ok {
+                    step.outputs
+                        .iter()
+                        .filter(|output| output.diagnostic.is_some_and(|needed| level < needed))
+                        .map(|output| output.port.clone())
+                        .collect()
+                } else {
+                    Vec::new()
+                },
                 values: Vec::new(),
             };
             let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {

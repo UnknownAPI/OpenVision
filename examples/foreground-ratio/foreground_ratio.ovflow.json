@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 4,
+  "format_version": 5,
   "name": "Dark Area Ratio",
   "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
   "inputs": {
@@ -139,6 +139,25 @@
           "input": "threshold"
         }
       }
+    }
+  },
+  "requires": {
+    "example.imaging": {
+      "version": "0.1.0",
+      "node_types": [
+        "example.image.invert"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.count_nonzero",
+        "std.image.load",
+        "std.image.threshold",
+        "std.image.to_grayscale",
+        "std.math.divide",
+        "std.math.less_or_equal"
+      ]
     }
   }
 }

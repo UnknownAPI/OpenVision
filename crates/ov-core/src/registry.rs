@@ -18,6 +18,7 @@ use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
+use crate::persistence::ResourceFormatDefinition;
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -62,7 +63,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 3, 0);
+pub const SDK_VERSION: Version = Version::new(0, 5, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -76,6 +77,65 @@ pub struct ExtensionManifest {
     /// SPDX licence expression.
     pub license: String,
     pub description: String,
+}
+
+/// Something an extension can only provide when its build or environment
+/// has it: a native library (OpenCV), an inference backend, a camera
+/// driver, a GPU. Declared with [`Registrar::declare_capability`] whether
+/// or not it is available, so that people, programs and agents can see what
+/// is missing and why, and so that a workflow using one of its node types in
+/// an installation without it is reported as such and stays intact.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ExtensionCapability {
+    /// Stable identifier within the extension, kebab-case (`opencv`).
+    pub id: String,
+    pub name: String,
+    pub available: bool,
+    /// What is available (a version) or why it is not and how to get it.
+    pub detail: String,
+    /// The node types that come with it: registered by the same extension
+    /// when available, and registered by nobody when not.
+    pub node_types: Vec<NodeTypeId>,
+}
+
+impl ExtensionCapability {
+    pub fn available(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            available: true,
+            detail: detail.into(),
+            node_types: Vec::new(),
+        }
+    }
+
+    pub fn unavailable(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self {
+            available: false,
+            ..Self::available(id, name, reason)
+        }
+    }
+
+    pub fn with_node_types(mut self, node_types: impl IntoIterator<Item = NodeTypeId>) -> Self {
+        self.node_types.extend(node_types);
+        self
+    }
+}
+
+/// A node type that a loaded extension knows but cannot provide here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnavailableNode<'a> {
+    pub extension: &'a ExtensionId,
+    pub capability: &'a ExtensionCapability,
 }
 
 /// A unit of functionality that registers types, conversions and nodes.
@@ -183,16 +243,35 @@ pub struct Registrar {
     functions: Vec<(FunctionDefinition, crate::function::FunctionImpl)>,
     invariants: Vec<Invariant>,
     overlays: Vec<OverlayDefinition>,
+    plots: Vec<crate::plot::PlotDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
+    capabilities: Vec<ExtensionCapability>,
+    resource_formats: Vec<ResourceFormatDefinition>,
 }
 
 impl Registrar {
+    /// Declares an optional capability of the extension, available or not
+    /// (see [`ExtensionCapability`]). Declare it in every build: an
+    /// unavailable one lists the node types it would bring.
+    pub fn declare_capability(&mut self, capability: ExtensionCapability) {
+        self.capabilities.push(capability);
+    }
+
     /// Offers an operation to programs and AI agents: a pure function from
     /// JSON arguments to a JSON result, named in the extension's namespace
     /// (see [`crate::agent_tool`]). It must not read files, the network or
     /// global state.
     pub fn register_agent_tool(&mut self, tool: AgentToolDefinition) {
         self.agent_tools.push(tool);
+    }
+
+    /// Lets values of a type registered by the same extension be saved as
+    /// files and read back (ADR 0042, [`crate::persistence`]). One format
+    /// per type; its identity and file suffix are unique in the registry,
+    /// and its loader node, if any, is registered by the same extension
+    /// with a string input of the given name.
+    pub fn register_resource_format(&mut self, definition: ResourceFormatDefinition) {
+        self.resource_formats.push(definition);
     }
 
     pub fn register_type(&mut self, definition: TypeDefinition) {
@@ -243,6 +322,12 @@ impl Registrar {
     /// overlay per type. Drawing and moving must be pure and fast.
     pub fn register_overlay(&mut self, overlay: OverlayDefinition) {
         self.overlays.push(overlay);
+    }
+
+    /// Shows values of a type this extension registers as a diagnostic
+    /// plot (ADR 0043). A type has at most one plot.
+    pub fn register_plot(&mut self, plot: crate::plot::PlotDefinition) {
+        self.plots.push(plot);
     }
 
     pub fn register_node(&mut self, definition: NodeDefinition, factory: Arc<dyn NodeFactory>) {
@@ -303,6 +388,12 @@ pub enum RegistryError {
     #[error("invalid definition of function `{function}`: {reason}")]
     InvalidFunction {
         function: FunctionId,
+        reason: String,
+    },
+    #[error("invalid capability `{capability}` of extension `{extension}`: {reason}")]
+    InvalidCapability {
+        extension: ExtensionId,
+        capability: String,
         reason: String,
     },
     #[error("extension `{extension}` failed to register: {message}")]
@@ -488,7 +579,11 @@ pub struct Registry {
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
+    plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
+    /// Declared capabilities, per extension, in declaration order.
+    capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
+    resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
 }
 
 impl Registry {
@@ -566,6 +661,64 @@ impl Registry {
             }
             overlays.insert(overlay.ty.clone(), overlay);
         }
+        let mut plots: BTreeMap<TypeId, crate::plot::PlotDefinition> = BTreeMap::new();
+        for plot in registrar.plots {
+            if !own_types.contains(&plot.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: plot.ty,
+                    reason: "a plot can only be registered by the extension that registers the \
+                             type"
+                        .into(),
+                });
+            }
+            if plots.contains_key(&plot.ty) || self.plots.contains_key(&plot.ty) {
+                return Err(RegistryError::InvalidType {
+                    ty: plot.ty,
+                    reason: "a type has at most one plot".into(),
+                });
+            }
+            plots.insert(plot.ty.clone(), plot);
+        }
+        let mut formats: BTreeMap<TypeId, ResourceFormatDefinition> = BTreeMap::new();
+        for format in registrar.resource_formats {
+            let invalid = |reason: &str| RegistryError::InvalidType {
+                ty: format.ty.clone(),
+                reason: reason.into(),
+            };
+            if !own_types.contains(&format.ty) {
+                return Err(invalid(
+                    "a resource format can only be registered by the extension that registers \
+                     the type",
+                ));
+            }
+            if formats.contains_key(&format.ty) {
+                return Err(invalid("a type has at most one resource format"));
+            }
+            let info = &format.format;
+            let suffix_ok = info.suffix.starts_with('.')
+                && info.suffix.len() > 1
+                && crate::persistence::is_plain_file_name(&info.suffix);
+            if info.format.is_empty() || !suffix_ok || info.version == 0 || info.max_bytes == 0 {
+                return Err(invalid(
+                    "a resource format needs an identity, a version from 1, a suffix such as \
+                     `.name.json` and a size bound",
+                ));
+            }
+            let clash = staged
+                .resource_formats
+                .values()
+                .chain(formats.values())
+                .any(|other| {
+                    other.format.format == info.format
+                        || other.format.suffix.eq_ignore_ascii_case(&info.suffix)
+                });
+            if clash {
+                return Err(invalid(
+                    "another resource format has the same identity or file suffix",
+                ));
+            }
+            formats.insert(format.ty.clone(), format);
+        }
         for mut definition in registrar.types {
             if staged.types.contains_key(&definition.id) {
                 return Err(RegistryError::DuplicateType(definition.id));
@@ -578,11 +731,21 @@ impl Registry {
                 });
             }
             definition.invariants = own.iter().map(|i| i.description.clone()).collect();
+            if let Some(format) = formats.remove(&definition.id) {
+                definition.resource = Some(format.format.clone());
+                staged
+                    .resource_formats
+                    .insert(definition.id.clone(), format);
+            }
             if let Some(overlay) = overlays.remove(&definition.id) {
                 definition.overlay = overlay.support();
                 definition.placement = overlay.places();
                 definition.creation = overlay.creation();
                 Arc::make_mut(&mut staged.overlays).insert(definition.id.clone(), overlay);
+            }
+            if let Some(plot) = plots.remove(&definition.id) {
+                definition.plot = true;
+                staged.plots.insert(definition.id.clone(), plot);
             }
             // Field defaults are decoded during validation; the type's own
             // invariants are known before then.
@@ -668,6 +831,83 @@ impl Registry {
                 implementation,
                 extension: manifest.id.clone(),
             });
+        }
+        for format in staged.resource_formats.values() {
+            let Some(loader) = &format.format.loader else {
+                continue;
+            };
+            if !own_types.contains(&format.ty) {
+                continue;
+            }
+            let fits =
+                staged.nodes.get(&loader.node).is_some_and(|node| {
+                    node.extension == manifest.id
+                        && node.definition.inputs.iter().any(|port| {
+                            port.id == loader.path && port.ty == crate::core_types::STRING
+                        })
+                });
+            if !fits {
+                return Err(RegistryError::InvalidType {
+                    ty: format.ty.clone(),
+                    reason: format!(
+                        "the loader `{}` of its resource format is not a node of the extension \
+                         with a string input `{}`",
+                        loader.node, loader.path
+                    ),
+                });
+            }
+        }
+        let mut seen = BTreeSet::new();
+        let mut unavailable_here = BTreeSet::new();
+        for capability in &registrar.capabilities {
+            let invalid = |reason: String| RegistryError::InvalidCapability {
+                extension: manifest.id.clone(),
+                capability: capability.id.clone(),
+                reason,
+            };
+            let kebab = !capability.id.is_empty()
+                && capability.id.split('-').all(|part| {
+                    !part.is_empty()
+                        && part
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+                });
+            if !kebab {
+                return Err(invalid("the identifier must be kebab-case".into()));
+            }
+            if !seen.insert(capability.id.as_str()) {
+                return Err(invalid("declared twice".into()));
+            }
+            for node in &capability.node_types {
+                let owner = staged.nodes.get(node).map(|n| &n.extension);
+                match (capability.available, owner) {
+                    (true, Some(owner)) if owner == &manifest.id => {}
+                    (true, _) => {
+                        return Err(invalid(format!(
+                            "node type `{node}` is not registered by the extension"
+                        )));
+                    }
+                    (false, None) => {
+                        if staged.unavailable_node(node).is_some()
+                            || !unavailable_here.insert(node.clone())
+                        {
+                            return Err(invalid(format!(
+                                "node type `{node}` is already declared unavailable"
+                            )));
+                        }
+                    }
+                    (false, Some(_)) => {
+                        return Err(invalid(format!(
+                            "node type `{node}` is registered, so it is not unavailable"
+                        )));
+                    }
+                }
+            }
+        }
+        if !registrar.capabilities.is_empty() {
+            staged
+                .capabilities
+                .insert(manifest.id.clone(), registrar.capabilities);
         }
         staged.extensions.insert(manifest.id.clone(), manifest);
         *self = staged;
@@ -973,6 +1213,38 @@ impl Registry {
         self.extensions.values()
     }
 
+    /// The capabilities an extension declared, available or not.
+    pub fn capabilities_of(&self, extension: &ExtensionId) -> &[ExtensionCapability] {
+        self.capabilities.get(extension).map_or(&[], Vec::as_slice)
+    }
+
+    /// Every declared capability with its extension, ordered by extension.
+    pub fn declared_capabilities(
+        &self,
+    ) -> impl Iterator<Item = (&ExtensionId, &ExtensionCapability)> {
+        self.capabilities
+            .iter()
+            .flat_map(|(extension, all)| all.iter().map(move |c| (extension, c)))
+    }
+
+    /// Whether a node type is one a loaded extension knows but cannot
+    /// provide here, and through which capability.
+    pub fn unavailable_node(&self, id: &NodeTypeId) -> Option<UnavailableNode<'_>> {
+        self.declared_capabilities()
+            .find(|(_, c)| !c.available && c.node_types.contains(id))
+            .map(|(extension, capability)| UnavailableNode {
+                extension,
+                capability,
+            })
+    }
+
+    /// The extension that registers a node type, if any.
+    pub fn extension_of_node(&self, id: &NodeTypeId) -> Option<&ExtensionManifest> {
+        self.nodes
+            .get(id)
+            .and_then(|node| self.extensions.get(&node.extension))
+    }
+
     pub fn type_def(&self, id: &TypeId) -> Option<&TypeDefinition> {
         self.types.get(id)
     }
@@ -1032,6 +1304,104 @@ impl Registry {
         arguments: &serde_json::Value,
     ) -> Option<Result<serde_json::Value, String>> {
         Some(self.agent_tools.get(id)?.0.call(arguments))
+    }
+
+    /// The resource format registered for a type (ADR 0042).
+    pub fn resource_format(&self, ty: &TypeId) -> Option<&ResourceFormatDefinition> {
+        self.resource_formats.get(ty)
+    }
+
+    /// The resource format whose suffix a file name ends with.
+    pub fn resource_format_for_path(
+        &self,
+        path: &std::path::Path,
+    ) -> Option<&ResourceFormatDefinition> {
+        self.resource_formats
+            .values()
+            .find(|format| format.matches(path))
+    }
+
+    /// Every registered resource format, by type.
+    pub fn resource_formats(&self) -> impl Iterator<Item = &ResourceFormatDefinition> {
+        self.resource_formats.values()
+    }
+
+    /// The plottable values inside a value (ADR 0043): the value itself
+    /// when its type registered a plot, or else those inside it (list
+    /// items, an optional's value, structure fields), in order, at most
+    /// [`MAX_PLOTS`](crate::MAX_PLOTS), each with where it is.
+    pub fn plot_entries(&self, value: &Value) -> Vec<crate::plot::PlotEntry> {
+        let mut found = Vec::new();
+        self.plottable(value, String::new(), &mut found, 0);
+        found
+            .into_iter()
+            .enumerate()
+            .map(|(index, (label, _))| crate::plot::PlotEntry {
+                index: index as u32,
+                label,
+            })
+            .collect()
+    }
+
+    /// Plot `index` of [`Registry::plot_entries`], bounded for display.
+    pub fn plot_of(&self, value: &Value, index: u32) -> Result<crate::plot::Plot, String> {
+        let mut found = Vec::new();
+        self.plottable(value, String::new(), &mut found, 0);
+        let Some((_, target)) = found.get(index as usize) else {
+            return Err(format!(
+                "the value has {} plots, none at {index}",
+                found.len()
+            ));
+        };
+        let Some(definition) = target.value_type().id().and_then(|id| self.plots.get(id)) else {
+            return Err("the value has no plot".into());
+        };
+        definition.plot(target)
+    }
+
+    fn plottable<'a>(
+        &self,
+        value: &'a Value,
+        label: String,
+        found: &mut Vec<(String, &'a Value)>,
+        depth: usize,
+    ) {
+        if found.len() >= crate::plot::MAX_PLOTS || depth > crate::types::MAX_TYPE_DEPTH {
+            return;
+        }
+        if value
+            .value_type()
+            .id()
+            .is_some_and(|id| self.plots.contains_key(id))
+        {
+            found.push((label, value));
+            return;
+        }
+        let join = |inner: String| {
+            if label.is_empty() {
+                inner
+            } else {
+                format!("{label} › {inner}")
+            }
+        };
+        match value {
+            Value::List(list) => {
+                for (i, item) in list.items().iter().enumerate() {
+                    self.plottable(item, join(format!("item {i}")), found, depth + 1);
+                }
+            }
+            Value::Optional(optional) => {
+                if let Some(inner) = optional.value() {
+                    self.plottable(inner, label, found, depth + 1);
+                }
+            }
+            Value::Struct(structure) => {
+                for (name, field) in structure.fields() {
+                    self.plottable(field, join(name.as_str().to_owned()), found, depth + 1);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// The overlay registered for a type.
@@ -2001,5 +2371,119 @@ mod tests {
             RegistryError::InvalidNode { .. }
         ));
         registry.load(&ext(generic(true))).unwrap();
+    }
+
+    /// An extension declaring capabilities, with the node types it
+    /// registers itself.
+    struct CapabilityExtension {
+        registered: Vec<&'static str>,
+        capabilities: Vec<ExtensionCapability>,
+    }
+
+    impl Extension for CapabilityExtension {
+        fn manifest(&self) -> ExtensionManifest {
+            ExtensionManifest {
+                id: ExtensionId::from_static("test.backend"),
+                name: "Backend".into(),
+                version: Version::new(1, 0, 0),
+                sdk_version: SDK_VERSION,
+                license: "Apache-2.0".into(),
+                description: String::new(),
+            }
+        }
+
+        fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+            for id in &self.registered {
+                registrar.register_node(
+                    NodeDefinition::new(NodeTypeId::new(*id).unwrap(), "N"),
+                    stateless(|_| Ok(())),
+                );
+            }
+            for capability in &self.capabilities {
+                registrar.declare_capability(capability.clone());
+            }
+            Ok(())
+        }
+    }
+
+    fn ids(ids: &[&str]) -> Vec<NodeTypeId> {
+        ids.iter().map(|id| NodeTypeId::new(*id).unwrap()).collect()
+    }
+
+    #[test]
+    fn an_unavailable_capability_names_the_node_types_it_would_bring() {
+        let mut registry = Registry::with_core().unwrap();
+        registry
+            .load(&CapabilityExtension {
+                registered: vec!["test.always"],
+                capabilities: vec![
+                    ExtensionCapability::unavailable("native-lib", "Native", "built without it")
+                        .with_node_types(ids(&["test.native.a", "test.native.b"])),
+                ],
+            })
+            .unwrap();
+        let missing = registry
+            .unavailable_node(&NodeTypeId::new("test.native.b").unwrap())
+            .unwrap();
+        assert_eq!(missing.extension.as_str(), "test.backend");
+        assert_eq!(missing.capability.id, "native-lib");
+        assert!(!missing.capability.available);
+        assert!(
+            registry
+                .unavailable_node(&NodeTypeId::new("test.always").unwrap())
+                .is_none()
+        );
+        assert_eq!(
+            registry
+                .extension_of_node(&NodeTypeId::new("test.always").unwrap())
+                .unwrap()
+                .id
+                .as_str(),
+            "test.backend"
+        );
+        assert_eq!(registry.declared_capabilities().count(), 1);
+    }
+
+    #[test]
+    fn capabilities_must_agree_with_what_is_registered() {
+        let refused = |registered: Vec<&'static str>, capability: ExtensionCapability| {
+            let mut registry = Registry::with_core().unwrap();
+            let error = registry
+                .load(&CapabilityExtension {
+                    registered,
+                    capabilities: vec![capability],
+                })
+                .unwrap_err();
+            assert!(
+                matches!(error, RegistryError::InvalidCapability { .. }),
+                "{error}"
+            );
+            assert_eq!(registry.extensions().count(), 1, "nothing was loaded");
+        };
+        // Available, but its node type is not registered.
+        refused(
+            vec![],
+            ExtensionCapability::available("lib", "Lib", "1.0").with_node_types(ids(&["test.x"])),
+        );
+        // Unavailable, but its node type is registered.
+        refused(
+            vec!["test.x"],
+            ExtensionCapability::unavailable("lib", "Lib", "no").with_node_types(ids(&["test.x"])),
+        );
+        // Not kebab-case.
+        refused(vec![], ExtensionCapability::unavailable("Lib", "Lib", "no"));
+        let available =
+            ExtensionCapability::available("lib", "Lib", "1.0").with_node_types(ids(&["test.x"]));
+        let mut registry = Registry::with_core().unwrap();
+        registry
+            .load(&CapabilityExtension {
+                registered: vec!["test.x"],
+                capabilities: vec![available.clone()],
+            })
+            .unwrap();
+        assert_eq!(
+            registry.capabilities_of(&ExtensionId::from_static("test.backend")),
+            &[available]
+        );
     }
 }

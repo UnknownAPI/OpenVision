@@ -8,6 +8,8 @@ members = [
     "crates/ov-session",
     "crates/ov-cli",
     "crates/ov-mcp",
+    "crates/ov-opencv",
+    "crates/ov-codes",
     "examples/extensions/ov-ext-example",
     "apps/desktop/src-tauri",
 ]
@@ -22,6 +24,8 @@ default-members = [
     "crates/ov-session",
     "crates/ov-cli",
     "crates/ov-mcp",
+    "crates/ov-opencv",
+    "crates/ov-codes",
     "examples/extensions/ov-ext-example",
 ]
 
@@ -38,6 +42,8 @@ ov-engine = { path = "crates/ov-engine" }
 ov-std = { path = "crates/ov-std" }
 ov-session = { path = "crates/ov-session" }
 ov-ext-example = { path = "examples/extensions/ov-ext-example" }
+ov-opencv = { path = "crates/ov-opencv" }
+ov-codes = { path = "crates/ov-codes" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

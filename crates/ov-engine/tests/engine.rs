@@ -95,6 +95,27 @@ impl Extension for TestExtension {
                 ctx.set_output("sum", sum)
             }),
         );
+        // Reports the diagnostic level it ran at (ADR 0045).
+        r.register_node(
+            def("test.diagnosed")
+                .with_output(OutputDefinition::new(
+                    port("level"),
+                    "Level",
+                    core_types::STRING,
+                ))
+                .with_output(
+                    OutputDefinition::new(port("detail"), "Detail", core_types::INT)
+                        .diagnostic(ov_core::DiagnosticLevel::Summary),
+                ),
+            stateless(|ctx| {
+                let level = ctx.diagnostics();
+                ctx.set_output("level", level.as_str())?;
+                ctx.set_output(
+                    "detail",
+                    i64::from(level >= ov_core::DiagnosticLevel::Summary),
+                )
+            }),
+        );
         r.register_node(
             def("test.half")
                 .with_input(InputDefinition::new(port("x"), "X", core_types::FLOAT))
@@ -767,7 +788,12 @@ fn a_milestone_1_file_is_migrated_without_losing_anything() {
             .join("../../examples/foreground-ratio/foreground_ratio.ovflow.json"),
     )
     .unwrap();
-    assert_eq!(workflow.to_json().unwrap(), current.replace("\r\n", "\n"));
+    // It also records the extensions its node types come from, which a
+    // migration cannot know (it has no registry).
+    let mut committed = Workflow::from_json(&current).unwrap();
+    assert!(committed.requires.contains_key("openvision.std"));
+    committed.requires.clear();
+    assert_eq!(workflow.to_json().unwrap(), committed.to_json().unwrap());
 
     // A current file is not reported as migrated.
     let (_, none) = Workflow::from_json_migrating(&current).unwrap();
@@ -900,4 +926,669 @@ fn values_of_nested_runs_are_kept_on_request_and_bounded_like_the_report() {
     options.trace.level = ov_engine::TraceLevel::Minimal;
     let report = executor.run(&inputs, &options);
     assert!(report.nodes.iter().all(|node| node.nested.is_empty()));
+}
+
+/// An extension that knows a node type it cannot provide in this build.
+struct GpuExtension;
+
+impl Extension for GpuExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.gpu"),
+            name: "GPU test nodes".into(),
+            version: Version::new(1, 0, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+        registrar.declare_capability(
+            ov_core::ExtensionCapability::unavailable("cuda", "CUDA", "no CUDA device")
+                .with_node_types([NodeTypeId::from_static("test.gpu.blur")]),
+        );
+        Ok(())
+    }
+}
+
+/// A node whose type nobody registers is reported with what is missing:
+/// an extension that is not installed (from the workflow's `requires`), a
+/// capability a loaded extension lacks, or nothing known. The workflow is
+/// not changed, and a save records the requirements it cannot check as it
+/// read them.
+#[test]
+fn missing_node_types_name_the_extension_or_capability_they_need() {
+    let text = r#"{
+      "format": "openvision.workflow",
+      "format_version": 5,
+      "name": "Needs more",
+      "nodes": {
+        "blobs": { "type": "acme.vision.blobs", "type_version": 3, "inputs": { "min_area": { "const": 12 } } },
+        "blur": { "type": "test.gpu.blur", "type_version": 1 },
+        "gone": { "type": "test.retired", "type_version": 1 },
+        "nowhere": { "type": "other.thing", "type_version": 1 },
+        "sum": { "type": "test.add", "type_version": 1, "inputs": { "a": { "const": 1 }, "b": { "connection": { "node": "blobs", "port": "count" } } } }
+      },
+      "requires": {
+        "acme.vision": { "version": "2.1.0", "node_types": ["acme.vision.blobs"] },
+        "test.engine": { "version": "0.0.9", "node_types": ["test.add", "test.retired"] }
+      }
+    }"#;
+    let workflow = Workflow::from_json(text).unwrap();
+    let mut registry = registry();
+    registry.load(&GpuExtension).unwrap();
+    let result = compile(&workflow, &registry);
+    assert!(result.plan.is_none());
+    let at = |node: &str| {
+        result
+            .diagnostics
+            .iter()
+            .find(|d| d.location.node.as_ref().map(|n| n.as_str()) == Some(node))
+            .unwrap()
+    };
+    let blobs = at("blobs");
+    assert_eq!(blobs.code, "extension-missing", "{blobs}");
+    let missing = blobs.missing.as_ref().unwrap();
+    assert_eq!(missing.extension.as_ref().unwrap().as_str(), "acme.vision");
+    assert_eq!(missing.recorded_version.as_deref(), Some("2.1.0"));
+    assert_eq!(missing.node_type.as_str(), "acme.vision.blobs");
+
+    let blur = at("blur");
+    assert_eq!(blur.code, "capability-unavailable", "{blur}");
+    let missing = blur.missing.as_ref().unwrap();
+    assert_eq!(missing.capability.as_deref(), Some("cuda"));
+    assert_eq!(missing.reason.as_deref(), Some("no CUDA device"));
+    assert_eq!(missing.extension.as_ref().unwrap().as_str(), "test.gpu");
+
+    let gone = at("gone");
+    assert_eq!(gone.code, "unknown-node-type");
+    assert_eq!(
+        gone.missing
+            .as_ref()
+            .unwrap()
+            .extension
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "test.engine"
+    );
+    assert!(gone.message.contains("0.0.9"), "{gone}");
+    let nowhere = at("nowhere");
+    assert_eq!(nowhere.code, "unknown-node-type");
+    assert!(nowhere.missing.is_none());
+
+    // The record: registered node types at the extension's current version,
+    // the others as they were read; nothing about types nobody knows.
+    let requires = ov_engine::requirements::requirements(&workflow, &registry);
+    let names: Vec<&str> = requires.keys().map(|k| k.as_str()).collect();
+    assert_eq!(names, ["acme.vision", "test.engine"]);
+    assert_eq!(requires["acme.vision"].version, "2.1.0");
+    assert_eq!(requires["test.engine"].version, "0.1.0");
+    let types: Vec<&str> = requires["test.engine"]
+        .node_types
+        .iter()
+        .map(|t| t.as_str())
+        .collect();
+    assert_eq!(types, ["test.add", "test.retired"]);
+    // The content hash ignores the record: it is derived.
+    let mut bare = workflow.clone();
+    bare.requires.clear();
+    assert_eq!(
+        ov_engine::content_hash(&bare).unwrap(),
+        ov_engine::content_hash(&workflow).unwrap()
+    );
+}
+
+struct RangedExtension;
+
+impl Extension for RangedExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.ranged"),
+            name: "Ranged inputs".into(),
+            version: Version::new(1, 0, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("test.ranged.scale"), "Scale")
+                .with_description("Multiplies by a factor between 0 and 10.")
+                .with_input(
+                    InputDefinition::new(PortId::from_static("x"), "X", core_types::FLOAT)
+                        .with_description("The value."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("factor"), "Factor", core_types::INT)
+                        .with_default(Literal::Int(2))
+                        .with_range(Some(0.0), Some(10.0))
+                        .advanced()
+                        .with_description("At most 10."),
+                )
+                .with_output(OutputDefinition::new(
+                    PortId::from_static("y"),
+                    "Y",
+                    core_types::FLOAT,
+                )),
+            stateless(|ctx| {
+                let x: f64 = ctx.input("x")?;
+                let factor: i64 = ctx.input("factor")?;
+                ctx.set_output("y", x * factor as f64)
+            }),
+        );
+        Ok(())
+    }
+}
+
+/// A constant outside an input's declared range is an error of the
+/// workflow, located at the node, with a stable code; the range and the
+/// advanced flag are part of the catalog's description of the input.
+#[test]
+fn constants_outside_an_inputs_range_are_refused_before_running() {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&RangedExtension).unwrap();
+    let definition = registry
+        .node(&NodeTypeId::from_static("test.ranged.scale"))
+        .unwrap();
+    let factor = &definition.definition.inputs[1];
+    assert!(factor.advanced);
+    let described = serde_json::to_value(factor).unwrap();
+    assert_eq!(described["range"]["max"], 10.0);
+    assert_eq!(described["advanced"], true);
+    // Not advanced, no range: nothing is written.
+    let x = serde_json::to_value(&definition.definition.inputs[0]).unwrap();
+    assert!(x.get("advanced").is_none() && x.get("range").is_none());
+
+    let workflow = |factor: i64| {
+        Workflow::from_json(&format!(
+            r#"{{ "format": "openvision.workflow", "format_version": 5, "name": "Ranged",
+                 "nodes": {{ "s": {{ "type": "test.ranged.scale", "type_version": 1,
+                   "inputs": {{ "x": {{ "const": 1.5 }}, "factor": {{ "const": {factor} }} }} }} }} }}"#
+        ))
+        .unwrap()
+    };
+    let result = compile(&workflow(11), &registry);
+    assert!(result.plan.is_none());
+    let error = &result.diagnostics[0];
+    assert_eq!(error.code, "value-out-of-range", "{error}");
+    assert_eq!(error.location.node.as_ref().unwrap().as_str(), "s");
+    assert!(error.message.contains("between 0 and 10"), "{error}");
+    let result = compile(&workflow(10), &registry);
+    assert!(result.plan.is_some(), "{:?}", result.diagnostics);
+}
+
+// ----- persistent resources (ADR 0042) --------------------------------------
+
+mod resource_files {
+    use std::any::Any;
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    use ov_core::{
+        CustomValue, Extension, ExtensionId, ExtensionManifest, Registrar, Registry, RegistryError,
+        ResourceCodec, ResourceError, ResourceFile, ResourceFormatDefinition, ResourceSummary,
+        SDK_VERSION, Type, TypeDefinition, TypeId, Value, Version,
+    };
+    use ov_engine::{Overwrite, export_resource, import_resource, inspect_resource};
+
+    const NOTE: TypeId = TypeId::from_static("test.note");
+
+    #[derive(Debug)]
+    struct Note(String);
+
+    impl CustomValue for Note {
+        fn value_type(&self) -> Type {
+            NOTE.into()
+        }
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+    }
+
+    /// How the codec misbehaves, to check what the engine does about it.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Flaw {
+        None,
+        /// Names a companion file outside the folder.
+        Escapes,
+        /// Reads back something else than it wrote.
+        Forgets,
+    }
+
+    struct NoteCodec(Flaw);
+
+    fn text(value: &Value) -> String {
+        value
+            .downcast_ref::<Note>()
+            .map(|n| n.0.clone())
+            .unwrap_or_default()
+    }
+
+    impl ResourceCodec for NoteCodec {
+        fn encode(&self, value: &Value, stem: &str) -> Result<Vec<ResourceFile>, ResourceError> {
+            let companion = if self.0 == Flaw::Escapes {
+                format!("../{stem}.bin")
+            } else {
+                format!("{stem}.bin")
+            };
+            Ok(vec![
+                ResourceFile {
+                    name: format!("{stem}.note.json"),
+                    bytes: format!(r#"{{"version": 1, "body": "{companion}"}}"#).into_bytes(),
+                },
+                ResourceFile {
+                    name: companion,
+                    bytes: text(value).into_bytes(),
+                },
+            ])
+        }
+        fn version_of(&self, main: &[u8]) -> Result<u32, ResourceError> {
+            let doc: serde_json::Value = serde_json::from_slice(main)
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            Ok(doc["version"].as_u64().unwrap_or(0) as u32)
+        }
+        fn decode(
+            &self,
+            main: &[u8],
+            companion: &mut dyn FnMut(&str) -> Result<Vec<u8>, ResourceError>,
+        ) -> Result<Value, ResourceError> {
+            let doc: serde_json::Value = serde_json::from_slice(main)
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            let body = companion(doc["body"].as_str().unwrap_or_default())?;
+            let mut text = String::from_utf8(body)
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            if self.0 == Flaw::Forgets {
+                text.push('!');
+            }
+            Ok(Value::custom(Note(text)))
+        }
+        fn summarize(&self, value: &Value) -> ResourceSummary {
+            ResourceSummary {
+                name: Some("note".into()),
+                checksum: Some(text(value)),
+                details: Default::default(),
+            }
+        }
+    }
+
+    struct Notes {
+        flaw: Flaw,
+        max_bytes: u64,
+        /// A type of another extension instead of its own.
+        foreign: bool,
+    }
+
+    impl Extension for Notes {
+        fn manifest(&self) -> ExtensionManifest {
+            ExtensionManifest {
+                id: ExtensionId::from_static("test.notes"),
+                name: "Notes".into(),
+                version: Version::new(0, 1, 0),
+                sdk_version: SDK_VERSION,
+                license: "Apache-2.0".into(),
+                description: "Saves notes as files.".into(),
+            }
+        }
+        fn register(&self, r: &mut Registrar) -> Result<(), RegistryError> {
+            r.register_type(TypeDefinition::new(
+                NOTE,
+                "Note",
+                "A text kept in two files.",
+            ));
+            let ty = if self.foreign {
+                TypeId::from_static("core.int")
+            } else {
+                NOTE
+            };
+            r.register_resource_format(
+                ResourceFormatDefinition::new(
+                    ty,
+                    "test.note",
+                    1,
+                    ".note.json",
+                    "A note: a JSON file and its body.",
+                    Arc::new(NoteCodec(self.flaw)),
+                )
+                .with_max_bytes(self.max_bytes),
+            );
+            Ok(())
+        }
+    }
+
+    fn registry(flaw: Flaw, max_bytes: u64) -> Registry {
+        let mut registry = Registry::with_core().unwrap();
+        registry
+            .load(&Notes {
+                flaw,
+                max_bytes,
+                foreign: false,
+            })
+            .unwrap();
+        registry
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ov-engine-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn files_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_value_is_exported_with_its_companions_and_imported_again() {
+        let registry = registry(Flaw::None, 1024);
+        let dir = folder("resource-roundtrip");
+        let note = Value::custom(Note("hello".into()));
+        let main = dir.join("greeting.note.json");
+        let info = export_resource(&registry, &note, &main, Overwrite::Refuse).unwrap();
+        assert_eq!(info.files, vec![main.clone(), dir.join("greeting.bin")]);
+        assert_eq!(files_in(&dir), ["greeting.bin", "greeting.note.json"]);
+        assert_eq!(info.summary.checksum.as_deref(), Some("hello"));
+        // Refused, then replaced on request; no temporary file remains.
+        let other = Value::custom(Note("bye".into()));
+        let refused = export_resource(&registry, &other, &main, Overwrite::Refuse).unwrap_err();
+        assert_eq!(refused.code, "resource-exists");
+        export_resource(&registry, &other, &main, Overwrite::Replace).unwrap();
+        assert_eq!(files_in(&dir), ["greeting.bin", "greeting.note.json"]);
+        let (value, info) = import_resource(&registry, &main).unwrap();
+        assert_eq!(text(&value), "bye");
+        assert_eq!(info.bytes, std::fs::metadata(&main).unwrap().len() + 3);
+        assert_eq!(
+            inspect_resource(&registry, &main)
+                .unwrap()
+                .summary
+                .checksum
+                .as_deref(),
+            Some("bye")
+        );
+
+        let wrong = export_resource(
+            &registry,
+            &note,
+            &dir.join("greeting.txt"),
+            Overwrite::Refuse,
+        );
+        assert_eq!(wrong.unwrap_err().code, "wrong-file-suffix");
+        let missing = export_resource(
+            &registry,
+            &note,
+            &dir.join("no").join("a.note.json"),
+            Overwrite::Refuse,
+        );
+        assert_eq!(missing.unwrap_err().code, "destination-missing");
+        let unknown = import_resource(&registry, &dir.join("greeting.bin"));
+        assert_eq!(unknown.unwrap_err().code, "unknown-resource-format");
+        let absent = import_resource(&registry, &dir.join("absent.note.json"));
+        assert_eq!(absent.unwrap_err().code, "resource-not-found");
+        let no_format = export_resource(&registry, &Value::Int(1), &main, Overwrite::Replace);
+        assert_eq!(no_format.unwrap_err().code, "no-resource-format");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_a_format_may_not_do_is_refused_before_anything_is_written() {
+        let dir = folder("resource-guards");
+        let note = Value::custom(Note("x".repeat(100)));
+        let escaping = registry(Flaw::Escapes, 1024);
+        let error = export_resource(
+            &escaping,
+            &note,
+            &dir.join("a.note.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "invalid-resource-name");
+        let small = registry(Flaw::None, 64);
+        let error = export_resource(&small, &note, &dir.join("a.note.json"), Overwrite::Refuse)
+            .unwrap_err();
+        assert_eq!(error.code, "resource-too-large");
+        assert!(files_in(&dir).is_empty(), "{:?}", files_in(&dir));
+        // Written, but it does not read back as it was: not reported as saved.
+        let forgetful = registry(Flaw::Forgets, 1024);
+        let error = export_resource(
+            &forgetful,
+            &note,
+            &dir.join("a.note.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "verification-failed");
+        // Reading is bounded too.
+        std::fs::write(
+            dir.join("big.note.json"),
+            r#"{"version": 1, "body": "big.bin"}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("big.bin"), vec![b'x'; 100]).unwrap();
+        assert_eq!(
+            import_resource(&small, &dir.join("big.note.json"))
+                .unwrap_err()
+                .code,
+            "resource-too-large"
+        );
+        // And refuses a newer version than the format's.
+        std::fs::write(
+            dir.join("new.note.json"),
+            r#"{"version": 2, "body": "big.bin"}"#,
+        )
+        .unwrap();
+        let normal = registry(Flaw::None, 1024);
+        assert_eq!(
+            import_resource(&normal, &dir.join("new.note.json"))
+                .unwrap_err()
+                .code,
+            "incompatible-resource-version"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_format_belongs_to_the_extension_of_its_type() {
+        let mut registry = Registry::with_core().unwrap();
+        let error = registry
+            .load(&Notes {
+                flaw: Flaw::None,
+                max_bytes: 10,
+                foreign: true,
+            })
+            .unwrap_err();
+        assert!(error.to_string().contains("resource format"), "{error}");
+        let registry = super::resource_files::registry(Flaw::None, 10);
+        let described = registry.type_def(&NOTE).unwrap();
+        assert_eq!(described.resource.as_ref().unwrap().suffix, ".note.json");
+    }
+}
+
+// ----- diagnostic levels (ADR 0045) -----------------------------------------
+
+/// Runs `workflow` (JSON) at `level`.
+fn run_at(
+    workflow: serde_json::Value,
+    level: ov_core::DiagnosticLevel,
+) -> ov_engine::ExecutionReport {
+    let workflow = Workflow::from_json(&workflow.to_string()).unwrap();
+    executor(&workflow).run(
+        &no_inputs(),
+        &RunOptions {
+            diagnostics: level,
+            ..RunOptions::default()
+        },
+    )
+}
+
+fn text(report: &ov_engine::ExecutionReport, id: &str) -> String {
+    match output(report, id) {
+        Value::String(s) => s.to_string(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn report_of<'a>(report: &'a ov_engine::ExecutionReport, node: &str) -> &'a ov_engine::NodeReport {
+    report
+        .nodes
+        .iter()
+        .find(|n| n.node.as_str() == node)
+        .unwrap()
+}
+
+const DIAGNOSED: &str = "{\"type\": \"test.diagnosed\", \"type_version\": 1}";
+
+fn diagnosed() -> serde_json::Value {
+    serde_json::from_str(DIAGNOSED).unwrap()
+}
+
+#[test]
+fn the_diagnostic_level_of_a_run_reaches_every_node() {
+    // Unused, the diagnostic output follows the run's level and the report
+    // names it when it was not filled.
+    let unused = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {"level": {"type": "core.string", "source": {"node": "d", "port": "level"}}},
+        "nodes": {"d": diagnosed()}
+    });
+    let full = run_at(unused.clone(), ov_core::DiagnosticLevel::Full);
+    assert_eq!(text(&full, "level"), "full");
+    assert!(report_of(&full, "d").omitted_diagnostics.is_empty());
+    let summary = run_at(unused.clone(), ov_core::DiagnosticLevel::Summary);
+    assert_eq!(text(&summary, "level"), "summary");
+    assert!(report_of(&summary, "d").omitted_diagnostics.is_empty());
+    let off = run_at(unused, ov_core::DiagnosticLevel::Off);
+    assert_eq!(text(&off, "level"), "off");
+    assert_eq!(report_of(&off, "d").omitted_diagnostics, [port("detail")]);
+    let json = serde_json::to_value(report_of(&off, "d")).unwrap();
+    assert_eq!(json["omitted_diagnostics"], serde_json::json!(["detail"]));
+    // The catalog says which outputs are diagnostic and from which level.
+    let registry = registry();
+    let definition = &registry
+        .node(&ov_core::NodeTypeId::from_static("test.diagnosed"))
+        .unwrap()
+        .definition;
+    let json = serde_json::to_value(definition).unwrap();
+    assert_eq!(json["outputs"][1]["diagnostic"], "summary");
+    assert!(json["outputs"][0].get("diagnostic").is_none());
+}
+
+#[test]
+fn a_diagnostic_output_something_reads_is_filled_at_every_level() {
+    let level = |report: &ov_engine::ExecutionReport| text(report, "level");
+    let published = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "level": {"type": "core.string", "source": {"node": "d", "port": "level"}},
+            "detail": {"type": "core.int", "source": {"node": "d", "port": "detail"}}
+        },
+        "nodes": {"d": diagnosed()}
+    });
+    let connected = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "level": {"type": "core.string", "source": {"node": "d", "port": "level"}},
+            "sum": {"type": "core.int", "source": {"node": "add", "port": "sum"}}
+        },
+        "nodes": {"d": diagnosed(), "add": {"type": "test.add", "type_version": 1,
+            "inputs": {"a": {"connection": {"node": "d", "port": "detail"}}}}}
+    });
+    let expression = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "level": {"type": "core.string", "source": {"node": "d", "port": "level"}},
+            "sum": {"type": "core.int", "source": {"node": "add", "port": "sum"}}
+        },
+        "nodes": {"d": diagnosed(), "add": {"type": "test.add", "type_version": 1,
+            "inputs": {"a": {"expression": "$d.detail * 10"}}}}
+    });
+    for (name, workflow, id, value) in [
+        ("published", published, "detail", 1),
+        ("connected", connected, "sum", 2),
+        ("expression", expression, "sum", 11),
+    ] {
+        for asked in [
+            ov_core::DiagnosticLevel::Off,
+            ov_core::DiagnosticLevel::Summary,
+            ov_core::DiagnosticLevel::Full,
+        ] {
+            let report = run_at(workflow.clone(), asked);
+            assert_eq!(report.status, RunStatus::Completed, "{name}");
+            // Never a substitute value: the node runs at the level its
+            // read output needs, or above when the run asks for more.
+            assert!(
+                matches!(output(&report, id), Value::Int(v) if v == value),
+                "{name} {asked:?}"
+            );
+            let expected = asked.max(ov_core::DiagnosticLevel::Summary);
+            assert_eq!(level(&report), expected.as_str(), "{name}");
+            assert!(report_of(&report, "d").omitted_diagnostics.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_function_or_branch_that_reads_a_diagnostic_output_gets_it_filled() {
+    // The subgraph publishes the diagnostic output to its caller, which
+    // reads it: inside the subgraph it is a published output.
+    let body = serde_json::json!({
+        "outputs": {"detail": {"type": "core.int", "source": {"node": "d", "port": "detail"}}},
+        "nodes": {"d": diagnosed()}
+    });
+    let unread = serde_json::json!({
+        "outputs": {"level": {"type": "core.string", "source": {"node": "d", "port": "level"}}},
+        "nodes": {"d": diagnosed()}
+    });
+    let workflow = serde_json::json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "d",
+        "outputs": {
+            "detail": {"type": "core.int", "source": {"node": "f", "port": "detail"}},
+            "branch": {"type": "core.string", "source": {"node": "b", "port": "level"}}
+        },
+        "subgraphs": {"measure": body, "plain": unread.clone(), "other": unread},
+        "nodes": {
+            "f": {"call": "measure"},
+            "b": {"if": {"then": "plain", "else": "other"},
+                  "inputs": {"condition": {"const": true}}}
+        }
+    });
+    let report = run_at(workflow, ov_core::DiagnosticLevel::Off);
+    assert_eq!(
+        report.status,
+        RunStatus::Completed,
+        "{:?}",
+        report.diagnostics
+    );
+    assert!(matches!(output(&report, "detail"), Value::Int(1)));
+    // Nested and unread, it follows the run's level and is named as
+    // omitted in the nested report.
+    assert_eq!(text(&report, "branch"), "off");
+    let nested = &report_of(&report, "b").nested[0].nodes[0];
+    assert_eq!(nested.omitted_diagnostics, [port("detail")]);
+    let called = &report_of(&report, "f").nested[0].nodes[0];
+    assert!(called.omitted_diagnostics.is_empty());
+}
+
+#[test]
+fn a_debug_run_keeps_every_diagnostic_output() {
+    let mut wf = workflow(vec![("d", node("test.diagnosed", vec![]))]);
+    publish(&mut wf, "level", core_types::STRING, "d", "level");
+    let control = ov_engine::DebugControl::new(Vec::new(), false);
+    let report = executor(&wf).run(
+        &no_inputs(),
+        &RunOptions {
+            diagnostics: ov_core::DiagnosticLevel::Off,
+            debug: Some(control),
+            ..RunOptions::default()
+        },
+    );
+    assert_eq!(text(&report, "level"), "full");
 }

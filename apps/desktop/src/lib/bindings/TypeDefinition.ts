@@ -4,6 +4,7 @@ import type { EnumVariant } from "./EnumVariant";
 import type { FieldDefinition } from "./FieldDefinition";
 import type { Gesture } from "./Gesture";
 import type { OverlaySupport } from "./OverlaySupport";
+import type { ResourceFormat } from "./ResourceFormat";
 import type { ScalarRepr } from "./ScalarRepr";
 import type { TypeCapabilities } from "./TypeCapabilities";
 import type { TypeId } from "./TypeId";
@@ -49,7 +50,18 @@ placement?: boolean,
  * with `OverlayDefinition::with_creation`; `None`: values are not
  * created that way. Filled in by the registry.
  */
-creation?: Gesture, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
+creation?: Gesture, 
+/**
+ * How values are saved as files and read back, as registered with
+ * `Registrar::register_resource_format` (ADR 0042); `None`: they are
+ * not. Filled in by the registry.
+ */
+resource?: ResourceFormat, 
+/**
+ * Whether values are shown as a diagnostic plot, as registered with
+ * `Registrar::register_plot` (ADR 0043). Filled in by the registry.
+ */
+plot?: boolean, } & ({ "kind": "scalar", repr: ScalarRepr, } | { "kind": "enum", variants: Array<EnumVariant>, 
 /**
  * The variant a new constant starts with.
  */

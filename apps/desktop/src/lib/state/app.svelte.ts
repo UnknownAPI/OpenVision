@@ -5,6 +5,7 @@
 import { untrack } from 'svelte';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
 import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
@@ -27,6 +28,7 @@ import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
+import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
 import { graphOf, outOfDate, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
@@ -40,6 +42,7 @@ import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
+import type { Overlay } from '$lib/bindings/Overlay';
 import { freshGroupId } from '$lib/graph/groups';
 import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
@@ -124,6 +127,11 @@ export class AppModel {
    * registered).
    */
   alignPixels = $state(false);
+  /**
+   * The pose of the last run the panes are related through, chosen by the
+   * person when several relate them differently (`ambiguous-placement`).
+   */
+  linkThrough = $state.raw<PlacementRef | null>(null);
   /** The image handle each pane shows. */
   paneHandles = $state.raw<{ primary: number | null; compare: number | null }>({ primary: null, compare: null });
   /**
@@ -141,6 +149,12 @@ export class AppModel {
    * of the workflow.
    */
   layers = $state.raw<Layer[]>([]);
+  /**
+   * What a diagnostic plot points at in the image (ADR 0043): the position
+   * under its cursor or its selected marker, drawn highlighted by the viewer
+   * over an image of its frame; `null` when no plot points anywhere.
+   */
+  plotFocus = $state.raw<Overlay | null>(null);
   /** The run values that have a layer. */
   shownOverlays = $derived(this.layers.map((layer) => layer.key));
   /** Hides every overlay at once; the layers keep their own visibility. */
@@ -841,6 +855,56 @@ export class AppModel {
     // A workflow that cannot run has problems to show; a finished run has results.
     if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
+  }
+
+  /** The resource file saved, checked or referenced last (ADR 0042). */
+  resource = $state.raw<{ action: 'saved' | 'referenced'; info: ResourceInfo; node: NodeId; port: PortId | null } | null>(null);
+
+  /** The file suffixes of every registered resource format. */
+  resourceSuffixes = $derived<string[]>(
+    [...this.types.values()].flatMap((type) => (type.resource?.loader ? [type.resource.suffix] : [])),
+  );
+
+  /**
+   * Saves output `port` of `node` from the last run as resource files: the
+   * person picks where; when files exist already, they are asked before
+   * they are replaced. Generic: any type with a resource format.
+   */
+  async exportOutput(node: NodeId, port: PortId, suffix: string): Promise<ResourceInfo | null> {
+    const path = await this.#backend.pickResourceSavePath(`${node}${suffix}`, suffix);
+    if (path === null) return null;
+    let info: ResourceInfo | null = null;
+    await this.#guard(async () => {
+      try {
+        info = await this.#backend.exportOutput(node, port, path, false);
+      } catch (error) {
+        const failure = toBackendError(error);
+        if (failure.diagnostics[0]?.code !== 'resource-exists') throw failure;
+        if (!(await this.#backend.confirm(`${failure.message}\n\nReplace the existing files?`))) return;
+        info = await this.#backend.exportOutput(node, port, path, true);
+      }
+    });
+    if (info !== null) this.resource = { action: 'saved', info, node, port };
+    return info;
+  }
+
+  /**
+   * Adds the loader node of a saved resource file to the graph that is
+   * shown, reading that file, as one change; the file is checked first.
+   */
+  async useResourceFile(): Promise<NodeId | null> {
+    const path = await this.#backend.pickResourcePath(this.resourceSuffixes);
+    if (path === null) return null;
+    let reference: Awaited<ReturnType<Backend['referenceResource']>> | null = null;
+    const checked = await this.#guard(async () => {
+      reference = await this.#backend.referenceResource(path);
+    });
+    if (!checked || reference === null) return null;
+    const { commands, info, node } = reference;
+    if (!(await this.edit(commands))) return null;
+    this.resource = { action: 'referenced', info, node, port: null };
+    this.selection = [node];
+    return node;
   }
 
   /** Pins an image of the last run so that it outlives the next run. */

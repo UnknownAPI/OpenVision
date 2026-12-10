@@ -1814,3 +1814,270 @@ fn a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(saved["name"], "local edit");
 }
+
+// ------------------------------------------ the multi-component example
+
+#[test]
+fn the_multi_component_suite_passes_with_one_outcome_per_component() {
+    let suite = repo("examples/multi-component/multi_component.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 6);
+    let run = ov(&[
+        "run",
+        repo("examples/multi-component/multi_component.ovflow.json")
+            .to_str()
+            .unwrap(),
+        "--input",
+        "image_path=sizes.pgm",
+        "--json",
+    ]);
+    let report = stdout_json(&run);
+    assert!(run.status.success(), "{report:#}");
+    assert!(report.to_string().contains("hole_centred"), "{report:#}");
+}
+
+// ------------------------------------- the industrial-localization example
+
+#[test]
+fn the_industrial_localization_suite_passes_with_opencv_and_is_refused_without() {
+    let suite = repo("examples/industrial-localization/industrial_localization.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    if cfg!(feature = "opencv") {
+        assert!(output.status.success(), "{report:#}");
+        assert_eq!(report["cases"].as_array().unwrap().len(), 10, "{report:#}");
+        let run = ov(&[
+            "run",
+            repo("examples/industrial-localization/industrial_localization.ovflow.json")
+                .to_str()
+                .unwrap(),
+            "--input",
+            "image_path=rotated_far.pgm",
+            "--json",
+        ]);
+        let report = stdout_json(&run);
+        assert!(run.status.success(), "{report:#}");
+        let outputs = &report["outputs"];
+        assert_eq!(outputs["outcome"]["value"], "good", "{report:#}");
+        let angle = outputs["angle"]["value"].as_f64().unwrap();
+        assert!((angle + 71.0).abs() < 1.0, "{report:#}");
+    } else {
+        // Exit 2: the inspection could not be carried out in this build.
+        assert_eq!(output.status.code(), Some(2), "{report:#}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("capability-unavailable"), "{stderr}");
+    }
+}
+
+/// The same localization with the edge matcher runs in every build.
+#[test]
+fn the_edge_localization_suite_passes_without_opencv() {
+    let suite = repo("examples/industrial-localization/edge_localization.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 11, "{report:#}");
+}
+
+/// The precision-measurement example (find tools, calipers) runs in
+/// every build.
+#[test]
+fn the_precision_measurement_suite_passes() {
+    let suite = repo("examples/precision-measurement/precision_measurement.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 8, "{report:#}");
+}
+
+/// `ov pattern save` writes the model a training workflow publishes; the
+/// example's committed model is what it writes, byte for byte in content
+/// (same checksum), and a model file loads back in a run.
+#[test]
+fn a_trained_pattern_model_is_saved_as_the_example_s_model_file() {
+    let folder = repo("examples/industrial-localization");
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-pattern-save");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    let to = target.join("bracket.ovpattern.json");
+    let output = ov(&[
+        "pattern",
+        "save",
+        folder.join("train_bracket.ovflow.json").to_str().unwrap(),
+        "--output",
+        "model",
+        "--to",
+        to.to_str().unwrap(),
+        "--json",
+    ]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.pattern-save");
+    assert_eq!(report["files"].as_array().unwrap().len(), 2, "{report:#}");
+    let written: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&to).unwrap()).unwrap();
+    let committed: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(folder.join("bracket.ovpattern.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(written, committed);
+    assert_eq!(
+        std::fs::read(target.join("bracket.template.png")).unwrap(),
+        std::fs::read(folder.join("bracket.template.png")).unwrap()
+    );
+    // An output that does not exist cannot be saved (exit 2, stable code).
+    let output = ov(&[
+        "pattern",
+        "save",
+        folder.join("train_bracket.ovflow.json").to_str().unwrap(),
+        "--output",
+        "nothing",
+        "--to",
+        to.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "unknown-output");
+}
+
+#[test]
+fn resources_are_exported_inspected_and_never_replaced_silently() {
+    let folder = repo("examples/industrial-localization");
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-resource");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    let to = target.join("bracket.ovpattern.json");
+    let training = folder.join("train_bracket.ovflow.json");
+    let export = |to: &std::path::Path, extra: &[&str]| {
+        let mut args = vec![
+            "resource",
+            "export",
+            training.to_str().unwrap(),
+            "--output",
+            "model",
+            "--to",
+            to.to_str().unwrap(),
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        ov(&args)
+    };
+    let output = export(&to, &[]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.resource-export");
+    assert_eq!(report["ty"], "std.pattern_model");
+    assert_eq!(report["format"]["format"], "openvision.pattern");
+    assert_eq!(report["format"]["loader"]["node"], "std.pattern.load");
+    assert_eq!(report["version"], 1);
+    assert_eq!(report["summary"]["checksum"], "925fccbb83c882f6");
+    assert_eq!(report["summary"]["details"]["template"], "76×76 gray8");
+    assert_eq!(report["files"].as_array().unwrap().len(), 2);
+
+    // The same file again is refused unless replacing is asked for.
+    let output = export(&to, &[]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "resource-exists");
+    let output = export(&to, &["--overwrite"]);
+    assert!(output.status.success(), "{:#}", stdout_json(&output));
+    // No temporary file is left behind.
+    let left: Vec<_> = std::fs::read_dir(&target)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+
+    // A destination without the format's suffix, or in a missing folder.
+    let output = export(&target.join("bracket.json"), &[]);
+    assert_eq!(stdout_json(&output)["error"]["code"], "wrong-file-suffix");
+    let output = export(&target.join("absent").join("b.ovpattern.json"), &[]);
+    assert_eq!(stdout_json(&output)["error"]["code"], "destination-missing");
+
+    // Inspect reads and verifies the files.
+    let output = ov(&["resource", "inspect", to.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.resource-inspect");
+    assert_eq!(report["summary"]["name"], "bracket");
+    assert_eq!(report["summary"]["checksum"], "925fccbb83c882f6");
+    let tampered = std::fs::read_to_string(&to)
+        .unwrap()
+        .replace("925fccbb83c882f6", "925fccbb83c882f7");
+    std::fs::write(&to, tampered).unwrap();
+    let output = ov(&["resource", "inspect", to.to_str().unwrap(), "--json"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "checksum-mismatch");
+    let output = ov(&[
+        "resource",
+        "inspect",
+        target.join("x.txt").to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(
+        stdout_json(&output)["error"]["code"],
+        "unknown-resource-format"
+    );
+
+    let output = ov(&["resource", "formats", "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success());
+    let formats = report["formats"].as_array().unwrap();
+    assert!(
+        formats
+            .iter()
+            .any(|f| f["type"] == "std.pattern_model" && f["format"]["suffix"] == ".ovpattern.json"),
+        "{report:#}"
+    );
+}
+
+// ------------------------------------- the industrial-inspection example
+
+/// The M6 demonstration through the CLI: the suite passes, a broken bead
+/// is reported as a missing segment, the label's raw bytes are its data
+/// codewords, and the results do not depend on the diagnostic level.
+#[test]
+fn the_industrial_demonstration_reports_its_evidence() {
+    let suite = repo("examples/industrial-inspection/industrial_inspection.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let flow = repo("examples/industrial-inspection/industrial_inspection.ovflow.json");
+    let run = |image: &str, level: &str| -> serde_json::Value {
+        let input = format!("image_path={image}");
+        let output = ov(&[
+            "run",
+            flow.to_str().unwrap(),
+            "--json",
+            "--diagnostics",
+            level,
+            "-i",
+            &input,
+        ]);
+        stdout_json(&output)
+    };
+    let bead = run("broken_bead.pgm", "full");
+    let outputs = &bead["outputs"];
+    assert_eq!(outputs["outcome"]["value"], "bad");
+    let missing = outputs["bead_missing"]["value"]["items"]
+        .as_array()
+        .unwrap();
+    assert_eq!(missing.len(), 1, "{missing:?}");
+    let codes = outputs["codes"]["value"].to_string();
+    // Data Matrix raw bytes are its data codewords: digit pairs as 130 + n,
+    // the last digit as ASCII + 1, then padding (129).
+    let raw = &outputs["codes"]["value"]["items"][0]["fields"][2]["value"]["items"];
+    assert_eq!(
+        raw,
+        &serde_json::json!([170, 136, 168, 143, 163, 223, 50, 129]),
+        "{codes}"
+    );
+    let off = run("broken_bead.pgm", "off");
+    assert_eq!(bead["outputs"], off["outputs"]);
+}

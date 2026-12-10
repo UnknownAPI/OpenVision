@@ -1,0 +1,454 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Precision measurement",
+  "description": "Measures a machined plate with the M6-G tools, without OpenCV: Find Rectangle for the plate (a robust line per side, so a burr is rejected), Find Circle for the bored hole, and a caliper edge pair for the slot width. Each dimension is checked against its nominal value and tolerance. Pixels only (no calibration). A plate that is not found is `not_found`, never a measurement of zero.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to inspect (8-bit gray).",
+      "default": "nominal.pgm"
+    }
+  },
+  "variables": {
+    "plate_expected": {
+      "name": "Expected Plate",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "image",
+          "x": 200,
+          "y": 150
+        },
+        "width": 220,
+        "height": 140,
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        }
+      },
+      "description": "Where the plate should be; Find Rectangle searches 12 px either side of each edge."
+    },
+    "hole_expected": {
+      "name": "Expected Hole",
+      "type": "std.circle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "image",
+          "x": 255,
+          "y": 150
+        },
+        "radius": 20
+      },
+      "description": "Where the bored hole should be; Find Circle searches 8 px either side of its edge."
+    },
+    "slot_caliper": {
+      "name": "Slot Caliper",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "frame": "image",
+          "x": 140,
+          "y": 150
+        },
+        "width": 40,
+        "height": 30,
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        }
+      },
+      "description": "A caliper across the slot (left to right): its width is the search length."
+    },
+    "plate_width_nominal": {
+      "name": "Plate Width",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 220,
+      "description": "Nominal plate length, pixels."
+    },
+    "plate_height_nominal": {
+      "name": "Plate Height",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 140,
+      "description": "Nominal plate width, pixels."
+    },
+    "hole_nominal": {
+      "name": "Hole Diameter",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 40,
+      "description": "Nominal hole diameter, pixels."
+    },
+    "slot_nominal": {
+      "name": "Slot Width",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 16,
+      "description": "Nominal slot width, pixels."
+    },
+    "tolerance": {
+      "name": "Tolerance",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 0.4,
+      "description": "Largest accepted deviation of each dimension from its nominal value, pixels."
+    },
+    "pixel": {
+      "name": "Pixel",
+      "type": "std.pixel_length",
+      "scope": "configuration",
+      "value": {
+        "unit": "px",
+        "value": 1
+      },
+      "description": "One pixel: the slot width (a length in pixels) divided by it is a number."
+    }
+  },
+  "outputs": {
+    "plate_width": {
+      "type": "core.float",
+      "description": "The plate length (−1 when no plate is found).",
+      "unit": "px",
+      "source": {
+        "node": "plate_width",
+        "port": "result"
+      }
+    },
+    "plate_height": {
+      "type": "core.float",
+      "description": "The plate width (−1 when no plate is found).",
+      "unit": "px",
+      "source": {
+        "node": "plate_height",
+        "port": "result"
+      }
+    },
+    "plate_angle": {
+      "type": "core.float",
+      "description": "The plate angle, degrees (0 when none is found).",
+      "source": {
+        "node": "plate_angle",
+        "port": "number"
+      }
+    },
+    "plate_x": {
+      "type": "core.float",
+      "description": "The plate centre, x (−1 when none is found).",
+      "unit": "px",
+      "source": {
+        "node": "plate_x",
+        "port": "result"
+      }
+    },
+    "plate_y": {
+      "type": "core.float",
+      "description": "The plate centre, y (−1 when none is found).",
+      "unit": "px",
+      "source": {
+        "node": "plate_y",
+        "port": "result"
+      }
+    },
+    "plate_rms": {
+      "type": "core.float",
+      "description": "RMS residual of the edge points of the four sides (−1 when none is found).",
+      "unit": "px",
+      "source": {
+        "node": "plate_rms",
+        "port": "result"
+      }
+    },
+    "plate_outliers": {
+      "type": "core.int",
+      "description": "Edge points rejected by the side fits (a burr, dirt).",
+      "source": {
+        "node": "outliers",
+        "port": "result"
+      }
+    },
+    "hole_diameter": {
+      "type": "core.float",
+      "description": "The hole diameter (−1 when the hole is not found).",
+      "unit": "px",
+      "source": {
+        "node": "hole_diameter",
+        "port": "result"
+      }
+    },
+    "slot_width": {
+      "type": "core.float",
+      "description": "The slot width (−1 when no edge pair is found).",
+      "unit": "px",
+      "source": {
+        "node": "slot_width",
+        "port": "result"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, out_of_tolerance (a dimension outside its tolerance), incomplete (plate found, a feature not) or not_found.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "rectangle": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "description": "The plate found (drawn).",
+      "source": {
+        "node": "plate",
+        "port": "rectangle"
+      }
+    },
+    "hole": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.circle"
+        ]
+      },
+      "description": "The hole found (drawn).",
+      "source": {
+        "node": "hole",
+        "port": "circle"
+      }
+    },
+    "calipers": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "description": "The calipers Find Rectangle placed (drawn).",
+      "source": {
+        "node": "plate",
+        "port": "calipers"
+      }
+    },
+    "slot": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.edge_pair"
+        ]
+      },
+      "description": "The slot edges (drawn).",
+      "source": {
+        "node": "slot",
+        "port": "pair"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "plate": {
+      "type": "std.find.rectangle",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "region": {
+          "variable": "plate_expected"
+        },
+        "calipers": {
+          "const": 8
+        },
+        "search_length": {
+          "const": 24
+        },
+        "transition": {
+          "const": "light_to_dark"
+        }
+      }
+    },
+    "hole": {
+      "type": "std.find.circle",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "region": {
+          "variable": "hole_expected"
+        },
+        "calipers": {
+          "const": 32
+        },
+        "search_length": {
+          "const": 16
+        },
+        "transition": {
+          "const": "dark_to_light"
+        }
+      }
+    },
+    "slot": {
+      "type": "std.caliper.find_pair",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "region": {
+          "variable": "slot_caliper"
+        },
+        "first": {
+          "const": "light_to_dark"
+        },
+        "second": {
+          "const": "dark_to_light"
+        },
+        "min_width": {
+          "const": 4
+        },
+        "max_width": {
+          "const": 30
+        }
+      }
+    },
+    "rect": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$plate.rectangle ?? plate_expected"
+        }
+      }
+    },
+    "plate_width": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $rect.result.width else -1.0"
+        }
+      }
+    },
+    "plate_height": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $rect.result.height else -1.0"
+        }
+      }
+    },
+    "plate_x": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $rect.result.center.x else -1.0"
+        }
+      }
+    },
+    "plate_y": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $rect.result.center.y else -1.0"
+        }
+      }
+    },
+    "plate_rms": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $plate.rms ?? -1.0 else -1.0"
+        }
+      }
+    },
+    "outliers": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $plate.found_count - $plate.inlier_count else 0"
+        }
+      }
+    },
+    "plate_angle": {
+      "type": "std.angle.to_number",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plate.valid then $rect.result.angle else plate_expected.angle"
+        },
+        "unit": {
+          "const": "deg"
+        }
+      }
+    },
+    "hole_diameter": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $hole.valid then ($hole.circle ?? hole_expected).radius * 2.0 else -1.0"
+        }
+      }
+    },
+    "slot_width": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $slot.found then ($slot.width ?? pixel) / pixel else -1.0"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $plate.valid then \"not_found\" else if not $hole.valid or not $slot.found then \"incomplete\" else if abs($plate_width.result - plate_width_nominal) > tolerance or abs($plate_height.result - plate_height_nominal) > tolerance or abs($hole_diameter.result - hole_nominal) > tolerance or abs($slot_width.result - slot_nominal) > tolerance then \"out_of_tolerance\" else \"good\""
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.angle.to_number",
+        "std.caliper.find_pair",
+        "std.find.circle",
+        "std.find.rectangle",
+        "std.image.load",
+        "std.value.identity"
+      ]
+    }
+  }
+}

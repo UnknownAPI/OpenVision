@@ -22,6 +22,10 @@ cargo run -p ov-cli -- test examples/fixtured-inspection/fixtured_inspection.ovt
 cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
 cargo run -p ov-cli -- test examples/raster-overlays/raster_overlays.ovtest.json
 cargo run -p ov-cli -- test examples/inspection-outcomes/inspection_outcomes.ovtest.json
+cargo run -p ov-cli -- test examples/multi-component/multi_component.ovtest.json
+cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
+cargo run -p ov-cli -- test examples/precision-measurement/precision_measurement.ovtest.json
+cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a
@@ -164,6 +168,21 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   (`graph/trace.ts`); it shows counts as progress, never a percentage.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
+- OpenCV stays optional (ADR 0034, docs/opencv.md): nothing but
+  `ov-opencv` names it, the default build links no native library, and
+  no `Mat` or native object leaves the extension. An OpenCV node is listed
+  in `crates/ov-opencv/coverage.json` (a test checks it). Builds with
+  OpenCV: `. native/opencv/env.sh`, then `--features opencv` on the
+  application (`native` on `ov-opencv`); its scenarios `e2e/opencv.mjs`
+  and `e2e/localization.mjs` are not part of `pnpm e2e`: run them with
+  `pnpm e2e:opencv` (needs `cargo build -p ov-cli --features opencv`).
+- OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
+  docs/opencv-node-generation.md); `src/generated.rs`,
+  `tests/generated_nodes/cases.rs`, `coverage-report.json` and
+  `docs/opencv-coverage.md` are never edited by hand:
+  `OV_UPDATE_GENERATED=1 cargo test -p ov-opencv --test generation`.
+  A neighbourhood operation lends images with `interop::lend` (padded rows
+  copied); `lend_pointwise` only for operations that read no neighbour.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow
@@ -209,11 +228,12 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs eighteen scenarios (`datasets.mjs` answers file dialogs
+- `pnpm e2e` runs twenty-one scenarios (`datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;
-  `debugging.mjs` pauses and steps a debug run; `rasters.mjs` covers raster
+  `debugging.mjs` pauses and steps a debug run; `segmentation.mjs` checks per-component outcomes, blob
+  overlays and label images; `measurement.mjs` the find tools' dimensions, overlays and caliper profile plots; `inspection.mjs` the M6 industrial-inspection demonstration against `ov run`; `rasters.mjs` covers raster
   overlays, linked views of a resized image and measurements; `vision-studio.mjs` is the
   M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when

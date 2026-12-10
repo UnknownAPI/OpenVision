@@ -5,4 +5,4 @@ import type { PaletteEntry } from "./PaletteEntry";
 /**
  * How the values of a raster become colours.
  */
-export type ColorMap = { "kind": "single", color: [number, number, number, number], } | { "kind": "palette", entries: Array<PaletteEntry>, other: [number, number, number, number] | null, } | { "kind": "gradient", name: string, stops: Array<GradientStop>, };
+export type ColorMap = { "kind": "single", color: [number, number, number, number], } | { "kind": "palette", entries: Array<PaletteEntry>, other: [number, number, number, number] | null, } | { "kind": "gradient", name: string, stops: Array<GradientStop>, } | { "kind": "labels" };

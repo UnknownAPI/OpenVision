@@ -2,12 +2,15 @@
   // Inspector for the selected node. Every field is derived from the node's
   // definition in the backend catalog: there is no per-node-type code.
   import Eye from '@lucide/svelte/icons/eye';
+  import FileDown from '@lucide/svelte/icons/file-down';
   import Move from '@lucide/svelte/icons/move';
+  import ChartLine from '@lucide/svelte/icons/chart-line';
   import Shapes from '@lucide/svelte/icons/shapes';
   import Unlink from '@lucide/svelte/icons/unlink';
   import type { Binding } from '$lib/bindings/Binding';
   import type { InterfaceId } from '$lib/bindings/InterfaceId';
   import type { Literal } from '$lib/bindings/Literal';
+  import type { Plot } from '$lib/bindings/Plot';
   import type { PortId } from '$lib/bindings/PortId';
   import type { Type } from '$lib/bindings/Type';
   import { Button } from '$lib/components/ui/button';
@@ -15,12 +18,14 @@
   import TypePicker from '$lib/editors/TypePicker.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
   import { expressionFor } from '$lib/expression';
-  import { formatDuration, typeColor } from '$lib/format';
+  import { fileName, formatDuration, typeColor } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { focusOverlay } from '$lib/viewer/plot';
   import BodiesSection from './BodiesSection.svelte';
+  import PlotView from './PlotView.svelte';
   import OrderSection from './OrderSection.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -45,6 +50,53 @@
 
   // An expression that is being written for a port that has none yet. It
   // becomes a binding when it is applied; until then nothing is stored.
+  // The diagnostic plot shown under an output (ADR 0043): which one, and
+  // what the backend computed for it from the last run.
+  let plotOpen = $state<{ node: string; port: PortId } | null>(null);
+  let plotIndex = $state(0);
+  let plotData = $state.raw<Plot | null>(null);
+  let plotError = $state<string | null>(null);
+
+  function plotsOf(port: PortId) {
+    return results.find((result) => result.port === port)?.plots ?? [];
+  }
+
+  /** Plots are of the last finished run's top-level outputs. */
+  const plottable = $derived(view !== null && model.scope === null && view.nodeId === resultsPath && !view.stale && !model.debug.paused);
+
+  function togglePlot(port: PortId) {
+    if (!view) return;
+    const open = plotOpen?.node === view.nodeId && plotOpen.port === port;
+    plotOpen = open ? null : { node: view.nodeId, port };
+    plotIndex = 0;
+    if (open) model.plotFocus = null;
+  }
+
+  // Fetches the open plot again whenever it, its index or the run changes.
+  $effect(() => {
+    const open = plotOpen;
+    const index = plotIndex;
+    void model.run;
+    plotData = null;
+    plotError = null;
+    if (!open || !plottable || view?.nodeId !== open.node) {
+      model.plotFocus = null;
+      return;
+    }
+    let current = true;
+    model.backend.outputPlot(open.node, open.port, index).then(
+      (plot) => {
+        if (current) plotData = plot;
+      },
+      (error: unknown) => {
+        if (current) plotError = error instanceof Error ? error.message : String(error);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  });
+
   let drafting = $state<{ node: string; port: PortId; seed: string } | null>(null);
 
   function draftFor(row: InputRow): string | null {
@@ -168,6 +220,14 @@
     return results.find((result) => result.port === port)?.image ?? null;
   }
 
+  /** The file suffix of the resource format of an output's value, if it can be saved (ADR 0042). */
+  function resourceSuffix(port: PortId): string | null {
+    const format = results.find((result) => result.port === port)?.resource;
+    if (!format) return null;
+    for (const type of model.types.values()) if (type.resource?.format === format) return type.resource.suffix;
+    return null;
+  }
+
   function overlaysOf(port: PortId) {
     return results.find((result) => result.port === port)?.overlays ?? [];
   }
@@ -219,8 +279,18 @@
             A subgraph this node runs does not exist. Create it, or remove the node.
           </div>
         {:else if !view.known}
-          <div class="mt-1 text-xs text-destructive">
-            This node type is not registered. Install the extension that provides it, or remove the node.
+          <div class="mt-1 text-xs text-destructive" data-testid="unavailable-reason">
+            {#if view.missing?.capability}
+              Needs {view.missing.capability} from extension {view.missing.extension}, which is
+              unavailable here: {view.missing.reason}.
+            {:else if view.missing?.extension && view.errors.some((d) => d.code === 'extension-missing')}
+              Needs extension {view.missing.extension}{view.missing.recorded_version
+                ? ` (version ${view.missing.recorded_version} when saved)`
+                : ''}, which is not installed.
+            {:else}
+              This node type is not registered.
+            {/if}
+            Everything the workflow says about the node is kept and saved as it is.
           </div>
         {:else}
           <div class="mt-1 text-xs text-muted-foreground">{view.description}</div>
@@ -309,7 +379,7 @@
       {#if view.inputs.length > 0}
         <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>
       {/if}
-      {#each view.inputs as row (row.id)}
+      {#snippet inputRow(row: InputRow)}
         {@const mode = modeOf(row)}
         {@const canEdit = editable(row)}
         <div class="border-b px-2 py-1.5" data-testid="inspector-input-{row.id}">
@@ -352,6 +422,7 @@
                 {#if mode === 'const'}
                   <ValueField
                     value={constValue(row.id)}
+                    range={row.range}
                     type={row.type}
                     types={model.types}
                     label={row.name}
@@ -452,7 +523,25 @@
             </div>
           {/if}
         </div>
+      {/snippet}
+      {#each view.inputs.filter((r) => !r.advanced) as row (row.id)}
+        {@render inputRow(row)}
       {/each}
+      {#if view.inputs.some((r) => r.advanced)}
+        {@const advanced = view.inputs.filter((r) => r.advanced)}
+        <details
+          class="border-b"
+          data-testid="advanced-inputs"
+          open={advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}
+        >
+          <summary class="cursor-pointer px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+            Advanced ({advanced.length})
+          </summary>
+          {#each advanced as row (row.id)}
+            {@render inputRow(row)}
+          {/each}
+        </details>
+      {/if}
 
       {#if view.outputs.length > 0}
         <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Outputs</div>
@@ -464,6 +553,12 @@
           <div class="flex items-center gap-1.5">
             <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
             <span class="truncate text-xs font-medium">{row.name}</span>
+            {#if row.diagnostic}
+              <span class="rounded border px-1 text-[9px] text-muted-foreground" data-testid="diagnostic-tag" title="A diagnostic output: filled only when a run asks for {row.diagnostic} diagnostics; results do not depend on it.">diagnostic</span>
+            {/if}
+            {#if row.omitted}
+              <span class="rounded border border-dashed px-1 text-[9px] text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
+            {/if}
             <span class="ml-auto font-mono text-[10px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
           </div>
           {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
@@ -482,6 +577,19 @@
                 <Eye />View
               </Button>
             {/if}
+            {#if plotsOf(row.id).length > 0 && plottable}
+              {@const open = plotOpen?.node === view.nodeId && plotOpen.port === row.id}
+              <Button
+                variant={open ? 'secondary' : 'outline'}
+                size="xs"
+                aria-pressed={open}
+                data-testid="plot-toggle-{row.id}"
+                title="Show the diagnostic plot of this value"
+                onclick={() => togglePlot(row.id)}
+              >
+                <ChartLine />Plot
+              </Button>
+            {/if}
             {#if overlaysOf(row.id).length > 0 && resultsPath !== null}
               {@const shown = model.shownOverlays.includes(`${resultsPath}:${row.id}`)}
               <Button
@@ -495,6 +603,17 @@
                 <Shapes />Overlay
               </Button>
             {/if}
+            {#if resourceSuffix(row.id) !== null && model.scope === null && view.nodeId === resultsPath && !view.stale && !model.debug.paused}
+              <Button
+                variant="outline"
+                size="xs"
+                data-testid="export-{row.id}"
+                title="Save this value of the last run as files that a workflow can load again ({resourceSuffix(row.id)})"
+                onclick={() => model.exportOutput(view.nodeId, row.id, resourceSuffix(row.id) ?? '')}
+              >
+                <FileDown />Save as file
+              </Button>
+            {/if}
             <Button
               variant={published ? 'secondary' : 'outline'}
               size="xs"
@@ -505,6 +624,41 @@
             </Button>
           </div>
           {#if published}<div class="mt-0.5 font-mono text-[10px] text-primary">⇢ {published}</div>{/if}
+          {#if plotOpen?.node === view.nodeId && plotOpen.port === row.id && plottable}
+            {@const entries = plotsOf(row.id)}
+            <div class="mt-1 flex flex-col gap-1" data-testid="plot-panel-{row.id}">
+              {#if entries.length > 1}
+                <label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  Plot of
+                  <select
+                    class="rounded border bg-background px-1 text-xs text-foreground"
+                    data-testid="plot-select"
+                    value={plotIndex}
+                    onchange={(event) => (plotIndex = Number((event.currentTarget as HTMLSelectElement).value))}
+                  >
+                    {#each entries as entry (entry.index)}
+                      <option value={entry.index}>{entry.label || 'the value'}</option>
+                    {/each}
+                  </select>
+                  of {entries.length}
+                </label>
+              {/if}
+              {#if plotError}
+                <div class="text-[10px] text-destructive" data-testid="plot-error">{plotError}</div>
+              {:else if plotData}
+                {@const plot = plotData}
+                <PlotView {plot} onfocus={(x, marker) => (model.plotFocus = x === null ? null : focusOverlay(plot, x, marker))} />
+              {:else}
+                <div class="text-[10px] text-muted-foreground">Computing the plot…</div>
+              {/if}
+            </div>
+          {/if}
+          {#if model.resource?.action === 'saved' && model.resource.node === view.nodeId && model.resource.port === row.id}
+            {@const saved = model.resource.info}
+            <div class="mt-0.5 text-[10px] text-muted-foreground" data-testid="resource-saved">
+              Saved {fileName(saved.files[0] ?? '')} ({saved.format.format} v{saved.version}{saved.summary.checksum ? `, checksum ${saved.summary.checksum}` : ''}, {saved.files.length} files)
+            </div>
+          {/if}
         </div>
       {/each}
 

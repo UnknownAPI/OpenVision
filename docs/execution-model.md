@@ -38,13 +38,16 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `unknown-node-type` | error | instance references an unregistered definition |
+| `unknown-node-type` | error | instance references an unregistered definition; when the workflow's `requires` names the extension, `missing.extension` says which |
+| `extension-missing` | error | the node type comes from an extension (named in `requires`) that is not loaded; `missing` has the extension and the version recorded |
+| `capability-unavailable` | error | a loaded extension declared the node type's capability unavailable here (e.g. a build without OpenCV); `missing` has the extension, the capability and the reason |
 | `unknown-type` | error | workflow input/output uses an unregistered type |
 | `unknown-input-port` | error | binding for a port the definition lacks |
 | `missing-input` | error | required input left unbound |
 | `unknown-source-node` | error | connection/output from a nonexistent node |
 | `unknown-output-port` | error | connection/output from a nonexistent port |
 | `unknown-workflow-input` | error | binding to an undeclared input (also: undeclared input supplied at run time) |
+| `value-out-of-range` | error | a constant (or a default) of a number input lies outside the range its definition declares (`InputDefinition::range`); nodes report connected values out of range with the same code |
 | `type-mismatch` | error | source type is not the target type and no implicit conversion exists; a constant that is not a literal of the port's type; a source whose shape cannot match a generic port (a float where `list<T>` is expected) |
 | `dimension-mismatch` | error | a quantity is connected to, inferred with or compared against a quantity of another dimension (a length where an angle is expected); also in expressions |
 | `invalid-type` | error | a type expression is malformed: wrong number of arguments, nested too deeply, a type variable outside a node definition |
@@ -135,6 +138,19 @@ Node error kinds: `invalid_input`, `io`, `processing`, `cancelled`,
 `budget`, `internal`. An error raised inside a subgraph carries the path of
 calls that led to it.
 
+### Diagnostic levels
+
+A run has a diagnostic level (ADR 0045): `off`, `summary` or `full`
+(default). Nodes read it with `ExecContext::diagnostics()`; outputs marked
+`diagnostic` in their definition are filled only at their level or above
+and are otherwise empty (an empty list, an absent optional). Results never
+depend on the level. Hosts set it through `RunOptions::diagnostics`,
+`RunRequest::diagnostics`, `ov run --diagnostics` and the MCP run tools.
+A diagnostic output that something reads (a connection, an expression, a
+variable, a published output, also inside a subgraph) is always filled:
+its node runs at that output's level at least. A debug run is at `full`.
+`NodeReport::omitted_diagnostics` names the outputs left unfilled.
+
 ### Node error codes
 
 The kind says how a failure is handled; a node may add a stable `code` that
@@ -144,34 +160,105 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 
 | Code | Kind | Raised by | Meaning |
 | --- | --- | --- | --- |
-| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain |
+| `frame-mismatch` | invalid_input | geometry, transform, homography, image and fixture nodes; OpenCV warps (a transform not from the image's frame); merged channels and spectrum parts placed differently; session placements (`literal_overlays`, `move_handle`); OpenCV two-image nodes; `std.segment.blobs` (intensity image); OpenCV contour nodes (a polygon with vertices of several frames, a point not in the polygon's frame) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain, or two images combined pixel by pixel are placed differently in their frame |
+| `format-mismatch` | invalid_input | OpenCV two-image nodes (`opencv.core.add`, `absolute_difference`, `bitwise_and` …) | the two images have different pixel formats; nothing is converted |
+| `size-mismatch` | invalid_input | OpenCV two-image nodes, `std.segment.blobs` (intensity image), `opencv.core.merge_channels`, colour conversions to RGB, `opencv.core.inverse_dft` (spectrum parts, Like) | the two images have different sizes; nothing is resampled |
 | `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
 | `frame-unreachable` | invalid_input | `std.frames.resolve` | the two frames have no common ancestor |
 | `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
-| `degenerate-transform` | invalid_input | `std.transform.from_points` | the points define no direction |
+| `degenerate-transform` | invalid_input | `std.transform.from_points`, `std.affine2d.from_points`/`invert`, `std.homography.from_points`/`invert`/`compose`, `opencv.imgproc.warp_affine`/`warp_perspective` | the points define no direction, three points are collinear, or a transform collapses the plane (it has no inverse) |
+| `not-a-similarity` | processing | `std.affine2d.to_transform` | the affine transform shears, scales x and y differently or mirrors beyond the tolerance |
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
-| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` (as a candidate's problem) | a dynamic fixture is applied to an image of another acquisition |
+| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` and `relate_images` (as a candidate's problem or the reason a chosen pose relates nothing) | a dynamic fixture is applied to an image of another acquisition |
 | `image-not-found` | io | `std.image.load` | the file does not exist |
 | `image-unreadable` | io | `std.image.load` | the file exists but cannot be read or decoded as an image |
 | `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
 | `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
 | `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
+| `unsupported-pixel-format` | invalid_input | OpenCV nodes (`opencv.*`) | the image's pixel format is not one the node takes; it is never converted silently |
+| `invalid-kernel-size` | invalid_input | OpenCV nodes with odd kernels (`opencv.imgproc.gaussian_blur`, `median_blur`, `adaptive_threshold`, `sobel`, `laplacian`) | the kernel size is even |
+| `invalid-range` | invalid_input | `opencv.core.in_range`, `std.segment.blobs` | Lower is above Upper; a filter minimum is above its maximum |
+| `too-few-points` | invalid_input | OpenCV contour nodes (`opencv.imgproc.fit_ellipse` needs 5, `fit_line` 2, `match_shapes` 3, others 1) | the polygon has fewer vertices than the operation needs |
+| `invalid-geometry` | invalid_input | OpenCV contour nodes; `std.homography.map_point`/`map_polygon` (processing) | a vertex is not finite, no ellipse or line fits the points, or a point lies behind a homography's projection |
+| `invalid-channel` | invalid_input | `opencv.core.extract_channel` | the alpha channel of an rgb8 image |
+| `invalid-distance-mask` | invalid_input | `opencv.imgproc.distance_transform` | the precise mask with a metric other than Euclidean |
+| `invalid-derivative-order` | invalid_input | `opencv.imgproc.sobel` | both orders are 0, an order is not below the kernel size, or above 2 with a kernel size of 1 |
+| `invalid-threshold` | invalid_input | `opencv.imgproc.canny` | a threshold is negative or not finite, or the low one is above the high one |
+| `invalid-aperture` | invalid_input | `opencv.imgproc.canny` | the Sobel aperture is not 3, 5 or 7 |
+| `odd-size` | invalid_input | `opencv.core.dct`, `opencv.core.inverse_dct` | the image has an odd width or height (OpenCV's cosine transform needs even sizes) |
+| `empty-mask` | invalid_input | `opencv.core.channel_statistics`, `opencv.imgproc.masked_threshold`, `opencv.imgproc.white_balance` | the mask or reference selects no pixel, so no statistic or level exists |
+| `invalid-table` | invalid_input | `opencv.core.lut` | the lookup table does not have 256 integer entries of 0–255 |
+| `dark-reference` | invalid_input | `opencv.imgproc.white_balance` | a channel of the reference is black: no gain balances it |
+| `invalid-colour` | invalid_input | `opencv.imgproc.colour_distance` | the colour is not `#rgb`, `#rrggbb`, `#rrggbbaa` or a known name |
+| `invalid-threshold` | invalid_input | `opencv.imgproc.masked_threshold` | the fixed level is not a finite number |
+| `opencv-error` | processing | OpenCV nodes (`opencv.*`) | OpenCV raised an error; the message is OpenCV's |
+| `image-too-large` | invalid_input | OpenCV nodes (`opencv.*`); `opencv.imgproc.grab_cut` (Maximum Pixels) | a dimension of the image exceeds what an OpenCV matrix can hold (2³¹ − 1), or the image has more pixels than the node's explicit limit |
+| `invalid-markers` | invalid_input | `std.segment.markers`, `opencv.imgproc.watershed`, `opencv.imgproc.grab_cut` | a pixel is both seed and background; a watershed marker is negative or there is no seed; a trimap value is not 0, 64, 192 or 255 |
+| `invalid-initialization` | invalid_input | `opencv.imgproc.grab_cut` | not exactly one of rectangle and trimap; the rectangle covers under 2 × 2 pixels or the whole image; the trimap lacks foreground or background |
+| `seed-outside-image` | invalid_input | `opencv.imgproc.flood_fill` | the seed point lies outside the image |
+| `invalid-descriptors` | invalid_input | `std.features.*`, `std.descriptors.from_matrix` | a descriptor set whose matrix, count, element and metric disagree (binary needs Hamming and gray8 rows, float needs L2/L1/cosine and gray32f rows), or descriptors that do not correspond to the keypoints row by row |
+| `incompatible-descriptors` | invalid_input | `std.features.match`, `opencv.flann.match` | the two sets differ in algorithm, element, dimension or metric |
+| `unsupported-metric` | invalid_input | `opencv.flann.match` | float descriptors in a metric other than L2, which FLANN's KD-trees do not compare |
+| `too-many-comparisons` | invalid_input | `std.features.match` | Query × Train exceeds Maximum Comparisons |
+| `invalid-match-index` | invalid_input | `std.features.matched_points` | a match refers to a keypoint outside its list |
+| `unsupported-model` | invalid_input | `opencv.video.find_transform_ecc` | a registration model the method cannot estimate (similarity for ECC) |
+| `pattern-too-small` | invalid_input | `std.pattern.train` | the training region gives a template under 8 × 8 pixels |
+| `pattern-without-contrast` | invalid_input | `std.pattern.train` | the template's used pixels are (nearly) uniform, so correlation is undefined |
+| `too-many-poses` | invalid_input | `opencv.imgproc.find_pattern` | angles × scales exceed Maximum Poses |
+| `weights-mismatch` | invalid_input | `std.fit.*` | the weights list is not as long as the points list |
+| `too-many-points` | invalid_input | `std.fit.*` | more than 1 000 000 points |
+| `invalid-region` | invalid_input | `std.caliper.*` | the caliper's length (rectangle width) is not positive or its projection width (height) is negative |
+| `too-many-samples` | invalid_input | `std.caliper.*` | the caliper would need more than 4 000 000 samples (or 100 000 along it): use larger steps |
+| `pattern-without-edges` | invalid_input | `std.pattern.find_shape` | the model's template has fewer than 8 edge points above the contrast (nothing to match by direction) |
+| `too-many-levels` | invalid_input | `std.pattern.find_shape` | a pyramid level asked for keeps fewer than 8 edge points of the template |
+| `pattern-not-found` | io | `std.pattern.load` | the model file does not exist |
+| `invalid-pattern-file` | invalid_input | `std.pattern.load` | the model file is not an `openvision.pattern` file of a version this build reads, or its template or mask files are missing or malformed |
+| `checksum-mismatch` | invalid_input | `std.pattern.load`, resource export, import and inspection | the model's content does not give the checksum recorded in its file |
+
+Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_resource`, `reference_resource`, the desktop's Save as file and Use a saved file; a loader node reports them as its error code):
+
+| Code | Where | Meaning |
+| --- | --- | --- |
+| `no-resource-format` | export | no resource format is registered for the value's type |
+| `unknown-resource-format` | import, inspect | the file name ends with no registered format's suffix |
+| `wrong-file-suffix` | export | the destination does not end with the format's suffix |
+| `destination-missing` | export | the destination's folder does not exist |
+| `resource-exists` | export | a file of the resource exists and replacing was not asked for |
+| `resource-too-large` | export, import | the files of one resource together exceed the format's bound |
+| `invalid-resource-name` | export, import | a format named a companion file outside the main file's folder, or one file twice |
+| `resource-not-found` | import | a file of the resource does not exist (`std.pattern.load` reports `pattern-not-found`) |
+| `resource-unreadable` | import | a file exists but cannot be read, or is not a file |
+| `incompatible-resource-version` | import | the file's format version is newer than this build reads |
+| `write-failed` | export | a file could not be written or renamed into place (temporary files are removed) |
+| `verification-failed` | export | the written files do not read back as the value (the files stay; nothing is reported as saved) |
+| `plot-unavailable` | session plot | the last run holds no plot at that output and index (none yet, released, or an index past the output's plots) |
+| `plot-failed` | session plot | the type's plot function failed or panicked on the value (contained) |
+| `resource-unavailable` | session export | the last run holds no saveable value at that output (none yet, or released when the next run finished or the document changed) |
+| `no-resource-loader` | reference | the format names no node that loads its files |
+| `invalid-pattern-model` | export | a pattern model whose fields are inconsistent |
+| `invalid-tolerance-file` | `example.tolerance.load` | the example extension's tolerance file is malformed |
+
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |
 | `analysis-empty-region` | (session) | `Session::image_histogram`, MCP `image_histogram` | the rectangle lies outside the image or is empty |
 | `analysis-not-finite` | (session) | `Session::image_profile`, MCP `image_profile` | an end point of the profile is not finite |
 | `analysis-too-long` | (session) | `Session::image_profile` (over 100 000 samples), MCP `image_profile` (over 4096) | the profile has too many samples |
-| `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is a float field (`gray32f`): read its values instead |
+| `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is not 8-bit (`gray16`, `gray32s`, `gray32f`): read its values instead |
 | `pixel-mapping-unsupported` | invalid_input | `std.image.crop`, ROI nodes, `std.fixture.locate` | the image's pixels are rotated, sheared or scaled in its frame in a way the node does not handle (ADR 0032) |
 | `invalid-raster-overlay` | invalid_input | `std.draw.mask`, `std.draw.heatmap`, `std.draw.raster`, `std.color_map.make` | a raster overlay that cannot be drawn as asked: wrong pixel format for its kind, a mask or label image interpolated, an empty value range, a malformed palette (ADR 0033) |
 | `overlay-not-renderable` | invalid_input | `std.draw.render` | an overlay cannot be rendered into the image: text (unless omitted explicitly), another frame, a raster of another acquisition, a float image (ADR 0033) |
 | `raster-overlay-limit` | (problem of a raster overlay, not an error) | session presenting a run | more raster overlays than a run stores (32, 256 MiB); the raster is listed without handles (ADR 0033) |
 | `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
-| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a float field |
+| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert`, `std.segment.*` | the node needs 8-bit channels and received a `gray16`, `gray32s` or `gray32f` image; a segmentation node received a mask that is not gray8, a label image that is not integer, or a multi-channel intensity image |
+| `unsupported-interpolation` | invalid_input | `std.image.resize`, `std.image.rotate`, other resampling nodes | bilinear interpolation of a `gray32s` image (a label map) would invent labels; use nearest |
 | `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
+| `ambiguous-placement` | (session) | `relate_images` | several poses of the last run (matches) relate the two images differently; the candidates are listed, one is chosen with `through` |
+| `unknown-placement` | (session) | `relate_images` with `through` | the last run has no pose at that node, port and index |
+| `placement-not-between-images` | (session) | `relate_images` with `through` | the chosen pose places neither image's frame in the other's |
+| `invalid-placement` | (session) | `relate_images` with `through` | the chosen pose is not finite or its scale is not positive |
 | `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
 | `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |
 

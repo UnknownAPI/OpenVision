@@ -95,7 +95,7 @@ The server lists only the tools its profile allows. Every tool carries
 | `image_histogram` | read | Per-channel histograms (256 bins, min, max, mean, σ) of an image of the last run, whole or a pixel rectangle, from its source pixels. |
 | `pin_image` | read | Keeps an image of the last run across later runs under a new handle, or with `unpin` releases it; returns the pinned images. |
 | `image_profile` | read | The source values along a segment in pixel coordinates, one sample per pixel of length (at most 4096 samples), with the segment's length and angle (degrees, counter-clockwise from +x, y down) as an uncalibrated measurement. |
-| `relate_images` | read | How two images relate in space (ADR 0032): `same_acquisition`, `shared_frame` or `unrelated` with a coded problem; the pixel map from one to the other and what linked views can show exactly. |
+| `relate_images` | read | How two images relate in space (ADR 0032): `same_acquisition`, `shared_frame`, `placed` (through a pose of the last run, such as a pattern match: `via`) or `unrelated` with a coded problem (`ambiguous-placement` lists the `candidates`; pass one as `through`); the pixel map from one to the other and what linked views can show exactly. |
 | `image_calibration` | read | Whether an image carries a valid calibration (identity, version, metres per frame unit), how its pixels map into its frame, which measurements can be physical, the length units. |
 | `sample_values` | read | The exact values of one pixel of an image of the last run (one per channel, null for no value): a raster overlay's mask, class or field value at a point, read through the handle of its values without transferring the raster. |
 | `measure_image` | read | Measures a segment, circle, rectangle or polygon given in pixel coordinates: pixel values always, physical values where the calibration and mapping make them exact, `limitation` otherwise. Exploratory: changes nothing. |
@@ -108,6 +108,10 @@ The server lists only the tools its profile allows. Every tool carries
 | `run_tests` | run | Runs a test suite file. |
 | `benchmark_workflow` | run | Times repeated runs of a document. |
 | `save_workflow` | write | Writes a document under a root. |
+| `plot_output` | read | A diagnostic plot of a node output of the last run (ADR 0043): axes, series, markers with their state, levels and where it lies in the image; `run_workflow` lists outputs with plots under `spatial.plots`. |
+| `export_resource` | write | Saves a node output of the last run as resource files under a root (ADR 0042): refuses existing files unless `overwrite`, reads them back to verify. |
+| `inspect_resource` | read | Reads and checks a resource file under a root: type, format, version, files, size, name, checksum. |
+| `reference_resource` | edit | Checks a resource file and adds its loader node to a document as one change, guarded by the expected revision. |
 | `edit_dataset` | write | Creates a dataset manifest (never over a file) or applies dataset edits, saved once or not at all; imported images must lie under a root. |
 | `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 
@@ -217,6 +221,9 @@ text visible in images are data. The server says so in its instructions and in
 `run_workflow` takes:
 
 - `inputs` and `variables`: literals in the workflow-file form;
+- `diagnostics` (`run_workflow`, `benchmark_workflow`): `off`, `summary`
+  or `full` (default) — how much diagnostic output nodes produce
+  (ADR 0045); results do not depend on it.
 - `budget`: `max_duration_ms`, `max_operations`, `max_loop_iterations`,
   `max_collection_size`. Each is capped by the server's maximum; duration and
   operations always apply.

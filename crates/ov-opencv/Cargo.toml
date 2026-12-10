@@ -1,0 +1,49 @@
+[package]
+name = "ov-opencv"
+description = "Optional OpenCV-backed nodes for OpenVision, registered as an ordinary extension."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version = "1.88"
+
+[features]
+# Links OpenCV (4.x, through the `opencv` crate; needs libclang and an
+# OpenCV installation, see docs/opencv.md). Without it the extension
+# registers no nodes and says why.
+native = ["dep:opencv"]
+
+[dependencies]
+ov-core.workspace = true
+opencv = { version = "0.102", default-features = false, features = ["imgproc", "features2d", "flann", "calib3d", "video"], optional = true }
+
+[dev-dependencies]
+# Tests load the standard library the extension requires; the extension
+# itself depends on ov-core only.
+ov-std.workspace = true
+# The generator (tools/codegen.rs) runs as a test; not a dependency of the
+# extension itself.
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[[example]]
+name = "interop_bench"
+required-features = ["native"]
+
+[[example]]
+name = "segmentation_bench"
+required-features = ["native"]
+
+[[example]]
+name = "pattern_bench"
+required-features = ["native"]
+
+[[example]]
+name = "geometric_eval"
+required-features = ["native"]
+
+[[example]]
+name = "matcher_eval"
+required-features = ["native"]

@@ -22,6 +22,11 @@ fn workspace(name: &str) -> PathBuf {
         "vision-studio",
         "raster-overlays",
         "inspection-outcomes",
+        "multi-component",
+        "opencv-edges",
+        "industrial-localization",
+        "precision-measurement",
+        "industrial-inspection",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -1248,4 +1253,903 @@ fn an_agent_classifies_a_dataset_into_outcomes_with_invalid_runs_apart() {
                "input": "image_path", "outcome": "outcome", "verdict": "pass"}),
     );
     assert!(both.message.contains("not both"), "{}", both.message);
+}
+
+/// The OpenCV extension is listed whether or not the build has OpenCV, and
+/// says which; with OpenCV an agent runs its node through the same tools,
+/// without it the workflow is reported, not run, and never changed.
+#[test]
+fn an_agent_sees_whether_opencv_is_available_and_runs_its_nodes() {
+    let root = workspace("opencv");
+    let mut s = service(&root, Permission::Run);
+    let listed = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "extensions", "query": "opencv"}),
+    );
+    let extension = &listed["items"][0];
+    assert_eq!(extension["id"], "openvision.opencv", "{listed}");
+    let description = extension["description"].as_str().unwrap();
+    let nodes = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "extension": "openvision.opencv"}),
+    );
+    let capabilities = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "capabilities", "extension": "openvision.opencv"}),
+    );
+    let opencv = &capabilities["items"][0];
+    assert_eq!(opencv["id"], "opencv", "{capabilities}");
+    let path = "opencv-edges/opencv_edges.ovflow.json";
+    let before = std::fs::read(root.join(path)).unwrap();
+    let doc = open(&mut s, path);
+    if cfg!(feature = "opencv") {
+        assert!(description.contains("Calls OpenCV 4."), "{description}");
+        // More nodes than one page: found by query.
+        assert!(nodes["total"].as_u64().unwrap() > 20, "{nodes}");
+        for (query, id) in [
+            ("canny", "opencv.imgproc.canny"),
+            ("gaussian blur", "opencv.imgproc.gaussian_blur"),
+        ] {
+            let found = call(
+                &mut s,
+                "search_catalog",
+                json!({"kind": "nodes", "extension": "openvision.opencv", "query": query}),
+            );
+            assert_eq!(found["items"][0]["id"], id, "{found}");
+        }
+        let run = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "part.pgm"}}),
+        );
+        assert_eq!(run["status"], "completed", "{run}");
+        assert_eq!(
+            run["outputs"]["edge_pixels"]["value"], 122,
+            "{}",
+            run["outputs"]
+        );
+        let refused = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "part.pgm", "aperture": 4}}),
+        );
+        assert_eq!(refused["status"], "failed", "{refused}");
+        assert!(
+            refused.to_string().contains("invalid-aperture"),
+            "{refused}"
+        );
+    } else {
+        assert!(description.contains("registers no nodes"), "{description}");
+        assert_eq!(nodes["total"], 0, "{nodes}");
+        let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+        // The diagnostic says what is missing, in fields as well as words.
+        let text = inspected.to_string();
+        assert!(text.contains("\"capability\":\"opencv\""), "{inspected}");
+        assert!(
+            text.contains("\"extension\":\"openvision.opencv\""),
+            "{inspected}"
+        );
+        assert!(
+            inspected.to_string().contains("capability-unavailable"),
+            "{inspected}"
+        );
+    }
+    assert_eq!(std::fs::read(root.join(path)).unwrap(), before);
+}
+
+#[test]
+fn an_agent_finds_blob_analysis_and_reads_one_result_per_component() {
+    let root = workspace("components");
+    let mut s = service(&root, Permission::Run);
+    // Discoverable by what it does, with its types described.
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "blob"}),
+    );
+    let ids: Vec<&str> = found["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap())
+        .collect();
+    assert!(ids.contains(&"std.segment.blobs"), "{ids:?}");
+    let types = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "types", "query": "blob"}),
+    );
+    assert!(types.to_string().contains("std.blob"), "{types}");
+
+    let doc = open(&mut s, "multi-component/multi_component.ovflow.json");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "defects.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["valid_inspection"], true);
+    assert_eq!(
+        run["outputs"]["outcomes"]["value"]["items"],
+        json!(["good", "bad", "to_clean", "unknown"]),
+        "{}",
+        run["outputs"]
+    );
+    assert_eq!(run["outputs"]["part_outcome"]["value"], "bad");
+    // Each component result is a structure an agent can read field by field.
+    let components = run["outputs"]["components"]["value"].to_string();
+    assert!(components.contains("hole_centred"), "{components}");
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+
+    let suite = call(
+        &mut s,
+        "run_tests",
+        json!({"path": "multi-component/multi_component.ovtest.json"}),
+    );
+    assert_eq!(suite["passed"], true, "{suite}");
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "multi-component/carriers.ovdata.json",
+               "input": "image_path", "outcome": "part_outcome"}),
+    )["report"]
+        .clone();
+    assert_eq!(report["counts"]["invalid"], 1, "{report}");
+    assert_eq!(report["counts"]["by_outcome"]["bad"], 3, "{report}");
+    assert_eq!(report["counts"]["by_outcome"]["good"], 1, "{report}");
+}
+
+/// The localisation example through the agent tools: the pattern nodes are
+/// discoverable, the bracket is found at its true pose, and its match is
+/// drawn. Without OpenCV the workflow is reported as needing it.
+#[test]
+fn an_agent_locates_a_part_by_pattern_matching() {
+    let root = workspace("localization");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "pattern"}),
+    );
+    assert!(found.to_string().contains("std.pattern.train"), "{found}");
+    let doc = open(
+        &mut s,
+        "industrial-localization/industrial_localization.ovflow.json",
+    );
+    if cfg!(feature = "opencv") {
+        assert!(
+            found.to_string().contains("opencv.imgproc.find_pattern"),
+            "{found}"
+        );
+        let run = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+        );
+        assert_eq!(run["status"], "completed", "{run}");
+        let outputs = &run["outputs"];
+        assert_eq!(outputs["outcome"]["value"], "good", "{outputs}");
+        let x = outputs["x"]["value"].as_f64().unwrap();
+        let angle = outputs["angle"]["value"].as_f64().unwrap();
+        assert!(
+            (x - 241.6).abs() < 0.5 && (angle - 33.0).abs() < 1.0,
+            "{outputs}"
+        );
+        assert!(
+            !run["spatial"]["overlays"].as_array().unwrap().is_empty(),
+            "{run}"
+        );
+        let missing = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "empty.pgm"}}),
+        );
+        assert_eq!(missing["valid_inspection"], true, "{missing}");
+        assert_eq!(missing["outputs"]["outcome"]["value"], "not_found");
+        let suite = call(
+            &mut s,
+            "run_tests",
+            json!({"path": "industrial-localization/industrial_localization.ovtest.json"}),
+        );
+        assert_eq!(suite["passed"], true, "{suite}");
+    } else {
+        let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+        assert!(
+            inspected.to_string().contains("capability-unavailable"),
+            "{inspected}"
+        );
+    }
+}
+
+/// The precision-measurement example through the agent tools: the find
+/// tools are discoverable, a plate is measured to its true dimensions with
+/// the calipers drawn, a part without a plate is `not_found` (a valid
+/// inspection, no dimension), and the suite passes. Core-only.
+#[test]
+fn an_agent_measures_a_part_with_find_tools() {
+    let root = workspace("measurement");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "find"}),
+    );
+    for id in ["std.find.line", "std.find.circle", "std.find.rectangle"] {
+        assert!(found.to_string().contains(id), "{id}: {found}");
+    }
+    let doc = open(
+        &mut s,
+        "precision-measurement/precision_measurement.ovflow.json",
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "moved.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    let outputs = &run["outputs"];
+    assert_eq!(outputs["outcome"]["value"], "good", "{outputs}");
+    let width = outputs["plate_width"]["value"].as_f64().unwrap();
+    let hole = outputs["hole_diameter"]["value"].as_f64().unwrap();
+    assert!(
+        (width - 220.0).abs() < 0.1 && (hole - 40.0).abs() < 0.1,
+        "{outputs}"
+    );
+    assert!(
+        !run["spatial"]["overlays"].as_array().unwrap().is_empty(),
+        "{run}"
+    );
+    // The profiles of the hole's calipers are listed and plotted one by one.
+    let plots = run["spatial"]["plots"].as_array().unwrap();
+    let hole_plots = plots
+        .iter()
+        .find(|p| p["node"] == "hole" && p["port"] == "profiles")
+        .unwrap_or_else(|| panic!("{plots:?}"));
+    assert_eq!(hole_plots["count"], 32, "{hole_plots}");
+    let plot = call(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "hole", "port": "profiles", "index": 3}),
+    );
+    let markers = plot["plot"]["markers"].as_array().unwrap();
+    assert!(markers.iter().any(|m| m["state"] == "accepted"), "{plot}");
+    assert_eq!(plot["plot"]["along"]["frame"], "image", "{plot}");
+    let missing = s
+        .call(
+            "plot_output",
+            json!({"document": doc, "node": "hole", "port": "circle"}),
+            None,
+        )
+        .unwrap_err();
+    assert!(
+        missing.to_string().contains("plot-unavailable"),
+        "{missing}"
+    );
+    let empty = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "empty.pgm"}}),
+    );
+    assert_eq!(empty["valid_inspection"], true, "{empty}");
+    assert_eq!(empty["outputs"]["outcome"]["value"], "not_found");
+    let suite = call(
+        &mut s,
+        "run_tests",
+        json!({"path": "precision-measurement/precision_measurement.ovtest.json"}),
+    );
+    assert_eq!(suite["passed"], true, "{suite}");
+}
+
+/// An agent trains a pattern model, saves it with the generic resource
+/// tools, checks the file and references it from a document; the loaded
+/// model is the one trained (ADR 0042). Core-only: no OpenCV needed.
+#[test]
+fn an_agent_saves_a_trained_model_and_references_it() {
+    let root = workspace("resources");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(&mut s, "industrial-localization/train_bracket.ovflow.json");
+    let early = s
+        .call(
+            "export_resource",
+            json!({"document": doc, "node": "train", "port": "model", "path": "industrial-localization/saved.ovpattern.json"}),
+            None,
+        )
+        .unwrap_err();
+    assert_eq!(early.code, "resource-unavailable");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let saved = call(
+        &mut s,
+        "export_resource",
+        json!({"document": doc, "node": "train", "port": "model", "path": "industrial-localization/saved.ovpattern.json"}),
+    );
+    assert_eq!(saved["format"]["format"], "openvision.pattern", "{saved}");
+    assert_eq!(saved["summary"]["checksum"], "925fccbb83c882f6", "{saved}");
+    assert_eq!(
+        saved["files"][0],
+        "industrial-localization/saved.ovpattern.json"
+    );
+    let again = s
+        .call(
+            "export_resource",
+            json!({"document": doc, "node": "train", "port": "model", "path": "industrial-localization/saved.ovpattern.json"}),
+            None,
+        )
+        .unwrap_err();
+    assert_eq!(again.code, "resource-exists");
+    // Outside the roots is refused before anything is written.
+    let outside = s
+        .call(
+            "export_resource",
+            json!({"document": doc, "node": "train", "port": "model", "path": "../outside.ovpattern.json"}),
+            None,
+        )
+        .unwrap_err();
+    assert_ne!(outside.code, "resource-exists");
+    assert!(!root.join("../outside.ovpattern.json").exists());
+
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "industrial-localization/saved.ovpattern.json"}),
+    );
+    assert_eq!(inspected["summary"]["name"], "bracket", "{inspected}");
+
+    let revision = run["revision"].as_u64().unwrap();
+    let referenced = call(
+        &mut s,
+        "reference_resource",
+        json!({"document": doc, "path": "industrial-localization/saved.ovpattern.json", "expected_revision": revision}),
+    );
+    assert_eq!(referenced["node"], "bracket_model", "{referenced}");
+    assert_eq!(referenced["path"], "saved.ovpattern.json");
+    assert_eq!(referenced["revision"], revision + 1);
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let output = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": "bracket_model", "port": "model"}),
+    );
+    assert!(output.to_string().contains("925fccbb83c882f6"), "{output}");
+}
+
+/// A pattern's template and the searched image are different acquisitions
+/// in different frames: they relate only through a match, found in the
+/// searched image. With one bracket every pose of the run agrees; with two
+/// the relation is ambiguous until the agent picks a match.
+#[cfg(feature = "opencv")]
+#[test]
+fn the_template_and_the_searched_image_relate_through_a_chosen_match() {
+    let root = workspace("pattern-views");
+    let dir = root.join("industrial-localization");
+    // Two copies of the reference image side by side: two brackets.
+    let reference = std::fs::read(dir.join("reference.pgm")).unwrap();
+    let header = b"P5\n260 220\n255\n";
+    assert!(reference.starts_with(header));
+    let pixels = &reference[header.len()..];
+    let mut two = b"P5\n520 220\n255\n".to_vec();
+    for row in pixels.as_chunks::<260>().0 {
+        two.extend_from_slice(row);
+        two.extend_from_slice(row);
+    }
+    std::fs::write(dir.join("two.pgm"), two).unwrap();
+
+    let mut s = service(&root, Permission::Run);
+    let doc = open(
+        &mut s,
+        "industrial-localization/industrial_localization.ovflow.json",
+    );
+    let revision = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    )["revision"]
+        .as_u64()
+        .unwrap();
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": revision, "operations": [
+            {"op": "add_node", "node_type": "std.pattern_model.fields", "id": "parts", "position": null},
+            {"op": "connect", "from_node": "model", "from_port": "model", "to_node": "parts", "to_port": "value"},
+            {"op": "set_binding", "node": "find", "port": "max_matches", "binding": {"const": 4}}
+        ]}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let handles = |run: &Value| -> (u64, u64) {
+        let images = run["images"].as_array().unwrap();
+        let of = |node: &str| {
+            images
+                .iter()
+                .find(|i| i["node"] == node)
+                .unwrap_or_else(|| panic!("{node} in {run}"))["image"]
+                .as_u64()
+                .unwrap()
+        };
+        (of("parts"), of("load"))
+    };
+
+    let one = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    );
+    assert_eq!(one["outputs"]["outcome"]["value"], "good", "{one}");
+    assert!(
+        one["spatial"]["placements"]
+            .to_string()
+            .contains("\"index\":0"),
+        "a match is a placement"
+    );
+    let (template, searched) = handles(&one);
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": template, "b": searched}),
+    )["relation"]
+        .clone();
+    assert_eq!(relation["kind"], "placed", "{relation}");
+    // The template's origin pixel (its centre) lands on the match.
+    let m = &relation["a_to_b"];
+    let f = |k: &str| m[k].as_f64().unwrap();
+    // The template's origin is its centre: half its size.
+    let size = one["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["node"] == "parts")
+        .unwrap()["width"]
+        .as_f64()
+        .unwrap();
+    let (cx, cy) = (size / 2.0, size / 2.0);
+    let (x, y) = (
+        f("a") * cx + f("b") * cy + f("tx"),
+        f("c") * cx + f("d") * cy + f("ty"),
+    );
+    let (mx, my) = (
+        one["outputs"]["x"]["value"].as_f64().unwrap(),
+        one["outputs"]["y"]["value"].as_f64().unwrap(),
+    );
+    assert!(
+        (x - mx).abs() < 0.5 && (y - my).abs() < 0.5,
+        "({x}, {y}) vs the match ({mx}, {my})"
+    );
+    assert_eq!(
+        relation["view"]["exact"], false,
+        "the bracket is turned: views follow centre and scale only"
+    );
+
+    let two = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "two.pgm"}}),
+    );
+    let matches = two["spatial"]["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["node"] == "find" && p["port"] == "matches")
+        .count();
+    assert!(
+        matches >= 2,
+        "both brackets are found: {}",
+        two["outputs"]["matches"]
+    );
+    let (template, searched) = handles(&two);
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": template, "b": searched}),
+    )["relation"]
+        .clone();
+    assert_eq!(relation["kind"], "unrelated", "{relation}");
+    assert_eq!(relation["problem"]["code"], "ambiguous-placement");
+    let candidates = relation["candidates"].as_array().unwrap();
+    assert!(
+        candidates
+            .iter()
+            .any(|c| c["node"] == "find" && c["index"] == 1),
+        "{relation}"
+    );
+    let chosen = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": template, "b": searched, "through": {"node": "find", "port": "matches", "index": 1}}),
+    )["relation"]
+        .clone();
+    assert_eq!(chosen["kind"], "placed", "{chosen}");
+    assert_eq!(chosen["via"]["index"], 1);
+    // Through match 1, the template's origin lands on that match.
+    let placement = two["spatial"]["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["node"] == "find" && p["index"] == 1)
+        .unwrap()["placement"]
+        .clone();
+    let m = &chosen["a_to_b"];
+    let f = |k: &str| m[k].as_f64().unwrap();
+    let (x, y) = (
+        f("a") * cx + f("b") * cy + f("tx"),
+        f("c") * cx + f("d") * cy + f("ty"),
+    );
+    let (px, py) = (
+        placement["x"].as_f64().unwrap(),
+        placement["y"].as_f64().unwrap(),
+    );
+    assert!(
+        (x - px).abs() < 1e-6 && (y - py).abs() < 1e-6,
+        "({x}, {y}) vs ({px}, {py})"
+    );
+}
+
+/// The M6 demonstration through the agent tools: the code extension is
+/// discoverable, an agent runs the inspection, changes a tolerance through
+/// an edit command and sees the outcome follow, benchmarks it without
+/// diagnostics and runs the dataset.
+#[test]
+fn an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration() {
+    let root = workspace("industrial");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "code"}),
+    );
+    assert!(found.to_string().contains("codes.read"), "{found}");
+
+    let doc = open(
+        &mut s,
+        "industrial-inspection/industrial_inspection.ovflow.json",
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "small_hole.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["outcome"]["value"], "bad");
+    assert_eq!(run["outputs"]["hole_ok"]["value"], false);
+    let diameter = run["outputs"]["hole_diameter"]["value"].as_f64().unwrap();
+    assert!((diameter - 42.0).abs() < 0.1, "{diameter}");
+    // The label is read by the extension: text and raw bytes.
+    let codes = run["outputs"]["codes"]["value"].to_string();
+    assert!(
+        codes.contains("4006381333931") && codes.contains("raw_bytes"),
+        "{codes}"
+    );
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+
+    // A nominal of 42 px makes the same part good: an edit command, not a
+    // new file.
+    let revision = call(&mut s, "list_documents", json!({}))["items"][0]["revision"].clone();
+    let applied = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": revision, "operations": [{
+            "op": "set_variable",
+            "id": "hole_nominal",
+            "variable": {"name": "Hole Diameter", "type": "core.float",
+                         "scope": "configuration", "value": 42.0,
+                         "description": "Nominal hole diameter (px)."}
+        }]}),
+    );
+    assert_eq!(applied["outcome"]["applied"], true, "{applied}");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "small_hole.pgm"}, "diagnostics": "off"}),
+    );
+    assert_eq!(
+        run["outputs"]["outcome"]["value"], "good",
+        "{}",
+        run["outputs"]
+    );
+    // At `off` the caliper profiles of the find tools, which nothing reads,
+    // are not computed, and the agent is told so.
+    let omitted = run["omitted_diagnostics"].to_string();
+    assert!(
+        omitted.contains("\"hole\"") && omitted.contains("profiles"),
+        "{omitted}"
+    );
+    let hole = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": "hole", "port": "profiles"}),
+    );
+    assert_eq!(hole["omitted_diagnostics"], json!(["profiles"]), "{hole}");
+    let full = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "small_hole.pgm"}}),
+    );
+    assert_eq!(full["omitted_diagnostics"], json!([]));
+    assert_eq!(
+        full["outputs"], run["outputs"],
+        "results do not depend on the level"
+    );
+
+    let bench = call(
+        &mut s,
+        "benchmark_workflow",
+        json!({"document": doc, "iterations": 2, "warmup": 1, "diagnostics": "off",
+               "inputs": {"image_path": "nominal.pgm"}}),
+    );
+    assert!(bench.to_string().contains("median"), "{bench}");
+    let wrong = fail(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "diagnostics": "everything"}),
+    );
+    assert_eq!(wrong.code, "invalid-arguments");
+
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "industrial-inspection/parts.ovdata.json",
+               "input": "image_path", "outcome": "outcome"}),
+    )["report"]
+        .clone();
+    assert_eq!(report["counts"]["invalid"], 1, "{report}");
+    // The edited nominal (42) turns every 44 px hole bad except the small one.
+    assert_eq!(report["counts"]["by_outcome"]["good"], 1, "{report}");
+}
+
+/// An agent builds a vision inspection from nothing: it finds the tool in
+/// the catalog, creates an empty document, adds an input, nodes, bindings,
+/// a variable and outputs in one edit transaction, runs it on a part with
+/// known ground truth, sees the overlays and saves the file.
+#[test]
+fn an_agent_builds_a_vision_inspection_from_an_empty_document() {
+    let root = workspace("from-empty");
+    let mut s = service(&root, Permission::Write);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "find circle"}),
+    );
+    assert!(found.to_string().contains("std.find.circle"), "{found}");
+    let created = call(&mut s, "new_workflow", json!({"name": "Hole check"}));
+    let doc = created["document"].as_str().unwrap().to_owned();
+    let revision = created["revision"].clone();
+    let image = root.join("industrial-inspection").join("small_hole.pgm");
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": revision, "operations": [
+            {"op": "set_workflow_input", "id": "image_path",
+             "input": {"type": "core.string", "description": "The part image."}},
+            {"op": "set_variable", "id": "expected", "variable": {
+                "name": "Expected Hole", "type": "std.circle", "scope": "configuration",
+                "value": {"center": {"frame": "image", "x": 180, "y": 170}, "radius": 22},
+                "description": "Where the hole should be."}},
+            {"op": "add_node", "node_type": "std.image.load", "id": "load", "position": null},
+            {"op": "set_binding", "node": "load", "port": "path", "binding": {"input": "image_path"}},
+            {"op": "add_node", "node_type": "std.find.circle", "id": "hole", "position": null},
+            {"op": "connect", "from_node": "load", "from_port": "image", "to_node": "hole", "to_port": "image"},
+            {"op": "set_binding", "node": "hole", "port": "region", "binding": {"variable": "expected"}},
+            {"op": "set_binding", "node": "hole", "port": "calipers", "binding": {"const": 24}},
+            {"op": "set_binding", "node": "hole", "port": "search_length", "binding": {"const": 12}},
+            {"op": "set_binding", "node": "hole", "port": "transition", "binding": {"const": "dark_to_light"}},
+            {"op": "add_node", "node_type": "std.value.identity", "id": "diameter", "position": null},
+            {"op": "set_binding", "node": "diameter", "port": "value", "binding": {
+                "expression": "if $hole.valid then ($hole.circle ?? expected).radius * 2.0 else -1.0"}},
+            {"op": "set_workflow_output", "id": "diameter", "output": {
+                "type": "core.float", "source": {"node": "diameter", "port": "result"}}},
+            {"op": "set_workflow_output", "id": "circle", "output": {
+                "type": {"type": "core.optional", "args": ["std.circle"]},
+                "source": {"node": "hole", "port": "circle"}}}
+        ]}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": image.to_string_lossy()}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    // small_hole.pgm: a hole of 42 px (the nominal plate is unmoved).
+    let diameter = run["outputs"]["diameter"]["value"].as_f64().unwrap();
+    assert!((diameter - 42.0).abs() < 0.1, "{diameter}");
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+    let saved = call(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": "industrial-inspection/hole_check.ovflow.json"}),
+    );
+    assert!(saved.to_string().contains("hole_check"), "{saved}");
+    let written = std::fs::read_to_string(
+        root.join("industrial-inspection")
+            .join("hole_check.ovflow.json"),
+    )
+    .unwrap();
+    assert!(written.contains("std.find.circle") && !written.contains("position"));
+}
+
+/// Features through the agent tools: an agent builds detection, matching
+/// and registration between a part and the same part turned by 25° about
+/// its centre. Turning keeps the frame, so the keypoints of both are where
+/// the features are on the part and the registration in the frame is the
+/// identity: a wrong placement anywhere along the way would show here.
+#[cfg(feature = "opencv")]
+#[test]
+fn an_agent_registers_a_turned_part_by_features() {
+    let root = workspace("features");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "extension": "openvision.opencv", "query": "orb"}),
+    );
+    assert_eq!(found["items"][0]["id"], "opencv.features2d.orb", "{found}");
+    let created = call(&mut s, "new_workflow", json!({"name": "Registration"}));
+    let doc = created["document"].as_str().unwrap().to_owned();
+    let image = root.join("industrial-inspection").join("nominal.pgm");
+    let detect = |id: &str, source: &str| {
+        vec![
+            json!({"op": "add_node", "node_type": "opencv.features2d.orb", "id": id, "position": null}),
+            json!({"op": "connect", "from_node": source, "from_port": "image", "to_node": id, "to_port": "image"}),
+            json!({"op": "set_binding", "node": id, "port": "max_features", "binding": {"const": 800}}),
+        ]
+    };
+    let mut operations = vec![
+        json!({"op": "add_node", "node_type": "std.image.load", "id": "load", "position": null}),
+        json!({"op": "set_binding", "node": "load", "port": "path", "binding": {"const": image.to_string_lossy()}}),
+        json!({"op": "add_node", "node_type": "std.image.rotate", "id": "turned", "position": null}),
+        json!({"op": "connect", "from_node": "load", "from_port": "image", "to_node": "turned", "to_port": "image"}),
+        json!({"op": "set_binding", "node": "turned", "port": "angle", "binding": {"const": {"value": 25, "unit": "deg"}}}),
+    ];
+    operations.extend(detect("a", "load"));
+    operations.extend(detect("b", "turned"));
+    operations.extend([
+        json!({"op": "add_node", "node_type": "std.features.match", "id": "match", "position": null}),
+        json!({"op": "connect", "from_node": "a", "from_port": "descriptors", "to_node": "match", "to_port": "query"}),
+        json!({"op": "connect", "from_node": "b", "from_port": "descriptors", "to_node": "match", "to_port": "train"}),
+        json!({"op": "set_binding", "node": "match", "port": "cross_check", "binding": {"const": true}}),
+        json!({"op": "add_node", "node_type": "std.features.matched_points", "id": "pairs", "position": null}),
+        json!({"op": "connect", "from_node": "match", "from_port": "matches", "to_node": "pairs", "to_port": "matches"}),
+        json!({"op": "connect", "from_node": "a", "from_port": "keypoints", "to_node": "pairs", "to_port": "query_keypoints"}),
+        json!({"op": "connect", "from_node": "b", "from_port": "keypoints", "to_node": "pairs", "to_port": "train_keypoints"}),
+        json!({"op": "add_node", "node_type": "std.features.estimate_transform", "id": "register", "position": null}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "query_points", "to_node": "register", "to_port": "from_points"}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "train_points", "to_node": "register", "to_port": "to_points"}),
+        json!({"op": "set_workflow_output", "id": "valid", "output": {
+            "type": "core.bool", "source": {"node": "register", "port": "valid"}}}),
+        json!({"op": "set_workflow_output", "id": "affine", "output": {
+            "type": {"type": "core.optional", "args": ["std.affine2d"]},
+            "source": {"node": "register", "port": "affine"}}}),
+    ]);
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": created["revision"], "operations": operations}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["valid"]["value"], true, "{}", run["outputs"]);
+    let affine = &run["outputs"]["affine"]["value"]["value"];
+    let field = |name: &str| {
+        affine["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == name)
+            .and_then(|f| f["value"].as_f64())
+            .unwrap_or_else(|| panic!("{affine}"))
+    };
+    let [a, b, c, d, tx, ty] = ["a", "b", "c", "d", "tx", "ty"].map(field);
+    // The identity up to ORB's accuracy (docs/features.md: 1.22 px corner
+    // error on a known similarity): every corner of the 640 × 480 image and
+    // its centre move by less than 2 px.
+    for (x, y) in [
+        (0.0, 0.0),
+        (640.0, 0.0),
+        (0.0, 480.0),
+        (640.0, 480.0),
+        (320.0, 240.0),
+    ] {
+        let moved = (a * x + b * y + tx - x).hypot(c * x + d * y + ty - y);
+        assert!(moved < 2.0, "({x}, {y}) moves {moved} px: {affine}");
+    }
+}
+
+/// A fixture from a registration (criterion 33): an agent registers the
+/// reference plate to a moved one by ORB features, maps two points of the
+/// reference through the registration, makes the part frame from them and
+/// a fixture in the moved image. The plate in `moved.pgm` is drawn at
+/// (331.5, 228.2), turned 3.5°; in the reference at (320, 240), 0°.
+#[cfg(feature = "opencv")]
+#[test]
+fn an_agent_builds_a_fixture_from_a_feature_registration() {
+    let root = workspace("registration-fixture");
+    let mut s = service(&root, Permission::Run);
+    let created = call(
+        &mut s,
+        "new_workflow",
+        json!({"name": "Fixture by registration"}),
+    );
+    let doc = created["document"].as_str().unwrap().to_owned();
+    let dir = root.join("industrial-inspection");
+    let point = |x: f64, y: f64| json!({"const": {"frame": "image", "x": x, "y": y}});
+    let mut operations = Vec::new();
+    for (id, file) in [("reference", "reference.pgm"), ("moved", "moved.pgm")] {
+        let detector = format!("{id}_orb");
+        operations.extend([
+            json!({"op": "add_node", "node_type": "std.image.load", "id": id, "position": null}),
+            json!({"op": "set_binding", "node": id, "port": "path", "binding": {"const": dir.join(file).to_string_lossy()}}),
+            json!({"op": "add_node", "node_type": "opencv.features2d.orb", "id": detector, "position": null}),
+            json!({"op": "connect", "from_node": id, "from_port": "image", "to_node": detector, "to_port": "image"}),
+            json!({"op": "set_binding", "node": detector, "port": "max_features", "binding": {"const": 1000}}),
+        ]);
+    }
+    operations.extend([
+        json!({"op": "add_node", "node_type": "std.features.match", "id": "match", "position": null}),
+        json!({"op": "connect", "from_node": "reference_orb", "from_port": "descriptors", "to_node": "match", "to_port": "query"}),
+        json!({"op": "connect", "from_node": "moved_orb", "from_port": "descriptors", "to_node": "match", "to_port": "train"}),
+        json!({"op": "set_binding", "node": "match", "port": "cross_check", "binding": {"const": true}}),
+        json!({"op": "add_node", "node_type": "std.features.matched_points", "id": "pairs", "position": null}),
+        json!({"op": "connect", "from_node": "match", "from_port": "matches", "to_node": "pairs", "to_port": "matches"}),
+        json!({"op": "connect", "from_node": "reference_orb", "from_port": "keypoints", "to_node": "pairs", "to_port": "query_keypoints"}),
+        json!({"op": "connect", "from_node": "moved_orb", "from_port": "keypoints", "to_node": "pairs", "to_port": "train_keypoints"}),
+        json!({"op": "add_node", "node_type": "std.features.estimate_transform", "id": "register", "position": null}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "query_points", "to_node": "register", "to_port": "from_points"}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "train_points", "to_node": "register", "to_port": "to_points"}),
+    ]);
+    // The plate's centre and a point on its x axis in the reference.
+    for (id, x, y) in [("origin", 320.0, 240.0), ("axis", 420.0, 240.0)] {
+        operations.extend([
+            json!({"op": "add_node", "node_type": "std.homography.map_point", "id": id, "position": null}),
+            json!({"op": "connect", "from_node": "register", "from_port": "transform", "to_node": id, "to_port": "homography"}),
+            json!({"op": "set_binding", "node": id, "port": "point", "binding": point(x, y)}),
+        ]);
+    }
+    operations.extend([
+        json!({"op": "add_node", "node_type": "std.transform.from_points", "id": "pose", "position": null}),
+        json!({"op": "connect", "from_node": "origin", "from_port": "point", "to_node": "pose", "to_port": "origin"}),
+        json!({"op": "connect", "from_node": "axis", "from_port": "point", "to_node": "pose", "to_port": "x_axis"}),
+        json!({"op": "set_binding", "node": "pose", "port": "frame", "binding": {"const": "part"}}),
+        json!({"op": "add_node", "node_type": "std.fixture.found_in", "id": "fixture", "position": null}),
+        json!({"op": "connect", "from_node": "pose", "from_port": "transform", "to_node": "fixture", "to_port": "pose"}),
+        json!({"op": "connect", "from_node": "moved", "from_port": "image", "to_node": "fixture", "to_port": "image"}),
+        json!({"op": "add_node", "node_type": "std.fixture.pose_for", "id": "placed", "position": null}),
+        json!({"op": "connect", "from_node": "fixture", "from_port": "fixture", "to_node": "placed", "to_port": "fixture"}),
+        json!({"op": "connect", "from_node": "moved", "from_port": "image", "to_node": "placed", "to_port": "image"}),
+        json!({"op": "set_workflow_output", "id": "valid", "output": {
+            "type": "core.bool", "source": {"node": "register", "port": "valid"}}}),
+        json!({"op": "set_workflow_output", "id": "part", "output": {
+            "type": "std.transform2d", "source": {"node": "placed", "port": "transform"}}}),
+    ]);
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": created["revision"], "operations": operations}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["valid"]["value"], true, "{}", run["outputs"]);
+    let part = &run["outputs"]["part"]["value"];
+    let field = |name: &str| {
+        part["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == name)
+            .map(|f| f["value"].clone())
+            .unwrap_or_else(|| panic!("{name}: {part}"))
+    };
+    assert_eq!(field("from"), "part", "{part}");
+    assert_eq!(field("to"), "image", "{part}");
+    let (x, y) = (field("x").as_f64().unwrap(), field("y").as_f64().unwrap());
+    let angle = field("angle");
+    assert_eq!(angle["unit"], "deg", "{part}");
+    let angle = angle["value"].as_f64().unwrap();
+    // ORB features on a synthetic plate: within 1 px and 0.3° of the drawn pose.
+    assert!((x - 331.5).hypot(y - 228.2) < 1.0, "({x}, {y}): {part}");
+    assert!((angle - 3.5).abs() < 0.3, "{angle}: {part}");
 }

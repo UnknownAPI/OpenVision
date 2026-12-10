@@ -303,7 +303,7 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 4,
+    "format_version": 5,
     "inputs": {
       "a": {
         "default": 6.0,

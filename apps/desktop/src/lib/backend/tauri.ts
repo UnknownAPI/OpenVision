@@ -25,6 +25,9 @@ import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
+import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
+import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { Plot } from '$lib/bindings/Plot';
 import { toBackendError, type Backend } from './api';
 import { decodePreview, decodeRegion } from './preview';
 
@@ -74,7 +77,7 @@ export const tauriBackend: Backend = {
   placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
   imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
   imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
-  relateImages: (a, b) => call<ImageRelation>('relate_images', { a, b }),
+  relateImages: (a, b, through) => call<ImageRelation>('relate_images', { a, b, through: through ?? null }),
   imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
   sampleValues: (image, x, y) => call<number[] | null>('sample_values', { image, x, y }),
   measureImage: (image, shape, unit) => call<Measurement>('measure_image', { image, shape, unit }),
@@ -175,4 +178,22 @@ export const tauriBackend: Backend = {
     return save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' });
   },
   confirm: (message) => ask(message, { title: 'OpenVision Studio', kind: 'warning' }),
+  exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
+  outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
+  inspectResource: (path) => call<ResourceInfo>('inspect_resource', { path }),
+  referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
+  async pickResourceSavePath(suggested, suffix) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
+    // The dialog filters by the last extension; the full suffix is checked by the backend.
+    const extension = suffix.split('.').filter(Boolean).pop() ?? 'json';
+    return save({ filters: [{ name: `*${suffix}`, extensions: [extension] }], defaultPath: suggested });
+  },
+  async pickResourcePath(suffixes) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
+    const extensions = [...new Set(suffixes.map((s) => s.split('.').filter(Boolean).pop() ?? 'json'))];
+    const selected = await open({ multiple: false, directory: false, filters: [{ name: 'Saved resources', extensions }] });
+    return typeof selected === 'string' ? selected : null;
+  },
 };

@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.3.0; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.5.0; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -66,7 +66,11 @@ library `crates/ov-std` is a larger one.
 | Nodes | `register_node` | implemented |
 | Functions for expressions | `register_function` | implemented |
 | Overlays and edit handles of a type | `register_overlay` | implemented |
+| Diagnostic plots of a type (profiles, residuals, spectra) | `register_plot` | implemented; ADR 0043 |
+| Compact lists of structures (outlines, point sets) | `Value::packed_list`, `PackedStructs`, `ListValue::packed` | implemented; ADR 0039 |
+| Diagnostic outputs, skipped below the run's level | `OutputDefinition::diagnostic`, `ExecContext::diagnostics` | implemented; ADR 0045 |
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
+| Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -79,6 +83,30 @@ example crate) requires `openvision.std` and adds a ring-shaped region type,
 `example.annulus`, with an implicit conversion to `std.region`. Versions of
 required extensions and declared permissions are planned; nothing would
 enforce them yet.
+
+### Packed lists
+
+Long lists of one structure type — a polygon's vertices, a point set —
+can be built as `Value::packed_list(PackedStructs::new(element, layout,
+numbers))`: the number fields as rows of one array, fields equal for every
+item (a point's frame) once, the layout in the structure's field order. It
+is the same value as the list of its items: `items()` builds them on first
+use, `len()` and `packed()` never do, so a reader that only needs the
+numbers takes them from `packed()`. The example extension builds its
+annulus polygons this way (`annulus.rs`).
+
+### Diagnostic plots
+
+`register_plot(PlotDefinition::new(ty, draw))` gives values of a type the
+extension registers a chart (ADR 0043): `draw` returns a `Plot` — axes
+with labels and units, series (`y` may have gaps), markers with a state
+(`candidate`, `accepted`, `rejected` with a `detail`, `expected`),
+levels, and optionally `along`, where the x axis lies in an image. Plain
+numbers: frontends choose the drawing. A plot is computed only when a
+frontend asks for it, bounded to 4000 points per series for display, and
+contained against panics. Values of the type inside lists, optionals and
+structures get plots too. The example extension plots its dimension
+report (`examples/extensions/ov-ext-example/src/dimensions.rs`).
 
 ### Overlays
 
@@ -134,6 +162,42 @@ in an image. Editors then draw and edit values of `from` over images of
 `to` through it; the value itself never changes frame. `example.shift` in
 the example crate is a translation with a placement.
 
+## Optional capabilities
+
+An extension whose nodes depend on something a build or a machine may lack
+declares it, in every build, with `Registrar::declare_capability`:
+
+```rust
+let capability = if have_backend {
+    ExtensionCapability::available("opencv", "OpenCV", "OpenCV 4.14.0")
+} else {
+    ExtensionCapability::unavailable("opencv", "OpenCV", "built without OpenCV; …")
+};
+registrar.declare_capability(capability.with_node_types(node_types));
+```
+
+An available capability lists node types the extension registers; an
+unavailable one lists node types it would bring, which nobody may register.
+The registry checks both (`RegistryError::InvalidCapability`). Capabilities
+are in the catalog (`Catalog::capabilities`, `ov nodes`, MCP
+`search_catalog` with kind `capabilities`), and a workflow that uses one of
+those node types here is reported with `capability-unavailable` and the
+reason, and kept intact ([ADR 0035](adr/0035-unavailable-extensions-and-capabilities.md)).
+`openvision.opencv` declares `opencv`; the example extension declares an
+`example-accelerator` it never has, as the SDK proof.
+
+## Images
+
+An `Image` is immutable and shared; a node reads its input and allocates a
+new image for its output. Its `PixelFormat` is one of `gray8`, `rgb8`,
+`rgba8`, `gray16`, `gray32s` (label maps, integer results) and `gray32f`
+(scalar fields); `gray16` and `gray32s` arrived in SDK 0.4 with M6, so an
+extension that matches on `PixelFormat` exhaustively must handle them. Take
+the formats a node means and refuse the others with a stable code; never
+convert implicitly. `PixelFormat::is_8bit`, `channels` and
+`Image::scalar_at` help. Meanings, conversions and the OpenCV boundary:
+[image-interoperability.md](image-interoperability.md).
+
 ## Node contract
 
 - A `NodeDefinition` is static metadata: id, version, display name,
@@ -176,6 +240,16 @@ the example crate is a translation with a placement.
   run ended. `example.journal.append` (`src/journal.rs` of the example
   extension) shows both; see
   [state-and-effects.md](state-and-effects.md#resources).
+
+### Advanced settings and ranges
+
+`InputDefinition::advanced()` marks a setting most uses leave at its default;
+editors fold it away. `with_range(min, max)` declares the values a number
+input accepts (either bound may be `None`): a constant outside it is an error
+of the workflow (`value-out-of-range`), found before running; a connected
+value is the node's to check, with the same code. Both are in the catalog,
+so editors and agents see them. `example.contrast_map` (input `reach`) uses
+both. Since SDK 0.4.
 
 ### Descriptions
 
@@ -306,6 +380,27 @@ different kinds of identifier.
 Ports can use parameterized types (`Type::list(..)`, `Type::optional(..)`)
 and nodes can be generic (`NodeDefinition::with_type_param`).
 
+## Resource formats
+
+A type the extension registers can be saved as files and read back
+([ADR 0042](adr/0042-persistent-resources.md)). Register a
+`ResourceFormatDefinition`: the format's identity and version, the file
+suffix (`.name.json`), a size bound, the loader node and its path input,
+and a `ResourceCodec`:
+
+- `encode(value, stem)` returns the main file first, then companion files
+  with plain file names (`{stem}.template.png`), as bytes;
+- `version_of(main)` reads the version a main file declares;
+- `decode(main, companion)` reads companions through `companion(name)`
+  only, and checks what it reads (integrity, ranges);
+- `summarize(value)` gives a name, a checksum and details for people.
+
+The codec never touches the file system: hosts write atomically, refuse to
+overwrite, bound sizes, keep companions beside the main file and verify
+by reading back. A loader node calls `ov_core::read_resource` with the
+same definition. `examples/extensions/ov-ext-example/src/tolerance_file.rs`
+is a complete example.
+
 ## Expression functions
 
 A function is something an [expression](expressions.md) can call. It has a
@@ -351,6 +446,76 @@ registrar.register_function(
 
 Functions appear in `ov nodes`, in the session's `Catalog.functions` and in
 the editor's completion list without any frontend change.
+
+## Bringing an extension into the applications
+
+`openvision.codes` (`crates/ov-codes`) is the worked example of an
+extension that is not part of the standard library: it depends on
+`ov-core` only (plus its own third-party library), declares the
+standard library as a requirement (it uses `std.point2d`), and reaches
+every interface without a line of code for it in the engine, the
+session or the frontend:
+
+1. **A crate** depending on `ov-core` that implements `Extension`:
+   a manifest (id, version, requirements) and `register` (types, nodes,
+   overlays, expression functions). Unit tests run its nodes through
+   `ExecContext` like the engine does.
+2. **Each application composes its registry** — the one place that names
+   extensions: `build_registry` in `crates/ov-cli/src/main.rs`,
+   `ov_mcp::registry` and the desktop shell's registry
+   (`apps/desktop/src-tauri/src/lib.rs`) each call
+   `registry.load(&ov_codes::CodesExtension)`. A host of its own does
+   the same.
+3. **Everything else follows from the catalog**: `ov nodes` lists the
+   nodes and functions, MCP's `search_catalog` finds them, the desktop
+   draws the nodes with the generic renderer and its inspector, the
+   expression editor completes the functions, values of the extension's
+   types draw through its overlay, and workflows, test suites, datasets
+   (`ov batch`), benchmarks and patches use them like built-ins.
+4. **Evidence**: `examples/industrial-inspection` uses the extension's
+   node (`codes.read`) and function (`codes.gs1_check`) in a workflow
+   checked by a CLI test suite and `ov batch`, an MCP test that edits,
+   runs, benchmarks and batches it
+   (`an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration`),
+   and a CLI test that reads its typed results
+   (`the_industrial_demonstration_reports_its_evidence`); the desktop
+   scenario `e2e/inspection.mjs` runs it in the built application and
+   draws its code outline through the extension's overlay.
+
+### What the two proof extensions cover (M6-I review)
+
+Both depend on `ov-core` only and use public contracts; nothing in the
+engine, the session or the frontend names them.
+
+| SDK contribution | `openvision.codes` | `ov-ext-example` |
+| --- | --- | --- |
+| Registration, manifest, requirements | yes (requires `openvision.std`) | yes |
+| Types (structures, enumerations) | `codes.code`, `codes.symbology` | `example.tolerance`, `example.annulus`, `example.force`, `example.dimension_report` … |
+| Nodes with parameter metadata (defaults, ranges, advanced) | `codes.read` | `example.contrast_map`, `example.image.flip`, `example.ring_check` … |
+| Geometry outputs in a frame | code points and centre (`std.point2d`) | `example.annulus` vertices (`List<std.point2d>`) |
+| Diagnostic outputs (ADR 0045) | — | `histogram` (full only) |
+| Plot contributions (ADR 0043) | — | dimension report plot |
+| Overlay contributions | code outline | four overlays (annulus, component result …) |
+| Resources, import and export (ADR 0042) | — | tolerance files |
+| Expression functions, agent tools | `codes.gs1_check` | five functions, one agent tool |
+| CLI, MCP, desktop | suite, batch, MCP test, `e2e/inspection.mjs` | CLI and MCP tests, `e2e/dimensional-inspection.mjs` |
+
+### Compiled in, loaded at run time, isolated
+
+- **Compiled into the applications — what exists.** An extension is a Rust
+  crate linked into each application, which loads it into its registry at
+  start (step 2 above). Adding one means rebuilding the application. This
+  is how every extension of M1–M6 works, OpenCV included (its native
+  library is optional at build time, ADR 0034).
+- **Dynamically loadable native extensions — not available.** Loading a
+  shared library without recompiling needs a stable C ABI over the plain
+  data definitions and the id-based `ExecContext`; planned for M11.
+- **Isolated extensions (WebAssembly, external processes, Python) — not
+  available.** Planned for M11, with the containment that in-process
+  panics have today (ADR 0017) replaced by process or sandbox boundaries.
+
+No OpenVision document should describe an extension as "plugged in" at run
+time before M11.
 
 ## Stability
 

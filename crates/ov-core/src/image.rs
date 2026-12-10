@@ -17,9 +17,20 @@ use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-/// Pixel layout of an [`Image`]. Interleaved, 8 bits per channel, except
-/// `Gray32F`: one 32-bit float per pixel (little endian), a scalar field
-/// such as a heat map, distance or gradient magnitude; NaN means "no value".
+/// Pixel layout of an [`Image`]. Interleaved, 8 bits per channel, except:
+///
+/// - `Gray16`: one unsigned 16-bit value per pixel (little endian), e.g. a
+///   high-dynamic-range sensor image or a depth map. Values are never
+///   rescaled to 8 bits implicitly.
+/// - `Gray32S`: one signed 32-bit integer per pixel (little endian): a label
+///   map (0 background, 1… a component) or an integer result such as an
+///   accumulator. Not an intensity image.
+/// - `Gray32F`: one 32-bit float per pixel (little endian), a scalar field
+///   such as a heat map, distance or gradient magnitude; NaN means "no value".
+///
+/// Channel order is fixed: `Rgb8` is red, green, blue and `Rgba8` adds alpha.
+/// There is no BGR format; an adapter to a library that orders channels
+/// differently converts explicitly, never by reinterpreting the bytes.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -27,6 +38,10 @@ pub enum PixelFormat {
     Gray8,
     Rgb8,
     Rgba8,
+    #[serde(rename = "gray16")]
+    Gray16,
+    #[serde(rename = "gray32s")]
+    Gray32S,
     #[serde(rename = "gray32f")]
     Gray32F,
 }
@@ -37,8 +52,31 @@ impl PixelFormat {
             PixelFormat::Gray8 => 1,
             PixelFormat::Rgb8 => 3,
             PixelFormat::Rgba8 => 4,
+            PixelFormat::Gray16 => 2,
+            PixelFormat::Gray32S => 4,
             PixelFormat::Gray32F => 4,
         }
+    }
+
+    /// Channels per pixel.
+    pub const fn channels(self) -> usize {
+        match self {
+            PixelFormat::Gray8
+            | PixelFormat::Gray16
+            | PixelFormat::Gray32S
+            | PixelFormat::Gray32F => 1,
+            PixelFormat::Rgb8 => 3,
+            PixelFormat::Rgba8 => 4,
+        }
+    }
+
+    /// Whether a pixel is one 8-bit intensity or 8-bit colour channels, the
+    /// formats image files and displays use directly.
+    pub const fn is_8bit(self) -> bool {
+        matches!(
+            self,
+            PixelFormat::Gray8 | PixelFormat::Rgb8 | PixelFormat::Rgba8
+        )
     }
 }
 
@@ -48,6 +86,8 @@ impl fmt::Display for PixelFormat {
             PixelFormat::Gray8 => "gray8",
             PixelFormat::Rgb8 => "rgb8",
             PixelFormat::Rgba8 => "rgba8",
+            PixelFormat::Gray16 => "gray16",
+            PixelFormat::Gray32S => "gray32s",
             PixelFormat::Gray32F => "gray32f",
         })
     }
@@ -491,6 +531,44 @@ impl Image {
         let mut word = [0u8; 4];
         word.copy_from_slice(&row[at..at + 4]);
         Some(f32::from_le_bytes(word))
+    }
+
+    /// The value of pixel `(x, y)` of a `Gray16` image, `None` for another
+    /// format or outside the image.
+    pub fn u16_at(&self, x: u32, y: u32) -> Option<u16> {
+        if self.format() != PixelFormat::Gray16 || x >= self.width() || y >= self.height() {
+            return None;
+        }
+        let at = x as usize * 2;
+        let row = self.row(y as usize);
+        Some(u16::from_le_bytes([row[at], row[at + 1]]))
+    }
+
+    /// The value of pixel `(x, y)` of a `Gray32S` image, `None` for another
+    /// format or outside the image.
+    pub fn i32_at(&self, x: u32, y: u32) -> Option<i32> {
+        if self.format() != PixelFormat::Gray32S || x >= self.width() || y >= self.height() {
+            return None;
+        }
+        let at = x as usize * 4;
+        let row = self.row(y as usize);
+        let mut word = [0u8; 4];
+        word.copy_from_slice(&row[at..at + 4]);
+        Some(i32::from_le_bytes(word))
+    }
+
+    /// The scalar value of pixel `(x, y)` of a single-channel image of any
+    /// depth, as a float: exact for `Gray8`, `Gray16` and `Gray32F`, and for
+    /// `Gray32S` up to 2^24. `None` for colour images or outside the image.
+    pub fn scalar_at(&self, x: u32, y: u32) -> Option<f64> {
+        match self.format() {
+            PixelFormat::Gray8 => (x < self.width() && y < self.height())
+                .then(|| f64::from(self.row(y as usize)[x as usize])),
+            PixelFormat::Gray16 => self.u16_at(x, y).map(f64::from),
+            PixelFormat::Gray32S => self.i32_at(x, y).map(f64::from),
+            PixelFormat::Gray32F => self.float_at(x, y).map(f64::from),
+            PixelFormat::Rgb8 | PixelFormat::Rgba8 => None,
+        }
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &[u8]> {

@@ -57,8 +57,8 @@ pub fn sample_values(image: &Image, x: u32, y: u32) -> Option<Vec<f64>> {
     if x >= image.width() || y >= image.height() {
         return None;
     }
-    if image.format() == PixelFormat::Gray32F {
-        return image.float_at(x, y).map(|v| vec![f64::from(v)]);
+    if !image.format().is_8bit() {
+        return image.scalar_at(x, y).map(|v| vec![v]);
     }
     let n = image.format().bytes_per_pixel();
     let row = image.row(y as usize);
@@ -267,24 +267,41 @@ pub fn encode_preview(image: &Image, max_dimension: u32) -> Vec<u8> {
                 PixelFormat::Gray8 => out.extend_from_slice(&[pixel[0], pixel[0], pixel[0], 255]),
                 PixelFormat::Rgb8 => out.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]),
                 PixelFormat::Rgba8 => out.extend_from_slice(pixel),
-                PixelFormat::Gray32F => out.extend_from_slice(&float_gray(pixel, range)),
+                PixelFormat::Gray16 | PixelFormat::Gray32S | PixelFormat::Gray32F => {
+                    out.extend_from_slice(&scalar_gray(image.format(), pixel, range));
+                }
             }
         }
     }
     out
 }
 
-/// The smallest and largest finite value of a `Gray32F` image: how its
-/// pixels are shown as gray (the values themselves are read with
-/// [`crate::sample_values`]). `None` for other formats or no finite value.
+/// The value of one pixel of a scalar image (`Gray16`, `Gray32S`,
+/// `Gray32F`) from its little-endian bytes; `None` for other formats.
+fn scalar_value(format: PixelFormat, bytes: &[u8]) -> Option<f32> {
+    match format {
+        PixelFormat::Gray16 => Some(f32::from(u16::from_le_bytes([bytes[0], bytes[1]]))),
+        PixelFormat::Gray32S => {
+            Some(i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f32)
+        }
+        PixelFormat::Gray32F => Some(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])),
+        PixelFormat::Gray8 | PixelFormat::Rgb8 | PixelFormat::Rgba8 => None,
+    }
+}
+
+/// The smallest and largest finite value of a scalar image (`Gray16`,
+/// `Gray32S`, `Gray32F`): how its pixels are shown as gray (the values
+/// themselves are read with [`crate::sample_values`]). `None` for 8-bit
+/// formats or no finite value.
 pub fn float_range(image: &Image) -> Option<(f32, f32)> {
-    if image.format() != PixelFormat::Gray32F {
+    if image.format().is_8bit() {
         return None;
     }
+    let size = image.format().bytes_per_pixel();
     let mut range: Option<(f32, f32)> = None;
     for row in image.rows() {
-        for bytes in row.chunks_exact(4) {
-            let v = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        for bytes in row.chunks_exact(size) {
+            let v = scalar_value(image.format(), bytes).unwrap_or(f32::NAN);
             if v.is_finite() {
                 range = Some(match range {
                     None => (v, v),
@@ -298,8 +315,8 @@ pub fn float_range(image: &Image) -> Option<(f32, f32)> {
 
 /// A float pixel as RGBA gray, stretched over `range`; no value (NaN or
 /// infinite) is transparent.
-fn float_gray(bytes: &[u8], range: Option<(f32, f32)>) -> [u8; 4] {
-    let v = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+fn scalar_gray(format: PixelFormat, bytes: &[u8], range: Option<(f32, f32)>) -> [u8; 4] {
+    let v = scalar_value(format, bytes).unwrap_or(f32::NAN);
     match range {
         Some((lo, hi)) if v.is_finite() => {
             let t = if hi > lo { (v - lo) / (hi - lo) } else { 0.5 };
@@ -416,8 +433,8 @@ pub fn encode_region(image: &Image, request: &RegionRequest) -> Result<Vec<u8>, 
     let channels = match image.format() {
         PixelFormat::Gray8 => 1,
         PixelFormat::Rgb8 => 3,
-        // A float field is sent as RGBA gray (see `float_gray`).
-        PixelFormat::Rgba8 | PixelFormat::Gray32F => 4,
+        // A scalar image is sent as RGBA gray (see `scalar_gray`).
+        PixelFormat::Rgba8 | PixelFormat::Gray16 | PixelFormat::Gray32S | PixelFormat::Gray32F => 4,
     };
     let mut out = Vec::with_capacity(REGION_HEADER_LEN + pixels as usize * channels);
     out.extend_from_slice(&REGION_MAGIC);
@@ -438,24 +455,26 @@ pub fn encode_region(image: &Image, request: &RegionRequest) -> Result<Vec<u8>, 
     }
     debug_assert_eq!(out.len(), REGION_HEADER_LEN);
     let (x0, y0) = (request.x as usize, request.y as usize);
-    // A float field is converted to RGBA gray first, row by row.
-    let converted: Vec<Vec<u8>> = if image.format() == PixelFormat::Gray32F {
+    // A scalar image is converted to RGBA gray first, row by row.
+    let scalar = !image.format().is_8bit();
+    let converted: Vec<Vec<u8>> = if scalar {
         let range = float_range(image);
+        let size = image.format().bytes_per_pixel();
         image
             .rows()
             .skip(y0)
             .take(height as usize)
             .map(|row| {
-                row[x0 * 4..(x0 + width as usize) * 4]
-                    .chunks_exact(4)
-                    .flat_map(|p| float_gray(p, range))
+                row[x0 * size..(x0 + width as usize) * size]
+                    .chunks_exact(size)
+                    .flat_map(|p| scalar_gray(image.format(), p, range))
                     .collect()
             })
             .collect()
     } else {
         Vec::new()
     };
-    let rows: Vec<&[u8]> = if image.format() == PixelFormat::Gray32F {
+    let rows: Vec<&[u8]> = if scalar {
         converted.iter().map(Vec::as_slice).collect()
     } else {
         image

@@ -29,9 +29,16 @@ pub const INSPECTION_SCHEMA_VERSION: u32 = 1;
 /// digits over its canonical JSON. Two files that differ only in
 /// formatting have the same one. It detects that a workflow changed
 /// between reading and writing; it is not a cryptographic hash and proves
-/// nothing about who wrote a file.
+/// nothing about who wrote a file. `requires` is left out: it is derived
+/// from the registry when a file is written, so recording it is not a
+/// change of what the workflow says.
 pub fn content_hash(workflow: &Workflow) -> Result<String, WorkflowFileError> {
-    Ok(crate::workflow::fnv1a64(workflow.to_json()?.as_bytes()))
+    if workflow.requires.is_empty() {
+        return Ok(crate::workflow::fnv1a64(workflow.to_json()?.as_bytes()));
+    }
+    let mut without = workflow.clone();
+    without.requires.clear();
+    Ok(crate::workflow::fnv1a64(without.to_json()?.as_bytes()))
 }
 
 /// An input port of a node as the workflow uses it.

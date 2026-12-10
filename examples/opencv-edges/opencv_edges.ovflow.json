@@ -1,0 +1,89 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "OpenCV Edges",
+  "description": "Edges of a part by OpenCV's Canny detector, counted. Needs a build with the `opencv` feature (docs/opencv.md).",
+  "inputs": {
+    "aperture": {
+      "type": "core.int",
+      "description": "Size of the Sobel operator: 3, 5 or 7.",
+      "default": 3
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "Grayscale image to inspect."
+    }
+  },
+  "outputs": {
+    "edge_pixels": {
+      "type": "core.int",
+      "description": "Number of edge pixels.",
+      "unit": "px",
+      "source": {
+        "node": "count",
+        "port": "count"
+      }
+    },
+    "edges": {
+      "type": "core.image",
+      "description": "The edge mask, in the frame of the input image.",
+      "source": {
+        "node": "canny",
+        "port": "edges"
+      }
+    }
+  },
+  "nodes": {
+    "canny": {
+      "type": "opencv.imgproc.canny",
+      "type_version": 1,
+      "inputs": {
+        "aperture": {
+          "input": "aperture"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "count": {
+      "type": "std.image.count_nonzero",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "canny",
+            "port": "edges"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.canny"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.count_nonzero",
+        "std.image.load"
+      ]
+    }
+  }
+}

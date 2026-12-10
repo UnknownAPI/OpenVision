@@ -33,4 +33,11 @@ nested: Array<NestedRun>,
  * Subgraph runs that completed but are not in `nested` because the
  * report keeps only so many ([`TraceOptions`]).
  */
-nested_omitted?: number, };
+nested_omitted?: number, 
+/**
+ * Diagnostic outputs the node was not asked to fill at the run's
+ * diagnostic level (ADR 0045): their value is the node's empty form,
+ * not a result. Never an output something reads: such an output
+ * raises the node's level instead.
+ */
+omitted_diagnostics?: Array<string>, };

@@ -105,11 +105,20 @@ export; cameras, PLCs, robots and fieldbuses. In particular (added
   the same geometry, frames, ROIs and overlays as inspection; review,
   assisted and workflow-driven labelling, propagation, active learning,
   quality checks, common formats.
-- **Industrial edge AI.** Typed tensors, extensible inference backends
-  with ONNX first, and classification, detection (also oriented),
-  segmentation, anomaly detection, keypoints and pose, OCR, embeddings as
-  ordinary workflow nodes that combine with classical vision, fixtures,
-  metrology and logic — local and offline in production.
+- **Deep learning and AI inference.** Typed tensors, model resources and
+  inference backends behind an extension contract, so that the same
+  workflow runs on a local CPU or GPU, an industrial PC, a workstation, an
+  embedded accelerator, an inference server or — where explicitly
+  configured — a remote or cloud backend. Edge deployment is an important
+  capability, not a limit on the architecture. Local, offline execution is
+  first-class; remote execution is optional and needs explicit network,
+  data-sharing and credential permissions. Classification, detection
+  (also oriented), semantic and instance segmentation, anomaly models,
+  keypoints and pose, OCR, embeddings and custom models are ordinary
+  workflow nodes whose results reuse the classical representations
+  (images, masks, label maps, scalar fields, contours, geometry in frames,
+  poses, findings, measurements, outcomes, overlays, diagnostics), so they
+  combine with classical vision, fixtures, metrology and logic.
 - **Model management and training.** A versioned model registry with
   checksums, processing specifications, licences and dataset references;
   evaluation, comparison, transfer learning, experiment tracking,

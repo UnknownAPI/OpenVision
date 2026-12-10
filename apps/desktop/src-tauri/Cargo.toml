@@ -17,11 +17,17 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# OpenCV-backed nodes (needs OpenCV and libclang to build; docs/opencv.md).
+opencv = ["ov-opencv/native"]
+
 [dependencies]
 ov-core.workspace = true
 ov-session.workspace = true
 ov-std.workspace = true
 ov-ext-example.workspace = true
+ov-opencv.workspace = true
+ov-codes.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

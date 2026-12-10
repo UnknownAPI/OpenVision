@@ -77,6 +77,11 @@ fn spec(
 /// Every tool, before the profile filters them.
 pub fn all(registry: &Registry) -> Vec<ToolSpec> {
     let (cursor, limit) = paging();
+    let diagnostics = json!({
+        "type": "string",
+        "enum": ["off", "summary", "full"],
+        "description": "How much diagnostic output nodes produce (profiles and the like); results do not depend on it. Default full."
+    });
     let budget = json!({
         "type": "object",
         "description": "Limits of the run; the server caps each at its own maximum (see `server_info`).",
@@ -103,7 +108,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Catalog summary",
             Permission::Read,
             true,
-            "Counts of registered nodes, types, functions, structured operations, extensions and extension agent tools, with node categories. Use `search_catalog` to list entries.",
+            "Counts of registered nodes, types, functions, structured operations, extensions, extension agent tools and declared capabilities (available or not), with node categories. Use `search_catalog` to list entries.",
             object(json!({}), &[]),
         ),
         spec(
@@ -114,7 +119,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Lists catalog entries of one kind, optionally filtered by words (all must occur in id, name or description; id matches rank first), node category or extension; paginated and deterministic.",
             object(
                 json!({
-                    "kind": {"type": "string", "enum": ["nodes", "types", "functions", "operations", "extensions", "agent_tools"]},
+                    "kind": {"type": "string", "enum": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities"]},
                     "query": {"type": "string"},
                     "category": {"type": "string", "description": "Node category, e.g. `Regions`."},
                     "extension": {"type": "string", "description": "Extension id, e.g. `openvision.std`."},
@@ -289,6 +294,65 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 ),
             )
         },
+        ToolSpec {
+            destructive: true,
+            ..spec(
+                "export_resource",
+                "Save a value as resource files",
+                Permission::Write,
+                false,
+                "Saves output `port` of node `node` from the document's last run as files (ADR 0042), when its type has a resource format (`std.pattern_model`: `*.ovpattern.json` with PNG files beside it). `path`, under a root, ends with the format's suffix; existing files are refused (`resource-exists`) unless `overwrite` is true. The files are read back and verified. Same operation as `ov resource export` and the desktop's Save as file.",
+                object(
+                    json!({
+                        "document": document(),
+                        "node": {"type": "string"},
+                        "port": {"type": "string"},
+                        "path": {"type": "string"},
+                        "overwrite": {"type": "boolean"}
+                    }),
+                    &["document", "node", "port", "path"],
+                ),
+            )
+        },
+        spec(
+            "plot_output",
+            "Plot an output of the last run",
+            Permission::Read,
+            true,
+            "Returns diagnostic plot `index` (default 0) of output `port` of node `node` from the document's last run (ADR 0043): axes with labels and units, series of the value's own numbers (long series decimated for display, `decimated_from` gives their length), markers with a state (candidate, accepted, rejected with `detail`, expected), threshold levels, and `along`: where the x axis lies in an image. `run_workflow` lists the outputs that have plots under `spatial.plots` (a caliper profile, one per caliper of a find tool). Changes nothing.",
+            object(
+                json!({
+                    "document": document(),
+                    "node": {"type": "string"},
+                    "port": {"type": "string"},
+                    "index": {"type": "integer", "minimum": 0}
+                }),
+                &["document", "node", "port"],
+            ),
+        ),
+        spec(
+            "inspect_resource",
+            "Inspect a resource file",
+            Permission::Read,
+            true,
+            "Reads a resource file under a root completely and checks it (format version, companion files, checksum); returns its type, format, files, size, name, checksum and details. Changes nothing.",
+            object(json!({"path": {"type": "string"}}), &["path"]),
+        ),
+        spec(
+            "reference_resource",
+            "Reference a resource file",
+            Permission::Edit,
+            false,
+            "Checks a resource file under a root and adds its format's loader node (`std.pattern.load` for pattern models) reading that path to the document, as one change. Returns the new node's id and the revision. Saving a trained model and referencing it lets a workflow match without training again.",
+            object(
+                json!({
+                    "document": document(),
+                    "path": {"type": "string"},
+                    "expected_revision": {"type": "integer"}
+                }),
+                &["document", "path", "expected_revision"],
+            ),
+        ),
         spec(
             "run_workflow",
             "Run a workflow",
@@ -300,7 +364,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "document": document(),
                     "inputs": literals("Workflow inputs"),
                     "variables": literals("Configuration variables"),
-                    "budget": budget.clone()
+                    "budget": budget.clone(),
+                    "diagnostics": diagnostics.clone()
                 }),
                 &["document"],
             ),
@@ -326,7 +391,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "warmup": {"type": "integer", "minimum": 0},
                     "inputs": literals("Workflow inputs"),
                     "variables": literals("Configuration variables"),
-                    "budget": budget
+                    "budget": budget,
+                    "diagnostics": diagnostics
                 }),
                 &["document"],
             ),
@@ -444,12 +510,13 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Spatial relation of two images",
             Permission::Read,
             true,
-            "How two images of the last run (or pinned) relate in space, as linked image views use it: `same_acquisition` (one is a crop, resize, rotation, … of the other: related through the acquisition's pixels), `shared_frame` (different acquisitions placed in one named frame) or `unrelated` with a coded `problem` (`images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping`). `a_to_b` maps pixel coordinates of `a` to those of `b` (affine: x' = a·x + b·y + tx, y' = c·x + d·y + ty); `view` says whether views can show exactly the same region or what they approximate.",
+            "How two images of the last run (or pinned) relate in space, as linked image views use it: `same_acquisition` (one is a crop, resize, rotation, … of the other: related through the acquisition's pixels), `shared_frame` (different acquisitions placed in one named frame) `placed` (related through a pose of the last run that places one image's frame in the other's and was found in the image it maps into, such as a pattern match placing the model's template over the searched image: `via` names it) or `unrelated` with a coded `problem` (`images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping`; `ambiguous-placement` when several poses disagree, listed in `candidates`: pass one as `through`; `stale-fixture`, `unknown-placement`, `placement-not-between-images`, `invalid-placement` for a `through` that does not relate them). `a_to_b` maps pixel coordinates of `a` to those of `b` (affine: x' = a·x + b·y + tx, y' = c·x + d·y + ty); `view` says whether views can show exactly the same region or what they approximate.",
             object(
                 json!({
                     "document": document(),
                     "a": {"type": "integer", "description": "An image handle."},
-                    "b": {"type": "integer", "description": "An image handle."}
+                    "b": {"type": "integer", "description": "An image handle."},
+                    "through": {"type": "object", "description": "Relate through this pose of the last run (a candidate of an earlier answer): `node`, `port` and, for an item of a list such as one match among several, `index`.", "properties": {"node": {"type": "string"}, "port": {"type": "string"}, "index": {"type": "integer", "minimum": 0}}, "required": ["node", "port"]}
                 }),
                 &["document", "a", "b"],
             ),

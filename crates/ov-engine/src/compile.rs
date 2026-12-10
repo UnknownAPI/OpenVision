@@ -67,6 +67,12 @@ pub(crate) struct Step {
     /// The node declares side effects: only such a node reaches the
     /// resources the host gave the run.
     pub side_effects: bool,
+    /// The highest diagnostic level among this node's diagnostic outputs
+    /// that something reads (another node, an expression, a variable, a
+    /// published output): the node runs at least at this level, whatever
+    /// the run asks for, so a consumed output is never left unfilled
+    /// (ADR 0045).
+    pub required_diagnostics: Option<ov_core::DiagnosticLevel>,
 }
 
 pub(crate) struct StepInput {
@@ -122,6 +128,8 @@ pub(crate) struct StepOutput {
     pub ty: Type,
     pub check: ValueCheck,
     pub slot: usize,
+    /// The output is diagnostic: filled only at this level or above.
+    pub diagnostic: Option<ov_core::DiagnosticLevel>,
 }
 
 pub(crate) struct PlanInput {
@@ -1654,6 +1662,30 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
 
     let root = compile_graph(workflow.graph(), registry, &compiled, false);
     diagnostics.splice(0..0, root.diagnostics);
+    // Say what is missing for every node of an unregistered type.
+    for diagnostic in &mut diagnostics {
+        if diagnostic.code != "unknown-node-type" {
+            continue;
+        }
+        let nodes = match &diagnostic.location.subgraph {
+            Some(id) => workflow.subgraphs.get(id).map(|s| &s.nodes),
+            None => Some(&workflow.nodes),
+        };
+        let ty = diagnostic
+            .location
+            .node
+            .as_ref()
+            .and_then(|node| nodes?.get(node))
+            .and_then(|instance| match &instance.kind {
+                NodeKind::Node { ty, .. } => Some(ty),
+                _ => None,
+            });
+        if let Some(ty) = ty {
+            let location = std::mem::take(&mut diagnostic.location);
+            *diagnostic = crate::requirements::missing_node_type(workflow, registry, ty);
+            diagnostic.location = location;
+        }
+    }
     let failed = diagnostics.iter().any(Diagnostic::is_error);
     CompileResult {
         plan: root.plan.filter(|_| !failed),
@@ -2100,6 +2132,7 @@ fn compile_graph(
                 ty: ty.clone(),
                 check: registry.value_check(ty),
                 slot: slot_count,
+                diagnostic: output.diagnostic,
             });
             output_types.push((output.id.clone(), ty.clone()));
             slot_count += 1;
@@ -2118,6 +2151,7 @@ fn compile_graph(
                 .get(*id)
                 .is_some_and(|instance| !instance.kind.bodies().is_empty()),
             side_effects: definition.capabilities.side_effects,
+            required_diagnostics: None,
         });
     }
     let mut state_problems = Vec::new();
@@ -2180,6 +2214,8 @@ fn compile_graph(
         });
     }
 
+    require_consumed_diagnostics(&mut steps, &outputs, &plan_variables);
+
     diags.extend(state_problems);
     if diags.iter().any(Diagnostic::is_error) {
         return GraphResult {
@@ -2213,6 +2249,53 @@ fn compile_graph(
             body_choices: body_choices.clone(),
         },
         capabilities,
+    }
+}
+
+/// Raises each step's [`Step::required_diagnostics`] to the level of the
+/// diagnostic outputs something in this graph reads: inputs of later steps
+/// (a structured operation's inputs feed its subgraphs), expressions,
+/// computed variables and published outputs. A subgraph is its own graph:
+/// what it publishes is read by the operation that runs it.
+fn require_consumed_diagnostics(
+    steps: &mut [Step],
+    outputs: &[PlanOutput],
+    variables: &[PlanVariable],
+) {
+    fn slots_of(source: &Source, into: &mut BTreeSet<usize>) {
+        match source {
+            Source::Slot(slot) => {
+                into.insert(*slot);
+            }
+            Source::Expression(expression) => {
+                for reference in expression.compiled.references() {
+                    slots_of(reference, into);
+                }
+            }
+            Source::Const(_) | Source::WorkflowInput(_) | Source::Variable(_) => {}
+        }
+    }
+    let mut read = BTreeSet::new();
+    for step in steps.iter() {
+        for input in &step.inputs {
+            slots_of(&input.source, &mut read);
+        }
+    }
+    for output in outputs {
+        read.insert(output.slot);
+    }
+    for variable in variables {
+        if let VariableKind::Computed { source, .. } = &variable.kind {
+            slots_of(source, &mut read);
+        }
+    }
+    for step in steps.iter_mut() {
+        step.required_diagnostics = step
+            .outputs
+            .iter()
+            .filter(|output| read.contains(&output.slot))
+            .filter_map(|output| output.diagnostic)
+            .max();
     }
 }
 
@@ -2795,9 +2878,28 @@ impl NodeContext<'_> {
                     };
                     registry
                         .value_from_literal(&literal, &expected)
-                        .map(|value| (Resolved::Const(value), None))
                         .map_err(|e| {
                             vec![Diagnostic::error("type-mismatch", format!("{what}: {e}"))]
+                        })
+                        .and_then(|value| {
+                            // A constant outside the input's declared range.
+                            let number = match &value {
+                                Value::Int(v) => Some(*v as f64),
+                                Value::Float(v) => Some(*v),
+                                _ => None,
+                            };
+                            match (input.range, number) {
+                                (Some(range), Some(number)) if !range.contains(number) => {
+                                    Err(vec![Diagnostic::error(
+                                        "value-out-of-range",
+                                        format!(
+                                            "{what} {number} of `{}` must be {range}",
+                                            input.display_name
+                                        ),
+                                    )])
+                                }
+                                _ => Ok((Resolved::Const(value), None)),
+                            }
                         })
                 }
                 Sourced::Missing => match registry.default_value(&expected) {

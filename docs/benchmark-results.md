@@ -564,3 +564,161 @@ compositing, a release build of the application, and Linux or macOS. Bounds are 
 not measurement: the tile cache is an LRU of 256 MiB, pinned images are at
 most 16 and 1 GiB and share pixels with the run that made them (no copy),
 a batch keeps no images.
+
+## Compact geometry investigation (M6)
+
+`crates/ov-cli/examples/geometry_bench.rs` (release, the Windows development
+machine, 2026-12-10; median of 5–2 000 repetitions). It compares today's
+`std.polygon` (a `List<std.point2d>` of structure values) with packed
+coordinates (`Arc<[f64]>` and one frame name). The packed column is a
+baseline for comparison, not an implementation. Bytes per vertex are
+estimated from type sizes and allocations, not measured with an allocator.
+Decision: [ADR 0039](adr/0039-compact-geometry.md).
+
+| Vertices | Build values | Build values, shared frame | Build packed | Read values | Read packed | Transform values (node) | Transform packed | JSON summary values | Overlay values | Bytes/vertex values | Bytes/vertex packed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 29.4 µs | 28.5 µs | 200 ns | 800 ns | 100 ns | 36.2 µs | 200 ns | 22.5 µs | 40.3 µs | 285 | 16 |
+| 1000 | 338.6 µs | 299.4 µs | 800 ns | 8.3 µs | 900 ns | 329.1 µs | 1.1 µs | 22.0 µs | 398.7 µs | 285 | 16 |
+| 10000 | 3.28 ms | 3.06 ms | 6.6 µs | 78.2 µs | 8.8 µs | 3.37 ms | 11.0 µs | 23.7 µs | 4.72 ms | 285 | 16 |
+| 100000 | 43.77 ms | 36.04 ms | 365.9 µs | 2.09 ms | 91.2 µs | 51.01 ms | 358.3 µs | 23.2 µs | 56.46 ms | 285 | 16 |
+
+| 10 000 outlines × 32 vertices | Build values | Build packed | Overlays values |
+| --- | --- | --- | --- |
+| list of polygons | 141.49 ms | 1.23 ms | 13.55 ms |
+
+The JSON summary is constant because lists are cut to `SUMMARY_LIST_LIMIT`
+(64) items. The transform column runs the `std.transform.apply_polygon`
+node, including its per-call overhead.
+
+### The gate on real workflows (M6-G)
+
+`crates/ov-cli/examples/geometry_gate.rs` (Windows 11, release,
+2026-12-10; medians). Before packed storage: construction 10–27 % of the
+runs and 20 % at 4096 × 3000 with 1000 parts (66 ms, 52 MiB, 752 000
+values). After (ADR 0039 amendment):
+
+| Workload | Run | Nodes | Construction | Reading | Transforms | Overlays | Serialization | Retained |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| precision measurement (calipers, 64 profiles, fits) | 1.24 ms | 1.13 ms | 370 µs (29.8 %) | 29 µs (2.3 %) | 0 µs (0.0 %) | 101 µs (8.1 %) | 1.26 ms (101.5 %) | 503.6 KiB, 13778 values |
+| edge localization (pattern model, fixture transforms) | 22.62 ms | 22.57 ms | 26 µs (0.1 %) | 1 µs (0.0 %) | 0 µs (0.0 %) | 12 µs (0.1 %) | 37 µs (0.2 %) | 33.1 KiB, 482 values |
+| pattern training (model) | 75 µs | 73 µs | 1 µs (1.6 %) | 0 µs (0.1 %) | 0 µs (0.0 %) | 0 µs (0.4 %) | 2 µs (3.2 %) | 1.5 KiB, 21 values |
+| fixtured inspection (repeated transforms) | 418 µs | 368 µs | 4 µs (1.1 %) | 1 µs (0.2 %) | 0 µs (0.0 %) | 9 µs (2.1 %) | 52 µs (12.5 %) | 11.1 KiB, 32 values |
+| multi-component (contours, blobs) | 1.25 ms | 1.06 ms | 14 µs (1.1 %) | 2 µs (0.2 %) | 0 µs (0.0 %) | 70 µs (5.6 %) | 262 µs (20.9 %) | 28.6 KiB, 205 values |
+| multi-component, 4096 × 3000, 1000 parts | 291.54 ms | 233.63 ms | 4.31 ms (1.5 %) | 782 µs (0.3 %) | 0 µs (0.0 %) | 26.27 ms (9.0 %) | 4.57 ms (1.6 %) | 7200.6 KiB, 48013 values |
+
+Construction is the rebuild of every top-level output by the public
+constructors (shared parts once); serialization is `serde_json` of every
+output (bounded summaries) and happens only when a result is reported.
+`geometry_bench` builds its values itself, unpacked, so its build and
+read columns are unchanged in kind; its transform column now produces
+packed polygons (26.6 ms instead of 51 ms for 100 000 vertices in the
+rerun, whose other columns varied up to twofold against the first run on
+the same machine).
+
+## Pattern matching (M6-F)
+
+`crates/ov-opencv/examples/pattern_bench.rs` compares the exhaustive and
+pyramid searches of `opencv.imgproc.find_pattern`, on 400 × 300 and 4K
+(3840 × 2160) images. It also times one direct `cv::matchTemplate` call.
+The tables are in [pattern-matching.md](pattern-matching.md#performance)
+(release build, Windows 11, OpenCV 4.14.0, 2026-12-10).
+
+| Case | Result |
+| --- | --- |
+| example image, −90…90° | 1 626 ms exhaustive against 73 ms with the pyramid |
+| 4K, narrow range (10…14°) | 3 577 ms exhaustive against 99 ms with the pyramid |
+| 4K, full turn (all four parts found) | 3 774 ms at the automatic two levels, 652 ms with three |
+
+### Edge matching (`std.pattern.find_shape`)
+
+`crates/ov-opencv/examples/matcher_eval.rs` (Intel Core Ultra 7 356H,
+16 logical processors, Windows 11, release, OpenCV 4.14.0, 2026-12-10;
+full turn, one call including model preparation, median of the trials).
+Accuracy per condition: [pattern-matching.md](pattern-matching.md#edge-matching-systematic-evaluation).
+
+| Image | find_shape | find_pattern (NCC) |
+| --- | --- | --- |
+| 640 × 480 | 29 ms | 155 ms |
+| 1920 × 1200 | 167 ms | 1 135 ms |
+| 4096 × 3000 | 929 ms | 5 255 ms |
+| 640 × 480, scale 0.85–1.15 | 93 ms | 649 ms |
+
+Before its coarse level ran on several threads, `find_shape` took 162 ms
+at 640 × 480 and 6 873 ms at 4096 × 3000 (single thread).
+
+## Industrial inspection (M6-H)
+
+`crates/ov-cli/examples/inspection_bench.rs`: the demonstration of
+`examples/industrial-inspection` (20 elements: pattern localisation,
+fixture, circle and line fits, gaps, bead, presence, surface, code
+reading) at three image sizes, by stage, cold and warm, with the
+process's peak working set. Intel Core Ultra 7 356H (16 logical
+processors), 31.4 GiB, Windows 11, release, diagnostics off, 2026-12-10.
+Full table: [the example's README](../examples/industrial-inspection/README.md#performance).
+
+| Image | Cold run | Warm run (median) | Slowest warm | Peak working set | Before M6-I (warm, peak) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 640 × 480 | 43.1 ms | 27.5 ms | 28.7 ms | 16.9 MiB | 28.3 ms, 19.9 MiB |
+| 1920 × 1200 | 71.8 ms | 53.3 ms | 60.5 ms | 28.2 MiB | 102.9 ms, 65.8 MiB |
+| 4096 × 3000 | 226.2 ms | 210.3 ms | 217.2 ms | 73.8 MiB | 474.3 ms, 294.1 MiB |
+
+M6-I restricted the two tools that read a zone to that zone: the surface
+inspection works on the bounding box of its care mask (exactly the same
+outputs, tested), and the code is read in a crop of the placed label zone
+(`std.roi.place` → `std.roi.properties` → `std.image.crop`, the frame
+mapping kept; decoded content identical on all 12 images, corners within
+0.11 px). Surface 192 → 10 ms and code reading 95 → 0.1 ms at 4096 × 3000.
+What grows with the image now is the pattern search over the whole image
+(19 → 190 ms), the zone mask and loading: restricting the search to a
+region is an M9 target, measured here. At `full` diagnostics the warm
+runs are 22.9, 54.0 and 214.3 ms. The model is trained in every run
+(about 1 ms); a synthetic part on a uniform canvas says nothing about
+production cycle times.
+
+### Diagnostic levels (ADR 0045)
+
+`geometry_gate` on precision measurement (Windows, release): at `off`
+the run takes 1.03 ms instead of 1.27 ms, the retained values 68 KiB
+instead of 504 KiB, their serialization 0.19 ms instead of 1.34 ms; the
+14 published outputs are identical.
+
+
+## Feature detection and matching (M6-I)
+
+`cargo run --release -p ov-opencv --features native --example
+features_bench` (Windows 11, Intel Core Ultra 7 356H, OpenCV 4.14.0,
+2026-12-10). A textured synthetic gray8 image (24-pixel blocks of random
+levels with noise; far more keypoints than a machined part gives); median
+of five runs. Matching is exact (`std.features.match`) of the strongest
+2 000 descriptors of each image against those of the image turned by 10°,
+selected with `std.features.select`: matching every keypoint of a 4K image
+is refused by the comparison limit (`too-many-comparisons`, 17 233 ×
+20 545 descriptors at 1920 × 1200), which is the guard working, so a
+workflow selects first or uses FLANN (`opencv.flann.match`).
+
+| Image | Detector | Keypoints | Detect (ms) | Match 2 000 against turned (ms) |
+| --- | --- | ---: | ---: | ---: |
+| 640 × 480 | ORB | 500 | 7.4 | 6.0 |
+| 640 × 480 | SIFT | 977 | 25.3 | 60.2 |
+| 640 × 480 | AKAZE | 1662 | 25.5 | 99.0 |
+| 640 × 480 | BRISK | 1902 | 35.4 | 118.8 |
+| 640 × 480 | FAST | 861 | 1.2 | — |
+| 640 × 480 | Corners | 100 | 3.5 | — |
+| 1920 × 1200 | ORB | 500 | 22.9 | 4.8 |
+| 1920 × 1200 | SIFT | 7790 | 149.0 | 228.6 |
+| 1920 × 1200 | AKAZE | 17233 | 194.1 | 140.9 |
+| 1920 × 1200 | BRISK | 17906 | 237.4 | 128.4 |
+| 1920 × 1200 | FAST | 6652 | 9.9 | — |
+| 1920 × 1200 | Corners | 100 | 26.8 | — |
+| 4096 × 3000 | ORB | 500 | 105.3 | 4.8 |
+| 4096 × 3000 | SIFT | 42667 | 786.1 | 230.5 |
+| 4096 × 3000 | AKAZE | 104818 | 1046.1 | 126.7 |
+| 4096 × 3000 | BRISK | 102958 | 1432.6 | 127.9 |
+| 4096 × 3000 | FAST | 36030 | 62.1 | — |
+| 4096 × 3000 | Corners | 100 | 135.9 | — |
+
+ORB and Corners stop at their default counts (500, 100); the others find
+every keypoint of this deliberately busy texture. On 4K images, detection
+on a region (the `mask` input) or a reduced pyramid level is the practical
+route; SIFT, AKAZE and BRISK over a whole 4K image take about a second.
+Synthetic workload on one machine, not a production cycle time.

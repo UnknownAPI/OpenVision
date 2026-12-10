@@ -1,0 +1,56 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "multi_component.ovflow.json",
+  "cases": [
+    {
+      "name": "four good components, two of them rotated; debris on the background is not a component",
+      "inputs": { "image_path": "nominal.pgm" },
+      "expect": {
+        "count": { "equals": 4 },
+        "outcomes": { "equals": ["good", "good", "good", "good"] },
+        "part_outcome": { "equals": "good" }
+      }
+    },
+    {
+      "name": "one outcome per component: good, no hole (bad), dirt (to clean), cut off by the edge (unknown)",
+      "inputs": { "image_path": "defects.pgm" },
+      "expect": {
+        "count": { "equals": 4 },
+        "outcomes": { "equals": ["good", "bad", "to_clean", "unknown"] },
+        "part_outcome": { "equals": "bad" }
+      }
+    },
+    {
+      "name": "a component too long and one with its hole off centre are bad; the others stay good",
+      "inputs": { "image_path": "sizes.pgm" },
+      "expect": {
+        "outcomes": { "equals": ["bad", "bad", "good", "good"] },
+        "part_outcome": { "equals": "bad" }
+      }
+    },
+    {
+      "name": "the tolerance is an input: at 1 px the rotated plates' digital outlines exceed it",
+      "inputs": { "image_path": "nominal.pgm", "tolerance": { "unit": "px", "value": 1.0 } },
+      "expect": {
+        "outcomes": { "equals": ["good", "bad", "bad", "good"] }
+      }
+    },
+    {
+      "name": "no component: an empty list, and the part is bad because the count is wrong",
+      "inputs": { "image_path": "empty.pgm" },
+      "expect": {
+        "count": { "equals": 0 },
+        "outcomes": { "equals": [] },
+        "part_outcome": { "equals": "bad" }
+      }
+    },
+    {
+      "name": "invalid inspection, not an outcome: the image does not exist",
+      "inputs": { "image_path": "gone.pgm" },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": { "part_outcome": "invalid" }
+    }
+  ]
+}

@@ -290,13 +290,35 @@ fn image_profile(
     state.session().image_profile(image, from, to).map_err(view)
 }
 
+/// Plot `index` of an output of the last run (ADR 0043).
+#[tauri::command(async)]
+fn output_plot(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    index: u32,
+) -> CommandResult<ov_core::Plot> {
+    state
+        .session()
+        .output_plot(&node, &port, index)
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn relate_images(
     state: State<'_, AppState>,
     a: ImageHandle,
     b: ImageHandle,
+    through: Option<ov_session::PlacementRef>,
 ) -> CommandResult<ImageRelation> {
-    state.session().relate_images(a, b).map_err(view)
+    let session = state.session();
+    match through {
+        None => session.relate_images(a, b),
+        Some(through) => {
+            session.relate_images_through(a, b, &through.node, &through.port, through.index)
+        }
+    }
+    .map_err(view)
 }
 
 #[tauri::command(async)]
@@ -337,6 +359,52 @@ fn pin_image(
     label: String,
 ) -> CommandResult<PinnedImage> {
     state.session().pin_image(image, label).map_err(view)
+}
+
+/// Saves an output of the last run as resource files (ADR 0042); existing
+/// files are replaced only with `overwrite`.
+#[tauri::command(async)]
+fn export_output(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    path: String,
+    overwrite: bool,
+) -> CommandResult<ov_session::ResourceInfo> {
+    let policy = if overwrite {
+        ov_session::Overwrite::Replace
+    } else {
+        ov_session::Overwrite::Refuse
+    };
+    state
+        .session()
+        .export_output(&node, &port, std::path::Path::new(&path), policy)
+        .map_err(view)
+}
+
+/// Reads and checks a resource file and describes it.
+#[tauri::command(async)]
+fn inspect_resource(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<ov_session::ResourceInfo> {
+    state
+        .session()
+        .inspect_resource(std::path::Path::new(&path))
+        .map_err(view)
+}
+
+/// The commands that reference a resource file from the document; the
+/// frontend applies them as one change.
+#[tauri::command(async)]
+fn reference_resource(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<ov_session::ResourceReference> {
+    state
+        .session()
+        .reference_resource(std::path::Path::new(&path))
+        .map_err(view)
 }
 
 #[tauri::command(async)]
@@ -731,6 +799,8 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
     registry.load(&ov_ext_example::ExampleSpatialExtension)?;
+    registry.load(&ov_opencv::OpenCvExtension)?;
+    registry.load(&ov_codes::CodesExtension)?;
     Ok(registry)
 }
 
@@ -796,6 +866,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             });
         })
         .invoke_handler(tauri::generate_handler![
+            export_output,
+            inspect_resource,
+            reference_resource,
             get_catalog,
             get_document,
             new_document,
@@ -813,6 +886,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             create_geometry,
             image_histogram,
             image_profile,
+            output_plot,
             relate_images,
             image_calibration,
             sample_values,

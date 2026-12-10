@@ -8,7 +8,12 @@ import type { PortId } from "./PortId";
  * A run output that could place values of one frame over an image of
  * another ([`Session::placements_for`]).
  */
-export type PlacementCandidate = { node: NodeId, port: PortId, placement: Placement, 
+export type PlacementCandidate = { node: NodeId, port: PortId, 
+/**
+ * The item of a list output (a match among several), `None` for the
+ * output's own value.
+ */
+index?: number, placement: Placement, 
 /**
  * Why this placement cannot be used for the image (`stale-fixture`:
  * found in another acquisition); `None` when it fits.

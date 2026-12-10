@@ -1,0 +1,410 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "precision_measurement.ovflow.json",
+  "cases": [
+    {
+      "name": "the nominal plate measures its true dimensions and is good",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 200,
+            "tolerance": 0.1
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 150,
+            "tolerance": 0.1
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.05
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 220,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.1
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 40,
+            "tolerance": 0.1
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 16,
+            "tolerance": 0.1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a moved and turned plate measures the same and is good",
+      "inputs": {
+        "image_path": "moved.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 203.4,
+            "tolerance": 0.1
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 147.2,
+            "tolerance": 0.1
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 1.3,
+            "tolerance": 0.05
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 220,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.1
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 40,
+            "tolerance": 0.1
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 16,
+            "tolerance": 0.1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a slot 1 px too wide is out of tolerance",
+      "inputs": {
+        "image_path": "wide_slot.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 198.6,
+            "tolerance": 0.1
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 151.5,
+            "tolerance": 0.1
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": -0.8,
+            "tolerance": 0.05
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 220,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.1
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 40,
+            "tolerance": 0.1
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 17,
+            "tolerance": 0.1
+          }
+        },
+        "outcome": {
+          "equals": "out_of_tolerance"
+        }
+      }
+    },
+    {
+      "name": "a hole 1 px too small is out of tolerance",
+      "inputs": {
+        "image_path": "small_hole.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 201.2,
+            "tolerance": 0.1
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 149.3,
+            "tolerance": 0.1
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 0.6,
+            "tolerance": 0.05
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 220,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.1
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 39,
+            "tolerance": 0.1
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 16,
+            "tolerance": 0.1
+          }
+        },
+        "outcome": {
+          "equals": "out_of_tolerance"
+        }
+      }
+    },
+    {
+      "name": "a plate 1.2 px too long is out of tolerance",
+      "inputs": {
+        "image_path": "long_plate.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 200.5,
+            "tolerance": 0.1
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 150.5,
+            "tolerance": 0.1
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.05
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 221.2,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.1
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 40,
+            "tolerance": 0.1
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 16,
+            "tolerance": 0.1
+          }
+        },
+        "outcome": {
+          "equals": "out_of_tolerance"
+        }
+      }
+    },
+    {
+      "name": "a burr on one edge is rejected as an outlier and the plate is good",
+      "inputs": {
+        "image_path": "burr.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 199.3,
+            "tolerance": 0.1
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 150.8,
+            "tolerance": 0.1
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": -1.1,
+            "tolerance": 0.05
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 220,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.1
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 40,
+            "tolerance": 0.1
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 16,
+            "tolerance": 0.1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        },
+        "plate_outliers": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "with noise (sigma 4 gray levels) the plate still measures true and is good",
+      "inputs": {
+        "image_path": "noisy.pgm"
+      },
+      "expect": {
+        "plate_x": {
+          "approx": {
+            "value": 201.7,
+            "tolerance": 0.2
+          }
+        },
+        "plate_y": {
+          "approx": {
+            "value": 148.6,
+            "tolerance": 0.2
+          }
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 0.9,
+            "tolerance": 0.1
+          }
+        },
+        "plate_width": {
+          "approx": {
+            "value": 220,
+            "tolerance": 0.2
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 140,
+            "tolerance": 0.2
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 40,
+            "tolerance": 0.2
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": 16,
+            "tolerance": 0.2
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "without a plate nothing is measured and it is not_found",
+      "inputs": {
+        "image_path": "empty.pgm"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_found"
+        },
+        "plate_width": {
+          "approx": {
+            "value": -1,
+            "tolerance": 0
+          }
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": -1,
+            "tolerance": 0
+          }
+        },
+        "slot_width": {
+          "approx": {
+            "value": -1,
+            "tolerance": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1256 @@
+{
+  "format": "openvision.opencv-coverage",
+  "format_version": 1,
+  "opencv": "4.14.0",
+  "build": "native/opencv/vcpkg.json (vcpkg baseline c36b16e186507d561b18f6034d98639ec123cfda)",
+  "modules": [
+    {
+      "module": "core",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "imgproc",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "calib3d",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "features2d",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "flann",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "objdetect",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "photo",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "video",
+      "in_build": true,
+      "bound": true
+    },
+    {
+      "module": "ml",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "imgcodecs",
+      "in_build": true,
+      "bound": false,
+      "note": "OpenVision decodes images itself; built without codec libraries"
+    },
+    {
+      "module": "videoio",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "stitching",
+      "in_build": true,
+      "bound": false
+    },
+    {
+      "module": "dnn",
+      "in_build": false,
+      "bound": false,
+      "note": "not in the build (port feature off)"
+    },
+    {
+      "module": "gapi",
+      "in_build": false,
+      "bound": false,
+      "note": "not in the build (port feature off)"
+    },
+    {
+      "module": "highgui",
+      "in_build": false,
+      "bound": false,
+      "note": "a GUI; not wanted in nodes"
+    }
+  ],
+  "operations": [
+    {
+      "module": "calib3d",
+      "operation": "estimateAffine2D",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateAffinePartial2D",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateTranslation2D",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "calib3d",
+      "operation": "findHomography",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "core",
+      "operation": "cartToPolar",
+      "status": "excluded",
+      "reason": "covered by magnitude and phase (opencv.core.gradient_magnitude, gradient_direction): two nodes with one output each are clearer than one with two"
+    },
+    {
+      "module": "core",
+      "operation": "dct",
+      "node": "opencv.core.dct",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray8, gray16 or gray32f in, gray32f coefficients in the frame `frequency`; even sizes only (`odd-size`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_cosine_transform_round_trips_and_concentrates_a_smooth_image"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "dft",
+      "nodes": [
+        "opencv.core.dft",
+        "opencv.core.spectrum_magnitude",
+        "opencv.core.frequency_filter"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "complex spectra as two gray32f fields (real, imaginary) in the frame `frequency`; centring and normalisation explicit",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_fourier_transform_round_trips_and_finds_a_frequency",
+        "a_frequency_filter_keeps_the_mean_or_removes_it"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "gemm",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "getNumThreads",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "idct",
+      "node": "opencv.core.inverse_dct",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray32f coefficients; placed like `like` when given",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_cosine_transform_round_trips_and_concentrates_a_smooth_image"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "idft",
+      "node": "opencv.core.inverse_dft",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "real and imaginary gray32f fields; the imaginary residual is an output",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_fourier_transform_round_trips_and_finds_a_frequency"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "invert",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "merge",
+      "node": "opencv.core.merge_channels",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "three gray8 planes (and alpha) of one placement to rgb8 or rgba8",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "channels_split_and_merge_in_port_order"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "PCACompute",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "reduce",
+      "status": "awaiting type",
+      "reason": "row or column profiles as one-dimensional arrays"
+    },
+    {
+      "module": "core",
+      "operation": "setBreakOnError",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "setNumThreads",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "setRNGSeed",
+      "status": "excluded",
+      "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead"
+    },
+    {
+      "module": "core",
+      "operation": "setUseOptimized",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "solve",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "split",
+      "node": "opencv.core.split_channels",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "rgb8 or rgba8 to gray8 planes, red first",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "channels_split_and_merge_in_port_order"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "theRNG",
+      "status": "excluded",
+      "reason": "process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead"
+    },
+    {
+      "module": "core",
+      "operation": "useOptimized",
+      "status": "excluded",
+      "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::copyMatAndDumpNamedArguments",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpBool",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpCString",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpDouble",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpFloat",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputArray",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputArrayOfArrays",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputOutputArray",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInputOutputArrayOfArrays",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInt",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpInt64",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpRange",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpRotatedRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpSizeT",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpString",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpTermCriteria",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVec2i",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVectorOfDouble",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVectorOfInt",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::dumpVectorOfRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::fs::getCacheDirectoryForDownloads",
+      "status": "excluded",
+      "reason": "a file-system helper of OpenCV (download cache), not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::generateVectorOfInt",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::generateVectorOfMat",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::generateVectorOfRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::getThreadID",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::getLogLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::getLogTagLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::getGlobalLogTag",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::replaceWriteLogMessage",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::replaceWriteLogMessageEx",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::writeLogMessage",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::writeLogMessageEx",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::registerLogTag",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::setLogLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::setLogTagLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::nested::testEchoBooleanFunction",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testAsyncArray",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testAsyncException",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testOverloadResolution",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testOverwriteNativeMethod",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testRaiseGeneralException",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testReservedKeywordConversion",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testRotatedRect",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "core",
+      "operation": "utils::testRotatedRectVector",
+      "status": "excluded",
+      "reason": "a self-test helper of the binding generator, not an image operation"
+    },
+    {
+      "module": "features2d",
+      "operation": "AKAZE",
+      "node": "opencv.features2d.akaze",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "MLDB full size (486 bits), 3 channels, PM_G2 diffusivity; threshold, octaves, layers, max points",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "BFMatcher",
+      "status": "excluded",
+      "reason": "exact brute-force matching (Hamming, L2, L1, cosine; kNN, ratio test, cross-check) is std.features.match in Rust: deterministic, bounded and available without OpenCV"
+    },
+    {
+      "module": "features2d",
+      "operation": "BRISK",
+      "node": "opencv.features2d.brisk",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "512 bits, Hamming; threshold, octaves, pattern scale",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "FastFeatureDetector",
+      "node": "opencv.features2d.fast",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "TYPE_9_16; threshold, non-maximum suppression; keypoints only",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "corner_detectors_find_the_corners_of_rectangles"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "FlannBasedMatcher",
+      "node": "opencv.flann.match",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "K, ratio, checks, KD-trees (float, L2) or LSH tables and key size (binary, Hamming), seed of OpenCV's generator",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "flann_finds_the_partners_that_exact_matching_finds",
+        "flann_repeats_exactly_and_applies_the_ratio_test",
+        "flann_refuses_what_it_cannot_compare",
+        "the_seed_decides_the_index"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "GFTTDetector",
+      "node": "opencv.features2d.corners",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Shi-Tomasi or Harris measure, max corners, quality level, minimum distance, block size, Harris k; response kept",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "corner_detectors_find_the_corners_of_rectangles"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "ORB",
+      "node": "opencv.features2d.orb",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Harris score, WTA_K 2 (256-bit Hamming); max features, scale factor, levels, FAST threshold, patch size; optional mask",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity",
+        "keypoints_are_placed_in_the_frame_and_respect_the_mask"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "SIFT",
+      "node": "opencv.features2d.sift",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "128 float components, L2; max features (0 all), octave layers, contrast and edge thresholds, sigma; optional mask",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity",
+        "keypoints_are_placed_in_the_frame_and_respect_the_mask"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "approxPolyDP",
+      "node": "opencv.imgproc.approximate_polygon",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "float points (f32) in the polygon's frame",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "polygons_are_simplified_and_hulled"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "arcLength",
+      "node": "opencv.imgproc.arc_length",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "arrowedLine",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "boundingRect",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "calcHist",
+      "status": "awaiting type",
+      "reason": "histograms as arrays; OpenVision has its own histogram analysis (ov-session) for display"
+    },
+    {
+      "module": "imgproc",
+      "operation": "Canny",
+      "upstream": "cv::Canny(InputArray image, OutputArray edges, double threshold1, double threshold2, int apertureSize = 3, bool L2gradient = false)",
+      "node": "opencv.imgproc.canny",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "8-bit single-channel input; the overload taking precomputed dx/dy is not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "edges_lie_on_the_border_of_the_square_and_nowhere_else",
+        "a_uniform_image_has_no_edges_and_a_padded_one_gives_the_same_result",
+        "invalid_parameters_and_formats_are_refused_with_codes"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "circle",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "connectedComponents",
+      "node": "opencv.imgproc.connected_components",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "8-bit mask; labels renumbered to the scan order of first pixels (OpenCV block labellers number otherwise); CV_32S labels; the algorithm choice (ccltype) is not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "opencv_labels_regions_exactly_as_the_standard_library_does",
+        "components_are_placed_in_the_frame_of_a_crop"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "connectedComponentsWithStats",
+      "node": "opencv.imgproc.connected_components",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "statistics as typed lists (pixel counts, bounds in the frame, centroids at pixel centres in the frame)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "opencv_labels_regions_exactly_as_the_standard_library_does"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "contourArea",
+      "node": "opencv.imgproc.contour_area",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "not oriented",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "convexHull",
+      "node": "opencv.imgproc.convex_hull",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "points returned (not indices); counter-clockwise order as OpenCV gives it",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "polygons_are_simplified_and_hulled"
+      ],
+      "nodes": [
+        "opencv.imgproc.convexity_defects"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "convexityDefects",
+      "status": "excluded",
+      "reason": "takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices"
+    },
+    {
+      "module": "imgproc",
+      "operation": "createHanningWindow",
+      "status": "excluded",
+      "reason": "used inside Phase Correlation (its Window input)"
+    },
+    {
+      "module": "imgproc",
+      "operation": "cvtColor",
+      "nodes": [
+        "opencv.imgproc.rgb_to_hsv",
+        "opencv.imgproc.hsv_to_rgb",
+        "opencv.imgproc.rgb_to_hls",
+        "opencv.imgproc.hls_to_rgb",
+        "opencv.imgproc.rgb_to_lab",
+        "opencv.imgproc.lab_to_rgb",
+        "opencv.imgproc.rgb_to_ycrcb",
+        "opencv.imgproc.ycrcb_to_rgb",
+        "opencv.imgproc.rgb_to_luv",
+        "opencv.imgproc.luv_to_rgb",
+        "opencv.imgproc.rgb_to_xyz",
+        "opencv.imgproc.xyz_to_rgb",
+        "opencv.imgproc.rgb_to_yuv",
+        "opencv.imgproc.yuv_to_rgb"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "colour_spaces_have_documented_ranges_and_round_trip"
+      ],
+      "parameters": "HSV, HLS, Lab, YCrCb, Luv, XYZ and YUV both ways as gray32f fields; Bayer demosaicing (camera raw input, M7 acquisition) not wrapped yet"
+    },
+    {
+      "module": "imgproc",
+      "operation": "drawContours",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "drawMarker",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "ellipse",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "fillConvexPoly",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "fillPoly",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "findContours",
+      "node": "opencv.imgproc.find_contours",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "contours_keep_their_nesting",
+        "contour_outlines_are_pixel_centres_in_the_frame"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "fitEllipse",
+      "node": "opencv.imgproc.fit_ellipse",
+      "status": "partial",
+      "strategy": "custom adapter",
+      "reason": "there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "rectangles_circles_and_ellipses_are_recovered"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "fitLine",
+      "node": "opencv.imgproc.fit_line",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "lines_are_fitted_with_a_canonical_direction_and_robustly"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "floodFill",
+      "node": "opencv.imgproc.flood_fill",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "mask only, on a private copy; seed point in the image frame; fixed or floating range",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "flood_fill_takes_the_region_within_range_and_never_writes_the_image"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "getAffineTransform",
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV"
+    },
+    {
+      "module": "imgproc",
+      "operation": "getPerspectiveTransform",
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV"
+    },
+    {
+      "module": "imgproc",
+      "operation": "goodFeaturesToTrack",
+      "status": "excluded",
+      "reason": "Corners (opencv.features2d.corners, GFTTDetector) runs the same detector and also returns the corner measure"
+    },
+    {
+      "module": "imgproc",
+      "operation": "grabCut",
+      "node": "opencv.imgproc.grab_cut",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "grab_cut_separates_an_object_from_a_rectangle_deterministically"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "HoughCircles",
+      "status": "planned",
+      "reason": "M6-G geometry results"
+    },
+    {
+      "module": "imgproc",
+      "operation": "HoughLines",
+      "status": "planned",
+      "reason": "M6-G geometry results"
+    },
+    {
+      "module": "imgproc",
+      "operation": "HuMoments",
+      "node": "opencv.imgproc.contour_moments",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "the seven invariants of a polygon's moments",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "line",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "matchShapes",
+      "node": "opencv.imgproc.match_shapes",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "polygons only (not images)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "shapes_match_whatever_their_position_scale_and_rotation"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "matchTemplate",
+      "node": "opencv.imgproc.find_pattern",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "TM_CCOEFF_NORMED with the model mask over a bounded grid of angles and scales; NMS, subpixel position and angle; other methods not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "find_pattern_recovers_rotated_and_scaled_instances",
+        "find_pattern_reports_nothing_found_as_a_result"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "GeneralizedHoughBallard",
+      "status": "excluded",
+      "reason": "translation only; its rotation-aware variant GeneralizedHoughGuil was evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher"
+    },
+    {
+      "module": "imgproc",
+      "operation": "GeneralizedHoughGuil",
+      "status": "excluded",
+      "reason": "evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher"
+    },
+    {
+      "module": "imgproc",
+      "operation": "minAreaRect",
+      "node": "opencv.imgproc.min_area_rectangle",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "normalised: width the longer side, angle in (-90, 90]",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "rectangles_circles_and_ellipses_are_recovered"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "minEnclosingCircle",
+      "node": "opencv.imgproc.min_enclosing_circle",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "rectangles_circles_and_ellipses_are_recovered"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "moments",
+      "node": "opencv.imgproc.contour_moments",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "moments of polygons (not of raster images); m00, centroid, mu20, mu11, mu02",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "phaseCorrelate",
+      "node": "opencv.imgproc.phase_correlate",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray8/gray32f of one size; Hann window; peak response as score with a minimum; translation as std.registration between the frames",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "phase_correlation_measures_a_subpixel_shift",
+        "dense_registrations_have_the_standard_layout"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "pointPolygonTest",
+      "node": "opencv.imgproc.point_in_polygon",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "always measures the signed distance",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "points_are_tested_against_polygons_of_their_frame"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "polylines",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "putText",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "rectangle",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "remap",
+      "status": "awaiting type",
+      "reason": "two coordinate maps as images: needs a map type and non-affine spatial mapping"
+    },
+    {
+      "module": "imgproc",
+      "operation": "warpAffine",
+      "node": "opencv.imgproc.warp_affine",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "an_affine_warp_moves_pixels_where_the_transform_says"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "warpPerspective",
+      "node": "opencv.imgproc.warp_perspective",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "std.homography; a truly projective result is a new acquisition in the target frame",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "a_perspective_warp_rectifies_a_quadrilateral"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "watershed",
+      "node": "opencv.imgproc.watershed",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "watershed_splits_touching_discs_between_their_seeds"
+      ]
+    },
+    {
+      "module": "video",
+      "operation": "findTransformECC",
+      "node": "opencv.video.find_transform_ecc",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "ecc_aligns_a_small_affine_misalignment"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "meanStdDev",
+      "nodes": [
+        "opencv.core.channel_statistics"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Channel Statistics: per channel (red first), optional gray8 mask, pixel count; `empty-mask`",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "channel_statistics_measure_each_channel_inside_a_mask",
+        "channel_statistics_cover_every_accepted_format_in_channel_order",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "threshold",
+      "nodes": [
+        "opencv.imgproc.masked_threshold"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Threshold in Mask: gray8 inside a gray8 mask, fixed level or Otsu over the masked pixels only",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "otsu_inside_a_mask_ignores_the_background_outside",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "LUT",
+      "nodes": [
+        "opencv.core.lut"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Lookup Table: gray8, rgb8, rgba8 through one 256-entry table of 0–255 integers (`invalid-table`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "a_lookup_table_maps_every_channel_and_checks_its_table",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "multiply",
+      "nodes": [
+        "opencv.imgproc.white_balance"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "White Balance: per-channel gains from gray world or a neutral reference mask (`dark-reference`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "white_balance_makes_the_reference_neutral",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "magnitude",
+      "nodes": [
+        "opencv.imgproc.colour_distance"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Colour Distance: ΔE 1976 in Lab or Euclidean RGB to a colour, gray32f field (`invalid-colour`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
+      ]
+    }
+  ]
+}

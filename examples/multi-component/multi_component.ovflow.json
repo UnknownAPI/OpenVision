@@ -1,0 +1,458 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Multi-component inspection",
+  "description": "Segments a plate carrier image into its components, places a fixture on each component from its blob, inspects every component with one reusable subgraph (size, hole at the centre, dirt) and gives each an outcome the application defines: good, bad, to_clean or unknown. The part outcome follows from the component outcomes and the expected count; a run that cannot be carried out is invalid, never an outcome.",
+  "inputs": {
+    "expected_count": {
+      "type": "core.int",
+      "description": "How many components the carrier holds.",
+      "default": 4
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "The image (8-bit gray): bright plates on a dark background.",
+      "default": "nominal.pgm"
+    },
+    "min_area": {
+      "type": "core.float",
+      "description": "Smallest region, in square pixels, that is a component; smaller ones are debris and ignored.",
+      "default": 300
+    },
+    "nominal_length": {
+      "type": "std.pixel_length",
+      "description": "Nominal length of a plate.",
+      "default": {
+        "unit": "px",
+        "value": 60
+      }
+    },
+    "nominal_width": {
+      "type": "std.pixel_length",
+      "description": "Nominal width of a plate.",
+      "default": {
+        "unit": "px",
+        "value": 30
+      }
+    },
+    "threshold": {
+      "type": "core.int",
+      "description": "Gray value from which a pixel belongs to a plate.",
+      "default": 128
+    },
+    "tolerance": {
+      "type": "std.pixel_length",
+      "description": "Permitted deviation of length and width (the digital outline adds up to about 1.5 px when rotated).",
+      "default": {
+        "unit": "px",
+        "value": 3
+      }
+    }
+  },
+  "outputs": {
+    "blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "The components' regions, measured in the image frame.",
+      "source": {
+        "node": "blobs",
+        "port": "blobs"
+      }
+    },
+    "components": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "example.component_result"
+        ]
+      },
+      "description": "One result per component, left to right.",
+      "source": {
+        "node": "each",
+        "port": "result"
+      }
+    },
+    "count": {
+      "type": "core.int",
+      "description": "Components found.",
+      "source": {
+        "node": "blobs",
+        "port": "count"
+      }
+    },
+    "labels": {
+      "type": "std.drawing",
+      "description": "The label image of the regions measured, drawn with a colour per label.",
+      "source": {
+        "node": "label_overlay",
+        "port": "drawing"
+      }
+    },
+    "outcomes": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "The outcome of every component, left to right.",
+      "source": {
+        "node": "each",
+        "port": "outcome"
+      }
+    },
+    "part_outcome": {
+      "type": "core.string",
+      "description": "bad if a component is bad or the count is wrong, else unknown if one cannot be judged, else to_clean if one is dirty, else good.",
+      "source": {
+        "node": "part_outcome",
+        "port": "result"
+      }
+    }
+  },
+  "subgraphs": {
+    "inspect_component": {
+      "name": "Inspect component",
+      "description": "One component: a fixture from its blob (origin at the centroid, x along the principal axis), the size against tolerance, whether the hole is at the centre (statistics of the mask in a circle placed through the fixture) and enclosed dark spots besides the hole; the outcome follows from them.",
+      "inputs": {
+        "blob": {
+          "type": "std.blob"
+        },
+        "mask": {
+          "type": "core.image"
+        },
+        "nominal_length": {
+          "type": "std.pixel_length"
+        },
+        "nominal_width": {
+          "type": "std.pixel_length"
+        },
+        "tolerance": {
+          "type": "std.pixel_length"
+        }
+      },
+      "outputs": {
+        "outcome": {
+          "type": "core.string",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "result": {
+          "type": "example.component_result",
+          "source": {
+            "node": "result",
+            "port": "value"
+          }
+        }
+      },
+      "nodes": {
+        "centre": {
+          "type": "std.circle.make",
+          "type_version": 1,
+          "inputs": {
+            "center": {
+              "const": {
+                "frame": "component",
+                "x": 0,
+                "y": 0
+              }
+            },
+            "radius": {
+              "const": 4
+            }
+          }
+        },
+        "centre_stats": {
+          "type": "std.roi.statistics",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "mask"
+            },
+            "roi": {
+              "connection": {
+                "node": "placed",
+                "port": "roi"
+              }
+            }
+          }
+        },
+        "fixture": {
+          "type": "std.fixture.found_in",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "mask"
+            },
+            "pose": {
+              "connection": {
+                "node": "pose",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if @blob.touches_border then \"unknown\" else if not ($size_ok.result and $centre_stats.nonzero == 0) then \"bad\" else if @blob.holes > 1 then \"to_clean\" else \"good\""
+            }
+          }
+        },
+        "placed": {
+          "type": "std.roi.place",
+          "type_version": 1,
+          "inputs": {
+            "fixture": {
+              "connection": {
+                "node": "fixture",
+                "port": "fixture"
+              }
+            },
+            "image": {
+              "input": "mask"
+            },
+            "roi": {
+              "connection": {
+                "node": "centre",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "pose": {
+          "type": "std.transform2d.make",
+          "type_version": 1,
+          "inputs": {
+            "angle": {
+              "expression": "@blob.orientation"
+            },
+            "from": {
+              "const": "component"
+            },
+            "scale": {
+              "const": 1
+            },
+            "to": {
+              "expression": "@blob.centroid.frame"
+            },
+            "x": {
+              "expression": "@blob.centroid.x"
+            },
+            "y": {
+              "expression": "@blob.centroid.y"
+            }
+          }
+        },
+        "result": {
+          "type": "example.component_result.make",
+          "type_version": 1,
+          "inputs": {
+            "blob": {
+              "input": "blob"
+            },
+            "extra_holes": {
+              "expression": "if @blob.holes > 1 then @blob.holes - 1 else 0"
+            },
+            "hole_centred": {
+              "expression": "$centre_stats.nonzero == 0"
+            },
+            "outcome": {
+              "connection": {
+                "node": "outcome",
+                "port": "result"
+              }
+            },
+            "size_ok": {
+              "connection": {
+                "node": "size_ok",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "size_ok": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "abs((@blob.width - @nominal_length) / @tolerance) <= 1.0 and abs((@blob.height - @nominal_width) / @tolerance) <= 1.0"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "any_bad": {
+      "type": "std.list.contains",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "const": "bad"
+        },
+        "list": {
+          "connection": {
+            "node": "each",
+            "port": "outcome"
+          }
+        }
+      }
+    },
+    "any_to_clean": {
+      "type": "std.list.contains",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "const": "to_clean"
+        },
+        "list": {
+          "connection": {
+            "node": "each",
+            "port": "outcome"
+          }
+        }
+      }
+    },
+    "any_unknown": {
+      "type": "std.list.contains",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "const": "unknown"
+        },
+        "list": {
+          "connection": {
+            "node": "each",
+            "port": "outcome"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "min_area": {
+          "input": "min_area"
+        },
+        "order": {
+          "const": "left_to_right"
+        }
+      }
+    },
+    "each": {
+      "for_each": {
+        "body": "inspect_component",
+        "item": "blob",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "items": {
+          "connection": {
+            "node": "blobs",
+            "port": "blobs"
+          }
+        },
+        "mask": {
+          "connection": {
+            "node": "mask",
+            "port": "image"
+          }
+        },
+        "nominal_length": {
+          "input": "nominal_length"
+        },
+        "nominal_width": {
+          "input": "nominal_width"
+        },
+        "tolerance": {
+          "input": "tolerance"
+        }
+      }
+    },
+    "label_overlay": {
+      "type": "std.draw.labels",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "blobs",
+            "port": "labels"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "mask": {
+      "type": "std.image.threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "threshold": {
+          "input": "threshold"
+        }
+      }
+    },
+    "part_outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $blobs.count != @expected_count or $any_bad.result then \"bad\" else if $any_unknown.result then \"unknown\" else if $any_to_clean.result then \"to_clean\" else \"good\""
+        }
+      }
+    }
+  },
+  "requires": {
+    "example.spatial": {
+      "version": "0.1.0",
+      "node_types": [
+        "example.component_result.make"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.circle.make",
+        "std.draw.labels",
+        "std.fixture.found_in",
+        "std.image.load",
+        "std.image.threshold",
+        "std.list.contains",
+        "std.roi.place",
+        "std.roi.statistics",
+        "std.segment.blobs",
+        "std.transform2d.make",
+        "std.value.identity"
+      ]
+    }
+  }
+}

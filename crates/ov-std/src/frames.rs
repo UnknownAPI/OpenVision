@@ -419,13 +419,10 @@ fn check_from(t: &Tf, value: &Value) -> Result<(), NodeError> {
 }
 
 fn points_of(value: &Value, name: &str) -> Result<Vec<P>, NodeError> {
-    part(value, name)?
+    let list = part(value, name)?
         .as_list()
-        .ok_or_else(|| NodeError::internal(format!("`{name}` is not a list")))?
-        .items()
-        .iter()
-        .map(as_p)
-        .collect()
+        .ok_or_else(|| NodeError::internal(format!("`{name}` is not a list")))?;
+    crate::geometry::list_xy(list)
 }
 
 /// Applies a transform to a geometric value of a known std type. Fails with

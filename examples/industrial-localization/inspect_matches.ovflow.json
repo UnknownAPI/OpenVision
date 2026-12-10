@@ -1,0 +1,122 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Inspect pattern matches",
+  "description": "Shows what pattern matching found, for people checking a model: the model's template (its own frame, `bracket`) beside the searched image, up to four matches drawn as axes with their score. The template and the image are different acquisitions in different frames, so image views link only through a match found in that image; with several matches the person chooses which. Needs a build with the `opencv` feature.",
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.find_pattern"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.load",
+        "std.pattern.load",
+        "std.pattern_model.fields"
+      ]
+    }
+  },
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to search (8-bit gray).",
+      "default": "two_brackets.pgm"
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The pattern model file (`*.ovpattern.json`).",
+      "default": "bracket.ovpattern.json"
+    }
+  },
+  "outputs": {
+    "count": {
+      "type": "core.int",
+      "description": "How many matches reach the minimum score.",
+      "source": {
+        "node": "find",
+        "port": "count"
+      }
+    },
+    "matches": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.pattern_match"
+        ]
+      },
+      "description": "The matches, best first.",
+      "source": {
+        "node": "find",
+        "port": "matches"
+      }
+    }
+  },
+  "nodes": {
+    "model": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        }
+      }
+    },
+    "template": {
+      "type": "std.pattern_model.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "find": {
+      "type": "opencv.imgproc.find_pattern",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "min_angle": {
+          "const": -90
+        },
+        "max_angle": {
+          "const": 90
+        },
+        "angle_step": {
+          "const": 2
+        },
+        "min_score": {
+          "const": 0.75
+        },
+        "max_matches": {
+          "const": 4
+        }
+      }
+    }
+  }
+}

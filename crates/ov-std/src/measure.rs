@@ -73,14 +73,14 @@ pub(crate) fn image_calibration(value: &Value) -> Result<(String, ImageCalibrati
 
 /// A calibration as numbers: the frame and metres per unit, with the unit
 /// it was given in (results are written in it).
-struct Calibration {
+pub(crate) struct Calibration {
     frame: String,
     metres: f64,
     unit: UnitDefinition,
 }
 
 impl Calibration {
-    fn read(value: &Value) -> Result<Self, String> {
+    pub(crate) fn read(value: &Value) -> Result<Self, String> {
         let s = value.as_struct().ok_or("not a calibration")?;
         let frame = match s.field("frame") {
             Some(Value::String(frame)) => frame.to_string(),
@@ -98,7 +98,7 @@ impl Calibration {
     }
 
     /// Fails with `calibration-mismatch` unless the calibration is for `frame`.
-    fn check(&self, frame: &str) -> Result<(), NodeError> {
+    pub(crate) fn check(&self, frame: &str) -> Result<(), NodeError> {
         if self.frame == frame {
             return Ok(());
         }
@@ -110,7 +110,7 @@ impl Calibration {
         .with_code("calibration-mismatch"))
     }
 
-    fn length(&self, units: f64) -> Value {
+    pub(crate) fn length(&self, units: f64) -> Value {
         // Written in the unit of the pixel size.
         let metres = units * self.metres;
         Value::quantity(LENGTH, metres / self.unit.factor, &self.unit)
@@ -142,7 +142,7 @@ fn check_calibration(value: &Value) -> Result<(), String> {
     Ok(())
 }
 
-fn pixel_unit(ty: &TypeId, id: &str) -> Result<UnitDefinition, NodeError> {
+pub(crate) fn pixel_unit(ty: &TypeId, id: &str) -> Result<UnitDefinition, NodeError> {
     quantity_types()
         .into_iter()
         .find(|definition| &definition.id == ty)

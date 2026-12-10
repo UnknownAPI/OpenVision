@@ -7,6 +7,7 @@
   import Pause from '@lucide/svelte/icons/pause';
   import StepForward from '@lucide/svelte/icons/step-forward';
   import CircleX from '@lucide/svelte/icons/circle-x';
+  import FileInput from '@lucide/svelte/icons/file-input';
   import FilePlus from '@lucide/svelte/icons/file-plus';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
@@ -62,6 +63,17 @@
   </Button>
   <Button variant="ghost" size="icon-sm" title="Save as… (Ctrl+Shift+S)" aria-label="Save as" disabled={!doc} onclick={() => model.saveAs()}>
     <SaveAll />
+  </Button>
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    title="Use a saved file…: adds the node that loads a saved resource (a pattern model, …), after checking the file"
+    aria-label="Use a saved file"
+    data-testid="use-resource-file"
+    disabled={!doc || model.resourceSuffixes.length === 0}
+    onclick={() => model.useResourceFile()}
+  >
+    <FileInput />
   </Button>
   <div class="mx-1 h-4 w-px bg-border"></div>
   <Button variant="ghost" size="icon-sm" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}>

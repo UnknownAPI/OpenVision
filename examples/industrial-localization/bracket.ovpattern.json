@@ -1,0 +1,33 @@
+{
+  "algorithm": "ov.ncc",
+  "checksum": "925fccbb83c882f6",
+  "format": "openvision.pattern",
+  "format_version": 1,
+  "frame": "bracket",
+  "mask": null,
+  "name": "bracket",
+  "origin": {
+    "frame": "image",
+    "x": 120.0,
+    "y": 100.0
+  },
+  "placement": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -38.0,
+    -38.0
+  ],
+  "region": {
+    "center": {
+      "frame": "image",
+      "x": 120.0,
+      "y": 100.0
+    },
+    "height": 76.0,
+    "width": 76.0
+  },
+  "template": "bracket.template.png",
+  "version": 1
+}

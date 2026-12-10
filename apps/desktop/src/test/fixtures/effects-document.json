@@ -387,7 +387,7 @@
   "workflow": {
     "description": "A square root that cannot fail: a `try` around a requirement with a fallback, a state variable that counts steps, and journal entries (an effect) in a stated order.",
     "format": "openvision.workflow",
-    "format_version": 4,
+    "format_version": 5,
     "inputs": {
       "value": {
         "default": 3.0,
@@ -473,6 +473,21 @@
           "port": "value"
         },
         "type": "core.int"
+      }
+    },
+    "requires": {
+      "example.imaging": {
+        "node_types": [
+          "example.journal.append"
+        ],
+        "version": "0.1.0"
+      },
+      "openvision.std": {
+        "node_types": [
+          "std.control.require",
+          "std.math.abs"
+        ],
+        "version": "0.3.0"
       }
     },
     "subgraphs": {

@@ -1,0 +1,56 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Train bracket pattern",
+  "description": "Prepares the bracket's pattern model from the reference image: the 76 × 76 px region centred on the bracket's origin, in the frame `bracket`. Save it with `ov pattern save train_bracket.ovflow.json --output model --to bracket.ovpattern.json`; industrial_localization.ovflow.json loads that file.",
+  "inputs": {
+    "reference_path": {
+      "type": "core.string",
+      "description": "The reference image the pattern is trained on.",
+      "default": "reference.pgm"
+    }
+  },
+  "variables": {
+    "training_region": {
+      "name": "Training Region",
+      "type": "std.rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": { "frame": "image", "x": 120.0, "y": 100.0 },
+        "width": 76.0,
+        "height": 76.0
+      },
+      "description": "The region of the reference image that holds the bracket; its centre is the bracket's origin."
+    }
+  },
+  "outputs": {
+    "model": {
+      "type": "std.pattern_model",
+      "description": "The bracket's pattern model.",
+      "source": { "node": "train", "port": "model" }
+    }
+  },
+  "nodes": {
+    "load_reference": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": { "path": { "input": "reference_path" } }
+    },
+    "train": {
+      "type": "std.pattern.train",
+      "type_version": 1,
+      "inputs": {
+        "image": { "connection": { "node": "load_reference", "port": "image" } },
+        "region": { "variable": "training_region" },
+        "name": { "const": "bracket" },
+        "frame": { "const": "bracket" }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": ["std.image.load", "std.pattern.train"]
+    }
+  }
+}

@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final verification).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–4 and 4.5 | PR #3 merged at `1638969` on 2026-12-09 (owner's authorisation in the M5 brief) |
-| `claude/m5-vision-studio` | Milestone 5 (professional vision studio) | complete; PR #4 against `main`, merge authorised by the owner under conditions (see Next task) |
+| `main` | Milestones 1–5 | PR #4 merged at `d3fb6be` on 2026-12-09 (owner's conditional authorisation in the M6 brief; CI green on its head `baa16ca`) |
+| `claude/m6-classical-vision` | Milestone 6 (classical vision, OpenCV) | started from `main` at `d3fb6be`; merging needs the owner's explicit approval |
+| `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry`, `claude/m4.5-agent-access` | merged work | still on the remote; deleting them needs the owner's approval |
 
 ## Where things stand
@@ -153,23 +154,211 @@ Last updated: 2026-12-09.
 
 ## Next task
 
-All 56 Milestone 5 criteria are done (roadmap, Milestone 5 table). The
-owner authorised merging PR #4 once CI is green on its head, every
-criterion holds, no correctness or data-loss issue is open and the PR
-contains only the intended changes; then synchronise `main` and start
-Milestone 6 on `claude/m6-classical-vision`
-([specifications/m6-classical-vision.md](specifications/m6-classical-vision.md)):
-OpenCV strategy and ADR, reproducible native builds, the coverage
-inventory, the first OpenCV-backed node through the public SDK, verified
-through CLI, desktop and MCP. The M6 PR is not to be merged without the
-owner's explicit approval.
+Milestone 6, [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md),
+on `claude/m6-classical-vision` (draft PR #5; never merge without the
+owner's explicit approval). Status per criterion: roadmap, Milestone 6.
 
-Smaller gaps recorded in their rows, not criteria of their own: removing a
-polygon vertex in the image (19), layer purposes and presets (12–14),
-importing a function from another workflow (44), ROI synchronisation
-across panes (9, optional), a calibrated measurement driven in the built
-app (24, covered headless and in vitest), GPU compositing and a release
-build of the application not measured (53), macOS untested in use (54).
+Done so far:
+- **M6-A.** OpenCV strategy (ADR 0034: `opencv` crate 0.102, OpenCV
+  4.14.0 from a pinned vcpkg manifest, optional `native`/`opencv`
+  features); `ov-opencv` always loaded; Canny; `examples/opencv-edges`
+  through CLI, MCP and desktop. Missing extensions and capabilities
+  (ADR 0035, workflow format 5 with `requires`): structured diagnostics
+  (`capability-unavailable`, `extension-missing`), placeholders in the
+  desktop, nodes saved unchanged; generic (the example extension declares
+  an unavailable `example-accelerator`). `e2e/opencv.mjs` runs in both
+  builds (`OV_E2E_EXPECT`). Packaging and runtime dependencies:
+  docs/native-dependencies.md (dumpbin results).
+- **M6-B.** Formats `gray16` and `gray32s` (ADR 0036,
+  docs/image-interoperability.md); `ov_opencv::interop` (`lend`,
+  `lend_pointwise`, `image_from_mat`), measured by `interop_bench`.
+- **M6-C.** Inventory (`examples/inventory.rs`,
+  `inventory/opencv-4.14.0.json`), generator (`tools/codegen.rs`,
+  ADR 0037, docs/opencv-node-generation.md), SDK `advanced` and `range`
+  inputs (engine code `value-out-of-range`, inspector "Advanced"
+  section), 12 generated nodes (filters, thresholds, morphology, Sobel,
+  Laplacian, histogram equalisation) with generated tests,
+  docs/opencv-coverage.md (generated).
+- **CI.** OpenCV jobs on Windows (LLVM 23.1.7 archive checked by SHA-256,
+  OpenCV build cached; e2e in both builds), Linux and macOS (vcpkg static,
+  tests, example, `ldd`/`otool -L`, desktop compiled, no graphical run).
+  CI run 48512470659 on `e34b72a`: every OpenCV job green on ubuntu,
+  macos and windows (libclang discovery and the native cache verified).
+  Later pushes have not been checked here (never wait on CI): read the
+  latest run on the branch first.
+- **M6-D (complete for the listed families, still partial overall).**
+  Generated arithmetic, colour, filters, Otsu, triangle threshold,
+  Scharr, gradient magnitude/direction, mean/stddev, norm,
+  multiply/divide/transpose, resize, rotate and pyramids. Custom adapters:
+  - DFT/inverse DFT, spectrum magnitude and frequency filter (two gray32f
+    fields in frame `frequency`; complex data never becomes 8-bit);
+  - split/merge;
+  - HSV/HLS/Lab/YCrCb (gray32f fields);
+  - affine and perspective warps;
+  - `std.affine2d`/`std.homography` in Rust (docs/projective.md).
+  Rows 20–26 stay partial for operations not yet covered.
+- **M6-E.** ADR 0038 and docs/segmentation.md:
+  - label images, `std.blob`/`std.contour`, Blob Analysis, OpenCV
+    connected components and 13 contour nodes;
+  - `std.segment.markers`; watershed, flood fill and GrabCut (seeded and
+    deterministic, iterations with cancellation, pixel limit), convexity
+    defects (`src/regions.rs`, `tests/regions.rs`);
+  - the `multi-component` example and `e2e/segmentation.mjs`.
+  Results draw through the shared raster and blob overlays, with
+  placement kept (tested).
+- **Compact geometry** investigated (`ov-cli/examples/geometry_bench.rs`):
+  about 285 against 16 bytes per vertex, 100–300× packed time. ADR 0039
+  defers it to M9 because it changes the public `ListValue` API.
+- **M6-F (first parts).** calib3d, features2d, flann and video are now
+  bound and linked (env.sh; inventory regenerated; the coverage report
+  lists classes).
+  - **Features (ADR 0040, docs/features.md):** `std.keypoint`,
+    `std.descriptors` (meaning plus an image matrix), `std.feature_match`
+    and `std.registration`. Rust: `std.features.match` (exact; ratio,
+    cross-check, kNN, limit) and `estimate_transform` (seeded RANSAC to
+    homography). OpenCV: ORB, SIFT, AKAZE, BRISK, FAST, GFTT corners,
+    phase correlation and ECC, all tested against ground truth.
+  - **Patterns (ADR 0041, docs/pattern-matching.md):**
+    `std.pattern.train` makes a `std.pattern_model` (checksum, model
+    frame). `opencv.imgproc.find_pattern` searches a bounded angle/scale
+    grid with masked NCC, NMS and subpixel refinement. Its pose builds a
+    fixture.
+  - **Pyramid search:** coarse to fine; input `levels`, -1 automatic and
+    0 exhaustive. The canvas keeps the origin's subpixel phase across
+    poses. Measured in `examples/pattern_bench.rs` (release, Windows):
+    - 73 ms against 1 626 ms exhaustive at the example size;
+    - 4K narrow search: 99 ms;
+    - 4K full turn: 3.8 s (652 ms with 3 levels).
+    Recorded in docs/benchmark-results.md.
+  - **Model files:** `*.ovpattern.json` with a template and mask PNG and a
+    checksum. `ov pattern save` writes them; `std.pattern.load` reads
+    them (codes pattern-not-found, invalid-pattern-file,
+    checksum-mismatch).
+  - **FLANN:** `opencv.flann.match` (KD-tree for float descriptors, LSH
+    for binary ones). It is deterministic through its `seed` and finds
+    the same 400 of 400 partners as exact matching.
+  - **Geometric matcher (row 38):** OpenCV's generalized Hough (Guil) was
+    evaluated (`examples/geometric_eval.rs`) and not adopted:
+    - quantised to 3°;
+    - nothing found under occlusion;
+    - a distractor taken in clutter.
+    It is excluded in coverage.json.
+  - **Edge matcher (row 38 done):** `std.pattern.find_shape` in ov-std
+    (no OpenCV): gradient-direction features, Same/Any polarity, coarse to
+    fine with its coarse level on std threads (deterministic join),
+    least-squares subpixel fit, evidence and an outcome; Pose only for one
+    clear match; `std.pattern.assess` gives the same for any matcher's list.
+    Example `edge_localization` (11 cases, CI). Evaluated with
+    `examples/matcher_eval.rs` (16 conditions × 8 random poses, three
+    sizes): docs/pattern-matching.md. Known limit: heavy occlusion of the
+    part's distinctive end (NCC better there).
+  - **Industrial localisation example**
+    (`examples/industrial-localization`, ground truth in its README):
+    - 10-case suite;
+    - CLI and MCP tests;
+    - desktop scenario `apps/desktop/e2e/localization.mjs` (not in
+      `pnpm e2e`; needs a build with OpenCV and `ov` with OpenCV),
+      37 checks passed on Windows. It covers training, dragging the
+      training region, retraining, saving the workflow and the model
+      file, localisation equal to `ov run --json`, the match overlay,
+      reopening with "Use a saved file", and the cross-view check below.
+      CI runs it with `pnpm e2e:opencv` in the Windows OpenCV job (green
+      on `d5512c2`, run 48548880767).
+  - **Persistent resources (ADR 0042):** a type's extension registers a
+    file format (codec, version, suffix, bound, loader node; SDK 0.5.0);
+    `ov_engine::export_resource`/`import_resource` do the file work
+    (no silent overwrite, atomic renames, bounds, read-back
+    verification). `ov resource export|inspect|formats`, MCP
+    `export_resource`/`inspect_resource`/`reference_resource`,
+    desktop "Save as file" and "Use a saved file". Pattern models and
+    the example extension's tolerances use it.
+  - **Two views:** a pattern match is a pose with its source; a model
+    places its frame in the training image. `relate_images` relates
+    images of different acquisitions and frames through such a pose
+    (`placed`), or reports `ambiguous-placement` with the candidates
+    when matches disagree; `through` (MCP) or the comparison pane's
+    *Relate the images through* chooses one.
+    `examples/industrial-localization/inspect_matches.ovflow.json` with
+    `two_brackets.pgm`.
+
+Next:
+- **M6-F rest (all partial, recorded in their rows):**
+  - feature-match correspondences across two views (row 32);
+  - an automatic level count that considers image size;
+  - host-provided models as resources (ADR 0041).
+- **M6-G done so far (headless, Windows):** calipers and edge pairs
+  (docs/calipers.md, `caliper_eval`), robust fitting (docs/fitting.md),
+  Find Line/Circle/Ellipse/Rectangle (`find.rs`). Roadmap rows 41, 42,
+  44–50 done (headless).
+- **Diagnostic plots (row 43 done, ADR 0043):** `register_plot` in the
+  SDK, `Session::output_plot`, desktop `PlotView` linked to the image
+  (`plotFocus`), MCP `plot_output`; caliper profiles with every
+  candidate's status; the find tools output one profile per caliper; the
+  example extension plots its dimension report.
+- **M6-G demonstration:** `examples/precision-measurement` (8 cases,
+  ground truth, CLI suite in CI, MCP test, desktop scenario
+  `e2e/measurement.mjs`, 21 checks on Windows with the profile plots).
+- **Hole-diameter bias fixed:** radial calipers bend to the expected
+  outline (docs/fitting.md "Diameter bias", `examples/circle_bias.rs`);
+  the example's holes now within 0.01 px.
+- **Compact-geometry gate done:** `geometry_gate` met ADR 0039's trigger;
+  packed `ListValue` storage implemented (ADR 0039 amendment). Profiles of
+  the find tools (≈30 % of precision-measurement runs) wait for
+  diagnostic levels (M6-H item 14).
+- **Find-tool cases verified** (docs/fitting.md table, 7 new tests). Open:
+  no plausibility check of a find result against the expected shape.
+- **M6-H golden-image comparison done:** `std.inspect.golden`
+  (docs/inspection-tools.md).
+- **Surface, gaps, bead done:** `std.inspect.surface`, `gaps`, `bead`
+  (docs/inspection-tools.md); caliper pair rules shared (`choose_pair`,
+  `probe_pair`).
+- **Presence and code reading done:** `std.inspect.presence`; extension
+  `openvision.codes` (`crates/ov-codes`, rxing; ADR 0044,
+  docs/code-reading.md), loaded by CLI, MCP and desktop.
+- **Diagnostic levels done** (ADR 0045); inspector tags diagnostic
+  outputs.
+- **Industrial demonstration done:** `examples/industrial-inspection`
+  (12 images, 13 cases, dataset, in CI; uses `ov-codes`, the extension
+  proof of row 60), `inspection_bench` at three sizes (benchmark-results.md).
+- **M6-I review:** [m6-acceptance-review.md](m6-acceptance-review.md):
+  status of the 80 criteria (done, done headless or synthetic, partial with
+  what each lacks), OpenCV coverage counts, final verification. Desktop
+  scenario `e2e/inspection.mjs` for the demonstration (in `pnpm e2e` and
+  CI).
+- **M6-I final acceptance (2026-12-10):** diagnostic outputs that are read
+  are always filled (ADR 0045 amendment, `omitted_diagnostics`); surface
+  inspection and code reading restricted to their regions (4K run 474 →
+  210 ms, 294 → 74 MiB); new OpenCV nodes (border, DCT, Luv/XYZ/YUV,
+  min/max locations, channel statistics, threshold in a mask, LUT, white
+  balance, colour distance); MCP tests from an empty document, by features
+  and a fixture from a registration; zone raster in `e2e/inspection.mjs`;
+  `features_bench`. M6.5 renamed "Deep Learning and AI Inference" with its
+  direction in product-vision.md and later-milestones.md (not started).
+  Review: 55 done, 10 done headless, 2 done synthetic, 13 partial with a
+  deferral proposal each — they need the owner's approval
+  (m6-acceptance-review.md, "The partial criteria").
+- **Final verification (2026-12-10, Windows):** workspace 754, OpenCV
+  547 (ov-opencv 323), frontend 297, all 21 e2e scenarios (578 checks),
+  both OpenCV scenarios (44), every suite; CI green on `d4bfcbe`; the run
+  on the final head is in PR #5. Known issue: one `components.mjs` start-up
+  timeout on a CI runner (6ac2f69), not reproduced.
+- **Next:** the owner's milestone review of PR #5 and a decision on the
+  13 proposed deferrals. M6.5 is not started.
+- **Known limit:** the pattern angle refinement is weaker when the scale
+  is searched too (1.36° on a 2° grid).
+
+Native toolchain on the development machine (installed 2026-12-10 with the
+owner's approval): LLVM 23.1.7, CMake 4.4.4, vcpkg at `C:/Users/birli/vcpkg`
+(baseline c36b16e), OpenCV installed to
+`C:/Users/birli/vcpkg/installed-openvision`. Builds with OpenCV: `. native/opencv/env.sh` first (docs/opencv.md).
+
+Smaller M5 gaps recorded in their rows, not criteria of their own:
+removing a polygon vertex in the image (19), layer purposes and presets
+(12–14), importing a function from another workflow (44), ROI
+synchronisation across panes (9, optional), a calibrated measurement driven
+in the built app (24, covered headless and in vitest), GPU compositing and a
+release build of the application not measured (53), macOS untested in use
+(54).
 
 ## Verification environment
 
@@ -204,8 +393,12 @@ locally at each pushed commit of 2026-12-09.
 - Screenshots 70–76 and 80–81 were looked at by Claude on the Windows
   machine (not by a person). The two layout faults seen in 70–76 are fixed.
 - macOS is untested; the Tauri shell does not build in the Linux container.
-- Placing and converting regions costs 0.2–0.5 µs per vertex (structured
-  values); compact storage deferred (benchmark-results.md).
+- OpenCV region-of-interest views leak row padding into neighbourhood
+  operations (found by generated tests, 2026-12-10): `lend` copies padded
+  rows; `lend_pointwise` keeps the view only for pointwise operations.
+- The OpenCV inventory covers the bound modules (core, imgproc) only.
+- Point lists built by std are packed (ADR 0039 amendment); OpenCV
+  adapters and literals still build items.
 - Found by the new scenarios and fixed (2026-12-09): automatic
   recomputation never turned on in the desktop (`host-resources` blocked
   every workflow; removed, see editing-session.md); `foreground-ratio.mjs`
@@ -223,7 +416,13 @@ locally at each pushed commit of 2026-12-09.
   the pane, while moves and clicks there arrive. The runner's real window
   is smaller than the emulated 1440×900 page and the browser drops wheel
   events outside it. When no wheel arrives, the scenario now zooms with the
-  pane's *Zoom in* button and says so; locally the wheel is used.
+  pane's *Zoom in* button and says so; locally the wheel is used. In run
+  48427284593 on `e144da9` that button did not zoom either: most likely its
+  click also fell outside the real window (the narrow pane's controls sit at
+  x ≈ 1080–1440; nothing showed input arriving there). Unproven: if it
+  recurs, read the view log the probe now keeps (`viewLog`, printed on
+  failure); fitting the emulated viewport to the real window would remove
+  the cause. Green on `baa16ca` (run 48428963440).
   `cancel-and-conflict.mjs` once timed
   out at start waiting 10 s for the first node (same run); it now waits
   30 s like `compare.mjs`.

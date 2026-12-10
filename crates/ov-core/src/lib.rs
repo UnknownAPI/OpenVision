@@ -14,6 +14,8 @@ pub mod id;
 pub mod image;
 pub mod node;
 pub mod overlay;
+pub mod persistence;
+pub mod plot;
 pub mod quantity;
 pub mod raster;
 pub mod registry;
@@ -25,7 +27,7 @@ pub mod value;
 
 pub use agent_tool::{AgentToolDefinition, AgentToolDescription, AgentToolFn};
 pub use cancel::CancellationToken;
-pub use diagnostics::{Diagnostic, Location, Severity, TextSpan};
+pub use diagnostics::{Diagnostic, Location, MissingRequirement, Severity, TextSpan};
 pub use function::{
     FunctionDefinition, FunctionError, FunctionImpl, FunctionParameter, RegisteredFunction,
 };
@@ -37,13 +39,21 @@ pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };
 pub use node::{
-    Capabilities, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition, NodeError,
-    NodeErrorKind, NodeFactory, OutputDefinition, stateless,
+    Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
+    NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
 };
 pub use overlay::{
     ComposeFn, Composition, CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn,
     Overlay, OverlayDefinition, OverlayResolver, OverlayStyle, OverlaySupport, PartsFn, PlaceFn,
     Placement, Shape,
+};
+pub use persistence::{
+    ReadResource, ResourceCodec, ResourceError, ResourceFile, ResourceFormat,
+    ResourceFormatDefinition, ResourceLoader, ResourceSummary, read_resource,
+};
+pub use plot::{
+    MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,
+    PlotMarker, PlotPlacement, PlotSeries, PlotSide, SeriesKind,
 };
 pub use quantity::{
     QUANTITY_NUMBER_PORT, QUANTITY_UNIT_PORT, QUANTITY_VALUE_PORT, quantity_convert_node_id,
@@ -54,9 +64,9 @@ pub use raster::{
     parse_color,
 };
 pub use registry::{
-    CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, Invariant, InvariantFn,
-    LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION,
-    TypeError, ValueCheck, Version,
+    CoerceError, Compatibility, Conversion, Extension, ExtensionCapability, ExtensionManifest,
+    Invariant, InvariantFn, LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry,
+    RegistryError, SDK_VERSION, TypeError, UnavailableNode, ValueCheck, Version,
 };
 pub use render::{Rendered, render_overlays};
 pub use resources::Resources;
@@ -69,6 +79,6 @@ pub use types::{
 };
 pub use value::{
     CompositeSummary, CustomValue, EnumValue, FromValue, ListValue, Literal, OptionalValue,
-    QuantityValue, SUMMARY_LIST_LIMIT, Scalar, StructValue, SummaryField, Value, ValueError,
-    ValueSummary,
+    PackedField, PackedStructs, QuantityValue, SUMMARY_LIST_LIMIT, Scalar, StructValue,
+    SummaryField, Value, ValueError, ValueSummary,
 };

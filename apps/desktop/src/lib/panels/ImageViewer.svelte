@@ -299,6 +299,8 @@
     drawn: drawnScene.flatMap((layer) => layer.overlays),
     hidden: ownRunOverlays.hidden.filter((other) => !placedRun.via.has(other)),
   });
+  /** The plot focus (ADR 0043), when it is in the shown image's frame. */
+  const shownFocus = $derived(model.plotFocus && frame !== null && model.plotFocus.frame === frame ? model.plotFocus : null);
   const shownEdited = $derived(frame === null ? { drawn: [], hidden: [] } : partition(edited, frame));
   /** Raster overlays of the drawn layers (ADR 0033) and those the backend did not store. */
   const sceneRasterList = $derived(sceneRasters(drawnScene));
@@ -654,6 +656,8 @@
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
     for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true, selectedHandle);
+    // Where a diagnostic plot points (its cursor or selected marker), over an image of its frame.
+    if (shownFocus) drawOverlay(context, shownFocus, map, unit, extent, { color: focusColor, width: 2, opacity: 1 }, false);
     if (line) {
       context.save();
       context.strokeStyle = lineColor;
@@ -734,6 +738,7 @@
   const lineColor = '#e879f9';
 
   const editColor = '#facc15';
+  const focusColor = '#22d3ee';
 
   /**
    * Picks the topmost overlay within a few pixels of a viewer point:
@@ -1122,16 +1127,23 @@
   $effect(() => {
     const other = otherHandle;
     const mine = handle;
+    const through = model.linkThrough;
     link = null;
     synced = false;
     if (other === null || other === undefined || mine === undefined) return;
     let stale = false;
     linkRequests += 1;
     model.backend
-      .relateImages(other, mine)
+      .relateImages(other, mine, through)
       .then(
         (relation) => {
-          if (!stale) link = relation;
+          if (stale) return;
+          // A chosen pose the run no longer has: back to the default.
+          if (through && relation.problem?.code === 'unknown-placement') {
+            untrack(() => (model.linkThrough = null));
+            return;
+          }
+          link = relation;
         },
         () => {
           if (!stale) link = null;
@@ -1193,6 +1205,17 @@
     const [x, y] = sourcePoint(point);
     model.linkedCursor = { handle, x, y, from: probeId };
   }
+  /** `node.port`, or `node.port[i]` for one item of a list (a match among several). */
+  function placementLabel(candidate: { node: string; port: string; index?: number | null }): string {
+    return `${candidate.node}.${candidate.port}${candidate.index === undefined || candidate.index === null ? '' : `[${candidate.index}]`}`;
+  }
+  /** Poses of the last run that relate the two images, when there is a choice. */
+  const linkChoices = $derived((link?.candidates ?? []).filter((candidate) => !candidate.problem));
+  const chosenLink = $derived(link?.via ? placementLabel(link.via) : '');
+  function chooseLink(label: string) {
+    const candidate = linkChoices.find((c) => placementLabel(c) === label);
+    model.linkThrough = candidate ? { node: candidate.node, port: candidate.port, index: candidate.index ?? undefined } : null;
+  }
   const linkStatus = $derived.by<{ text: string; code: string | null; exact: boolean } | null>(() => {
     if (!model.comparing || pane !== 'compare' || !link) return null;
     if (!model.syncViews) return { text: 'Views not linked', code: null, exact: false };
@@ -1200,7 +1223,8 @@
       const prefix = model.alignPixels ? 'Aligned by pixel position, not registered' : 'Not linked';
       return { text: `${prefix}: ${link.problem.message}`, code: link.problem.code, exact: false };
     }
-    const kind = link.kind === 'same_acquisition' ? 'same acquisition' : 'shared frame';
+    const kind =
+      link.kind === 'same_acquisition' ? 'same acquisition' : link.kind === 'placed' && link.via ? `through ${placementLabel(link.via)}` : 'shared frame';
     if (link.view && !link.view.exact) return { text: `Linked (${kind}), approximate: ${link.view.approximation ?? ''}`, code: null, exact: false };
     return { text: `Linked (${kind})`, code: null, exact: true };
   });
@@ -1240,6 +1264,8 @@
             kind: link.kind,
             problem: link.problem?.code ?? null,
             exact: link.view?.exact ?? false,
+            via: link.via ? placementLabel(link.via) : null,
+            choices: linkChoices.map(placementLabel),
             following: follow !== null,
             pixelGrid: follow?.pixelGrid ?? false,
           }
@@ -1292,6 +1318,13 @@
             })
           : [],
       overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
+      focus: model.plotFocus
+        ? {
+            frame: model.plotFocus.frame,
+            drawn: shownFocus !== null,
+            shapes: model.plotFocus.shapes.map((shape) => ({ ...shape })),
+          }
+        : null,
       layers: drawnScene.map((layer) => {
         // A point on the layer's first shape, in window coordinates: where a click picks it.
         const first = layer.overlays[0];
@@ -1688,6 +1721,21 @@
             onpointerdown={(event) => event.stopPropagation()}
             onclick={() => (model.alignPixels = !model.alignPixels)}>{model.alignPixels ? 'Unalign' : 'Align by pixel'}</button
           >
+        {/if}
+        {#if linkChoices.length > 1}
+          <select
+            class="shrink-0 rounded border bg-background px-0.5 text-[10px]"
+            aria-label="Relate the images through"
+            data-testid="link-through"
+            value={chosenLink}
+            onpointerdown={(event) => event.stopPropagation()}
+            onchange={(event) => chooseLink(event.currentTarget.value)}
+          >
+            <option value="">{link?.via ? 'every pose agrees' : 'choose a pose…'}</option>
+            {#each linkChoices as candidate (placementLabel(candidate))}
+              <option value={placementLabel(candidate)}>{placementLabel(candidate)} ({describe(candidate.placement)})</option>
+            {/each}
+          </select>
         {/if}
       </div>
     {/if}
