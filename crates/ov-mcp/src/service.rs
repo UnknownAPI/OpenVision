@@ -396,10 +396,16 @@ impl AgentService {
                     "functions": self.registry.functions().count(),
                     "operations": ov_engine::operations().len(),
                     "agent_tools": self.registry.agent_tools().count(),
+                    "capabilities": self.registry.declared_capabilities().count(),
+                    "unavailable_capabilities": self
+                        .registry
+                        .declared_capabilities()
+                        .filter(|(_, c)| !c.available)
+                        .count(),
                 },
                 "extensions": extensions,
                 "node_categories": categories,
-                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools"],
+                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities"],
             }),
         )
     }
@@ -501,10 +507,22 @@ impl AgentService {
                     extension: t.extension,
                 })
                 .collect(),
+            "capabilities" => self
+                .registry
+                .declared_capabilities()
+                .map(|(extension, c)| Entry {
+                    id: c.id.clone(),
+                    name: c.name.clone(),
+                    description: c.detail.clone(),
+                    category: String::new(),
+                    extension: extension.to_string(),
+                    extra: json!({"available": c.available, "node_types": c.node_types}),
+                })
+                .collect(),
             other => {
                 return Err(ToolError::invalid_arguments(format!(
                     "`{other}` is not a kind; use nodes, types, functions, operations, \
-                     extensions or agent_tools"
+                     extensions, agent_tools or capabilities"
                 )));
             }
         };

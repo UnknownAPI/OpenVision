@@ -219,8 +219,18 @@
             A subgraph this node runs does not exist. Create it, or remove the node.
           </div>
         {:else if !view.known}
-          <div class="mt-1 text-xs text-destructive">
-            This node type is not registered. Install the extension that provides it, or remove the node.
+          <div class="mt-1 text-xs text-destructive" data-testid="unavailable-reason">
+            {#if view.missing?.capability}
+              Needs {view.missing.capability} from extension {view.missing.extension}, which is
+              unavailable here: {view.missing.reason}.
+            {:else if view.missing?.extension && view.errors.some((d) => d.code === 'extension-missing')}
+              Needs extension {view.missing.extension}{view.missing.recorded_version
+                ? ` (version ${view.missing.recorded_version} when saved)`
+                : ''}, which is not installed.
+            {:else}
+              This node type is not registered.
+            {/if}
+            Everything the workflow says about the node is kept and saved as it is.
           </div>
         {:else}
           <div class="mt-1 text-xs text-muted-foreground">{view.description}</div>

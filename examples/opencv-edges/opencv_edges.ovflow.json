@@ -1,17 +1,17 @@
 {
   "format": "openvision.workflow",
-  "format_version": 4,
+  "format_version": 5,
   "name": "OpenCV Edges",
   "description": "Edges of a part by OpenCV's Canny detector, counted. Needs a build with the `opencv` feature (docs/opencv.md).",
   "inputs": {
-    "image_path": {
-      "type": "core.string",
-      "description": "Grayscale image to inspect."
-    },
     "aperture": {
       "type": "core.int",
       "description": "Size of the Sobel operator: 3, 5 or 7.",
       "default": 3
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "Grayscale image to inspect."
     }
   },
   "outputs": {
@@ -38,14 +38,14 @@
       "type": "opencv.imgproc.canny",
       "type_version": 1,
       "inputs": {
+        "aperture": {
+          "input": "aperture"
+        },
         "image": {
           "connection": {
             "node": "load",
             "port": "image"
           }
-        },
-        "aperture": {
-          "input": "aperture"
         }
       }
     },
@@ -69,6 +69,21 @@
           "input": "image_path"
         }
       }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.canny"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.count_nonzero",
+        "std.image.load"
+      ]
     }
   }
 }

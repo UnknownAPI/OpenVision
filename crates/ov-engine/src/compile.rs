@@ -1654,6 +1654,30 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
 
     let root = compile_graph(workflow.graph(), registry, &compiled, false);
     diagnostics.splice(0..0, root.diagnostics);
+    // Say what is missing for every node of an unregistered type.
+    for diagnostic in &mut diagnostics {
+        if diagnostic.code != "unknown-node-type" {
+            continue;
+        }
+        let nodes = match &diagnostic.location.subgraph {
+            Some(id) => workflow.subgraphs.get(id).map(|s| &s.nodes),
+            None => Some(&workflow.nodes),
+        };
+        let ty = diagnostic
+            .location
+            .node
+            .as_ref()
+            .and_then(|node| nodes?.get(node))
+            .and_then(|instance| match &instance.kind {
+                NodeKind::Node { ty, .. } => Some(ty),
+                _ => None,
+            });
+        if let Some(ty) = ty {
+            let location = std::mem::take(&mut diagnostic.location);
+            *diagnostic = crate::requirements::missing_node_type(workflow, registry, ty);
+            diagnostic.location = location;
+        }
+    }
     let failed = diagnostics.iter().any(Diagnostic::is_error);
     CompileResult {
         plan: root.plan.filter(|_| !failed),

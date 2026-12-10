@@ -123,8 +123,12 @@ The example extension's `example.image.invert` appears and works without the
 frontend knowing it exists. `projection.test.ts` goes further and renders a
 node type invented inside the test, from a definition alone.
 
-A node whose type is not registered (an extension is missing) is still drawn,
-with the ports its bindings mention and an `unknown-node-type` error.
+A node whose type is not registered (an extension or a capability is
+missing) is drawn as a placeholder: the inputs its bindings mention, the
+outputs other nodes and published outputs read from it, its constants and
+connections, and the diagnostic's own words. The inspector says what it
+needs (`missing`: the extension, or the capability and why it is
+unavailable) and that the node is kept and saved as it is.
 
 ### Variables
 

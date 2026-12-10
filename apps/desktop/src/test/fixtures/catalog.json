@@ -37,6 +37,18 @@
       "title": "Describe an annulus"
     }
   ],
+  "capabilities": [
+    {
+      "available": false,
+      "detail": "the example extension has no accelerated implementation; use example.image.invert",
+      "extension": "example.imaging",
+      "id": "example-accelerator",
+      "name": "Example accelerator",
+      "node_types": [
+        "example.image.invert_accelerated"
+      ]
+    }
+  ],
   "expression_language": {
     "keywords": [
       "true",
@@ -249,7 +261,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 3,
+        "minor": 4,
         "patch": 0
       },
       "version": {
@@ -265,7 +277,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 3,
+        "minor": 4,
         "patch": 0
       },
       "version": {
@@ -281,12 +293,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 3,
+        "minor": 4,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 3,
+        "minor": 4,
         "patch": 0
       }
     },
@@ -297,7 +309,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 3,
+        "minor": 4,
         "patch": 0
       },
       "version": {

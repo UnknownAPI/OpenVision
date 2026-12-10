@@ -5,10 +5,12 @@
 // descriptions. Everything shown for a node comes from its *definition* —
 // there is no per-node-type code here or anywhere else in the frontend.
 
+import type { Binding } from '$lib/bindings/Binding';
 import type { BreakWhen } from '$lib/bindings/BreakWhen';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { MissingRequirement } from '$lib/bindings/MissingRequirement';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { NodeError } from '$lib/bindings/NodeError';
@@ -133,6 +135,14 @@ export interface NodeView extends Record<string, unknown> {
    * registered, or a subgraph it runs does not exist.
    */
   known: boolean;
+  /**
+   * For a node the backend cannot run here: what it needs (the extension,
+   * the capability) as the diagnostic says. The node is drawn as a
+   * placeholder with everything the workflow says about it.
+   */
+  missing: MissingRequirement | null;
+  /** The message of the diagnostic that says what is missing. */
+  missingText: string | null;
   collapsed: boolean;
   typeParams: TypeParamRow[];
   inputs: InputRow[];
@@ -356,7 +366,17 @@ export function projectGraph(
     const results = shown?.node_outputs[nodeId] ?? [];
     // Inside a subgraph the report has a short text of each value.
     const texts = inside ? (reports.get(nodeId)?.outputs ?? {}) : {};
-    const outputs: OutputRow[] = (definition?.outputs ?? []).map((port) => {
+    // Without a definition, the outputs are the ports the workflow reads
+    // from the node: connections of other nodes and published outputs.
+    const outputPorts =
+      definition?.outputs ??
+      [...unregisteredOutputs(nodeId, content)].map((id) => ({
+        id,
+        display_name: id,
+        description: '',
+        type: null as Type | null,
+      }));
+    const outputs: OutputRow[] = outputPorts.map((port) => {
       const result = results.find((r) => r.port === port.id);
       const type = resolved?.outputs[port.id] ?? port.type;
       return {
@@ -375,6 +395,9 @@ export function projectGraph(
 
     const report = reports.get(nodeId);
     const layout = content.positions[nodeId];
+    const missingDiagnostic = definition
+      ? undefined
+      : diagnostics.find((d) => MISSING_CODES.has(d.code));
     nodes.push({
       id: nodeId,
       type: 'ov',
@@ -391,6 +414,8 @@ export function projectGraph(
         description: definition?.description ?? '',
         extension: entry?.extension ?? null,
         known: definition !== undefined,
+        missing: missingDiagnostic?.missing ?? null,
+        missingText: missingDiagnostic?.message ?? null,
         collapsed: layout?.collapsed ?? false,
         typeParams: (definition?.type_params ?? []).map((param) => {
           const value = resolved?.type_args[param.id] ?? null;
@@ -416,6 +441,26 @@ export function projectGraph(
     });
   }
   return { nodes, edges };
+}
+
+/** Codes of the diagnostics that say a node type is not available here. */
+const MISSING_CODES = new Set(['unknown-node-type', 'extension-missing', 'capability-unavailable']);
+
+/** Ports of `node` that other nodes or published outputs of its graph read. */
+function unregisteredOutputs(
+  node: NodeId,
+  content: { nodes: Partial<Record<NodeId, { inputs?: Partial<Record<PortId, Binding>> } | undefined>>; outputs: Partial<Record<string, { source: { node: NodeId; port: PortId } } | undefined>> },
+): Set<PortId> {
+  const ports = new Set<PortId>();
+  for (const other of Object.values(content.nodes)) {
+    for (const binding of Object.values(other?.inputs ?? {})) {
+      if (binding && 'connection' in binding && binding.connection.node === node) ports.add(binding.connection.port);
+    }
+  }
+  for (const output of Object.values(content.outputs)) {
+    if (output?.source.node === node) ports.add(output.source.port);
+  }
+  return new Set([...ports].sort());
 }
 
 export interface LibraryGroup {

@@ -141,7 +141,7 @@
   "workflow": {
     "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
     "format": "openvision.workflow",
-    "format_version": 4,
+    "format_version": 5,
     "inputs": {
       "image_path": {
         "description": "Image to inspect.",
@@ -279,6 +279,25 @@
           "port": "result"
         },
         "type": "core.float"
+      }
+    },
+    "requires": {
+      "example.imaging": {
+        "node_types": [
+          "example.image.invert"
+        ],
+        "version": "0.1.0"
+      },
+      "openvision.std": {
+        "node_types": [
+          "std.image.count_nonzero",
+          "std.image.load",
+          "std.image.threshold",
+          "std.image.to_grayscale",
+          "std.math.divide",
+          "std.math.less_or_equal"
+        ],
+        "version": "0.3.0"
       }
     }
   }

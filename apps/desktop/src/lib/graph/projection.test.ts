@@ -118,6 +118,17 @@ describe('projectGraph', () => {
     expect(ghost.inputs.map((p) => [p.id, p.type, p.kind, p.detail])).toEqual([['x', null, 'const', '1']]);
     expect(ghost.outputs).toEqual([]);
     expect(ghost.errors.map((d) => d.code)).toEqual(['unknown-node-type']);
+    expect(ghost.missing).toBeNull();
+
+    // A node of an extension that is not installed is a placeholder with
+    // what the workflow says: its constants and the outputs read from it.
+    const blobs = find(graph, 'blobs');
+    expect(blobs.known).toBe(false);
+    expect(blobs.errors.map((d) => d.code)).toEqual(['extension-missing']);
+    expect(blobs.missing).toMatchObject({ extension: 'acme.vision', recorded_version: '2.1.0', node_type: 'acme.vision.blobs' });
+    expect(blobs.missingText).toContain('acme.vision');
+    expect(blobs.inputs.map((p) => [p.id, p.kind, p.detail])).toEqual([['min_area', 'const', '12']]);
+    expect(blobs.outputs.map((p) => [p.id, p.published])).toEqual([['count', true]]);
 
     const gray = find(graph, 'gray');
     expect(gray.errors.map((d) => d.code)).toEqual(['missing-input']);

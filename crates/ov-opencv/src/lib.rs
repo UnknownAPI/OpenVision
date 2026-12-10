@@ -5,9 +5,10 @@
 //! the same [`Extension`] contract as the standard library. The engine knows
 //! nothing about OpenCV.
 //!
-//! Without the `native` feature the extension registers no nodes, and its
-//! manifest and [`backend`] say so: a workflow that uses an OpenCV node then
-//! reports the node type as unknown and is kept unchanged. See
+//! Without the `native` feature the extension registers no nodes. It always
+//! declares the capability `opencv` (available or not, with the node types
+//! it brings), so a workflow that uses an OpenCV node in a build without it
+//! is reported with `capability-unavailable` and kept unchanged. See
 //! `docs/opencv.md` for building with OpenCV and `docs/adr/0034-opencv-integration.md`
 //! for the decision.
 
@@ -15,11 +16,20 @@
 mod native;
 
 use ov_core::{
-    Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
+    Extension, ExtensionCapability, ExtensionId, ExtensionManifest, NodeTypeId, Registrar,
+    RegistryError, SDK_VERSION, Version,
 };
 
 /// The id of this extension.
 pub const EXTENSION_ID: &str = "openvision.opencv";
+
+/// The id of the capability every OpenCV node needs.
+pub const CAPABILITY_ID: &str = "opencv";
+
+/// Every node type of the extension, registered when OpenCV is available
+/// and declared unavailable otherwise. A test checks it against the
+/// registered nodes and `coverage.json`.
+pub const NODE_TYPES: &[&str] = &["opencv.imgproc.canny"];
 
 /// The OpenCV library this build calls, e.g. `"4.14.0"`, or `None` when it
 /// was built without the `native` feature.
@@ -61,8 +71,20 @@ impl Extension for OpenCvExtension {
     fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
         #[cfg(feature = "native")]
         native::register(registrar);
-        #[cfg(not(feature = "native"))]
-        let _ = registrar;
+        let capability = match backend() {
+            Some(version) => {
+                ExtensionCapability::available(CAPABILITY_ID, "OpenCV", format!("OpenCV {version}"))
+            }
+            None => ExtensionCapability::unavailable(
+                CAPABILITY_ID,
+                "OpenCV",
+                "this build of OpenVision was made without OpenCV; use a build with the \
+                 `opencv` feature (docs/opencv.md)",
+            ),
+        };
+        registrar.declare_capability(
+            capability.with_node_types(NODE_TYPES.iter().map(|id| NodeTypeId::from_static(id))),
+        );
         Ok(())
     }
 }
@@ -87,6 +109,23 @@ mod tests {
             }
             None => assert!(manifest.description.contains("registers no nodes")),
         }
+    }
+
+    #[test]
+    fn the_opencv_capability_is_declared_in_every_build() {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&OpenCvExtension).unwrap();
+        let declared = registry.capabilities_of(&ExtensionId::from_static(EXTENSION_ID));
+        assert_eq!(declared.len(), 1);
+        assert_eq!(declared[0].id, CAPABILITY_ID);
+        assert_eq!(declared[0].available, backend().is_some());
+        assert_eq!(declared[0].node_types.len(), NODE_TYPES.len());
+        let canny = NodeTypeId::from_static("opencv.imgproc.canny");
+        assert_eq!(
+            registry.unavailable_node(&canny).is_some(),
+            backend().is_none()
+        );
+        assert_eq!(registry.node(&canny).is_some(), backend().is_some());
     }
 
     /// Every supported entry of the coverage inventory is a registered node

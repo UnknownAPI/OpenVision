@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.3.0; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.4.0; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -67,6 +67,7 @@ library `crates/ov-std` is a larger one.
 | Functions for expressions | `register_function` | implemented |
 | Overlays and edit handles of a type | `register_overlay` | implemented |
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
+| Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -133,6 +134,30 @@ frame `from` to frame `to`, and the acquisition `source` when it was found
 in an image. Editors then draw and edit values of `from` over images of
 `to` through it; the value itself never changes frame. `example.shift` in
 the example crate is a translation with a placement.
+
+## Optional capabilities
+
+An extension whose nodes depend on something a build or a machine may lack
+declares it, in every build, with `Registrar::declare_capability`:
+
+```rust
+let capability = if have_backend {
+    ExtensionCapability::available("opencv", "OpenCV", "OpenCV 4.14.0")
+} else {
+    ExtensionCapability::unavailable("opencv", "OpenCV", "built without OpenCV; …")
+};
+registrar.declare_capability(capability.with_node_types(node_types));
+```
+
+An available capability lists node types the extension registers; an
+unavailable one lists node types it would bring, which nobody may register.
+The registry checks both (`RegistryError::InvalidCapability`). Capabilities
+are in the catalog (`Catalog::capabilities`, `ov nodes`, MCP
+`search_catalog` with kind `capabilities`), and a workflow that uses one of
+those node types here is reported with `capability-unavailable` and the
+reason, and kept intact ([ADR 0035](adr/0035-unavailable-extensions-and-capabilities.md)).
+`openvision.opencv` declares `opencv`; the example extension declares an
+`example-accelerator` it never has, as the SDK proof.
 
 ## Node contract
 

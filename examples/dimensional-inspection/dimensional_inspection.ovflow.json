@@ -1,6 +1,6 @@
 {
   "format": "openvision.workflow",
-  "format_version": 4,
+  "format_version": 5,
   "name": "Dimensional Inspection",
   "description": "Judges repeated measurements of one dimension against a tolerance.",
   "inputs": {
@@ -199,6 +199,24 @@
           "input": "measurements"
         }
       }
+    }
+  },
+  "requires": {
+    "example.imaging": {
+      "version": "0.1.0",
+      "node_types": [
+        "example.dimension_report.make"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.list.length",
+        "std.list.max",
+        "std.list.min",
+        "std.optional.require",
+        "std.value.identity"
+      ]
     }
   }
 }

@@ -767,7 +767,12 @@ fn a_milestone_1_file_is_migrated_without_losing_anything() {
             .join("../../examples/foreground-ratio/foreground_ratio.ovflow.json"),
     )
     .unwrap();
-    assert_eq!(workflow.to_json().unwrap(), current.replace("\r\n", "\n"));
+    // It also records the extensions its node types come from, which a
+    // migration cannot know (it has no registry).
+    let mut committed = Workflow::from_json(&current).unwrap();
+    assert!(committed.requires.contains_key("openvision.std"));
+    committed.requires.clear();
+    assert_eq!(workflow.to_json().unwrap(), committed.to_json().unwrap());
 
     // A current file is not reported as migrated.
     let (_, none) = Workflow::from_json_migrating(&current).unwrap();
@@ -900,4 +905,116 @@ fn values_of_nested_runs_are_kept_on_request_and_bounded_like_the_report() {
     options.trace.level = ov_engine::TraceLevel::Minimal;
     let report = executor.run(&inputs, &options);
     assert!(report.nodes.iter().all(|node| node.nested.is_empty()));
+}
+
+/// An extension that knows a node type it cannot provide in this build.
+struct GpuExtension;
+
+impl Extension for GpuExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.gpu"),
+            name: "GPU test nodes".into(),
+            version: Version::new(1, 0, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+        registrar.declare_capability(
+            ov_core::ExtensionCapability::unavailable("cuda", "CUDA", "no CUDA device")
+                .with_node_types([NodeTypeId::from_static("test.gpu.blur")]),
+        );
+        Ok(())
+    }
+}
+
+/// A node whose type nobody registers is reported with what is missing:
+/// an extension that is not installed (from the workflow's `requires`), a
+/// capability a loaded extension lacks, or nothing known. The workflow is
+/// not changed, and a save records the requirements it cannot check as it
+/// read them.
+#[test]
+fn missing_node_types_name_the_extension_or_capability_they_need() {
+    let text = r#"{
+      "format": "openvision.workflow",
+      "format_version": 5,
+      "name": "Needs more",
+      "nodes": {
+        "blobs": { "type": "acme.vision.blobs", "type_version": 3, "inputs": { "min_area": { "const": 12 } } },
+        "blur": { "type": "test.gpu.blur", "type_version": 1 },
+        "gone": { "type": "test.retired", "type_version": 1 },
+        "nowhere": { "type": "other.thing", "type_version": 1 },
+        "sum": { "type": "test.add", "type_version": 1, "inputs": { "a": { "const": 1 }, "b": { "connection": { "node": "blobs", "port": "count" } } } }
+      },
+      "requires": {
+        "acme.vision": { "version": "2.1.0", "node_types": ["acme.vision.blobs"] },
+        "test.engine": { "version": "0.0.9", "node_types": ["test.add", "test.retired"] }
+      }
+    }"#;
+    let workflow = Workflow::from_json(text).unwrap();
+    let mut registry = registry();
+    registry.load(&GpuExtension).unwrap();
+    let result = compile(&workflow, &registry);
+    assert!(result.plan.is_none());
+    let at = |node: &str| {
+        result
+            .diagnostics
+            .iter()
+            .find(|d| d.location.node.as_ref().map(|n| n.as_str()) == Some(node))
+            .unwrap()
+    };
+    let blobs = at("blobs");
+    assert_eq!(blobs.code, "extension-missing", "{blobs}");
+    let missing = blobs.missing.as_ref().unwrap();
+    assert_eq!(missing.extension.as_ref().unwrap().as_str(), "acme.vision");
+    assert_eq!(missing.recorded_version.as_deref(), Some("2.1.0"));
+    assert_eq!(missing.node_type.as_str(), "acme.vision.blobs");
+
+    let blur = at("blur");
+    assert_eq!(blur.code, "capability-unavailable", "{blur}");
+    let missing = blur.missing.as_ref().unwrap();
+    assert_eq!(missing.capability.as_deref(), Some("cuda"));
+    assert_eq!(missing.reason.as_deref(), Some("no CUDA device"));
+    assert_eq!(missing.extension.as_ref().unwrap().as_str(), "test.gpu");
+
+    let gone = at("gone");
+    assert_eq!(gone.code, "unknown-node-type");
+    assert_eq!(
+        gone.missing
+            .as_ref()
+            .unwrap()
+            .extension
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "test.engine"
+    );
+    assert!(gone.message.contains("0.0.9"), "{gone}");
+    let nowhere = at("nowhere");
+    assert_eq!(nowhere.code, "unknown-node-type");
+    assert!(nowhere.missing.is_none());
+
+    // The record: registered node types at the extension's current version,
+    // the others as they were read; nothing about types nobody knows.
+    let requires = ov_engine::requirements::requirements(&workflow, &registry);
+    let names: Vec<&str> = requires.keys().map(|k| k.as_str()).collect();
+    assert_eq!(names, ["acme.vision", "test.engine"]);
+    assert_eq!(requires["acme.vision"].version, "2.1.0");
+    assert_eq!(requires["test.engine"].version, "0.1.0");
+    let types: Vec<&str> = requires["test.engine"]
+        .node_types
+        .iter()
+        .map(|t| t.as_str())
+        .collect();
+    assert_eq!(types, ["test.add", "test.retired"]);
+    // The content hash ignores the record: it is derived.
+    let mut bare = workflow.clone();
+    bare.requires.clear();
+    assert_eq!(
+        ov_engine::content_hash(&bare).unwrap(),
+        ov_engine::content_hash(&workflow).unwrap()
+    );
 }

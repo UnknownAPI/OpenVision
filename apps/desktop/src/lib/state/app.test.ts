@@ -122,8 +122,8 @@ describe('AppModel', () => {
     backend.doc = fixtures.brokenDocument();
     await model.validate();
     expect(model.bottomTab).toBe('problems');
-    expect(model.errorCount).toBe(3);
-    expect(model.diagnostics.map((d) => d.code).sort()).toEqual(['missing-input', 'type-mismatch', 'unknown-node-type']);
+    expect(model.errorCount).toBe(4);
+    expect(model.diagnostics.map((d) => d.code).sort()).toEqual(['extension-missing', 'missing-input', 'type-mismatch', 'unknown-node-type']);
   });
 
   it('runs the workflow and shows the results', async () => {
@@ -158,7 +158,7 @@ describe('AppModel', () => {
     expect(model.running).toBe(false);
     expect(model.run).toBeNull();
     expect(model.bottomTab).toBe('problems');
-    expect(model.error?.diagnostics).toHaveLength(3);
+    expect(model.error?.diagnostics).toHaveLength(4);
   });
 
   it('does not start a second run while one is in progress', async () => {

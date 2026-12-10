@@ -159,15 +159,20 @@ fn frontend_fixtures_match_the_backend() {
     );
 
     // A document with problems: an unbound required input, a connection
-    // between incompatible types and a node whose type is not registered.
+    // between incompatible types, a node whose type is not registered and
+    // one from an extension that is not installed, whose output is published.
     let mut broken = self::session();
     let workflow = r#"{
-      "format": "openvision.workflow", "format_version": 1, "name": "Broken",
-      "inputs": {}, "outputs": {},
+      "format": "openvision.workflow", "format_version": 5, "name": "Broken",
+      "inputs": {},
+      "outputs": {"blob_count": {"type": "core.int", "source": {"node": "blobs", "port": "count"}}},
+      "requires": {"acme.vision": {"version": "2.1.0", "node_types": ["acme.vision.blobs"]}},
       "nodes": {
         "gray": {"type": "std.image.to_grayscale", "type_version": 1},
         "ghost": {"type": "missing.vendor.node", "type_version": 1,
                   "inputs": {"x": {"const": 1}}},
+        "blobs": {"type": "acme.vision.blobs", "type_version": 3,
+                  "inputs": {"min_area": {"const": 12}}},
         "compare": {"type": "std.math.less_or_equal", "type_version": 1,
                     "inputs": {"a": {"connection": {"node": "gray", "port": "image"}},
                                "b": {"const": 1.0}}}

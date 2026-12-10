@@ -25,7 +25,7 @@ pub mod value;
 
 pub use agent_tool::{AgentToolDefinition, AgentToolDescription, AgentToolFn};
 pub use cancel::CancellationToken;
-pub use diagnostics::{Diagnostic, Location, Severity, TextSpan};
+pub use diagnostics::{Diagnostic, Location, MissingRequirement, Severity, TextSpan};
 pub use function::{
     FunctionDefinition, FunctionError, FunctionImpl, FunctionParameter, RegisteredFunction,
 };
@@ -54,9 +54,9 @@ pub use raster::{
     parse_color,
 };
 pub use registry::{
-    CoerceError, Compatibility, Conversion, Extension, ExtensionManifest, Invariant, InvariantFn,
-    LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry, RegistryError, SDK_VERSION,
-    TypeError, ValueCheck, Version,
+    CoerceError, Compatibility, Conversion, Extension, ExtensionCapability, ExtensionManifest,
+    Invariant, InvariantFn, LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry,
+    RegistryError, SDK_VERSION, TypeError, UnavailableNode, ValueCheck, Version,
 };
 pub use render::{Rendered, render_overlays};
 pub use resources::Resources;

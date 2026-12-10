@@ -45,6 +45,19 @@ pub struct Catalog {
     /// Operations extensions offer to programs and agents
     /// (`Registrar::register_agent_tool`): pure, JSON in and out.
     pub agent_tools: Vec<ov_core::AgentToolDescription>,
+    /// Optional capabilities extensions declared (a native library, an
+    /// inference backend …), available or not, with the node types that
+    /// come with each.
+    pub capabilities: Vec<CatalogCapability>,
+}
+
+/// A declared capability with the extension that declared it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogCapability {
+    #[serde(flatten)]
+    pub capability: ov_core::ExtensionCapability,
+    pub extension: ov_core::ExtensionId,
 }
 
 /// A kind of structured operation, by the key it has in a workflow file.
@@ -698,6 +711,15 @@ pub struct Session {
 
 impl Session {
     /// Starts with a new, empty, unsaved workflow.
+    /// The document as a save writes it: with `requires` brought up to date
+    /// from the registry (see [`ov_engine::requirements`]). For writers
+    /// that do not go through [`Session::save`].
+    pub fn workflow_to_save(&self) -> Workflow {
+        let mut workflow = self.workflow.clone();
+        workflow.requires = ov_engine::requirements::requirements(&workflow, &self.registry);
+        workflow
+    }
+
     pub fn new(registry: Arc<Registry>) -> Self {
         let workflow = Workflow::new("Untitled");
         Self {
@@ -763,6 +785,14 @@ impl Session {
             expression_language: expression_language(),
             operations: edit::operations(),
             agent_tools: self.registry.agent_tools().collect(),
+            capabilities: self
+                .registry
+                .declared_capabilities()
+                .map(|(extension, capability)| CatalogCapability {
+                    capability: capability.clone(),
+                    extension: extension.clone(),
+                })
+                .collect(),
         }
     }
 
@@ -1195,6 +1225,8 @@ impl Session {
             || !target.exists()
             || (overwrite && self.disk_status_of(&target)? != DiskStatus::Unchanged);
         if rewritten {
+            self.workflow.requires =
+                ov_engine::requirements::requirements(&self.workflow, &self.registry);
             let text = self.workflow.to_json()?;
             ov_engine::write_replacing(&target, &text).map_err(|source| {
                 WorkflowFileError::Write {

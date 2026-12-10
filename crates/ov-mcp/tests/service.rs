@@ -1271,6 +1271,13 @@ fn an_agent_sees_whether_opencv_is_available_and_runs_its_nodes() {
         "search_catalog",
         json!({"kind": "nodes", "extension": "openvision.opencv"}),
     );
+    let capabilities = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "capabilities", "extension": "openvision.opencv"}),
+    );
+    let opencv = &capabilities["items"][0];
+    assert_eq!(opencv["id"], "opencv", "{capabilities}");
     let path = "opencv-edges/opencv_edges.ovflow.json";
     let before = std::fs::read(root.join(path)).unwrap();
     let doc = open(&mut s, path);
@@ -1302,8 +1309,15 @@ fn an_agent_sees_whether_opencv_is_available_and_runs_its_nodes() {
         assert!(description.contains("registers no nodes"), "{description}");
         assert_eq!(nodes["total"], 0, "{nodes}");
         let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+        // The diagnostic says what is missing, in fields as well as words.
+        let text = inspected.to_string();
+        assert!(text.contains("\"capability\":\"opencv\""), "{inspected}");
         assert!(
-            inspected.to_string().contains("unknown-node-type"),
+            text.contains("\"extension\":\"openvision.opencv\""),
+            "{inspected}"
+        );
+        assert!(
+            inspected.to_string().contains("capability-unavailable"),
             "{inspected}"
         );
     }

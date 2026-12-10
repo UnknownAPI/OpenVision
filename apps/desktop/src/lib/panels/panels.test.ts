@@ -195,10 +195,10 @@ describe('BottomPanel', () => {
     render(BottomPanel, { model });
 
     const problems = screen.getAllByTestId('problem');
-    expect(problems).toHaveLength(3);
-    expect(screen.getByTestId('tab-problems').textContent).toContain('(3)');
+    expect(problems).toHaveLength(4);
+    expect(screen.getByTestId('tab-problems').textContent).toContain('(4)');
     const text = screen.getByTestId('problems').textContent ?? '';
-    for (const code of ['unknown-node-type', 'type-mismatch', 'missing-input']) expect(text).toContain(code);
+    for (const code of ['unknown-node-type', 'extension-missing', 'type-mismatch', 'missing-input']) expect(text).toContain(code);
     expect(text).toContain('compare.a');
 
     const mismatch = problems.find((p) => p.textContent?.includes('type-mismatch'));
@@ -356,7 +356,7 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
 
     backend.doc = fixtures.brokenDocument();
     await model.validate();
-    await waitFor(() => expect(screen.getByTestId('toolbar-status').textContent).toContain('3 errors'));
+    await waitFor(() => expect(screen.getByTestId('toolbar-status').textContent).toContain('4 errors'));
   });
 
   it('toolbar buttons drive the model', async () => {

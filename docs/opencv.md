@@ -19,14 +19,17 @@ The machine-readable inventory of what is covered is
 
 | Build | OpenCV nodes | Needs |
 | --- | --- | --- |
-| default (`cargo build`, CI's headless jobs, the Linux container) | none; the extension is listed and says *"Built without OpenCV: registers no nodes"* | nothing native |
+| default (`cargo build`, CI's headless jobs, the Linux container) | none; the extension is listed, says *"Built without OpenCV: registers no nodes"* and declares the capability `opencv` unavailable with the node types it would bring | nothing native |
 | `--features opencv` on `ov-cli`, `ov-mcp` or `ov-desktop` (`native` on `ov-opencv`) | all of the table above; the extension says *"Calls OpenCV 4.14.0."* | OpenCV, libclang, a C++ toolchain |
 
 A workflow that uses an OpenCV node in a build without OpenCV is reported
-with `unknown-node-type` on that node, is not run and is never changed or
-saved differently: open it in a build with OpenCV and it runs. The
-diagnostic does not yet say that the OpenCV backend is what is missing
-(open: roadmap M6 row 5).
+with `capability-unavailable` on that node (`missing`: extension
+`openvision.opencv`, capability `opencv`, the reason), is not run, and is
+never changed or saved differently: open it in a build with OpenCV and it
+runs. In an installation without the extension at all, the workflow's
+`requires` lets the diagnostic (`extension-missing`) name it. This is the
+generic mechanism of [ADR 0035](adr/0035-unavailable-extensions-and-capabilities.md),
+not an exception for OpenCV.
 
 The applications load the extension in both cases; `ov nodes`, MCP
 `search_catalog` (`kind: extensions`) and the desktop's status bar show it.

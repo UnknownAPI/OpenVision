@@ -779,7 +779,7 @@ fn patch_file(
             }
             return Ok(ExitCode::from(1));
         }
-        write_replacing(target, &session.workflow().to_json()?)?;
+        write_replacing(target, &session.workflow_to_save().to_json()?)?;
         written = true;
     }
 
@@ -847,6 +847,13 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             expression_language: ov_engine::ExpressionLanguage,
             operations: Vec<ov_engine::OperationDescription>,
             agent_tools: Vec<ov_core::AgentToolDescription>,
+            capabilities: Vec<CapabilityEntry<'a>>,
+        }
+        #[derive(Serialize)]
+        struct CapabilityEntry<'a> {
+            #[serde(flatten)]
+            capability: &'a ov_core::ExtensionCapability,
+            extension: &'a ov_core::ExtensionId,
         }
         print_json(
             "openvision.catalog",
@@ -864,6 +871,13 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                 expression_language: ov_engine::expression_language(),
                 operations: ov_engine::operations(),
                 agent_tools: registry.agent_tools().collect(),
+                capabilities: registry
+                    .declared_capabilities()
+                    .map(|(extension, capability)| CapabilityEntry {
+                        capability,
+                        extension,
+                    })
+                    .collect(),
             },
         )?;
         return Ok(ExitCode::SUCCESS);
@@ -873,6 +887,20 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
         println!(
             "  {} {} — {}",
             extension.id, extension.version, extension.name
+        );
+    }
+    println!("Capabilities:");
+    for (extension, capability) in registry.declared_capabilities() {
+        println!(
+            "  {} [{extension}] — {}: {} ({} node types)",
+            capability.id,
+            if capability.available {
+                "available"
+            } else {
+                "unavailable"
+            },
+            capability.detail,
+            capability.node_types.len()
         );
     }
     println!("Types:");
@@ -963,7 +991,7 @@ fn validate(registry: &Registry, path: &Path, json: bool) -> Result<ExitCode, Fa
 fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| Failure(format!("cannot read {}: {error}", path.display())))?;
-    let (workflow, migration) = Workflow::from_json_migrating(&text)?;
+    let (mut workflow, migration) = Workflow::from_json_migrating(&text)?;
     let Some(migration) = migration else {
         println!(
             "{} is in the current format (version {WORKFLOW_FORMAT_VERSION}); nothing to do",
@@ -989,6 +1017,7 @@ fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
     }
     std::fs::copy(path, &backup)
         .map_err(|error| Failure(format!("cannot write {}: {error}", backup.display())))?;
+    workflow.requires = ov_engine::requirements::requirements(&workflow, &build_registry()?);
     workflow.save(path)?;
     println!(
         "upgraded {} from format version {} to {}; original kept as {}",

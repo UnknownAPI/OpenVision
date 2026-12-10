@@ -224,7 +224,7 @@
   "workflow": {
     "description": "Judges repeated measurements of one dimension against a tolerance.",
     "format": "openvision.workflow",
-    "format_version": 4,
+    "format_version": 5,
     "inputs": {
       "measurements": {
         "default": [
@@ -385,6 +385,24 @@
           "port": "value"
         },
         "type": "example.dimension_report"
+      }
+    },
+    "requires": {
+      "example.imaging": {
+        "node_types": [
+          "example.dimension_report.make"
+        ],
+        "version": "0.1.0"
+      },
+      "openvision.std": {
+        "node_types": [
+          "std.list.length",
+          "std.list.max",
+          "std.list.min",
+          "std.optional.require",
+          "std.value.identity"
+        ],
+        "version": "0.3.0"
       }
     },
     "variables": {

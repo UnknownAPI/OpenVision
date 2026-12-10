@@ -38,7 +38,9 @@ outputs** (id, type, optional unit, source port). Everything else is private.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `unknown-node-type` | error | instance references an unregistered definition |
+| `unknown-node-type` | error | instance references an unregistered definition; when the workflow's `requires` names the extension, `missing.extension` says which |
+| `extension-missing` | error | the node type comes from an extension (named in `requires`) that is not loaded; `missing` has the extension and the version recorded |
+| `capability-unavailable` | error | a loaded extension declared the node type's capability unavailable here (e.g. a build without OpenCV); `missing` has the extension, the capability and the reason |
 | `unknown-type` | error | workflow input/output uses an unregistered type |
 | `unknown-input-port` | error | binding for a port the definition lacks |
 | `missing-input` | error | required input left unbound |

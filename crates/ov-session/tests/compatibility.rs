@@ -68,7 +68,8 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             s.open(&copy).unwrap();
             let state = s.state();
             // A workflow with OpenCV nodes in a build without OpenCV: its
-            // nodes are unknown, and it still saves unchanged.
+            // nodes are reported as needing the capability, and it still saves
+            // unchanged.
             let source = std::fs::read_to_string(&original).unwrap();
             if source.contains("\"opencv.") && ov_opencv::backend().is_none() {
                 assert!(!state.diagnostics.is_empty(), "{name}");
@@ -76,7 +77,9 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
                     state
                         .diagnostics
                         .iter()
-                        .all(|d| d.code == "unknown-node-type"),
+                        .all(|d| d.code == "capability-unavailable"
+                            && d.missing.as_ref().and_then(|m| m.capability.as_deref())
+                                == Some("opencv")),
                     "{name}: {:?}",
                     state.diagnostics
                 );
@@ -116,4 +119,97 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "width_tolerances.ovflow.json",
         ]
     );
+}
+
+/// A workflow with a node from an extension that is not installed opens,
+/// is reported with what is missing, can be edited elsewhere and saves with
+/// everything of that node intact: its identifier, type and version,
+/// constants, connections in and out, the published output it feeds, its
+/// position, and the requirement recorded for it.
+#[test]
+fn a_node_of_a_missing_extension_survives_editing_and_saving() {
+    let scratch = Scratch(std::env::temp_dir().join(format!(
+        "ov-session-missing-extension-{}",
+        std::process::id()
+    )));
+    let _ = std::fs::remove_dir_all(&scratch.0);
+    std::fs::create_dir_all(&scratch.0).unwrap();
+    let path = scratch.0.join("needs_acme.ovflow.json");
+    let original = r#"{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Needs Acme",
+  "inputs": { "image_path": { "type": "core.string" } },
+  "outputs": {
+    "blob_count": { "type": "core.int", "source": { "node": "blobs", "port": "count" } }
+  },
+  "nodes": {
+    "blobs": {
+      "type": "acme.vision.blobs",
+      "type_version": 3,
+      "inputs": {
+        "image": { "connection": { "node": "load", "port": "image" } },
+        "min_area": { "const": 12 },
+        "polarity": { "const": "dark" }
+      }
+    },
+    "load": { "type": "std.image.load", "type_version": 1, "inputs": { "path": { "input": "image_path" } } },
+    "twice": {
+      "type": "std.math.multiply",
+      "type_version": 1,
+      "inputs": { "a": { "connection": { "node": "blobs", "port": "count" } }, "b": { "const": 2 } }
+    }
+  },
+  "requires": {
+    "acme.vision": { "version": "2.1.0", "node_types": ["acme.vision.blobs"] },
+    "openvision.std": { "version": "0.3.0", "node_types": ["std.image.load", "std.math.multiply"] }
+  }
+}"#;
+    std::fs::write(&path, original).unwrap();
+    let layout = r#"{ "format": "openvision.layout", "format_version": 2,
+      "nodes": { "blobs": { "x": 300, "y": 40 }, "load": { "x": 0, "y": 0 }, "twice": { "x": 600, "y": 0 } } }"#;
+    std::fs::write(scratch.0.join("needs_acme.ovflow.layout.json"), layout).unwrap();
+
+    let mut s = session();
+    s.open(&path).unwrap();
+    let state = s.state();
+    assert!(!state.valid);
+    let missing: Vec<_> = state
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "extension-missing")
+        .collect();
+    assert_eq!(missing.len(), 1, "{:?}", state.diagnostics);
+    assert_eq!(missing[0].location.node.as_ref().unwrap().as_str(), "blobs");
+    assert_eq!(
+        missing[0]
+            .missing
+            .as_ref()
+            .unwrap()
+            .extension
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "acme.vision"
+    );
+
+    s.apply(ov_session::EditCommand::SetMetadata {
+        name: "Needs Acme, renamed".into(),
+        description: String::new(),
+    })
+    .unwrap();
+    s.save(None).unwrap();
+
+    let mut expected = json_text(original);
+    expected["name"] = "Needs Acme, renamed".into();
+    assert_eq!(json(&path), expected);
+    let saved_layout = json(&scratch.0.join("needs_acme.ovflow.layout.json"));
+    assert_eq!(
+        saved_layout["nodes"]["blobs"],
+        json_text(r#"{ "x": 300, "y": 40 }"#)
+    );
+}
+
+fn json_text(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
 }

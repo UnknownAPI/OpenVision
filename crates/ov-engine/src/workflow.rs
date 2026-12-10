@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ov_core::{
-    InterfaceId, Literal, NodeId, NodeTypeId, PortId, SubgraphId, Type, TypeVarId, VariableId,
+    ExtensionId, InterfaceId, Literal, NodeId, NodeTypeId, PortId, SubgraphId, Type, TypeVarId,
+    VariableId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +30,11 @@ pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 /// - 4: milestone 5. A subgraph's `category` (where a library lists the
 ///   function). Every version-3 document is a valid version-4 document, so
 ///   the migration only restamps the version.
-pub const WORKFLOW_FORMAT_VERSION: u32 = 4;
+/// - 5: milestone 6. `requires`: the extensions the workflow's node types
+///   come from, so that an installation without one can name it. Every
+///   version-4 document is a valid version-5 document (with nothing
+///   recorded), so the migration only restamps the version.
+pub const WORKFLOW_FORMAT_VERSION: u32 = 5;
 /// The oldest format version this build can still read.
 pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
 
@@ -57,6 +62,24 @@ pub struct Workflow {
     pub subgraphs: BTreeMap<SubgraphId, Subgraph>,
     #[serde(default)]
     pub nodes: BTreeMap<NodeId, NodeInstance>,
+    /// The extensions the node types of the workflow and its subgraphs come
+    /// from. Written on save from the registry (see
+    /// [`crate::requirements`]); entries for node types that are not
+    /// registered here are kept as they were read. Information only: it
+    /// never changes what a run does.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub requires: BTreeMap<ExtensionId, ExtensionRequirement>,
+}
+
+/// What a workflow needs of one extension.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionRequirement {
+    /// The extension's version when the workflow was saved.
+    pub version: String,
+    /// The node types of the extension the workflow uses.
+    pub node_types: BTreeSet<NodeTypeId>,
 }
 
 /// A reusable graph with a typed interface: the body of a visual function.
@@ -971,6 +994,7 @@ fn migrate_one(document: &mut serde_json::Value, version: u32) {
     // 2 -> 3: version 3 only adds to version 2 (`subgraphs`, operations on
     // nodes, `after`).
     // 3 -> 4: version 4 only adds a subgraph's `category`.
+    // 4 -> 5: version 5 only adds `requires`.
     // Nothing has to be rewritten.
     if let Some(object) = document.as_object_mut() {
         object.insert("format_version".into(), (version + 1).into());
@@ -996,6 +1020,7 @@ impl Workflow {
             variables: BTreeMap::new(),
             subgraphs: BTreeMap::new(),
             nodes: BTreeMap::new(),
+            requires: BTreeMap::new(),
         }
     }
 

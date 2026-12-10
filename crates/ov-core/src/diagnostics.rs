@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::Serialize;
 
-use crate::id::{InterfaceId, NodeId, PortId, SubgraphId, VariableId};
+use crate::id::{ExtensionId, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId, VariableId};
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -61,6 +61,28 @@ pub struct Location {
     pub span: Option<TextSpan>,
 }
 
+/// What a workflow needs that this installation does not have: the node
+/// type, the extension it comes from and, when that extension is loaded but
+/// cannot provide it, the capability it lacks. Present on the diagnostics
+/// `extension-missing`, `capability-unavailable` and, when anything is
+/// known, `unknown-node-type`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MissingRequirement {
+    pub node_type: NodeTypeId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extension: Option<ExtensionId>,
+    /// The extension version the workflow was saved with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recorded_version: Option<String>,
+    /// The extension's capability that is unavailable here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capability: Option<String>,
+    /// Why it is unavailable, as the extension says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
 /// A problem report with a stable machine-readable `code`.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -69,6 +91,9 @@ pub struct Diagnostic {
     pub code: &'static str,
     pub message: String,
     pub location: Location,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub missing: Option<Box<MissingRequirement>>,
 }
 
 impl Diagnostic {
@@ -86,7 +111,13 @@ impl Diagnostic {
             code,
             message: message.into(),
             location: Location::default(),
+            missing: None,
         }
+    }
+
+    pub fn with_missing(mut self, missing: MissingRequirement) -> Self {
+        self.missing = Some(Box::new(missing));
+        self
     }
 
     pub fn at_subgraph(mut self, subgraph: &SubgraphId) -> Self {

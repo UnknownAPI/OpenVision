@@ -62,7 +62,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 3, 0);
+pub const SDK_VERSION: Version = Version::new(0, 4, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -76,6 +76,65 @@ pub struct ExtensionManifest {
     /// SPDX licence expression.
     pub license: String,
     pub description: String,
+}
+
+/// Something an extension can only provide when its build or environment
+/// has it: a native library (OpenCV), an inference backend, a camera
+/// driver, a GPU. Declared with [`Registrar::declare_capability`] whether
+/// or not it is available, so that people, programs and agents can see what
+/// is missing and why, and so that a workflow using one of its node types in
+/// an installation without it is reported as such and stays intact.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ExtensionCapability {
+    /// Stable identifier within the extension, kebab-case (`opencv`).
+    pub id: String,
+    pub name: String,
+    pub available: bool,
+    /// What is available (a version) or why it is not and how to get it.
+    pub detail: String,
+    /// The node types that come with it: registered by the same extension
+    /// when available, and registered by nobody when not.
+    pub node_types: Vec<NodeTypeId>,
+}
+
+impl ExtensionCapability {
+    pub fn available(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            available: true,
+            detail: detail.into(),
+            node_types: Vec::new(),
+        }
+    }
+
+    pub fn unavailable(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self {
+            available: false,
+            ..Self::available(id, name, reason)
+        }
+    }
+
+    pub fn with_node_types(mut self, node_types: impl IntoIterator<Item = NodeTypeId>) -> Self {
+        self.node_types.extend(node_types);
+        self
+    }
+}
+
+/// A node type that a loaded extension knows but cannot provide here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnavailableNode<'a> {
+    pub extension: &'a ExtensionId,
+    pub capability: &'a ExtensionCapability,
 }
 
 /// A unit of functionality that registers types, conversions and nodes.
@@ -184,9 +243,17 @@ pub struct Registrar {
     invariants: Vec<Invariant>,
     overlays: Vec<OverlayDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
+    capabilities: Vec<ExtensionCapability>,
 }
 
 impl Registrar {
+    /// Declares an optional capability of the extension, available or not
+    /// (see [`ExtensionCapability`]). Declare it in every build: an
+    /// unavailable one lists the node types it would bring.
+    pub fn declare_capability(&mut self, capability: ExtensionCapability) {
+        self.capabilities.push(capability);
+    }
+
     /// Offers an operation to programs and AI agents: a pure function from
     /// JSON arguments to a JSON result, named in the extension's namespace
     /// (see [`crate::agent_tool`]). It must not read files, the network or
@@ -303,6 +370,12 @@ pub enum RegistryError {
     #[error("invalid definition of function `{function}`: {reason}")]
     InvalidFunction {
         function: FunctionId,
+        reason: String,
+    },
+    #[error("invalid capability `{capability}` of extension `{extension}`: {reason}")]
+    InvalidCapability {
+        extension: ExtensionId,
+        capability: String,
         reason: String,
     },
     #[error("extension `{extension}` failed to register: {message}")]
@@ -489,6 +562,8 @@ pub struct Registry {
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
+    /// Declared capabilities, per extension, in declaration order.
+    capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
 }
 
 impl Registry {
@@ -668,6 +743,58 @@ impl Registry {
                 implementation,
                 extension: manifest.id.clone(),
             });
+        }
+        let mut seen = BTreeSet::new();
+        let mut unavailable_here = BTreeSet::new();
+        for capability in &registrar.capabilities {
+            let invalid = |reason: String| RegistryError::InvalidCapability {
+                extension: manifest.id.clone(),
+                capability: capability.id.clone(),
+                reason,
+            };
+            let kebab = !capability.id.is_empty()
+                && capability.id.split('-').all(|part| {
+                    !part.is_empty()
+                        && part
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+                });
+            if !kebab {
+                return Err(invalid("the identifier must be kebab-case".into()));
+            }
+            if !seen.insert(capability.id.as_str()) {
+                return Err(invalid("declared twice".into()));
+            }
+            for node in &capability.node_types {
+                let owner = staged.nodes.get(node).map(|n| &n.extension);
+                match (capability.available, owner) {
+                    (true, Some(owner)) if owner == &manifest.id => {}
+                    (true, _) => {
+                        return Err(invalid(format!(
+                            "node type `{node}` is not registered by the extension"
+                        )));
+                    }
+                    (false, None) => {
+                        if staged.unavailable_node(node).is_some()
+                            || !unavailable_here.insert(node.clone())
+                        {
+                            return Err(invalid(format!(
+                                "node type `{node}` is already declared unavailable"
+                            )));
+                        }
+                    }
+                    (false, Some(_)) => {
+                        return Err(invalid(format!(
+                            "node type `{node}` is registered, so it is not unavailable"
+                        )));
+                    }
+                }
+            }
+        }
+        if !registrar.capabilities.is_empty() {
+            staged
+                .capabilities
+                .insert(manifest.id.clone(), registrar.capabilities);
         }
         staged.extensions.insert(manifest.id.clone(), manifest);
         *self = staged;
@@ -971,6 +1098,38 @@ impl Registry {
 
     pub fn extensions(&self) -> impl Iterator<Item = &ExtensionManifest> {
         self.extensions.values()
+    }
+
+    /// The capabilities an extension declared, available or not.
+    pub fn capabilities_of(&self, extension: &ExtensionId) -> &[ExtensionCapability] {
+        self.capabilities.get(extension).map_or(&[], Vec::as_slice)
+    }
+
+    /// Every declared capability with its extension, ordered by extension.
+    pub fn declared_capabilities(
+        &self,
+    ) -> impl Iterator<Item = (&ExtensionId, &ExtensionCapability)> {
+        self.capabilities
+            .iter()
+            .flat_map(|(extension, all)| all.iter().map(move |c| (extension, c)))
+    }
+
+    /// Whether a node type is one a loaded extension knows but cannot
+    /// provide here, and through which capability.
+    pub fn unavailable_node(&self, id: &NodeTypeId) -> Option<UnavailableNode<'_>> {
+        self.declared_capabilities()
+            .find(|(_, c)| !c.available && c.node_types.contains(id))
+            .map(|(extension, capability)| UnavailableNode {
+                extension,
+                capability,
+            })
+    }
+
+    /// The extension that registers a node type, if any.
+    pub fn extension_of_node(&self, id: &NodeTypeId) -> Option<&ExtensionManifest> {
+        self.nodes
+            .get(id)
+            .and_then(|node| self.extensions.get(&node.extension))
     }
 
     pub fn type_def(&self, id: &TypeId) -> Option<&TypeDefinition> {
@@ -2001,5 +2160,119 @@ mod tests {
             RegistryError::InvalidNode { .. }
         ));
         registry.load(&ext(generic(true))).unwrap();
+    }
+
+    /// An extension declaring capabilities, with the node types it
+    /// registers itself.
+    struct CapabilityExtension {
+        registered: Vec<&'static str>,
+        capabilities: Vec<ExtensionCapability>,
+    }
+
+    impl Extension for CapabilityExtension {
+        fn manifest(&self) -> ExtensionManifest {
+            ExtensionManifest {
+                id: ExtensionId::from_static("test.backend"),
+                name: "Backend".into(),
+                version: Version::new(1, 0, 0),
+                sdk_version: SDK_VERSION,
+                license: "Apache-2.0".into(),
+                description: String::new(),
+            }
+        }
+
+        fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+            for id in &self.registered {
+                registrar.register_node(
+                    NodeDefinition::new(NodeTypeId::new(*id).unwrap(), "N"),
+                    stateless(|_| Ok(())),
+                );
+            }
+            for capability in &self.capabilities {
+                registrar.declare_capability(capability.clone());
+            }
+            Ok(())
+        }
+    }
+
+    fn ids(ids: &[&str]) -> Vec<NodeTypeId> {
+        ids.iter().map(|id| NodeTypeId::new(*id).unwrap()).collect()
+    }
+
+    #[test]
+    fn an_unavailable_capability_names_the_node_types_it_would_bring() {
+        let mut registry = Registry::with_core().unwrap();
+        registry
+            .load(&CapabilityExtension {
+                registered: vec!["test.always"],
+                capabilities: vec![
+                    ExtensionCapability::unavailable("native-lib", "Native", "built without it")
+                        .with_node_types(ids(&["test.native.a", "test.native.b"])),
+                ],
+            })
+            .unwrap();
+        let missing = registry
+            .unavailable_node(&NodeTypeId::new("test.native.b").unwrap())
+            .unwrap();
+        assert_eq!(missing.extension.as_str(), "test.backend");
+        assert_eq!(missing.capability.id, "native-lib");
+        assert!(!missing.capability.available);
+        assert!(
+            registry
+                .unavailable_node(&NodeTypeId::new("test.always").unwrap())
+                .is_none()
+        );
+        assert_eq!(
+            registry
+                .extension_of_node(&NodeTypeId::new("test.always").unwrap())
+                .unwrap()
+                .id
+                .as_str(),
+            "test.backend"
+        );
+        assert_eq!(registry.declared_capabilities().count(), 1);
+    }
+
+    #[test]
+    fn capabilities_must_agree_with_what_is_registered() {
+        let refused = |registered: Vec<&'static str>, capability: ExtensionCapability| {
+            let mut registry = Registry::with_core().unwrap();
+            let error = registry
+                .load(&CapabilityExtension {
+                    registered,
+                    capabilities: vec![capability],
+                })
+                .unwrap_err();
+            assert!(
+                matches!(error, RegistryError::InvalidCapability { .. }),
+                "{error}"
+            );
+            assert_eq!(registry.extensions().count(), 1, "nothing was loaded");
+        };
+        // Available, but its node type is not registered.
+        refused(
+            vec![],
+            ExtensionCapability::available("lib", "Lib", "1.0").with_node_types(ids(&["test.x"])),
+        );
+        // Unavailable, but its node type is registered.
+        refused(
+            vec!["test.x"],
+            ExtensionCapability::unavailable("lib", "Lib", "no").with_node_types(ids(&["test.x"])),
+        );
+        // Not kebab-case.
+        refused(vec![], ExtensionCapability::unavailable("Lib", "Lib", "no"));
+        let available =
+            ExtensionCapability::available("lib", "Lib", "1.0").with_node_types(ids(&["test.x"]));
+        let mut registry = Registry::with_core().unwrap();
+        registry
+            .load(&CapabilityExtension {
+                registered: vec!["test.x"],
+                capabilities: vec![available.clone()],
+            })
+            .unwrap();
+        assert_eq!(
+            registry.capabilities_of(&ExtensionId::from_static("test.backend")),
+            &[available]
+        );
     }
 }

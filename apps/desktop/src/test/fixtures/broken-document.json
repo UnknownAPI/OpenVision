@@ -6,6 +6,19 @@
   "definitions": {},
   "diagnostics": [
     {
+      "code": "extension-missing",
+      "location": {
+        "node": "blobs"
+      },
+      "message": "node type `acme.vision.blobs` comes from extension `acme.vision` (version 2.1.0 when saved), which is not installed here",
+      "missing": {
+        "extension": "acme.vision",
+        "node_type": "acme.vision.blobs",
+        "recorded_version": "2.1.0"
+      },
+      "severity": "error"
+    },
+    {
       "code": "unknown-node-type",
       "location": {
         "node": "ghost"
@@ -37,17 +50,21 @@
   "inputs_revision": 0,
   "layout": {
     "nodes": {
+      "blobs": {
+        "x": 0,
+        "y": 0
+      },
       "compare": {
         "x": 280,
         "y": 0
       },
       "ghost": {
         "x": 0,
-        "y": 0
+        "y": 160
       },
       "gray": {
         "x": 0,
-        "y": 160
+        "y": 320
       }
     },
     "viewport": {
@@ -58,7 +75,7 @@
   },
   "layout_dirty": true,
   "layout_warning": null,
-  "migrated_from": 1,
+  "migrated_from": null,
   "node_types": {
     "compare": {
       "expressions": {},
@@ -93,10 +110,19 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 4,
+    "format_version": 5,
     "inputs": {},
     "name": "Broken",
     "nodes": {
+      "blobs": {
+        "inputs": {
+          "min_area": {
+            "const": 12
+          }
+        },
+        "type": "acme.vision.blobs",
+        "type_version": 3
+      },
       "compare": {
         "inputs": {
           "a": {
@@ -126,6 +152,22 @@
         "type_version": 1
       }
     },
-    "outputs": {}
+    "outputs": {
+      "blob_count": {
+        "source": {
+          "node": "blobs",
+          "port": "count"
+        },
+        "type": "core.int"
+      }
+    },
+    "requires": {
+      "acme.vision": {
+        "node_types": [
+          "acme.vision.blobs"
+        ],
+        "version": "2.1.0"
+      }
+    }
   }
 }

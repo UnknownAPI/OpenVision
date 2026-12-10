@@ -12,7 +12,7 @@ produces the same bytes for the same content.
 ```json
 {
   "format": "openvision.workflow",
-  "format_version": 4,
+  "format_version": 5,
   "name": "Dark Area Ratio",
   "description": "…",
   "inputs":  { "<input id>":  { "type": "core.float", "description": "…", "default": 0.8 } },
@@ -24,9 +24,22 @@ produces the same bytes for the same content.
   "variables": { "<variable id>": { "name": "…", "type": "core.float",
                                     "scope": "constant", "value": 0.5 } },
   "subgraphs": { "<subgraph id>": { "name": "…", "description": "…",
-                                    "inputs": {}, "outputs": {}, "variables": {}, "nodes": {} } }
+                                    "inputs": {}, "outputs": {}, "variables": {}, "nodes": {} } },
+  "requires": { "<extension id>": { "version": "0.3.0", "node_types": ["std.math.divide"] } }
 }
 ```
+
+`requires` (version 5, omitted when empty) records which extension each node
+type of the workflow and its subgraphs comes from, and that extension's
+version when the file was written. Every writer derives it from the registry
+(`ov_engine::requirements`): the session on save, `ov patch` and
+`ov migrate --write`. Entries for node types no loaded extension registers
+are kept exactly as they were read, so a file passed through an
+installation without an extension keeps its record. It is information
+only: it never changes a run, and `content_hash` leaves it out. An
+installation that lacks a node type reports the node with what is missing
+(`extension-missing`, `capability-unavailable` or `unknown-node-type`, with
+a structured `missing` part; [ADR 0035](adr/0035-unavailable-extensions-and-capabilities.md)).
 
 A node is either of a registered `type` or one structured operation: a
 `call` of a subgraph (`{"call": "<subgraph id>", "inputs": {…}}`), an `if`,
@@ -67,6 +80,7 @@ Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
 | 2 | Milestone 2 | structured type expressions, composite constants, `type_args`, `variables` and variable bindings |
 | 3 | Milestone 3 | subgraphs, structured operations on nodes, `after` |
 | 4 | Milestone 5 | a subgraph's `category` |
+| 5 | Milestone 6 | `requires`: the extensions the node types come from |
 
 `Workflow::from_json` reads every version from 1 to the current one and
 upgrades older documents step by step **in memory**
@@ -74,7 +88,8 @@ upgrades older documents step by step **in memory**
 changes nothing but the version number: every version 1 document is a valid
 version 2 document. Version 2 → 3 (subgraphs, `call`, `after`) likewise only
 adds: every version 2 document is a valid version 3 document, and version
-3 → 4 (a subgraph's `category`) too. A file from a
+3 → 4 (a subgraph's `category`) and 4 → 5 (`requires`, empty after a
+migration until the file is written with a registry) too. A file from a
 newer version is refused with a specific
 error before anything else is parsed.
 
@@ -89,9 +104,11 @@ Nothing is rewritten silently:
   first save writes the current format and keeps the original as the same
   `.v<N>.bak` backup; "Save as" leaves the original untouched.
 
-Nodes and types that are not registered (a missing extension) are kept in
-the document as they are and reported by validation; loading never drops
-them.
+Nodes and types that are not registered (a missing extension, or a
+capability such as OpenCV that this build lacks) are kept in the document
+as they are, with their bindings, constants, connections, the outputs they
+feed, their layout and their `requires` entry, and reported by validation;
+loading and saving never drop or replace them.
 
 The example workflows exactly as Milestone 2 committed them (version 2) are
 kept in `crates/ov-engine/tests/data/milestone-2/`; the engine tests load,

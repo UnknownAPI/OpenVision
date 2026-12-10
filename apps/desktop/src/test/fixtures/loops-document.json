@@ -281,7 +281,7 @@
   "workflow": {
     "description": "Checks every measured width against a nominal value: a loop over a list that maps (deviations), filters (the widths within tolerance) and reduces (the worst deviation).",
     "format": "openvision.workflow",
-    "format_version": 4,
+    "format_version": 5,
     "inputs": {
       "nominal": {
         "default": 10.0,
@@ -381,6 +381,16 @@
           "port": "worst"
         },
         "type": "core.float"
+      }
+    },
+    "requires": {
+      "openvision.std": {
+        "node_types": [
+          "std.logic.and",
+          "std.math.abs",
+          "std.math.max"
+        ],
+        "version": "0.3.0"
       }
     },
     "subgraphs": {

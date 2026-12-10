@@ -540,7 +540,7 @@ fn a_function_category_is_set_normalised_kept_and_never_changes_a_run() {
     );
     let text = state.workflow.to_json().unwrap();
     assert!(text.contains("\"category\": \"Arithmetic/Scaling\""));
-    assert!(text.contains("\"format_version\": 4"));
+    assert!(text.contains("\"format_version\": 5"));
     let after = s.run().unwrap().report.outputs.clone();
     assert_eq!(format!("{before:?}"), format!("{after:?}"));
     // One undo step each.

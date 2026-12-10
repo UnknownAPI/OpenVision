@@ -11,6 +11,7 @@ pub mod debug;
 pub mod execute;
 mod ops;
 pub mod projection;
+pub mod requirements;
 pub mod testing;
 pub mod trace;
 pub mod workflow;
@@ -50,10 +51,10 @@ pub use testing::{
 };
 pub use trace::{TraceEvent, TraceEventKind, events as trace_events};
 pub use workflow::{
-    Binding, BodyChoices, BodyEditError, BodyRole, ForEachOperation, Graph, GraphMut, IfOperation,
-    MatchCase, MatchOperation, Migration, NodeDocument, NodeInstance, NodeKind,
-    OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription, OutputSource, RepeatOperation, Subgraph,
-    TryOperation, Variable, VariableScope, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION, Workflow,
-    WorkflowFileError, WorkflowInput, WorkflowOutput, backup_path, file_hash, fnv1a64, operations,
-    write_replacing,
+    Binding, BodyChoices, BodyEditError, BodyRole, ExtensionRequirement, ForEachOperation, Graph,
+    GraphMut, IfOperation, MatchCase, MatchOperation, Migration, NodeDocument, NodeInstance,
+    NodeKind, OLDEST_WORKFLOW_FORMAT_VERSION, OperationDescription, OutputSource, RepeatOperation,
+    Subgraph, TryOperation, Variable, VariableScope, WORKFLOW_FORMAT, WORKFLOW_FORMAT_VERSION,
+    Workflow, WorkflowFileError, WorkflowInput, WorkflowOutput, backup_path, file_hash, fnv1a64,
+    operations, write_replacing,
 };
