@@ -8,6 +8,7 @@ mod collections;
 mod control;
 pub mod drawing;
 pub mod features;
+pub mod find;
 pub mod fitting;
 pub mod fixtures;
 pub mod frames;
@@ -75,6 +76,7 @@ impl Extension for StdExtension {
         shape_match::register(registrar)?;
         caliper::register(registrar)?;
         fitting::register(registrar)?;
+        find::register(registrar)?;
         Ok(())
     }
 }
@@ -88,6 +90,49 @@ pub(crate) mod test_support {
     };
 
     use crate::StdExtension;
+
+    /// An image whose value at a point is `inside(x, y) ? hi : lo`,
+    /// integrated over each pixel: 64 × 64 samples where the pixel's corners
+    /// and centre disagree (edge positions true to 1/64 px), else uniform.
+    pub fn render(
+        w: u32,
+        h: u32,
+        lo: f64,
+        hi: f64,
+        inside: impl Fn(f64, f64) -> bool,
+    ) -> ov_core::Image {
+        let mut data = Vec::with_capacity((w * h) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let (x0, y0) = (f64::from(x), f64::from(y));
+                let probes = [
+                    inside(x0, y0),
+                    inside(x0 + 1.0, y0),
+                    inside(x0, y0 + 1.0),
+                    inside(x0 + 1.0, y0 + 1.0),
+                    inside(x0 + 0.5, y0 + 0.5),
+                ];
+                let fraction = if probes.iter().all(|&p| p == probes[0]) {
+                    if probes[0] { 1.0 } else { 0.0 }
+                } else {
+                    let mut n = 0u32;
+                    for sy in 0..64 {
+                        for sx in 0..64 {
+                            if inside(
+                                x0 + (f64::from(sx) + 0.5) / 64.0,
+                                y0 + (f64::from(sy) + 0.5) / 64.0,
+                            ) {
+                                n += 1;
+                            }
+                        }
+                    }
+                    f64::from(n) / 4096.0
+                };
+                data.push((lo + (hi - lo) * fraction).round() as u8);
+            }
+        }
+        ov_core::Image::from_vec(w, h, ov_core::PixelFormat::Gray8, data).unwrap()
+    }
 
     /// Executes one registered node in isolation and returns its outputs.
     /// Inputs that are not given take the definition's default, as they do

@@ -55,8 +55,54 @@ off), a circle from a 90° arc (0.1 px), an exact ellipse (1e-6 px and
 1e-4°), geometric residuals of an ellipse, every failure status, seeded
 determinism, Huber against a single outlier, and the node outputs.
 
+## Find tools
+
+`std.find.line`, `std.find.circle`, `std.find.ellipse` and
+`std.find.rectangle` (`crates/ov-std/src/find.rs`) place calipers
+(docs/calipers.md) along an expected shape, take one edge from each
+(Transition, Selection — first, last, strongest, or closest to the expected
+outline; not `all` — and Minimum Contrast), and fit the edges with the
+methods above. The expected shape is in the image's frame or a fixture's
+(the tool then follows the part); results are in the image's frame.
+
+- **Line:** the Expected rotated rectangle's width is the line's extent,
+  its height the search length; Calipers (10) are spread along it and
+  search towards its +y side (Outward) or the other way (Inward). The
+  fitted line points the region's way.
+- **Circle:** radial calipers centred on the Expected circle, Search
+  Length (20) long, over Sweep degrees from Start Angle (an arc), outward
+  or inward.
+- **Ellipse:** the same on rays from the Expected ellipse's centre (each
+  caliper centred where its ray meets the ellipse; radial, not normal to
+  it).
+- **Rectangle:** Calipers per side on the Expected rectangle's four sides
+  (below, right, above, left in its frame), a robust line per side; the
+  rectangle's angle is the mean of the four directions (on doubled
+  angles), its centre, width and height from the distances between
+  opposite lines; the corners are where neighbouring side lines meet. No
+  rectangle unless every side fits; **Side Status** says which did not.
+
+Caliper Width 0 shares the outline among the calipers; on curved shapes
+it is also limited so that a straight caliper across the arc biases the
+edge by at most 0.01 (a caliper of width w over an arc of radius ρ sees
+it w² / (24 ρ) further in; ρ is the circle's radius, the ellipse's
+smallest radius of curvature b² / a). Wider calipers, set explicitly,
+average more noise but carry this bias.
+
+Every find tool also outputs the edge points, how many calipers found an
+edge and the calipers placed (as rotated rectangles in the image's frame,
+drawn over the image), so a failed find shows where it looked.
+
+Tests (`find.rs`, integrated synthetic images, no noise): a line with a
+5 px notch under one caliper (the notch is an outlier, the line within
+0.05 px and 0.2°); a circle (centre and radius within 0.05 px); a rotated
+ellipse (axes within 0.1 px, angle within 0.3°); a rotated rectangle
+(centre 0.05 px, sizes 0.1 px, angle 0.1°); a blank image and a missing
+side (no geometry, statuses). No evaluation on real images yet.
+
 ## Not yet
 
-- Fits with other shapes (rectangles from four lines are a Find tool),
-  uncertainty of fitted parameters (M7), and geometric (rather than
+- Find tools in an example workflow and driven in the built desktop
+  application; an evaluation with noise and real images.
+- Uncertainty of fitted parameters (M7), and geometric (rather than
   algebraic) least squares for ellipses.

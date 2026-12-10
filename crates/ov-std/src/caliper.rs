@@ -90,6 +90,19 @@ fn place(
         )
         .with_code("invalid-region"));
     }
+    place_parts(&frame, c, length, width, theta, fixture, image)
+}
+
+/// A caliper of the given geometry in `frame`, placed in the image's pixels.
+fn place_parts(
+    frame: &str,
+    c: P,
+    length: f64,
+    width: f64,
+    theta: f64,
+    fixture: Option<&Fixture>,
+    image: &Image,
+) -> Result<(Placed, Affine2), NodeError> {
     let (sin, cos) = theta.sin_cos();
     let (mut c, mut u, mut scale) = (c, P { x: cos, y: sin }, 1.0);
     match fixture {
@@ -1264,6 +1277,166 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     Ok(())
 }
 
+// ------------------------------------------------------------------ probes
+
+/// How the calipers of a find tool look for their edge.
+#[derive(Clone, Copy)]
+pub(crate) struct ProbeSettings {
+    min_contrast: f64,
+    smoothing: f64,
+    step: f64,
+    projection_step: f64,
+    subpixel: Subpixel,
+    transition: Transition,
+    selection: Selection,
+}
+
+impl ProbeSettings {
+    /// Reads the inputs `probe_inputs` declares.
+    pub(crate) fn read(ctx: &ExecContext<'_>) -> Result<ProbeSettings, NodeError> {
+        let selection = Selection::read(ctx.input_variant("selection")?);
+        if selection == Selection::All {
+            return Err(NodeError::invalid_input(
+                "a find tool takes one edge per caliper: Selection cannot be `all`",
+            )
+            .with_code("value-out-of-range"));
+        }
+        Ok(ProbeSettings {
+            min_contrast: float_input(ctx, "min_contrast", 0.0, 1e6)?,
+            smoothing: float_input(ctx, "smoothing", 0.0, 100.0)?,
+            step: float_input(ctx, "sample_step", 0.05, 100.0)?,
+            projection_step: float_input(ctx, "projection_step", 0.05, 100.0)?,
+            subpixel: Subpixel::read(ctx.input_variant("subpixel")?),
+            transition: Transition::read(ctx.input_variant("transition")?),
+            selection,
+        })
+    }
+}
+
+/// What a find tool's caliper found.
+pub(crate) struct Probe {
+    /// The edge in the image's frame, and its signed contrast.
+    pub(crate) hit: Option<(P, f64)>,
+    /// The caliper as a `std.rotated_rectangle` in the image's frame.
+    pub(crate) region: Value,
+    /// Its search direction in the image's frame (unit).
+    pub(crate) direction: P,
+}
+
+/// One caliper (centre, search length, projection width, search angle, in
+/// `frame`), placed through the fixture when given. Samples outside the
+/// image are left out; a caliper entirely outside finds nothing.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn probe(
+    image: &Image,
+    fixture: Option<&Fixture>,
+    frame: &str,
+    center: P,
+    length: f64,
+    width: f64,
+    theta: f64,
+    set: &ProbeSettings,
+) -> Result<Probe, NodeError> {
+    if image.format() != PixelFormat::Gray8 {
+        return Err(NodeError::invalid_input(format!(
+            "the image is {:?}; calipers read gray8",
+            image.format()
+        ))
+        .with_code("unsupported-format"));
+    }
+    let (placed, to_frame) = place_parts(frame, center, length, width, theta, fixture, image)?;
+    let context = Context {
+        placed,
+        to_frame,
+        frame: image.frame().to_owned(),
+    };
+    let s = (to_frame.a * to_frame.d - to_frame.b * to_frame.c)
+        .abs()
+        .sqrt();
+    let direction = context.direction();
+    let middle = placed.at(placed.length / 2.0, 0.0);
+    let (mx, my) = to_frame.apply(middle.x, middle.y);
+    let region = Value::structure(
+        ROTATED_RECTANGLE,
+        vec![
+            f("center", point_value(mx, my, image.frame())),
+            f("width", Value::Float(placed.length * s)),
+            f("height", Value::Float(placed.width * s)),
+            f("angle", degrees_value(direction)),
+        ],
+    );
+    let direction = P {
+        x: direction.cos(),
+        y: direction.sin(),
+    };
+    let profile = match profile(
+        image,
+        &placed,
+        set.step,
+        set.projection_step,
+        set.smoothing,
+        Border::Clip,
+    ) {
+        Ok(p) => p,
+        Err(e) if e.code.as_deref() == Some("roi-outside-image") => {
+            return Ok(Probe {
+                hit: None,
+                region,
+                direction,
+            });
+        }
+        Err(e) => return Err(e),
+    };
+    let edges: Vec<Edge> = candidates(&profile, set.min_contrast, set.subpixel)
+        .into_iter()
+        .filter(|e| set.transition.accepts(e.contrast))
+        .collect();
+    let hit = select(&edges, set.selection, placed.length / 2.0, 1)
+        .first()
+        .map(|e| {
+            let p = placed.at(e.distance, 0.0);
+            let (x, y) = to_frame.apply(p.x, p.y);
+            (P { x, y }, e.contrast)
+        });
+    Ok(Probe {
+        hit,
+        region,
+        direction,
+    })
+}
+
+/// The inputs of a find tool's calipers (after its region and fixture).
+pub(crate) fn probe_inputs(definition: NodeDefinition) -> NodeDefinition {
+    definition
+        .with_input(
+            float_in("min_contrast", "Minimum Contrast", 10.0)
+                .with_description("Least gradient of an edge, gray levels per pixel."),
+        )
+        .with_input(enum_in("transition", "Transition", TRANSITION, "either"))
+        .with_input(
+            enum_in("selection", "Selection", SELECTION, "strongest").with_description(
+                "Which edge each caliper reports: first, last, strongest, or closest to the \
+                 expected shape (the caliper's middle). Not `all`.",
+            ),
+        )
+        .with_input(
+            float_in("smoothing", "Smoothing", 1.0)
+                .with_description("Gaussian σ along each caliper, pixels; 0: none.")
+                .advanced(),
+        )
+        .with_input(
+            float_in("sample_step", "Sample Step", 0.5)
+                .with_description("Pixels between samples along a caliper.")
+                .advanced(),
+        )
+        .with_input(
+            float_in("projection_step", "Projection Step", 1.0)
+                .with_description("Pixels between the samples averaged across a caliper.")
+                .advanced(),
+        )
+        .with_input(enum_in("subpixel", "Subpixel", SUBPIXEL, "centroid").advanced())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1271,42 +1444,7 @@ mod tests {
     use crate::test_support::run_node;
     use ov_core::PortId;
 
-    /// An image whose value at a point is `inside(x, y) ? hi : lo`,
-    /// integrated over each pixel: 64 × 64 samples where the pixel's corners
-    /// and centre disagree (edge positions true to 1/64 px), else uniform.
-    fn render(w: u32, h: u32, lo: f64, hi: f64, inside: impl Fn(f64, f64) -> bool) -> Image {
-        let mut data = Vec::with_capacity((w * h) as usize);
-        for y in 0..h {
-            for x in 0..w {
-                let (x0, y0) = (f64::from(x), f64::from(y));
-                let probes = [
-                    inside(x0, y0),
-                    inside(x0 + 1.0, y0),
-                    inside(x0, y0 + 1.0),
-                    inside(x0 + 1.0, y0 + 1.0),
-                    inside(x0 + 0.5, y0 + 0.5),
-                ];
-                let fraction = if probes.iter().all(|&p| p == probes[0]) {
-                    if probes[0] { 1.0 } else { 0.0 }
-                } else {
-                    let mut n = 0u32;
-                    for sy in 0..64 {
-                        for sx in 0..64 {
-                            if inside(
-                                x0 + (f64::from(sx) + 0.5) / 64.0,
-                                y0 + (f64::from(sy) + 0.5) / 64.0,
-                            ) {
-                                n += 1;
-                            }
-                        }
-                    }
-                    f64::from(n) / 4096.0
-                };
-                data.push((lo + (hi - lo) * fraction).round() as u8);
-            }
-        }
-        Image::from_vec(w, h, PixelFormat::Gray8, data).unwrap()
-    }
+    use crate::test_support::render;
 
     fn rect(cx: f64, cy: f64, length: f64, width: f64, degrees: f64, frame: &str) -> Value {
         Value::structure(

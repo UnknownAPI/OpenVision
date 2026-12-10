@@ -5747,6 +5747,1172 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Find",
+        "description": "Finds a circular edge: radial calipers on the Expected circle (or an arc of it). Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "display_name": "Find Circle",
+        "id": "std.find.circle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The expected circle; calipers sit on it.",
+            "display_name": "Expected",
+            "id": "region",
+            "type": "std.circle"
+          },
+          {
+            "default": null,
+            "description": "Places an expected shape given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 24,
+            "description": "How many calipers (per side for a rectangle), 1 to 1000.",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": "core.int"
+          },
+          {
+            "default": 20.0,
+            "description": "Length of each caliper, across the expected outline, centred on it.",
+            "display_name": "Search Length",
+            "id": "search_length",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Projection width of each caliper; 0: the outline's length shared out.",
+            "display_name": "Caliper Width",
+            "id": "caliper_width",
+            "type": "core.float"
+          },
+          {
+            "default": "outward",
+            "description": "Outward: from inside the shape (for a line: towards the region's +y side).",
+            "display_name": "Search Direction",
+            "id": "direction",
+            "type": "std.search_direction"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Where the calipers begin, degrees from the shape's x axis.",
+            "display_name": "Start Angle",
+            "id": "start_angle",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 360.0,
+            "description": "How far round the calipers go, degrees (0 to 360).",
+            "display_name": "Sweep",
+            "id": "sweep",
+            "type": "core.float"
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "",
+            "display_name": "Transition",
+            "id": "transition",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "strongest",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "display_name": "Selection",
+            "id": "selection",
+            "type": "std.edge_selection"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Gaussian σ along each caliper, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along a caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across a caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": {
+              "args": [
+                "std.circle"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edge Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edges Found",
+            "id": "found_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Find",
+        "description": "Finds an elliptical edge: calipers on rays from the Expected ellipse's centre, each centred on the ellipse. Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "display_name": "Find Ellipse",
+        "id": "std.find.ellipse",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The expected ellipse; calipers sit on it.",
+            "display_name": "Expected",
+            "id": "region",
+            "type": "std.ellipse"
+          },
+          {
+            "default": null,
+            "description": "Places an expected shape given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 36,
+            "description": "How many calipers (per side for a rectangle), 1 to 1000.",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": "core.int"
+          },
+          {
+            "default": 20.0,
+            "description": "Length of each caliper, across the expected outline, centred on it.",
+            "display_name": "Search Length",
+            "id": "search_length",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Projection width of each caliper; 0: the outline's length shared out.",
+            "display_name": "Caliper Width",
+            "id": "caliper_width",
+            "type": "core.float"
+          },
+          {
+            "default": "outward",
+            "description": "Outward: from inside the shape (for a line: towards the region's +y side).",
+            "display_name": "Search Direction",
+            "id": "direction",
+            "type": "std.search_direction"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Where the calipers begin, degrees from the shape's x axis.",
+            "display_name": "Start Angle",
+            "id": "start_angle",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 360.0,
+            "description": "How far round the calipers go, degrees (0 to 360).",
+            "display_name": "Sweep",
+            "id": "sweep",
+            "type": "core.float"
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "",
+            "display_name": "Transition",
+            "id": "transition",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "strongest",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "display_name": "Selection",
+            "id": "selection",
+            "type": "std.edge_selection"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Gaussian σ along each caliper, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along a caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across a caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Ellipse",
+            "id": "ellipse",
+            "type": {
+              "args": [
+                "std.ellipse"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edge Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edges Found",
+            "id": "found_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Find",
+        "description": "Finds a straight edge: calipers spread along the Expected rectangle's width, each searching across it (its height). Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "display_name": "Find Line",
+        "id": "std.find.line",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The line runs along its width; its height is the search length.",
+            "display_name": "Expected",
+            "id": "region",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "default": null,
+            "description": "Places an expected shape given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 10,
+            "description": "How many calipers (per side for a rectangle), 1 to 1000.",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Projection width of each caliper; 0: the outline's length shared out.",
+            "display_name": "Caliper Width",
+            "id": "caliper_width",
+            "type": "core.float"
+          },
+          {
+            "default": "outward",
+            "description": "Outward: from inside the shape (for a line: towards the region's +y side).",
+            "display_name": "Search Direction",
+            "id": "direction",
+            "type": "std.search_direction"
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "",
+            "display_name": "Transition",
+            "id": "transition",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "strongest",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "display_name": "Selection",
+            "id": "selection",
+            "type": "std.edge_selection"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Gaussian σ along each caliper, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along a caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across a caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": {
+              "args": [
+                "std.line2d"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edge Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edges Found",
+            "id": "found_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Find",
+        "description": "Finds a rectangular outline: calipers on each side of the Expected rectangle, a robust line per side, the rectangle (centre, width, height, angle: the sides' mean direction) and the corners where the side lines meet. No rectangle unless all four sides fit; Side Status says which failed. Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "display_name": "Find Rectangle",
+        "id": "std.find.rectangle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The expected rectangle; calipers sit on its sides.",
+            "display_name": "Expected",
+            "id": "region",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "default": null,
+            "description": "Places an expected shape given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 6,
+            "description": "How many calipers (per side for a rectangle), 1 to 1000.",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": "core.int"
+          },
+          {
+            "default": 20.0,
+            "description": "Length of each caliper, across the expected outline, centred on it.",
+            "display_name": "Search Length",
+            "id": "search_length",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Projection width of each caliper; 0: the outline's length shared out.",
+            "display_name": "Caliper Width",
+            "id": "caliper_width",
+            "type": "core.float"
+          },
+          {
+            "default": "outward",
+            "description": "Outward: from inside the shape (for a line: towards the region's +y side).",
+            "display_name": "Search Direction",
+            "id": "direction",
+            "type": "std.search_direction"
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "",
+            "display_name": "Transition",
+            "id": "transition",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "strongest",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "display_name": "Selection",
+            "id": "selection",
+            "type": "std.edge_selection"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Gaussian σ along each caliper, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along a caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across a caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Rectangle",
+            "id": "rectangle",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Sides",
+            "id": "sides",
+            "type": {
+              "args": [
+                "std.line2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Side Status",
+            "id": "side_status",
+            "type": {
+              "args": [
+                "std.fit_status"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Corners",
+            "id": "corners",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edge Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edges Found",
+            "id": "found_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Calipers",
+            "id": "calipers",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Fitting",
         "description": "Fits a circle (geometric distances; collinear points are degenerate) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
         "display_name": "Fit Circle",
@@ -17707,6 +18873,35 @@
       "kind": "struct",
       "overlay": "editable",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "outward",
+      "description": "Which way a find tool's calipers search across the expected outline.",
+      "display_name": "Search Direction",
+      "id": "std.search_direction",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "From inside the shape out (a line: towards its +y side).",
+          "display_name": "Outward",
+          "id": "outward"
+        },
+        {
+          "description": "From outside the shape in.",
+          "display_name": "Inward",
+          "id": "inward"
+        }
+      ]
     },
     {
       "capabilities": {
