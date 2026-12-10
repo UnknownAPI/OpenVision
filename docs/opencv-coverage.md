@@ -7,7 +7,7 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Awaiting type support | Planned | Excluded | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | core | 220 | 336 | 52 | 19 | 0 | 12 | 1 | 52 | 136 |
-| imgproc | 125 | 146 | 8 | 21 | 1 | 5 | 23 | 11 | 64 |
+| imgproc | 125 | 146 | 8 | 21 | 16 | 5 | 8 | 11 | 64 |
 
 ## Modules awaiting binding
 
@@ -121,24 +121,24 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::GaussianBlur` | generated | `opencv.imgproc.gaussian_blur` |  |
 | `imgproc::HoughCircles` | planned |  | M6-G geometry results |
 | `imgproc::HoughLines` | planned |  | M6-G geometry results |
-| `imgproc::HuMoments` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::HuMoments` | supported | `opencv.imgproc.contour_moments` | the seven invariants of a polygon's moments |
 | `imgproc::Laplacian` | generated | `opencv.imgproc.laplacian` |  |
 | `imgproc::Scharr` | generated | `opencv.imgproc.scharr` |  |
 | `imgproc::Sobel` | generated | `opencv.imgproc.sobel` |  |
 | `imgproc::adaptiveThreshold` | generated | `opencv.imgproc.adaptive_threshold` |  |
-| `imgproc::approxPolyDP` | planned |  | M6-E contour processing on typed geometry |
-| `imgproc::arcLength` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::approxPolyDP` | supported | `opencv.imgproc.approximate_polygon` | float points (f32) in the polygon's frame |
+| `imgproc::arcLength` | supported | `opencv.imgproc.arc_length` |  |
 | `imgproc::arrowedLine` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::bilateralFilter` | generated | `opencv.imgproc.bilateral_filter` |  |
 | `imgproc::blur` | generated | `opencv.imgproc.box_blur` |  |
 | `imgproc::boundingRect` | planned |  | M6-E contour processing on typed geometry |
 | `imgproc::calcHist` | awaiting type |  | histograms as arrays; OpenVision has its own histogram analysis (ov-session) for display |
 | `imgproc::circle` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
-| `imgproc::connectedComponents` | planned |  | M6-E segmentation: label maps (gray32s) with typed component results |
-| `imgproc::connectedComponentsWithStats` | planned |  | M6-E segmentation: typed component statistics |
-| `imgproc::contourArea` | planned |  | M6-E contour processing on typed geometry |
-| `imgproc::convexHull` | planned |  | M6-E contour processing on typed geometry |
-| `imgproc::convexityDefects` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::connectedComponents` | supported | `opencv.imgproc.connected_components` | 8-bit mask; labels renumbered to the scan order of first pixels (OpenCV block labellers number otherwise); CV_32S labels; the algorithm choice (ccltype) is not offered |
+| `imgproc::connectedComponentsWithStats` | supported | `opencv.imgproc.connected_components` | statistics as typed lists (pixel counts, bounds in the frame, centroids at pixel centres in the frame) |
+| `imgproc::contourArea` | supported | `opencv.imgproc.contour_area` | not oriented |
+| `imgproc::convexHull` | supported | `opencv.imgproc.convex_hull` | points returned (not indices); counter-clockwise order as OpenCV gives it |
+| `imgproc::convexityDefects` | planned |  | needs integer contours and hull indices; planned with contour defects on std.contour |
 | `imgproc::createCLAHE` | generated | `opencv.imgproc.clahe` |  |
 | `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only |
 | `imgproc::dilate` | generated | `opencv.imgproc.dilate` |  |
@@ -151,22 +151,22 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::fillConvexPoly` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::fillPoly` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::filter2D` | generated, partial | `opencv.imgproc.convolve_3x3` | 3 × 3 kernels from nine parameters; larger kernels await a Matrix input |
-| `imgproc::findContours` | planned |  | M6-E contours: typed contour collections with hierarchy |
-| `imgproc::fitEllipse` | planned |  | M6-E contour processing on typed geometry |
-| `imgproc::fitLine` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::findContours` | supported | `opencv.imgproc.find_contours` | 8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame |
+| `imgproc::fitEllipse` | partial | `opencv.imgproc.fit_ellipse` | there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered |
+| `imgproc::fitLine` | supported | `opencv.imgproc.fit_line` | 2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction |
 | `imgproc::floodFill` | planned |  | M6-E segmentation |
 | `imgproc::getAffineTransform` | awaiting type |  | returns an affine matrix: Matrix type (M6-F) |
 | `imgproc::getPerspectiveTransform` | awaiting type |  | returns a homography: Matrix type (M6-F) |
 | `imgproc::grabCut` | planned |  | M6-E segmentation |
 | `imgproc::line` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
-| `imgproc::matchShapes` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::matchShapes` | supported | `opencv.imgproc.match_shapes` | polygons only (not images) |
 | `imgproc::matchTemplate` | planned |  | M6-F pattern matching |
 | `imgproc::medianBlur` | generated | `opencv.imgproc.median_blur` |  |
-| `imgproc::minAreaRect` | planned |  | M6-E contour processing on typed geometry |
-| `imgproc::minEnclosingCircle` | planned |  | M6-E contour processing on typed geometry |
-| `imgproc::moments` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::minAreaRect` | supported | `opencv.imgproc.min_area_rectangle` | normalised: width the longer side, angle in (-90, 90] |
+| `imgproc::minEnclosingCircle` | supported | `opencv.imgproc.min_enclosing_circle` |  |
+| `imgproc::moments` | supported | `opencv.imgproc.contour_moments` | moments of polygons (not of raster images); m00, centroid, mu20, mu11, mu02 |
 | `imgproc::morphologyEx` | generated | `opencv.imgproc.morphology` |  |
-| `imgproc::pointPolygonTest` | planned |  | M6-E contour processing on typed geometry |
+| `imgproc::pointPolygonTest` | supported | `opencv.imgproc.point_in_polygon` | always measures the signed distance |
 | `imgproc::polylines` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::putText` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::pyrDown` | generated | `opencv.imgproc.pyramid_down` |  |

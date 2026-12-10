@@ -17,6 +17,9 @@ ov-core.workspace = true
 opencv = { version = "0.102", default-features = false, features = ["imgproc"], optional = true }
 
 [dev-dependencies]
+# Tests load the standard library the extension requires; the extension
+# itself depends on ov-core only.
+ov-std.workspace = true
 # The generator (tools/codegen.rs) runs as a test; not a dependency of the
 # extension itself.
 serde.workspace = true

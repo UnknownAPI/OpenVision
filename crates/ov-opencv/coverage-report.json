@@ -832,8 +832,12 @@
           "status": "not assessed"
         },
         "HuMoments": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.contour_moments"
+          ],
+          "parameters": "the seven invariants of a polygon's moments",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "Laplacian": {
           "nodes": [
@@ -875,15 +879,22 @@
           "status": "not assessed"
         },
         "approxPolyDP": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.approximate_polygon"
+          ],
+          "parameters": "float points (f32) in the polygon's frame",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "approxPolyN": {
           "status": "not assessed"
         },
         "arcLength": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.arc_length"
+          ],
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "arrowedLine": {
           "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
@@ -935,26 +946,42 @@
           "status": "not assessed"
         },
         "connectedComponents": {
-          "reason": "M6-E segmentation: label maps (gray32s) with typed component results",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.connected_components"
+          ],
+          "parameters": "8-bit mask; labels renumbered to the scan order of first pixels (OpenCV block labellers number otherwise); CV_32S labels; the algorithm choice (ccltype) is not offered",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "connectedComponentsWithStats": {
-          "reason": "M6-E segmentation: typed component statistics",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.connected_components"
+          ],
+          "parameters": "statistics as typed lists (pixel counts, bounds in the frame, centroids at pixel centres in the frame)",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "contourArea": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.contour_area"
+          ],
+          "parameters": "not oriented",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "convertMaps": {
           "status": "not assessed"
         },
         "convexHull": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.convex_hull"
+          ],
+          "parameters": "points returned (not indices); counter-clockwise order as OpenCV gives it",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "convexityDefects": {
-          "reason": "M6-E contour processing on typed geometry",
+          "reason": "needs integer contours and hull indices; planned with contour defects on std.contour",
           "status": "planned"
         },
         "cornerEigenValsAndVecs": {
@@ -1059,15 +1086,23 @@
           "status": "generated, partial"
         },
         "findContours": {
-          "reason": "M6-E contours: typed contour collections with hierarchy",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.find_contours"
+          ],
+          "parameters": "8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "findContoursLinkRuns": {
           "status": "not assessed"
         },
         "fitEllipse": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.fit_ellipse"
+          ],
+          "reason": "there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered",
+          "status": "partial",
+          "strategy": "custom adapter"
         },
         "fitEllipseAMS": {
           "status": "not assessed"
@@ -1076,8 +1111,12 @@
           "status": "not assessed"
         },
         "fitLine": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.fit_line"
+          ],
+          "parameters": "2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "floodFill": {
           "reason": "M6-E segmentation",
@@ -1151,8 +1190,12 @@
           "status": "not assessed"
         },
         "matchShapes": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.match_shapes"
+          ],
+          "parameters": "polygons only (not images)",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "matchTemplate": {
           "reason": "M6-F pattern matching",
@@ -1165,12 +1208,19 @@
           "status": "generated"
         },
         "minAreaRect": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.min_area_rectangle"
+          ],
+          "parameters": "normalised: width the longer side, angle in (-90, 90]",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "minEnclosingCircle": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.min_enclosing_circle"
+          ],
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "minEnclosingConvexPolygon": {
           "status": "not assessed"
@@ -1179,8 +1229,12 @@
           "status": "not assessed"
         },
         "moments": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.contour_moments"
+          ],
+          "parameters": "moments of polygons (not of raster images); m00, centroid, mu20, mu11, mu02",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "morphologyDefaultBorderValue": {
           "status": "not assessed"
@@ -1198,8 +1252,12 @@
           "status": "not assessed"
         },
         "pointPolygonTest": {
-          "reason": "M6-E contour processing on typed geometry",
-          "status": "planned"
+          "nodes": [
+            "opencv.imgproc.point_in_polygon"
+          ],
+          "parameters": "always measures the signed distance",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "polylines": {
           "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",

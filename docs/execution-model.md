@@ -147,7 +147,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 
 | Code | Kind | Raised by | Meaning |
 | --- | --- | --- | --- |
-| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`); OpenCV two-image nodes | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain, or two images combined pixel by pixel are placed differently in their frame |
+| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`); OpenCV two-image nodes; `std.segment.blobs` (intensity image); OpenCV contour nodes (a polygon with vertices of several frames, a point not in the polygon's frame) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain, or two images combined pixel by pixel are placed differently in their frame |
 | `format-mismatch` | invalid_input | OpenCV two-image nodes (`opencv.core.add`, `absolute_difference`, `bitwise_and` …) | the two images have different pixel formats; nothing is converted |
 | `size-mismatch` | invalid_input | OpenCV two-image nodes, `std.segment.blobs` (intensity image) | the two images have different sizes; nothing is resampled |
 | `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
@@ -166,6 +166,8 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `unsupported-pixel-format` | invalid_input | OpenCV nodes (`opencv.*`) | the image's pixel format is not one the node takes; it is never converted silently |
 | `invalid-kernel-size` | invalid_input | OpenCV nodes with odd kernels (`opencv.imgproc.gaussian_blur`, `median_blur`, `adaptive_threshold`, `sobel`, `laplacian`) | the kernel size is even |
 | `invalid-range` | invalid_input | `opencv.core.in_range`, `std.segment.blobs` | Lower is above Upper; a filter minimum is above its maximum |
+| `too-few-points` | invalid_input | OpenCV contour nodes (`opencv.imgproc.fit_ellipse` needs 5, `fit_line` 2, `match_shapes` 3, others 1) | the polygon has fewer vertices than the operation needs |
+| `invalid-geometry` | invalid_input | OpenCV contour nodes | a vertex is not finite, or no ellipse or line fits the points |
 | `invalid-channel` | invalid_input | `opencv.core.extract_channel` | the alpha channel of an rgb8 image |
 | `invalid-distance-mask` | invalid_input | `opencv.imgproc.distance_transform` | the precise mask with a metric other than Euclidean |
 | `invalid-derivative-order` | invalid_input | `opencv.imgproc.sobel` | both orders are 0, an order is not below the kernel size, or above 2 with a kernel size of 1 |
@@ -185,7 +187,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `overlay-not-renderable` | invalid_input | `std.draw.render` | an overlay cannot be rendered into the image: text (unless omitted explicitly), another frame, a raster of another acquisition, a float image (ADR 0033) |
 | `raster-overlay-limit` | (problem of a raster overlay, not an error) | session presenting a run | more raster overlays than a run stores (32, 256 MiB); the raster is listed without handles (ADR 0033) |
 | `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
-| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a `gray16`, `gray32s` or `gray32f` image |
+| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert`, `std.segment.*` | the node needs 8-bit channels and received a `gray16`, `gray32s` or `gray32f` image; a segmentation node received a mask that is not gray8, a label image that is not integer, or a multi-channel intensity image |
 | `unsupported-interpolation` | invalid_input | `std.image.resize`, `std.image.rotate`, other resampling nodes | bilinear interpolation of a `gray32s` image (a label map) would invent labels; use nearest |
 | `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
 | `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |

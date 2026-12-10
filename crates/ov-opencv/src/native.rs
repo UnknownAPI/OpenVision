@@ -139,6 +139,7 @@ mod tests {
 
     fn run(inputs: &[(&'static str, Value)]) -> Result<Image, NodeError> {
         let mut registry = Registry::with_core().unwrap();
+        registry.load(&ov_std::StdExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let registered = registry
             .node(&NodeTypeId::from_static("opencv.imgproc.canny"))

@@ -14,6 +14,8 @@
 
 #[cfg(feature = "native")]
 mod adapter;
+#[cfg(feature = "native")]
+mod contours;
 // Written by tools/codegen.rs from nodes.json (docs/opencv-node-generation.md).
 #[rustfmt::skip]
 mod generated;
@@ -76,10 +78,17 @@ impl Extension for OpenCvExtension {
         }
     }
 
+    /// Contour and component nodes produce the standard library's shared
+    /// segmentation and geometry types (ADR 0038).
+    fn requires(&self) -> Vec<ExtensionId> {
+        vec![ExtensionId::from_static("openvision.std")]
+    }
+
     fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
         #[cfg(feature = "native")]
         {
             native::register(registrar);
+            contours::register(registrar);
             generated::register(registrar);
         }
         let capability = match backend() {
@@ -110,6 +119,7 @@ mod tests {
     #[test]
     fn the_extension_loads_and_says_which_backend_it_calls() {
         let mut registry = Registry::with_core().unwrap();
+        registry.load(&ov_std::StdExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let manifest = OpenCvExtension.manifest();
         assert_eq!(manifest.id.as_str(), EXTENSION_ID);
@@ -125,6 +135,7 @@ mod tests {
     #[test]
     fn the_opencv_capability_is_declared_in_every_build() {
         let mut registry = Registry::with_core().unwrap();
+        registry.load(&ov_std::StdExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let declared = registry.capabilities_of(&ExtensionId::from_static(EXTENSION_ID));
         assert_eq!(declared.len(), 1);
@@ -177,6 +188,7 @@ mod tests {
         let listed: BTreeSet<String> = NODE_TYPES.iter().map(|id| (*id).to_owned()).collect();
         assert_eq!(listed, supported);
         let mut registry = Registry::with_core().unwrap();
+        registry.load(&ov_std::StdExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let registered: BTreeSet<String> = registry
             .nodes()

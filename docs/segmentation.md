@@ -79,3 +79,43 @@ left to right, top to bottom; ties by label) and keeps at most Max Count.
 Rejected regions are listed only when Keep Rejected is on, so production
 runs keep nothing they do not publish. `std.segment.select` makes the mask
 of the kept blobs.
+
+## With OpenCV
+
+The OpenCV extension (`--features opencv`) adds custom adapters that
+produce the same types (`crates/ov-opencv/src/contours.rs`; tests in
+`crates/ov-opencv/tests/contours.rs`):
+
+| Node | OpenCV | Result |
+| --- | --- | --- |
+| `opencv.imgproc.connected_components` | `connectedComponentsWithStats` | the label image, renumbered to the scan order above (OpenCV's block labellers number otherwise; the test checks both agree exactly on random masks), pixel counts, bounds and centroids in the frame |
+| `opencv.imgproc.find_contours` | `findContours` | `List<std.contour>`: outer boundaries only, the full tree, or two levels; points are boundary pixel centres in the frame; a contour's parent is the boundary around it, holes have odd depth |
+| `opencv.imgproc.approximate_polygon` | `approxPolyDP` | a polygon within Accuracy of the original |
+| `opencv.imgproc.convex_hull` | `convexHull` | a polygon |
+| `opencv.imgproc.min_area_rectangle` | `minAreaRect` | `std.rotated_rectangle`, width the longer side, angle in (−90°, 90°] |
+| `opencv.imgproc.min_enclosing_circle` | `minEnclosingCircle` | `std.circle` |
+| `opencv.imgproc.fit_ellipse` | `fitEllipse` | the ellipse's bounding `std.rotated_rectangle` (no ellipse type yet) |
+| `opencv.imgproc.fit_line` | `fitLine` | `std.line2d`, unit direction with x ≥ 0; robust metrics |
+| `opencv.imgproc.contour_moments` | `moments`, `HuMoments` | area, centroid, second central moments, Hu invariants |
+| `opencv.imgproc.match_shapes` | `matchShapes` | a distance, 0 for the same shape |
+| `opencv.imgproc.point_in_polygon` | `pointPolygonTest` | inside (edge included) and signed distance |
+| `opencv.imgproc.contour_area`, `arc_length` | `contourArea`, `arcLength` | area and length of a polygon |
+
+A contour or a blob converts implicitly to its outline polygon, so every
+polygon node takes one. Geometry passes through OpenCV as 32-bit floats:
+about seven significant digits (0.001 at 10 000 frame units).
+
+Contour conventions:
+
+- **Closure**: every contour is closed; a single pixel is a one-point
+  contour with no area and no length.
+- **Orientation**: the order of points is OpenCV's (outer boundaries and
+  hole boundaries run in opposite directions); areas are unsigned.
+- **Holes and nesting**: with `tree`, depth 0 is an outer boundary, 1 a
+  hole in it, 2 a region inside that hole, and so on; `two_level` makes a
+  region inside a hole an outer boundary again; `external` gives depth 0
+  only.
+- **Precision**: points are exact pixel centres; with `simple` or Teh-Chin
+  approximation, only corner and dominant points are kept.
+- **Order**: the order OpenCV returns, deterministic for one OpenCV version
+  and input; it is not a part identity.

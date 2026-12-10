@@ -278,6 +278,7 @@ pub fn run_outputs(
     params: &[(&str, Value)],
 ) -> Result<Vec<(PortId, Value)>, NodeError> {
     let mut registry = Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
     registry.load(&OpenCvExtension).unwrap();
     let registered = registry.node(&NodeTypeId::new(node).unwrap()).unwrap();
     let mut instance = registered.factory.create().unwrap();

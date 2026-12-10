@@ -1257,6 +1257,14 @@ pub(crate) fn register(r: &mut Registrar) {
     ));
     r.register_overlay(OverlayDefinition::new(BLOB, blob_overlay));
     r.register_overlay(OverlayDefinition::new(CONTOUR, contour_overlay));
+    // A contour or a blob is usable wherever a polygon is: its outline.
+    let outline = |value: &Value| {
+        field(value, "outline")
+            .cloned()
+            .ok_or_else(|| NodeError::internal("no outline"))
+    };
+    r.register_conversion(CONTOUR, POLYGON, true, outline);
+    r.register_conversion(BLOB, POLYGON, true, outline);
 
     let blob_list = || Type::list(BLOB.into());
     r.register_node(
@@ -1993,6 +2001,30 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code.as_deref(), Some("invalid-range"));
+    }
+
+    #[test]
+    fn a_blob_is_a_polygon_where_one_is_expected() {
+        let m = mask(5, 5, |x, y| (1..4).contains(&x) && (1..4).contains(&y));
+        let out = run_node("std.segment.blobs", &[("labels", Value::Image(m))]).unwrap();
+        let blob = output(&out, "blobs").as_list().unwrap().items()[0].clone();
+        let mut registry = ov_core::Registry::with_core().unwrap();
+        registry.load(&crate::StdExtension).unwrap();
+        let polygon = registry
+            .conversion(&BLOB, &POLYGON)
+            .unwrap()
+            .apply(&blob)
+            .unwrap();
+        assert_eq!(polygon.value_type(), Type::from(POLYGON));
+        assert_eq!(
+            field(&polygon, "vertices")
+                .unwrap()
+                .as_list()
+                .unwrap()
+                .items()
+                .len(),
+            8
+        );
     }
 
     #[test]

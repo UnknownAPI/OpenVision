@@ -478,14 +478,29 @@
     {
       "module": "imgproc",
       "operation": "approxPolyDP",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.approximate_polygon",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "float points (f32) in the polygon's frame",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "polygons_are_simplified_and_hulled"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "arcLength",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.arc_length",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
     },
     {
       "module": "imgproc",
@@ -531,32 +546,65 @@
     {
       "module": "imgproc",
       "operation": "connectedComponents",
-      "status": "planned",
-      "reason": "M6-E segmentation: label maps (gray32s) with typed component results"
+      "node": "opencv.imgproc.connected_components",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "8-bit mask; labels renumbered to the scan order of first pixels (OpenCV block labellers number otherwise); CV_32S labels; the algorithm choice (ccltype) is not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "opencv_labels_regions_exactly_as_the_standard_library_does",
+        "components_are_placed_in_the_frame_of_a_crop"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "connectedComponentsWithStats",
-      "status": "planned",
-      "reason": "M6-E segmentation: typed component statistics"
+      "node": "opencv.imgproc.connected_components",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "statistics as typed lists (pixel counts, bounds in the frame, centroids at pixel centres in the frame)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "opencv_labels_regions_exactly_as_the_standard_library_does"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "contourArea",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.contour_area",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "not oriented",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "convexHull",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.convex_hull",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "points returned (not indices); counter-clockwise order as OpenCV gives it",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "polygons_are_simplified_and_hulled"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "convexityDefects",
       "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "reason": "needs integer contours and hull indices; planned with contour defects on std.contour"
     },
     {
       "module": "imgproc",
@@ -591,20 +639,45 @@
     {
       "module": "imgproc",
       "operation": "findContours",
-      "status": "planned",
-      "reason": "M6-E contours: typed contour collections with hierarchy"
+      "node": "opencv.imgproc.find_contours",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "contours_keep_their_nesting",
+        "contour_outlines_are_pixel_centres_in_the_frame"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "fitEllipse",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.fit_ellipse",
+      "status": "partial",
+      "strategy": "custom adapter",
+      "reason": "there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "rectangles_circles_and_ellipses_are_recovered"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "fitLine",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.fit_line",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "lines_are_fitted_with_a_canonical_direction_and_robustly"
+      ]
     },
     {
       "module": "imgproc",
@@ -645,8 +718,16 @@
     {
       "module": "imgproc",
       "operation": "HuMoments",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.contour_moments",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "the seven invariants of a polygon's moments",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
     },
     {
       "module": "imgproc",
@@ -657,8 +738,16 @@
     {
       "module": "imgproc",
       "operation": "matchShapes",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.match_shapes",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "polygons only (not images)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "shapes_match_whatever_their_position_scale_and_rotation"
+      ]
     },
     {
       "module": "imgproc",
@@ -669,26 +758,57 @@
     {
       "module": "imgproc",
       "operation": "minAreaRect",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.min_area_rectangle",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "normalised: width the longer side, angle in (-90, 90]",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "rectangles_circles_and_ellipses_are_recovered"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "minEnclosingCircle",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.min_enclosing_circle",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "rectangles_circles_and_ellipses_are_recovered"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "moments",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.contour_moments",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "moments of polygons (not of raster images); m00, centroid, mu20, mu11, mu02",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "moments_areas_and_lengths_of_a_polygon"
+      ]
     },
     {
       "module": "imgproc",
       "operation": "pointPolygonTest",
-      "status": "planned",
-      "reason": "M6-E contour processing on typed geometry"
+      "node": "opencv.imgproc.point_in_polygon",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "always measures the signed distance",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "points_are_tested_against_polygons_of_their_frame"
+      ]
     },
     {
       "module": "imgproc",
