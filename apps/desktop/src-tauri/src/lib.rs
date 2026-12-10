@@ -800,6 +800,7 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
     registry.load(&ov_ext_example::ExampleExtension)?;
     registry.load(&ov_ext_example::ExampleSpatialExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
+    registry.load(&ov_codes::CodesExtension)?;
     Ok(registry)
 }
 

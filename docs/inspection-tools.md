@@ -167,3 +167,29 @@ Limits (all three width tools): straight calipers (a bead on a tight
 curve is measured across the chord's normal); widths in frame units — a
 calibration is applied downstream (`std.measure.*`); one pair per
 caliper.
+
+## Presence and assembly — `std.inspect.presence`
+
+Checks the components of an assembly. Regions are the expected places of
+the components (rotated rectangles, in the image's frame or a fixture's;
+a fixture moves, turns and scales them). For each, the measure over the
+image pixels whose centres lie inside it — Mean Intensity, or Foreground
+Ratio (share above Threshold) — decides:
+
+- **present**: within Present Minimum..Present Maximum;
+- **absent**: outside it;
+- **unknown**: less than Minimum Coverage of the region lies on the image
+  (coverage: pixels inside over the pixels the region covers).
+
+Outputs every component (`std.presence_item`: index, state, value,
+coverage, region in the image's frame; absent ones draw crossed out),
+the three counts and Complete (every component present). Unknown is
+never counted as present.
+
+Tests: a board with three of four components (states in order, the
+mean of a present one exactly its gray level); the foreground ratio and
+a region half off the image (`unknown`); the board turned 25° and moved,
+checked through a fixture, and refused without it (`frame-mismatch`).
+Assembly checks that need more than a gray-level measure compose the
+other tools per region (a pattern match, a blob count, a code read) in a
+For Each over the regions.

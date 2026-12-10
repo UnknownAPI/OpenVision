@@ -27,6 +27,7 @@ ov-session.workspace = true
 ov-std.workspace = true
 ov-ext-example.workspace = true
 ov-opencv.workspace = true
+ov-codes.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

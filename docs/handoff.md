@@ -312,7 +312,11 @@ Next:
 - **Surface, gaps, bead done:** `std.inspect.surface`, `gaps`, `bead`
   (docs/inspection-tools.md); caliper pair rules shared (`choose_pair`,
   `probe_pair`).
-- **Next:** presence and assembly, code reading (library evaluation).
+- **Presence and code reading done:** `std.inspect.presence`; extension
+  `openvision.codes` (`crates/ov-codes`, rxing; ADR 0044,
+  docs/code-reading.md), loaded by CLI, MCP and desktop.
+- **Next:** inspectors and diagnostic levels for the M6 tools, the
+  extension proof, the industrial demonstration, M6-H benchmarks.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

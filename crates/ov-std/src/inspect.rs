@@ -1,6 +1,6 @@
 //! Inspection tools built from reusable operations (M6-H): golden-image
-//! comparison, surface inspection, distributed gap measurement and bead
-//! inspection. See
+//! comparison, surface inspection, distributed gap measurement, bead
+//! inspection and presence (assembly) checks. See
 //! docs/inspection-tools.md.
 //!
 //! The tools report evidence — difference images, defect masks, defect
@@ -33,6 +33,9 @@ pub const BRIGHTNESS: TypeId = TypeId::from_static("std.golden_brightness");
 pub const DEVIATION: TypeId = TypeId::from_static("std.deviation_polarity");
 pub const DEFECT: TypeId = TypeId::from_static("std.defect");
 pub const SURFACE_STATISTICS: TypeId = TypeId::from_static("std.surface_statistics");
+pub const PRESENCE: TypeId = TypeId::from_static("std.presence_item");
+pub const PRESENCE_STATE: TypeId = TypeId::from_static("std.presence_state");
+pub const PRESENCE_MEASURE: TypeId = TypeId::from_static("std.presence_measure");
 pub const WIDTH_SAMPLE: TypeId = TypeId::from_static("std.width_sample");
 pub const WIDTH_STATISTICS: TypeId = TypeId::from_static("std.width_statistics");
 pub const PATH_SEGMENT: TypeId = TypeId::from_static("std.path_segment");
@@ -751,6 +754,410 @@ fn register_surface(r: &mut Registrar) {
     r.register_node(node, stateless(surface));
 }
 
+// ---------------------------------------------------------------- presence
+
+/// One expected component: its measure over the region's pixels.
+struct Presence {
+    /// The region in the image's frame.
+    region: Value,
+    value: Option<f64>,
+    /// Pixels of the region inside the image over pixels it covers.
+    coverage: f64,
+    state: &'static str,
+}
+
+/// Measures a rotated rectangle (in its own frame, placed through the
+/// fixture) over the image's pixel centres inside it.
+#[allow(clippy::too_many_arguments)]
+fn presence_of(
+    image: &Image,
+    fixture: Option<&Fixture>,
+    region: &Value,
+    foreground: Option<f64>,
+    range: (f64, f64),
+    min_coverage: f64,
+) -> Result<Presence, NodeError> {
+    let center = field(region, "center")?;
+    let frame = text(field(center, "frame")?)?;
+    let mut c = as_p(center)?;
+    let (mut w, mut h) = (
+        number(field(region, "width")?)?,
+        number(field(region, "height")?)?,
+    );
+    let mut theta = field(region, "angle")?
+        .as_quantity()
+        .map(|a| a.base_value())
+        .ok_or_else(|| NodeError::internal("no angle"))?;
+    if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
+        return Err(
+            NodeError::invalid_input("a region needs a positive width and height")
+                .with_code("invalid-region"),
+        );
+    }
+    match fixture {
+        Some(fixture) => {
+            let pose = fixture.pose_for(image)?;
+            if pose.from != frame {
+                return Err(NodeError::invalid_input(format!(
+                    "the region is in frame `{frame}` but the fixture places `{}`",
+                    pose.from
+                ))
+                .with_code("frame-mismatch"));
+            }
+            c = pose.point(c);
+            theta += pose.theta;
+            w *= pose.scale;
+            h *= pose.scale;
+        }
+        None if frame == image.frame() => {}
+        None => {
+            return Err(NodeError::invalid_input(format!(
+                "the region is in frame `{frame}` but the image is in `{}`; give the \
+                 fixture that places it",
+                image.frame()
+            ))
+            .with_code("frame-mismatch"));
+        }
+    }
+    // Image frame → pixels; the image's pixels as squares of side `pixel`.
+    let spatial = &image.spatial().to_frame;
+    let to_pixels = spatial.inverse().ok_or_else(|| {
+        NodeError::invalid_input("the image's pixel mapping cannot be inverted")
+            .with_code("pixel-mapping-unsupported")
+    })?;
+    let pixel_area = spatial.determinant().abs();
+    let (sin, cos) = theta.sin_cos();
+    let corners: Vec<(f64, f64)> = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .iter()
+        .map(|(a, b)| {
+            let (dx, dy) = (a * w / 2.0, b * h / 2.0);
+            to_pixels.apply(c.x + dx * cos - dy * sin, c.y + dx * sin + dy * cos)
+        })
+        .collect();
+    let (x0, x1) = corners
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
+            (a.min(p.0), b.max(p.0))
+        });
+    let (y0, y1) = corners
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
+            (a.min(p.1), b.max(p.1))
+        });
+    let (iw, ih) = (f64::from(image.width()), f64::from(image.height()));
+    let (mut n, mut sum) = (0u64, 0.0f64);
+    let (sx0, sx1) = (x0.floor().max(0.0), x1.ceil().min(iw));
+    let (sy0, sy1) = (y0.floor().max(0.0), y1.ceil().min(ih));
+    let mut y = sy0;
+    while y < sy1 {
+        let row = image.row(y as usize);
+        let mut x = sx0;
+        while x < sx1 {
+            let (fx, fy) = spatial.apply(x + 0.5, y + 0.5);
+            let (dx, dy) = (fx - c.x, fy - c.y);
+            let (u, v) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+            if u.abs() <= w / 2.0 && v.abs() <= h / 2.0 {
+                let level = f64::from(row[x as usize]);
+                sum += match foreground {
+                    Some(t) => f64::from(u8::from(level > t)),
+                    None => level,
+                };
+                n += 1;
+            }
+            x += 1.0;
+        }
+        y += 1.0;
+    }
+    let expected = (w * h / pixel_area).max(1.0);
+    let coverage = (n as f64 / expected).min(1.0);
+    let value = (n > 0).then(|| sum / n as f64);
+    let state = match value {
+        _ if coverage < min_coverage => "unknown",
+        Some(v) if (range.0..=range.1).contains(&v) => "present",
+        Some(_) => "absent",
+        None => "unknown",
+    };
+    let region = Value::structure(
+        ROTATED_RECTANGLE,
+        vec![
+            f(
+                "center",
+                crate::fitting::point_value(c.x, c.y, image.frame()),
+            ),
+            f("width", Value::Float(w)),
+            f("height", Value::Float(h)),
+            f("angle", crate::quantities::degrees_value(theta)),
+        ],
+    );
+    Ok(Presence {
+        region,
+        value,
+        coverage,
+        state,
+    })
+}
+
+fn presence(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let image: Image = ctx.input("image")?;
+    gray(&image, "the image")?;
+    let fixture = read_fixture(ctx)?;
+    let low: f64 = ctx.input("present_min")?;
+    let high: f64 = ctx.input("present_max")?;
+    let threshold: f64 = ctx.input("threshold")?;
+    let min_coverage: f64 = ctx.input("min_coverage")?;
+    if !(low.is_finite() && high.is_finite() && low <= high) {
+        return Err(
+            NodeError::invalid_input("Present Minimum is above Present Maximum")
+                .with_code("invalid-range"),
+        );
+    }
+    if !(0.0..=1.0).contains(&min_coverage) || !(0.0..=255.0).contains(&threshold) {
+        return Err(NodeError::invalid_input(
+            "Minimum Coverage must be 0 to 1 and Threshold 0 to 255",
+        )
+        .with_code("value-out-of-range"));
+    }
+    let foreground = match ctx.input_variant("measure")? {
+        "foreground_ratio" => Some(threshold),
+        _ => None,
+    };
+    let regions = ctx
+        .input_value("regions")?
+        .as_list()
+        .ok_or_else(|| NodeError::internal("the regions are not a list"))?
+        .items()
+        .to_vec();
+    let mut items = Vec::with_capacity(regions.len());
+    let mut counts = [0i64; 3];
+    for (i, region) in regions.iter().enumerate() {
+        if ctx.cancellation().is_cancelled() {
+            return Err(NodeError::cancelled());
+        }
+        let p = presence_of(
+            &image,
+            fixture.as_ref(),
+            region,
+            foreground,
+            (low, high),
+            min_coverage,
+        )?;
+        counts[match p.state {
+            "present" => 0,
+            "absent" => 1,
+            _ => 2,
+        }] += 1;
+        items.push(Value::structure(
+            PRESENCE,
+            vec![
+                f("index", Value::Int(i as i64)),
+                f(
+                    "state",
+                    Value::enumeration(PRESENCE_STATE, VariantId::from_static(p.state)),
+                ),
+                f(
+                    "value",
+                    match p.value {
+                        Some(v) => Value::some(Value::Float(v)),
+                        None => Value::none(core_types::FLOAT.into()),
+                    },
+                ),
+                f("coverage", Value::Float(p.coverage)),
+                f("region", p.region),
+            ],
+        ));
+    }
+    ctx.set_output("present", Value::Int(counts[0]))?;
+    ctx.set_output("absent", Value::Int(counts[1]))?;
+    ctx.set_output("unknown", Value::Int(counts[2]))?;
+    ctx.set_output(
+        "complete",
+        Value::Bool(counts[1] == 0 && counts[2] == 0 && !regions.is_empty()),
+    )?;
+    ctx.set_output(
+        "items",
+        Value::list(PRESENCE.into(), items).map_err(|e| NodeError::internal(e.to_string()))?,
+    )
+}
+
+fn presence_overlay(value: &Value) -> Result<Overlay, String> {
+    let region = field(value, "region").map_err(|e| e.message)?;
+    let err = |e: NodeError| e.message;
+    let center = field(region, "center").map_err(err)?;
+    let frame = text(field(center, "frame").map_err(err)?).map_err(err)?;
+    let c = as_p(center).map_err(err)?;
+    let (w, h) = (
+        number(field(region, "width").map_err(err)?).map_err(err)?,
+        number(field(region, "height").map_err(err)?).map_err(err)?,
+    );
+    let theta = field(region, "angle")
+        .map_err(err)?
+        .as_quantity()
+        .map(|a| a.base_value())
+        .ok_or("no angle")?;
+    let (sin, cos) = theta.sin_cos();
+    let points = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .iter()
+        .map(|(a, b)| {
+            let (dx, dy) = (a * w / 2.0, b * h / 2.0);
+            [c.x + dx * cos - dy * sin, c.y + dx * sin + dy * cos]
+        })
+        .collect();
+    let mut overlay = Overlay::new(frame).with_shape(Shape::Polyline {
+        points,
+        closed: true,
+    });
+    // An absent component is crossed out.
+    let absent = matches!(
+        field(value, "state")
+            .map_err(err)?
+            .as_enum()
+            .map(|e| e.variant().as_str()),
+        Some("absent")
+    );
+    if absent {
+        let (dx, dy) = (w / 2.0, h / 2.0);
+        for (a, b) in [((-1.0, -1.0), (1.0, 1.0)), ((1.0, -1.0), (-1.0, 1.0))] {
+            let at = |(s, t): (f64, f64)| {
+                let (x, y) = (s * dx, t * dy);
+                [c.x + x * cos - y * sin, c.y + x * sin + y * cos]
+            };
+            overlay = overlay.with_shape(Shape::Polyline {
+                points: vec![at(a), at(b)],
+                closed: false,
+            });
+        }
+    }
+    Ok(overlay)
+}
+
+fn register_presence(r: &mut Registrar) {
+    r.register_type(TypeDefinition::enumeration(
+        PRESENCE_STATE,
+        "Presence",
+        "Whether an expected component is there.",
+        vec![
+            variant(
+                "present",
+                "Present",
+                "Its measure lies within Present Minimum..Maximum.",
+            ),
+            variant("absent", "Absent", "Its measure lies outside the range."),
+            variant(
+                "unknown",
+                "Unknown",
+                "Too little of its region lies on the image to tell (Minimum Coverage).",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::enumeration(
+        PRESENCE_MEASURE,
+        "Presence Measure",
+        "What is measured over a component's region.",
+        vec![
+            variant(
+                "mean_intensity",
+                "Mean Intensity",
+                "The mean gray level of its pixels.",
+            ),
+            variant(
+                "foreground_ratio",
+                "Foreground Ratio",
+                "The share of its pixels above Threshold, 0 to 1.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::structure(
+        PRESENCE,
+        "Presence Check",
+        "One expected component of an assembly: its state, the measure and the region in \
+         the image's frame.",
+        vec![
+            def("index", "Index", core_types::INT, "Its place in Regions."),
+            def(
+                "state",
+                "State",
+                PRESENCE_STATE,
+                "Present, absent or unknown.",
+            ),
+            def(
+                "value",
+                "Value",
+                Type::optional(core_types::FLOAT.into()),
+                "The measure; absent when no pixel of the region is on the image.",
+            ),
+            def(
+                "coverage",
+                "Coverage",
+                core_types::FLOAT,
+                "Pixels of the region on the image over the pixels it covers, 0 to 1.",
+            ),
+            def(
+                "region",
+                "Region",
+                ROTATED_RECTANGLE,
+                "In the image's frame.",
+            ),
+        ],
+    ));
+    r.register_overlay(OverlayDefinition::new(PRESENCE, presence_overlay));
+    let node = NodeDefinition::new(
+        NodeTypeId::from_static("std.inspect.presence"),
+        "Check Presence",
+    )
+    .with_description(
+        "Checks the components of an assembly: for every expected region (in the image's \
+         frame or a fixture's), measures the mean intensity or the foreground ratio of its \
+         pixels and says whether the component is present (within the range), absent, or \
+         unknown (too little of it on the image). Counts and Complete (all present). Codes: \
+         `unsupported-format`, `invalid-region`, `invalid-range`, `frame-mismatch`, \
+         `stale-fixture`, `value-out-of-range`.",
+    )
+    .with_category(CATEGORY)
+    .with_input(input("image", "Image", core_types::IMAGE))
+    .with_input(
+        input("regions", "Regions", Type::list(ROTATED_RECTANGLE.into()))
+            .with_description("Where each component is expected."),
+    )
+    .with_input(
+        input("fixture", "Fixture", Type::optional(FIXTURE.into()))
+            .with_default(Literal::Null)
+            .with_description("Places regions given in the fixture's frame."),
+    )
+    .with_input(enum_in(
+        "measure",
+        "Measure",
+        PRESENCE_MEASURE,
+        "mean_intensity",
+    ))
+    .with_input(
+        input("threshold", "Threshold", core_types::FLOAT)
+            .with_default(Literal::Float(128.0))
+            .with_description("Gray level above which a pixel is foreground (Foreground Ratio)."),
+    )
+    .with_input(
+        input("present_min", "Present Minimum", core_types::FLOAT)
+            .with_default(Literal::Float(128.0))
+            .with_description("Least measure of a present component."),
+    )
+    .with_input(
+        input("present_max", "Present Maximum", core_types::FLOAT)
+            .with_default(Literal::Float(255.0))
+            .with_description("Largest measure of a present component."),
+    )
+    .with_input(
+        input("min_coverage", "Minimum Coverage", core_types::FLOAT)
+            .with_default(Literal::Float(0.9))
+            .with_description("Least share of a region on the image to decide.")
+            .advanced(),
+    )
+    .with_output(output("items", "Components", Type::list(PRESENCE.into())))
+    .with_output(output("present", "Present", core_types::INT))
+    .with_output(output("absent", "Absent", core_types::INT))
+    .with_output(output("unknown", "Unknown", core_types::INT))
+    .with_output(output("complete", "Complete", core_types::BOOL));
+    r.register_node(node, stateless(presence));
+}
+
 // ------------------------------------------------------------------ widths
 
 /// Where one caliper of a width tool stands, in the path's frame.
@@ -1444,6 +1851,7 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_node(node, stateless(golden));
     register_widths(r);
     register_surface(r);
+    register_presence(r);
     Ok(())
 }
 
@@ -2318,5 +2726,148 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e.code.as_deref(), Some("value-out-of-range"));
+    }
+
+    // ---------------------------------------------------------- presence
+
+    fn part_rect(cx: f64, cy: f64, w: f64, h: f64, frame: &str) -> Value {
+        Value::structure(
+            ROTATED_RECTANGLE,
+            vec![
+                f("center", crate::fitting::point_value(cx, cy, frame)),
+                f("width", Value::Float(w)),
+                f("height", Value::Float(h)),
+                f("angle", crate::quantities::degrees_value(0.0)),
+            ],
+        )
+    }
+
+    fn states(o: &Outputs) -> Vec<String> {
+        out(o, "items")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|v| {
+                v.as_struct()
+                    .unwrap()
+                    .field("state")
+                    .unwrap()
+                    .as_enum()
+                    .unwrap()
+                    .variant()
+                    .as_str()
+                    .to_owned()
+            })
+            .collect()
+    }
+
+    /// Bright components (12 × 8) on a dark board at (20, 20), (60, 20) and
+    /// (20, 60); the one at (60, 60) is missing.
+    fn board(dx: f64, dy: f64, turn: f64) -> Image {
+        let (s, c) = turn.sin_cos();
+        render(140, 140, 40.0, 220.0, move |x, y| {
+            // Image → part coordinates.
+            let (u, v) = (x - dx, y - dy);
+            let (px, py) = (u * c + v * s, -u * s + v * c);
+            [(20.0, 20.0), (60.0, 20.0), (20.0, 60.0)]
+                .iter()
+                .any(|(cx, cy)| (px - cx).abs() < 6.0 && (py - cy).abs() < 4.0)
+        })
+    }
+
+    fn expected(frame: &str) -> Value {
+        Value::list(
+            ROTATED_RECTANGLE.into(),
+            [(20.0, 20.0), (60.0, 20.0), (20.0, 60.0), (60.0, 60.0)]
+                .iter()
+                .map(|&(x, y)| part_rect(x, y, 10.0, 6.0, frame))
+                .collect(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn an_assembly_is_checked_component_by_component() {
+        let o = run_node(
+            "std.inspect.presence",
+            &[
+                ("image", Value::Image(board(0.0, 0.0, 0.0))),
+                ("regions", expected("image")),
+            ],
+        )
+        .unwrap();
+        assert_eq!(states(&o), vec!["present", "present", "present", "absent"]);
+        assert!(matches!(out(&o, "complete"), Value::Bool(false)));
+        assert!(matches!(out(&o, "absent"), Value::Int(1)));
+        // Mean intensity of a present component: the bright level.
+        let first = &out(&o, "items").as_list().unwrap().items()[0];
+        let value = optional(field(first, "value").unwrap()).map(|v| number(v).unwrap());
+        assert!((value.unwrap() - 220.0).abs() < 1e-9);
+        // Foreground ratio, and a region half off the image: unknown.
+        let mut regions = expected("image").as_list().unwrap().items().to_vec();
+        regions.push(part_rect(138.0, 20.0, 10.0, 6.0, "image"));
+        let o = run_node(
+            "std.inspect.presence",
+            &[
+                ("image", Value::Image(board(0.0, 0.0, 0.0))),
+                (
+                    "regions",
+                    Value::list(ROTATED_RECTANGLE.into(), regions).unwrap(),
+                ),
+                ("measure", variant_of(PRESENCE_MEASURE, "foreground_ratio")),
+                ("present_min", Value::Float(0.5)),
+                ("present_max", Value::Float(1.0)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            states(&o),
+            vec!["present", "present", "present", "absent", "unknown"]
+        );
+    }
+
+    #[test]
+    fn presence_follows_a_fixture() {
+        // The board turned 25° and moved to (40, 10).
+        let turn = 25f64.to_radians();
+        let image = board(40.0, 10.0, turn);
+        let pose = Tf {
+            from: "board".into(),
+            to: "image".into(),
+            x: 40.0,
+            y: 10.0,
+            theta: turn,
+            scale: 1.0,
+        }
+        .value()
+        .unwrap();
+        let fixture = run_node(
+            "std.fixture.found_in",
+            &[("pose", pose), ("image", Value::Image(image.clone()))],
+        )
+        .unwrap()
+        .remove(0)
+        .1;
+        let o = run_node(
+            "std.inspect.presence",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("regions", expected("board")),
+                ("fixture", Value::some(fixture)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(states(&o), vec!["present", "present", "present", "absent"]);
+        // Without the fixture the frames differ.
+        let e = run_node(
+            "std.inspect.presence",
+            &[
+                ("image", Value::Image(image)),
+                ("regions", expected("board")),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(e.code.as_deref(), Some("frame-mismatch"));
     }
 }

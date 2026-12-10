@@ -1,0 +1,20 @@
+[package]
+name = "ov-codes"
+description = "Code reading for OpenVision (QR, Data Matrix, 1D barcodes) through rxing, registered as an ordinary extension."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+# Pure Rust port of ZXing (Apache-2.0). Only the symbologies the extension
+# declares and tests are enabled; no image or client-support features.
+rxing = { version = "0.9.4", default-features = false, features = ["qrcode", "datamatrix", "oned", "decoders", "encoders", "multi_barcode_readers", "encoding_rs"] }
+
+[dev-dependencies]
+# Tests load the standard library the extension requires.
+ov-std.workspace = true
+
+[lints]
+workspace = true

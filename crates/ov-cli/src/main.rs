@@ -397,6 +397,7 @@ fn build_registry() -> Result<Registry, Failure> {
     registry.load(&ov_ext_example::ExampleExtension)?;
     registry.load(&ov_ext_example::ExampleSpatialExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
+    registry.load(&ov_codes::CodesExtension)?;
     Ok(registry)
 }
 

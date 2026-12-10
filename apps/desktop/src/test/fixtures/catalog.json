@@ -10116,6 +10116,128 @@
           "stateful": false
         },
         "category": "Inspection",
+        "description": "Checks the components of an assembly: for every expected region (in the image's frame or a fixture's), measures the mean intensity or the foreground ratio of its pixels and says whether the component is present (within the range), absent, or unknown (too little of it on the image). Counts and Complete (all present). Codes: `unsupported-format`, `invalid-region`, `invalid-range`, `frame-mismatch`, `stale-fixture`, `value-out-of-range`.",
+        "display_name": "Check Presence",
+        "id": "std.inspect.presence",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Where each component is expected.",
+            "display_name": "Regions",
+            "id": "regions",
+            "type": {
+              "args": [
+                "std.rotated_rectangle"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "Places regions given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "mean_intensity",
+            "description": "",
+            "display_name": "Measure",
+            "id": "measure",
+            "type": "std.presence_measure"
+          },
+          {
+            "default": 128.0,
+            "description": "Gray level above which a pixel is foreground (Foreground Ratio).",
+            "display_name": "Threshold",
+            "id": "threshold",
+            "type": "core.float"
+          },
+          {
+            "default": 128.0,
+            "description": "Least measure of a present component.",
+            "display_name": "Present Minimum",
+            "id": "present_min",
+            "type": "core.float"
+          },
+          {
+            "default": 255.0,
+            "description": "Largest measure of a present component.",
+            "display_name": "Present Maximum",
+            "id": "present_max",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.9,
+            "description": "Least share of a region on the image to decide.",
+            "display_name": "Minimum Coverage",
+            "id": "min_coverage",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Components",
+            "id": "items",
+            "type": {
+              "args": [
+                "std.presence_item"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Present",
+            "id": "present",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Absent",
+            "id": "absent",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Unknown",
+            "id": "unknown",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Complete",
+            "id": "complete",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Inspection",
         "description": "Finds defect candidates on a surface without a reference: every inspected pixel is compared with the mean of the inspected pixels around it (Background Size); regions brighter or darker by more than Tolerance and of at least Minimum Area are defects, elongated ones (Scratch Elongation, Scratch Length) scratches, the others bright or dark spots. Reports the defects, their mask, the contrast image and statistics, among them the defect ratio (contamination). No verdict. Classical only (no learned model). Codes: `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
         "display_name": "Inspect Surface",
         "id": "std.inspect.surface",
@@ -19692,6 +19814,123 @@
       "kind": "struct",
       "overlay": "editable",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "One expected component of an assembly: its state, the measure and the region in the image's frame.",
+      "display_name": "Presence Check",
+      "fields": [
+        {
+          "description": "Its place in Regions.",
+          "display_name": "Index",
+          "id": "index",
+          "type": "core.int"
+        },
+        {
+          "description": "Present, absent or unknown.",
+          "display_name": "State",
+          "id": "state",
+          "type": "std.presence_state"
+        },
+        {
+          "description": "The measure; absent when no pixel of the region is on the image.",
+          "display_name": "Value",
+          "id": "value",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "Pixels of the region on the image over the pixels it covers, 0 to 1.",
+          "display_name": "Coverage",
+          "id": "coverage",
+          "type": "core.float"
+        },
+        {
+          "description": "In the image's frame.",
+          "display_name": "Region",
+          "id": "region",
+          "type": "std.rotated_rectangle"
+        }
+      ],
+      "id": "std.presence_item",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "mean_intensity",
+      "description": "What is measured over a component's region.",
+      "display_name": "Presence Measure",
+      "id": "std.presence_measure",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The mean gray level of its pixels.",
+          "display_name": "Mean Intensity",
+          "id": "mean_intensity"
+        },
+        {
+          "description": "The share of its pixels above Threshold, 0 to 1.",
+          "display_name": "Foreground Ratio",
+          "id": "foreground_ratio"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "present",
+      "description": "Whether an expected component is there.",
+      "display_name": "Presence",
+      "id": "std.presence_state",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Its measure lies within Present Minimum..Maximum.",
+          "display_name": "Present",
+          "id": "present"
+        },
+        {
+          "description": "Its measure lies outside the range.",
+          "display_name": "Absent",
+          "id": "absent"
+        },
+        {
+          "description": "Too little of its region lies on the image to tell (Minimum Coverage).",
+          "display_name": "Unknown",
+          "id": "unknown"
+        }
+      ]
     },
     {
       "capabilities": {
