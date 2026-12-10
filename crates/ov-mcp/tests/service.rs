@@ -22,6 +22,7 @@ fn workspace(name: &str) -> PathBuf {
         "vision-studio",
         "raster-overlays",
         "inspection-outcomes",
+        "opencv-edges",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -1248,4 +1249,63 @@ fn an_agent_classifies_a_dataset_into_outcomes_with_invalid_runs_apart() {
                "input": "image_path", "outcome": "outcome", "verdict": "pass"}),
     );
     assert!(both.message.contains("not both"), "{}", both.message);
+}
+
+/// The OpenCV extension is listed whether or not the build has OpenCV, and
+/// says which; with OpenCV an agent runs its node through the same tools,
+/// without it the workflow is reported, not run, and never changed.
+#[test]
+fn an_agent_sees_whether_opencv_is_available_and_runs_its_nodes() {
+    let root = workspace("opencv");
+    let mut s = service(&root, Permission::Run);
+    let listed = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "extensions", "query": "opencv"}),
+    );
+    let extension = &listed["items"][0];
+    assert_eq!(extension["id"], "openvision.opencv", "{listed}");
+    let description = extension["description"].as_str().unwrap();
+    let nodes = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "extension": "openvision.opencv"}),
+    );
+    let path = "opencv-edges/opencv_edges.ovflow.json";
+    let before = std::fs::read(root.join(path)).unwrap();
+    let doc = open(&mut s, path);
+    if cfg!(feature = "opencv") {
+        assert!(description.contains("Calls OpenCV 4."), "{description}");
+        assert_eq!(nodes["items"][0]["id"], "opencv.imgproc.canny", "{nodes}");
+        let run = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "part.pgm"}}),
+        );
+        assert_eq!(run["status"], "completed", "{run}");
+        assert_eq!(
+            run["outputs"]["edge_pixels"]["value"], 122,
+            "{}",
+            run["outputs"]
+        );
+        let refused = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "part.pgm", "aperture": 4}}),
+        );
+        assert_eq!(refused["status"], "failed", "{refused}");
+        assert!(
+            refused.to_string().contains("invalid-aperture"),
+            "{refused}"
+        );
+    } else {
+        assert!(description.contains("registers no nodes"), "{description}");
+        assert_eq!(nodes["total"], 0, "{nodes}");
+        let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+        assert!(
+            inspected.to_string().contains("unknown-node-type"),
+            "{inspected}"
+        );
+    }
+    assert_eq!(std::fs::read(root.join(path)).unwrap(), before);
 }

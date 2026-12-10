@@ -155,16 +155,25 @@ Last updated: 2026-12-10.
 ## Next task
 
 Milestone 6, [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md),
-on `claude/m6-classical-vision`: review the contracts, evaluate the OpenCV
-strategy (ADR with versions and licences), reproducible native builds, the
-machine-readable coverage inventory, then the first OpenCV-backed node
-through the public SDK, verified through CLI, desktop and MCP.
+on `claude/m6-classical-vision`, increment M6-A. Done: OpenCV strategy
+(ADR 0034: `opencv` crate 0.102, OpenCV 4.14.0 from a pinned vcpkg
+manifest, optional `native`/`opencv` features), the extension
+`ov-opencv` (always loaded, says whether it calls OpenCV), the first node
+`opencv.imgproc.canny`, a coverage inventory with a consistency test, and
+the example `examples/opencv-edges` verified through CLI, MCP and the
+desktop (`e2e/opencv.mjs`) on Windows. Status per criterion: roadmap,
+Milestone 6.
 
-Blocked on the owner: the Windows machine has no CMake, LLVM/libclang,
-vcpkg or OpenCV (checked 2026-12-10); installing a native toolchain needs
-the owner's approval (CLAUDE.md). The Linux container may not install
-system packages either. Work that needs no native library (contract
-review, inventory, generator, ADR draft) can start meanwhile.
+Next: OpenCV-enabled CI (Windows job building the vcpkg manifest with a
+binary cache; the core-only jobs unchanged), a diagnostic naming the
+missing backend instead of plain `unknown-node-type`, image/matrix
+interoperability for the other formats (M6-B), then the generator and the
+core image-processing nodes (M6-C/D). Linux/macOS OpenCV builds untried.
+
+Native toolchain on the development machine (installed 2026-12-10 with the
+owner's approval): LLVM 23.1.7, CMake 4.4.4, vcpkg at `C:/Users/birli/vcpkg`
+(baseline c36b16e), OpenCV installed to
+`C:/Users/birli/vcpkg/installed-openvision`. Builds with OpenCV: `. native/opencv/env.sh` first (docs/opencv.md).
 
 Smaller M5 gaps recorded in their rows, not criteria of their own:
 removing a polygon vertex in the image (19), layer purposes and presets

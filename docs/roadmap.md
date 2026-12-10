@@ -422,6 +422,97 @@ justification and a later roadmap entry).
 | 55 | Documentation reflects the actual implementation | done | Updated with each increment (roadmap evidence per row, handoff, desktop.md limitations, editing-session.md, project-format.md layout v4, mcp.md and agent-permissions.md audited against the code, benchmark-results.md, platforms.md, testing.md for all seventeen scenarios, ADRs 0027–0031). A final sweep on 2026-12-09 removed statements that the scenarios had made stale ("component tests only", scenario counts); what is not implemented is listed in rows 9, 17 and 24 and in desktop.md "Limitations" |
 | 56 | Verified implementation increments are committed and pushed | done | Every increment verified (fmt, clippy, `cargo test --workspace`, six example suites, `pnpm check/test/build`, the relevant scenarios) and pushed to `claude/m5-vision-studio` (draft PR #4), the remote checked against `HEAD` after each push |
 
+## Milestone 6 — classical vision and industrial inspection tools
+
+Specification: [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md).
+Branch `claude/m6-classical-vision`, from `main` at `d3fb6be` (PR #4
+merged). Increments M6-A–M6-I as in the specification; in progress: M6-A
+(baseline and native integration). Decision: [ADR 0034](adr/0034-opencv-integration.md);
+build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Previous workflows remain compatible | open |  |
+| 2 | The core engine builds without OpenCV | done | `ov-opencv` is a default member without its `native` feature: `cargo build`/`cargo test` (default members) and `--workspace` build with no native dependency; the extension then registers no nodes. Local Windows; CI pending |
+| 3 | OpenCV can be enabled through an optional capability | partial | `--features opencv` on `ov-cli`, `ov-mcp`, `ov-desktop` (`native` on `ov-opencv`, ADR 0034). Built and run on Windows only; Linux/macOS not built |
+| 4 | Backend availability is discoverable | partial | The extension is always loaded; its description says "Calls OpenCV 4.14.0." or "Built without OpenCV: registers no nodes"; `ov-opencv::backend()`; visible in `ov nodes`, MCP `search_catalog` (test `an_agent_sees_whether_opencv_is_available_and_runs_its_nodes`, both builds). No dedicated capability query yet |
+| 5 | Missing capabilities produce structured diagnostics | partial | A workflow using an OpenCV node in a build without it gets `unknown-node-type` and is not changed (MCP test, CLI). The diagnostic does not yet name the missing backend |
+| 6 | Native dependency configuration is reproducible | partial | `native/opencv/vcpkg.json` pins OpenCV 4.14.0 and every dependency through `builtin-baseline` c36b16e; `native/opencv/env.sh` fixes the link list (docs/opencv.md). Windows only; no CI cache yet |
+| 7 | Relevant OpenCV versions are recorded | partial | OpenCV 4.14.0, vcpkg baseline, `opencv` crate 0.102.0 recorded in docs/opencv.md, coverage.json and docs/development.md; the linked version is checked by a test |
+| 8 | A machine-readable API coverage inventory exists | partial | `crates/ov-opencv/coverage.json` (format `openvision.opencv-coverage` v1): modules of the build and one operation so far; checked against the registry by `the_inventory_matches_the_registered_nodes` |
+| 9 | Supported, partial and excluded operations are distinguished | open |  |
+| 10 | Node generation infrastructure exists | open |  |
+| 11 | Generated code is deterministic | open |  |
+| 12 | Generated nodes use public extension contracts | partial | The one node registers through `Extension`/`Registrar` with `ov-core` as only OpenVision dependency; no generator yet |
+| 13 | Manual adapter overrides are supported | open |  |
+| 14 | Images interoperate correctly with OpenCV matrices | partial | Gray8 ↔ `CV_8UC1` (`with_gray_mat`, `gray_image`): contiguous rows borrowed, padded rows copied (test with stride 36). Other formats open |
+| 15 | Input image immutability is preserved | partial | Inputs lent read-only; the Canny test checks the input is unchanged |
+| 16 | Image conversions have explicit semantics | partial | No silent conversion: other formats are refused with `unsupported-pixel-format` |
+| 17 | Relevant image formats are supported | open |  |
+| 18 | Masks and scalar fields retain their meaning | open |  |
+| 19 | Spatial metadata propagates correctly | partial | Canny output keeps frame and source (`derived_from`); test and desktop scenario check the frame |
+| 20 | Core arithmetic and statistics operations are available | open |  |
+| 21 | Color-processing operations are available | open |  |
+| 22 | Filtering operations are available | open |  |
+| 23 | Thresholding operations are available | open |  |
+| 24 | Morphology operations are available | open |  |
+| 25 | Gradient and edge operations are available | partial | `opencv.imgproc.canny` only |
+| 26 | Image transformation operations are available | open |  |
+| 27 | Classical segmentation operations are available | open |  |
+| 28 | Connected component analysis works | open |  |
+| 29 | Typed blob results are available | open |  |
+| 30 | Contour processing works | open |  |
+| 31 | Feature detection works | open |  |
+| 32 | Feature matching works | open |  |
+| 33 | Image registration works | open |  |
+| 34 | Reusable pattern model resources exist | open |  |
+| 35 | Pattern preparation is separated from runtime matching | open |  |
+| 36 | Intensity-based pattern matching works | open |  |
+| 37 | Rotation-aware matching works within documented limits | open |  |
+| 38 | Initial geometric matching is evaluated and implemented where justified | open |  |
+| 39 | Multiple pattern matches can be represented | open |  |
+| 40 | Pattern results can create dynamic fixtures | open |  |
+| 41 | Professional calipers work | open |  |
+| 42 | Edge polarity and selection policies work | open |  |
+| 43 | Actual intensity and gradient profiles are inspectable | open |  |
+| 44 | Subpixel localization is verified against known ground truth | open |  |
+| 45 | Edge-pair measurement works | open |  |
+| 46 | Robust geometry fitting works | open |  |
+| 47 | Fit residuals and outliers are inspectable | open |  |
+| 48 | Find Line works | open |  |
+| 49 | Find Circle works | open |  |
+| 50 | Insufficient geometric support produces explicit failures | open |  |
+| 51 | Representative additional industrial inspection tools work | open |  |
+| 52 | Vision diagnostics integrate with vector overlays | open |  |
+| 53 | Vision diagnostics integrate with raster overlays | open |  |
+| 54 | Important advanced parameters are accessible | open |  |
+| 55 | Pattern authoring is available in the desktop application | open |  |
+| 56 | Specialized editors use extension contribution contracts | open |  |
+| 57 | Diagnostic collection policies are explicit | open |  |
+| 58 | Non-binary inspection outcomes remain supported | open |  |
+| 59 | Multiple component results remain supported | open |  |
+| 60 | An independent extension demonstrates interoperability | open |  |
+| 61 | OpenCV nodes are discoverable through MCP | partial | Discoverable in `search_catalog` by extension; run through `run_workflow` (MCP test, with OpenCV) |
+| 62 | Agents can construct and execute vision workflows programmatically | open |  |
+| 63 | A representative industrial inspection dataset exists | open |  |
+| 64 | The industrial-inspection demonstration executes correctly | open |  |
+| 65 | Good, bad, to-clean and unknown outcomes are verified | open |  |
+| 66 | Invalid execution cases remain distinct | open |  |
+| 67 | Numerical accuracy tests exist | open |  |
+| 68 | Native resource ownership is verified | open |  |
+| 69 | Performance and conversion overhead are measured | open |  |
+| 70 | Direct OpenCV comparison benchmarks exist | open |  |
+| 71 | Memory usage and retention are measured where required | open |  |
+| 72 | Core-only CI remains passing | open |  |
+| 73 | OpenCV-enabled CI is established | open |  |
+| 74 | Actual desktop integration is verified | partial | `apps/desktop/e2e/opencv.mjs` (not in `pnpm e2e`): example opened, run, 122 edge pixels, mask shown in the input frame, in a debug build with OpenCV on Windows (4 checks) |
+| 75 | CLI, desktop and MCP produce equivalent semantic results | partial | Canny example: 122 edge pixels in CLI (`ov run`), MCP (`run_workflow`) and desktop |
+| 76 | Documentation reflects actual behavior | partial | docs/opencv.md, ADR 0034, docs/development.md, docs/execution-model.md describe what exists only |
+| 77 | Remaining OpenCV coverage is explicitly tracked | open |  |
+| 78 | All relevant regression tests pass | open |  |
+| 79 | Dependency licenses are reviewed | partial | `opencv` (MIT) and its 34 further crates, OpenCV (Apache-2.0 with BSD notices), quirc (ISC), zlib reviewed (docs/development.md). Grows with each module |
+| 80 | Verified work is committed and pushed | open |  |
+
 ## Later milestones
 
 Revised 2026-12-09; plans, not commitments. Outline:
@@ -432,7 +523,7 @@ Milestone numbers are product milestones; the increments inside one
 | Milestone | Content |
 | --- | --- |
 | 5 | (now specified above) Professional viewer and overlay tooling (overlay construction nodes; contours, masks, heatmaps; measurement annotations; conditional styling; layers with order, visibility, grouping, opacity; selection and hit testing; extension primitives and renderers; development, diagnostic and production categories; programmatic retrieval), debugging (breakpoints, stepping), basic dataset playback |
-| 6 | Comprehensive classical computer vision and industrial inspection tools: optional OpenCV integration and packaging, a machine-readable coverage inventory, generated nodes, image/matrix interoperability, segmentation, blobs, contours, features, registration, pattern matching with prepared models, calipers, fitting, find line/circle, code reading ([specifications/m6-classical-vision.md](specifications/m6-classical-vision.md)); OpenCV coverage is a permanent requirement (product-vision.md) |
+| 6 | (now specified above) Comprehensive classical computer vision and industrial inspection tools: optional OpenCV integration and packaging, a machine-readable coverage inventory, generated nodes, image/matrix interoperability, segmentation, blobs, contours, features, registration, pattern matching with prepared models, calipers, fitting, find line/circle, code reading ([specifications/m6-classical-vision.md](specifications/m6-classical-vision.md)); OpenCV coverage is a permanent requirement (product-vision.md) |
 | 6.5 | Portable AI inference: typed tensors, extensible inference backends, ONNX; classification, (oriented) detection, segmentation, anomaly detection, keypoints, pose, OCR, embeddings as ordinary nodes; model registry with metadata, checksums, processing specifications, licences; local and offline |
 | 7 | Calibration and precision metrology |
 | 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |

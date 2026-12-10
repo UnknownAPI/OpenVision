@@ -1,0 +1,13 @@
+{
+  "name": "openvision-opencv",
+  "version-string": "0.1.0",
+  "description": "The OpenCV build OpenVision's optional OpenCV extension links against. The baseline pins every version.",
+  "builtin-baseline": "c36b16e186507d561b18f6034d98639ec123cfda",
+  "dependencies": [
+    {
+      "name": "opencv4",
+      "default-features": false,
+      "features": ["calib3d", "fs", "intrinsics", "quirc", "thread"]
+    }
+  ]
+}

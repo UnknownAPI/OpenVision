@@ -158,6 +158,10 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `localization-ambiguous` | processing | `std.fixture.locate` | the part has no distinct axis, so its orientation is undefined |
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
 | `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
+| `unsupported-pixel-format` | invalid_input | OpenCV nodes (`opencv.*`) | the image's pixel format is not one the node takes; it is never converted silently |
+| `invalid-threshold` | invalid_input | `opencv.imgproc.canny` | a threshold is negative or not finite, or the low one is above the high one |
+| `invalid-aperture` | invalid_input | `opencv.imgproc.canny` | the Sobel aperture is not 3, 5 or 7 |
+| `opencv-error` | processing | OpenCV nodes (`opencv.*`) | OpenCV raised an error; the message is OpenCV's |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |

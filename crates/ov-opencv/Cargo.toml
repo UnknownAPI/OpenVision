@@ -1,0 +1,20 @@
+[package]
+name = "ov-opencv"
+description = "Optional OpenCV-backed nodes for OpenVision, registered as an ordinary extension."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version = "1.88"
+
+[features]
+# Links OpenCV (4.x, through the `opencv` crate; needs libclang and an
+# OpenCV installation, see docs/opencv.md). Without it the extension
+# registers no nodes and says why.
+native = ["dep:opencv"]
+
+[dependencies]
+ov-core.workspace = true
+opencv = { version = "0.102", default-features = false, features = ["imgproc"], optional = true }
+
+[lints]
+workspace = true

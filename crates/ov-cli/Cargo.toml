@@ -10,12 +10,17 @@ rust-version.workspace = true
 name = "ov"
 path = "src/main.rs"
 
+[features]
+# OpenCV-backed nodes (needs OpenCV and libclang to build; docs/opencv.md).
+opencv = ["ov-opencv/native"]
+
 [dependencies]
 ov-core.workspace = true
 ov-engine.workspace = true
 ov-session.workspace = true
 ov-std.workspace = true
 ov-ext-example.workspace = true
+ov-opencv.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

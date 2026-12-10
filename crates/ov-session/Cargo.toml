@@ -21,6 +21,7 @@ ts-rs = { workspace = true, optional = true }
 [dev-dependencies]
 ov-std.workspace = true
 ov-ext-example.workspace = true
+ov-opencv.workspace = true
 
 [lints]
 workspace = true

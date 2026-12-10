@@ -164,6 +164,13 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   (`graph/trace.ts`); it shows counts as progress, never a percentage.
 - A run stopped by a budget or by cancellation is invalid and is never
   caught: keep `NodeErrorKind::is_recoverable` false for both.
+- OpenCV stays optional (ADR 0034, docs/opencv.md): nothing but
+  `ov-opencv` names it, the default build links no native library, and
+  no `Mat` or native object leaves the extension. An OpenCV node is listed
+  in `crates/ov-opencv/coverage.json` (a test checks it). Builds with
+  OpenCV: `. native/opencv/env.sh`, then `--features opencv` on the
+  application (`native` on `ov-opencv`); its scenario `e2e/opencv.mjs`
+  is not part of `pnpm e2e`.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow

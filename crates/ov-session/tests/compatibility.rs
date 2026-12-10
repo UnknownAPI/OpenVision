@@ -1,5 +1,6 @@
 //! Workflows written before Milestone 5 still open, validate and save
 //! unchanged: the example workflows and their layouts are the reference.
+//! One that needs OpenCV is checked too in a build without it.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -25,6 +26,7 @@ fn session() -> Session {
     registry
         .load(&ov_ext_example::ExampleSpatialExtension)
         .unwrap();
+    registry.load(&ov_opencv::OpenCvExtension).unwrap();
     Session::new(Arc::new(registry))
 }
 
@@ -65,7 +67,22 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             let mut s = session();
             s.open(&copy).unwrap();
             let state = s.state();
-            assert!(state.valid, "{name}: {:?}", state.diagnostics);
+            // A workflow with OpenCV nodes in a build without OpenCV: its
+            // nodes are unknown, and it still saves unchanged.
+            let source = std::fs::read_to_string(&original).unwrap();
+            if source.contains("\"opencv.") && ov_opencv::backend().is_none() {
+                assert!(!state.diagnostics.is_empty(), "{name}");
+                assert!(
+                    state
+                        .diagnostics
+                        .iter()
+                        .all(|d| d.code == "unknown-node-type"),
+                    "{name}: {:?}",
+                    state.diagnostics
+                );
+            } else {
+                assert!(state.valid, "{name}: {:?}", state.diagnostics);
+            }
             assert_eq!(state.migrated_from, None, "{name} needed no migration");
             assert_eq!(state.layout_warning, None, "{name}");
 
@@ -93,6 +110,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
             "inspection_outcomes.ovflow.json",
+            "opencv_edges.ovflow.json",
             "part_check.ovflow.json",
             "raster_overlays.ovflow.json",
             "width_tolerances.ovflow.json",

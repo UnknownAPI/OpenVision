@@ -1,0 +1,36 @@
+{
+  "format": "openvision.opencv-coverage",
+  "format_version": 1,
+  "opencv": "4.14.0",
+  "build": "native/opencv/vcpkg.json (vcpkg baseline c36b16e186507d561b18f6034d98639ec123cfda)",
+  "modules": [
+    { "module": "core", "in_build": true, "bound": true },
+    { "module": "imgproc", "in_build": true, "bound": true },
+    { "module": "calib3d", "in_build": true, "bound": false },
+    { "module": "features2d", "in_build": true, "bound": false },
+    { "module": "flann", "in_build": true, "bound": false },
+    { "module": "objdetect", "in_build": true, "bound": false },
+    { "module": "photo", "in_build": true, "bound": false },
+    { "module": "video", "in_build": true, "bound": false },
+    { "module": "ml", "in_build": true, "bound": false },
+    { "module": "imgcodecs", "in_build": true, "bound": false, "note": "OpenVision decodes images itself; built without codec libraries" },
+    { "module": "videoio", "in_build": true, "bound": false },
+    { "module": "stitching", "in_build": true, "bound": false },
+    { "module": "dnn", "in_build": false, "bound": false, "note": "not in the build (port feature off)" },
+    { "module": "gapi", "in_build": false, "bound": false, "note": "not in the build (port feature off)" },
+    { "module": "highgui", "in_build": false, "bound": false, "note": "a GUI; not wanted in nodes" }
+  ],
+  "operations": [
+    {
+      "module": "imgproc",
+      "operation": "Canny",
+      "upstream": "cv::Canny(InputArray image, OutputArray edges, double threshold1, double threshold2, int apertureSize = 3, bool L2gradient = false)",
+      "node": "opencv.imgproc.canny",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "8-bit single-channel input; the overload taking precomputed dx/dy is not offered",
+      "platforms": ["windows-x64"],
+      "tests": ["edges_lie_on_the_border_of_the_square_and_nowhere_else", "a_uniform_image_has_no_edges_and_a_padded_one_gives_the_same_result", "invalid_parameters_and_formats_are_refused_with_codes"]
+    }
+  ]
+}
