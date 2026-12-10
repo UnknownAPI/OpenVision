@@ -53,6 +53,89 @@ jobs:
           cargo test -p ov-session --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
 
+  # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the
+  # OpenCV that native/opencv/vcpkg.json pins. Its install tree is cached by
+  # the manifest's hash, so OpenCV is rebuilt only when the manifest changes.
+  # Kept apart so that the core-only jobs above never need a native library.
+  opencv:
+    name: OpenCV (windows-latest)
+    runs-on: windows-latest
+    env:
+      OV_OPENCV_ROOT: ${{ github.workspace }}/../opencv-install/x64-windows-static-md
+      OV_LLVM_BIN: C:/Program Files/LLVM/bin
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain present on the runner
+        run: |
+          test -f "$OV_LLVM_BIN/libclang.dll"
+          "$OV_LLVM_BIN/clang" --version | head -1
+          cmake --version | head -1
+      - name: Cached OpenCV
+        id: opencv-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../opencv-install
+          key: opencv-x64-windows-static-md-${{ hashFiles('native/opencv/vcpkg.json') }}
+      - name: Build OpenCV from the pinned manifest
+        if: steps.opencv-cache.outputs.cache-hit != 'true'
+        run: |
+          baseline=$(node -p "require('./native/opencv/vcpkg.json')['builtin-baseline']")
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          cd native/opencv
+          "$RUNNER_TEMP/vcpkg/vcpkg.exe" install --triplet x64-windows-static-md \
+            --x-install-root="$(cygpath -m "$GITHUB_WORKSPACE/../opencv-install")"
+      - name: The pinned OpenCV is installed
+        run: test -f "$OV_OPENCV_ROOT/include/opencv4/opencv2/core/version.hpp" && ls "$OV_OPENCV_ROOT/lib"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: opencv
+      - name: Clippy with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo clippy -p ov-opencv -p ov-cli -p ov-mcp --all-targets --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv -- -D warnings
+      - name: Tests with OpenCV
+        run: |
+          . native/opencv/env.sh
+          cargo test -p ov-opencv -p ov-cli -p ov-mcp -p ov-session --features ov-opencv/native,ov-cli/opencv,ov-mcp/opencv
+      - name: OpenCV example suite
+        run: |
+          . native/opencv/env.sh
+          cargo run -p ov-cli --features opencv -- test examples/opencv-edges/opencv_edges.ovtest.json
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Build the application with OpenCV
+        working-directory: apps/desktop
+        run: |
+          . ../../native/opencv/env.sh
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm tauri build --debug --no-bundle --features opencv
+      - name: End-to-end OpenCV edges
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/opencv.mjs
+      - name: End-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-opencv-screenshots
+          path: apps/desktop/e2e/output
+          if-no-files-found: ignore
+
   # Type checking, unit and component tests and the production bundle of the
   # frontend. Needs no Rust: the tests run on fixtures that the headless job
   # proves identical to real backend output.

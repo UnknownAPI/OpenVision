@@ -1,0 +1,38 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "opencv_edges.ovflow.json",
+  "cases": [
+    {
+      "name": "the part's outline is 122 edge pixels",
+      "inputs": { "image_path": "part.pgm" },
+      "expect": {
+        "edge_pixels": { "equals": 122 }
+      }
+    },
+    {
+      "name": "a larger Sobel aperture is accepted",
+      "inputs": { "image_path": "part.pgm", "aperture": 5 },
+      "status": "completed"
+    },
+    {
+      "name": "an aperture OpenCV does not take is refused before OpenCV is called",
+      "inputs": { "image_path": "part.pgm", "aperture": 4 },
+      "status": "failed",
+      "error_kind": "invalid_input",
+      "error_code": "invalid-aperture",
+      "expect": {
+        "edge_pixels": "invalid"
+      }
+    },
+    {
+      "name": "a missing image is an invalid inspection",
+      "inputs": { "image_path": "missing.pgm" },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": {
+        "edge_pixels": "invalid"
+      }
+    }
+  ]
+}

@@ -10,7 +10,13 @@ root="${OV_OPENCV_ROOT:-$HOME/vcpkg/installed-openvision/x64-windows-static-md}"
 llvm="${OV_LLVM_BIN:-C:/Program Files/LLVM/bin}"
 export LIBCLANG_PATH="$llvm"
 case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) export PATH="$(cygpath -u "$llvm"):$PATH" ;;
+  # Git Bash: the build script is a Windows program; give it Windows paths.
+  MINGW*|MSYS*|CYGWIN*)
+    export PATH="$(cygpath -u "$llvm"):$PATH"
+    root="$(cygpath -m "$root")"
+    llvm="$(cygpath -m "$llvm")"
+    export LIBCLANG_PATH="$llvm"
+    ;;
 esac
 export OPENCV_INCLUDE_PATHS="$root/include/opencv4"
 export OPENCV_LINK_PATHS="$root/lib"
