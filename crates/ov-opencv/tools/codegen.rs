@@ -76,6 +76,17 @@ pub struct NodeSpec {
     /// padded rows may be lent as a view (`lend_pointwise`).
     #[serde(default)]
     pub pointwise: bool,
+    /// A number the OpenCV call returns, as a second (Float) output.
+    #[serde(default)]
+    pub returns: Option<Returned>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Returned {
+    pub id: String,
+    pub name: String,
+    pub description: String,
 }
 
 #[derive(Deserialize)]
@@ -154,21 +165,35 @@ fn fn_name(id: &str) -> String {
     id.replace(['.', '-'], "_")
 }
 
-/// `{param}` → the adapter's local variable of that parameter.
+/// `{param}` → the adapter's local variable of that parameter. Only a
+/// lower-case identifier between braces is a placeholder; other braces are
+/// Rust code.
 fn substitute(template: &str, params: &[ParamSpec]) -> Result<String, String> {
     let mut out = String::new();
     let mut rest = template;
     while let Some(start) = rest.find('{') {
-        let end = rest[start..]
-            .find('}')
-            .ok_or_else(|| format!("unclosed `{{` in `{template}`"))?;
-        let name = &rest[start + 1..start + end];
-        if !params.iter().any(|p| p.id == name) {
-            return Err(format!("`{{{name}}}` in `{template}` is not a parameter"));
-        }
         out.push_str(&rest[..start]);
-        write!(out, "p_{name}").map_err(|e| e.to_string())?;
-        rest = &rest[start + end + 1..];
+        let after = &rest[start + 1..];
+        let end = after.find('}');
+        let name = end.map(|end| &after[..end]);
+        match name {
+            Some(name)
+                if !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') =>
+            {
+                if !params.iter().any(|p| p.id == name) {
+                    return Err(format!("`{{{name}}}` in `{template}` is not a parameter"));
+                }
+                write!(out, "p_{name}").map_err(|e| e.to_string())?;
+                rest = &after[name.len() + 1..];
+            }
+            _ => {
+                out.push('{');
+                rest = after;
+            }
+        }
     }
     out.push_str(rest);
     Ok(out)
@@ -324,6 +349,15 @@ pub fn check(specs: &Specs, inventory: &Json) -> Result<(), String> {
             substitute(&rule.when, &node.params)?;
             check_id(&rule.code.replace('-', "_"), "code")?;
         }
+        if let Some(returned) = &node.returns {
+            check_id(&returned.id, "output")?;
+            if returned.id == "image" || node.params.iter().any(|p| p.id == returned.id) {
+                return Err(format!(
+                    "node `{}`: output `{}` clashes with a port",
+                    node.id, returned.id
+                ));
+            }
+        }
         substitute(&node.call, &node.params)?;
         for line in &node.prelude {
             substitute(line, &node.params)?;
@@ -472,15 +506,33 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
                 .map_err(|e| e.to_string())?;
         }
         o.push_str("            let mut dst = Mat::default();\n");
-        writeln!(
-            o,
-            "            {}.map_err(opencv_error)?;",
-            substitute(&node.call, &node.params)?
-        )
-        .map_err(|e| e.to_string())?;
-        o.push_str("            image_from_mat(&dst, format)\n        })?;\n");
-        o.push_str("        // Pixel-preserving: the input's size, frame, origin and source.\n");
-        o.push_str("        ctx.set_output(\"image\", output.derived_from(&input))\n    }\n\n");
+        let call = substitute(&node.call, &node.params)?;
+        if let Some(returned) = &node.returns {
+            writeln!(
+                o,
+                "            let returned: f64 = {call}.map_err(opencv_error)?;"
+            )
+            .map_err(|e| e.to_string())?;
+            o.push_str("            Ok((image_from_mat(&dst, format)?, returned))\n        })?;\n");
+            o.push_str("        let (output, returned) = output;\n");
+            o.push_str(
+                "        // Pixel-preserving: the input's size, frame, origin and source.\n",
+            );
+            o.push_str("        ctx.set_output(\"image\", output.derived_from(&input))?;\n");
+            writeln!(
+                o,
+                "        ctx.set_output({}, returned)\n    }}\n",
+                lit(&returned.id)
+            )
+            .map_err(|e| e.to_string())?;
+        } else {
+            writeln!(o, "            {call}.map_err(opencv_error)?;").map_err(|e| e.to_string())?;
+            o.push_str("            image_from_mat(&dst, format)\n        })?;\n");
+            o.push_str(
+                "        // Pixel-preserving: the input's size, frame, origin and source.\n",
+            );
+            o.push_str("        ctx.set_output(\"image\", output.derived_from(&input))\n    }\n\n");
+        }
     }
     // Registration.
     o.push_str("    pub fn register(registrar: &mut Registrar) {\n");
@@ -559,7 +611,11 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
                 node.output_format
             )
         };
-        writeln!(o, "                .with_output(OutputDefinition::new(PortId::from_static(\"image\"), \"Image\", core_types::IMAGE).with_description({})),", lit(&out_description)).map_err(|e| e.to_string())?;
+        writeln!(o, "                .with_output(OutputDefinition::new(PortId::from_static(\"image\"), \"Image\", core_types::IMAGE).with_description({}))", lit(&out_description)).map_err(|e| e.to_string())?;
+        if let Some(returned) = &node.returns {
+            writeln!(o, "                .with_output(OutputDefinition::new(PortId::from_static({}), {}, core_types::FLOAT).with_description({}))", lit(&returned.id), lit(&returned.name), lit(&returned.description)).map_err(|e| e.to_string())?;
+        }
+        o.push_str("                ,\n");
         writeln!(
             o,
             "            stateless({}),\n        );",
@@ -620,11 +676,15 @@ pub fn generate_report(
     inventory: &Json,
 ) -> Result<(Json, String), String> {
     let mut assessed: BTreeMap<(String, String), Json> = BTreeMap::new();
+    // One operation may back several nodes (e.g. a fixed and an automatic
+    // threshold): `nodes` lists them all.
     for node in &specs.nodes {
-        assessed.insert(
-            (node.module.clone(), node.operation.clone()),
-            serde_json::json!({ "status": "generated", "node": node.id, "binding": node.binding }),
-        );
+        let entry = assessed
+            .entry((node.module.clone(), node.operation.clone()))
+            .or_insert_with(|| serde_json::json!({ "status": "generated", "nodes": [] }));
+        if let Some(nodes) = entry["nodes"].as_array_mut() {
+            nodes.push(Json::String(node.id.clone()));
+        }
     }
     for op in coverage["operations"].as_array().into_iter().flatten() {
         let module = op["module"]
@@ -647,7 +707,10 @@ pub fn generate_report(
             ));
         }
         let mut entry = serde_json::json!({ "status": op["status"] });
-        for field in ["node", "strategy", "reason", "parameters"] {
+        if let Some(node) = op["node"].as_str() {
+            entry["nodes"] = serde_json::json!([node]);
+        }
+        for field in ["strategy", "reason", "parameters"] {
             if !op[field].is_null() {
                 entry[field] = op[field].clone();
             }
@@ -690,9 +753,16 @@ pub fn generate_report(
                 let _ = writeln!(
                     rows,
                     "| `{module}::{name}` | {status} | {} | {} |",
-                    entry["node"]
-                        .as_str()
-                        .map(|n| format!("`{n}`"))
+                    entry["nodes"]
+                        .as_array()
+                        .map(|nodes| {
+                            nodes
+                                .iter()
+                                .filter_map(Json::as_str)
+                                .map(|n| format!("`{n}`"))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        })
                         .unwrap_or_default(),
                     entry["reason"]
                         .as_str()

@@ -52,7 +52,9 @@ inventory is regenerated when the OpenCV or `opencv` crate version changes
   "prelude": [ "let kernel = …;" ],            // Rust lines before the call
   "call": "imgproc::gaussian_blur(src, &mut dst, core::Size::new({kernel_size}, {kernel_size}), …)",
   "pointwise": false,                          // true: padded rows may be lent as a view
-  "uniform": { "in": 100, "out": 100 }         // behaviour check: a uniform image maps to this value
+  "uniform": { "in": 100, "out": 100 },        // behaviour check: a uniform image maps to this value
+  "returns": { "id": "threshold", "name": "Threshold", "description": "…" }
+                                               // optional: the call's f64 result as a Float output
 }
 ```
 
@@ -62,7 +64,10 @@ file, registered as types `opencv.<name>`). `min`/`max` become the input's
 connected values: `value-out-of-range`), `odd` a check with
 `invalid-kernel-size`, `advanced` the input's advanced flag. In `call`,
 `prelude` and `validate`, `{param}` is the checked value of a parameter;
-`src` is the lent input and `dst` the output matrix.
+`src` is the lent input, `input` the OpenVision image and `dst` the output
+matrix. Only `{lower_case_identifier}` is a placeholder; other braces are
+Rust code. Several nodes may share one operation (a fixed and an automatic
+threshold); the coverage report lists them all.
 
 ## What the generator refuses
 

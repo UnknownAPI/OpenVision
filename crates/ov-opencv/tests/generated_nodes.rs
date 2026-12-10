@@ -13,3 +13,57 @@ mod support;
 #[rustfmt::skip]
 #[path = "generated_nodes/cases.rs"]
 mod cases;
+
+/// Hand-written checks beyond the generated ones.
+mod behaviour {
+    use ov_core::{PixelFormat, Value};
+
+    use super::support::{image_of, run_outputs};
+
+    /// The bright square (200) on a dark background (30): Otsu's level lies
+    /// between the two, the mask is exactly the square, and the level is
+    /// reported.
+    #[test]
+    fn otsu_separates_the_two_classes_and_reports_its_level() {
+        let input = image_of(PixelFormat::Gray8);
+        let outputs = run_outputs("opencv.imgproc.otsu_threshold", &input, &[]).unwrap();
+        let level = outputs
+            .iter()
+            .find(|(p, _)| p.as_str() == "threshold")
+            .unwrap();
+        let Value::Float(level) = level.1 else {
+            panic!("{:?}", level.1)
+        };
+        assert!((30.0..200.0).contains(&level), "{level}");
+        let Value::Image(mask) = &outputs
+            .iter()
+            .find(|(p, _)| p.as_str() == "image")
+            .unwrap()
+            .1
+        else {
+            panic!()
+        };
+        for y in 0..mask.height() {
+            for x in 0..mask.width() {
+                let inside = (6..18).contains(&x) && (4..12).contains(&y);
+                assert_eq!(mask.scalar_at(x, y), Some(if inside { 255.0 } else { 0.0 }));
+            }
+        }
+    }
+
+    /// RGB to gray uses the image's channel order: pure red is darker than
+    /// pure green (0.299 vs 0.587), never swapped with blue (0.114).
+    #[test]
+    fn rgb_to_gray_reads_red_first() {
+        let red = ov_core::Image::from_vec(1, 1, PixelFormat::Rgb8, vec![255, 0, 0]).unwrap();
+        let blue = ov_core::Image::from_vec(1, 1, PixelFormat::Rgb8, vec![0, 0, 255]).unwrap();
+        let gray = |image| {
+            super::support::run("opencv.imgproc.rgb_to_gray", &image, &[])
+                .unwrap()
+                .scalar_at(0, 0)
+                .unwrap()
+        };
+        assert_eq!(gray(red), 76.0);
+        assert_eq!(gray(blue), 29.0);
+    }
+}

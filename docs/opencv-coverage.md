@@ -7,7 +7,7 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Excluded | Planned | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | core | 201 | 336 | 52 | 0 | 0 | 43 | 0 | 158 |
-| imgproc | 124 | 146 | 8 | 12 | 1 | 11 | 0 | 100 |
+| imgproc | 124 | 146 | 8 | 14 | 1 | 11 | 0 | 98 |
 
 ## Assessed operations
 
@@ -59,12 +59,14 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | `imgproc::Canny` | supported | `opencv.imgproc.canny` | 8-bit single-channel input; the overload taking precomputed dx/dy is not offered |
 | `imgproc::GaussianBlur` | generated | `opencv.imgproc.gaussian_blur` |  |
 | `imgproc::Laplacian` | generated | `opencv.imgproc.laplacian` |  |
+| `imgproc::Scharr` | generated | `opencv.imgproc.scharr` |  |
 | `imgproc::Sobel` | generated | `opencv.imgproc.sobel` |  |
 | `imgproc::adaptiveThreshold` | generated | `opencv.imgproc.adaptive_threshold` |  |
 | `imgproc::arrowedLine` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::bilateralFilter` | generated | `opencv.imgproc.bilateral_filter` |  |
 | `imgproc::blur` | generated | `opencv.imgproc.box_blur` |  |
 | `imgproc::circle` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
+| `imgproc::cvtColor` | generated | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb` |  |
 | `imgproc::dilate` | generated | `opencv.imgproc.dilate` |  |
 | `imgproc::drawContours` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::drawMarker` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
@@ -79,4 +81,4 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | `imgproc::polylines` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::putText` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::rectangle` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
-| `imgproc::threshold` | generated | `opencv.imgproc.threshold` |  |
+| `imgproc::threshold` | generated | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold` |  |

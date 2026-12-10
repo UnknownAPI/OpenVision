@@ -82,6 +82,24 @@ pub fn assert_uniform(image: &Image, expected: f64, input_format: PixelFormat) {
 
 /// Runs `node` on `image` with `params` and the defaults of the others.
 pub fn run_with(node: &str, image: &Image, params: &[(&str, Value)]) -> Result<Image, NodeError> {
+    let outputs = run_outputs(node, image, params)?;
+    match outputs
+        .into_iter()
+        .find(|(p, _)| p.as_str() == "image")
+        .unwrap()
+        .1
+    {
+        Value::Image(image) => Ok(image),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Every output of `node` run on `image` (see [`run_with`]).
+pub fn run_outputs(
+    node: &str,
+    image: &Image,
+    params: &[(&str, Value)],
+) -> Result<Vec<(PortId, Value)>, NodeError> {
     let mut registry = Registry::with_core().unwrap();
     registry.load(&OpenCvExtension).unwrap();
     let registered = registry.node(&NodeTypeId::new(node).unwrap()).unwrap();
@@ -107,15 +125,7 @@ pub fn run_with(node: &str, image: &Image, params: &[(&str, Value)]) -> Result<I
     let cancel = CancellationToken::new();
     let mut ctx = ExecContext::new(&values, &mut outputs, &cancel, Path::new("."));
     instance.execute(&mut ctx)?;
-    match outputs
-        .into_iter()
-        .find(|(p, _)| p.as_str() == "image")
-        .unwrap()
-        .1
-    {
-        Value::Image(image) => Ok(image),
-        other => panic!("{other:?}"),
-    }
+    Ok(outputs)
 }
 
 pub fn run(node: &str, image: &Image, params: &[(&str, Value)]) -> Result<Image, NodeError> {

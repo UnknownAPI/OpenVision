@@ -96,27 +96,26 @@ fn unchecked_specifications_are_refused() {
         coverage["opencv"].as_str().unwrap()
     )));
     let text = std::fs::read_to_string(root.join("nodes.json")).unwrap();
-    let broken = |from: &str, to: &str| {
-        assert!(text.contains(from), "{from}");
-        let specs: codegen::Specs = serde_json::from_str(&text.replacen(from, to, 1)).unwrap();
+    // Changes the first node (Gaussian blur) and returns the refusal.
+    let broken = |change: &dyn Fn(&mut serde_json::Value)| {
+        let mut specs: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let node = &mut specs["nodes"][0];
+        assert_eq!(node["id"], "opencv.imgproc.gaussian_blur");
+        change(node);
+        let specs: codegen::Specs = serde_json::from_value(specs).unwrap();
         codegen::check(&specs, &inventory).unwrap_err()
     };
     // A binding the inventory does not have.
-    assert!(
-        broken(
-            "\"binding\": \"gaussian_blur\"",
-            "\"binding\": \"gaussian_blurr\""
-        )
-        .contains("not bound")
-    );
-    // A default outside its own range.
-    assert!(
-        broken(
-            "\"default\": 5, \"min\": 1, \"max\": 255, \"odd\": true",
-            "\"default\": 4, \"min\": 1, \"max\": 255, \"odd\": true"
-        )
-        .contains("not allowed")
-    );
+    assert!(broken(&|n| n["binding"] = "gaussian_blurr".into()).contains("not bound"));
+    // An even default of an odd parameter.
+    assert!(broken(&|n| n["params"][0]["default"] = 4.into()).contains("not allowed"));
+    // A default outside the range.
+    assert!(broken(&|n| n["params"][1]["default"] = (-1.0).into()).contains("out of range"));
     // A call that names an unknown parameter.
-    assert!(broken("{sigma}, {sigma}", "{sigma}, {sigma_y}").contains("not a parameter"));
+    assert!(
+        broken(&|n| n["call"] = "imgproc::gaussian_blur(src, &mut dst, {sigma_y})".into())
+            .contains("not a parameter")
+    );
+    // An unknown pixel format.
+    assert!(broken(&|n| n["formats"][0] = "bgr8".into()).contains("not a pixel format"));
 }

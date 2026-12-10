@@ -2446,6 +2446,8 @@ version = "0.1.0"
 dependencies = [
  "opencv",
  "ov-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -168,8 +168,8 @@ mod tests {
         let mut supported = BTreeSet::new();
         for module in report["modules"].as_object().unwrap().values() {
             for entry in module["function_status"].as_object().unwrap().values() {
-                if let Some(node) = entry["node"].as_str() {
-                    supported.insert(node.to_owned());
+                for node in entry["nodes"].as_array().into_iter().flatten() {
+                    supported.insert(node.as_str().unwrap().to_owned());
                 }
             }
         }

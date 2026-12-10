@@ -659,7 +659,9 @@
       "classes": 8,
       "function_status": {
         "Canny": {
-          "node": "opencv.imgproc.canny",
+          "nodes": [
+            "opencv.imgproc.canny"
+          ],
           "parameters": "8-bit single-channel input; the overload taking precomputed dx/dy is not offered",
           "status": "supported",
           "strategy": "custom adapter"
@@ -668,8 +670,9 @@
           "status": "not assessed"
         },
         "GaussianBlur": {
-          "binding": "gaussian_blur",
-          "node": "opencv.imgproc.gaussian_blur",
+          "nodes": [
+            "opencv.imgproc.gaussian_blur"
+          ],
           "status": "generated"
         },
         "HoughCircles": {
@@ -688,16 +691,21 @@
           "status": "not assessed"
         },
         "Laplacian": {
-          "binding": "laplacian",
-          "node": "opencv.imgproc.laplacian",
+          "nodes": [
+            "opencv.imgproc.laplacian"
+          ],
           "status": "generated"
         },
         "Scharr": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.scharr"
+          ],
+          "status": "generated"
         },
         "Sobel": {
-          "binding": "sobel",
-          "node": "opencv.imgproc.sobel",
+          "nodes": [
+            "opencv.imgproc.sobel"
+          ],
           "status": "generated"
         },
         "accumulate": {
@@ -713,8 +721,9 @@
           "status": "not assessed"
         },
         "adaptiveThreshold": {
-          "binding": "adaptive_threshold",
-          "node": "opencv.imgproc.adaptive_threshold",
+          "nodes": [
+            "opencv.imgproc.adaptive_threshold"
+          ],
           "status": "generated"
         },
         "applyColorMap": {
@@ -734,16 +743,18 @@
           "status": "excluded"
         },
         "bilateralFilter": {
-          "binding": "bilateral_filter",
-          "node": "opencv.imgproc.bilateral_filter",
+          "nodes": [
+            "opencv.imgproc.bilateral_filter"
+          ],
           "status": "generated"
         },
         "blendLinear": {
           "status": "not assessed"
         },
         "blur": {
-          "binding": "blur",
-          "node": "opencv.imgproc.box_blur",
+          "nodes": [
+            "opencv.imgproc.box_blur"
+          ],
           "status": "generated"
         },
         "boundingRect": {
@@ -820,7 +831,11 @@
           "status": "not assessed"
         },
         "cvtColor": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.rgb_to_gray",
+            "opencv.imgproc.gray_to_rgb"
+          ],
+          "status": "generated"
         },
         "cvtColorTwoPlane": {
           "status": "not assessed"
@@ -829,8 +844,9 @@
           "status": "not assessed"
         },
         "dilate": {
-          "binding": "dilate",
-          "node": "opencv.imgproc.dilate",
+          "nodes": [
+            "opencv.imgproc.dilate"
+          ],
           "status": "generated"
         },
         "distanceTransform": {
@@ -855,13 +871,15 @@
           "status": "not assessed"
         },
         "equalizeHist": {
-          "binding": "equalize_hist",
-          "node": "opencv.imgproc.equalize_histogram",
+          "nodes": [
+            "opencv.imgproc.equalize_histogram"
+          ],
           "status": "generated"
         },
         "erode": {
-          "binding": "erode",
-          "node": "opencv.imgproc.erode",
+          "nodes": [
+            "opencv.imgproc.erode"
+          ],
           "status": "generated"
         },
         "fillConvexPoly": {
@@ -964,8 +982,9 @@
           "status": "not assessed"
         },
         "medianBlur": {
-          "binding": "median_blur",
-          "node": "opencv.imgproc.median_blur",
+          "nodes": [
+            "opencv.imgproc.median_blur"
+          ],
           "status": "generated"
         },
         "minAreaRect": {
@@ -987,8 +1006,9 @@
           "status": "not assessed"
         },
         "morphologyEx": {
-          "binding": "morphology_ex",
-          "node": "opencv.imgproc.morphology",
+          "nodes": [
+            "opencv.imgproc.morphology"
+          ],
           "status": "generated"
         },
         "phaseCorrelate": {
@@ -1046,8 +1066,10 @@
           "status": "not assessed"
         },
         "threshold": {
-          "binding": "threshold",
-          "node": "opencv.imgproc.threshold",
+          "nodes": [
+            "opencv.imgproc.threshold",
+            "opencv.imgproc.otsu_threshold"
+          ],
           "status": "generated"
         },
         "thresholdWithMask": {

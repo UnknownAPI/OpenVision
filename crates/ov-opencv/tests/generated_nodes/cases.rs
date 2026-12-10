@@ -414,3 +414,114 @@ fn opencv_imgproc_equalize_histogram_refuses_other_formats() {
     assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
 }
 
+#[test]
+fn opencv_imgproc_otsu_threshold_keeps_size_frame_source_and_input() {
+    for format in [PixelFormat::Gray8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let output = run("opencv.imgproc.otsu_threshold", &input, &[]).unwrap();
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_otsu_threshold_refuses_other_formats() {
+    let error = run("opencv.imgproc.otsu_threshold", &image_of(PixelFormat::Gray16), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_imgproc_scharr_keeps_size_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let output = run("opencv.imgproc.scharr", &input, &[]).unwrap();
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), PixelFormat::Gray32F, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_scharr_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        let output = run("opencv.imgproc.scharr", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&output, 0.0, format);
+    }
+}
+
+#[test]
+fn opencv_imgproc_scharr_refuses_a_parameter_out_of_range() {
+    let input = image_of(PixelFormat::Gray8);
+    let error = run_with("opencv.imgproc.scharr", &input, &[("scale", ov_core::Value::Float(2000001.0))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("value-out-of-range"), "{error:?}");
+}
+
+#[test]
+fn opencv_imgproc_scharr_refuses_other_formats() {
+    let error = run("opencv.imgproc.scharr", &image_of(PixelFormat::Gray32S), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_imgproc_rgb_to_gray_keeps_size_frame_source_and_input() {
+    for format in [PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let output = run("opencv.imgproc.rgb_to_gray", &input, &[]).unwrap();
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), PixelFormat::Gray8, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_rgb_to_gray_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        let output = run("opencv.imgproc.rgb_to_gray", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&output, 100.0, format);
+    }
+}
+
+#[test]
+fn opencv_imgproc_rgb_to_gray_refuses_other_formats() {
+    let error = run("opencv.imgproc.rgb_to_gray", &image_of(PixelFormat::Gray8), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_imgproc_gray_to_rgb_keeps_size_frame_source_and_input() {
+    for format in [PixelFormat::Gray8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let output = run("opencv.imgproc.gray_to_rgb", &input, &[]).unwrap();
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), PixelFormat::Rgb8, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_gray_to_rgb_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8] {
+        let output = run("opencv.imgproc.gray_to_rgb", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&output, 100.0, format);
+    }
+}
+
+#[test]
+fn opencv_imgproc_gray_to_rgb_refuses_other_formats() {
+    let error = run("opencv.imgproc.gray_to_rgb", &image_of(PixelFormat::Gray16), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
