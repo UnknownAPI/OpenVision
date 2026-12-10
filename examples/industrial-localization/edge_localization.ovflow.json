@@ -2,7 +2,7 @@
   "format": "openvision.workflow",
   "format_version": 5,
   "name": "Industrial localization by edges",
-  "description": "The industrial localization with the edge (gradient-orientation) matcher `std.pattern.find_shape` instead of `find_pattern`: the bracket at any angle over the full turn, a dynamic fixture from the match's pose, the hole checked through it. Runs in the default build (no OpenCV). Match Outcome says whether the pose is one clear match.",
+  "description": "The industrial localization with the edge (gradient-orientation) matcher `std.pattern.find_shape` instead of `find_pattern`: the bracket at any angle over the full turn, a dynamic fixture from the search's Pose, which is present only for one clear match (otherwise the outcome is `unclear`), the hole checked through it. Runs in the default build (no OpenCV). Match Outcome says whether the pose is one clear match.",
   "inputs": {
     "image_path": {
       "type": "core.string",
@@ -119,7 +119,7 @@
     },
     "outcome": {
       "type": "core.string",
-      "description": "good, no_hole or not_found.",
+      "description": "good, no_hole, not_found, or unclear when the search found no single clear match (Match Outcome: competing, ambiguous orientation or insufficient evidence); the fixture then uses the home pose and its result is ignored.",
       "source": {
         "node": "outcome",
         "port": "result"
@@ -176,7 +176,7 @@
       "type_version": 1,
       "inputs": {
         "value": {
-          "expression": "if $find.found then $find.matches[0].pose else home"
+          "expression": "$find.pose ?? home"
         }
       }
     },
@@ -260,7 +260,7 @@
       "type_version": 1,
       "inputs": {
         "value": {
-          "expression": "if not $find.found then \"not_found\" else if $hole_check.mean > 120.0 then \"no_hole\" else \"good\""
+          "expression": "if not $find.found then \"not_found\" else if $find.pose == none then \"unclear\" else if $hole_check.mean > 120.0 then \"no_hole\" else \"good\""
         }
       }
     },

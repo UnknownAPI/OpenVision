@@ -41,7 +41,70 @@ Milestone 6-F. Decision: [ADR 0041](adr/0041-pattern-models.md).
    - **Output:** a list of `std.pattern_match` (model, position, angle,
      scale, score, pose, rank, source: the acquisition searched), the
      best one, Found and Count.
-3. **Fixture**: `std.fixture.make` from a match's `pose`.
+3. **Or match by edges** with `std.pattern.find_shape` (Rust, every
+   build); see below.
+4. **Fixture**: `std.fixture.make` or `std.fixture.found_in` from a
+   match's `pose` — or, better, from the `pose` output of `find_shape` or
+   `std.pattern.assess`, which is present only for one clear match.
+
+## Edge matching: `std.pattern.find_shape`
+
+Same model (`std.pattern_model`), same results (`std.pattern_match`), no
+OpenCV. It compares the *direction* of edges, not gray values.
+
+- **Model features.** Per pyramid level, the template's edge points: Sobel
+  gradients (inside the model's mask), local maxima across the edge, at
+  least a fifth of the strongest edge and Minimum Contrast; each point is
+  moved onto the edge to a fraction of a pixel; at most Maximum Features
+  (default 128) per level, thinned by spacing. Positions and directions
+  are in the model's frame, so rotation and scale are applied to the
+  points analytically; no template is resampled.
+- **Score.** For a pose, each feature's direction is turned with it and
+  compared with the image's gradient direction where the feature lands:
+  the mean of cos (Polarity `same`, −1…1) or |cos| (`any`, 0…1).
+  Image gradients below Minimum Contrast count 0. So a hidden edge lowers
+  the score by its share, illumination and contrast change magnitudes but
+  not directions, and the score is roughly the share of the model's edges
+  that are visible and agree. It is not a probability.
+- **Search.** The coarsest level is searched at every position, angle and
+  scale, with an exact early exit (a pose stops once the remaining features
+  could not reach the threshold), in bands of rows on several threads whose
+  results are joined in row order (the result does not depend on the
+  thread count). Maximum Poses bounds angles × scales (`too-many-poses`);
+  cancellation is checked per row. Each hypothesis is refined level by
+  level within ±2 pixels and one coarser step of angle and scale, then
+  fitted to the image's edges by weighted least squares (each edge point
+  looks ±2 px along its normal for the gradient peak; shift, rotation and,
+  when searched, scale are solved; points without a clear peak take no
+  part).
+- **Evidence** (`std.shape_evidence`, one per match): features, supported
+  (alignment ≥ cos 30°), coverage, mean alignment, the best score of a
+  clearly different orientation at the same place (Rival), and the
+  supported and missing points, drawn over the image.
+- **Outcome** (`std.match_outcome`), what the search means for using a
+  pose:
+
+  | Outcome | When | Pose |
+  | --- | --- | --- |
+  | `found` | one match, clearly better than any other hypothesis | present |
+  | `none` | nothing reaches Minimum Score | absent |
+  | `multiple` | several instances asked for and found | absent |
+  | `competing` | one asked for, another place within Ambiguity Margin | absent |
+  | `ambiguous_orientation` | another orientation at the same place within the margin (a symmetric part) | absent |
+  | `insufficient_evidence` | poses reach the score but not Minimum Coverage | absent |
+
+  A failed search (bad input, budget, cancellation) is an invalid run, not
+  an outcome. `std.pattern.assess` gives `none`/`found`/`competing`/
+  `multiple` and the same optional Pose for any matcher's list (for
+  example `find_pattern`'s).
+- **Memory.** Per level only unit gradient directions are kept, as i16
+  (4 bytes a pixel), built one level at a time; the gradients for the fit
+  are computed only where the features are. For 4096 × 3000 that is about
+  49 MB at full resolution plus 15 MB for the other levels and a transient
+  12 MB plane: about 80 MB (estimated from the data structures, not
+  measured).
+- **Example:** `examples/industrial-localization/edge_localization.ovflow.json`
+  (11 cases, default build).
 
 ## Seeing a match in two views
 
@@ -197,14 +260,75 @@ Decision: OpenCV's generalized Hough transform is not added as a node.
 The coverage manifest lists `GeneralizedHoughGuil` and
 `GeneralizedHoughBallard` as excluded with this reason.
 
-What the evaluation does show is where NCC is weak: contrast reversal,
-and a score that drops under occlusion (0.69 here). A matcher that scores
-the agreement of gradient directions, ignoring their sign, is the
-justified next step for those cases. It is not implemented in M6.
+What the evaluation did show is where NCC is weak: contrast reversal,
+and a score that drops under occlusion (0.69 here). That justified
+`std.pattern.find_shape`, evaluated below.
+
+## Edge matching: systematic evaluation
+
+`crates/ov-opencv/examples/matcher_eval.rs` compares `find_shape`,
+`find_pattern` (NCC, 1° steps) and generalized Hough (Guil, the best
+setting above). The bracket is rendered (4 samples a pixel) at 8 seeded
+random positions (subpixel) and angles (full turn) per condition, so no
+method is tuned to one image; every method searches the full turn and
+returns one match unless stated. Both matchers use Minimum Score 0.5
+(the scores mean different things). A detection is correct within 2 px
+and 2°; "False" counts reported matches that are not a part.
+
+Machine: Intel Core Ultra 7 356H (16 logical processors), 31 GB, Windows
+11, Rust 1.99.1 release build, OpenCV 4.14.0; 2026-12-10. Latency is one
+call including model preparation; OpenCV uses its own threads,
+`find_shape` std threads for its coarse level. Synthetic images: these
+numbers compare methods on one machine and are no claim about real parts.
+
+| Condition (640 × 480) | find_shape: correct, false, RMS / worst px, mean ° | NCC | Guil |
+| --- | --- | --- | --- |
+| nominal | 8/8, 0, 0.18 / 0.19, 0.17°, 30 ms | 8/8, 0, 0.14 / 0.25, 0.25°, 149 ms | 2/8, 5 false |
+| uneven illumination (×0.45…1.25) | 8/8, 0, 0.17 / 0.21, 0.17° | 8/8, 0, 0.26 / 0.63, 0.19° | 4/8, 2 |
+| brighter (+60) | 8/8, 0, 0.18 / 0.21, 0.17° | 8/8, 0, 0.64 / 1.09, 0.43° | 2/8, 2 |
+| contrast reversed | Same: 0/8; Any: 8/8, 0, 0.17 / 0.21, 0.21° | 0/8 | 0/8 |
+| reduced contrast (28 levels) | 8/8, 0, 0.17 / 0.19, 0.18° (score 0.98) | 8/8 (score 0.80) | 3/8 |
+| blur (5 × 5 box) | 8/8, 0, 0.22 / 0.26, 0.26° | 8/8, 0, 0.22 / 0.54, 0.11° | 7/8 |
+| noise (σ 15) | 8/8, 0, 0.18 / 0.22, 0.16° | 8/8, 0, 0.45 / 0.90, 0.24° | not run: one detection took over 3 min |
+| occluded about 20 % (leg end) | 8/8, 0, 0.19 / 0.21, 0.44° (score 0.75) | 8/8, 0 (score 0.82) | 1/8, 4 |
+| occluded about 40 % (leg end) | 1/8, 0 | 7/8, 1 | 0/8, 3 |
+| occluded about 60 % (leg end) | 0/8, 0 | 0/8, 0 | 0/8, 3 |
+| occluded about 40 % (hole end) | 8/8, 0, 0.42 / 0.51, 0.38° (score 0.60) | 8/8, 0, 0.49 / 0.82, 0.63° | 3/8, 1 |
+| clutter and a mirrored look-alike | 8/8, 0, 0.19 / 0.21, 0.17° | 8/8, 0, 0.39 / 0.88, 0.21° | 1/8, 7 |
+| missing hole | 8/8, 0 (score 0.90) | 8/8, 0 (score 0.89) | 2/8, 5 |
+| scale 0.9–1.12, searched 0.85–1.15 | 8/8, 0, 0.15 / 0.21, 0.16°, 93 ms | 8/8, 0, 0.57 / 0.91, 0.12°, 649 ms | 4/8, 3 |
+| three instances, 5 asked for | 24/24, 0, outcome `multiple` 8/8 | 24/24, 3 false | 8/24, 25 |
+| symmetric bar (angle mod 180°) | 8/8, outcome `ambiguous_orientation` 8/8 (no pose) | 7/8, 1 | — |
+
+| Image (nominal, 3 poses) | find_shape | NCC | Guil |
+| --- | --- | --- | --- |
+| 640 × 480 | 3/3, 0.18 px, 29 ms | 3/3, 0.09 px, 155 ms | 3/3, 1.2 px, 9 ms |
+| 1920 × 1200 | 3/3, 0.19 px, 167 ms | 3/3, 0.18 px, 1 135 ms | 0/3 |
+| 4096 × 3000 | 3/3, 0.18 px, 929 ms | 3/3, 0.67 px, 5 255 ms | 2/3, 1 false |
+
+Fixed cost (a 96 × 96 image, model preparation included): find_shape
+5.4 ms, find_pattern 7.7 ms. The whole table: run the program.
+
+Findings:
+- `find_shape` was correct in every condition except heavy occlusion of
+  the part's distinctive end, with 0.15–0.22 px RMS on unoccluded parts
+  and no false detection at Minimum Score 0.5. It is the only method that
+  handles contrast reversal (Polarity Any) and the only one that says a
+  symmetric part's orientation is undetermined instead of picking one.
+- Its score is about the share of visible model edges: a part with its leg
+  hidden (40 %) scores about 0.53. Lowering Minimum Score to 0.35 found
+  5/8 at 40 % but also 3 false matches, and at 60 % only false ones (4,
+  1 reported `insufficient_evidence`): with the leg hidden the remaining
+  bar fits wrong poses too. NCC is better there (7/8 at 40 %). Heavy
+  occlusion of the distinctive part of a model is a limit of this matcher.
+- Faster than NCC at every size here (5.7× at 4096 × 3000), with its
+  coarse level on several threads. Generalized Hough stays fastest and
+  least accurate, and did not finish on the noisy image.
 
 ## Not yet
 
-- A gradient-direction (polarity-invariant) matcher; see the evaluation
-  above.
-- Desktop authoring of a pattern model.
+- Edge matching under heavy occlusion of a model's distinctive part
+  (see the evaluation); weighting features by how distinctive they are.
+- `find_shape` on colour images, and keeping prepared model features
+  between runs (preparation is about 5 ms per call).
 - An automatic level count that takes the image size into account.

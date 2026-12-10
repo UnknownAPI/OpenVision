@@ -10032,6 +10032,69 @@
           "stateful": false
         },
         "category": "Pattern",
+        "description": "What a list of pattern matches (from any matcher) means for using a pose: `none`; `found` when one match is expected and the best is more than Margin above the next; `competing` when another is within Margin; `multiple` when several are expected and more than one was found. Pose is present only for `found`. Ambiguous orientation and insufficient evidence need the matcher's own evidence (`std.pattern.find_shape`).",
+        "display_name": "Assess Matches",
+        "id": "std.pattern.assess",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Matches",
+            "id": "matches",
+            "type": {
+              "args": [
+                "std.pattern_match"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": 1,
+            "description": "How many instances the scene should hold.",
+            "display_name": "Expected",
+            "id": "expected",
+            "type": "core.int"
+          },
+          {
+            "default": 0.05,
+            "description": "A second match within this much of the best competes.",
+            "display_name": "Margin",
+            "id": "margin",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Outcome",
+            "id": "outcome",
+            "type": "std.match_outcome"
+          },
+          {
+            "description": "",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": {
+              "args": [
+                "std.transform2d"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Pattern",
         "description": "Searches a gray8 image for a pattern model by the direction of its edges rather than its gray values: robust to uneven illumination, brightness and reduced contrast, to contrast reversal with Polarity Any, and to occlusion (missing edges lower the score by their share). The model's template is reduced to at most Maximum Features edge points per pyramid level; poses from Minimum to Maximum Angle and Scale are searched coarse to fine (bounded by Maximum Poses: `too-many-poses`; cancellation checked) and refined to subpixel. The score is the mean alignment of the edge points (−1 to 1 for Same, 0 to 1 for Any; not a probability); image gradients below Minimum Contrast count 0. A match needs Minimum Score and Minimum Coverage (the share of edge points that agree); Evidence reports coverage and the best other orientation separately. Outcome says whether the pose can be used: Pose is present only for one clear match (`found`), not for ambiguous orientations, competing places or insufficient evidence. Matches are `std.pattern_match`, usable for fixtures.",
         "display_name": "Find Shape",
         "id": "std.pattern.find_shape",

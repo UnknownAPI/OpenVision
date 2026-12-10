@@ -603,3 +603,20 @@ The tables are in [pattern-matching.md](pattern-matching.md#performance)
 | example image, −90…90° | 1 626 ms exhaustive against 73 ms with the pyramid |
 | 4K, narrow range (10…14°) | 3 577 ms exhaustive against 99 ms with the pyramid |
 | 4K, full turn (all four parts found) | 3 774 ms at the automatic two levels, 652 ms with three |
+
+### Edge matching (`std.pattern.find_shape`)
+
+`crates/ov-opencv/examples/matcher_eval.rs` (Intel Core Ultra 7 356H,
+16 logical processors, Windows 11, release, OpenCV 4.14.0, 2026-12-10;
+full turn, one call including model preparation, median of the trials).
+Accuracy per condition: [pattern-matching.md](pattern-matching.md#edge-matching-systematic-evaluation).
+
+| Image | find_shape | find_pattern (NCC) |
+| --- | --- | --- |
+| 640 × 480 | 29 ms | 155 ms |
+| 1920 × 1200 | 167 ms | 1 135 ms |
+| 4096 × 3000 | 929 ms | 5 255 ms |
+| 640 × 480, scale 0.85–1.15 | 93 ms | 649 ms |
+
+Before its coarse level ran on several threads, `find_shape` took 162 ms
+at 640 × 480 and 6 873 ms at 4096 × 3000 (single thread).

@@ -657,17 +657,33 @@ fn search(
         .flat_map(|&a| scales.iter().map(move |&s| (a, s)))
         .map(|(a, s)| (a, s, turned(&levels[top], a, s, set.units, k)))
         .collect();
-    for v in uy0..uy1 {
-        if ctx.is_cancelled() {
-            return Err(NodeError::cancelled());
-        }
-        for u in ux0..ux1 {
-            let (uc, vc) = (u as f64 + 0.5, v as f64 + 0.5);
-            let mut best: Option<Hypothesis> = None;
-            let mut by_angle: Vec<(f64, f64)> = Vec::new();
-            for (a, s, features) in &poses {
-                let floor = best.map_or(threshold, |b| threshold.min(b.score * 0.7));
-                if let Some(score) = score_at(image, features, uc, vc, set.polarity, floor, false) {
+    // Rows are shared among threads in contiguous bands and the results
+    // joined in row order, so the outcome does not depend on the number of
+    // threads. A panic on a band thread is raised again here (and contained
+    // as the node's).
+    let cancel = ctx.cancellation();
+    let rows = uy1.saturating_sub(uy0);
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .clamp(1, 16)
+        .min(rows.max(1));
+    let band = rows.div_ceil(threads.max(1)).max(1);
+    let scan = |v0: usize, v1: usize| -> Option<Vec<Hypothesis>> {
+        let mut found = Vec::new();
+        for v in v0..v1 {
+            if cancel.is_cancelled() {
+                return None;
+            }
+            for u in ux0..ux1 {
+                let (uc, vc) = (u as f64 + 0.5, v as f64 + 0.5);
+                let mut best: Option<Hypothesis> = None;
+                let mut by_angle: Vec<(f64, f64)> = Vec::new();
+                for (a, s, features) in &poses {
+                    let Some(score) =
+                        score_at(image, features, uc, vc, set.polarity, threshold, false)
+                    else {
+                        continue;
+                    };
                     by_angle.push((*a, score));
                     if best.is_none_or(|b| score > b.score) {
                         best = Some(Hypothesis {
@@ -682,16 +698,37 @@ fn search(
                         });
                     }
                 }
-            }
-            if let Some(mut b) = best.filter(|b| b.score >= threshold) {
-                b.rival = by_angle
-                    .iter()
-                    .filter(|(a, _)| angle_difference(*a, b.pose.angle) > gap)
-                    .map(|(_, s)| *s)
-                    .fold(0.0, f64::max);
-                all.push(b);
+                if let Some(mut b) = best {
+                    b.rival = by_angle
+                        .iter()
+                        .filter(|(a, _)| angle_difference(*a, b.pose.angle) > gap)
+                        .map(|(_, s)| *s)
+                        .fold(0.0, f64::max);
+                    found.push(b);
+                }
             }
         }
+        Some(found)
+    };
+    let bands: Vec<Option<Vec<Hypothesis>>> = if threads <= 1 {
+        vec![scan(uy0, uy1)]
+    } else {
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..threads)
+                .map(|t| {
+                    let (v0, v1) = ((uy0 + t * band).min(uy1), (uy0 + (t + 1) * band).min(uy1));
+                    let scan = &scan;
+                    scope.spawn(move || scan(v0, v1))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+                .collect()
+        })
+    };
+    for found in bands {
+        all.extend(found.ok_or_else(NodeError::cancelled)?);
     }
     let radius0 = levels[0].radius * set.units * set.max_scale;
     let mut hypotheses = suppress(
@@ -1331,6 +1368,49 @@ fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("pose", pose_out)
 }
 
+/// `std.pattern.assess`: the outcome of any matcher's list of matches.
+fn assess(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let matches = ctx.input_value("matches")?.clone();
+    let expected: i64 = ctx.input("expected")?;
+    let margin = float_input(ctx, "margin", 0.0, 1.0)?;
+    if expected < 1 {
+        return Err(
+            NodeError::invalid_input("Assess Matches: Expected is at least 1")
+                .with_code("value-out-of-range"),
+        );
+    }
+    let items = matches
+        .as_list()
+        .ok_or_else(|| NodeError::internal("matches that are not a list"))?
+        .items();
+    let mut scored = Vec::with_capacity(items.len());
+    for m in items {
+        scored.push((number(field(m, "score")?)?, m));
+    }
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let outcome = match scored.as_slice() {
+        [] => "none",
+        [_] if expected == 1 => "found",
+        [(best, _), (second, _), ..] if expected == 1 => {
+            if *second >= best - margin {
+                "competing"
+            } else {
+                "found"
+            }
+        }
+        _ => "multiple",
+    };
+    let pose = match (outcome, scored.first()) {
+        ("found", Some((_, m))) => Value::some(field(m, "pose")?.clone()),
+        _ => Value::none(TRANSFORM.into()),
+    };
+    ctx.set_output(
+        "outcome",
+        Value::enumeration(OUTCOME, VariantId::from_static(outcome)),
+    )?;
+    ctx.set_output("pose", pose)
+}
+
 // ------------------------------------------------------------- overlays
 
 fn evidence_overlay(value: &Value) -> Result<Overlay, String> {
@@ -1501,6 +1581,33 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ],
     ));
     r.register_overlay(OverlayDefinition::new(EVIDENCE, evidence_overlay));
+    r.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.pattern.assess"),
+            "Assess Matches",
+        )
+        .with_description(
+            "What a list of pattern matches (from any matcher) means for using a pose: \
+                 `none`; `found` when one match is expected and the best is more than \
+                 Margin above the next; `competing` when another is within Margin; \
+                 `multiple` when several are expected and more than one was found. Pose is \
+                 present only for `found`. Ambiguous orientation and insufficient evidence \
+                 need the matcher's own evidence (`std.pattern.find_shape`).",
+        )
+        .with_category(CATEGORY)
+        .with_input(input("matches", "Matches", Type::list(MATCH.into())))
+        .with_input(
+            int_in("expected", "Expected", 1)
+                .with_description("How many instances the scene should hold."),
+        )
+        .with_input(
+            float_in("margin", "Margin", 0.05)
+                .with_description("A second match within this much of the best competes."),
+        )
+        .with_output(output("outcome", "Outcome", OUTCOME))
+        .with_output(output("pose", "Pose", Type::optional(TRANSFORM.into()))),
+        stateless(assess),
+    );
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.pattern.find_shape"), NODE)
             .with_description(
@@ -1997,6 +2104,51 @@ mod tests {
         assert_eq!(text(field(placed, "to").unwrap()).unwrap(), "image");
         assert!((number(field(placed, "x").unwrap()).unwrap() - 171.6).abs() < 0.3);
         assert!((number(field(placed, "angle").unwrap()).unwrap() - 33.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn any_matcher_s_matches_are_assessed() {
+        let model = model(bracket);
+        let image = render(
+            400,
+            240,
+            bracket,
+            &[part(110.0, 110.0, 0.0), part(290.0, 140.0, 25.0)],
+            200.0,
+            flat,
+        );
+        let two = out(
+            &find(&image, &model, &[("max_matches", Value::Int(4))]),
+            "matches",
+        )
+        .clone();
+        let assess = |matches: Value, expected: i64| {
+            let o = run_node(
+                "std.pattern.assess",
+                &[("matches", matches), ("expected", Value::Int(expected))],
+            )
+            .unwrap();
+            (outcome(&o), optional(out(&o, "pose")).is_some())
+        };
+        assert_eq!(assess(two.clone(), 1), ("competing".to_owned(), false));
+        assert_eq!(assess(two.clone(), 2), ("multiple".to_owned(), false));
+        let first = two.as_list().unwrap().items()[0].clone();
+        let one = Value::list(MATCH.into(), vec![first]).unwrap();
+        assert_eq!(assess(one, 1), ("found".to_owned(), true));
+        let empty = Value::list(MATCH.into(), vec![]).unwrap();
+        assert_eq!(assess(empty, 1), ("none".to_owned(), false));
+    }
+
+    #[test]
+    fn a_cancelled_search_stops_as_cancelled() {
+        let model = model(bracket);
+        let image = render(320, 240, bracket, &[part(160.0, 120.0, 0.0)], 200.0, flat);
+        let error = crate::test_support::run_node_cancelled(
+            "std.pattern.find_shape",
+            &[("image", Value::Image(image)), ("model", model)],
+        )
+        .unwrap_err();
+        assert_eq!(error.kind, ov_core::NodeErrorKind::Cancelled);
     }
 
     #[test]

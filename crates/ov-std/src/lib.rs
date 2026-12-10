@@ -101,7 +101,7 @@ pub(crate) mod test_support {
         inputs: &[(&'static str, Value)],
         base: &Path,
     ) -> Result<Vec<(PortId, Value)>, NodeError> {
-        run_node_with(node_type, inputs, &[], base)
+        run_node_with(node_type, inputs, &[], base, &CancellationToken::new())
     }
 
     /// Like [`run_node`], for a generic node whose output types the engine
@@ -111,7 +111,23 @@ pub(crate) mod test_support {
         inputs: &[(&'static str, Value)],
         output_types: &[(&'static str, Type)],
     ) -> Result<Vec<(PortId, Value)>, NodeError> {
-        run_node_with(node_type, inputs, output_types, Path::new("."))
+        run_node_with(
+            node_type,
+            inputs,
+            output_types,
+            Path::new("."),
+            &CancellationToken::new(),
+        )
+    }
+
+    /// Like [`run_node`], with the run already cancelled.
+    pub fn run_node_cancelled(
+        node_type: &'static str,
+        inputs: &[(&'static str, Value)],
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        run_node_with(node_type, inputs, &[], Path::new("."), &cancel)
     }
 
     fn run_node_with(
@@ -119,6 +135,7 @@ pub(crate) mod test_support {
         inputs: &[(&'static str, Value)],
         output_types: &[(&'static str, Type)],
         base: &Path,
+        cancel: &CancellationToken,
     ) -> Result<Vec<(PortId, Value)>, NodeError> {
         let mut registry = Registry::with_core().unwrap();
         registry.load(&StdExtension).unwrap();
@@ -150,9 +167,8 @@ pub(crate) mod test_support {
                 .map(|(port, ty)| (PortId::from_static(port), ty.clone())),
         );
         let mut outputs = Vec::new();
-        let cancel = CancellationToken::new();
         let overlays = registry.overlay_resolver();
-        let mut ctx = ExecContext::new(&values, &mut outputs, &cancel, base)
+        let mut ctx = ExecContext::new(&values, &mut outputs, cancel, base)
             .with_output_types(&types)
             .with_overlays(&overlays);
         node.execute(&mut ctx)?;

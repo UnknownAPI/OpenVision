@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10 (M6-F: generic persistent resources, desktop model save and reuse, pattern matches across two views).
+Last updated: 2026-12-10 (M6-F: edge matcher `std.pattern.find_shape`, its systematic evaluation, match outcomes and pose validity).
 
 ## Branches
 
@@ -242,9 +242,16 @@ Done so far:
     - quantised to 3°;
     - nothing found under occlusion;
     - a distractor taken in clutter.
-    It is excluded in coverage.json. A polarity-invariant
-    gradient-direction matcher is the justified next step; it is not
-    implemented.
+    It is excluded in coverage.json.
+  - **Edge matcher (row 38 done):** `std.pattern.find_shape` in ov-std
+    (no OpenCV): gradient-direction features, Same/Any polarity, coarse to
+    fine with its coarse level on std threads (deterministic join),
+    least-squares subpixel fit, evidence and an outcome; Pose only for one
+    clear match; `std.pattern.assess` gives the same for any matcher's list.
+    Example `edge_localization` (11 cases, CI). Evaluated with
+    `examples/matcher_eval.rs` (16 conditions × 8 random poses, three
+    sizes): docs/pattern-matching.md. Known limit: heavy occlusion of the
+    part's distinctive end (NCC better there).
   - **Industrial localisation example**
     (`examples/industrial-localization`, ground truth in its README):
     - 10-case suite;
@@ -276,8 +283,6 @@ Done so far:
 
 Next:
 - **M6-F rest (all partial, recorded in their rows):**
-  - a gradient-direction matcher (row 38), its systematic evaluation
-    and the ambiguity/pose-validity states;
   - feature-match correspondences across two views (row 32);
   - an automatic level count that considers image size;
   - host-provided models as resources (ADR 0041).

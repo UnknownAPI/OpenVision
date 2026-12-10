@@ -383,6 +383,18 @@ fn find_shape(registry: &Registry, image: &Image, model: &Value, s: Search) -> A
         ("min_scale", Value::Float(s.scale.0)),
         ("max_scale", Value::Float(s.scale.1)),
         ("max_matches", Value::Int(s.max_matches)),
+        // The same threshold as find_pattern's below (the scores differ in
+        // meaning: mean edge alignment against correlation).
+        // OV_EVAL_SHAPE_MIN_SCORE overrides it for a supplementary run.
+        (
+            "min_score",
+            Value::Float(
+                std::env::var("OV_EVAL_SHAPE_MIN_SCORE")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.5),
+            ),
+        ),
     ];
     if s.any_polarity {
         inputs.push((
@@ -660,7 +672,12 @@ fn main() {
         ("missing hole", Condition::MissingHole),
         ("scale 0.9–1.12 (searched 0.85–1.15)", Condition::Scaled),
     ];
+    // OV_EVAL_ONLY=<text>: only the conditions whose label contains it.
+    let only = std::env::var("OV_EVAL_ONLY").ok();
     for (label, condition) in conditions {
+        if only.as_deref().is_some_and(|o| !label.contains(o)) {
+            continue;
+        }
         let mut rng = Rng(0x5eed ^ label.len() as u64);
         let scale = if condition == Condition::Scaled {
             (0.9, 1.12)
@@ -701,14 +718,30 @@ fn main() {
                 &find_pattern(&registry, &image, &model, search),
                 360.0,
             );
-            hough.add(&truth, &guil(&image, &template, search), 360.0);
+            eprintln!(
+                "{label}: shape {:.0} ms, ncc {:.0} ms",
+                shape.times.last().unwrap(),
+                ncc.times.last().unwrap()
+            );
+            // Canny on noise gives so many edge points that one Guil
+            // detection ran for over three minutes: not run there.
+            if condition != Condition::Noise {
+                hough.add(&truth, &guil(&image, &template, search), 360.0);
+                eprintln!("{label}: guil {:.0} ms", hough.times.last().unwrap());
+            }
         }
         println!("{}", shape.row(label, "find_shape (same polarity)"));
         if condition == Condition::Reversed {
             println!("{}", shape_any.row(label, "find_shape (any polarity)"));
         }
         println!("{}", ncc.row(label, "find_pattern (NCC)"));
-        println!("{}", hough.row(label, "generalized Hough (Guil)"));
+        if condition == Condition::Noise {
+            println!(
+                "| {label} | generalized Hough (Guil) | not run: one detection took over 3 minutes | | | | | | | |"
+            );
+        } else {
+            println!("{}", hough.row(label, "generalized Hough (Guil)"));
+        }
     }
 
     // Several instances: three brackets, up to five matches asked for.

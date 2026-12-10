@@ -274,7 +274,7 @@
       }
     },
     {
-      "name": "two brackets: the single match asked for is not one clear match",
+      "name": "two brackets: the single match asked for is not one clear match, and no fixture is made from it",
       "inputs": {
         "image_path": "two_brackets.pgm"
       },
@@ -284,6 +284,9 @@
         },
         "match_outcome": {
           "equals": "competing"
+        },
+        "outcome": {
+          "equals": "unclear"
         }
       }
     }
