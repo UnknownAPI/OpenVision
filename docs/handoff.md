@@ -307,8 +307,10 @@ Next:
   diagnostic levels (M6-H item 14).
 - **Find-tool cases verified** (docs/fitting.md table, 7 new tests). Open:
   no plausibility check of a find result against the expected shape.
-- **Next: M6-H** golden-image comparison, then surface, gap and bead
-  inspection.
+- **M6-H golden-image comparison done:** `std.inspect.golden`
+  (docs/inspection-tools.md).
+- **Next:** surface, gap and bead inspection, presence and assembly, code
+  reading.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

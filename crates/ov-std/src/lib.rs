@@ -15,6 +15,7 @@ pub mod frames;
 mod functions;
 pub mod geometry;
 mod image;
+pub mod inspect;
 pub mod pattern;
 pub mod shape_match;
 pub use image::{read_image, read_image_with};
@@ -77,6 +78,7 @@ impl Extension for StdExtension {
         caliper::register(registrar)?;
         fitting::register(registrar)?;
         find::register(registrar)?;
+        inspect::register(registrar)?;
         Ok(())
     }
 }

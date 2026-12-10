@@ -9491,6 +9491,165 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Inspection",
+        "description": "Compares a gray8 image with a reference (golden) image placed on it — in the same frame, or through an alignment such as a pattern match's pose — pixel by pixel (bilinear). Outputs the absolute difference image, the defect mask (deviations beyond Tolerance, regions of at least Minimum Area), the defect regions as blobs with their difference statistics, and comparison statistics. No pass or fail: decide with the statistics or the regions. Without an alignment when one is asked for, or with too little overlap, there is no evidence and Status says why. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `invalid-transform`, `pixel-mapping-unsupported`, `value-out-of-range`.",
+        "display_name": "Compare with Golden Image",
+        "id": "std.inspect.golden",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The golden image, gray8; its own frame and placement.",
+            "display_name": "Reference",
+            "id": "reference",
+            "type": "core.image"
+          },
+          {
+            "default": "same_frame",
+            "description": "",
+            "display_name": "Registration",
+            "id": "registration",
+            "type": "std.golden_registration"
+          },
+          {
+            "default": null,
+            "description": "Reference frame → image frame, for Registration Alignment.",
+            "display_name": "Alignment",
+            "id": "alignment",
+            "type": {
+              "args": [
+                "std.transform2d"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "advanced": true,
+            "default": null,
+            "description": "gray8, the reference's size: non-zero pixels of the reference are compared.",
+            "display_name": "Care Mask",
+            "id": "care",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 40.0,
+            "description": "A deviation beyond this many gray levels is a defect pixel.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "default": "either",
+            "description": "",
+            "display_name": "Deviation",
+            "id": "polarity",
+            "type": "std.deviation_polarity"
+          },
+          {
+            "default": 5,
+            "description": "Smaller defect regions (pixels) are left out as noise.",
+            "display_name": "Minimum Area",
+            "id": "min_area",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": "absolute",
+            "description": "",
+            "display_name": "Brightness",
+            "id": "brightness",
+            "type": "std.golden_brightness"
+          },
+          {
+            "advanced": true,
+            "default": 0.9,
+            "description": "Least share of the reference (care mask) that must lie on the image.",
+            "display_name": "Minimum Coverage",
+            "id": "min_coverage",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.golden_status"
+          },
+          {
+            "description": "",
+            "display_name": "Compared",
+            "id": "compared",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Difference",
+            "id": "difference",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Defect Mask",
+            "id": "defects",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Defect Regions",
+            "id": "regions",
+            "type": {
+              "args": [
+                "std.blob"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Statistics",
+            "id": "statistics",
+            "type": {
+              "args": [
+                "std.golden_statistics"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Features",
         "description": "The fields of a Keypoint.",
         "display_name": "Keypoint Fields",
@@ -17451,6 +17610,40 @@
         "quantity": false,
         "serializable": true
       },
+      "default": "either",
+      "description": "Which deviations from the reference count.",
+      "display_name": "Deviation",
+      "id": "std.deviation_polarity",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Brighter or darker.",
+          "display_name": "Either",
+          "id": "either"
+        },
+        {
+          "description": "The image brighter than the reference.",
+          "display_name": "Brighter",
+          "id": "brighter"
+        },
+        {
+          "description": "The image darker than the reference.",
+          "display_name": "Darker",
+          "id": "darker"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "default": "shapes",
       "description": "Which part of a drawing to keep.",
       "display_name": "Overlay Kind",
@@ -17874,6 +18067,164 @@
       ],
       "kind": "struct",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "absolute",
+      "description": "How global brightness changes are treated.",
+      "display_name": "Brightness",
+      "id": "std.golden_brightness",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Gray levels as they are.",
+          "display_name": "Absolute",
+          "id": "absolute"
+        },
+        {
+          "description": "The mean difference over the compared pixels is subtracted first.",
+          "display_name": "Match Mean",
+          "id": "match_mean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "same_frame",
+      "description": "How the reference is placed on the image.",
+      "display_name": "Registration",
+      "id": "std.golden_registration",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Both images are in one frame; their own placements relate them.",
+          "display_name": "Same Frame",
+          "id": "same_frame"
+        },
+        {
+          "description": "Through Alignment (reference frame → image frame), e.g. a pattern match's pose. No alignment: Registration Failed.",
+          "display_name": "Alignment",
+          "id": "transform"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Statistics of a comparison with a reference, over the compared pixels.",
+      "display_name": "Comparison Statistics",
+      "fields": [
+        {
+          "description": "Image pixels with a reference value (inside the reference and its care mask).",
+          "display_name": "Compared Pixels",
+          "id": "compared_pixels",
+          "type": "core.int"
+        },
+        {
+          "description": "Compared pixels over the pixels the reference (or its care mask) covers, 0 to 1.",
+          "display_name": "Coverage",
+          "id": "coverage",
+          "type": "core.float"
+        },
+        {
+          "description": "Mean absolute difference, gray levels, after brightness matching.",
+          "display_name": "Mean Difference",
+          "id": "mean_difference",
+          "type": "core.float"
+        },
+        {
+          "description": "Largest absolute difference, gray levels.",
+          "display_name": "Maximum Difference",
+          "id": "max_difference",
+          "type": "core.float"
+        },
+        {
+          "description": "The mean difference subtracted (Match Mean), else 0.",
+          "display_name": "Brightness Offset",
+          "id": "brightness_offset",
+          "type": "core.float"
+        },
+        {
+          "description": "Pixels of the defect regions.",
+          "display_name": "Defect Pixels",
+          "id": "defect_pixels",
+          "type": "core.int"
+        },
+        {
+          "description": "Defect regions of at least Minimum Area.",
+          "display_name": "Defect Count",
+          "id": "defect_count",
+          "type": "core.int"
+        },
+        {
+          "description": "Pixels of the largest defect region, 0 without one.",
+          "display_name": "Largest Defect",
+          "id": "largest_defect",
+          "type": "core.int"
+        }
+      ],
+      "id": "std.golden_statistics",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "compared",
+      "description": "Whether a comparison with a reference was made, and why not. Without `compared` there is no evidence: the inspection could not be made, which is not a good part.",
+      "display_name": "Comparison Status",
+      "id": "std.golden_status",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The evidence is complete.",
+          "display_name": "Compared",
+          "id": "compared"
+        },
+        {
+          "description": "Registration was asked for and there is no alignment (the locating step found nothing).",
+          "display_name": "Registration Failed",
+          "id": "registration_failed"
+        },
+        {
+          "description": "Less of the reference (or of its care mask) lies on the image than Minimum Coverage.",
+          "display_name": "Insufficient Overlap",
+          "id": "insufficient_overlap"
+        }
+      ]
     },
     {
       "capabilities": {
