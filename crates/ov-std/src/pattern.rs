@@ -25,18 +25,18 @@ pub const MATCH: TypeId = TypeId::from_static("std.pattern_match");
 
 const CATEGORY: &str = "Pattern";
 
-fn f(id: &'static str, v: Value) -> (FieldId, Value) {
+pub(crate) fn f(id: &'static str, v: Value) -> (FieldId, Value) {
     (FieldId::from_static(id), v)
 }
 
-fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, NodeError> {
+pub(crate) fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, NodeError> {
     value
         .as_struct()
         .and_then(|s| s.field(name))
         .ok_or_else(|| NodeError::internal(format!("a value without `{name}`")))
 }
 
-fn number(value: &Value) -> Result<f64, NodeError> {
+pub(crate) fn number(value: &Value) -> Result<f64, NodeError> {
     match value {
         Value::Float(v) => Ok(*v),
         Value::Int(v) => Ok(*v as f64),
@@ -45,14 +45,14 @@ fn number(value: &Value) -> Result<f64, NodeError> {
     }
 }
 
-fn text(value: &Value) -> Result<String, NodeError> {
+pub(crate) fn text(value: &Value) -> Result<String, NodeError> {
     match value {
         Value::String(s) => Ok(s.to_string()),
         _ => Err(NodeError::internal("not a string")),
     }
 }
 
-fn optional(value: &Value) -> Option<&Value> {
+pub(crate) fn optional(value: &Value) -> Option<&Value> {
     match value {
         Value::Optional(o) => o.value(),
         other => Some(other),

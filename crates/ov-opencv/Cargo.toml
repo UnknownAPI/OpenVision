@@ -43,3 +43,7 @@ required-features = ["native"]
 [[example]]
 name = "geometric_eval"
 required-features = ["native"]
+
+[[example]]
+name = "matcher_eval"
+required-features = ["native"]

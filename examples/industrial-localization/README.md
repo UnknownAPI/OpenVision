@@ -21,6 +21,20 @@ fixture made from its pose. Needs a build with the `opencv` feature
    the minimum score. Not finding the bracket is a valid result, not an
    invalid inspection.
 
+## By edges, without OpenCV
+
+`edge_localization.ovflow.json` is the same inspection with the edge
+matcher `std.pattern.find_shape` (docs/pattern-matching.md): the full turn
+is searched, the minimum score is 0.6 (mean alignment of the model's edge
+points), and it runs in the default build. Its published `match_outcome`
+says whether the pose is one clear match. `edge_localization.ovtest.json`
+checks the same images with the same tolerances (0.5 px, 1°), plus
+`two_brackets.pgm`, where a single match asked for is `competing`.
+
+```sh
+cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
+```
+
 ## Images and ground truth
 
 `node generate.mjs` recreates the images. They are deterministic and

@@ -1871,6 +1871,16 @@ fn the_industrial_localization_suite_passes_with_opencv_and_is_refused_without()
     }
 }
 
+/// The same localization with the edge matcher runs in every build.
+#[test]
+fn the_edge_localization_suite_passes_without_opencv() {
+    let suite = repo("examples/industrial-localization/edge_localization.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 11, "{report:#}");
+}
+
 /// `ov pattern save` writes the model a training workflow publishes; the
 /// example's committed model is what it writes, byte for byte in content
 /// (same checksum), and a model file loads back in a run.

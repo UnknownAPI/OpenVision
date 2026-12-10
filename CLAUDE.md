@@ -23,6 +23,7 @@ cargo run -p ov-cli -- test examples/vision-studio/part_check.ovtest.json
 cargo run -p ov-cli -- test examples/raster-overlays/raster_overlays.ovtest.json
 cargo run -p ov-cli -- test examples/inspection-outcomes/inspection_outcomes.ovtest.json
 cargo run -p ov-cli -- test examples/multi-component/multi_component.ovtest.json
+cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a

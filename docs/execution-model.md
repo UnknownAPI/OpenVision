@@ -188,6 +188,8 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `pattern-too-small` | invalid_input | `std.pattern.train` | the training region gives a template under 8 × 8 pixels |
 | `pattern-without-contrast` | invalid_input | `std.pattern.train` | the template's used pixels are (nearly) uniform, so correlation is undefined |
 | `too-many-poses` | invalid_input | `opencv.imgproc.find_pattern` | angles × scales exceed Maximum Poses |
+| `pattern-without-edges` | invalid_input | `std.pattern.find_shape` | the model's template has fewer than 8 edge points above the contrast (nothing to match by direction) |
+| `too-many-levels` | invalid_input | `std.pattern.find_shape` | a pyramid level asked for keeps fewer than 8 edge points of the template |
 | `pattern-not-found` | io | `std.pattern.load` | the model file does not exist |
 | `invalid-pattern-file` | invalid_input | `std.pattern.load` | the model file is not an `openvision.pattern` file of a version this build reads, or its template or mask files are missing or malformed |
 | `checksum-mismatch` | invalid_input | `std.pattern.load`, resource export, import and inspection | the model's content does not give the checksum recorded in its file |

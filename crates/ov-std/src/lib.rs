@@ -13,6 +13,7 @@ mod functions;
 pub mod geometry;
 mod image;
 pub mod pattern;
+pub mod shape_match;
 pub use image::{read_image, read_image_with};
 mod logic;
 mod math;
@@ -69,6 +70,7 @@ impl Extension for StdExtension {
         segmentation::register(registrar)?;
         features::register(registrar)?;
         pattern::register(registrar)?;
+        shape_match::register(registrar)?;
         Ok(())
     }
 }

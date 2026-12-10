@@ -109,6 +109,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
         [
             "component_inspection.ovflow.json",
             "dimensional_inspection.ovflow.json",
+            "edge_localization.ovflow.json",
             "fixtured_inspection.ovflow.json",
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
