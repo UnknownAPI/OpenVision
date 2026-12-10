@@ -1075,3 +1075,168 @@ fn colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb() {
     .unwrap_err();
     assert_eq!(error.code.as_deref(), Some("invalid-colour"));
 }
+
+#[test]
+fn channel_statistics_cover_every_accepted_format_in_channel_order() {
+    // rgba8: red, green, blue, alpha in that order.
+    let rgba = Image::from_vec(
+        2,
+        1,
+        PixelFormat::Rgba8,
+        vec![10, 20, 30, 255, 30, 40, 50, 255],
+    )
+    .unwrap();
+    let o = run(
+        "opencv.core.channel_statistics",
+        &[("image", Value::Image(rgba))],
+    )
+    .unwrap();
+    assert_eq!(float_list(&out(&o, "means")), [20.0, 30.0, 40.0, 255.0]);
+    let wide = Image::from_vec(
+        2,
+        1,
+        PixelFormat::Gray16,
+        [1000u16, 3000]
+            .iter()
+            .flat_map(|v| v.to_ne_bytes())
+            .collect(),
+    )
+    .unwrap();
+    let o = run(
+        "opencv.core.channel_statistics",
+        &[("image", Value::Image(wide))],
+    )
+    .unwrap();
+    assert_eq!(float_list(&out(&o, "means")), [2000.0]);
+    assert_eq!(float_list(&out(&o, "std_devs")), [1000.0]);
+    let field = gray32f(2, 1, |x, _| if x == 0 { -1.5 } else { 2.5 });
+    let o = run(
+        "opencv.core.channel_statistics",
+        &[("image", Value::Image(field))],
+    )
+    .unwrap();
+    assert_eq!(float_list(&out(&o, "means")), [0.5]);
+    let signed = Image::from_vec(1, 1, PixelFormat::Gray32S, 7i32.to_ne_bytes().to_vec()).unwrap();
+    let refused = run(
+        "opencv.core.channel_statistics",
+        &[("image", Value::Image(signed))],
+    )
+    .unwrap_err();
+    assert_eq!(refused.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn colour_nodes_keep_the_frame_and_refuse_misplaced_masks() {
+    let image = placed(
+        rgb8_image(6, 4, |x, _| [40 * x as u8, 100, 120]),
+        "camera",
+        5.0,
+        7.0,
+    );
+    let gray = placed(gray8(6, 4, |x, _| 40 * x as u8), "camera", 5.0, 7.0);
+    let mask = placed(gray8(6, 4, |_, _| 255), "camera", 5.0, 7.0);
+    let table = Value::list(
+        ov_core::core_types::INT.into(),
+        (0..256).map(Value::Int).collect(),
+    )
+    .unwrap();
+    for (node, inputs, port) in [
+        (
+            "opencv.imgproc.masked_threshold",
+            vec![
+                ("image", Value::Image(gray.clone())),
+                ("mask", Value::Image(mask.clone())),
+            ],
+            "mask",
+        ),
+        (
+            "opencv.core.lut",
+            vec![("image", Value::Image(image.clone())), ("table", table)],
+            "image",
+        ),
+        (
+            "opencv.imgproc.white_balance",
+            vec![("image", Value::Image(image.clone()))],
+            "image",
+        ),
+        (
+            "opencv.imgproc.colour_distance",
+            vec![("image", Value::Image(image.clone()))],
+            "distance",
+        ),
+    ] {
+        let o = run(node, &inputs).unwrap();
+        let result = img(&o, port);
+        assert_eq!((result.width(), result.height()), (6, 4), "{node}");
+        assert_eq!(result.frame(), "camera", "{node}");
+        assert_eq!(
+            result.spatial().to_frame,
+            image.spatial().to_frame,
+            "{node}: placed like the input"
+        );
+    }
+    // The identity table leaves the image as it was.
+    let same = run(
+        "opencv.core.lut",
+        &[
+            ("image", Value::Image(image.clone())),
+            (
+                "table",
+                Value::list(
+                    ov_core::core_types::INT.into(),
+                    (0..256).map(Value::Int).collect(),
+                )
+                .unwrap(),
+            ),
+        ],
+    )
+    .unwrap();
+    assert_eq!(img(&same, "image").data(), image.data());
+    // A mask of another size or placement is refused, with a code.
+    let small = placed(gray8(3, 4, |_, _| 255), "camera", 5.0, 7.0);
+    let elsewhere = placed(gray8(6, 4, |_, _| 255), "camera", 0.0, 0.0);
+    for (wrong, code) in [(small, "size-mismatch"), (elsewhere, "frame-mismatch")] {
+        let refused = run(
+            "opencv.core.channel_statistics",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("mask", Value::some(Value::Image(wrong.clone()))),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(refused.code.as_deref(), Some(code));
+        let refused = run(
+            "opencv.imgproc.masked_threshold",
+            &[
+                ("image", Value::Image(gray.clone())),
+                ("mask", Value::Image(wrong)),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(refused.code.as_deref(), Some(code));
+    }
+    let not_finite = run(
+        "opencv.imgproc.masked_threshold",
+        &[
+            ("image", Value::Image(gray)),
+            ("mask", Value::Image(mask)),
+            ("method", variant("opencv.mask_threshold_method", "fixed")),
+            ("threshold", Value::Float(f64::NAN)),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(not_finite.code.as_deref(), Some("invalid-threshold"));
+    // White balance and colour distance take rgb8 only.
+    let rgba = Image::from_vec(1, 1, PixelFormat::Rgba8, vec![1, 2, 3, 4]).unwrap();
+    for node in [
+        "opencv.imgproc.white_balance",
+        "opencv.imgproc.colour_distance",
+    ] {
+        let refused = run(node, &[("image", Value::Image(rgba.clone()))]).unwrap_err();
+        assert_eq!(
+            refused.code.as_deref(),
+            Some("unsupported-pixel-format"),
+            "{node}"
+        );
+    }
+}

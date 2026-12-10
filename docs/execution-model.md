@@ -192,6 +192,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-table` | invalid_input | `opencv.core.lut` | the lookup table does not have 256 integer entries of 0–255 |
 | `dark-reference` | invalid_input | `opencv.imgproc.white_balance` | a channel of the reference is black: no gain balances it |
 | `invalid-colour` | invalid_input | `opencv.imgproc.colour_distance` | the colour is not `#rgb`, `#rrggbb`, `#rrggbbaa` or a known name |
+| `invalid-threshold` | invalid_input | `opencv.imgproc.masked_threshold` | the fixed level is not a finite number |
 | `opencv-error` | processing | OpenCV nodes (`opencv.*`) | OpenCV raised an error; the message is OpenCV's |
 | `image-too-large` | invalid_input | OpenCV nodes (`opencv.*`); `opencv.imgproc.grab_cut` (Maximum Pixels) | a dimension of the image exceeds what an OpenCV matrix can hold (2³¹ − 1), or the image has more pixels than the node's explicit limit |
 | `invalid-markers` | invalid_input | `std.segment.markers`, `opencv.imgproc.watershed`, `opencv.imgproc.grab_cut` | a pixel is both seed and background; a watershed marker is negative or there is no seed; a trimap value is not 0, 64, 192 or 255 |

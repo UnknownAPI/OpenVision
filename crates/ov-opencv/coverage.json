@@ -1179,7 +1179,9 @@
         "windows-x64"
       ],
       "tests": [
-        "channel_statistics_measure_each_channel_inside_a_mask"
+        "channel_statistics_measure_each_channel_inside_a_mask",
+        "channel_statistics_cover_every_accepted_format_in_channel_order",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
       ]
     },
     {
@@ -1195,7 +1197,8 @@
         "windows-x64"
       ],
       "tests": [
-        "otsu_inside_a_mask_ignores_the_background_outside"
+        "otsu_inside_a_mask_ignores_the_background_outside",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
       ]
     },
     {
@@ -1211,7 +1214,8 @@
         "windows-x64"
       ],
       "tests": [
-        "a_lookup_table_maps_every_channel_and_checks_its_table"
+        "a_lookup_table_maps_every_channel_and_checks_its_table",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
       ]
     },
     {
@@ -1227,7 +1231,8 @@
         "windows-x64"
       ],
       "tests": [
-        "white_balance_makes_the_reference_neutral"
+        "white_balance_makes_the_reference_neutral",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
       ]
     },
     {
@@ -1243,7 +1248,8 @@
         "windows-x64"
       ],
       "tests": [
-        "colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb"
+        "colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb",
+        "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
       ]
     }
   ]

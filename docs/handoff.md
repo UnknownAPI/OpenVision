@@ -337,6 +337,11 @@ Next:
   Review: 55 done, 10 done headless, 2 done synthetic, 13 partial with a
   deferral proposal each — they need the owner's approval
   (m6-acceptance-review.md, "The partial criteria").
+- **Final verification (2026-12-10, Windows):** workspace 754, OpenCV
+  547 (ov-opencv 323), frontend 297, all 21 e2e scenarios (578 checks),
+  both OpenCV scenarios (44), every suite; CI green on `d4bfcbe`; the run
+  on the final head is in PR #5. Known issue: one `components.mjs` start-up
+  timeout on a CI runner (6ac2f69), not reproduced.
 - **Next:** the owner's milestone review of PR #5 and a decision on the
   13 proposed deferrals. M6.5 is not started.
 - **Known limit:** the pattern angle refinement is weaker when the scale

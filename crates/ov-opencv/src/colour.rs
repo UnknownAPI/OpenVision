@@ -161,6 +161,12 @@ fn masked_threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let otsu_level = ctx.input_variant("method")? == "otsu";
     let fixed: f64 = ctx.input("threshold")?;
     let invert: bool = ctx.input("invert")?;
+    if !otsu_level && !fixed.is_finite() {
+        return Err(NodeError::invalid_input(format!(
+            "{node}: the threshold must be a finite number, not {fixed}"
+        ))
+        .with_code("invalid-threshold"));
+    }
     let (result, level) = with_mask(&image, Some(&mask), |src, m| {
         let mut histogram = [0u64; 256];
         for y in 0..src.rows() {

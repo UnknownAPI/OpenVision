@@ -94,6 +94,28 @@ differ. Not claimed until verified.
   what OpenCV itself raises becomes `opencv-error` (kind `processing`).
 - Identifiers are `opencv.<module>.<operation>`.
 
+## Colour and statistics conventions (M6-I)
+
+Colour images are `rgb8` or `rgba8`, red first; every list a node returns
+per channel (Channel Statistics' means and deviations, White Balance's
+gains) is in that order, alpha last. Colour spaces other than RGB are one
+`gray32f` field per channel, never packed into 8 bits.
+
+| Node | Formats | Result | Refusals |
+| --- | --- | --- | --- |
+| Channel Statistics | gray8, gray16, gray32f, rgb8, rgba8; optional gray8 mask | mean and population deviation per channel, pixel count | `empty-mask`, `size-mismatch`, `frame-mismatch` |
+| Threshold in Mask | gray8 and a gray8 mask | gray8 mask, 0 outside the mask; the level used | `empty-mask`, `invalid-threshold`, placement codes |
+| Lookup Table | gray8, rgb8, rgba8 | same format, every channel through one table | `invalid-table` (256 integers 0–255) |
+| White Balance | rgb8; optional neutral reference mask | rgb8 rounded and saturated; gains | `empty-mask`, `dark-reference` |
+| Colour Distance | rgb8 | gray32f: ΔE 1976 (Lab, D65, L 0–100) or RGB distance in 0–255 units | `invalid-colour` |
+
+Every image result keeps the input's size, frame and source; masks must
+have the image's size and placement. Other formats are refused with
+`unsupported-pixel-format`. Tests: `crates/ov-opencv/tests/imaging.rs`
+(values computed by hand, every accepted format, frames kept, refusals).
+Gray-world balance assumes the scene averages to grey; with a coloured part
+filling the image, give a neutral reference instead.
+
 ## Coverage inventory
 
 `crates/ov-opencv/coverage.json` lists, for the OpenCV version linked, the

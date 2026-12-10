@@ -35,7 +35,7 @@ Category: **A** required functionality not implemented; **B** existing
 functionality without enough verification; **C** a capability that
 belongs to a later milestone; **D** an external platform limitation.
 
-| # | Exact gap | Cat. | Reason | Architectural implication | User-visible limitation | Existing evidence | Target | Approval |
+| # | Exact missing functionality | Cat. | Reason it remains incomplete | Architectural implication | User-visible consequence | Implemented functionality and evidence | Proposed target | Approval |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 13 | No adapter template for stateful OpenCV algorithms that keep state across runs (background subtractors, trackers) | C | They need per-node state across samples and a reset policy; video and tracking are not in M6 | Uses the existing node state (`Node` instances live across runs); a template must define reset and dataset order | No background subtraction or tracking nodes | Custom adapters with overrides (`prelude`, `validate`, fixed formats, `pointwise`), contours, GrabCut (iterative within one run) | M9 (with video sequences) | required |
 | 17 | `float64`, signed 16-bit and more than four channels are not pixel formats; no general Matrix type | C | ADR 0036: added when an operation needs them; matrices are needed first by calibration | A Matrix type is a new core type, separate from images (spec §5) | Double-precision images and >4-channel stacks cannot be represented | Six formats end to end (`gray8`, `gray16`, `gray32s`, `gray32f`, `rgb8`, `rgba8`), descriptors as their own type (ADR 0040) | Matrix: M7; formats: when an operation needs them | required |
@@ -75,6 +75,8 @@ belongs to a later milestone; **D** an external platform limitation.
 | Bead inspection | done | `std.inspect.bead`, demonstration (18 samples drawn in the desktop) |
 | Presence inspection | done | `std.inspect.presence`, demonstration |
 | Code reading | done | `openvision.codes` (rxing), demonstration, MCP, desktop |
+| Diagnostic dependency correctness | done | ADR 0045 amendment: a read diagnostic output is always filled; seven cases tested (engine, MCP, frontend); `omitted_diagnostics` |
+| ROI-aware surface and code reading | done | care-region bounding box plus 1 px, results identical (`surface_on_the_care_region_equals_the_whole_image`); code zone placed in the part frame, decoded text identical on all 12 images; 4K run 474 → 210 ms, 294 → 74 MiB |
 | Independent extension proof | done | docs/extension-sdk.md "What the two proof extensions cover"; compiled in, not loaded at run time (M11) |
 
 ## Diagnostic levels
@@ -176,7 +178,58 @@ production cycle times.
 
 ## Verification
 
-VERIFICATION_PLACEHOLDER
+### Locally (Windows 11, Intel Core Ultra 7 356H)
+
+On the final code (2026-12-10; the last commit adds tests, a finiteness
+check of one parameter and documentation, rechecked as listed):
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`; `cargo clippy --workspace --all-targets -D warnings` | clean |
+| `cargo test --workspace` (default build, no OpenCV) | 754 passed, 0 failed |
+| clippy with OpenCV (ov-opencv, ov-cli, ov-mcp, ov-session) | clean |
+| tests with OpenCV (ov-opencv, ov-cli, ov-mcp, ov-session) | 547 passed, 0 failed; after the last commit's tests ov-opencv alone 323 passed, 0 failed |
+| MCP (`ov-mcp` service and protocol tests) | pass in both builds; `service.rs` 28 tests with OpenCV |
+| generated nodes, bindings, frontend fixtures | regenerated: no difference |
+| the 12 example suites; the OpenCV suites | all cases pass (industrial inspection 13 of 13; opencv-edges, industrial and edge localization) |
+| `ov batch` of the demonstration | 2 good, 1 to_clean, 2 unknown, 6 bad, 1 invalid; all 11 agree with the dataset |
+| `pnpm check`, `pnpm test`, `pnpm build` | 0 errors; 297 passed; built |
+| `pnpm tauri build --debug` with and without OpenCV | built |
+| `pnpm e2e` | all 21 scenarios pass, 578 checks (`inspection.mjs` 17) |
+| `pnpm e2e:opencv` | both scenarios pass (7 and 37 checks) |
+| benchmarks | `inspection_bench` (three sizes, cold/warm/slowest, peak working set, both diagnostic levels), `features_bench`; numbers above and in benchmark-results.md |
+
+### CI (GitHub Actions)
+
+Run 48638253770 on `d4bfcbe`: all ten jobs green — headless on Linux,
+Windows and macOS; OpenCV on Linux, Windows (with the OpenCV desktop
+scenarios) and macOS; frontend; desktop on Linux and macOS (build) and
+Windows (the end-to-end scenarios). The run before it (6ac2f69) failed once
+in `components.mjs`: the workflow did not appear within 16 s of start on
+the runner. The same scenario passed on `d4bfcbe` in CI and locally twice;
+it was not reproduced, so it is recorded as a runner timing problem, not an
+application defect, under *Known issues*. The result on the final head is
+in PR #5.
+
+### Platforms
+
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| headless crates, suites | local and CI | CI | CI |
+| OpenCV build and tests | local and CI | CI | CI |
+| desktop build | local and CI | CI | CI |
+| desktop driven (e2e) | local and CI | — | — |
+
+### Known issues
+
+- `components.mjs` timed out once on a CI runner waiting for the opened
+  workflow (above); `roi-editing`'s connection drag has an older,
+  documented intermittent timeout (CLAUDE.md). Neither was reproduced.
+- No plausibility check of a find result against the expected shape (an
+  almost straight edge gives a large valid circle; docs/fitting.md).
+- The pattern angle refinement is weaker when scale is searched too.
+- Whole-image pattern search dominates the 4K demonstration run (190 ms).
+- The desktop is driven on Windows only (criterion 74).
 
 ## Appendix: every criterion
 
@@ -262,10 +315,10 @@ criteria* above.
 | 71 | Memory usage and retention are measured where required | done | Retained values of real workflows and memory per vertex (`geometry_gate`, `geometry_bench`; ADR 0039: 4K × 1000 parts 52 → 7 MiB retained after packed lists), diagnostic levels (504 → 68 KiB retained at `off`), the industrial demonstration's peak working set at 640 × 480, 1920 × 1200 and 4096 × 3000 (19.9, 65.8, 294.1 MiB; `inspection_bench`); benchmark-results.md. Windows only |
 | 72 | Core-only CI remains passing | done | Headless jobs (fmt, clippy, tests, example suites, bindings) on Linux, Windows and macOS, the frontend job and the desktop jobs green in CI run 48583703156 on `ed9d06d` (all ten jobs green). Final head: see the PR |
 | 73 | OpenCV-enabled CI is established | done | Jobs "OpenCV (windows-latest)", "OpenCV (ubuntu-latest)", "OpenCV (macos-latest)": pinned OpenCV built and cached, clippy and tests with OpenCV, OpenCV example suites; Windows also runs `pnpm e2e:opencv` in the built application (CI run 48583703156 on `ed9d06d` (all ten jobs green)) |
-| 74 | Actual desktop integration is verified | partial | Windows: `pnpm e2e` (the default build) and `pnpm e2e:opencv` (`opencv.mjs` with and without OpenCV, `localization.mjs`) in the built application, in CI and locally; the measurement scenario covers the find tools and caliper profile plots. Linux and macOS: the desktop application builds (with and without OpenCV) but is not driven. The industrial demonstration (M6-H tools, code extension) is driven by `e2e/inspection.mjs` (17 checks with the raster overlay, Windows, locally). Full local run on `79d1de1`: all 20 `pnpm e2e` scenarios and both `pnpm e2e:opencv` scenarios pass |
+| 74 | Actual desktop integration is verified | partial | Windows: `pnpm e2e` (the default build) and `pnpm e2e:opencv` (`opencv.mjs` with and without OpenCV, `localization.mjs`) in the built application, in CI and locally; the measurement scenario covers the find tools and caliper profile plots. Linux and macOS: the desktop application builds (with and without OpenCV) but is not driven. The industrial demonstration (M6-H tools, code extension) is driven by `e2e/inspection.mjs` (17 checks with the raster overlay, Windows, locally). Final local run (2026-12-10): all 21 `pnpm e2e` scenarios (578 checks) and both `pnpm e2e:opencv` scenarios (44 checks); CI on `d4bfcbe` drives the scenarios on Windows |
 | 75 | CLI, desktop and MCP produce equivalent semantic results | done | Canny example: 122 edge pixels in CLI (`ov run`), MCP (`run_workflow`) and desktop. Industrial localisation: CLI suite (10 cases), MCP run and desktop (`e2e/localization.mjs`: x, y, angle, score and outcome equal `ov run --json` on rotated.pgm; the trained model has the CLI checksum) agree. Precision measurement: CLI suite, MCP (`an_agent_measures_a_part_with_find_tools`) and desktop (`e2e/measurement.mjs`: the same values as `ov run`). Industrial inspection (M6-H tools, code extension): CLI suite and batch, MCP and desktop (`e2e/inspection.mjs`) agree on outcomes and measurements |
 | 76 | Documentation reflects actual behavior | done | docs/opencv.md, ADR 0034, docs/development.md, docs/execution-model.md describe what exists only. M6-I review (docs/m6-acceptance-review.md): every M6 document checked against the code and tests; partial OpenCV families are documented as partial with what is missing, synthetic accuracy is never presented as camera-system accuracy, and extensions are documented as compiled in (no run-time loading before M11) |
 | 77 | Remaining OpenCV coverage is explicitly tracked | done | `docs/opencv-coverage.md` and `coverage-report.json` (generated): per module the counts of generated, custom, awaiting type support, planned, excluded and not assessed operations, each assessed operation with its status and reason, modules awaiting binding or not built; `crates/ov-opencv/coverage.json` lists every OpenCV node (a test checks it) |
-| 78 | All relevant regression tests pass | done | Locally on `79d1de1` (Windows): fmt, clippy, `cargo test --workspace` (749), the 12 example suites, `pnpm check/test/build`, all 20 `pnpm e2e` scenarios and the new `inspection.mjs`, tests with OpenCV (529), the OpenCV suites and both `pnpm e2e:opencv` scenarios (docs/m6-acceptance-review.md). CI: all ten jobs on Linux, Windows and macOS green on `ed9d06d`; the final head's run is reported in PR #5 |
+| 78 | All relevant regression tests pass | done | Final local run (Windows, 2026-12-10): fmt, clippy with and without OpenCV, `cargo test --workspace` (754), tests with OpenCV (547; ov-opencv 323 after the last tests), the 12 example suites, the OpenCV suites, `ov batch`, regenerated nodes, bindings and fixtures unchanged, `pnpm check/test/build` (297), both Tauri builds, all 21 `pnpm e2e` scenarios (578 checks) and both `pnpm e2e:opencv` scenarios (44 checks) (docs/m6-acceptance-review.md, Verification). CI: all ten jobs green on `d4bfcbe` (run 48638253770); the final head's run is reported in PR #5 |
 | 79 | Dependency licenses are reviewed | done | `opencv` (MIT) and its further crates, OpenCV (Apache-2.0 with BSD notices), quirc (ISC), zlib, and `rxing` (Apache-2.0, code reading; its dependencies reviewed in docs/development.md) recorded in docs/development.md |
 | 80 | Verified work is committed and pushed | done | Every increment verified and pushed to `claude/m6-classical-vision` (draft PR #5), the remote head checked against the local one after each push |
