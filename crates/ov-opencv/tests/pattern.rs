@@ -365,3 +365,68 @@ fn pattern_matches_have_the_standard_layout() {
     );
     assert!(o.is_ok(), "{o:?}");
 }
+
+#[test]
+fn the_pyramid_search_agrees_with_the_exhaustive_search() {
+    let model = train();
+    let truth = [
+        Pose {
+            x: 62.3,
+            y: 58.6,
+            angle: 0.0,
+            scale: 1.0,
+        },
+        Pose {
+            x: 181.7,
+            y: 92.2,
+            angle: 37.0,
+            scale: 1.0,
+        },
+        Pose {
+            x: 110.4,
+            y: 171.9,
+            angle: -21.5,
+            scale: 1.0,
+        },
+    ];
+    let search = |levels: i64| {
+        let o = run(
+            "opencv.imgproc.find_pattern",
+            &[
+                ("image", Value::Image(render(260, 230, &truth))),
+                ("model", model.clone()),
+                ("min_angle", Value::Float(-45.0)),
+                ("max_angle", Value::Float(45.0)),
+                ("angle_step", Value::Float(2.0)),
+                ("max_matches", Value::Int(5)),
+                ("levels", Value::Int(levels)),
+            ],
+        )
+        .unwrap();
+        let mut found: Vec<(f64, f64, f64)> = out(&o, "matches")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|m| {
+                let p = field(m, "position");
+                (
+                    num(&field(&p, "x")),
+                    num(&field(&p, "y")),
+                    num(&field(m, "angle")),
+                )
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found
+    };
+    let (exhaustive, pyramid) = (search(0), search(-1));
+    assert_eq!(exhaustive.len(), 3);
+    assert_eq!(pyramid.len(), 3);
+    for (e, p) in exhaustive.iter().zip(&pyramid) {
+        assert!((e.0 - p.0).hypot(e.1 - p.1) < 0.3, "{e:?} {p:?}");
+        assert!((e.2 - p.2).abs() < 0.75, "{e:?} {p:?}");
+    }
+    // Two levels by hand give the same instances.
+    assert_eq!(search(2).len(), 3);
+}

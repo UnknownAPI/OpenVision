@@ -35,3 +35,7 @@ required-features = ["native"]
 [[example]]
 name = "segmentation_bench"
 required-features = ["native"]
+
+[[example]]
+name = "pattern_bench"
+required-features = ["native"]

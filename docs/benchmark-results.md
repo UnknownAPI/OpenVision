@@ -589,3 +589,17 @@ Decision: [ADR 0039](adr/0039-compact-geometry.md).
 The JSON summary is constant because lists are cut to `SUMMARY_LIST_LIMIT`
 (64) items. The transform column runs the `std.transform.apply_polygon`
 node, including its per-call overhead.
+
+## Pattern matching (M6-F)
+
+`crates/ov-opencv/examples/pattern_bench.rs` compares the exhaustive and
+pyramid searches of `opencv.imgproc.find_pattern`, on 400 × 300 and 4K
+(3840 × 2160) images. It also times one direct `cv::matchTemplate` call.
+The tables are in [pattern-matching.md](pattern-matching.md#performance)
+(release build, Windows 11, OpenCV 4.14.0, 2026-12-10).
+
+| Case | Result |
+| --- | --- |
+| example image, −90…90° | 1 626 ms exhaustive against 73 ms with the pyramid |
+| 4K, narrow range (10…14°) | 3 577 ms exhaustive against 99 ms with the pyramid |
+| 4K, full turn (all four parts found) | 3 774 ms at the automatic two levels, 652 ms with three |

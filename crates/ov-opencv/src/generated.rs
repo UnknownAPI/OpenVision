@@ -45,6 +45,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.features2d.fast",
     "opencv.features2d.orb",
     "opencv.features2d.sift",
+    "opencv.flann.match",
     "opencv.imgproc.adaptive_threshold",
     "opencv.imgproc.approximate_polygon",
     "opencv.imgproc.arc_length",

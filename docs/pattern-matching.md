@@ -22,8 +22,22 @@ Milestone 6-F. Decision: [ADR 0041](adr/0041-pattern-models.md).
    - **Non-maximum suppression** across poses: best first, with candidates
      at least Minimum Distance pixels apart (default: half the template's
      smaller side).
+   - **Pyramid (default):** with Pyramid Levels above 0 the search
+     starts on an image reduced by `cv::pyrDown`. The automatic level
+     count (−1) halves while the template's smaller side stays at least
+     12 pixels, at most 4 times; 0 searches every pose over the full image.
+     At the top level every pose is correlated, with angle and scale steps
+     set by the template's reach there (1 pixel at its far corner) and
+     never finer than the inputs'. Candidates scoring at least Minimum
+     Score − 0.25 survive suppression (at most 3 × Maximum Matches + 5).
+     Each is then refined level by level, in a window of ±2 pixels and one
+     coarser step of angle and scale around it.
    - **Refinement:** the position by a parabola through the score map, and
      the angle by a parabola over the scores at ±1 Angle Step.
+   - **Same sub-pixel phase for every pose.** The rotated template's canvas
+     keeps the origin at the template's own fractional position, so poses
+     are compared at the same sub-pixel phase. Without this, the angle
+     grid picked a pose 2° off on a 0° instance.
    - **Output:** a list of `std.pattern_match` (model, position, angle,
      scale, score, pose, rank), the best one, Found and Count.
 3. **Fixture**: `std.fixture.make` from a match's `pose`.
@@ -37,25 +51,59 @@ The pattern (a bar, a disc and a dark square) is rendered with 4×
 supersampling at known poses on a textured background
 (`crates/ov-opencv/tests/pattern.rs`; Windows, OpenCV 4.14.0,
 2026-12-10). It was trained on one instance at 0°. These are synthetic
-images, not a claim about real parts.
+images, not a claim about real parts. The search uses the default
+automatic pyramid.
 
 | Instance | Search | Position error | Angle error | Score |
 | --- | --- | --- | --- | --- |
-| 0°, at (62.3, 58.6) | −45…45° by 2° | 0.120 px | 0.105° | 0.954 |
-| 37°, at (181.7, 92.2) | −45…45° by 2° | 0.162 px | 0.038° | 0.902 |
-| −21.5°, at (110.4, 171.9) | −45…45° by 2° | 0.182 px | 0.550° | 0.931 |
-| 10°, scale 1.15 | 0…20° by 2°, scale 0.9…1.25 by 0.05 | 0.128 px | 1.36° (found 8.64°) | — |
+| 0°, at (62.3, 58.6) | −45…45° by 2° | 0.060 px | 0.545° | 0.932 |
+| 37°, at (181.7, 92.2) | −45…45° by 2° | 0.153 px | 0.117° | 0.902 |
+| −21.5°, at (110.4, 171.9) | −45…45° by 2° | 0.170 px | 0.376° | 0.940 |
+| 10°, scale 1.15 | 0…20° by 2°, scale 0.9…1.25 by 0.05 | 0.089 px | 0.19° (found 9.81°) | — |
 
-All three instances are found and nothing else. With the scale searched
-too, the angle refinement is weaker (1.36° error on a 2° grid). The tests
-assert bounds: 0.5 px and 0.75° without a scale search, and 1 px, 0.05
-scale and 2° with one.
+The scaled instance is found at scale 1.130, against a true 1.15. All
+three instances are found and nothing else. The exhaustive and pyramid
+searches agree within 0.3 px and 0.75° (tested). The tests assert bounds:
+0.5 px and 0.75° without a scale search, and 1 px, 0.05 scale and 2° with
+one. `examples/industrial-localization` checks six poses against ground
+truth within 0.5 px and 1°.
+
+## Performance
+
+`crates/ov-opencv/examples/pattern_bench.rs`: release build, Windows 11,
+OpenCV 4.14.0, 2026-12-10. The median of 3–5 runs. The 76 × 76 bracket of
+the example, with an angle step of 1°. The errors are against the rendered
+ground truth.
+
+| Case | Image | Angles | Levels | Median | Found | Worst position | Worst angle |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| example size, exhaustive | 400 × 300 | −90…90° | 0 | 1 626 ms | 1/1 | 0.28 px | 0.51° |
+| example size, pyramid | 400 × 300 | −90…90° | auto (2) | 73 ms | 1/1 | 0.23 px | 0.19° |
+| example size, full turn | 400 × 300 | −180…180° | auto (2) | 91 ms | 1/1 | 0.19 px | 0.15° |
+| 4K, exhaustive, narrow | 3840 × 2160 | 10…14° | 0 | 3 577 ms | 1/1 | 0.03 px | 0.29° |
+| 4K, pyramid, narrow | 3840 × 2160 | 10…14° | auto (2) | 99 ms | 1/1 | 0.02 px | 0.27° |
+| 4K, pyramid, full turn | 3840 × 2160 | −180…180° | auto (2) | 3 774 ms | 4/4 | 0.60 px | 0.36° |
+| 4K, 3 levels, full turn | 3840 × 2160 | −180…180° | 3 | 652 ms | 4/4 | 0.60 px | 0.42° |
+
+On the 4K image, one direct `cv::matchTemplate` (TM_CCOEFF_NORMED, one
+pose) took 190 ms plain and 638 ms with a mask. Every pose is masked,
+because a rotated template's canvas has empty corners. That masked
+correlation dominates the exhaustive search.
+
+Findings:
+- The pyramid makes a full-turn search practical on the example image
+  (91 ms).
+- On 4K, a full turn at the automatic two levels still takes 3.8 s,
+  because the top level is a 960 × 540 image.
+- A third level (a 9-pixel template) found all four parts in 0.65 s. The
+  automatic rule does not take it, since it bounds the template size
+  rather than the image size.
+- Choosing the level count from the image size as well is an open
+  improvement.
 
 ## Not yet
 
 - A geometric (edge-based) matcher.
-- Coarse-to-fine pyramids.
 - A model file with a loader.
 - Desktop authoring of a pattern model.
-- An industrial localisation example.
-- 4K timings.
+- An automatic level count that takes the image size into account.

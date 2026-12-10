@@ -41,20 +41,21 @@ rendered with 4× supersampling. The bracket's frame:
 1°.
 
 These values were measured with `ov run` on Windows (debug build, OpenCV
-4.14.0, 2026-12-10):
+4.14.0, 2026-12-10), with the default automatic pyramid:
 
 | Image | Found at | Angle | Score |
 | --- | --- | --- | --- |
-| `nominal.pgm` | (209.99, 149.99) | 0.05° | 0.978 |
-| `shifted.pgm` | (143.42, 187.56) | 0.05° | 0.920 |
-| `rotated.pgm` | (241.46, 132.24) | 32.62° | 0.956 |
-| `rotated_far.pgm` | (168.17, 159.09) | −71.15° | 0.929 |
-| `no_hole.pgm` | (205.26, 151.12) | 14.83° | 0.890 |
-| `clutter.pgm` | (262.69, 118.44) | −20.04° | 0.964 |
+| `nominal.pgm` | (209.99, 149.99) | 0.04° | 0.978 |
+| `shifted.pgm` | (143.42, 187.56) | −0.63° | 0.920 |
+| `rotated.pgm` | (241.59, 132.32) | 32.88° | 0.948 |
+| `rotated_far.pgm` | (168.15, 158.99) | −71.00° | 0.944 |
+| `no_hole.pgm` | (205.37, 151.13) | 15.05° | 0.891 |
+| `clutter.pgm` | (263.00, 118.26) | −19.59° | 0.957 |
 
-These are synthetic images, not a claim about real parts. In a debug build
-the search takes about 0.9 s for this 400 × 300 image: 91 poses, each
-correlated over the whole image.
+These are synthetic images, not a claim about real parts. In this debug
+build the search takes 70–89 ms per image. The exhaustive search
+(Pyramid Levels 0) took about 0.9 s. Release timings are in
+docs/pattern-matching.md.
 
 ## Running it
 

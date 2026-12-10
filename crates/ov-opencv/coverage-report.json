@@ -1097,8 +1097,12 @@
           "strategy": "custom adapter"
         },
         "FlannBasedMatcher": {
-          "reason": "approximate nearest neighbours for very large descriptor sets; exact matching (std.features.match) covers up to its comparison limit",
-          "status": "planned"
+          "nodes": [
+            "opencv.flann.match"
+          ],
+          "parameters": "K, ratio, checks, KD-trees (float, L2) or LSH tables and key size (binary, Hamming), seed of OpenCV's generator",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "GFTTDetector": {
           "nodes": [

@@ -180,7 +180,8 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-initialization` | invalid_input | `opencv.imgproc.grab_cut` | not exactly one of rectangle and trimap; the rectangle covers under 2 × 2 pixels or the whole image; the trimap lacks foreground or background |
 | `seed-outside-image` | invalid_input | `opencv.imgproc.flood_fill` | the seed point lies outside the image |
 | `invalid-descriptors` | invalid_input | `std.features.*`, `std.descriptors.from_matrix` | a descriptor set whose matrix, count, element and metric disagree (binary needs Hamming and gray8 rows, float needs L2/L1/cosine and gray32f rows), or descriptors that do not correspond to the keypoints row by row |
-| `incompatible-descriptors` | invalid_input | `std.features.match` | the two sets differ in algorithm, element, dimension or metric |
+| `incompatible-descriptors` | invalid_input | `std.features.match`, `opencv.flann.match` | the two sets differ in algorithm, element, dimension or metric |
+| `unsupported-metric` | invalid_input | `opencv.flann.match` | float descriptors in a metric other than L2, which FLANN's KD-trees do not compare |
 | `too-many-comparisons` | invalid_input | `std.features.match` | Query × Train exceeds Maximum Comparisons |
 | `invalid-match-index` | invalid_input | `std.features.matched_points` | a match refers to a keypoint outside its list |
 | `unsupported-model` | invalid_input | `opencv.video.find_transform_ecc` | a registration model the method cannot estimate (similarity for ECC) |

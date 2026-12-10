@@ -569,8 +569,19 @@
     {
       "module": "features2d",
       "operation": "FlannBasedMatcher",
-      "status": "planned",
-      "reason": "approximate nearest neighbours for very large descriptor sets; exact matching (std.features.match) covers up to its comparison limit"
+      "node": "opencv.flann.match",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "K, ratio, checks, KD-trees (float, L2) or LSH tables and key size (binary, Hamming), seed of OpenCV's generator",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "flann_finds_the_partners_that_exact_matching_finds",
+        "flann_repeats_exactly_and_applies_the_ratio_test",
+        "flann_refuses_what_it_cannot_compare",
+        "the_seed_decides_the_index"
+      ]
     },
     {
       "module": "features2d",

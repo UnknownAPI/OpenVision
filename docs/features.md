@@ -68,6 +68,31 @@ Errors:
   fails with `too-many-comparisons`. `std.features.select` keeps the
   strongest keypoints together with their descriptor rows.
 
+## Approximate matching (OpenCV FLANN)
+
+`opencv.flann.match` wraps `cv::FlannBasedMatcher`. It reads and
+writes the same `std.descriptors` and `std.feature_match` values as
+`std.features.match`.
+
+- Float descriptors in L2 use randomised KD-trees (Trees). Binary
+  descriptors in Hamming use locality-sensitive hashing (Hash Tables, Key
+  Size).
+- Other float metrics are refused with `unsupported-metric`, and
+  incompatible sets with `incompatible-descriptors`.
+- K, Ratio and the ratio of each nearest match mean the same as in the
+  exact matcher. Checks trades speed for accuracy.
+- The result is approximate: a match can be missed, or may not be the true
+  nearest.
+- The index is built every run, after OpenCV's random generator is seeded
+  from Seed. A test shows the seed decides the trees: on noisy data with
+  Checks 1, the same seed repeats exactly and another seed differs.
+
+On 400 queries against 2 000 train descriptors with known partners
+(`crates/ov-opencv/tests/flann.rs`, synthetic, Windows, 2026-12-10), FLANN
+found all 400 partners at the default settings, both for 64-dimension
+floats with noise and for 256-bit binary rows with 8 flipped bits. Its
+distances agree with the exact matcher's. The test asserts at least 95 %.
+
 ## Estimation (Rust)
 
 `std.features.estimate_transform` estimates a translation, rigid,

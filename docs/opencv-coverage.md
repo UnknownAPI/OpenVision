@@ -129,7 +129,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `features2d::BFMatcher` (class) | excluded |  | exact brute-force matching (Hamming, L2, L1, cosine; kNN, ratio test, cross-check) is std.features.match in Rust: deterministic, bounded and available without OpenCV |
 | `features2d::BRISK` (class) | supported | `opencv.features2d.brisk` | 512 bits, Hamming; threshold, octaves, pattern scale |
 | `features2d::FastFeatureDetector` (class) | supported | `opencv.features2d.fast` | TYPE_9_16; threshold, non-maximum suppression; keypoints only |
-| `features2d::FlannBasedMatcher` (class) | planned |  | approximate nearest neighbours for very large descriptor sets; exact matching (std.features.match) covers up to its comparison limit |
+| `features2d::FlannBasedMatcher` (class) | supported | `opencv.flann.match` | K, ratio, checks, KD-trees (float, L2) or LSH tables and key size (binary, Hamming), seed of OpenCV's generator |
 | `features2d::GFTTDetector` (class) | supported | `opencv.features2d.corners` | Shi-Tomasi or Harris measure, max corners, quality level, minimum distance, block size, Harris k; response kept |
 | `features2d::ORB` (class) | supported | `opencv.features2d.orb` | Harris score, WTA_K 2 (256-bit Hamming); max features, scale factor, levels, FAST threshold, patch size; optional mask |
 | `features2d::SIFT` (class) | supported | `opencv.features2d.sift` | 128 float components, L2; max features (0 all), octave layers, contrast and edge thresholds, sigma; optional mask |
