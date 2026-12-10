@@ -67,6 +67,7 @@ library `crates/ov-std` is a larger one.
 | Functions for expressions | `register_function` | implemented |
 | Overlays and edit handles of a type | `register_overlay` | implemented |
 | Diagnostic plots of a type (profiles, residuals, spectra) | `register_plot` | implemented; ADR 0043 |
+| Compact lists of structures (outlines, point sets) | `Value::packed_list`, `PackedStructs`, `ListValue::packed` | implemented; ADR 0039 |
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
@@ -81,6 +82,17 @@ example crate) requires `openvision.std` and adds a ring-shaped region type,
 `example.annulus`, with an implicit conversion to `std.region`. Versions of
 required extensions and declared permissions are planned; nothing would
 enforce them yet.
+
+### Packed lists
+
+Long lists of one structure type — a polygon's vertices, a point set —
+can be built as `Value::packed_list(PackedStructs::new(element, layout,
+numbers))`: the number fields as rows of one array, fields equal for every
+item (a point's frame) once, the layout in the structure's field order. It
+is the same value as the list of its items: `items()` builds them on first
+use, `len()` and `packed()` never do, so a reader that only needs the
+numbers takes them from `packed()`. The example extension builds its
+annulus polygons this way (`annulus.rs`).
 
 ### Diagnostic plots
 

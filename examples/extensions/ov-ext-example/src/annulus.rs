@@ -15,8 +15,8 @@ use ov_core::serde_json::{self, json};
 use ov_core::{
     AgentToolDefinition, Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId,
     Gesture, HandleRole, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
-    Overlay, OverlayDefinition, PortId, Registrar, RegistryError, SDK_VERSION, Shape, Type,
-    TypeDefinition, TypeId, Value, Version, core_types, stateless,
+    Overlay, OverlayDefinition, PackedField, PackedStructs, PortId, Registrar, RegistryError,
+    SDK_VERSION, Shape, Type, TypeDefinition, TypeId, Value, Version, core_types, stateless,
 };
 
 pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
@@ -159,15 +159,30 @@ impl Ring {
         )
     }
 
+    /// A circle as a polygon whose vertices are stored packed
+    /// ([`PackedStructs`]: the coordinates in one array, the frame once):
+    /// the same `List<std.point2d>` value, without a structure per vertex.
     fn circle(&self, radius: f64) -> Result<Value, NodeError> {
-        let vertices = (0..VERTICES)
-            .map(|k| {
+        let numbers = (0..VERTICES)
+            .flat_map(|k| {
                 let a = TAU * k as f64 / VERTICES as f64;
-                self.point(self.x + radius * a.cos(), self.y + radius * a.sin())
+                [self.x + radius * a.cos(), self.y + radius * a.sin()]
             })
             .collect();
-        let list = Value::list(STD_POINT.into(), vertices)
-            .map_err(|e| NodeError::internal(e.to_string()))?;
+        let packed = PackedStructs::new(
+            STD_POINT,
+            vec![
+                PackedField::Number(FieldId::from_static("x")),
+                PackedField::Number(FieldId::from_static("y")),
+                PackedField::Constant(
+                    FieldId::from_static("frame"),
+                    Value::String(self.frame.as_str().into()),
+                ),
+            ],
+            numbers,
+        )
+        .ok_or_else(|| NodeError::internal("the vertices do not come in pairs"))?;
+        let list = Value::packed_list(packed);
         Ok(Value::structure(
             STD_POLYGON,
             vec![(FieldId::from_static("vertices"), list)],
@@ -415,6 +430,16 @@ mod tests {
         assert!(matches!(s.field("frame"), Some(Value::String(f)) if &**f == "part"));
         let contours = s.field("contours").and_then(Value::as_list).unwrap();
         assert_eq!(contours.len(), 2);
+        // The vertices are packed (ADR 0039) and still read as points.
+        let vertices = contours.items()[0]
+            .as_struct()
+            .and_then(|p| p.field("vertices"))
+            .and_then(Value::as_list)
+            .unwrap();
+        assert_eq!(vertices.len(), VERTICES);
+        assert!(vertices.packed().is_some());
+        let first = vertices.items()[0].as_struct().unwrap();
+        assert!(matches!(first.field("frame"), Some(Value::String(f)) if &**f == "part"));
         let full = ring(0.0).region().unwrap();
         let contours = full
             .as_struct()

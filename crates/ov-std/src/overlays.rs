@@ -418,13 +418,11 @@ fn register_geometry(r: &mut Registrar) {
 }
 
 fn vertices(value: &Value) -> Result<Vec<P>, String> {
-    field(value, "vertices")?
-        .as_list()
-        .ok_or("no vertices")?
-        .items()
-        .iter()
-        .map(p)
-        .collect()
+    let list = field(value, "vertices")?.as_list().ok_or("no vertices")?;
+    if list.packed().is_some() {
+        return crate::geometry::list_xy(list).map_err(|e| e.to_string());
+    }
+    list.items().iter().map(p).collect()
 }
 
 fn register_spatial(r: &mut Registrar) {

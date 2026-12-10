@@ -1,6 +1,8 @@
 # ADR 0039: Compact geometry storage is deferred to Milestone 9
 
-Status: accepted (M6, compact-geometry investigation)
+Status: accepted (M6, compact-geometry investigation); **amended by the
+M6-G gate below: packed storage inside `ListValue` (option 1) is
+implemented now.**
 
 ## Context
 
@@ -92,3 +94,58 @@ exclusive node times show this.
   and keypoint lists (M6-F), which have the same per-element cost.
 - Whether lazily materialised values should be cached per list or
   recreated on every access.
+
+## Amendment: the M6-G gate (2026-12-10)
+
+The trigger above — geometry construction above about a tenth of a
+supported workflow's run time — was measured on real workflows with
+`crates/ov-cli/examples/geometry_gate.rs`. It runs the example workflows
+that produce the most geometry and splits each run into computation,
+structured-value construction (estimated by rebuilding every top-level
+output with the public constructors, shared parts once), reading,
+transforms, overlays, serialization and retained memory.
+
+With every vertex a structure value, construction was 10–27 % of the run
+in the examples (multi-component 11 %, fixtured inspection 21 %, precision
+measurement 21–27 %) and 20 % of a 4096 × 3000 multi-component run with
+1000 parts (66 ms of 332 ms, 52 MiB in 752 000 values, nearly all blob
+outlines). The trigger was met, so option 1 was implemented now, within
+the conditions set above:
+
+- `ListValue` may hold `PackedStructs`: items of one structure type as
+  rows of numbers plus constant fields (a point's frame), in the
+  structure's field order. `Value::packed_list` builds one. It is the same
+  value: `items()` keeps its slice API and builds the items once on the
+  first call (`OnceLock`); `len()`, `head(n)` (summaries, display) and the
+  new `packed()` accessor never build them. Equality, types, summaries
+  and every existing reader are unchanged.
+- The standard library builds polygons and point lists packed
+  (`geometry::xy_list`, `packed_xy`: polygons, blob outlines, contours of
+  regions, edge points, inliers and outliers), and its hot readers use the
+  numbers directly (`list_xy`: transforms, overlays, fits, the frame
+  check).
+- `ov-core` only; no OpenCV type in the SDK. The example extension builds
+  its annulus polygons packed.
+
+After the change (Windows, release, 2026-12-10):
+
+| Workload | Run | Nodes | Construction | Reading | Transforms | Overlays | Serialization | Retained |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| precision measurement (calipers, 64 profiles, fits) | 1.24 ms | 1.13 ms | 370 µs (29.8 %) | 29 µs (2.3 %) | 0 µs (0.0 %) | 101 µs (8.1 %) | 1.26 ms (101.5 %) | 503.6 KiB, 13778 values |
+| edge localization (pattern model, fixture transforms) | 22.62 ms | 22.57 ms | 26 µs (0.1 %) | 1 µs (0.0 %) | 0 µs (0.0 %) | 12 µs (0.1 %) | 37 µs (0.2 %) | 33.1 KiB, 482 values |
+| pattern training (model) | 75 µs | 73 µs | 1 µs (1.6 %) | 0 µs (0.1 %) | 0 µs (0.0 %) | 0 µs (0.4 %) | 2 µs (3.2 %) | 1.5 KiB, 21 values |
+| fixtured inspection (repeated transforms) | 418 µs | 368 µs | 4 µs (1.1 %) | 1 µs (0.2 %) | 0 µs (0.0 %) | 9 µs (2.1 %) | 52 µs (12.5 %) | 11.1 KiB, 32 values |
+| multi-component (contours, blobs) | 1.25 ms | 1.06 ms | 14 µs (1.1 %) | 2 µs (0.2 %) | 0 µs (0.0 %) | 70 µs (5.6 %) | 262 µs (20.9 %) | 28.6 KiB, 205 values |
+| multi-component, 4096 × 3000, 1000 parts | 291.54 ms | 233.63 ms | 4.31 ms (1.5 %) | 782 µs (0.3 %) | 0 µs (0.0 %) | 26.27 ms (9.0 %) | 4.57 ms (1.6 %) | 7200.6 KiB, 48013 values |
+
+Construction is now 1–2 % of the run where geometry dominated (4K
+multi-component: 4.3 ms, 7 MiB). Precision measurement remains at about
+30 %: that is its per-caliper diagnostic profiles (lists of floats and
+candidate structures), not geometry; they are governed by the diagnostic
+level (M6-H item 14). Overlays (9 % at 4K) build shapes for every blob;
+they are drawn only when a frontend asks.
+
+Still open for Milestone 9: packed `List<Float>` (profiles, signals) and
+keypoint lists; OpenCV adapters producing packed contours directly; and
+whether lazily built items should be dropped again under memory
+pressure.

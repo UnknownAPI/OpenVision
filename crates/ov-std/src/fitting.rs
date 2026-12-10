@@ -707,10 +707,42 @@ fn status(id: &'static str) -> Value {
 }
 
 pub(crate) fn read_points(value: &Value) -> Result<(Vec<(f64, f64)>, String), NodeError> {
-    let items = value
+    let list = value
         .as_list()
-        .ok_or_else(|| NodeError::internal("the points are not a list"))?
-        .items();
+        .ok_or_else(|| NodeError::internal("the points are not a list"))?;
+    if list.len() > MAX_POINTS {
+        return Err(NodeError::invalid_input(format!(
+            "{} points, more than {MAX_POINTS}",
+            list.len()
+        ))
+        .with_code("too-many-points"));
+    }
+    // Packed points (ADR 0039): one frame, the numbers as they are.
+    if let Some(packed) = list.packed()
+        && let (Some(ix), Some(iy), Some(Value::String(frame))) = (
+            packed.number_index("x"),
+            packed.number_index("y"),
+            packed.constant("frame"),
+        )
+    {
+        let mut out = Vec::with_capacity(packed.len());
+        for i in 0..packed.len() {
+            let row = packed.row(i);
+            let (x, y) = (row[ix], row[iy]);
+            if !(x.is_finite() && y.is_finite()) {
+                return Err(NodeError::invalid_input("a point is not finite")
+                    .with_code("value-out-of-range"));
+            }
+            out.push((x, y));
+        }
+        let frame = if out.is_empty() {
+            crate::geometry::DEFAULT_FRAME.to_owned()
+        } else {
+            frame.to_string()
+        };
+        return Ok((out, frame));
+    }
+    let items = list.items();
     if items.len() > MAX_POINTS {
         return Err(NodeError::invalid_input(format!(
             "{} points, more than {MAX_POINTS}",
@@ -792,9 +824,9 @@ pub(crate) fn set_fit_outputs(
                 (Some(true), None) => false,
                 _ => true,
             })
-            .map(|(_, p)| point_value(p.0, p.1, frame))
+            .flat_map(|(_, p)| [p.0, p.1])
             .collect();
-        Value::list(POINT.into(), items).map_err(|e| NodeError::internal(e.to_string()))
+        crate::geometry::packed_xy(POINT, items, frame)
     };
     let floats = |v: Vec<f64>| {
         Value::list(

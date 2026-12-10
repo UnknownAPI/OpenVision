@@ -79,6 +79,6 @@ pub use types::{
 };
 pub use value::{
     CompositeSummary, CustomValue, EnumValue, FromValue, ListValue, Literal, OptionalValue,
-    QuantityValue, SUMMARY_LIST_LIMIT, Scalar, StructValue, SummaryField, Value, ValueError,
-    ValueSummary,
+    PackedField, PackedStructs, QuantityValue, SUMMARY_LIST_LIMIT, Scalar, StructValue,
+    SummaryField, Value, ValueError, ValueSummary,
 };

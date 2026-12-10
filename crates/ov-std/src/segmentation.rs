@@ -755,11 +755,12 @@ fn point_value(p: Pt, frame: &str) -> Value {
 }
 
 fn polygon_value(points: &[Pt], frame: &str) -> Result<Value, NodeError> {
-    let list = Value::list(
-        POINT.into(),
-        points.iter().map(|p| point_value(*p, frame)).collect(),
-    )
-    .map_err(|e| NodeError::internal(e.to_string()))?;
+    // Packed (ADR 0039): an outline lists every boundary pixel.
+    let list = crate::geometry::packed_xy(
+        POINT,
+        points.iter().flat_map(|p| [p.x, p.y]).collect(),
+        frame,
+    )?;
     Ok(Value::structure(
         POLYGON,
         vec![(FieldId::from_static("vertices"), list)],

@@ -15,9 +15,9 @@
 use std::sync::Arc;
 
 use ov_core::{
-    ExecContext, FieldDefinition, FieldId, InputDefinition, Literal, NodeDefinition, NodeError,
-    NodeTypeId, OutputDefinition, PortId, Registrar, RegistryError, Type, TypeDefinition, TypeId,
-    Value, core_types, stateless,
+    ExecContext, FieldDefinition, FieldId, InputDefinition, ListValue, Literal, NodeDefinition,
+    NodeError, NodeTypeId, OutputDefinition, PackedField, PackedStructs, PortId, Registrar,
+    RegistryError, Type, TypeDefinition, TypeId, Value, core_types, stateless,
 };
 
 use crate::quantities::{ANGLE, angle_value, input_radians};
@@ -242,11 +242,21 @@ fn collect_frames<'a>(value: &'a Value, frames: &mut Vec<&'a str>) {
                 collect_frames(field, frames);
             }
         }
-        Value::List(list) => {
-            for item in list.items() {
-                collect_frames(item, frames);
+        Value::List(list) => match list.packed() {
+            // Packed points share one frame: no need to build them.
+            Some(packed) => {
+                if !packed.is_empty()
+                    && let Some(Value::String(name)) = packed.constant("frame")
+                {
+                    frames.push(name);
+                }
             }
-        }
+            None => {
+                for item in list.items() {
+                    collect_frames(item, frames);
+                }
+            }
+        },
         Value::Optional(optional) => {
             if let Some(inner) = optional.value() {
                 collect_frames(inner, frames);
@@ -465,7 +475,7 @@ fn input_points(
     let list = input_shape(ctx, port, frames)?
         .as_list()
         .ok_or_else(|| bad("list of points"))?;
-    list.items().iter().map(as_p).collect()
+    list_xy(list)
 }
 
 pub(crate) fn finite(v: f64) -> Result<f64, NodeError> {
@@ -517,12 +527,54 @@ pub(crate) fn circle_value(center: P, radius: f64, frame: &str) -> Result<Value,
     ))
 }
 
+/// A list of points (`std.point2d`, or another x/y/frame structure such
+/// as `std.vector2d`) stored packed (ADR 0039): one array of coordinates
+/// and the frame once. The same value as the list of `xy` items.
+pub(crate) fn xy_list(ty: TypeId, points: &[P], frame: &str) -> Result<Value, NodeError> {
+    let mut numbers = Vec::with_capacity(2 * points.len());
+    for p in points {
+        numbers.push(finite(p.x)?);
+        numbers.push(finite(p.y)?);
+    }
+    packed_xy(ty, numbers, frame)
+}
+
+/// Packed x/y/frame structures from interleaved coordinates.
+pub(crate) fn packed_xy(ty: TypeId, numbers: Vec<f64>, frame: &str) -> Result<Value, NodeError> {
+    let packed = PackedStructs::new(
+        ty,
+        vec![
+            PackedField::Number(FieldId::from_static("x")),
+            PackedField::Number(FieldId::from_static("y")),
+            PackedField::Constant(FieldId::from_static("frame"), Value::String(frame.into())),
+        ],
+        numbers,
+    )
+    .ok_or_else(|| NodeError::internal("the coordinates do not come in pairs"))?;
+    Ok(Value::packed_list(packed))
+}
+
+/// The coordinates of a list of x/y structures, from its packed storage
+/// when it has one (without building the items), else item by item.
+pub(crate) fn list_xy(list: &ListValue) -> Result<Vec<P>, NodeError> {
+    if let Some(packed) = list.packed()
+        && let (Some(ix), Some(iy)) = (packed.number_index("x"), packed.number_index("y"))
+    {
+        return Ok((0..packed.len())
+            .map(|i| {
+                let row = packed.row(i);
+                P {
+                    x: row[ix],
+                    y: row[iy],
+                }
+            })
+            .collect());
+    }
+    list.items().iter().map(as_p).collect()
+}
+
 pub(crate) fn polygon_value(vertices: &[P], frame: &str) -> Result<Value, NodeError> {
-    let points = vertices
-        .iter()
-        .map(|p| point(*p, frame))
-        .collect::<Result<Vec<_>, _>>()?;
-    let list = Value::list(POINT.into(), points).map_err(|e| NodeError::internal(e.to_string()))?;
+    let list = xy_list(POINT, vertices, frame)?;
     Ok(Value::structure(
         POLYGON,
         vec![(FieldId::from_static("vertices"), list)],

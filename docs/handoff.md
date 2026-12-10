@@ -301,8 +301,11 @@ Next:
 - **Hole-diameter bias fixed:** radial calipers bend to the expected
   outline (docs/fitting.md "Diameter bias", `examples/circle_bias.rs`);
   the example's holes now within 0.01 px.
-- **M6-G next:** the compact-geometry gate (ADR 0039) with find-tool
-  point lists, failure and frame cases of the find tools.
+- **Compact-geometry gate done:** `geometry_gate` met ADR 0039's trigger;
+  packed `ListValue` storage implemented (ADR 0039 amendment). Profiles of
+  the find tools (≈30 % of precision-measurement runs) wait for
+  diagnostic levels (M6-H item 14).
+- **M6-G next:** failure and frame cases of the find tools.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale
@@ -358,8 +361,8 @@ locally at each pushed commit of 2026-12-09.
   operations (found by generated tests, 2026-12-10): `lend` copies padded
   rows; `lend_pointwise` keeps the view only for pointwise operations.
 - The OpenCV inventory covers the bound modules (core, imgproc) only.
-- Placing and converting regions costs 0.2–0.5 µs per vertex (structured
-  values); compact storage deferred (benchmark-results.md).
+- Point lists built by std are packed (ADR 0039 amendment); OpenCV
+  adapters and literals still build items.
 - Found by the new scenarios and fixed (2026-12-09): automatic
   recomputation never turned on in the desktop (`host-resources` blocked
   every workflow; removed, see editing-session.md); `foreground-ratio.mjs`

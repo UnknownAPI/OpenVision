@@ -13,7 +13,7 @@ use std::any::Any;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -69,11 +69,26 @@ impl EnumValue {
 
 /// A homogeneous list. Elements are shared, never copied, when the list is
 /// cloned.
+///
+/// A list of structures can be stored packed ([`PackedStructs`]: their
+/// numbers in one array, fields that are the same for every item once).
+/// It is the same value: [`ListValue::items`] builds the items the first
+/// time it is called and keeps them; [`ListValue::len`] and
+/// [`ListValue::packed`] never build them (ADR 0039).
 #[derive(Clone, Debug)]
 pub struct ListValue {
     /// `core.list<element>`.
     ty: Type,
-    items: Arc<[Value]>,
+    storage: Storage,
+}
+
+#[derive(Clone, Debug)]
+enum Storage {
+    Items(Arc<[Value]>),
+    Packed {
+        packed: Arc<PackedStructs>,
+        items: OnceLock<Arc<[Value]>>,
+    },
 }
 
 impl ListValue {
@@ -81,14 +96,133 @@ impl ListValue {
         // Constructed with exactly one argument.
         self.ty.args().first().unwrap_or(&self.ty)
     }
+    /// The items. For a packed list they are built on the first call.
     pub fn items(&self) -> &[Value] {
-        &self.items
+        match &self.storage {
+            Storage::Items(items) => items,
+            Storage::Packed { packed, items } => {
+                items.get_or_init(|| (0..packed.len()).map(|i| packed.item(i)).collect())
+            }
+        }
     }
     pub fn len(&self) -> usize {
-        self.items.len()
+        match &self.storage {
+            Storage::Items(items) => items.len(),
+            Storage::Packed { packed, .. } => packed.len(),
+        }
     }
     pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
+        self.len() == 0
+    }
+    /// The packed storage, when the list has one: readers that only need
+    /// the numbers use it and never build the items.
+    pub fn packed(&self) -> Option<&PackedStructs> {
+        match &self.storage {
+            Storage::Items(_) => None,
+            Storage::Packed { packed, .. } => Some(packed),
+        }
+    }
+    /// The first `n` items (fewer if the list is shorter), without building
+    /// the others of a packed list.
+    pub fn head(&self, n: usize) -> Vec<Value> {
+        match &self.storage {
+            Storage::Items(items) => items.iter().take(n).cloned().collect(),
+            Storage::Packed { packed, items } => match items.get() {
+                Some(items) => items.iter().take(n).cloned().collect(),
+                None => (0..packed.len().min(n)).map(|i| packed.item(i)).collect(),
+            },
+        }
+    }
+}
+
+/// A field of a packed structure ([`PackedStructs`]).
+#[derive(Clone, Debug)]
+pub enum PackedField {
+    /// A `core.float` field, one number per item.
+    Number(FieldId),
+    /// A field with the same value in every item (a point's frame).
+    Constant(FieldId, Value),
+}
+
+/// Items of one structure type stored as rows of numbers: the compact form
+/// of long point lists (outlines, contours, edge points). The layout lists
+/// every field of the structure in its definition order.
+#[derive(Clone, Debug)]
+pub struct PackedStructs {
+    element: TypeId,
+    layout: Arc<[PackedField]>,
+    numbers: Arc<[f64]>,
+    width: usize,
+}
+
+impl PackedStructs {
+    /// `numbers` holds one row per item, the `Number` fields in layout
+    /// order. `None` when the layout has no number field or the numbers do
+    /// not fill whole rows.
+    pub fn new(element: TypeId, layout: Vec<PackedField>, numbers: Vec<f64>) -> Option<Self> {
+        let width = layout
+            .iter()
+            .filter(|f| matches!(f, PackedField::Number(_)))
+            .count();
+        if width == 0 || numbers.len() % width != 0 {
+            return None;
+        }
+        Some(Self {
+            element,
+            layout: Arc::from(layout),
+            numbers: Arc::from(numbers),
+            width,
+        })
+    }
+    pub fn element(&self) -> &TypeId {
+        &self.element
+    }
+    pub fn layout(&self) -> &[PackedField] {
+        &self.layout
+    }
+    pub fn len(&self) -> usize {
+        self.numbers.len() / self.width
+    }
+    pub fn is_empty(&self) -> bool {
+        self.numbers.is_empty()
+    }
+    /// The numbers of item `i`, in layout order.
+    pub fn row(&self, i: usize) -> &[f64] {
+        &self.numbers[i * self.width..(i + 1) * self.width]
+    }
+    /// The position in a row of number field `id`.
+    pub fn number_index(&self, id: &str) -> Option<usize> {
+        self.layout
+            .iter()
+            .filter_map(|f| match f {
+                PackedField::Number(field) => Some(field),
+                PackedField::Constant(..) => None,
+            })
+            .position(|field| field.as_str() == id)
+    }
+    /// The value of constant field `id`.
+    pub fn constant(&self, id: &str) -> Option<&Value> {
+        self.layout.iter().find_map(|f| match f {
+            PackedField::Constant(field, value) if field.as_str() == id => Some(value),
+            _ => None,
+        })
+    }
+    /// Item `i` as a structure value.
+    fn item(&self, i: usize) -> Value {
+        let row = self.row(i);
+        let mut next = 0;
+        let fields = self
+            .layout
+            .iter()
+            .map(|f| match f {
+                PackedField::Number(id) => {
+                    next += 1;
+                    (id.clone(), Value::Float(row[next - 1]))
+                }
+                PackedField::Constant(id, value) => (id.clone(), value.clone()),
+            })
+            .collect::<Vec<_>>();
+        Value::structure(self.element.clone(), fields)
     }
 }
 
@@ -296,8 +430,20 @@ impl Value {
         }
         Ok(Value::List(Arc::new(ListValue {
             ty: Type::list(element),
-            items: Arc::from(items),
+            storage: Storage::Items(Arc::from(items)),
         })))
+    }
+
+    /// A list of structures stored packed: the same value as the list of
+    /// its items, built lazily (see [`ListValue`]).
+    pub fn packed_list(packed: PackedStructs) -> Self {
+        Value::List(Arc::new(ListValue {
+            ty: Type::list(Type::Named(packed.element.clone())),
+            storage: Storage::Packed {
+                packed: Arc::new(packed),
+                items: OnceLock::new(),
+            },
+        }))
     }
 
     /// A present optional value.
@@ -398,7 +544,7 @@ impl Value {
                     return Some(false);
                 }
                 let mut equal = true;
-                for (x, y) in a.items.iter().zip(b.items.iter()) {
+                for (x, y) in a.items().iter().zip(b.items().iter()) {
                     equal &= x.try_eq(y)?;
                 }
                 Some(equal)
@@ -472,9 +618,8 @@ impl Value {
                 ty: value.ty.clone(),
                 len: value.len(),
                 items: value
-                    .items
+                    .head(SUMMARY_LIST_LIMIT)
                     .iter()
-                    .take(SUMMARY_LIST_LIMIT)
                     .map(Value::summary)
                     .collect(),
             }),
@@ -526,7 +671,7 @@ impl fmt::Display for Value {
             Value::Enum(value) => write!(f, "{}", value.variant),
             Value::List(value) => {
                 f.write_str("[")?;
-                for (index, item) in value.items.iter().enumerate() {
+                for (index, item) in value.head(9).iter().enumerate() {
                     if index == 8 {
                         write!(f, ", … ({} items)", value.len())?;
                         break;
@@ -927,5 +1072,96 @@ mod tests {
         };
         assert!(kept.shares_buffer_with(&image));
         assert!(original.with_field("missing", Value::Int(1)).is_none());
+    }
+
+    fn point(x: f64, y: f64) -> Value {
+        Value::structure(
+            TypeId::from_static("test.point"),
+            vec![
+                (FieldId::from_static("x"), Value::Float(x)),
+                (FieldId::from_static("y"), Value::Float(y)),
+                (FieldId::from_static("frame"), Value::String("image".into())),
+            ],
+        )
+    }
+
+    fn packed(n: usize) -> Value {
+        let numbers = (0..n).flat_map(|i| [i as f64, -(i as f64) / 2.0]).collect();
+        Value::packed_list(
+            PackedStructs::new(
+                TypeId::from_static("test.point"),
+                vec![
+                    PackedField::Number(FieldId::from_static("x")),
+                    PackedField::Number(FieldId::from_static("y")),
+                    PackedField::Constant(
+                        FieldId::from_static("frame"),
+                        Value::String("image".into()),
+                    ),
+                ],
+                numbers,
+            )
+            .unwrap(),
+        )
+    }
+
+    /// A packed list is the same value as the list of its items: type,
+    /// length, items, equality and summary (ADR 0039).
+    #[test]
+    fn a_packed_list_is_the_list_of_its_items() {
+        let n = 200;
+        let plain = Value::list(
+            TypeId::from_static("test.point").into(),
+            (0..n).map(|i| point(i as f64, -(i as f64) / 2.0)).collect(),
+        )
+        .unwrap();
+        let compact = packed(n);
+        assert_eq!(compact.value_type(), plain.value_type());
+        let list = compact.as_list().unwrap();
+        assert_eq!(list.len(), n);
+        // Readers of the numbers need no items.
+        let numbers = list.packed().unwrap();
+        assert_eq!(numbers.row(7), &[7.0, -3.5]);
+        assert_eq!(numbers.number_index("y"), Some(1));
+        assert!(matches!(numbers.constant("frame"), Some(Value::String(f)) if &**f == "image"));
+        assert_eq!(list.head(2).len(), 2);
+        assert_eq!(compact.try_eq(&plain), Some(true));
+        assert_eq!(
+            serde_json::to_string(&compact.summary()).unwrap(),
+            serde_json::to_string(&plain.summary()).unwrap()
+        );
+        assert_eq!(format!("{compact}"), format!("{plain}"));
+        let item = &list.items()[3];
+        assert!(item.has_type(&TypeId::from_static("test.point").into()));
+        assert_eq!(
+            item.as_struct()
+                .unwrap()
+                .field("x")
+                .unwrap()
+                .try_eq(&Value::Float(3.0)),
+            Some(true)
+        );
+        // Built once, then shared.
+        assert!(std::ptr::eq(list.items().as_ptr(), list.items().as_ptr()));
+        assert_eq!(packed(0).as_list().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn packed_rows_must_be_whole() {
+        let layout = || {
+            vec![
+                PackedField::Number(FieldId::from_static("x")),
+                PackedField::Number(FieldId::from_static("y")),
+            ]
+        };
+        assert!(
+            PackedStructs::new(
+                TypeId::from_static("test.point"),
+                layout(),
+                vec![1.0, 2.0, 3.0]
+            )
+            .is_none()
+        );
+        assert!(PackedStructs::new(TypeId::from_static("test.point"), vec![], vec![]).is_none());
+        assert!(PackedStructs::new(TypeId::from_static("test.point"), layout(), vec![]).is_some());
     }
 }

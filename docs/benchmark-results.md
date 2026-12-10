@@ -590,6 +590,31 @@ The JSON summary is constant because lists are cut to `SUMMARY_LIST_LIMIT`
 (64) items. The transform column runs the `std.transform.apply_polygon`
 node, including its per-call overhead.
 
+### The gate on real workflows (M6-G)
+
+`crates/ov-cli/examples/geometry_gate.rs` (Windows 11, release,
+2026-12-10; medians). Before packed storage: construction 10–27 % of the
+runs and 20 % at 4096 × 3000 with 1000 parts (66 ms, 52 MiB, 752 000
+values). After (ADR 0039 amendment):
+
+| Workload | Run | Nodes | Construction | Reading | Transforms | Overlays | Serialization | Retained |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| precision measurement (calipers, 64 profiles, fits) | 1.24 ms | 1.13 ms | 370 µs (29.8 %) | 29 µs (2.3 %) | 0 µs (0.0 %) | 101 µs (8.1 %) | 1.26 ms (101.5 %) | 503.6 KiB, 13778 values |
+| edge localization (pattern model, fixture transforms) | 22.62 ms | 22.57 ms | 26 µs (0.1 %) | 1 µs (0.0 %) | 0 µs (0.0 %) | 12 µs (0.1 %) | 37 µs (0.2 %) | 33.1 KiB, 482 values |
+| pattern training (model) | 75 µs | 73 µs | 1 µs (1.6 %) | 0 µs (0.1 %) | 0 µs (0.0 %) | 0 µs (0.4 %) | 2 µs (3.2 %) | 1.5 KiB, 21 values |
+| fixtured inspection (repeated transforms) | 418 µs | 368 µs | 4 µs (1.1 %) | 1 µs (0.2 %) | 0 µs (0.0 %) | 9 µs (2.1 %) | 52 µs (12.5 %) | 11.1 KiB, 32 values |
+| multi-component (contours, blobs) | 1.25 ms | 1.06 ms | 14 µs (1.1 %) | 2 µs (0.2 %) | 0 µs (0.0 %) | 70 µs (5.6 %) | 262 µs (20.9 %) | 28.6 KiB, 205 values |
+| multi-component, 4096 × 3000, 1000 parts | 291.54 ms | 233.63 ms | 4.31 ms (1.5 %) | 782 µs (0.3 %) | 0 µs (0.0 %) | 26.27 ms (9.0 %) | 4.57 ms (1.6 %) | 7200.6 KiB, 48013 values |
+
+Construction is the rebuild of every top-level output by the public
+constructors (shared parts once); serialization is `serde_json` of every
+output (bounded summaries) and happens only when a result is reported.
+`geometry_bench` builds its values itself, unpacked, so its build and
+read columns are unchanged in kind; its transform column now produces
+packed polygons (26.6 ms instead of 51 ms for 100 000 vertices in the
+rerun, whose other columns varied up to twofold against the first run on
+the same machine).
+
 ## Pattern matching (M6-F)
 
 `crates/ov-opencv/examples/pattern_bench.rs` compares the exhaustive and

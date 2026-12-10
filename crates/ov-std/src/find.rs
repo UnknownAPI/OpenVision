@@ -155,14 +155,7 @@ fn invalid_region(message: &str) -> NodeError {
 }
 
 fn points_list(points: &[P], frame: &str) -> Result<Value, NodeError> {
-    Value::list(
-        POINT.into(),
-        points
-            .iter()
-            .map(|p| point_value(p.x, p.y, frame))
-            .collect(),
-    )
-    .map_err(|e| NodeError::internal(e.to_string()))
+    crate::geometry::xy_list(POINT, points, frame)
 }
 
 fn profiles_list(profiles: Vec<Value>) -> Result<Value, NodeError> {
