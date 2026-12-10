@@ -471,7 +471,7 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 | 37 | Rotation-aware matching works within documented limits | partial | angle and scale grid (bounded by Maximum Poses) with angle refinement: ≤ 0.55° on a 2° grid; 1.36° when the scale is searched too (documented limit) |
 | 38 | Initial geometric matching is evaluated and implemented where justified | open |  |
 | 39 | Multiple pattern matches can be represented | done | `List<std.pattern_match>` best first with rank, NMS across poses, `best`, `found`, `count`; nothing found is a result |
-| 40 | Pattern results can create dynamic fixtures | partial | a match's `pose` (`std.transform2d`, model frame → image frame) builds a fixture with `std.fixture.make` (tested). Not yet: a fixtured example workflow |
+| 40 | Pattern results can create dynamic fixtures | done | a match's `pose` (`std.transform2d`, model frame → image frame) makes a dynamic fixture (`std.fixture.make`, tested; `std.fixture.found_in` in `examples/industrial-localization`, where the hole is measured through it at −71° to 33°) |
 | 41 | Professional calipers work | open |  |
 | 42 | Edge polarity and selection policies work | open |  |
 | 43 | Actual intensity and gradient profiles are inspectable | open |  |
@@ -492,7 +492,7 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 | 58 | Non-binary inspection outcomes remain supported | partial | `examples/multi-component`: good, bad, to_clean, unknown per component and per carrier (dataset outcome definitions, `ov batch --outcome`) |
 | 59 | Multiple component results remain supported | partial | `examples/multi-component` publishes `List<example.component_result>` (blob, outcome, findings) from a `for_each` over blobs with a reusable subgraph; CLI, MCP and test-suite checks |
 | 60 | An independent extension demonstrates interoperability | open |  |
-| 61 | OpenCV nodes are discoverable through MCP | partial | Discoverable in `search_catalog` by extension and by query; run through `run_workflow` (MCP test, with OpenCV). Blob analysis found by an agent and the multi-component example run and read through MCP (`an_agent_finds_blob_analysis_and_reads_one_result_per_component`) |
+| 61 | OpenCV nodes are discoverable through MCP | partial | Discoverable in `search_catalog` by extension and by query; run through `run_workflow` (MCP test, with OpenCV). Blob analysis found by an agent and the multi-component example run and read through MCP (`an_agent_finds_blob_analysis_and_reads_one_result_per_component`). Pattern matching: `an_agent_locates_a_part_by_pattern_matching` (search, run, overlays, test suite; refusal without OpenCV) |
 | 62 | Agents can construct and execute vision workflows programmatically | open |  |
 | 63 | A representative industrial inspection dataset exists | open |  |
 | 64 | The industrial-inspection demonstration executes correctly | open |  |
@@ -506,7 +506,7 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 | 72 | Core-only CI remains passing | done | CI run 48500844155 on `2bdc084`: headless (Linux, Windows, macOS), frontend and desktop (Linux, Windows, macOS, all 18 Windows end-to-end scenarios) green with `ov-opencv` in the default members. To re-check on later heads |
 | 73 | OpenCV-enabled CI is established | partial | Job "OpenCV (windows-latest)" builds `native/opencv/vcpkg.json` at its pinned baseline (succeeded in run 48500844155, about the time of a local build) and caches it by the manifest hash; the run failed at binding generation because the runner's LLVM is older than its MSVC headers accept (STL1000). LLVM is now pinned (23.1.7, chocolatey). Linux and macOS not yet |
 | 74 | Actual desktop integration is verified | partial | `apps/desktop/e2e/opencv.mjs` (not in `pnpm e2e`), Windows debug builds: with OpenCV, 7 checks (library search, run, 122 edges, mask in the input frame, inspector, parameter edit changes the result, refused parameter shows `invalid-threshold`); without OpenCV, 10 checks (placeholder with reason, connections kept, edit elsewhere and save, node, interface and requirement written unchanged). CI runs both modes. Linux/macOS desktop with OpenCV not built |
-| 75 | CLI, desktop and MCP produce equivalent semantic results | partial | Canny example: 122 edge pixels in CLI (`ov run`), MCP (`run_workflow`) and desktop |
+| 75 | CLI, desktop and MCP produce equivalent semantic results | partial | Canny example: 122 edge pixels in CLI (`ov run`), MCP (`run_workflow`) and desktop. Industrial localisation: CLI suite (9 cases) and MCP run agree on pose and outcome; desktop not yet |
 | 76 | Documentation reflects actual behavior | partial | docs/opencv.md, ADR 0034, docs/development.md, docs/execution-model.md describe what exists only |
 | 77 | Remaining OpenCV coverage is explicitly tracked | open |  |
 | 78 | All relevant regression tests pass | open |  |

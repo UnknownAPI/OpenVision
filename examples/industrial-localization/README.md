@@ -1,0 +1,70 @@
+# Industrial localization
+
+A bracket is localised by pattern matching and then inspected through the
+fixture made from its pose. Needs a build with the `opencv` feature
+(docs/opencv.md); without it the workflow is refused with
+`capability-unavailable`.
+
+1. `std.pattern.train` makes a pattern model from `reference.pgm`. The
+   region is 76 × 76 px centred at (120, 100), and its centre is the
+   bracket's origin.
+2. `opencv.imgproc.find_pattern` searches the image from −90° to 90° in
+   2° steps, with a minimum score of 0.75. The score is a correlation, not
+   a probability.
+3. The best match's pose (frame `bracket` → `image`) becomes a dynamic
+   fixture (`std.fixture.found_in`).
+4. The hole (radius 3 px at (16, 0) in the bracket's frame) is measured
+   through the fixture with `std.roi.statistics`.
+5. The outcome is `good`, `no_hole`, or `not_found` when no match reaches
+   the minimum score. Not finding the bracket is a valid result, not an
+   invalid inspection.
+
+## Images and ground truth
+
+`node generate.mjs` recreates the images. They are deterministic and
+rendered with 4× supersampling. The bracket's frame:
+- the bar is |x| ≤ 32, |y| ≤ 7;
+- the leg is −32 ≤ x ≤ −20, 7 < y ≤ 28;
+- the hole is centred at (16, 0) with radius 4.5.
+
+| Image | Origin (px) | Angle | Notes |
+| --- | --- | --- | --- |
+| `nominal.pgm` | (210.0, 150.0) | 0° | |
+| `shifted.pgm` | (143.4, 187.7) | 0° | |
+| `rotated.pgm` | (241.6, 132.3) | 33° | |
+| `rotated_far.pgm` | (168.2, 158.9) | −71° | |
+| `no_hole.pgm` | (205.5, 151.2) | 15° | the hole is missing |
+| `clutter.pgm` | (262.8, 118.4) | −20° | among bars and a disc that are not brackets |
+| `empty.pgm` | — | — | no bracket |
+
+`industrial_localization.ovtest.json` checks every pose within 0.5 px and
+1°.
+
+These values were measured with `ov run` on Windows (debug build, OpenCV
+4.14.0, 2026-12-10):
+
+| Image | Found at | Angle | Score |
+| --- | --- | --- | --- |
+| `nominal.pgm` | (209.99, 149.99) | 0.05° | 0.978 |
+| `shifted.pgm` | (143.42, 187.56) | 0.05° | 0.920 |
+| `rotated.pgm` | (241.46, 132.24) | 32.62° | 0.956 |
+| `rotated_far.pgm` | (168.17, 159.09) | −71.15° | 0.929 |
+| `no_hole.pgm` | (205.26, 151.12) | 14.83° | 0.890 |
+| `clutter.pgm` | (262.69, 118.44) | −20.04° | 0.964 |
+
+These are synthetic images, not a claim about real parts. In a debug build
+the search takes about 0.9 s for this 400 × 300 image: 91 poses, each
+correlated over the whole image.
+
+## Running it
+
+```sh
+. native/opencv/env.sh
+cargo run -p ov-cli --features opencv -- test examples/industrial-localization/industrial_localization.ovtest.json
+cargo run -p ov-cli --features opencv -- run examples/industrial-localization/industrial_localization.ovflow.json --input image_path=rotated.pgm
+```
+
+The MCP test `an_agent_locates_a_part_by_pattern_matching` runs the same
+workflow through the agent tools and checks that the run has overlays: each
+match is drawn as axes with its score. The desktop application is not yet
+checked with this example.

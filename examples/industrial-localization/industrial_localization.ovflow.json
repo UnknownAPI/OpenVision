@@ -1,0 +1,215 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Industrial localization",
+  "description": "Trains a pattern model of a bracket on a reference image, finds the bracket at any angle from -90° to 90° in the inspected image, builds a dynamic fixture from the match's pose and checks, through that fixture, that the bracket's hole is present. Not finding the bracket is a result (`not_found`), not an invalid inspection. Needs a build with the `opencv` feature (docs/opencv.md).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to inspect (8-bit gray).",
+      "default": "nominal.pgm"
+    },
+    "reference_path": {
+      "type": "core.string",
+      "description": "The reference image the pattern is trained on.",
+      "default": "reference.pgm"
+    },
+    "min_score": {
+      "type": "core.float",
+      "description": "Lowest correlation score accepted as the bracket.",
+      "default": 0.75
+    }
+  },
+  "variables": {
+    "training_region": {
+      "name": "Training Region",
+      "type": "std.rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": { "frame": "image", "x": 120.0, "y": 100.0 },
+        "width": 76.0,
+        "height": 76.0
+      },
+      "description": "The region of the reference image that holds the bracket; its centre is the bracket's origin."
+    },
+    "hole": {
+      "name": "Hole",
+      "type": "std.circle",
+      "scope": "configuration",
+      "value": {
+        "center": { "frame": "bracket", "x": 16.0, "y": 0.0 },
+        "radius": 3.0
+      },
+      "description": "Where the hole is, in the bracket's own frame."
+    },
+    "home": {
+      "name": "Home Pose",
+      "type": "std.transform2d",
+      "scope": "configuration",
+      "value": {
+        "from": "bracket",
+        "to": "image",
+        "x": 0.0,
+        "y": 0.0,
+        "angle": { "unit": "deg", "value": 0.0 },
+        "scale": 1.0
+      },
+      "description": "The pose used when no bracket is found, so that the hole check still has a fixture; its result is then ignored."
+    }
+  },
+  "outputs": {
+    "found": {
+      "type": "core.bool",
+      "description": "Whether a bracket was found.",
+      "source": { "node": "find", "port": "found" }
+    },
+    "matches": {
+      "type": { "type": "core.list", "args": ["std.pattern_match"] },
+      "description": "The matches, best first (drawn as axes with their score).",
+      "source": { "node": "find", "port": "matches" }
+    },
+    "x": {
+      "type": "core.float",
+      "description": "The bracket's origin, x (-1 when none is found).",
+      "unit": "px",
+      "source": { "node": "x", "port": "result" }
+    },
+    "y": {
+      "type": "core.float",
+      "description": "The bracket's origin, y (-1 when none is found).",
+      "unit": "px",
+      "source": { "node": "y", "port": "result" }
+    },
+    "angle": {
+      "type": "core.float",
+      "description": "The bracket's rotation in degrees (0 when none is found).",
+      "source": { "node": "angle", "port": "number" }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "The best match's correlation score (0 when none is found); not a probability.",
+      "source": { "node": "score", "port": "result" }
+    },
+    "hole_mean": {
+      "type": "core.float",
+      "description": "The mean gray value inside the hole, measured through the fixture.",
+      "source": { "node": "hole_check", "port": "mean" }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, no_hole or not_found.",
+      "source": { "node": "outcome", "port": "result" }
+    }
+  },
+  "nodes": {
+    "load_reference": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": { "path": { "input": "reference_path" } }
+    },
+    "train": {
+      "type": "std.pattern.train",
+      "type_version": 1,
+      "inputs": {
+        "image": { "connection": { "node": "load_reference", "port": "image" } },
+        "region": { "variable": "training_region" },
+        "name": { "const": "bracket" },
+        "frame": { "const": "bracket" }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": { "path": { "input": "image_path" } }
+    },
+    "find": {
+      "type": "opencv.imgproc.find_pattern",
+      "type_version": 1,
+      "inputs": {
+        "image": { "connection": { "node": "load", "port": "image" } },
+        "model": { "connection": { "node": "train", "port": "model" } },
+        "min_angle": { "const": -90.0 },
+        "max_angle": { "const": 90.0 },
+        "angle_step": { "const": 2.0 },
+        "min_score": { "input": "min_score" }
+      }
+    },
+    "pose": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": { "expression": "if $find.found then $find.matches[0].pose else home" }
+      }
+    },
+    "fixture": {
+      "type": "std.fixture.found_in",
+      "type_version": 1,
+      "inputs": {
+        "pose": { "connection": { "node": "pose", "port": "result" } },
+        "image": { "connection": { "node": "load", "port": "image" } }
+      }
+    },
+    "hole_check": {
+      "type": "std.roi.statistics",
+      "type_version": 1,
+      "inputs": {
+        "image": { "connection": { "node": "load", "port": "image" } },
+        "roi": { "variable": "hole" },
+        "fixture": { "expression": "$fixture.fixture" }
+      }
+    },
+    "x": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": { "expression": "if $find.found then $find.matches[0].position.x else -1.0" }
+      }
+    },
+    "y": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": { "expression": "if $find.found then $find.matches[0].position.y else -1.0" }
+      }
+    },
+    "score": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": { "expression": "if $find.found then $find.matches[0].score else 0.0" }
+      }
+    },
+    "angle": {
+      "type": "std.angle.to_number",
+      "type_version": 1,
+      "inputs": {
+        "value": { "expression": "$pose.result.angle" },
+        "unit": { "const": "deg" }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": { "expression": "if not $find.found then \"not_found\" else if $hole_check.mean > 120.0 then \"no_hole\" else \"good\"" }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": ["opencv.imgproc.find_pattern"]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.angle.to_number",
+        "std.fixture.found_in",
+        "std.image.load",
+        "std.pattern.train",
+        "std.roi.statistics",
+        "std.value.identity"
+      ]
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "industrial_localization.ovflow.json",
+  "cases": [
+    {
+      "name": "the bracket at its nominal place is found at its true pose and is good",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "x": {
+          "approx": {
+            "value": 210,
+            "tolerance": 0.5
+          }
+        },
+        "y": {
+          "approx": {
+            "value": 150,
+            "tolerance": 0.5
+          }
+        },
+        "angle": {
+          "approx": {
+            "value": 0,
+            "tolerance": 1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a shifted bracket is found at its true pose and is good",
+      "inputs": {
+        "image_path": "shifted.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "x": {
+          "approx": {
+            "value": 143.4,
+            "tolerance": 0.5
+          }
+        },
+        "y": {
+          "approx": {
+            "value": 187.7,
+            "tolerance": 0.5
+          }
+        },
+        "angle": {
+          "approx": {
+            "value": 0,
+            "tolerance": 1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a bracket rotated by 33° is found at its true pose and is good",
+      "inputs": {
+        "image_path": "rotated.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "x": {
+          "approx": {
+            "value": 241.6,
+            "tolerance": 0.5
+          }
+        },
+        "y": {
+          "approx": {
+            "value": 132.3,
+            "tolerance": 0.5
+          }
+        },
+        "angle": {
+          "approx": {
+            "value": 33,
+            "tolerance": 1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a bracket rotated by -71°, far from the training angle is found at its true pose and is good",
+      "inputs": {
+        "image_path": "rotated_far.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "x": {
+          "approx": {
+            "value": 168.2,
+            "tolerance": 0.5
+          }
+        },
+        "y": {
+          "approx": {
+            "value": 158.9,
+            "tolerance": 0.5
+          }
+        },
+        "angle": {
+          "approx": {
+            "value": -71,
+            "tolerance": 1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a bracket rotated by -20° among bars and discs that are not brackets is found at its true pose and is good",
+      "inputs": {
+        "image_path": "clutter.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "x": {
+          "approx": {
+            "value": 262.8,
+            "tolerance": 0.5
+          }
+        },
+        "y": {
+          "approx": {
+            "value": 118.4,
+            "tolerance": 0.5
+          }
+        },
+        "angle": {
+          "approx": {
+            "value": -20,
+            "tolerance": 1
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a bracket without its hole is found (at 15°) and rejected through the fixture",
+      "inputs": {
+        "image_path": "no_hole.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "x": {
+          "approx": {
+            "value": 205.5,
+            "tolerance": 0.5
+          }
+        },
+        "y": {
+          "approx": {
+            "value": 151.2,
+            "tolerance": 0.5
+          }
+        },
+        "angle": {
+          "approx": {
+            "value": 15,
+            "tolerance": 1
+          }
+        },
+        "outcome": {
+          "equals": "no_hole"
+        }
+      }
+    },
+    {
+      "name": "no bracket: nothing found is a result, not an invalid inspection",
+      "inputs": {
+        "image_path": "empty.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": false
+        },
+        "matches": {
+          "equals": []
+        },
+        "outcome": {
+          "equals": "not_found"
+        }
+      }
+    },
+    {
+      "name": "a minimum score above every match finds nothing",
+      "inputs": {
+        "image_path": "shifted.pgm",
+        "min_score": 0.99
+      },
+      "expect": {
+        "found": {
+          "equals": false
+        },
+        "outcome": {
+          "equals": "not_found"
+        }
+      }
+    },
+    {
+      "name": "a missing image is an invalid inspection",
+      "inputs": {
+        "image_path": "missing.pgm"
+      },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": {
+        "outcome": "invalid",
+        "found": "invalid"
+      }
+    }
+  ]
+}

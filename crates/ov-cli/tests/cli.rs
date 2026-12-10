@@ -1837,3 +1837,36 @@ fn the_multi_component_suite_passes_with_one_outcome_per_component() {
     assert!(run.status.success(), "{report:#}");
     assert!(report.to_string().contains("hole_centred"), "{report:#}");
 }
+
+// ------------------------------------- the industrial-localization example
+
+#[test]
+fn the_industrial_localization_suite_passes_with_opencv_and_is_refused_without() {
+    let suite = repo("examples/industrial-localization/industrial_localization.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    if cfg!(feature = "opencv") {
+        assert!(output.status.success(), "{report:#}");
+        assert_eq!(report["cases"].as_array().unwrap().len(), 9, "{report:#}");
+        let run = ov(&[
+            "run",
+            repo("examples/industrial-localization/industrial_localization.ovflow.json")
+                .to_str()
+                .unwrap(),
+            "--input",
+            "image_path=rotated_far.pgm",
+            "--json",
+        ]);
+        let report = stdout_json(&run);
+        assert!(run.status.success(), "{report:#}");
+        let outputs = &report["outputs"];
+        assert_eq!(outputs["outcome"]["value"], "good", "{report:#}");
+        let angle = outputs["angle"]["value"].as_f64().unwrap();
+        assert!((angle + 71.0).abs() < 1.0, "{report:#}");
+    } else {
+        // Exit 2: the inspection could not be carried out in this build.
+        assert_eq!(output.status.code(), Some(2), "{report:#}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("capability-unavailable"), "{stderr}");
+    }
+}

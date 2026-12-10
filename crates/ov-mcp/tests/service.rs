@@ -24,6 +24,7 @@ fn workspace(name: &str) -> PathBuf {
         "inspection-outcomes",
         "multi-component",
         "opencv-edges",
+        "industrial-localization",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -1397,4 +1398,66 @@ fn an_agent_finds_blob_analysis_and_reads_one_result_per_component() {
     assert_eq!(report["counts"]["invalid"], 1, "{report}");
     assert_eq!(report["counts"]["by_outcome"]["bad"], 3, "{report}");
     assert_eq!(report["counts"]["by_outcome"]["good"], 1, "{report}");
+}
+
+/// The localisation example through the agent tools: the pattern nodes are
+/// discoverable, the bracket is found at its true pose, and its match is
+/// drawn. Without OpenCV the workflow is reported as needing it.
+#[test]
+fn an_agent_locates_a_part_by_pattern_matching() {
+    let root = workspace("localization");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "pattern"}),
+    );
+    assert!(found.to_string().contains("std.pattern.train"), "{found}");
+    let doc = open(
+        &mut s,
+        "industrial-localization/industrial_localization.ovflow.json",
+    );
+    if cfg!(feature = "opencv") {
+        assert!(
+            found.to_string().contains("opencv.imgproc.find_pattern"),
+            "{found}"
+        );
+        let run = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+        );
+        assert_eq!(run["status"], "completed", "{run}");
+        let outputs = &run["outputs"];
+        assert_eq!(outputs["outcome"]["value"], "good", "{outputs}");
+        let x = outputs["x"]["value"].as_f64().unwrap();
+        let angle = outputs["angle"]["value"].as_f64().unwrap();
+        assert!(
+            (x - 241.6).abs() < 0.5 && (angle - 33.0).abs() < 1.0,
+            "{outputs}"
+        );
+        assert!(
+            !run["spatial"]["overlays"].as_array().unwrap().is_empty(),
+            "{run}"
+        );
+        let missing = call(
+            &mut s,
+            "run_workflow",
+            json!({"document": doc, "inputs": {"image_path": "empty.pgm"}}),
+        );
+        assert_eq!(missing["valid_inspection"], true, "{missing}");
+        assert_eq!(missing["outputs"]["outcome"]["value"], "not_found");
+        let suite = call(
+            &mut s,
+            "run_tests",
+            json!({"path": "industrial-localization/industrial_localization.ovtest.json"}),
+        );
+        assert_eq!(suite["passed"], true, "{suite}");
+    } else {
+        let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+        assert!(
+            inspected.to_string().contains("capability-unavailable"),
+            "{inspected}"
+        );
+    }
 }
