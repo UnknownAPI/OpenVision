@@ -447,6 +447,42 @@ registrar.register_function(
 Functions appear in `ov nodes`, in the session's `Catalog.functions` and in
 the editor's completion list without any frontend change.
 
+## Bringing an extension into the applications
+
+`openvision.codes` (`crates/ov-codes`) is the worked example of an
+extension that is not part of the standard library: it depends on
+`ov-core` only (plus its own third-party library), declares the
+standard library as a requirement (it uses `std.point2d`), and reaches
+every interface without a line of code for it in the engine, the
+session or the frontend:
+
+1. **A crate** depending on `ov-core` that implements `Extension`:
+   a manifest (id, version, requirements) and `register` (types, nodes,
+   overlays, expression functions). Unit tests run its nodes through
+   `ExecContext` like the engine does.
+2. **Each application composes its registry** — the one place that names
+   extensions: `build_registry` in `crates/ov-cli/src/main.rs`,
+   `ov_mcp::registry` and the desktop shell's registry
+   (`apps/desktop/src-tauri/src/lib.rs`) each call
+   `registry.load(&ov_codes::CodesExtension)`. A host of its own does
+   the same.
+3. **Everything else follows from the catalog**: `ov nodes` lists the
+   nodes and functions, MCP's `search_catalog` finds them, the desktop
+   draws the nodes with the generic renderer and its inspector, the
+   expression editor completes the functions, values of the extension's
+   types draw through its overlay, and workflows, test suites, datasets
+   (`ov batch`), benchmarks and patches use them like built-ins.
+4. **Evidence**: `examples/industrial-inspection` uses the extension's
+   node (`codes.read`) and function (`codes.gs1_check`) in a workflow
+   checked by a CLI test suite and `ov batch`, an MCP test that edits,
+   runs, benchmarks and batches it
+   (`an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration`),
+   and a CLI test that reads its typed results
+   (`the_industrial_demonstration_reports_its_evidence`).
+
+What is not done: loading an extension at run time without recompiling the
+application (a dynamic library or a C ABI); see *Stability*.
+
 ## Stability
 
 Nothing is stable before 1.0. The contracts are nevertheless shaped for a

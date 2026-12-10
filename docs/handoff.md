@@ -317,8 +317,12 @@ Next:
   docs/code-reading.md), loaded by CLI, MCP and desktop.
 - **Diagnostic levels done** (ADR 0045); inspector tags diagnostic
   outputs.
-- **Next:** the extension proof (row 60), the industrial demonstration
-  (rows 63–66), M6-H benchmarks, then M6-I.
+- **Industrial demonstration done:** `examples/industrial-inspection`
+  (12 images, 13 cases, dataset, in CI; uses `ov-codes`, the extension
+  proof of row 60), `inspection_bench` at three sizes (benchmark-results.md).
+- **Next:** M6-I: review the 80 criteria and OpenCV coverage counts,
+  full verification (e2e, OpenCV builds, CI on the final head), docs,
+  PR #5 body, final report.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

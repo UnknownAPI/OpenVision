@@ -2032,3 +2032,52 @@ fn resources_are_exported_inspected_and_never_replaced_silently() {
         "{report:#}"
     );
 }
+
+// ------------------------------------- the industrial-inspection example
+
+/// The M6 demonstration through the CLI: the suite passes, a broken bead
+/// is reported as a missing segment, the label's raw bytes are its data
+/// codewords, and the results do not depend on the diagnostic level.
+#[test]
+fn the_industrial_demonstration_reports_its_evidence() {
+    let suite = repo("examples/industrial-inspection/industrial_inspection.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let flow = repo("examples/industrial-inspection/industrial_inspection.ovflow.json");
+    let run = |image: &str, level: &str| -> serde_json::Value {
+        let input = format!("image_path={image}");
+        let output = ov(&[
+            "run",
+            flow.to_str().unwrap(),
+            "--json",
+            "--diagnostics",
+            level,
+            "-i",
+            &input,
+        ]);
+        stdout_json(&output)
+    };
+    let bead = run("broken_bead.pgm", "full");
+    let outputs = &bead["outputs"];
+    assert_eq!(outputs["outcome"]["value"], "bad");
+    let missing = outputs["bead_missing"]["value"]["items"]
+        .as_array()
+        .unwrap();
+    assert_eq!(missing.len(), 1, "{missing:?}");
+    let codes = outputs["codes"]["value"].to_string();
+    // Data Matrix raw bytes are its data codewords: digit pairs as 130 + n,
+    // the last digit as ASCII + 1, then padding (129).
+    let raw = &outputs["codes"]["value"]["items"][0]["fields"][2]["value"]["items"];
+    assert_eq!(
+        raw,
+        &serde_json::json!([170, 136, 168, 143, 163, 223, 50, 129]),
+        "{codes}"
+    );
+    let off = run("broken_bead.pgm", "off");
+    assert_eq!(bead["outputs"], off["outputs"]);
+}

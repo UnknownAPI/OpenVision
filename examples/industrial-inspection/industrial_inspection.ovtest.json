@@ -1,0 +1,684 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "industrial_inspection.ovflow.json",
+  "cases": [
+    {
+      "name": "the reference image is good",
+      "inputs": {
+        "image_path": "reference.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "good"
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.1
+          }
+        }
+      }
+    },
+    {
+      "name": "a nominal part, slightly moved, is good",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "good"
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 0.4,
+            "tolerance": 0.1
+          }
+        }
+      }
+    },
+    {
+      "name": "a part moved 12 px and turned 3.5° measures the same and is good",
+      "inputs": {
+        "image_path": "moved.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "good"
+        },
+        "plate_angle": {
+          "approx": {
+            "value": 3.5,
+            "tolerance": 0.1
+          }
+        }
+      }
+    },
+    {
+      "name": "a contaminated surface is to_clean, nothing else is wrong",
+      "inputs": {
+        "image_path": "contaminated.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": false
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "to_clean"
+        },
+        "plate_angle": {
+          "approx": {
+            "value": -1.8,
+            "tolerance": 0.1
+          }
+        }
+      }
+    },
+    {
+      "name": "a scratch is a permanent defect: bad",
+      "inputs": {
+        "image_path": "scratched.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": false
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a missing screw is bad",
+      "inputs": {
+        "image_path": "missing_screw.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": false
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 1
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a broken bead is bad and the missing stretch is reported",
+      "inputs": {
+        "image_path": "broken_bead.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": false
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a slot 3 px too wide is measured and bad",
+      "inputs": {
+        "image_path": "wide_slot.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": false
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a hole 2 px too small is measured and bad",
+      "inputs": {
+        "image_path": "small_hole.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 42,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": false
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333931"
+        },
+        "check_digit_ok": {
+          "equals": true
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a label with a wrong GS1 check digit is bad",
+      "inputs": {
+        "image_path": "bad_check_digit.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": "4006381333932"
+        },
+        "check_digit_ok": {
+          "equals": false
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "an unreadable label cannot be judged: unknown",
+      "inputs": {
+        "image_path": "unreadable_code.pgm"
+      },
+      "expect": {
+        "found": {
+          "equals": true
+        },
+        "hole_diameter": {
+          "approx": {
+            "value": 44,
+            "tolerance": 0.1
+          }
+        },
+        "plate_height": {
+          "approx": {
+            "value": 260,
+            "tolerance": 0.1
+          }
+        },
+        "hole_ok": {
+          "equals": true
+        },
+        "height_ok": {
+          "equals": true
+        },
+        "slot_ok": {
+          "equals": true
+        },
+        "bead_ok": {
+          "equals": true
+        },
+        "screws_ok": {
+          "equals": true
+        },
+        "scratch_free": {
+          "equals": true
+        },
+        "clean": {
+          "equals": true
+        },
+        "serial": {
+          "equals": ""
+        },
+        "check_digit_ok": {
+          "equals": false
+        },
+        "screws_absent": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "unknown"
+        }
+      }
+    },
+    {
+      "name": "no part: unknown, and no measurement is reported",
+      "inputs": {
+        "image_path": "empty.pgm"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "unknown"
+        },
+        "found": {
+          "equals": false
+        },
+        "hole_diameter": {
+          "equals": -1
+        },
+        "plate_height": {
+          "equals": -1
+        },
+        "screws_absent": {
+          "equals": -1
+        },
+        "serial": {
+          "equals": ""
+        }
+      }
+    },
+    {
+      "name": "invalid inspection, not an outcome: the image does not exist",
+      "inputs": {
+        "image_path": "gone.pgm"
+      },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": {
+        "outcome": "invalid"
+      }
+    }
+  ]
+}

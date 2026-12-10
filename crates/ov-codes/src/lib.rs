@@ -13,9 +13,10 @@ use std::collections::HashSet;
 
 use ov_core::{
     EnumVariant, ExecContext, Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId,
-    Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
-    Overlay, OverlayDefinition, PixelFormat, PortId, Registrar, RegistryError, SDK_VERSION, Shape,
-    Type, TypeDefinition, TypeId, Value, VariantId, Version, core_types, stateless,
+    FunctionDefinition, FunctionError, FunctionId, Image, InputDefinition, Literal, NodeDefinition,
+    NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition, PixelFormat, PortId,
+    Registrar, RegistryError, SDK_VERSION, Shape, Type, TypeDefinition, TypeId, Value, VariantId,
+    Version, core_types, stateless,
 };
 use rxing::{BarcodeFormat, DecodeHints, RXingResult};
 
@@ -281,7 +282,42 @@ fn code_overlay(value: &Value) -> Result<Overlay, String> {
         .with_shape(Shape::Point { x: cx, y: cy }))
 }
 
+/// Whether `text` is digits whose last is the GS1 check digit of the
+/// others (EAN-8, EAN-13, UPC-A, GTIN-14, SSCC): weights 3 and 1 from the
+/// right, the total a multiple of 10. Not digits, or fewer than two: false.
+pub fn gs1_check_digit_valid(text: &str) -> bool {
+    let digits: Option<Vec<u32>> = text.chars().map(|c| c.to_digit(10)).collect();
+    let Some(digits) = digits else {
+        return false;
+    };
+    if digits.len() < 2 {
+        return false;
+    }
+    let (body, check) = digits.split_at(digits.len() - 1);
+    let sum: u32 = body
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(i, d)| if i % 2 == 0 { d * 3 } else { *d })
+        .sum();
+    (10 - sum % 10) % 10 == check[0]
+}
+
 fn register(r: &mut Registrar) {
+    r.register_function(
+        FunctionDefinition::new(FunctionId::from_static("codes.gs1_check"), core_types::BOOL)
+            .with_description(
+                "Whether a text is digits ending in the GS1 check digit of the others (EAN-8, \
+             EAN-13, UPC-A, GTIN-14, SSCC). False for anything else.",
+            )
+            .with_param("text", core_types::STRING),
+        |args| match args {
+            [Value::String(text)] => Ok(Value::Bool(gs1_check_digit_valid(text))),
+            _ => Err(FunctionError::new(
+                "called with arguments that do not match its signature",
+            )),
+        },
+    );
     let variant = |id: &'static str, name: &str, description: &str| {
         EnumVariant::new(VariantId::from_static(id), name).with_description(description)
     };

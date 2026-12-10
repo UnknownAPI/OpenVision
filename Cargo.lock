@@ -2569,6 +2569,7 @@ dependencies = [
 name = "ov-session"
 version = "0.1.0"
 dependencies = [
+ "ov-codes",
  "ov-core",
  "ov-engine",
  "ov-ext-example",

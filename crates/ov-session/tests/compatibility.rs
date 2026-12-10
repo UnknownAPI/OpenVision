@@ -27,6 +27,7 @@ fn session() -> Session {
         .load(&ov_ext_example::ExampleSpatialExtension)
         .unwrap();
     registry.load(&ov_opencv::OpenCvExtension).unwrap();
+    registry.load(&ov_codes::CodesExtension).unwrap();
     Session::new(Arc::new(registry))
 }
 
@@ -113,6 +114,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "fixtured_inspection.ovflow.json",
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
+            "industrial_inspection.ovflow.json",
             "industrial_localization.ovflow.json",
             "inspect_matches.ovflow.json",
             "inspection_outcomes.ovflow.json",

@@ -1,0 +1,125 @@
+{
+  "format": "openvision.dataset",
+  "format_version": 2,
+  "name": "Inspected plates",
+  "description": "Synthetic plates rendered by crates/ov-codes/examples/industrial_inspection_images.rs (not real industrial images), one per outcome and defect; the expected outcome of each is checked by industrial_inspection.ovtest.json.",
+  "outcomes": [
+    {
+      "id": "good",
+      "name": "Good",
+      "description": "Every dimension within tolerance, bead continuous, screws present, surface clean, label readable with a valid check digit.",
+      "color": "#22c55e",
+      "order": 0,
+      "severity": 0,
+      "routing": "line",
+      "acceptance": "accept"
+    },
+    {
+      "id": "to_clean",
+      "name": "To clean",
+      "description": "Everything is right but the surface is contaminated: clean the part and inspect again.",
+      "color": "#eab308",
+      "order": 1,
+      "severity": 1,
+      "routing": "cleaning",
+      "acceptance": "rework"
+    },
+    {
+      "id": "unknown",
+      "name": "Unknown",
+      "description": "The part or its label cannot be judged (not found, label unreadable): a person reviews it.",
+      "color": "#a855f7",
+      "order": 2,
+      "severity": 2,
+      "routing": "manual-review",
+      "acceptance": "review"
+    },
+    {
+      "id": "bad",
+      "name": "Bad",
+      "description": "A dimension out of tolerance, a broken bead, a missing screw, a scratch or a wrong check digit.",
+      "color": "#ef4444",
+      "order": 3,
+      "severity": 3,
+      "routing": "scrap",
+      "acceptance": "reject"
+    }
+  ],
+  "next_id": 13,
+  "samples": [
+    {
+      "id": "s000001",
+      "path": "nominal.pgm",
+      "name": "nominal",
+      "expected_outcome": "good"
+    },
+    {
+      "id": "s000002",
+      "path": "moved.pgm",
+      "name": "moved",
+      "expected_outcome": "good"
+    },
+    {
+      "id": "s000003",
+      "path": "contaminated.pgm",
+      "name": "contaminated",
+      "expected_outcome": "to_clean"
+    },
+    {
+      "id": "s000004",
+      "path": "scratched.pgm",
+      "name": "scratched",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000005",
+      "path": "missing_screw.pgm",
+      "name": "missing_screw",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000006",
+      "path": "broken_bead.pgm",
+      "name": "broken_bead",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000007",
+      "path": "wide_slot.pgm",
+      "name": "wide_slot",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000008",
+      "path": "small_hole.pgm",
+      "name": "small_hole",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000009",
+      "path": "bad_check_digit.pgm",
+      "name": "bad_check_digit",
+      "expected_outcome": "bad"
+    },
+    {
+      "id": "s000010",
+      "path": "unreadable_code.pgm",
+      "name": "unreadable_code",
+      "expected_outcome": "unknown"
+    },
+    {
+      "id": "s000011",
+      "path": "empty.pgm",
+      "name": "empty",
+      "expected_outcome": "unknown"
+    },
+    {
+      "id": "s000012",
+      "path": "gone.pgm",
+      "name": "gone",
+      "tags": [
+        "invalid"
+      ]
+    }
+  ]
+}

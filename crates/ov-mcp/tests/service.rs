@@ -26,6 +26,7 @@ fn workspace(name: &str) -> PathBuf {
         "opencv-edges",
         "industrial-localization",
         "precision-measurement",
+        "industrial-inspection",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -1784,4 +1785,93 @@ fn the_template_and_the_searched_image_relate_through_a_chosen_match() {
         (x - px).abs() < 1e-6 && (y - py).abs() < 1e-6,
         "({x}, {y}) vs ({px}, {py})"
     );
+}
+
+/// The M6 demonstration through the agent tools: the code extension is
+/// discoverable, an agent runs the inspection, changes a tolerance through
+/// an edit command and sees the outcome follow, benchmarks it without
+/// diagnostics and runs the dataset.
+#[test]
+fn an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration() {
+    let root = workspace("industrial");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "code"}),
+    );
+    assert!(found.to_string().contains("codes.read"), "{found}");
+
+    let doc = open(
+        &mut s,
+        "industrial-inspection/industrial_inspection.ovflow.json",
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "small_hole.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["outcome"]["value"], "bad");
+    assert_eq!(run["outputs"]["hole_ok"]["value"], false);
+    let diameter = run["outputs"]["hole_diameter"]["value"].as_f64().unwrap();
+    assert!((diameter - 42.0).abs() < 0.1, "{diameter}");
+    // The label is read by the extension: text and raw bytes.
+    let codes = run["outputs"]["codes"]["value"].to_string();
+    assert!(
+        codes.contains("4006381333931") && codes.contains("raw_bytes"),
+        "{codes}"
+    );
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+
+    // A nominal of 42 px makes the same part good: an edit command, not a
+    // new file.
+    let revision = call(&mut s, "list_documents", json!({}))["items"][0]["revision"].clone();
+    let applied = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": revision, "operations": [{
+            "op": "set_variable",
+            "id": "hole_nominal",
+            "variable": {"name": "Hole Diameter", "type": "core.float",
+                         "scope": "configuration", "value": 42.0,
+                         "description": "Nominal hole diameter (px)."}
+        }]}),
+    );
+    assert_eq!(applied["outcome"]["applied"], true, "{applied}");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "small_hole.pgm"}, "diagnostics": "off"}),
+    );
+    assert_eq!(
+        run["outputs"]["outcome"]["value"], "good",
+        "{}",
+        run["outputs"]
+    );
+
+    let bench = call(
+        &mut s,
+        "benchmark_workflow",
+        json!({"document": doc, "iterations": 2, "warmup": 1, "diagnostics": "off",
+               "inputs": {"image_path": "nominal.pgm"}}),
+    );
+    assert!(bench.to_string().contains("median"), "{bench}");
+    let wrong = fail(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "diagnostics": "everything"}),
+    );
+    assert_eq!(wrong.code, "invalid-arguments");
+
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "industrial-inspection/parts.ovdata.json",
+               "input": "image_path", "outcome": "outcome"}),
+    )["report"]
+        .clone();
+    assert_eq!(report["counts"]["invalid"], 1, "{report}");
+    // The edited nominal (42) turns every 44 px hole bad except the small one.
+    assert_eq!(report["counts"]["by_outcome"]["good"], 1, "{report}");
 }

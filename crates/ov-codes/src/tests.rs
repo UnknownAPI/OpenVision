@@ -313,3 +313,32 @@ fn filters_nothing_found_and_refusals() {
     let e = run(&[("image", Value::Image(image)), ("max_codes", Value::Int(0))]).unwrap_err();
     assert_eq!(e.code.as_deref(), Some("value-out-of-range"));
 }
+
+#[test]
+fn the_gs1_check_digit_is_verified() {
+    for valid in [
+        "4006381333931",
+        "96385074",
+        "036000291452",
+        "00012345600012",
+    ] {
+        assert!(gs1_check_digit_valid(valid), "{valid}");
+    }
+    for invalid in [
+        "4006381333932",
+        "9638507",
+        "",
+        "7",
+        "ABC-123",
+        "40063813339 1",
+    ] {
+        assert!(!gs1_check_digit_valid(invalid), "{invalid}");
+    }
+    // Registered as an expression function.
+    let registry = registry();
+    assert!(
+        registry
+            .functions()
+            .any(|f| f.definition.id.as_str() == "codes.gs1_check")
+    );
+}

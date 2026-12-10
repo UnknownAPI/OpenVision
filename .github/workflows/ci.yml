@@ -50,6 +50,7 @@ jobs:
           cargo run -p ov-cli -- test examples/multi-component/multi_component.ovtest.json
           cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
           cargo run -p ov-cli -- test examples/precision-measurement/precision_measurement.ovtest.json
+          cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |

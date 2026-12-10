@@ -645,3 +645,35 @@ Accuracy per condition: [pattern-matching.md](pattern-matching.md#edge-matching-
 
 Before its coarse level ran on several threads, `find_shape` took 162 ms
 at 640 × 480 and 6 873 ms at 4096 × 3000 (single thread).
+
+## Industrial inspection (M6-H)
+
+`crates/ov-cli/examples/inspection_bench.rs`: the demonstration of
+`examples/industrial-inspection` (20 elements: pattern localisation,
+fixture, circle and line fits, gaps, bead, presence, surface, code
+reading) at three image sizes, by stage, cold and warm, with the
+process's peak working set. Intel Core Ultra 7 356H (16 logical
+processors), 31.4 GiB, Windows 11, release, diagnostics off, 2026-12-10.
+Full table: [the example's README](../examples/industrial-inspection/README.md#performance).
+
+| Image | Cold run | Warm run (median) | Peak working set |
+| --- | ---: | ---: | ---: |
+| 640 × 480 | 59.6 ms | 28.3 ms | 19.9 MiB |
+| 1920 × 1200 | 120.6 ms | 102.9 ms | 65.8 MiB |
+| 4096 × 3000 | 482.2 ms | 474.3 ms | 294.1 MiB |
+
+Warm, the part's measurements (circle, two lines, slot, bead, presence)
+take about 1 ms at every size; what grows with the image is the pattern
+search (18 → 179 ms), the surface tool (5 → 192 ms: it works on the whole
+image although its care mask covers a 170 × 105 zone) and code reading
+(3 → 95 ms, whole image). At `full` diagnostics the warm runs are equal
+within noise. Cold runs add the first file read; the model is trained in
+every run (about 18 ms of the localisation stage at 640 × 480).
+
+### Diagnostic levels (ADR 0045)
+
+`geometry_gate` on precision measurement (Windows, release): at `off`
+the run takes 1.03 ms instead of 1.27 ms, the retained values 68 KiB
+instead of 504 KiB, their serialization 0.19 ms instead of 1.34 ms; the
+14 published outputs are identical.
+

@@ -32,6 +32,16 @@ top to bottom, then left to right.
 Codes draw as their points joined (a quadrilateral, or the scan line)
 and their centre.
 
+## `codes.gs1_check` — expression function
+
+`codes.gs1_check(text)` is true when `text` is digits whose last is the
+GS1 check digit of the others (weights 3 and 1 from the right; EAN-8,
+EAN-13, UPC-A, GTIN-14, SSCC) and false for anything else, including an
+empty text or one with other characters. Test:
+`the_gs1_check_digit_is_verified` (four valid numbers, six invalid
+texts). `examples/industrial-inspection` uses it on a Data Matrix's
+content.
+
 ## Supported symbologies
 
 Exactly these, each with a read-back test (`crates/ov-codes/src/tests.rs`:
