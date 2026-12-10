@@ -238,6 +238,19 @@
         "outcome": "invalid",
         "found": "invalid"
       }
+    },
+    {
+      "name": "a missing pattern model file is an invalid inspection, not a part without a bracket",
+      "inputs": {
+        "image_path": "nominal.pgm",
+        "model_path": "absent.ovpattern.json"
+      },
+      "status": "failed",
+      "error_code": "pattern-not-found",
+      "expect": {
+        "outcome": "invalid",
+        "found": "invalid"
+      }
     }
   ]
 }

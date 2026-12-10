@@ -93,12 +93,30 @@ pub(crate) mod test_support {
         run_node_typed(node_type, inputs, &[])
     }
 
+    /// Like [`run_node`], with relative paths resolved against `base`.
+    pub fn run_node_in(
+        node_type: &'static str,
+        inputs: &[(&'static str, Value)],
+        base: &Path,
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        run_node_with(node_type, inputs, &[], base)
+    }
+
     /// Like [`run_node`], for a generic node whose output types the engine
     /// would have resolved.
     pub fn run_node_typed(
         node_type: &'static str,
         inputs: &[(&'static str, Value)],
         output_types: &[(&'static str, Type)],
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        run_node_with(node_type, inputs, output_types, Path::new("."))
+    }
+
+    fn run_node_with(
+        node_type: &'static str,
+        inputs: &[(&'static str, Value)],
+        output_types: &[(&'static str, Type)],
+        base: &Path,
     ) -> Result<Vec<(PortId, Value)>, NodeError> {
         let mut registry = Registry::with_core().unwrap();
         registry.load(&StdExtension).unwrap();
@@ -132,7 +150,7 @@ pub(crate) mod test_support {
         let mut outputs = Vec::new();
         let cancel = CancellationToken::new();
         let overlays = registry.overlay_resolver();
-        let mut ctx = ExecContext::new(&values, &mut outputs, &cancel, Path::new("."))
+        let mut ctx = ExecContext::new(&values, &mut outputs, &cancel, base)
             .with_output_types(&types)
             .with_overlays(&overlays);
         node.execute(&mut ctx)?;

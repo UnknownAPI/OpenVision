@@ -9994,6 +9994,39 @@
     {
       "definition": {
         "capabilities": {
+          "deterministic": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Pattern",
+        "description": "Loads a pattern model saved with `ov pattern save` (a `*.ovpattern.json` file with its template and mask PNG files beside it). Relative paths resolve against the run's base directory. The content is checked against the recorded checksum (`checksum-mismatch`); a missing file is `pattern-not-found`, a malformed one `invalid-pattern-file`.",
+        "display_name": "Load Pattern",
+        "id": "std.pattern.load",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Path",
+            "id": "path",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Model",
+            "id": "model",
+            "type": "std.pattern_model"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
           "deterministic": true,
           "side_effects": false,
           "stateful": false

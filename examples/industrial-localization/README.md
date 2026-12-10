@@ -5,9 +5,11 @@ fixture made from its pose. Needs a build with the `opencv` feature
 (docs/opencv.md); without it the workflow is refused with
 `capability-unavailable`.
 
-1. `std.pattern.train` makes a pattern model from `reference.pgm`. The
-   region is 76 × 76 px centred at (120, 100), and its centre is the
-   bracket's origin.
+1. The pattern model is prepared once. `train_bracket.ovflow.json` trains
+   it on a 76 × 76 px region of `reference.pgm` centred at (120, 100); that
+   centre is the bracket's origin. `ov pattern save` writes it to
+   `bracket.ovpattern.json` and `bracket.template.png`. The inspection
+   workflow loads that file (`std.pattern.load`) and checks its checksum.
 2. `opencv.imgproc.find_pattern` searches the image from −90° to 90° in
    2° steps, with a minimum score of 0.75. The score is a correlation, not
    a probability.
@@ -61,6 +63,8 @@ docs/pattern-matching.md.
 
 ```sh
 . native/opencv/env.sh
+# Prepare the model again (the committed files are its output):
+cargo run -p ov-cli -- pattern save examples/industrial-localization/train_bracket.ovflow.json --output model --to examples/industrial-localization/bracket.ovpattern.json
 cargo run -p ov-cli --features opencv -- test examples/industrial-localization/industrial_localization.ovtest.json
 cargo run -p ov-cli --features opencv -- run examples/industrial-localization/industrial_localization.ovflow.json --input image_path=rotated.pgm
 ```

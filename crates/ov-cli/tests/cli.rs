@@ -1847,7 +1847,7 @@ fn the_industrial_localization_suite_passes_with_opencv_and_is_refused_without()
     let report = stdout_json(&output);
     if cfg!(feature = "opencv") {
         assert!(output.status.success(), "{report:#}");
-        assert_eq!(report["cases"].as_array().unwrap().len(), 9, "{report:#}");
+        assert_eq!(report["cases"].as_array().unwrap().len(), 10, "{report:#}");
         let run = ov(&[
             "run",
             repo("examples/industrial-localization/industrial_localization.ovflow.json")
@@ -1869,4 +1869,54 @@ fn the_industrial_localization_suite_passes_with_opencv_and_is_refused_without()
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains("capability-unavailable"), "{stderr}");
     }
+}
+
+/// `ov pattern save` writes the model a training workflow publishes; the
+/// example's committed model is what it writes, byte for byte in content
+/// (same checksum), and a model file loads back in a run.
+#[test]
+fn a_trained_pattern_model_is_saved_as_the_example_s_model_file() {
+    let folder = repo("examples/industrial-localization");
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-pattern-save");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    let to = target.join("bracket.ovpattern.json");
+    let output = ov(&[
+        "pattern",
+        "save",
+        folder.join("train_bracket.ovflow.json").to_str().unwrap(),
+        "--output",
+        "model",
+        "--to",
+        to.to_str().unwrap(),
+        "--json",
+    ]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.pattern-save");
+    assert_eq!(report["files"].as_array().unwrap().len(), 2, "{report:#}");
+    let written: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&to).unwrap()).unwrap();
+    let committed: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(folder.join("bracket.ovpattern.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(written, committed);
+    assert_eq!(
+        std::fs::read(target.join("bracket.template.png")).unwrap(),
+        std::fs::read(folder.join("bracket.template.png")).unwrap()
+    );
+    // An output that does not exist cannot be saved (exit 2, stable code).
+    let output = ov(&[
+        "pattern",
+        "save",
+        folder.join("train_bracket.ovflow.json").to_str().unwrap(),
+        "--output",
+        "nothing",
+        "--to",
+        to.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(stdout_json(&output)["error"]["code"], "unknown-output");
 }

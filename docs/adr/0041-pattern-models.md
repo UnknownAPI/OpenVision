@@ -44,12 +44,23 @@ Option 3 for M6.
 - Finding nothing is a result (`found` false), not an error.
 - The Rust training node works in every build. Matching needs OpenCV.
 
+- **Model files (added in M6-F):**
+  - `ov pattern save` runs a training workflow and writes the model it
+    publishes: a JSON description (`openvision.pattern` v1) with the
+    template and mask as PNG files beside it.
+  - `std.pattern.load` reads the files and checks the checksum
+    (`checksum-mismatch`).
+  - Loading is an ordinary node with a path, like `std.image.load`. A model
+    is data the inspection reads, not something an effect acts on, so it
+    is not a host resource.
+
 ## Consequences
 
-- The model is recomputed when its training node reruns (each run, unless
-  the workflow trains in a separate step). A model file and a resource
-  loader are the next step. The checksum already lets a host tell whether
-  a stored model is the one it expects.
+- A model is trained once (`train_bracket.ovflow.json`) and loaded by
+  every inspection run. Training inside an inspection workflow also stays
+  possible.
+- The checksum lets a host tell whether a stored model is the one it
+  expects.
 - The per-pose rotated templates are derived at matching time. That is
   cheap next to the correlation itself.
 - A geometric (edge-based) matcher can produce the same `std.pattern_match`.
@@ -57,6 +68,7 @@ Option 3 for M6.
 
 ## Open questions
 
-- The model file format and whether loading it is a resource or a node.
+- Whether a host should also be able to provide models as resources, for
+  instance from a model store, without a path in the workflow.
 - Coarse-to-fine search over an image pyramid for large images and wide
   angle ranges. Today every pose correlates the full image.

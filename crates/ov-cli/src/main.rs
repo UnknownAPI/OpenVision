@@ -170,6 +170,30 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Pattern model files (`*.ovpattern.json`, docs/pattern-matching.md).
+    Pattern {
+        #[command(subcommand)]
+        action: PatternAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum PatternAction {
+    /// Run a training workflow once and save the pattern model it publishes
+    /// as a model file, with its template and mask PNG files beside it.
+    Save {
+        workflow: PathBuf,
+        /// The published output that holds the model (`std.pattern_model`).
+        #[arg(long)]
+        output: String,
+        /// The model file to write (`*.ovpattern.json`).
+        #[arg(long)]
+        to: PathBuf,
+        #[command(flatten)]
+        run: RunArgs,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(clap::Args)]
@@ -230,7 +254,10 @@ impl Command {
             | Command::Test { json, .. }
             | Command::Dataset { json, .. }
             | Command::Batch { json, .. }
-            | Command::Bench { json, .. } => *json,
+            | Command::Bench { json, .. }
+            | Command::Pattern {
+                action: PatternAction::Save { json, .. },
+            } => *json,
             Command::Migrate { .. } => false,
         }
     }
@@ -393,7 +420,91 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             warmup,
             json,
         } => bench(&registry, &workflow, &run, iterations, warmup, json),
+        Command::Pattern {
+            action:
+                PatternAction::Save {
+                    workflow,
+                    output,
+                    to,
+                    run,
+                    json,
+                },
+        } => pattern_save(&registry, &workflow, &output, &to, &run, json),
     }
+}
+
+#[derive(Serialize)]
+struct PatternSaved {
+    name: String,
+    checksum: String,
+    files: Vec<PathBuf>,
+}
+
+/// `ov pattern save`: one run of a training workflow, then its model output
+/// written as a model file. A run that fails or leaves the output invalid
+/// cannot be saved (exit 2).
+fn pattern_save(
+    registry: &Registry,
+    workflow: &Path,
+    output: &str,
+    to: &Path,
+    args: &RunArgs,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let (mut executor, inputs, options) = prepare(registry, workflow, args)?;
+    let report = executor.run(&inputs, &options);
+    let Some((_, published)) = report.outputs.iter().find(|(id, _)| id.as_str() == output) else {
+        return Err(Failure::new(
+            "unknown-output",
+            format!("the workflow publishes no output `{output}`"),
+        ));
+    };
+    let model = match (&published.validity, &published.value) {
+        (Validity::Valid, Some(value)) => value,
+        (Validity::Invalid { reason }, _) => {
+            return Err(Failure::new(
+                "output-invalid",
+                format!("the output `{output}` is invalid, so there is no model to save: {reason}"),
+            ));
+        }
+        (Validity::Valid, None) => {
+            return Err(Failure::new(
+                "output-invalid",
+                format!("the output `{output}` has no value"),
+            ));
+        }
+    };
+    let files = ov_std::pattern::write_model(model, to).map_err(|e| {
+        Failure::new(
+            if e.code.as_deref() == Some("type-mismatch") {
+                "type-mismatch"
+            } else {
+                "write-failed"
+            },
+            e.message,
+        )
+    })?;
+    let text = |name: &str| match model.as_struct().and_then(|s| s.field(name)) {
+        Some(Value::String(s)) => s.to_string(),
+        _ => String::new(),
+    };
+    let saved = PatternSaved {
+        name: text("name"),
+        checksum: text("checksum"),
+        files,
+    };
+    if json {
+        print_json("openvision.pattern-save", &saved)?;
+    } else {
+        for file in &saved.files {
+            eprintln!("wrote {}", file.display());
+        }
+        eprintln!(
+            "pattern `{}` saved, checksum {}",
+            saved.name, saved.checksum
+        );
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 struct BatchArgs {

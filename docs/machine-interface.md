@@ -45,6 +45,8 @@ and the MCP server give the same outputs for the same saved workflow.
   Codes: `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
   the dataset codes (`dataset-io`, `dataset-format`, `unknown-sample`,
   `dataset-too-large`, `dataset-invalid`), `batch-refused`, `invalid-input`,
+  the pattern codes (`unknown-output`, `output-invalid`, `type-mismatch`,
+  `write-failed`),
   `invalid-workflow`, and `command-failed` for everything not yet told apart (invalid run
   inputs, a workflow that does not compile, …; the message says which).
   Errors in the arguments themselves are reported by the argument parser as
@@ -65,6 +67,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov bench <workflow> --json` | `openvision.benchmark` |
 | `ov dataset <file> --json` | `openvision.dataset-summary` |
 | `ov batch <workflow> <dataset> --json` | `openvision.batch` ([datasets.md](datasets.md#batch-execution)) |
+| `ov pattern save <workflow> --output <id> --to <file> --json` | `openvision.pattern-save` ([pattern-matching.md](pattern-matching.md#model-files)) |
 
 All at version 1.
 

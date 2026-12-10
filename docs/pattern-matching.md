@@ -42,6 +42,36 @@ Milestone 6-F. Decision: [ADR 0041](adr/0041-pattern-models.md).
      scale, score, pose, rank), the best one, Found and Count.
 3. **Fixture**: `std.fixture.make` from a match's `pose`.
 
+## Model files
+
+A model is prepared once and reused across runs and programs:
+
+```sh
+ov pattern save train_bracket.ovflow.json --output model --to bracket.ovpattern.json
+```
+
+This runs the training workflow once and writes three files:
+- `bracket.ovpattern.json` (format `openvision.pattern`, version 1): name,
+  version, algorithm, frame, origin, region, the template's placement in the
+  model frame, and the checksum;
+- `bracket.template.png`;
+- `bracket.mask.png`, when the model has a mask.
+
+Images never pass through the JSON. The training image's `source` is an
+acquisition of one run, so it is not written; a loaded model's source is
+its template's.
+
+`std.pattern.load` reads the files back and recomputes the checksum from
+the content. If the files were changed or mixed with another model's, it
+fails with `checksum-mismatch`. A missing file is `pattern-not-found`, and
+a malformed one `invalid-pattern-file`. A failed load is an invalid
+inspection, not a part without a pattern.
+
+`examples/industrial-localization` works this way: `train_bracket.ovflow.json`
+prepares the model, and the inspection workflow loads
+`bracket.ovpattern.json`. A CLI test checks that saving again gives the
+committed files.
+
 To search a region of interest, crop the image (`std.image.crop`) first.
 Positions stay in the frame.
 
@@ -104,6 +134,5 @@ Findings:
 ## Not yet
 
 - A geometric (edge-based) matcher.
-- A model file with a loader.
 - Desktop authoring of a pattern model.
 - An automatic level count that takes the image size into account.
