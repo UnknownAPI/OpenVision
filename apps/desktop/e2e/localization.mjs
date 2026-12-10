@@ -1,0 +1,196 @@
+// End-to-end scenario: pattern authoring and industrial localisation in
+// the built application, on examples/industrial-localization (M6-F,
+// ADR 0041). Not part of `pnpm e2e`: it needs a build with OpenCV.
+//
+// 1. Authoring: the training workflow (train_bracket.ovflow.json) runs and
+//    publishes the bracket's model with the checksum the CLI gives; the
+//    training region, a configuration variable, is dragged larger in the
+//    image with real mouse input; the next run trains a different model
+//    (other checksum, larger region) and saving writes the new region.
+// 2. Localisation: the inspection workflow loads the committed model, finds
+//    the bracket in rotated.pgm and gives the position, angle and outcome
+//    that `ov run --json` gives for the same image, and the match is drawn
+//    over the image as an overlay layer.
+//
+// Windows only (WebView2). With OpenCV (docs/opencv.md):
+//
+//   . native/opencv/env.sh
+//   pnpm tauri build --debug --no-bundle --features opencv
+//   cargo build -p ov-cli --features opencv
+//   node e2e/localization.mjs
+
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { connect } from './cdp.mjs';
+import { near, viewerTools } from './viewer.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '../../..');
+const exe = (name) => join(root, 'target', 'debug', process.platform === 'win32' ? `${name}.exe` : name);
+const APP = process.env.OV_STUDIO ?? exe('openvision-studio');
+const OV = exe('ov');
+const PORT = Number(process.env.OV_E2E_PORT ?? 9373);
+const output = join(here, 'output');
+
+if (process.platform !== 'win32') {
+  console.log('skipped: this end-to-end test needs WebView2 (Windows)');
+  process.exit(0);
+}
+for (const file of [APP, OV]) {
+  if (!existsSync(file)) {
+    console.error(`missing ${file} — build it first (see the header of this file)`);
+    process.exit(2);
+  }
+}
+
+const work = mkdtempSync(join(tmpdir(), 'ov-e2e-localization-'));
+cpSync(join(root, 'examples', 'industrial-localization'), work, { recursive: true });
+mkdirSync(output, { recursive: true });
+
+let passed = 0;
+function check(condition, description) {
+  if (!condition) throw new Error(`FAILED: ${description}`);
+  passed += 1;
+  console.log(`  ok  ${description}`);
+}
+const q = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
+const text = (selector) => `(${q(selector)}?.innerText ?? '')`;
+const tid = (id) => `[data-testid="${id}"]`;
+const value = (id) => `(${q(`${tid(`result-${id}`)} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
+
+/** The CLI's answer for the same workflow and inputs (`ov run --json`). */
+function cli(workflow, inputs) {
+  const args = ['run', join(work, workflow), '--json'];
+  for (const [k, v] of Object.entries(inputs)) args.push('--input', `${k}=${v}`);
+  const result = spawnSync(OV, args, { encoding: 'utf8' });
+  const report = JSON.parse(result.stdout);
+  if (report.status !== 'completed') {
+    throw new Error(`FAILED: \`ov run\` did not complete (is ov built with --features opencv?): ${result.stdout.slice(0, 400)}`);
+  }
+  return report.outputs;
+}
+
+/** Starts the application on `workflow` and connects to it. */
+async function launch(workflow, port) {
+  const app = spawn(APP, [join(work, workflow)], {
+    env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(work, `webview-${port}`), OV_E2E_DEVTOOLS_PORT: String(port) },
+    stdio: 'ignore',
+  });
+  const page = await connect(port);
+  await page.waitFor(`window.__openvisionTest?.version === 1`, 'the read-only test interface', 30_000);
+  return { app, page };
+}
+
+async function runOnce(page, expected = 'completed') {
+  const before = await page.evaluate(text(tid('status-bar')));
+  await page.click('[title="Run the workflow (F5)"]');
+  await page.waitFor(
+    `(() => { const s = ${text(tid('status-bar'))}; return s !== ${JSON.stringify(before)} && s.includes('Last run: ${expected}'); })()`,
+    `a ${expected} run`,
+    60_000,
+  );
+}
+
+async function showResults(page) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await page.click(tid('tab-results'));
+    if (await page.evaluate(`${q(tid('tab-results'))}?.getAttribute('aria-selected') === 'true'`)) return;
+  }
+}
+
+async function authoring() {
+  console.log('authoring: train the bracket pattern and change its region in the image');
+  const model = cli('train_bracket.ovflow.json', {}).model.value;
+  const expected = Object.fromEntries(model.fields.map((f) => [f.name, f.value]));
+  const { app, page } = await launch('train_bracket.ovflow.json', PORT);
+  try {
+    const viewer = viewerTools(page);
+    await page.waitFor(`${text(tid('status-bar'))}.includes('0 errors')`, 'the training workflow to be valid');
+    await runOnce(page);
+    await showResults(page);
+    await page.waitFor(`${value('model')} !== ''`, 'the model in the results');
+    const shown = await page.evaluate(value('model'));
+    check(shown.includes(expected.checksum), `the trained model has the checksum the CLI gives (${expected.checksum})`);
+
+    await page.click(tid('edit-variable-in-image-training_region'));
+    let v = await viewer.settled('the handles of the training region', `v.editing?.label === 'variable training_region' && v.handles.length > 0`);
+    check(v.image.width === 260 && v.image.height === 220, 'the region is edited over the 260×220 reference image');
+    const corner = viewer.handle(v, 'corner');
+    check(near(corner.x, 158, 1e-6) && near(corner.y, 138, 1e-6), `the corner handle is where the region (76 × 76 at (120, 100)) puts it (${corner.x}, ${corner.y})`);
+    v = await viewer.dragHandle('corner', 166, 146, 'the enlarged training region');
+    writeFileSync(join(output, '92-pattern-region.png'), await page.screenshot());
+
+    await runOnce(page);
+    await showResults(page);
+    await page.waitFor(`!${value('model')}.includes(${JSON.stringify(expected.checksum)})`, 'a model with another checksum');
+    const retrained = await page.evaluate(value('model'));
+    const width = Number((retrained.match(/width\s+([0-9.]+)/) ?? [])[1]);
+    check(near(width, 92, 2) && /image 92×92 gray8/.test(retrained), `the next run trains on the larger region: width ${width}, a 92×92 template (shown: ${retrained.replace(/\s+/g, ' ').slice(0, 300)})`);
+
+    await page.click('[aria-label="Save"]');
+    await page.waitFor(`${text(tid('status-bar'))}.includes('Saved')`, 'the save');
+    const saved = JSON.parse(readFileSync(join(work, 'train_bracket.ovflow.json'), 'utf8'));
+    const region = saved.variables.training_region.value;
+    check(near(region.width, 92, 2) && near(region.height, 92, 2), `the saved workflow holds the edited region (${region.width} × ${region.height})`);
+    check(saved.nodes.train.inputs.region.variable === 'training_region', 'training still reads the variable');
+  } finally {
+    page.close();
+    app.kill();
+  }
+}
+
+async function localisation() {
+  console.log('localisation: find the bracket in rotated.pgm with the saved model');
+  const expected = cli('industrial_localization.ovflow.json', { image_path: 'rotated.pgm' });
+  const { app, page } = await launch('industrial_localization.ovflow.json', PORT + 1);
+  try {
+    const viewer = viewerTools(page);
+    await page.waitFor(`${text(tid('status-bar'))}.includes('0 errors')`, 'the inspection workflow to be valid');
+    await page.fill('[aria-label="Run value of image_path"]', 'rotated.pgm');
+    await runOnce(page);
+    await showResults(page);
+    await page.waitFor(`${value('outcome')} !== ''`, 'the outcome');
+    check((await page.evaluate(value('outcome'))).includes('good'), 'the outcome is good, as in the CLI');
+    for (const id of ['x', 'y', 'angle', 'score']) {
+      const shown = Number.parseFloat(await page.evaluate(value(id)));
+      const cli = expected[id].value;
+      check(near(shown, cli, 1e-6 * Math.max(1, Math.abs(cli))), `${id} is ${shown}, as \`ov run\` gives (${cli})`);
+    }
+    check(near(expected.x.value, 241.6, 0.5) && near(expected.angle.value, 33, 1), 'and that is the true pose within 0.5 px and 1°');
+    await page.evaluate(`(() => {
+      const select = document.querySelector('[data-testid="image-viewer"] select[aria-label="Image output"]');
+      const option = [...select.options].find((o) => o.value === 'load:image');
+      if (option && select.value !== option.value) {
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    })()`);
+    await page.click(`${tid('node-find')} .truncate`);
+    await page.waitFor(
+      `${text(tid('inspector'))}.includes('find ·') && document.querySelector('[data-testid^="overlay-toggle-"]') !== null`,
+      'the overlay toggles of the find node in the inspector',
+    );
+    const toggles = await page.evaluate(`[...document.querySelectorAll('[data-testid^="overlay-toggle-"]')].map((e) => e.dataset.testid).join(',')`);
+    check(toggles.includes('overlay-toggle-matches'), `the find node offers its matches as an overlay (${toggles})`);
+    await page.click(tid('overlay-toggle-matches'));
+    const v = await viewer.settled('the match drawn over the image', `v.layers.some((l) => l.key.includes('find') && l.overlays >= 1)`);
+    check(v.image.frame === 'image' && v.image.width === 400, 'the match is drawn over the inspected 400×300 image');
+    writeFileSync(join(output, '93-localisation.png'), await page.screenshot());
+  } finally {
+    page.close();
+    app.kill();
+  }
+}
+
+try {
+  await authoring();
+  await localisation();
+  console.log(`\n${passed} checks passed`);
+} catch (failure) {
+  console.error(failure.message);
+  console.error(`(${passed} checks passed before the failure)`);
+  process.exitCode = 1;
+}

@@ -71,5 +71,17 @@ cargo run -p ov-cli --features opencv -- run examples/industrial-localization/in
 
 The MCP test `an_agent_locates_a_part_by_pattern_matching` runs the same
 workflow through the agent tools and checks that the run has overlays: each
-match is drawn as axes with its score. The desktop application is not yet
-checked with this example.
+match is drawn as axes with its score.
+
+In the desktop application (Windows, a debug build with OpenCV), the
+scenario `apps/desktop/e2e/localization.mjs` covers both workflows:
+- It opens `train_bracket.ovflow.json` and runs it: the model has the
+  CLI's checksum.
+- It drags the training region (a variable) larger in the image; the next
+  run trains a 92 × 92 template, and saving writes the new region.
+- It opens `industrial_localization.ovflow.json` on `rotated.pgm`: x, y,
+  angle, score and outcome equal what `ov run --json` gives, and the
+  match is drawn over the image as an overlay layer.
+
+Saving a trained model as a file is a CLI command (`ov pattern save`);
+the desktop application has no command for it yet.

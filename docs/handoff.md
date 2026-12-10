@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10 (M6-F pattern matching pushed).
+Last updated: 2026-12-10 (M6-F: localisation example, pyramid search, FLANN, model files, geometric evaluation, desktop scenario).
 
 ## Branches
 
@@ -221,21 +221,47 @@ Done so far:
   - **Patterns (ADR 0041, docs/pattern-matching.md):**
     `std.pattern.train` makes a `std.pattern_model` (checksum, model
     frame). `opencv.imgproc.find_pattern` searches a bounded angle/scale
-    grid with masked NCC, NMS and subpixel refinement: ≤ 0.18 px and
-    ≤ 0.55° on synthetic images. Its pose builds a fixture.
+    grid with masked NCC, NMS and subpixel refinement. Its pose builds a
+    fixture.
+  - **Pyramid search:** coarse to fine; input `levels`, -1 automatic and
+    0 exhaustive. The canvas keeps the origin's subpixel phase across
+    poses. Measured in `examples/pattern_bench.rs` (release, Windows):
+    - 73 ms against 1 626 ms exhaustive at the example size;
+    - 4K narrow search: 99 ms;
+    - 4K full turn: 3.8 s (652 ms with 3 levels).
+    Recorded in docs/benchmark-results.md.
+  - **Model files:** `*.ovpattern.json` with a template and mask PNG and a
+    checksum. `ov pattern save` writes them; `std.pattern.load` reads
+    them (codes pattern-not-found, invalid-pattern-file,
+    checksum-mismatch).
+  - **FLANN:** `opencv.flann.match` (KD-tree for float descriptors, LSH
+    for binary ones). It is deterministic through its `seed` and finds
+    the same 400 of 400 partners as exact matching.
+  - **Geometric matcher (row 38):** OpenCV's generalized Hough (Guil) was
+    evaluated (`examples/geometric_eval.rs`) and not adopted:
+    - quantised to 3°;
+    - nothing found under occlusion;
+    - a distractor taken in clutter.
+    It is excluded in coverage.json. A polarity-invariant
+    gradient-direction matcher is the justified next step; it is not
+    implemented.
+  - **Industrial localisation example**
+    (`examples/industrial-localization`, ground truth in its README):
+    - 10-case suite;
+    - CLI and MCP tests;
+    - desktop scenario `apps/desktop/e2e/localization.mjs` (not in
+      `pnpm e2e`; needs a build with OpenCV and `ov` with OpenCV),
+      14 checks passed on Windows. It covers training, dragging the
+      training region, retraining, saving, localisation equal to
+      `ov run --json`, and the match overlay.
 
 Next:
-- **M6-F rest:**
-  - FLANN (planned in coverage);
-  - match overlays across linked views;
-  - a model file with a resource loader;
-  - pyramids and 4K timings for pattern matching;
-  - a geometric (edge) matcher evaluation (row 38);
-  - desktop pattern authoring (row 55) and an e2e scenario;
-  - MCP;
-  - the industrial localisation example with ground truth (CLI, MCP,
-    desktop);
-  - performance on 4K (native against adapter time).
+- **M6-F rest (all partial, recorded in their rows):**
+  - saving a model file from the desktop (row 55);
+  - match overlays across two views (row 32);
+  - a gradient-direction matcher (row 38);
+  - an automatic level count that considers image size;
+  - host-provided models as resources (ADR 0041).
 - **Then:** M6-G calipers and fitting, M6-H inspection tools and the
   extension proof, M6-I demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale

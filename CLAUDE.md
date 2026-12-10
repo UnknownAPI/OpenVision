@@ -170,8 +170,8 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   no `Mat` or native object leaves the extension. An OpenCV node is listed
   in `crates/ov-opencv/coverage.json` (a test checks it). Builds with
   OpenCV: `. native/opencv/env.sh`, then `--features opencv` on the
-  application (`native` on `ov-opencv`); its scenario `e2e/opencv.mjs`
-  is not part of `pnpm e2e`.
+  application (`native` on `ov-opencv`); its scenarios `e2e/opencv.mjs`
+  and `e2e/localization.mjs` are not part of `pnpm e2e`.
 - OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
   docs/opencv-node-generation.md); `src/generated.rs`,
   `tests/generated_nodes/cases.rs`, `coverage-report.json` and
