@@ -39,6 +39,12 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.core.subtract",
     "opencv.core.transpose",
     "opencv.core.weighted_sum",
+    "opencv.features2d.akaze",
+    "opencv.features2d.brisk",
+    "opencv.features2d.corners",
+    "opencv.features2d.fast",
+    "opencv.features2d.orb",
+    "opencv.features2d.sift",
     "opencv.imgproc.adaptive_threshold",
     "opencv.imgproc.approximate_polygon",
     "opencv.imgproc.arc_length",
@@ -73,6 +79,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.min_enclosing_circle",
     "opencv.imgproc.morphology",
     "opencv.imgproc.otsu_threshold",
+    "opencv.imgproc.phase_correlate",
     "opencv.imgproc.point_in_polygon",
     "opencv.imgproc.pyramid_down",
     "opencv.imgproc.pyramid_up",
@@ -91,6 +98,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.warp_perspective",
     "opencv.imgproc.watershed",
     "opencv.imgproc.ycrcb_to_rgb",
+    "opencv.video.find_transform_ecc",
 ];
 
 #[cfg(feature = "native")]

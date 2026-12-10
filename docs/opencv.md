@@ -65,8 +65,11 @@ CMake 4.4.4, vcpkg at baseline `c36b16e` (2026-12-10).
 
    `env.sh` sets the three `OPENCV_*` variables explicitly, so the build
    links exactly this OpenCV and never one it happens to find. The link
-   list is static `opencv_imgproc4`, `opencv_core4`, `libzs` (zlib) and
-   `ole32` (Windows). The first build generates the bindings with libclang
+   list is static `opencv_calib3d4`, `opencv_features2d4`, `opencv_flann4`,
+   `opencv_video4`, `opencv_imgproc4`, `opencv_core4`, `libzs` (zlib) and
+   `ole32` (Windows). The `opencv` crate binds those six modules (M6-F added
+   calib3d, features2d, flann and video for features, matching and
+   registration); the others in the build are not bound. The first build generates the bindings with libclang
    (about a minute); later builds reuse them.
 
 Linux and macOS: the same manifest is expected to work with the triplets

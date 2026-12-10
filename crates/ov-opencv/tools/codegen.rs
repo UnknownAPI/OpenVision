@@ -1052,6 +1052,37 @@ pub fn generate_report(
             }
             functions.insert(name.clone(), entry);
         }
+        // Assessed classes (detectors, matchers): listed with their nodes,
+        // not counted among the functions.
+        let mut classes = serde_json::Map::new();
+        if let Some(class_list) = data["class_list"].as_object() {
+            for name in class_list.keys() {
+                let Some(entry) = assessed.get(&(module.clone(), name.clone())) else {
+                    continue;
+                };
+                let nodes = entry["nodes"]
+                    .as_array()
+                    .map(|nodes| {
+                        nodes
+                            .iter()
+                            .filter_map(Json::as_str)
+                            .map(|n| format!("`{n}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    })
+                    .unwrap_or_default();
+                let _ = writeln!(
+                    rows,
+                    "| `{module}::{name}` (class) | {} | {nodes} | {} |",
+                    entry["status"].as_str().unwrap_or("?"),
+                    entry["reason"]
+                        .as_str()
+                        .or(entry["parameters"].as_str())
+                        .unwrap_or("")
+                );
+                classes.insert(name.clone(), entry.clone());
+            }
+        }
         let _ = writeln!(
             md,
             "| {module} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
@@ -1068,6 +1099,7 @@ pub fn generate_report(
         report_modules.insert(module.clone(), serde_json::json!({
             "functions": data["functions"], "overloads": data["overloads"], "classes": data["classes"],
             "function_status": functions,
+            "class_status": classes,
         }));
     }
     md.push_str("\n## Modules awaiting binding\n\nModules in the OpenCV build that the `opencv` crate does not bind yet (their operations are not in the inventory), and modules not in the build:\n\n| Module | In the build | Note |\n| --- | --- | --- |\n");

@@ -3855,6 +3855,194 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Features",
+        "description": "The fields of a Descriptors.",
+        "display_name": "Descriptors Fields",
+        "id": "std.descriptors.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Descriptors",
+            "id": "value",
+            "type": "std.descriptors"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "What made them, e.g. `opencv.orb`; a model id for embeddings.",
+            "display_name": "Algorithm",
+            "id": "algorithm",
+            "type": "core.string"
+          },
+          {
+            "description": "Binary or 32-bit float components.",
+            "display_name": "Element",
+            "id": "element",
+            "type": "std.descriptor_element"
+          },
+          {
+            "description": "How two of them are compared.",
+            "display_name": "Metric",
+            "id": "metric",
+            "type": "std.descriptor_metric"
+          },
+          {
+            "description": "Bits (binary) or components (float) per descriptor.",
+            "display_name": "Dimension",
+            "id": "dimension",
+            "type": "core.int"
+          },
+          {
+            "description": "Number of descriptors (matrix rows).",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "The rows; none when Count is 0.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Descriptors made elsewhere (a model's embeddings, a file): one per row of Matrix, gray8 rows as packed bits (binary, Hamming) or gray32f rows as floats (L2, L1 or cosine), named by Algorithm so that only like descriptors are matched.",
+        "display_name": "Descriptors from Matrix",
+        "id": "std.descriptors.from_matrix",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Algorithm",
+            "id": "algorithm",
+            "type": "core.string"
+          },
+          {
+            "default": "l2",
+            "description": "",
+            "display_name": "Metric",
+            "id": "metric",
+            "type": "std.descriptor_metric"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Descriptors",
+            "id": "descriptors",
+            "type": "std.descriptors"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Builds a Descriptors from its fields.",
+        "display_name": "Make Descriptors",
+        "id": "std.descriptors.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "What made them, e.g. `opencv.orb`; a model id for embeddings.",
+            "display_name": "Algorithm",
+            "id": "algorithm",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "Binary or 32-bit float components.",
+            "display_name": "Element",
+            "id": "element",
+            "type": "std.descriptor_element"
+          },
+          {
+            "default": null,
+            "description": "How two of them are compared.",
+            "display_name": "Metric",
+            "id": "metric",
+            "type": "std.descriptor_metric"
+          },
+          {
+            "default": null,
+            "description": "Bits (binary) or components (float) per descriptor.",
+            "display_name": "Dimension",
+            "id": "dimension",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Number of descriptors (matrix rows).",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The rows; none when Count is 0.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Descriptors",
+            "id": "value",
+            "type": "std.descriptors"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Overlays",
         "description": "Draws a value that has an overlay (geometry, a region, a fixture, a drawing) in a colour and with a label. Values without an overlay draw nothing.",
         "display_name": "Draw",
@@ -4616,6 +4804,513 @@
             "id": "t"
           }
         ],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "The fields of a Feature Match.",
+        "display_name": "Feature Match Fields",
+        "id": "std.feature_match.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Feature Match",
+            "id": "value",
+            "type": "std.feature_match"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Row in the query descriptors.",
+            "display_name": "Query Index",
+            "id": "query_index",
+            "type": "core.int"
+          },
+          {
+            "description": "Row in the train descriptors.",
+            "display_name": "Train Index",
+            "id": "train_index",
+            "type": "core.int"
+          },
+          {
+            "description": "0 for the nearest candidate, 1 for the next.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          },
+          {
+            "description": "In the descriptors' metric.",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "core.float"
+          },
+          {
+            "description": "Nearest over second nearest (rank 0).",
+            "display_name": "Ratio",
+            "id": "ratio",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Builds a Feature Match from its fields.",
+        "display_name": "Make Feature Match",
+        "id": "std.feature_match.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Row in the query descriptors.",
+            "display_name": "Query Index",
+            "id": "query_index",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Row in the train descriptors.",
+            "display_name": "Train Index",
+            "id": "train_index",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "0 for the nearest candidate, 1 for the next.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "In the descriptors' metric.",
+            "display_name": "Distance",
+            "id": "distance",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Nearest over second nearest (rank 0).",
+            "display_name": "Ratio",
+            "id": "ratio",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Feature Match",
+            "id": "value",
+            "type": "std.feature_match"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Robust estimation (RANSAC) of the transform mapping From Points onto To Points (pairwise correspondences, e.g. from Matched Points): translation, rigid, similarity, affine or homography. Minimal samples are drawn with a generator seeded by Random Seed, so the result is reproducible; the iteration count adapts to the inlier ratio for Confidence and never exceeds Maximum Iterations; the model is refitted by least squares on the inliers. An inlier maps within Threshold of its target (in To Points' frame units). No acceptable model (fewer than Minimum Inliers, degenerate samples) is a result, not an error: Valid is false and the registration's Failure says why. Affine is the same transform for models short of a homography.",
+        "display_name": "Estimate Transform",
+        "id": "std.features.estimate_transform",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "From Points",
+            "id": "from_points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "To Points",
+            "id": "to_points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "similarity",
+            "description": "",
+            "display_name": "Model",
+            "id": "model",
+            "type": "std.registration_model"
+          },
+          {
+            "default": 3.0,
+            "description": "",
+            "display_name": "Threshold",
+            "id": "threshold",
+            "type": "core.float"
+          },
+          {
+            "default": 6,
+            "description": "At least the model's minimal sample.",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 0.995,
+            "description": "",
+            "display_name": "Confidence",
+            "id": "confidence",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 2000,
+            "description": "",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "range": {
+              "max": 100000.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 0,
+            "description": "",
+            "display_name": "Random Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Registration",
+            "id": "registration",
+            "type": "std.registration"
+          },
+          {
+            "description": "",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.homography"
+          },
+          {
+            "description": "",
+            "display_name": "Affine",
+            "id": "affine",
+            "type": {
+              "args": [
+                "std.affine2d"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Exact brute-force matching of Query descriptors against Train descriptors in their metric (Hamming for binary, L2, L1 or cosine for float). Keeps up to K nearest candidates per query (ties to the lower train index); Ratio below 1 applies Lowe's test (a query is kept only when its nearest distance is below Ratio × the second nearest); Cross Check keeps a query only when it is also its nearest train descriptor's nearest query; Maximum Distance drops far candidates. Descriptors of a different algorithm, element, dimension or metric are refused (`incompatible-descriptors`). The work (Query × Train comparisons) is bounded by Maximum Comparisons (`too-many-comparisons`). Deterministic.",
+        "display_name": "Match Features",
+        "id": "std.features.match",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Query",
+            "id": "query",
+            "type": "std.descriptors"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Train",
+            "id": "train",
+            "type": "std.descriptors"
+          },
+          {
+            "default": 1,
+            "description": "",
+            "display_name": "K",
+            "id": "k",
+            "range": {
+              "max": 16.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 0.8,
+            "description": "Lowe's ratio; 1 or more turns the test off.",
+            "display_name": "Ratio",
+            "id": "ratio",
+            "type": "core.float"
+          },
+          {
+            "default": false,
+            "description": "",
+            "display_name": "Cross Check",
+            "id": "cross_check",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Maximum Distance",
+            "id": "max_distance",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "advanced": true,
+            "default": 100000000,
+            "description": "",
+            "display_name": "Maximum Comparisons",
+            "id": "max_pairs",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Matches",
+            "id": "matches",
+            "type": {
+              "args": [
+                "std.feature_match"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "Query descriptors with a match.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "The positions of matched keypoints as two lists that correspond pairwise, for Estimate Transform: Query Points from the query keypoints, Train Points from the train keypoints. Best Only skips candidates of rank above 0. A match index outside its keypoint list fails with `invalid-match-index`.",
+        "display_name": "Matched Points",
+        "id": "std.features.matched_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Matches",
+            "id": "matches",
+            "type": {
+              "args": [
+                "std.feature_match"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Query Keypoints",
+            "id": "query_keypoints",
+            "type": {
+              "args": [
+                "std.keypoint"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Train Keypoints",
+            "id": "train_keypoints",
+            "type": {
+              "args": [
+                "std.keypoint"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": true,
+            "description": "",
+            "display_name": "Best Only",
+            "id": "best_only",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Query Points",
+            "id": "query_points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Train Points",
+            "id": "train_points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "The strongest keypoints (by Response, ties in their original order), at most Maximum Count (0 for all) and at least Minimum Response, strongest first, with the matching rows of Descriptors when given.",
+        "display_name": "Select Keypoints",
+        "id": "std.features.select",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Keypoints",
+            "id": "keypoints",
+            "type": {
+              "args": [
+                "std.keypoint"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Descriptors",
+            "id": "descriptors",
+            "type": {
+              "args": [
+                "std.descriptors"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 0,
+            "description": "",
+            "display_name": "Maximum Count",
+            "id": "max_count",
+            "type": "core.int"
+          },
+          {
+            "default": -1.7976931348623157e+308,
+            "description": "",
+            "display_name": "Minimum Response",
+            "id": "min_response",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Keypoints",
+            "id": "keypoints",
+            "type": {
+              "args": [
+                "std.keypoint"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Descriptors",
+            "id": "descriptors",
+            "type": {
+              "args": [
+                "std.descriptors"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
         "version": 1
       },
       "extension": "openvision.std"
@@ -6614,6 +7309,137 @@
             "display_name": "Image",
             "id": "image",
             "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "The fields of a Keypoint.",
+        "display_name": "Keypoint Fields",
+        "id": "std.keypoint.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Keypoint",
+            "id": "value",
+            "type": "std.keypoint"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The feature's centre.",
+            "display_name": "Position",
+            "id": "position",
+            "type": "std.point2d"
+          },
+          {
+            "description": "Diameter of the neighbourhood the descriptor describes, in frame units.",
+            "display_name": "Size",
+            "id": "size",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "Orientation from the frame's x axis toward its y axis; 0 when not Oriented.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "description": "Whether the detector estimated an orientation.",
+            "display_name": "Oriented",
+            "id": "oriented",
+            "type": "core.bool"
+          },
+          {
+            "description": "Detector response (strength).",
+            "display_name": "Response",
+            "id": "response",
+            "type": "core.float"
+          },
+          {
+            "description": "Pyramid level it was found at (0 = full size).",
+            "display_name": "Octave",
+            "id": "octave",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Builds a Keypoint from its fields.",
+        "display_name": "Make Keypoint",
+        "id": "std.keypoint.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The feature's centre.",
+            "display_name": "Position",
+            "id": "position",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "Diameter of the neighbourhood the descriptor describes, in frame units.",
+            "display_name": "Size",
+            "id": "size",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "Orientation from the frame's x axis toward its y axis; 0 when not Oriented.",
+            "display_name": "Angle",
+            "id": "angle",
+            "type": "std.angle"
+          },
+          {
+            "default": null,
+            "description": "Whether the detector estimated an orientation.",
+            "display_name": "Oriented",
+            "id": "oriented",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "Detector response (strength).",
+            "display_name": "Response",
+            "id": "response",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Pyramid level it was found at (0 = full size).",
+            "display_name": "Octave",
+            "id": "octave",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Keypoint",
+            "id": "value",
+            "type": "std.keypoint"
           }
         ],
         "type_params": [],
@@ -10076,6 +10902,225 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Features",
+        "description": "The fields of a Registration.",
+        "display_name": "Registration Fields",
+        "id": "std.registration.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Registration",
+            "id": "value",
+            "type": "std.registration"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Whether an acceptable transform was found.",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "Empty when valid; else too-few-correspondences, too-few-inliers, degenerate, not-converged or low-score.",
+            "display_name": "Failure",
+            "id": "failure",
+            "type": "core.string"
+          },
+          {
+            "description": "The kind of transform estimated.",
+            "display_name": "Model",
+            "id": "model",
+            "type": "std.registration_model"
+          },
+          {
+            "description": "From the source frame to the target frame.",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.homography"
+          },
+          {
+            "description": "Pairs considered.",
+            "display_name": "Correspondences",
+            "id": "correspondences",
+            "type": "core.int"
+          },
+          {
+            "description": "Pairs within the threshold.",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": "core.int"
+          },
+          {
+            "description": "Inliers / correspondences.",
+            "display_name": "Inlier Ratio",
+            "id": "inlier_ratio",
+            "type": "core.float"
+          },
+          {
+            "description": "Root mean square distance of mapped inliers to their targets.",
+            "display_name": "RMS Residual",
+            "id": "rms_residual",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "Largest inlier residual.",
+            "display_name": "Max Residual",
+            "id": "max_residual",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "Producer-specific quality, not a probability.",
+            "display_name": "Score",
+            "id": "score",
+            "type": "core.float"
+          },
+          {
+            "description": "Iterations the estimator used.",
+            "display_name": "Iterations",
+            "id": "iterations",
+            "type": "core.int"
+          },
+          {
+            "description": "Per correspondence, whether it is an inlier (empty for dense methods).",
+            "display_name": "Inlier Mask",
+            "id": "inlier_mask",
+            "type": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Features",
+        "description": "Builds a Registration from its fields.",
+        "display_name": "Make Registration",
+        "id": "std.registration.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Whether an acceptable transform was found.",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "Empty when valid; else too-few-correspondences, too-few-inliers, degenerate, not-converged or low-score.",
+            "display_name": "Failure",
+            "id": "failure",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The kind of transform estimated.",
+            "display_name": "Model",
+            "id": "model",
+            "type": "std.registration_model"
+          },
+          {
+            "default": null,
+            "description": "From the source frame to the target frame.",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.homography"
+          },
+          {
+            "default": null,
+            "description": "Pairs considered.",
+            "display_name": "Correspondences",
+            "id": "correspondences",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Pairs within the threshold.",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Inliers / correspondences.",
+            "display_name": "Inlier Ratio",
+            "id": "inlier_ratio",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Root mean square distance of mapped inliers to their targets.",
+            "display_name": "RMS Residual",
+            "id": "rms_residual",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "Largest inlier residual.",
+            "display_name": "Max Residual",
+            "id": "max_residual",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "Producer-specific quality, not a probability.",
+            "display_name": "Score",
+            "id": "score",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Iterations the estimator used.",
+            "display_name": "Iterations",
+            "id": "iterations",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Per correspondence, whether it is an inlier (empty for dense methods).",
+            "display_name": "Inlier Mask",
+            "id": "inlier_mask",
+            "type": {
+              "args": [
+                "core.bool"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Registration",
+            "id": "value",
+            "type": "std.registration"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Regions",
         "description": "A gray8 mask of the image: 255 where a pixel's centre is inside the region, 0 elsewhere. The region is placed through the fixture if one is given. Outputs the number of pixels and the visible fraction of the region.",
         "display_name": "Region Mask",
@@ -13020,6 +14065,133 @@
         "quantity": false,
         "serializable": true
       },
+      "default": "binary",
+      "description": "How the components of a descriptor are stored.",
+      "display_name": "Descriptor Element",
+      "id": "std.descriptor_element",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Bits packed eight per byte (ORB, BRISK, AKAZE).",
+          "display_name": "Binary",
+          "id": "binary"
+        },
+        {
+          "description": "32-bit floats (SIFT, model embeddings).",
+          "display_name": "Float32",
+          "id": "float32"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "hamming",
+      "description": "How two descriptors are compared: a distance, 0 for identical ones.",
+      "display_name": "Descriptor Metric",
+      "id": "std.descriptor_metric",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Differing bits; binary descriptors only.",
+          "display_name": "Hamming",
+          "id": "hamming"
+        },
+        {
+          "description": "Euclidean distance; float descriptors.",
+          "display_name": "L2",
+          "id": "l2"
+        },
+        {
+          "description": "Sum of absolute differences; float descriptors.",
+          "display_name": "L1",
+          "id": "l1"
+        },
+        {
+          "description": "1 − cosine similarity; float descriptors such as embeddings.",
+          "display_name": "Cosine",
+          "id": "cosine"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "One descriptor per keypoint, row by row, with what is needed to compare them: the algorithm that made them, how components are stored and the metric. Only descriptors of the same algorithm, element, dimension and metric can be matched. The matrix is an immutable image shared, never copied, between nodes (gray8 rows of packed bits, or gray32f rows); none when there are no descriptors. It lives as long as a value holds it.",
+      "display_name": "Descriptors",
+      "fields": [
+        {
+          "description": "What made them, e.g. `opencv.orb`; a model id for embeddings.",
+          "display_name": "Algorithm",
+          "id": "algorithm",
+          "type": "core.string"
+        },
+        {
+          "description": "Binary or 32-bit float components.",
+          "display_name": "Element",
+          "id": "element",
+          "type": "std.descriptor_element"
+        },
+        {
+          "description": "How two of them are compared.",
+          "display_name": "Metric",
+          "id": "metric",
+          "type": "std.descriptor_metric"
+        },
+        {
+          "description": "Bits (binary) or components (float) per descriptor.",
+          "display_name": "Dimension",
+          "id": "dimension",
+          "type": "core.int"
+        },
+        {
+          "description": "Number of descriptors (matrix rows).",
+          "display_name": "Count",
+          "id": "count",
+          "type": "core.int"
+        },
+        {
+          "description": "The rows; none when Count is 0.",
+          "display_name": "Matrix",
+          "id": "matrix",
+          "type": {
+            "args": [
+              "core.image"
+            ],
+            "type": "core.optional"
+          }
+        }
+      ],
+      "id": "std.descriptors",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "default": "shapes",
       "description": "Which part of a drawing to keep.",
       "display_name": "Overlay Kind",
@@ -13055,6 +14227,54 @@
       "invariants": [],
       "kind": "opaque",
       "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A query descriptor's candidate in the train set. Distance is in the descriptors' metric; Ratio is the nearest distance over the second nearest (1 when there is no second). Neither is a probability.",
+      "display_name": "Feature Match",
+      "fields": [
+        {
+          "description": "Row in the query descriptors.",
+          "display_name": "Query Index",
+          "id": "query_index",
+          "type": "core.int"
+        },
+        {
+          "description": "Row in the train descriptors.",
+          "display_name": "Train Index",
+          "id": "train_index",
+          "type": "core.int"
+        },
+        {
+          "description": "0 for the nearest candidate, 1 for the next.",
+          "display_name": "Rank",
+          "id": "rank",
+          "type": "core.int"
+        },
+        {
+          "description": "In the descriptors' metric.",
+          "display_name": "Distance",
+          "id": "distance",
+          "type": "core.float"
+        },
+        {
+          "description": "Nearest over second nearest (rank 0).",
+          "display_name": "Ratio",
+          "id": "ratio",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.feature_match",
+      "invariants": [],
+      "kind": "struct",
       "params": []
     },
     {
@@ -13290,6 +14510,61 @@
           "id": "to_zero"
         }
       ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A local feature found by a detector: where it is, its scale and orientation, and how strong the detector's response was. Coordinates are in the frame of the image it was found in. Response values are comparable only within one detector and setting.",
+      "display_name": "Keypoint",
+      "fields": [
+        {
+          "description": "The feature's centre.",
+          "display_name": "Position",
+          "id": "position",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Diameter of the neighbourhood the descriptor describes, in frame units.",
+          "display_name": "Size",
+          "id": "size",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "Orientation from the frame's x axis toward its y axis; 0 when not Oriented.",
+          "display_name": "Angle",
+          "id": "angle",
+          "type": "std.angle"
+        },
+        {
+          "description": "Whether the detector estimated an orientation.",
+          "display_name": "Oriented",
+          "id": "oriented",
+          "type": "core.bool"
+        },
+        {
+          "description": "Detector response (strength).",
+          "display_name": "Response",
+          "id": "response",
+          "type": "core.float"
+        },
+        {
+          "description": "Pyramid level it was found at (0 = full size).",
+          "display_name": "Octave",
+          "id": "octave",
+          "type": "core.int"
+        }
+      ],
+      "id": "std.keypoint",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
     },
     {
       "base_unit": "m",
@@ -13754,6 +15029,145 @@
       "kind": "struct",
       "overlay": "drawn",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "How one frame maps onto another, as estimated from data: whether an acceptable transform was found (Valid; otherwise Failure says why and Transform is the identity), the transform, and the evidence: correspondences, inliers, residuals of the inliers in the target frame, iterations used and a producer-specific Score (inlier ratio, correlation peak or coefficient). Nothing here is a calibrated probability.",
+      "display_name": "Registration",
+      "fields": [
+        {
+          "description": "Whether an acceptable transform was found.",
+          "display_name": "Valid",
+          "id": "valid",
+          "type": "core.bool"
+        },
+        {
+          "description": "Empty when valid; else too-few-correspondences, too-few-inliers, degenerate, not-converged or low-score.",
+          "display_name": "Failure",
+          "id": "failure",
+          "type": "core.string"
+        },
+        {
+          "description": "The kind of transform estimated.",
+          "display_name": "Model",
+          "id": "model",
+          "type": "std.registration_model"
+        },
+        {
+          "description": "From the source frame to the target frame.",
+          "display_name": "Transform",
+          "id": "transform",
+          "type": "std.homography"
+        },
+        {
+          "description": "Pairs considered.",
+          "display_name": "Correspondences",
+          "id": "correspondences",
+          "type": "core.int"
+        },
+        {
+          "description": "Pairs within the threshold.",
+          "display_name": "Inliers",
+          "id": "inliers",
+          "type": "core.int"
+        },
+        {
+          "description": "Inliers / correspondences.",
+          "display_name": "Inlier Ratio",
+          "id": "inlier_ratio",
+          "type": "core.float"
+        },
+        {
+          "description": "Root mean square distance of mapped inliers to their targets.",
+          "display_name": "RMS Residual",
+          "id": "rms_residual",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "Largest inlier residual.",
+          "display_name": "Max Residual",
+          "id": "max_residual",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "Producer-specific quality, not a probability.",
+          "display_name": "Score",
+          "id": "score",
+          "type": "core.float"
+        },
+        {
+          "description": "Iterations the estimator used.",
+          "display_name": "Iterations",
+          "id": "iterations",
+          "type": "core.int"
+        },
+        {
+          "description": "Per correspondence, whether it is an inlier (empty for dense methods).",
+          "display_name": "Inlier Mask",
+          "id": "inlier_mask",
+          "type": {
+            "args": [
+              "core.bool"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.registration",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "translation",
+      "description": "The kind of transform a registration estimates.",
+      "display_name": "Registration Model",
+      "id": "std.registration_model",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "A shift (1 correspondence).",
+          "display_name": "Translation",
+          "id": "translation"
+        },
+        {
+          "description": "Rotation and shift (2 correspondences).",
+          "display_name": "Rigid",
+          "id": "rigid"
+        },
+        {
+          "description": "Rotation, uniform scale and shift (2 correspondences).",
+          "display_name": "Similarity",
+          "id": "similarity"
+        },
+        {
+          "description": "Any affine map (3 correspondences).",
+          "display_name": "Affine",
+          "id": "affine"
+        },
+        {
+          "description": "A projective map (4 correspondences).",
+          "display_name": "Homography",
+          "id": "homography"
+        }
+      ]
     },
     {
       "capabilities": {

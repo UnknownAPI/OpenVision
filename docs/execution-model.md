@@ -179,6 +179,11 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-markers` | invalid_input | `std.segment.markers`, `opencv.imgproc.watershed`, `opencv.imgproc.grab_cut` | a pixel is both seed and background; a watershed marker is negative or there is no seed; a trimap value is not 0, 64, 192 or 255 |
 | `invalid-initialization` | invalid_input | `opencv.imgproc.grab_cut` | not exactly one of rectangle and trimap; the rectangle covers under 2 × 2 pixels or the whole image; the trimap lacks foreground or background |
 | `seed-outside-image` | invalid_input | `opencv.imgproc.flood_fill` | the seed point lies outside the image |
+| `invalid-descriptors` | invalid_input | `std.features.*`, `std.descriptors.from_matrix` | a descriptor set whose matrix, count, element and metric disagree (binary needs Hamming and gray8 rows, float needs L2/L1/cosine and gray32f rows), or descriptors that do not correspond to the keypoints row by row |
+| `incompatible-descriptors` | invalid_input | `std.features.match` | the two sets differ in algorithm, element, dimension or metric |
+| `too-many-comparisons` | invalid_input | `std.features.match` | Query × Train exceeds Maximum Comparisons |
+| `invalid-match-index` | invalid_input | `std.features.matched_points` | a match refers to a keypoint outside its list |
+| `unsupported-model` | invalid_input | `opencv.video.find_transform_ecc` | a registration model the method cannot estimate (similarity for ECC) |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |

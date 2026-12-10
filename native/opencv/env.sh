@@ -41,10 +41,10 @@ ov_v=""
 if [ -e "$root/lib/opencv_core4.lib" ] || [ -e "$root/lib/libopencv_core4.a" ]; then ov_v=4; fi
 if [ "$ov_platform" = windows ]; then
   # ole32 for cv::tempfile (CoCreateGuid).
-  export OPENCV_LINK_LIBS="static=opencv_imgproc$ov_v,static=opencv_core$ov_v,static=libzs,ole32"
+  export OPENCV_LINK_LIBS="static=opencv_calib3d$ov_v,static=opencv_features2d$ov_v,static=opencv_flann$ov_v,static=opencv_video$ov_v,static=opencv_imgproc$ov_v,static=opencv_core$ov_v,static=libzs,ole32"
   export OPENCV_MSVC_CRT=dynamic
 else
   # The C++ standard library is linked by the crate's own C++ wrapper.
-  export OPENCV_LINK_LIBS="static=opencv_imgproc$ov_v,static=opencv_core$ov_v,static=z"
+  export OPENCV_LINK_LIBS="static=opencv_calib3d$ov_v,static=opencv_features2d$ov_v,static=opencv_flann$ov_v,static=opencv_video$ov_v,static=opencv_imgproc$ov_v,static=opencv_core$ov_v,static=z"
 fi
 unset ov_v

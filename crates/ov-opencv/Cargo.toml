@@ -14,7 +14,7 @@ native = ["dep:opencv"]
 
 [dependencies]
 ov-core.workspace = true
-opencv = { version = "0.102", default-features = false, features = ["imgproc"], optional = true }
+opencv = { version = "0.102", default-features = false, features = ["imgproc", "features2d", "flann", "calib3d", "video"], optional = true }
 
 [dev-dependencies]
 # Tests load the standard library the extension requires; the extension

@@ -6,8 +6,12 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Awaiting type support | Planned | Excluded | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| calib3d | 72 | 98 | 5 | 0 | 0 | 0 | 0 | 4 | 68 |
 | core | 220 | 336 | 52 | 26 | 4 | 5 | 0 | 53 | 132 |
-| imgproc | 125 | 146 | 8 | 21 | 20 | 2 | 4 | 14 | 64 |
+| features2d | 8 | 12 | 19 | 0 | 0 | 0 | 0 | 0 | 8 |
+| flann | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0 |
+| imgproc | 125 | 146 | 8 | 21 | 21 | 2 | 4 | 16 | 61 |
+| video | 14 | 15 | 21 | 0 | 1 | 0 | 0 | 0 | 13 |
 
 ## Modules awaiting binding
 
@@ -15,12 +19,8 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 
 | Module | In the build | Note |
 | --- | --- | --- |
-| calib3d | yes | awaiting binding |
-| features2d | yes | awaiting binding |
-| flann | yes | awaiting binding |
 | objdetect | yes | awaiting binding |
 | photo | yes | awaiting binding |
-| video | yes | awaiting binding |
 | ml | yes | awaiting binding |
 | imgcodecs | yes | OpenVision decodes images itself; built without codec libraries |
 | videoio | yes | awaiting binding |
@@ -33,6 +33,10 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 
 | Operation | Status | Node | Reason or parameters |
 | --- | --- | --- | --- |
+| `calib3d::estimateAffine2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::estimateAffinePartial2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::estimateTranslation2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::findHomography` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
 | `core::LUT` | generated, partial | `opencv.core.gamma` | gamma tables on 8-bit images; arbitrary lookup tables await an array input |
 | `core::PCACompute` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
 | `core::absdiff` | generated | `opencv.core.absolute_difference` |  |
@@ -121,6 +125,14 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::utils::testReservedKeywordConversion` | excluded |  | a self-test helper of the binding generator, not an image operation |
 | `core::utils::testRotatedRect` | excluded |  | a self-test helper of the binding generator, not an image operation |
 | `core::utils::testRotatedRectVector` | excluded |  | a self-test helper of the binding generator, not an image operation |
+| `features2d::AKAZE` (class) | supported | `opencv.features2d.akaze` | MLDB full size (486 bits), 3 channels, PM_G2 diffusivity; threshold, octaves, layers, max points |
+| `features2d::BFMatcher` (class) | excluded |  | exact brute-force matching (Hamming, L2, L1, cosine; kNN, ratio test, cross-check) is std.features.match in Rust: deterministic, bounded and available without OpenCV |
+| `features2d::BRISK` (class) | supported | `opencv.features2d.brisk` | 512 bits, Hamming; threshold, octaves, pattern scale |
+| `features2d::FastFeatureDetector` (class) | supported | `opencv.features2d.fast` | TYPE_9_16; threshold, non-maximum suppression; keypoints only |
+| `features2d::FlannBasedMatcher` (class) | planned |  | approximate nearest neighbours for very large descriptor sets; exact matching (std.features.match) covers up to its comparison limit |
+| `features2d::GFTTDetector` (class) | supported | `opencv.features2d.corners` | Shi-Tomasi or Harris measure, max corners, quality level, minimum distance, block size, Harris k; response kept |
+| `features2d::ORB` (class) | supported | `opencv.features2d.orb` | Harris score, WTA_K 2 (256-bit Hamming); max features, scale factor, levels, FAST threshold, patch size; optional mask |
+| `features2d::SIFT` (class) | supported | `opencv.features2d.sift` | 128 float components, L2; max features (0 all), octave layers, contrast and edge thresholds, sigma; optional mask |
 | `imgproc::Canny` | supported | `opencv.imgproc.canny` | 8-bit single-channel input; the overload taking precomputed dx/dy is not offered |
 | `imgproc::GaussianBlur` | generated | `opencv.imgproc.gaussian_blur` |  |
 | `imgproc::HoughCircles` | planned |  | M6-G geometry results |
@@ -144,6 +156,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::convexHull` | supported | `opencv.imgproc.convex_hull`, `opencv.imgproc.convexity_defects` | points returned (not indices); counter-clockwise order as OpenCV gives it |
 | `imgproc::convexityDefects` | excluded |  | takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices |
 | `imgproc::createCLAHE` | generated | `opencv.imgproc.clahe` |  |
+| `imgproc::createHanningWindow` | excluded |  | used inside Phase Correlation (its Window input) |
 | `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb`, `opencv.imgproc.rgb_to_hsv`, `opencv.imgproc.hsv_to_rgb`, `opencv.imgproc.rgb_to_hls`, `opencv.imgproc.hls_to_rgb`, `opencv.imgproc.rgb_to_lab`, `opencv.imgproc.lab_to_rgb`, `opencv.imgproc.rgb_to_ycrcb`, `opencv.imgproc.ycrcb_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet |
 | `imgproc::dilate` | generated | `opencv.imgproc.dilate` |  |
 | `imgproc::distanceTransform` | generated | `opencv.imgproc.distance_transform` |  |
@@ -161,6 +174,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::floodFill` | supported | `opencv.imgproc.flood_fill` | mask only, on a private copy; seed point in the image frame; fixed or floating range |
 | `imgproc::getAffineTransform` | excluded |  | computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV |
 | `imgproc::getPerspectiveTransform` | excluded |  | computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV |
+| `imgproc::goodFeaturesToTrack` | excluded |  | Corners (opencv.features2d.corners, GFTTDetector) runs the same detector and also returns the corner measure |
 | `imgproc::grabCut` | supported | `opencv.imgproc.grab_cut` | rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit |
 | `imgproc::line` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::matchShapes` | supported | `opencv.imgproc.match_shapes` | polygons only (not images) |
@@ -170,6 +184,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::minEnclosingCircle` | supported | `opencv.imgproc.min_enclosing_circle` |  |
 | `imgproc::moments` | supported | `opencv.imgproc.contour_moments` | moments of polygons (not of raster images); m00, centroid, mu20, mu11, mu02 |
 | `imgproc::morphologyEx` | generated | `opencv.imgproc.morphology` |  |
+| `imgproc::phaseCorrelate` | supported | `opencv.imgproc.phase_correlate` | gray8/gray32f of one size; Hann window; peak response as score with a minimum; translation as std.registration between the frames |
 | `imgproc::pointPolygonTest` | supported | `opencv.imgproc.point_in_polygon` | always measures the signed distance |
 | `imgproc::polylines` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::putText` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
@@ -182,3 +197,4 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::warpAffine` | generated, partial | `opencv.imgproc.rotate_about_centre`, `opencv.imgproc.warp_affine` | rotation and scale about the centre; general affine matrices await the Matrix type; custom adapters: std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated) |
 | `imgproc::warpPerspective` | supported | `opencv.imgproc.warp_perspective` | std.homography; a truly projective result is a new acquisition in the target frame |
 | `imgproc::watershed` | supported | `opencv.imgproc.watershed` | gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside |
+| `video::findTransformECC` | supported | `opencv.video.find_transform_ecc` | translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results |

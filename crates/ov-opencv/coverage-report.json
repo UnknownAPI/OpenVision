@@ -2,7 +2,236 @@
   "format": "openvision.opencv-coverage-report",
   "format_version": 1,
   "modules": {
+    "calib3d": {
+      "class_status": {},
+      "classes": 5,
+      "function_status": {
+        "RQDecomp3x3": {
+          "status": "not assessed"
+        },
+        "Rodrigues": {
+          "status": "not assessed"
+        },
+        "calibrateCamera": {
+          "status": "not assessed"
+        },
+        "calibrateCameraRO": {
+          "status": "not assessed"
+        },
+        "calibrateHandEye": {
+          "status": "not assessed"
+        },
+        "calibrateRobotWorldHandEye": {
+          "status": "not assessed"
+        },
+        "calibrationMatrixValues": {
+          "status": "not assessed"
+        },
+        "checkChessboard": {
+          "status": "not assessed"
+        },
+        "composeRT": {
+          "status": "not assessed"
+        },
+        "computeCorrespondEpilines": {
+          "status": "not assessed"
+        },
+        "convertPointsFromHomogeneous": {
+          "status": "not assessed"
+        },
+        "convertPointsHomogeneous": {
+          "status": "not assessed"
+        },
+        "convertPointsToHomogeneous": {
+          "status": "not assessed"
+        },
+        "correctMatches": {
+          "status": "not assessed"
+        },
+        "decomposeEssentialMat": {
+          "status": "not assessed"
+        },
+        "decomposeHomographyMat": {
+          "status": "not assessed"
+        },
+        "decomposeProjectionMatrix": {
+          "status": "not assessed"
+        },
+        "drawChessboardCorners": {
+          "status": "not assessed"
+        },
+        "drawFrameAxes": {
+          "status": "not assessed"
+        },
+        "estimateAffine2D": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "estimateAffine3D": {
+          "status": "not assessed"
+        },
+        "estimateAffinePartial2D": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "estimateChessboardSharpness": {
+          "status": "not assessed"
+        },
+        "estimateTranslation2D": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "estimateTranslation3D": {
+          "status": "not assessed"
+        },
+        "filterHomographyDecompByVisibleRefpoints": {
+          "status": "not assessed"
+        },
+        "filterSpeckles": {
+          "status": "not assessed"
+        },
+        "find4QuadCornerSubpix": {
+          "status": "not assessed"
+        },
+        "findChessboardCorners": {
+          "status": "not assessed"
+        },
+        "findChessboardCornersSB": {
+          "status": "not assessed"
+        },
+        "findCirclesGrid": {
+          "status": "not assessed"
+        },
+        "findEssentialMat": {
+          "status": "not assessed"
+        },
+        "findFundamentalMat": {
+          "status": "not assessed"
+        },
+        "findHomography": {
+          "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
+          "status": "excluded"
+        },
+        "fisheye::calibrate": {
+          "status": "not assessed"
+        },
+        "fisheye::distortPoints": {
+          "status": "not assessed"
+        },
+        "fisheye::estimateNewCameraMatrixForUndistortRectify": {
+          "status": "not assessed"
+        },
+        "fisheye::initUndistortRectifyMap": {
+          "status": "not assessed"
+        },
+        "fisheye::projectPoints": {
+          "status": "not assessed"
+        },
+        "fisheye::solvePnP": {
+          "status": "not assessed"
+        },
+        "fisheye::solvePnPRansac": {
+          "status": "not assessed"
+        },
+        "fisheye::stereoCalibrate": {
+          "status": "not assessed"
+        },
+        "fisheye::stereoRectify": {
+          "status": "not assessed"
+        },
+        "fisheye::undistortImage": {
+          "status": "not assessed"
+        },
+        "fisheye::undistortPoints": {
+          "status": "not assessed"
+        },
+        "getDefaultNewCameraMatrix": {
+          "status": "not assessed"
+        },
+        "getOptimalNewCameraMatrix": {
+          "status": "not assessed"
+        },
+        "getValidDisparityROI": {
+          "status": "not assessed"
+        },
+        "initCameraMatrix2D": {
+          "status": "not assessed"
+        },
+        "initInverseRectificationMap": {
+          "status": "not assessed"
+        },
+        "initUndistortRectifyMap": {
+          "status": "not assessed"
+        },
+        "initWideAngleProjMap": {
+          "status": "not assessed"
+        },
+        "matMulDeriv": {
+          "status": "not assessed"
+        },
+        "projectPoints": {
+          "status": "not assessed"
+        },
+        "recoverPose": {
+          "status": "not assessed"
+        },
+        "rectify3Collinear": {
+          "status": "not assessed"
+        },
+        "reprojectImageTo3D": {
+          "status": "not assessed"
+        },
+        "sampsonDistance": {
+          "status": "not assessed"
+        },
+        "solveP3P": {
+          "status": "not assessed"
+        },
+        "solvePnP": {
+          "status": "not assessed"
+        },
+        "solvePnPGeneric": {
+          "status": "not assessed"
+        },
+        "solvePnPRansac": {
+          "status": "not assessed"
+        },
+        "solvePnPRefineLM": {
+          "status": "not assessed"
+        },
+        "solvePnPRefineVVS": {
+          "status": "not assessed"
+        },
+        "stereoCalibrate": {
+          "status": "not assessed"
+        },
+        "stereoRectify": {
+          "status": "not assessed"
+        },
+        "stereoRectifyUncalibrated": {
+          "status": "not assessed"
+        },
+        "triangulatePoints": {
+          "status": "not assessed"
+        },
+        "undistort": {
+          "status": "not assessed"
+        },
+        "undistortImagePoints": {
+          "status": "not assessed"
+        },
+        "undistortPoints": {
+          "status": "not assessed"
+        },
+        "validateDisparity": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 72,
+      "overloads": 98
+    },
     "core": {
+      "class_status": {},
       "classes": 52,
       "function_status": {
         "Cholesky": {
@@ -837,7 +1066,104 @@
       "functions": 220,
       "overloads": 336
     },
+    "features2d": {
+      "class_status": {
+        "AKAZE": {
+          "nodes": [
+            "opencv.features2d.akaze"
+          ],
+          "parameters": "MLDB full size (486 bits), 3 channels, PM_G2 diffusivity; threshold, octaves, layers, max points",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "BFMatcher": {
+          "reason": "exact brute-force matching (Hamming, L2, L1, cosine; kNN, ratio test, cross-check) is std.features.match in Rust: deterministic, bounded and available without OpenCV",
+          "status": "excluded"
+        },
+        "BRISK": {
+          "nodes": [
+            "opencv.features2d.brisk"
+          ],
+          "parameters": "512 bits, Hamming; threshold, octaves, pattern scale",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "FastFeatureDetector": {
+          "nodes": [
+            "opencv.features2d.fast"
+          ],
+          "parameters": "TYPE_9_16; threshold, non-maximum suppression; keypoints only",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "FlannBasedMatcher": {
+          "reason": "approximate nearest neighbours for very large descriptor sets; exact matching (std.features.match) covers up to its comparison limit",
+          "status": "planned"
+        },
+        "GFTTDetector": {
+          "nodes": [
+            "opencv.features2d.corners"
+          ],
+          "parameters": "Shi-Tomasi or Harris measure, max corners, quality level, minimum distance, block size, Harris k; response kept",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "ORB": {
+          "nodes": [
+            "opencv.features2d.orb"
+          ],
+          "parameters": "Harris score, WTA_K 2 (256-bit Hamming); max features, scale factor, levels, FAST threshold, patch size; optional mask",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "SIFT": {
+          "nodes": [
+            "opencv.features2d.sift"
+          ],
+          "parameters": "128 float components, L2; max features (0 all), octave layers, contrast and edge thresholds, sigma; optional mask",
+          "status": "supported",
+          "strategy": "custom adapter"
+        }
+      },
+      "classes": 19,
+      "function_status": {
+        "AGAST": {
+          "status": "not assessed"
+        },
+        "FAST": {
+          "status": "not assessed"
+        },
+        "computeRecallPrecisionCurve": {
+          "status": "not assessed"
+        },
+        "drawKeypoints": {
+          "status": "not assessed"
+        },
+        "drawMatches": {
+          "status": "not assessed"
+        },
+        "evaluateFeatureDetector": {
+          "status": "not assessed"
+        },
+        "getNearestPoint": {
+          "status": "not assessed"
+        },
+        "getRecall": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 8,
+      "overloads": 12
+    },
+    "flann": {
+      "class_status": {},
+      "classes": 11,
+      "function_status": {},
+      "functions": 0,
+      "overloads": 0
+    },
     "imgproc": {
+      "class_status": {},
       "classes": 8,
       "function_status": {
         "Canny": {
@@ -1050,7 +1376,8 @@
           "status": "not assessed"
         },
         "createHanningWindow": {
-          "status": "not assessed"
+          "reason": "used inside Phase Correlation (its Window input)",
+          "status": "excluded"
         },
         "createLineSegmentDetector": {
           "status": "not assessed"
@@ -1214,7 +1541,8 @@
           "status": "not assessed"
         },
         "goodFeaturesToTrack": {
-          "status": "not assessed"
+          "reason": "Corners (opencv.features2d.corners, GFTTDetector) runs the same detector and also returns the corner measure",
+          "status": "excluded"
         },
         "grabCut": {
           "nodes": [
@@ -1303,7 +1631,12 @@
           "status": "generated"
         },
         "phaseCorrelate": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.phase_correlate"
+          ],
+          "parameters": "gray8/gray32f of one size; Hann window; peak response as score with a minimum; translation as std.registration between the frames",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "phaseCorrelateIterative": {
           "status": "not assessed"
@@ -1416,6 +1749,61 @@
       },
       "functions": 125,
       "overloads": 146
+    },
+    "video": {
+      "class_status": {},
+      "classes": 21,
+      "function_status": {
+        "CamShift": {
+          "status": "not assessed"
+        },
+        "buildOpticalFlowPyramid": {
+          "status": "not assessed"
+        },
+        "calcOpticalFlowFarneback": {
+          "status": "not assessed"
+        },
+        "calcOpticalFlowPyrLK": {
+          "status": "not assessed"
+        },
+        "computeECC": {
+          "status": "not assessed"
+        },
+        "createBackgroundSubtractorKNN": {
+          "status": "not assessed"
+        },
+        "createBackgroundSubtractorMOG2": {
+          "status": "not assessed"
+        },
+        "estimateRigidTransform": {
+          "status": "not assessed"
+        },
+        "findTransformECC": {
+          "nodes": [
+            "opencv.video.find_transform_ecc"
+          ],
+          "parameters": "translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "findTransformECCMultiScale": {
+          "status": "not assessed"
+        },
+        "findTransformECCWithMask": {
+          "status": "not assessed"
+        },
+        "meanShift": {
+          "status": "not assessed"
+        },
+        "readOpticalFlow": {
+          "status": "not assessed"
+        },
+        "writeOpticalFlow": {
+          "status": "not assessed"
+        }
+      },
+      "functions": 14,
+      "overloads": 15
     }
   },
   "opencv": "4.14.0"

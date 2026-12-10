@@ -6,6 +6,7 @@
 mod collections;
 mod control;
 pub mod drawing;
+pub mod features;
 pub mod fixtures;
 pub mod frames;
 mod functions;
@@ -65,6 +66,7 @@ impl Extension for StdExtension {
         drawing::register(registrar);
         raster_overlays::register(registrar);
         segmentation::register(registrar)?;
+        features::register(registrar)?;
         Ok(())
     }
 }

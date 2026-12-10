@@ -17,17 +17,17 @@
     {
       "module": "calib3d",
       "in_build": true,
-      "bound": false
+      "bound": true
     },
     {
       "module": "features2d",
       "in_build": true,
-      "bound": false
+      "bound": true
     },
     {
       "module": "flann",
       "in_build": true,
-      "bound": false
+      "bound": true
     },
     {
       "module": "objdetect",
@@ -42,7 +42,7 @@
     {
       "module": "video",
       "in_build": true,
-      "bound": false
+      "bound": true
     },
     {
       "module": "ml",
@@ -85,6 +85,30 @@
     }
   ],
   "operations": [
+    {
+      "module": "calib3d",
+      "operation": "estimateAffine2D",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateAffinePartial2D",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateTranslation2D",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
+    {
+      "module": "calib3d",
+      "operation": "findHomography",
+      "status": "excluded",
+      "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV"
+    },
     {
       "module": "core",
       "operation": "cartToPolar",
@@ -495,6 +519,104 @@
       "reason": "a self-test helper of the binding generator, not an image operation"
     },
     {
+      "module": "features2d",
+      "operation": "AKAZE",
+      "node": "opencv.features2d.akaze",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "MLDB full size (486 bits), 3 channels, PM_G2 diffusivity; threshold, octaves, layers, max points",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "BFMatcher",
+      "status": "excluded",
+      "reason": "exact brute-force matching (Hamming, L2, L1, cosine; kNN, ratio test, cross-check) is std.features.match in Rust: deterministic, bounded and available without OpenCV"
+    },
+    {
+      "module": "features2d",
+      "operation": "BRISK",
+      "node": "opencv.features2d.brisk",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "512 bits, Hamming; threshold, octaves, pattern scale",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "FastFeatureDetector",
+      "node": "opencv.features2d.fast",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "TYPE_9_16; threshold, non-maximum suppression; keypoints only",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "corner_detectors_find_the_corners_of_rectangles"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "FlannBasedMatcher",
+      "status": "planned",
+      "reason": "approximate nearest neighbours for very large descriptor sets; exact matching (std.features.match) covers up to its comparison limit"
+    },
+    {
+      "module": "features2d",
+      "operation": "GFTTDetector",
+      "node": "opencv.features2d.corners",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Shi-Tomasi or Harris measure, max corners, quality level, minimum distance, block size, Harris k; response kept",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "corner_detectors_find_the_corners_of_rectangles"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "ORB",
+      "node": "opencv.features2d.orb",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Harris score, WTA_K 2 (256-bit Hamming); max features, scale factor, levels, FAST threshold, patch size; optional mask",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity",
+        "keypoints_are_placed_in_the_frame_and_respect_the_mask"
+      ]
+    },
+    {
+      "module": "features2d",
+      "operation": "SIFT",
+      "node": "opencv.features2d.sift",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "128 float components, L2; max features (0 all), octave layers, contrast and edge thresholds, sigma; optional mask",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "detectors_describe_features_that_match_across_a_known_similarity",
+        "keypoints_are_placed_in_the_frame_and_respect_the_mask"
+      ]
+    },
+    {
       "module": "imgproc",
       "operation": "approxPolyDP",
       "node": "opencv.imgproc.approximate_polygon",
@@ -630,6 +752,12 @@
     },
     {
       "module": "imgproc",
+      "operation": "createHanningWindow",
+      "status": "excluded",
+      "reason": "used inside Phase Correlation (its Window input)"
+    },
+    {
+      "module": "imgproc",
       "operation": "cvtColor",
       "nodes": [
         "opencv.imgproc.rgb_to_hsv",
@@ -752,6 +880,12 @@
     },
     {
       "module": "imgproc",
+      "operation": "goodFeaturesToTrack",
+      "status": "excluded",
+      "reason": "Corners (opencv.features2d.corners, GFTTDetector) runs the same detector and also returns the corner measure"
+    },
+    {
+      "module": "imgproc",
       "operation": "grabCut",
       "node": "opencv.imgproc.grab_cut",
       "status": "supported",
@@ -859,6 +993,21 @@
     },
     {
       "module": "imgproc",
+      "operation": "phaseCorrelate",
+      "node": "opencv.imgproc.phase_correlate",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray8/gray32f of one size; Hann window; peak response as score with a minimum; translation as std.registration between the frames",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "phase_correlation_measures_a_subpixel_shift",
+        "dense_registrations_have_the_standard_layout"
+      ]
+    },
+    {
+      "module": "imgproc",
       "operation": "pointPolygonTest",
       "node": "opencv.imgproc.point_in_polygon",
       "status": "supported",
@@ -935,6 +1084,20 @@
       ],
       "tests": [
         "watershed_splits_touching_discs_between_their_seeds"
+      ]
+    },
+    {
+      "module": "video",
+      "operation": "findTransformECC",
+      "node": "opencv.video.find_transform_ecc",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "ecc_aligns_a_small_affine_misalignment"
       ]
     }
   ]

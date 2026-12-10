@@ -370,7 +370,7 @@ impl Homography {
 
 /// Solves `A x = b` (n×n, row-major) by Gaussian elimination with partial
 /// pivoting. `None` when `A` is singular relative to its scale.
-fn solve(mut a: Vec<f64>, mut b: Vec<f64>, n: usize) -> Option<Vec<f64>> {
+pub(crate) fn solve(mut a: Vec<f64>, mut b: Vec<f64>, n: usize) -> Option<Vec<f64>> {
     let scale = a.iter().fold(0.0f64, |m, v| m.max(v.abs()));
     if scale == 0.0 {
         return None;

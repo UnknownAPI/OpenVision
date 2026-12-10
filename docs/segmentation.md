@@ -158,8 +158,9 @@ placement of its input, so it lands where the region was taken from after
 a crop or resize. A convexity defect draws as its hull edge, its depth and
 its deepest point. Blobs draw their outline, centroid, orientation axis and
 label. Kept and rejected blobs are separate outputs, so the viewer gives
-them separate layers. Bounds are a field of each blob, drawn when the field
-is shown. Contour holes are dashed. Tested in
+them separate layers. A blob's bounds are a field of
+it and are not drawn with the blob; `std.blob.fields` exposes them for a
+rectangle overlay. Contour holes are dashed. Tested in
 `segmentation_results_draw_in_place_with_the_shared_overlays`, and in the
 desktop by `e2e/segmentation.mjs` and `e2e/rasters.mjs`.
 

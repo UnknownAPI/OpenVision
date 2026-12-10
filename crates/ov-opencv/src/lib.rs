@@ -19,6 +19,8 @@ mod channels;
 #[cfg(feature = "native")]
 mod contours;
 #[cfg(feature = "native")]
+mod features;
+#[cfg(feature = "native")]
 mod frequency;
 #[cfg(feature = "native")]
 mod regions;
@@ -100,6 +102,7 @@ impl Extension for OpenCvExtension {
             channels::register(registrar);
             frequency::register(registrar);
             regions::register(registrar);
+            features::register(registrar);
             warp::register(registrar);
             generated::register(registrar);
         }
@@ -191,7 +194,12 @@ mod tests {
             ov_core::serde_json::from_str(include_str!("../coverage-report.json")).unwrap();
         let mut supported = BTreeSet::new();
         for module in report["modules"].as_object().unwrap().values() {
-            for entry in module["function_status"].as_object().unwrap().values() {
+            let functions = module["function_status"].as_object().unwrap().values();
+            let classes = module["class_status"]
+                .as_object()
+                .into_iter()
+                .flat_map(|c| c.values());
+            for entry in functions.chain(classes) {
                 for node in entry["nodes"].as_array().into_iter().flatten() {
                     supported.insert(node.as_str().unwrap().to_owned());
                 }
