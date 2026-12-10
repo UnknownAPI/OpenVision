@@ -119,3 +119,47 @@ Contour conventions:
   approximation, only corner and dominant points are kept.
 - **Order**: the order OpenCV returns, deterministic for one OpenCV version
   and input; it is not a part identity.
+
+## Performance
+
+`crates/ov-opencv/examples/segmentation_bench.rs` (release build, OpenCV
+4.14.0, the Windows development machine, 2026-12-10; median of 5–21 runs,
+milliseconds). Synthetic masks of 3840×2160 pixels: 24 discs of radius 200,
+and a lattice of 131 657 regions of 2×2 pixels. These compare paths on one
+machine; they are not a claim about an application.
+
+| Case | 24 discs | 131 657 regions |
+| --- | ---: | ---: |
+| OpenCV `connectedComponentsWithStats`, direct | 10.0 | 36.3 |
+| `opencv.imgproc.connected_components` node | 24.7 | 224.2 |
+| `std.segment.label` (Rust) | 30.6 | 19.6 |
+| blob measurements (Rust, no values) | 30.8 | 112.4 |
+| `std.segment.blobs` node (label, measure, typed values) | 74.9 | 1 232.3 |
+| label raster coloured (RGBA) | 20.7 | 28.8 |
+| OpenCV `findContours` (tree, all points), direct | 4.0 | 450.7 |
+| `opencv.imgproc.find_contours` node | 11.4 | 828.0 |
+
+| Points | build a `std.polygon` | approxPolyDP direct / node | convexHull | minAreaRect | fitEllipse | moments + Hu |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.016 | 0.002 / 0.026 | 0.003 / 0.026 | 0.005 / 0.011 | 0.006 / 0.012 | 0.001 / 0.007 |
+| 1 000 | 0.17 | 0.016 / 0.086 | 0.036 / 0.24 | 0.045 / 0.092 | 0.049 / 0.096 | 0.005 / 0.055 |
+| 10 000 | 1.7 | 0.14 / 0.68 | 0.52 / 2.8 | 0.70 / 1.2 | 0.49 / 1.0 | 0.045 / 0.55 |
+| 100 000 | 22.6 | 1.4 / 8.6 | 6.6 / 19.2 | 7.4 / 15.7 | 10.9 / 18.8 | 0.44 / 7.8 |
+
+What the numbers say:
+
+- The native work is a small part of the node time when results are many
+  or long: a `std.polygon` costs about 0.2 µs per vertex to build and as
+  much to read, because every vertex is a structure value with its frame.
+  The connected-components node spends most of its time building three
+  typed lists per region (131 657 regions), and Blob Analysis most of its
+  time building outlines.
+- Renumbering OpenCV's labels to scan order costs one pass over the label
+  image (part of the 24.7 − 10.0 ms with 24 discs, together with lending
+  and copying the labels out).
+- For workflows with very many regions or very long contours, a compact
+  geometry storage (one buffer of coordinates per polygon) is justified by
+  these measurements. It is not implemented yet: it changes how geometry
+  values are stored in `ov-core` and needs its own decision. Until then,
+  filter regions early (area, border) and approximate long contours before
+  further geometry.

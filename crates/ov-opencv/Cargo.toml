@@ -31,3 +31,7 @@ workspace = true
 [[example]]
 name = "interop_bench"
 required-features = ["native"]
+
+[[example]]
+name = "segmentation_bench"
+required-features = ["native"]
