@@ -3,6 +3,7 @@
 //! A regular extension: it depends only on `ov-core` and registers its nodes
 //! through the same [`Extension`] contract available to third parties.
 
+pub mod caliper;
 mod collections;
 mod control;
 pub mod drawing;
@@ -71,6 +72,7 @@ impl Extension for StdExtension {
         features::register(registrar)?;
         pattern::register(registrar)?;
         shape_match::register(registrar)?;
+        caliper::register(registrar)?;
         Ok(())
     }
 }

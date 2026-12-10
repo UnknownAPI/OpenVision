@@ -1,0 +1,1723 @@
+//! Calipers: edges along a line, measured across a band.
+//!
+//! A caliper is an oriented rectangle (`std.rotated_rectangle`): its width
+//! axis is the search direction, its height the projection width. The
+//! image is sampled bilinearly on a grid of the rectangle (Sample Step
+//! along, Projection Step across); each position's samples are averaged
+//! (the projection), the profile smoothed by a Gaussian (Smoothing, σ in
+//! pixels) and differentiated by central differences (gray levels per
+//! pixel). Edges are local extrema of the gradient of at least Minimum
+//! Contrast, of the asked transition, located to a fraction of a sample by
+//! a parabola through the extremum and its neighbours.
+//!
+//! Positive gradient = dark to light in the search direction. Distances are
+//! measured from the start of the rectangle (its edge at −width / 2), in
+//! pixels of the image. A region given in a fixture's frame is placed
+//! through the fixture.
+
+use ov_core::{
+    Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
+    PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value,
+    VariantId, core_types, stateless,
+};
+
+use crate::fixtures::{FIXTURE, Fixture};
+use crate::geometry::{P, POINT, ROTATED_RECTANGLE, as_p};
+use crate::measure::{CALIBRATION, Calibration, pixel_unit};
+use crate::pattern::{f, field, number, optional, text};
+use crate::quantities::{ANGLE, PIXEL_LENGTH, degrees_value};
+
+pub const EDGE: TypeId = TypeId::from_static("std.caliper_edge");
+pub const PAIR: TypeId = TypeId::from_static("std.edge_pair");
+pub const PROFILE: TypeId = TypeId::from_static("std.caliper_profile");
+pub const TRANSITION: TypeId = TypeId::from_static("std.edge_transition");
+pub const SELECTION: TypeId = TypeId::from_static("std.edge_selection");
+pub const PAIR_SELECTION: TypeId = TypeId::from_static("std.pair_selection");
+pub const BORDER: TypeId = TypeId::from_static("std.caliper_border");
+pub const STATUS: TypeId = TypeId::from_static("std.caliper_status");
+pub const SUBPIXEL: TypeId = TypeId::from_static("std.subpixel_method");
+
+const CATEGORY: &str = "Calipers";
+/// Most samples along one caliper, and in total.
+const MAX_SAMPLES: usize = 100_000;
+const MAX_GRID: usize = 4_000_000;
+
+// ---------------------------------------------------------------- geometry
+
+/// The caliper in pixel coordinates of the image (continuous: pixel i
+/// covers [i, i + 1)).
+#[derive(Clone, Copy, Debug)]
+struct Placed {
+    /// The start of the search line (centre of the rectangle's start edge).
+    start: P,
+    /// Unit search direction.
+    along: P,
+    /// Unit direction across (a quarter turn after `along`).
+    across: P,
+    length: f64,
+    width: f64,
+}
+
+impl Placed {
+    fn at(&self, t: f64, s: f64) -> P {
+        self.start
+            .add(self.along.scale(t))
+            .add(self.across.scale(s))
+    }
+}
+
+/// The rectangle placed in the image's pixels: through the fixture when
+/// given, then through the image's pixel mapping (a similarity).
+fn place(
+    region: &Value,
+    fixture: Option<&Fixture>,
+    image: &Image,
+) -> Result<(Placed, Affine2), NodeError> {
+    let center = field(region, "center")?;
+    let frame = text(field(center, "frame")?)?;
+    let c = as_p(center)?;
+    let length = number(field(region, "width")?)?;
+    let width = number(field(region, "height")?)?;
+    let theta = field(region, "angle")?
+        .as_quantity()
+        .map(|a| a.base_value())
+        .ok_or_else(|| NodeError::internal("the rectangle has no angle"))?;
+    if !(length.is_finite() && width.is_finite() && length > 0.0 && width >= 0.0) {
+        return Err(NodeError::invalid_input(
+            "the caliper needs a positive length (width) and a non-negative projection width \
+             (height)",
+        )
+        .with_code("invalid-region"));
+    }
+    let (sin, cos) = theta.sin_cos();
+    let (mut c, mut u, mut scale) = (c, P { x: cos, y: sin }, 1.0);
+    match fixture {
+        Some(fixture) => {
+            let pose = fixture.pose_for(image)?;
+            c = pose.point(c);
+            u = pose.vector(u).scale(1.0 / pose.scale);
+            scale = pose.scale;
+        }
+        None if frame == image.frame() => {}
+        None => {
+            return Err(NodeError::invalid_input(format!(
+                "the caliper is in frame `{frame}` but the image is in `{}`; give the fixture \
+                 that places it",
+                image.frame()
+            ))
+            .with_code("frame-mismatch"));
+        }
+    }
+    let to_frame = image.spatial().to_frame;
+    let back = to_frame.inverse().ok_or_else(|| {
+        NodeError::invalid_input("the image's pixel mapping is degenerate")
+            .with_code("pixel-mapping-unsupported")
+    })?;
+    // Frame → pixels: only similarities keep a rectangle a rectangle.
+    let similarity = (back.a - back.d).abs() < 1e-9 && (back.b + back.c).abs() < 1e-9;
+    if !similarity {
+        return Err(NodeError::invalid_input(
+            "the image's pixels are not squares of its frame; calipers need a similarity",
+        )
+        .with_code("pixel-mapping-unsupported"));
+    }
+    let k = (back.a * back.d - back.b * back.c).abs().sqrt();
+    let (cx, cy) = back.apply(c.x, c.y);
+    let along = P {
+        x: back.a * u.x + back.b * u.y,
+        y: back.c * u.x + back.d * u.y,
+    }
+    .scale(1.0 / k);
+    let across = P {
+        x: -along.y,
+        y: along.x,
+    };
+    let (length, width) = (length * scale * k, width * scale * k);
+    let start = P { x: cx, y: cy }.sub(along.scale(length / 2.0));
+    Ok((
+        Placed {
+            start,
+            along,
+            across,
+            length,
+            width,
+        },
+        to_frame,
+    ))
+}
+
+// ----------------------------------------------------------------- profile
+
+struct Profile {
+    step: f64,
+    /// Projected values (`None`: no sample inside the image).
+    raw: Vec<Option<f64>>,
+    smoothed: Vec<Option<f64>>,
+    /// Gray levels per pixel; `None` where a neighbour is missing.
+    gradient: Vec<Option<f64>>,
+    /// Samples outside the image (clipped).
+    outside: usize,
+}
+
+/// Bilinear value at continuous pixel coordinates, `None` outside the
+/// pixel centres' hull.
+fn bilinear(image: &Image, p: P) -> Option<f64> {
+    let (x, y) = (p.x - 0.5, p.y - 0.5);
+    let (w, h) = (image.width() as usize, image.height() as usize);
+    if x < -1e-9 || y < -1e-9 || x > (w - 1) as f64 + 1e-9 || y > (h - 1) as f64 + 1e-9 {
+        return None;
+    }
+    let (x0, y0) = (
+        (x.floor().max(0.0) as usize).min(w.saturating_sub(2)),
+        (y.floor().max(0.0) as usize).min(h.saturating_sub(2)),
+    );
+    let (fx, fy) = (x - x0 as f64, y - y0 as f64);
+    let at = |xx: usize, yy: usize| f64::from(image.row(yy.min(h - 1))[xx.min(w - 1)]);
+    let top = at(x0, y0) * (1.0 - fx) + at(x0 + 1, y0) * fx;
+    let bottom = at(x0, y0 + 1) * (1.0 - fx) + at(x0 + 1, y0 + 1) * fx;
+    Some(top * (1.0 - fy) + bottom * fy)
+}
+
+fn gaussian(values: &[Option<f64>], sigma: f64) -> Vec<Option<f64>> {
+    if sigma <= 0.0 {
+        return values.to_vec();
+    }
+    let radius = (3.0 * sigma).ceil() as isize;
+    let weights: Vec<f64> = (-radius..=radius)
+        .map(|i| (-(i as f64).powi(2) / (2.0 * sigma * sigma)).exp())
+        .collect();
+    (0..values.len())
+        .map(|i| {
+            values[i]?;
+            let (mut sum, mut total) = (0.0, 0.0);
+            for (k, w) in weights.iter().enumerate() {
+                let j = i as isize + k as isize - radius;
+                if j < 0 || j as usize >= values.len() {
+                    continue;
+                }
+                if let Some(v) = values[j as usize] {
+                    sum += w * v;
+                    total += w;
+                }
+            }
+            (total > 0.0).then(|| sum / total)
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Border {
+    Clip,
+    RequireInside,
+}
+
+fn profile(
+    image: &Image,
+    placed: &Placed,
+    step: f64,
+    projection_step: f64,
+    smoothing: f64,
+    border: Border,
+) -> Result<Profile, NodeError> {
+    let n = (placed.length / step).floor() as usize + 1;
+    let m = if placed.width <= 0.0 {
+        1
+    } else {
+        (placed.width / projection_step).floor() as usize + 1
+    };
+    if n > MAX_SAMPLES || n * m > MAX_GRID {
+        return Err(NodeError::invalid_input(format!(
+            "the caliper needs {n} × {m} samples, more than {MAX_GRID}; use larger steps"
+        ))
+        .with_code("too-many-samples"));
+    }
+    let offsets: Vec<f64> = (0..m)
+        .map(|j| {
+            if m == 1 {
+                0.0
+            } else {
+                -placed.width / 2.0 + placed.width * j as f64 / (m - 1) as f64
+            }
+        })
+        .collect();
+    let mut outside = 0;
+    let mut raw = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f64 * step;
+        let (mut sum, mut count) = (0.0, 0usize);
+        for &s in &offsets {
+            match bilinear(image, placed.at(t, s)) {
+                Some(v) => {
+                    sum += v;
+                    count += 1;
+                }
+                None => outside += 1,
+            }
+        }
+        raw.push((count > 0).then(|| sum / count as f64));
+    }
+    if outside > 0 && border == Border::RequireInside {
+        return Err(NodeError::invalid_input(format!(
+            "{outside} of the caliper's {} samples are outside the {}×{} image",
+            n * m,
+            image.width(),
+            image.height()
+        ))
+        .with_code("roi-outside-image"));
+    }
+    if raw.iter().all(Option::is_none) {
+        return Err(
+            NodeError::invalid_input("the caliper lies entirely outside the image")
+                .with_code("roi-outside-image"),
+        );
+    }
+    let smoothed = gaussian(&raw, smoothing / step);
+    let gradient = (0..n)
+        .map(|i| {
+            if i == 0 || i + 1 >= n {
+                return None;
+            }
+            Some((smoothed[i + 1]? - smoothed[i - 1]?) / (2.0 * step))
+        })
+        .collect();
+    Ok(Profile {
+        step,
+        raw,
+        smoothed,
+        gradient,
+        outside,
+    })
+}
+
+// ------------------------------------------------------------------- edges
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Transition {
+    DarkToLight,
+    LightToDark,
+    Either,
+}
+
+impl Transition {
+    fn read(variant: &str) -> Transition {
+        match variant {
+            "dark_to_light" => Transition::DarkToLight,
+            "light_to_dark" => Transition::LightToDark,
+            _ => Transition::Either,
+        }
+    }
+
+    fn accepts(self, gradient: f64) -> bool {
+        match self {
+            Transition::DarkToLight => gradient > 0.0,
+            Transition::LightToDark => gradient < 0.0,
+            Transition::Either => gradient != 0.0,
+        }
+    }
+}
+
+/// An edge on the profile: distance from the start (pixels) and the
+/// gradient there (signed, gray levels per pixel).
+#[derive(Clone, Copy, Debug)]
+struct Edge {
+    distance: f64,
+    contrast: f64,
+}
+
+/// Every local extremum of the gradient of at least `min_contrast`, with
+/// either sign, in order along the caliper.
+fn candidates(profile: &Profile, min_contrast: f64, method: Subpixel) -> Vec<Edge> {
+    let g = &profile.gradient;
+    let mut edges = Vec::new();
+    for i in 1..g.len().saturating_sub(1) {
+        let (Some(a), Some(b), Some(c)) = (g[i - 1], g[i], g[i + 1]) else {
+            continue;
+        };
+        if b.abs() < min_contrast {
+            continue;
+        }
+        // A plateau counts once (at its first sample).
+        let peak = if b > 0.0 {
+            b > a && b >= c
+        } else {
+            b < a && b <= c
+        };
+        if !peak {
+            continue;
+        }
+        let delta = locate(g, i, method);
+        edges.push(Edge {
+            distance: (i as f64 + delta) * profile.step,
+            contrast: b,
+        });
+    }
+    edges
+}
+
+/// How an edge is placed between samples.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Subpixel {
+    /// A parabola through the gradient's extremum and its neighbours.
+    Parabola,
+    /// A parabola through the logarithm of the gradient (exact for a
+    /// Gaussian-shaped gradient, i.e. a blurred step).
+    Gaussian,
+    /// The centroid of the gradient over the extremum's lobe.
+    Centroid,
+}
+
+impl Subpixel {
+    fn read(variant: &str) -> Subpixel {
+        match variant {
+            "parabola" => Subpixel::Parabola,
+            "gaussian" => Subpixel::Gaussian,
+            _ => Subpixel::Centroid,
+        }
+    }
+}
+
+/// The offset (in samples, within ±0.5 for the parabolas) of the edge from
+/// sample `i`, a gradient extremum with both neighbours present.
+fn locate(g: &[Option<f64>], i: usize, method: Subpixel) -> f64 {
+    let at = |k: usize| g[k].map_or(0.0, f64::abs);
+    let (a, b, c) = (at(i - 1), at(i), at(i + 1));
+    let parabola = |a: f64, b: f64, c: f64| {
+        let d = a - 2.0 * b + c;
+        if d < 0.0 {
+            (0.5 * (a - c) / d).clamp(-0.5, 0.5)
+        } else {
+            0.0
+        }
+    };
+    match method {
+        Subpixel::Parabola => parabola(a, b, c),
+        Subpixel::Gaussian if a > 0.0 && c > 0.0 && b > 0.0 => parabola(a.ln(), b.ln(), c.ln()),
+        Subpixel::Gaussian => parabola(a, b, c),
+        Subpixel::Centroid => {
+            // The lobe: samples of the same sign, falling away from the
+            // extremum, above a tenth of it.
+            let sign = g[i].map_or(0.0, f64::signum);
+            let value = |k: usize| g[k].map_or(0.0, |v| (v * sign).max(0.0));
+            let floor = 0.1 * b;
+            let (mut sum, mut moment) = (b - floor, 0.0);
+            let mut k = i;
+            while k > 0 && value(k - 1) > floor && value(k - 1) <= value(k) {
+                k -= 1;
+                let w = value(k) - floor;
+                sum += w;
+                moment += w * (k as f64 - i as f64);
+            }
+            let mut k = i;
+            while k + 1 < g.len() && value(k + 1) > floor && value(k + 1) <= value(k) {
+                k += 1;
+                let w = value(k) - floor;
+                sum += w;
+                moment += w * (k as f64 - i as f64);
+            }
+            if sum > 0.0 { moment / sum } else { 0.0 }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Selection {
+    First,
+    Last,
+    Strongest,
+    Closest,
+    All,
+}
+
+impl Selection {
+    fn read(variant: &str) -> Selection {
+        match variant {
+            "first" => Selection::First,
+            "last" => Selection::Last,
+            "closest" => Selection::Closest,
+            "all" => Selection::All,
+            _ => Selection::Strongest,
+        }
+    }
+}
+
+fn select(edges: &[Edge], selection: Selection, expected: f64, limit: usize) -> Vec<Edge> {
+    let pick = |e: Option<&Edge>| e.copied().into_iter().collect::<Vec<_>>();
+    match selection {
+        Selection::First => pick(edges.first()),
+        Selection::Last => pick(edges.last()),
+        Selection::Strongest => pick(
+            edges
+                .iter()
+                .max_by(|a, b| a.contrast.abs().total_cmp(&b.contrast.abs())),
+        ),
+        Selection::Closest => pick(edges.iter().min_by(|a, b| {
+            (a.distance - expected)
+                .abs()
+                .total_cmp(&(b.distance - expected).abs())
+        })),
+        Selection::All => edges.iter().take(limit).copied().collect(),
+    }
+}
+
+// ------------------------------------------------------------------ values
+
+struct Context {
+    placed: Placed,
+    to_frame: Affine2,
+    frame: String,
+}
+
+impl Context {
+    fn point(&self, distance: f64) -> Value {
+        let p = self.placed.at(distance, 0.0);
+        let (x, y) = self.to_frame.apply(p.x, p.y);
+        point_value(x, y, &self.frame)
+    }
+
+    /// The search direction in the image's frame, radians.
+    fn direction(&self) -> f64 {
+        let d = self.placed.along;
+        let (x, y) = (
+            self.to_frame.a * d.x + self.to_frame.b * d.y,
+            self.to_frame.c * d.x + self.to_frame.d * d.y,
+        );
+        y.atan2(x)
+    }
+
+    fn edge(&self, e: &Edge) -> Value {
+        Value::structure(
+            EDGE,
+            vec![
+                f("position", self.point(e.distance)),
+                f("distance", Value::Float(e.distance)),
+                f("contrast", Value::Float(e.contrast)),
+                f(
+                    "transition",
+                    Value::enumeration(
+                        TRANSITION,
+                        VariantId::from_static(if e.contrast > 0.0 {
+                            "dark_to_light"
+                        } else {
+                            "light_to_dark"
+                        }),
+                    ),
+                ),
+                f("direction", degrees_value(self.direction())),
+                f("half_width", Value::Float(self.placed.width / 2.0)),
+            ],
+        )
+    }
+
+    fn profile(&self, p: &Profile) -> Result<Value, NodeError> {
+        let floats = |v: &[Option<f64>]| {
+            Value::list(
+                core_types::FLOAT.into(),
+                v.iter()
+                    .map(|x| Value::Float(x.unwrap_or(f64::NAN)))
+                    .collect(),
+            )
+            .map_err(|e| NodeError::internal(e.to_string()))
+        };
+        Ok(Value::structure(
+            PROFILE,
+            vec![
+                f("start", self.point(0.0)),
+                f("end", self.point(self.placed.length)),
+                f("step", Value::Float(p.step)),
+                f("raw", floats(&p.raw)?),
+                f("smoothed", floats(&p.smoothed)?),
+                f("gradient", floats(&p.gradient)?),
+                f("outside", Value::Int(p.outside as i64)),
+            ],
+        ))
+    }
+}
+
+fn point_value(x: f64, y: f64, frame: &str) -> Value {
+    Value::structure(
+        POINT,
+        vec![
+            f("x", Value::Float(x)),
+            f("y", Value::Float(y)),
+            f("frame", Value::String(frame.into())),
+        ],
+    )
+}
+
+fn status(id: &'static str) -> Value {
+    Value::enumeration(STATUS, VariantId::from_static(id))
+}
+
+fn float_input(ctx: &ExecContext<'_>, port: &str, min: f64, max: f64) -> Result<f64, NodeError> {
+    let v: f64 = ctx.input(port)?;
+    if !(min..=max).contains(&v) {
+        return Err(
+            NodeError::invalid_input(format!("`{port}` is {v}, outside {min} to {max}"))
+                .with_code("value-out-of-range"),
+        );
+    }
+    Ok(v)
+}
+
+/// What every caliper node reads first: the image, the placed region and
+/// the profile.
+fn measure(ctx: &ExecContext<'_>) -> Result<(Context, Profile), NodeError> {
+    let image: Image = ctx.input("image")?;
+    if image.format() != PixelFormat::Gray8 {
+        return Err(NodeError::invalid_input(format!(
+            "the image is {:?}; calipers read gray8",
+            image.format()
+        ))
+        .with_code("unsupported-format"));
+    }
+    let fixture = match optional(ctx.input_value("fixture")?) {
+        Some(v) => Some(Fixture::read(v).map_err(NodeError::internal)?),
+        None => None,
+    };
+    let (placed, to_frame) = place(ctx.input_value("region")?, fixture.as_ref(), &image)?;
+    let step = float_input(ctx, "sample_step", 0.05, 100.0)?;
+    let projection_step = float_input(ctx, "projection_step", 0.05, 100.0)?;
+    let smoothing = float_input(ctx, "smoothing", 0.0, 100.0)?;
+    let border = match ctx.input_variant("border")? {
+        "require_inside" => Border::RequireInside,
+        _ => Border::Clip,
+    };
+    let profile = profile(&image, &placed, step, projection_step, smoothing, border)?;
+    Ok((
+        Context {
+            placed,
+            to_frame,
+            frame: image.frame().to_owned(),
+        },
+        profile,
+    ))
+}
+
+fn find_edges(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let (context, profile) = measure(ctx)?;
+    let min_contrast = float_input(ctx, "min_contrast", 0.0, 1e6)?;
+    let subpixel = Subpixel::read(ctx.input_variant("subpixel")?);
+    let transition = Transition::read(ctx.input_variant("transition")?);
+    let selection = Selection::read(ctx.input_variant("selection")?);
+    let expected: f64 = ctx.input("expected")?;
+    let limit: i64 = ctx.input("max_edges")?;
+    if !(1..=10_000).contains(&limit) {
+        return Err(
+            NodeError::invalid_input("Maximum Edges is outside 1 to 10000")
+                .with_code("value-out-of-range"),
+        );
+    }
+    let all = candidates(&profile, min_contrast, subpixel);
+    let fitting: Vec<Edge> = all
+        .iter()
+        .copied()
+        .filter(|e| transition.accepts(e.contrast))
+        .collect();
+    let chosen = select(&fitting, selection, expected, limit as usize);
+    let state = if !chosen.is_empty() {
+        "found"
+    } else if !all.is_empty() {
+        "wrong_transition"
+    } else {
+        "no_edge"
+    };
+    let edges: Vec<Value> = chosen.iter().map(|e| context.edge(e)).collect();
+    let candidates: Vec<Value> = all.iter().map(|e| context.edge(e)).collect();
+    let first = match edges.first() {
+        Some(e) => Value::some(e.clone()),
+        None => Value::none(EDGE.into()),
+    };
+    let list =
+        |v: Vec<Value>| Value::list(EDGE.into(), v).map_err(|e| NodeError::internal(e.to_string()));
+    ctx.set_output("count", Value::Int(edges.len() as i64))?;
+    ctx.set_output("found", Value::Bool(!edges.is_empty()))?;
+    ctx.set_output("edge", first)?;
+    ctx.set_output("edges", list(edges)?)?;
+    ctx.set_output("candidates", list(candidates)?)?;
+    ctx.set_output("status", status(state))?;
+    ctx.set_output("profile", context.profile(&profile)?)
+}
+
+// ------------------------------------------------------------------- pairs
+
+#[derive(Clone, Copy)]
+struct Pair {
+    first: Edge,
+    second: Edge,
+}
+
+impl Pair {
+    fn width(&self) -> f64 {
+        self.second.distance - self.first.distance
+    }
+
+    /// The weaker of the two edges.
+    fn strength(&self) -> f64 {
+        self.first.contrast.abs().min(self.second.contrast.abs())
+    }
+}
+
+fn find_pair(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let (context, profile) = measure(ctx)?;
+    let min_contrast = float_input(ctx, "min_contrast", 0.0, 1e6)?;
+    let subpixel = Subpixel::read(ctx.input_variant("subpixel")?);
+    let first_kind = Transition::read(ctx.input_variant("first")?);
+    let second_kind = Transition::read(ctx.input_variant("second")?);
+    let min_width = float_input(ctx, "min_width", 0.0, 1e6)?;
+    let max_width = float_input(ctx, "max_width", 0.0, 1e6)?;
+    let nominal: f64 = ctx.input("nominal")?;
+    if max_width < min_width {
+        return Err(
+            NodeError::invalid_input("Maximum Width is below Minimum Width")
+                .with_code("invalid-range"),
+        );
+    }
+    let selection = ctx.input_variant("selection")?.to_owned();
+    let all = candidates(&profile, min_contrast, subpixel);
+    let firsts: Vec<Edge> = all
+        .iter()
+        .copied()
+        .filter(|e| first_kind.accepts(e.contrast))
+        .collect();
+    let seconds: Vec<Edge> = all
+        .iter()
+        .copied()
+        .filter(|e| second_kind.accepts(e.contrast))
+        .collect();
+    let mut pairs = Vec::new();
+    for a in &firsts {
+        for b in &seconds {
+            let pair = Pair {
+                first: *a,
+                second: *b,
+            };
+            let w = pair.width();
+            // Never a zero width: the second edge lies after the first.
+            if w > 0.0 && w >= min_width && w <= max_width {
+                pairs.push(pair);
+            }
+        }
+    }
+    let chosen = match selection.as_str() {
+        "closest" => pairs.iter().min_by(|a, b| {
+            (a.width() - nominal)
+                .abs()
+                .total_cmp(&(b.width() - nominal).abs())
+        }),
+        "first" => pairs.iter().min_by(|a, b| {
+            a.first
+                .distance
+                .total_cmp(&b.first.distance)
+                .then(a.width().total_cmp(&b.width()))
+        }),
+        "last" => pairs.iter().max_by(|a, b| {
+            a.second
+                .distance
+                .total_cmp(&b.second.distance)
+                .then(b.width().total_cmp(&a.width()))
+        }),
+        "widest" => pairs.iter().max_by(|a, b| a.width().total_cmp(&b.width())),
+        "narrowest" => pairs.iter().min_by(|a, b| a.width().total_cmp(&b.width())),
+        _ => pairs
+            .iter()
+            .max_by(|a, b| a.strength().total_cmp(&b.strength())),
+    }
+    .copied();
+    let state = match &chosen {
+        Some(_) => "found",
+        None if firsts.is_empty() && seconds.is_empty() && all.is_empty() => "no_edge",
+        None if firsts.is_empty() => "missing_first",
+        None if seconds.is_empty() => "missing_second",
+        None => "no_pair_in_range",
+    };
+    let px = pixel_unit(&PIXEL_LENGTH, "px")?;
+    let calibration = match optional(ctx.input_value("calibration")?) {
+        Some(v) => {
+            let c = Calibration::read(v).map_err(NodeError::internal)?;
+            c.check(&context.frame)?;
+            Some(c)
+        }
+        None => None,
+    };
+    let (pair_value, width, length) = match chosen {
+        Some(p) => {
+            // The width in the image's frame (pixels of the frame).
+            let scale = (context.to_frame.a * context.to_frame.d
+                - context.to_frame.b * context.to_frame.c)
+                .abs()
+                .sqrt();
+            let w = p.width() * scale;
+            let value = Value::structure(
+                PAIR,
+                vec![
+                    f("first", context.edge(&p.first)),
+                    f("second", context.edge(&p.second)),
+                    f("width", Value::quantity(PIXEL_LENGTH, w, &px)),
+                    f(
+                        "center",
+                        context.point((p.first.distance + p.second.distance) / 2.0),
+                    ),
+                ],
+            );
+            (
+                Value::some(value),
+                Value::some(Value::quantity(PIXEL_LENGTH, w, &px)),
+                match &calibration {
+                    Some(c) => Value::some(c.length(w)),
+                    None => Value::none(crate::quantities::LENGTH.into()),
+                },
+            )
+        }
+        None => (
+            Value::none(PAIR.into()),
+            Value::none(PIXEL_LENGTH.into()),
+            Value::none(crate::quantities::LENGTH.into()),
+        ),
+    };
+    ctx.set_output("found", Value::Bool(chosen.is_some()))?;
+    ctx.set_output("pair", pair_value)?;
+    ctx.set_output("width", width)?;
+    ctx.set_output("length", length)?;
+    ctx.set_output("pairs", Value::Int(pairs.len() as i64))?;
+    ctx.set_output("status", status(state))?;
+    ctx.set_output(
+        "candidates",
+        Value::list(EDGE.into(), all.iter().map(|e| context.edge(e)).collect())
+            .map_err(|e| NodeError::internal(e.to_string()))?,
+    )?;
+    ctx.set_output("profile", context.profile(&profile)?)
+}
+
+// ---------------------------------------------------------------- overlays
+
+fn read_point(value: &Value) -> Result<(f64, f64, String), String> {
+    let x = number(field(value, "x").map_err(|e| e.message)?).map_err(|e| e.message)?;
+    let y = number(field(value, "y").map_err(|e| e.message)?).map_err(|e| e.message)?;
+    let frame = text(field(value, "frame").map_err(|e| e.message)?).map_err(|e| e.message)?;
+    Ok((x, y, frame))
+}
+
+/// A tick across the caliper at the edge.
+fn edge_shapes(value: &Value) -> Result<(String, Vec<Shape>), String> {
+    let (x, y, frame) = read_point(field(value, "position").map_err(|e| e.message)?)?;
+    let direction = field(value, "direction")
+        .map_err(|e| e.message)?
+        .as_quantity()
+        .map(|q| q.base_value())
+        .ok_or("no direction")?;
+    let half = number(field(value, "half_width").map_err(|e| e.message)?)
+        .map_err(|e| e.message)?
+        .max(2.0);
+    let (sin, cos) = direction.sin_cos();
+    let (ax, ay) = (-sin * half, cos * half);
+    Ok((
+        frame,
+        vec![
+            Shape::Polyline {
+                points: vec![[x - ax, y - ay], [x + ax, y + ay]],
+                closed: false,
+            },
+            Shape::Point { x, y },
+        ],
+    ))
+}
+
+fn edge_overlay(value: &Value) -> Result<Overlay, String> {
+    let (frame, shapes) = edge_shapes(value)?;
+    Ok(shapes
+        .into_iter()
+        .fold(Overlay::new(frame), |o, s| o.with_shape(s)))
+}
+
+fn pair_overlay(value: &Value) -> Result<Overlay, String> {
+    let (frame, a) = edge_shapes(field(value, "first").map_err(|e| e.message)?)?;
+    let (_, b) = edge_shapes(field(value, "second").map_err(|e| e.message)?)?;
+    let first = read_point(
+        field(field(value, "first").map_err(|e| e.message)?, "position").map_err(|e| e.message)?,
+    )?;
+    let second = read_point(
+        field(field(value, "second").map_err(|e| e.message)?, "position").map_err(|e| e.message)?,
+    )?;
+    let mut overlay = a
+        .into_iter()
+        .chain(b)
+        .fold(Overlay::new(frame), |o, s| o.with_shape(s));
+    overlay = overlay.with_shape(Shape::Polyline {
+        points: vec![[first.0, first.1], [second.0, second.1]],
+        closed: false,
+    });
+    Ok(overlay)
+}
+
+/// The search line with an arrow head.
+fn profile_overlay(value: &Value) -> Result<Overlay, String> {
+    let (x0, y0, frame) = read_point(field(value, "start").map_err(|e| e.message)?)?;
+    let (x1, y1, _) = read_point(field(value, "end").map_err(|e| e.message)?)?;
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let length = dx.hypot(dy).max(1e-9);
+    let (ux, uy) = (dx / length, dy / length);
+    let head = (length * 0.1).clamp(2.0, 8.0);
+    Ok(Overlay::new(frame)
+        .with_shape(Shape::Polyline {
+            points: vec![[x0, y0], [x1, y1]],
+            closed: false,
+        })
+        .with_shape(Shape::Polyline {
+            points: vec![
+                [x1 - head * (ux - 0.5 * uy), y1 - head * (uy + 0.5 * ux)],
+                [x1, y1],
+                [x1 - head * (ux + 0.5 * uy), y1 - head * (uy - 0.5 * ux)],
+            ],
+            closed: false,
+        }))
+}
+
+// ------------------------------------------------------------ registration
+
+fn def(id: &'static str, name: &str, ty: impl Into<Type>, description: &str) -> FieldDefinition {
+    FieldDefinition::new(FieldId::from_static(id), name, ty).with_description(description)
+}
+
+fn input(id: &'static str, name: &str, ty: impl Into<Type>) -> InputDefinition {
+    InputDefinition::new(PortId::from_static(id), name, ty)
+}
+
+fn float_in(id: &'static str, name: &str, default: f64) -> InputDefinition {
+    input(id, name, core_types::FLOAT).with_default(Literal::Float(default))
+}
+
+fn output(id: &'static str, name: &str, ty: impl Into<Type>) -> OutputDefinition {
+    OutputDefinition::new(PortId::from_static(id), name, ty)
+}
+
+fn variant(id: &'static str, name: &str, description: &str) -> EnumVariant {
+    EnumVariant::new(VariantId::from_static(id), name).with_description(description)
+}
+
+fn enum_in(id: &'static str, name: &str, ty: TypeId, default: &str) -> InputDefinition {
+    input(id, name, ty).with_default(Literal::String(default.into()))
+}
+
+/// Inputs shared by every caliper node.
+fn caliper_inputs(definition: NodeDefinition) -> NodeDefinition {
+    definition
+        .with_input(input("image", "Image", core_types::IMAGE))
+        .with_input(
+            input("region", "Caliper", ROTATED_RECTANGLE).with_description(
+                "Width: the search length, along the rectangle's angle; height: the projection \
+             width across it. In the image's frame or the fixture's.",
+            ),
+        )
+        .with_input(
+            input("fixture", "Fixture", Type::optional(FIXTURE.into()))
+                .with_default(Literal::Null)
+                .with_description("Places a caliper given in the fixture's frame."),
+        )
+        .with_input(
+            float_in("min_contrast", "Minimum Contrast", 10.0)
+                .with_description("Least gradient of an edge, gray levels per pixel."),
+        )
+        .with_input(
+            float_in("smoothing", "Smoothing", 1.0)
+                .with_description("Gaussian σ along the profile, pixels; 0: none."),
+        )
+        .with_input(
+            float_in("sample_step", "Sample Step", 0.5)
+                .with_description("Pixels between samples along the caliper.")
+                .advanced(),
+        )
+        .with_input(
+            float_in("projection_step", "Projection Step", 1.0)
+                .with_description("Pixels between the samples averaged across the caliper.")
+                .advanced(),
+        )
+        .with_input(enum_in("border", "Border", BORDER, "clip").advanced())
+        .with_input(enum_in("subpixel", "Subpixel", SUBPIXEL, "centroid").advanced())
+}
+
+fn register_types(r: &mut Registrar) {
+    r.register_type(TypeDefinition::enumeration(
+        TRANSITION,
+        "Edge Transition",
+        "Which way the gray value changes at an edge, in the caliper's search direction.",
+        vec![
+            variant("dark_to_light", "Dark to Light", "The value rises."),
+            variant("light_to_dark", "Light to Dark", "The value falls."),
+            variant("either", "Either", "Either way."),
+        ],
+    ));
+    r.register_type(TypeDefinition::enumeration(
+        SELECTION,
+        "Edge Selection",
+        "Which of the edges that qualify a caliper reports.",
+        vec![
+            variant("first", "First", "The one nearest the caliper's start."),
+            variant("last", "Last", "The one nearest its end."),
+            variant(
+                "strongest",
+                "Strongest",
+                "The one of largest contrast (the first of equals).",
+            ),
+            variant(
+                "closest",
+                "Closest to Expected",
+                "The one nearest Expected Distance from the start.",
+            ),
+            variant(
+                "all",
+                "All",
+                "All, in order along the caliper, at most Maximum Edges.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::enumeration(
+        PAIR_SELECTION,
+        "Pair Selection",
+        "Which of the edge pairs within the width range is reported.",
+        vec![
+            variant(
+                "strongest",
+                "Strongest",
+                "The pair whose weaker edge is strongest.",
+            ),
+            variant(
+                "closest",
+                "Closest to Nominal",
+                "The pair whose width is nearest Nominal Width.",
+            ),
+            variant(
+                "first",
+                "First",
+                "The pair starting nearest the caliper's start.",
+            ),
+            variant("last", "Last", "The pair ending nearest its end."),
+            variant("widest", "Widest", "The widest pair."),
+            variant("narrowest", "Narrowest", "The narrowest pair."),
+        ],
+    ));
+    r.register_type(TypeDefinition::enumeration(
+        SUBPIXEL,
+        "Subpixel Method",
+        "How an edge is placed between the samples of a caliper's gradient.",
+        vec![
+            variant(
+                "centroid",
+                "Centroid",
+                "The centroid of the gradient over the extremum's lobe (above a tenth of it); \
+                 the most accurate on blurred steps (docs/calipers.md).",
+            ),
+            variant(
+                "gaussian",
+                "Gaussian",
+                "A parabola through the logarithm of the gradient at the extremum and its \
+                 neighbours (exact for a Gaussian-blurred step).",
+            ),
+            variant(
+                "parabola",
+                "Parabola",
+                "A parabola through the gradient at the extremum and its neighbours.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::enumeration(
+        BORDER,
+        "Caliper Border",
+        "What a caliper does with samples outside the image.",
+        vec![
+            variant(
+                "clip",
+                "Clip",
+                "Leaves them out (counted in the profile's Outside).",
+            ),
+            variant(
+                "require_inside",
+                "Require Inside",
+                "Fails with `roi-outside-image`.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::enumeration(
+        STATUS,
+        "Caliper Status",
+        "Why a caliper found what it found. A failed run (bad input, a caliper outside the \
+         image with Require Inside) is an invalid result, not a status.",
+        vec![
+            variant("found", "Found", "An edge (or pair) was found."),
+            variant("no_edge", "No Edge", "Nothing reaches Minimum Contrast."),
+            variant(
+                "wrong_transition",
+                "Wrong Transition",
+                "Edges reach the contrast, none with the asked transition.",
+            ),
+            variant(
+                "missing_first",
+                "Missing First",
+                "No edge of the first transition.",
+            ),
+            variant(
+                "missing_second",
+                "Missing Second",
+                "No edge of the second transition.",
+            ),
+            variant(
+                "no_pair_in_range",
+                "No Pair in Range",
+                "Both kinds exist, but no pair has a width in the range.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::structure(
+        EDGE,
+        "Caliper Edge",
+        "An edge found by a caliper: where, how far along it, its contrast (signed gradient, \
+         gray levels per pixel: positive dark to light) and transition. Drawn as a tick across \
+         the caliper.",
+        vec![
+            def("position", "Position", POINT, "In the image's frame."),
+            def(
+                "distance",
+                "Distance",
+                core_types::FLOAT,
+                "From the caliper's start along it, image pixels.",
+            ),
+            def(
+                "contrast",
+                "Contrast",
+                core_types::FLOAT,
+                "Gradient at the edge, gray levels per pixel (signed).",
+            ),
+            def("transition", "Transition", TRANSITION, "Which way it goes."),
+            def(
+                "direction",
+                "Direction",
+                ANGLE,
+                "The caliper's search direction in the image's frame.",
+            ),
+            def(
+                "half_width",
+                "Half Width",
+                core_types::FLOAT,
+                "Half the projection width, for drawing.",
+            ),
+        ],
+    ));
+    r.register_type(TypeDefinition::structure(
+        PAIR,
+        "Edge Pair",
+        "Two edges of a caliper and the width between them (never zero: the second lies \
+         after the first).",
+        vec![
+            def(
+                "first",
+                "First",
+                EDGE,
+                "The edge nearer the caliper's start.",
+            ),
+            def("second", "Second", EDGE, "The other."),
+            def(
+                "width",
+                "Width",
+                PIXEL_LENGTH,
+                "Between them, in the image's frame.",
+            ),
+            def("center", "Center", POINT, "Halfway between them."),
+        ],
+    ));
+    r.register_type(TypeDefinition::structure(
+        PROFILE,
+        "Caliper Profile",
+        "What a caliper saw: the projected values, smoothed, and their gradient, one per \
+         sample from Start to End (NaN where no sample was inside the image).",
+        vec![
+            def("start", "Start", POINT, "The first sample, image frame."),
+            def("end", "End", POINT, "The end of the search line."),
+            def("step", "Step", core_types::FLOAT, "Pixels between samples."),
+            def(
+                "raw",
+                "Raw",
+                Type::list(core_types::FLOAT.into()),
+                "Projected gray values.",
+            ),
+            def(
+                "smoothed",
+                "Smoothed",
+                Type::list(core_types::FLOAT.into()),
+                "After the Gaussian.",
+            ),
+            def(
+                "gradient",
+                "Gradient",
+                Type::list(core_types::FLOAT.into()),
+                "Gray levels per pixel.",
+            ),
+            def(
+                "outside",
+                "Outside",
+                core_types::INT,
+                "Samples that fell outside the image.",
+            ),
+        ],
+    ));
+    r.register_overlay(OverlayDefinition::new(EDGE, edge_overlay));
+    r.register_overlay(OverlayDefinition::new(PAIR, pair_overlay));
+    r.register_overlay(OverlayDefinition::new(PROFILE, profile_overlay));
+}
+
+pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
+    register_types(r);
+    r.register_node(
+        caliper_inputs(
+            NodeDefinition::new(NodeTypeId::from_static("std.caliper.find_edges"), "Caliper")
+                .with_description(
+                    "Finds edges along an oriented rectangle of a gray8 image: samples \
+                     bilinearly, averages across (projection), smooths (Gaussian), \
+                     differentiates and takes the gradient extrema of at least Minimum \
+                     Contrast and of the asked Transition, to subpixel (parabola). Selection \
+                     picks first, last, strongest, closest to Expected Distance, or all. \
+                     Status says why nothing was found (`no_edge`, `wrong_transition`); \
+                     Candidates lists every extremum of either transition; Profile is what \
+                     the caliper saw. Codes: `frame-mismatch`, `roi-outside-image` (Border \
+                     Require Inside, or wholly outside), `too-many-samples`, \
+                     `pixel-mapping-unsupported`.",
+                )
+                .with_category(CATEGORY),
+        )
+        .with_input(enum_in("transition", "Transition", TRANSITION, "either"))
+        .with_input(enum_in("selection", "Selection", SELECTION, "strongest"))
+        .with_input(
+            float_in("expected", "Expected Distance", 0.0)
+                .with_description("From the start, pixels (Selection Closest)."),
+        )
+        .with_input(
+            input("max_edges", "Maximum Edges", core_types::INT)
+                .with_default(Literal::Int(16))
+                .with_description("Selection All.")
+                .advanced(),
+        )
+        .with_output(output("edge", "Edge", Type::optional(EDGE.into())))
+        .with_output(output("edges", "Edges", Type::list(EDGE.into())))
+        .with_output(output("found", "Found", core_types::BOOL))
+        .with_output(output("count", "Count", core_types::INT))
+        .with_output(output("status", "Status", STATUS))
+        .with_output(output("candidates", "Candidates", Type::list(EDGE.into())))
+        .with_output(output("profile", "Profile", PROFILE)),
+        stateless(find_edges),
+    );
+    r.register_node(
+        caliper_inputs(
+            NodeDefinition::new(
+                NodeTypeId::from_static("std.caliper.find_pair"),
+                "Edge Pair",
+            )
+            .with_description(
+                "Measures a width (part, gap, bead, slot) with a caliper: pairs an edge of \
+                     the First transition with a later edge of the Second, keeps pairs with a \
+                     width from Minimum to Maximum Width and reports one (Selection). Width \
+                     and Length (with a calibration of the image's frame) are absent when no \
+                     pair qualifies — never a zero width; Status says why (`missing_first`, \
+                     `missing_second`, `no_pair_in_range`, `no_edge`).",
+            )
+            .with_category(CATEGORY),
+        )
+        .with_input(enum_in("first", "First", TRANSITION, "dark_to_light"))
+        .with_input(enum_in("second", "Second", TRANSITION, "light_to_dark"))
+        .with_input(float_in("min_width", "Minimum Width", 0.0).with_description("Pixels."))
+        .with_input(float_in("max_width", "Maximum Width", 1e6).with_description("Pixels."))
+        .with_input(
+            float_in("nominal", "Nominal Width", 0.0)
+                .with_description("Pixels (Selection Closest)."),
+        )
+        .with_input(enum_in(
+            "selection",
+            "Selection",
+            PAIR_SELECTION,
+            "strongest",
+        ))
+        .with_input(
+            input(
+                "calibration",
+                "Calibration",
+                Type::optional(CALIBRATION.into()),
+            )
+            .with_default(Literal::Null)
+            .with_description("Of the image's frame: gives Length."),
+        )
+        .with_output(output("pair", "Pair", Type::optional(PAIR.into())))
+        .with_output(output(
+            "width",
+            "Width",
+            Type::optional(PIXEL_LENGTH.into()),
+        ))
+        .with_output(output(
+            "length",
+            "Length",
+            Type::optional(crate::quantities::LENGTH.into()),
+        ))
+        .with_output(output("found", "Found", core_types::BOOL))
+        .with_output(output("pairs", "Pairs", core_types::INT))
+        .with_output(output("status", "Status", STATUS))
+        .with_output(output("candidates", "Candidates", Type::list(EDGE.into())))
+        .with_output(output("profile", "Profile", PROFILE)),
+        stateless(find_pair),
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frames::TRANSFORM;
+    use crate::test_support::run_node;
+    use ov_core::PortId;
+
+    /// An image whose value at a point is `inside(x, y) ? hi : lo`,
+    /// integrated over each pixel: 64 × 64 samples where the pixel's corners
+    /// and centre disagree (edge positions true to 1/64 px), else uniform.
+    fn render(w: u32, h: u32, lo: f64, hi: f64, inside: impl Fn(f64, f64) -> bool) -> Image {
+        let mut data = Vec::with_capacity((w * h) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let (x0, y0) = (f64::from(x), f64::from(y));
+                let probes = [
+                    inside(x0, y0),
+                    inside(x0 + 1.0, y0),
+                    inside(x0, y0 + 1.0),
+                    inside(x0 + 1.0, y0 + 1.0),
+                    inside(x0 + 0.5, y0 + 0.5),
+                ];
+                let fraction = if probes.iter().all(|&p| p == probes[0]) {
+                    if probes[0] { 1.0 } else { 0.0 }
+                } else {
+                    let mut n = 0u32;
+                    for sy in 0..64 {
+                        for sx in 0..64 {
+                            if inside(
+                                x0 + (f64::from(sx) + 0.5) / 64.0,
+                                y0 + (f64::from(sy) + 0.5) / 64.0,
+                            ) {
+                                n += 1;
+                            }
+                        }
+                    }
+                    f64::from(n) / 4096.0
+                };
+                data.push((lo + (hi - lo) * fraction).round() as u8);
+            }
+        }
+        Image::from_vec(w, h, PixelFormat::Gray8, data).unwrap()
+    }
+
+    fn rect(cx: f64, cy: f64, length: f64, width: f64, degrees: f64, frame: &str) -> Value {
+        Value::structure(
+            ROTATED_RECTANGLE,
+            vec![
+                f("center", point_value(cx, cy, frame)),
+                f("width", Value::Float(length)),
+                f("height", Value::Float(width)),
+                f("angle", degrees_value(degrees.to_radians())),
+            ],
+        )
+    }
+
+    fn variant(ty: TypeId, id: &'static str) -> Value {
+        Value::enumeration(ty, VariantId::from_static(id))
+    }
+
+    fn out<'a>(o: &'a [(PortId, Value)], port: &str) -> &'a Value {
+        &o.iter().find(|(p, _)| p.as_str() == port).unwrap().1
+    }
+
+    fn state(o: &[(PortId, Value)]) -> String {
+        out(o, "status")
+            .as_enum()
+            .unwrap()
+            .variant()
+            .as_str()
+            .to_owned()
+    }
+
+    fn xy(edge: &Value) -> (f64, f64) {
+        let p = field(edge, "position").unwrap();
+        (
+            number(field(p, "x").unwrap()).unwrap(),
+            number(field(p, "y").unwrap()).unwrap(),
+        )
+    }
+
+    fn edges(o: &[(PortId, Value)]) -> Vec<(f64, f64)> {
+        out(o, "edges")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(xy)
+            .collect()
+    }
+
+    fn caliper(
+        image: &Image,
+        region: Value,
+        extra: &[(&'static str, Value)],
+    ) -> Vec<(PortId, Value)> {
+        let mut inputs = vec![("image", Value::Image(image.clone())), ("region", region)];
+        inputs.extend(extra.iter().cloned());
+        run_node("std.caliper.find_edges", &inputs).unwrap()
+    }
+
+    #[test]
+    fn a_step_edge_is_found_to_a_small_fraction_of_a_pixel() {
+        for e in [40.0, 40.25, 40.5, 40.73, 41.1] {
+            let image = render(80, 40, 30.0, 200.0, |x, _| x >= e);
+            let o = caliper(&image, rect(40.0, 20.0, 40.0, 10.0, 0.0, "image"), &[]);
+            assert_eq!(state(&o), "found");
+            let (x, y) = edges(&o)[0];
+            assert!((x - e).abs() < 0.025, "{x} for {e}");
+            assert!((y - 20.0).abs() < 1e-9);
+            let edge = &out(&o, "edges").as_list().unwrap().items()[0];
+            assert_eq!(
+                field(edge, "transition")
+                    .unwrap()
+                    .as_enum()
+                    .unwrap()
+                    .variant()
+                    .as_str(),
+                "dark_to_light"
+            );
+            // The gradient of a 170-level step, blurred by σ 1 px.
+            let contrast = number(field(edge, "contrast").unwrap()).unwrap();
+            assert!(contrast > 40.0 && contrast < 80.0, "{contrast}");
+        }
+    }
+
+    #[test]
+    #[ignore = "exploration: prints the error of each subpixel method"]
+    fn subpixel_methods_compared() {
+        for method in ["parabola", "gaussian", "centroid"] {
+            for sigma in [0.0, 0.5, 1.0, 2.0] {
+                for step in [0.25, 0.5, 1.0] {
+                    let mut worst = 0.0f64;
+                    let mut bias = 0.0;
+                    let n = 40;
+                    for k in 0..n {
+                        let e = 40.0 + k as f64 / n as f64;
+                        let image = render(80, 20, 30.0, 200.0, |x, _| x >= e);
+                        let o = caliper(
+                            &image,
+                            rect(40.3, 10.0, 40.0, 6.0, 0.0, "image"),
+                            &[
+                                ("subpixel", variant(SUBPIXEL, method)),
+                                ("smoothing", Value::Float(sigma)),
+                                ("sample_step", Value::Float(step)),
+                            ],
+                        );
+                        let d = edges(&o)[0].0 - e;
+                        worst = worst.max(d.abs());
+                        bias += d / n as f64;
+                    }
+                    println!("{method} σ {sigma} step {step}: worst {worst:.4} bias {bias:.4}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_turned_caliper_finds_a_turned_edge() {
+        // An edge through (50, 40) whose normal is at 37°.
+        let (s, c) = 37f64.to_radians().sin_cos();
+        let image = render(100, 80, 200.0, 40.0, |x, y| {
+            (x - 50.0) * c + (y - 40.0) * s >= 0.0
+        });
+        let o = caliper(&image, rect(48.0, 38.5, 30.0, 8.0, 37.0, "image"), &[]);
+        let (x, y) = edges(&o)[0];
+        let distance = (x - 50.0) * c + (y - 40.0) * s;
+        assert!(distance.abs() < 0.05, "{distance}");
+        let edge = &out(&o, "edges").as_list().unwrap().items()[0];
+        assert_eq!(
+            field(edge, "transition")
+                .unwrap()
+                .as_enum()
+                .unwrap()
+                .variant()
+                .as_str(),
+            "light_to_dark"
+        );
+    }
+
+    #[test]
+    fn transitions_and_selection_choose_among_edges() {
+        // Edges at 20 (up), 35 (down, stronger) and 50 (up).
+        let image = render(80, 30, 40.0, 0.0, |_, _| false);
+        let mut data = image.data().to_vec();
+        for y in 0..30 {
+            for x in 0..80usize {
+                data[y * 80 + x] = match x {
+                    0..20 => 40,
+                    20..35 => 200,
+                    35..50 => 20,
+                    _ => 120,
+                };
+            }
+        }
+        let image = Image::from_vec(80, 30, PixelFormat::Gray8, data).unwrap();
+        let region = || rect(40.0, 15.0, 70.0, 6.0, 0.0, "image");
+        let x_of = |o: &[(PortId, Value)]| edges(o).iter().map(|p| p.0).collect::<Vec<_>>();
+        let near = |v: &[f64], want: &[f64]| {
+            v.len() == want.len() && v.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.1)
+        };
+        let all = caliper(
+            &image,
+            region(),
+            &[("selection", variant(SELECTION, "all"))],
+        );
+        assert!(near(&x_of(&all), &[20.0, 35.0, 50.0]), "{:?}", x_of(&all));
+        let rising = caliper(
+            &image,
+            region(),
+            &[
+                ("selection", variant(SELECTION, "all")),
+                ("transition", variant(TRANSITION, "dark_to_light")),
+            ],
+        );
+        assert!(near(&x_of(&rising), &[20.0, 50.0]));
+        for (selection, want) in [("first", 20.0), ("last", 50.0), ("strongest", 35.0)] {
+            let o = caliper(
+                &image,
+                region(),
+                &[("selection", variant(SELECTION, selection))],
+            );
+            assert!(near(&x_of(&o), &[want]), "{selection}: {:?}", x_of(&o));
+        }
+        // Expected distance 18 from the start at x = 5 (x = 23): of the rising
+        // edges, the one at 20.
+        let closest = caliper(
+            &image,
+            region(),
+            &[
+                ("selection", variant(SELECTION, "closest")),
+                ("expected", Value::Float(18.0)),
+                ("transition", variant(TRANSITION, "dark_to_light")),
+            ],
+        );
+        assert!(near(&x_of(&closest), &[20.0]), "{:?}", x_of(&closest));
+        // Only a rise asked for where the only edge falls.
+        let falling = render(60, 20, 200.0, 30.0, |x, _| x >= 30.0);
+        let o = caliper(
+            &falling,
+            rect(30.0, 10.0, 40.0, 4.0, 0.0, "image"),
+            &[("transition", variant(TRANSITION, "dark_to_light"))],
+        );
+        assert_eq!(state(&o), "wrong_transition");
+        assert!(optional(out(&o, "edge")).is_none());
+        let flat = render(60, 20, 90.0, 90.0, |_, _| true);
+        assert_eq!(
+            state(&caliper(
+                &flat,
+                rect(30.0, 10.0, 40.0, 4.0, 0.0, "image"),
+                &[]
+            )),
+            "no_edge"
+        );
+    }
+
+    #[test]
+    fn the_profile_is_what_the_caliper_saw() {
+        let image = render(60, 20, 50.0, 150.0, |x, _| x >= 30.0);
+        let o = caliper(
+            &image,
+            rect(30.0, 10.0, 20.0, 4.0, 0.0, "image"),
+            &[
+                ("sample_step", Value::Float(1.0)),
+                ("smoothing", Value::Float(0.0)),
+            ],
+        );
+        let profile = out(&o, "profile");
+        let raw: Vec<f64> = field(profile, "raw")
+            .unwrap()
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|v| number(v).unwrap())
+            .collect();
+        // 21 samples from x = 20 to 40 (pixel centres at .5: bilinear).
+        assert_eq!(raw.len(), 21);
+        assert!((raw[0] - 50.0).abs() < 1e-9 && (raw[20] - 150.0).abs() < 1e-9);
+        assert!(
+            (raw[10] - 100.0).abs() < 1e-9,
+            "x = 30 lies between two pixel centres"
+        );
+        let gradient = field(profile, "gradient")
+            .unwrap()
+            .as_list()
+            .unwrap()
+            .items();
+        assert!(
+            number(&gradient[0]).unwrap().is_nan(),
+            "no neighbour before the first sample"
+        );
+        assert_eq!(number(field(profile, "outside").unwrap()).unwrap(), 0.0);
+    }
+
+    #[test]
+    fn samples_outside_the_image_are_clipped_or_refused() {
+        let image = render(40, 20, 30.0, 200.0, |x, _| x >= 20.0);
+        let region = || rect(10.0, 10.0, 40.0, 4.0, 0.0, "image");
+        let o = caliper(&image, region(), &[]);
+        assert_eq!(state(&o), "found");
+        assert!((edges(&o)[0].0 - 20.0).abs() < 0.05);
+        let outside = number(field(out(&o, "profile"), "outside").unwrap()).unwrap();
+        assert!(outside > 0.0);
+        let error = run_node(
+            "std.caliper.find_edges",
+            &[
+                ("image", Value::Image(image)),
+                ("region", region()),
+                ("border", variant(BORDER, "require_inside")),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("roi-outside-image"));
+    }
+
+    fn fixture(image: &Image, x: f64, y: f64, degrees: f64) -> Value {
+        let pose = Value::structure(
+            TRANSFORM,
+            vec![
+                f("from", Value::String("part".into())),
+                f("to", Value::String("image".into())),
+                f("x", Value::Float(x)),
+                f("y", Value::Float(y)),
+                f("angle", degrees_value(degrees.to_radians())),
+                f("scale", Value::Float(1.0)),
+            ],
+        );
+        run_node(
+            "std.fixture.found_in",
+            &[("pose", pose), ("image", Value::Image(image.clone()))],
+        )
+        .unwrap()
+        .remove(0)
+        .1
+    }
+
+    #[test]
+    fn a_caliper_in_a_fixture_s_frame_follows_the_part() {
+        // A part whose own x axis is turned 30°: an edge at u = 12 of it.
+        let (s, c) = 30f64.to_radians().sin_cos();
+        let (px, py) = (60.0, 45.0);
+        let image = render(120, 90, 40.0, 210.0, |x, y| {
+            let u = (x - px) * c + (y - py) * s;
+            u >= 12.0
+        });
+        let fixture = fixture(&image, px, py, 30.0);
+        let o = caliper(
+            &image,
+            rect(10.0, 0.0, 20.0, 6.0, 0.0, "part"),
+            &[("fixture", Value::some(fixture))],
+        );
+        let (x, y) = edges(&o)[0];
+        let u = (x - px) * c + (y - py) * s;
+        let v = -(x - px) * s + (y - py) * c;
+        assert!((u - 12.0).abs() < 0.05 && v.abs() < 1e-6, "({u}, {v})");
+        // Without the fixture the frames differ.
+        let error = run_node(
+            "std.caliper.find_edges",
+            &[
+                ("image", Value::Image(image)),
+                ("region", rect(10.0, 0.0, 20.0, 6.0, 0.0, "part")),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("frame-mismatch"));
+    }
+
+    fn pair(image: &Image, extra: &[(&'static str, Value)]) -> Vec<(PortId, Value)> {
+        let mut inputs = vec![
+            ("image", Value::Image(image.clone())),
+            ("region", rect(50.0, 15.0, 80.0, 8.0, 0.0, "image")),
+        ];
+        inputs.extend(extra.iter().cloned());
+        run_node("std.caliper.find_pair", &inputs).unwrap()
+    }
+
+    fn width(o: &[(PortId, Value)]) -> Option<f64> {
+        optional(out(o, "width")).map(|w| w.as_quantity().unwrap().magnitude())
+    }
+
+    #[test]
+    fn an_edge_pair_measures_a_width_and_never_a_zero_one() {
+        // A bright bar from 30.4 to 51.1 (20.7 wide) and one from 62 to 70.
+        let image = render(100, 30, 40.0, 200.0, |x, _| {
+            (30.4..51.1).contains(&x) || (62.0..70.0).contains(&x)
+        });
+        let strongest = pair(&image, &[]);
+        assert_eq!(state(&strongest), "found");
+        let both = number(out(&strongest, "pairs")).unwrap();
+        assert!(both >= 3.0, "{both}: (30,51), (30,70), (62,70)");
+        let nominal = pair(
+            &image,
+            &[
+                ("selection", variant(PAIR_SELECTION, "closest")),
+                ("nominal", Value::Float(20.0)),
+            ],
+        );
+        assert!(
+            (width(&nominal).unwrap() - 20.7).abs() < 0.06,
+            "{:?}",
+            width(&nominal)
+        );
+        let narrow = pair(
+            &image,
+            &[("selection", variant(PAIR_SELECTION, "narrowest"))],
+        );
+        assert!((width(&narrow).unwrap() - 8.0).abs() < 0.06);
+        // A range nothing fits: no width at all, not 0.
+        let none = pair(
+            &image,
+            &[
+                ("min_width", Value::Float(25.0)),
+                ("max_width", Value::Float(30.0)),
+            ],
+        );
+        assert_eq!(state(&none), "no_pair_in_range");
+        assert!(width(&none).is_none() && !matches!(out(&none, "found"), Value::Bool(true)));
+        // A dark gap is light-to-dark then dark-to-light: in this image the
+        // background between the bars (51.1 to 62).
+        let gap = pair(
+            &image,
+            &[
+                ("first", variant(TRANSITION, "light_to_dark")),
+                ("second", variant(TRANSITION, "dark_to_light")),
+            ],
+        );
+        assert!(
+            (width(&gap).unwrap() - 10.9).abs() < 0.06,
+            "{:?}",
+            width(&gap)
+        );
+        // A single edge: the second kind is missing.
+        let step = render(100, 30, 40.0, 200.0, |x, _| x >= 50.0);
+        assert_eq!(state(&pair(&step, &[])), "missing_second");
+    }
+
+    #[test]
+    fn a_calibrated_pair_gives_a_length() {
+        let image = render(100, 30, 40.0, 200.0, |x, _| (30.0..50.0).contains(&x));
+        let calibration: ov_core::Literal =
+            ov_core::serde_json::from_str(r#"{"pixel_size": {"value": 0.05, "unit": "mm"}}"#)
+                .unwrap();
+        let mut registry = ov_core::Registry::with_core().unwrap();
+        registry.load(&crate::StdExtension).unwrap();
+        let calibration = registry
+            .value_from_literal(&calibration, &CALIBRATION.into())
+            .unwrap();
+        let o = pair(&image, &[("calibration", Value::some(calibration))]);
+        let length = optional(out(&o, "length")).unwrap().as_quantity().unwrap();
+        assert!(
+            (length.base_value() - 0.001).abs() < 5e-6,
+            "{}",
+            length.base_value()
+        );
+    }
+}

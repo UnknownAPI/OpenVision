@@ -3301,6 +3301,398 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Calipers",
+        "description": "Finds edges along an oriented rectangle of a gray8 image: samples bilinearly, averages across (projection), smooths (Gaussian), differentiates and takes the gradient extrema of at least Minimum Contrast and of the asked Transition, to subpixel (parabola). Selection picks first, last, strongest, closest to Expected Distance, or all. Status says why nothing was found (`no_edge`, `wrong_transition`); Candidates lists every extremum of either transition; Profile is what the caliper saw. Codes: `frame-mismatch`, `roi-outside-image` (Border Require Inside, or wholly outside), `too-many-samples`, `pixel-mapping-unsupported`.",
+        "display_name": "Caliper",
+        "id": "std.caliper.find_edges",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Width: the search length, along the rectangle's angle; height: the projection width across it. In the image's frame or the fixture's.",
+            "display_name": "Caliper",
+            "id": "region",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "default": null,
+            "description": "Places a caliper given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "Gaussian σ along the profile, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along the caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across the caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "clip",
+            "description": "",
+            "display_name": "Border",
+            "id": "border",
+            "type": "std.caliper_border"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": "either",
+            "description": "",
+            "display_name": "Transition",
+            "id": "transition",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "strongest",
+            "description": "",
+            "display_name": "Selection",
+            "id": "selection",
+            "type": "std.edge_selection"
+          },
+          {
+            "default": 0.0,
+            "description": "From the start, pixels (Selection Closest).",
+            "display_name": "Expected Distance",
+            "id": "expected",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 16,
+            "description": "Selection All.",
+            "display_name": "Maximum Edges",
+            "id": "max_edges",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Edge",
+            "id": "edge",
+            "type": {
+              "args": [
+                "std.caliper_edge"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Edges",
+            "id": "edges",
+            "type": {
+              "args": [
+                "std.caliper_edge"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Found",
+            "id": "found",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.caliper_status"
+          },
+          {
+            "description": "",
+            "display_name": "Candidates",
+            "id": "candidates",
+            "type": {
+              "args": [
+                "std.caliper_edge"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Profile",
+            "id": "profile",
+            "type": "std.caliper_profile"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Calipers",
+        "description": "Measures a width (part, gap, bead, slot) with a caliper: pairs an edge of the First transition with a later edge of the Second, keeps pairs with a width from Minimum to Maximum Width and reports one (Selection). Width and Length (with a calibration of the image's frame) are absent when no pair qualifies — never a zero width; Status says why (`missing_first`, `missing_second`, `no_pair_in_range`, `no_edge`).",
+        "display_name": "Edge Pair",
+        "id": "std.caliper.find_pair",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Width: the search length, along the rectangle's angle; height: the projection width across it. In the image's frame or the fixture's.",
+            "display_name": "Caliper",
+            "id": "region",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "default": null,
+            "description": "Places a caliper given in the fixture's frame.",
+            "display_name": "Fixture",
+            "id": "fixture",
+            "type": {
+              "args": [
+                "std.fixture"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 10.0,
+            "description": "Least gradient of an edge, gray levels per pixel.",
+            "display_name": "Minimum Contrast",
+            "id": "min_contrast",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "Gaussian σ along the profile, pixels; 0: none.",
+            "display_name": "Smoothing",
+            "id": "smoothing",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.5,
+            "description": "Pixels between samples along the caliper.",
+            "display_name": "Sample Step",
+            "id": "sample_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Pixels between the samples averaged across the caliper.",
+            "display_name": "Projection Step",
+            "id": "projection_step",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": "clip",
+            "description": "",
+            "display_name": "Border",
+            "id": "border",
+            "type": "std.caliper_border"
+          },
+          {
+            "advanced": true,
+            "default": "centroid",
+            "description": "",
+            "display_name": "Subpixel",
+            "id": "subpixel",
+            "type": "std.subpixel_method"
+          },
+          {
+            "default": "dark_to_light",
+            "description": "",
+            "display_name": "First",
+            "id": "first",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": "light_to_dark",
+            "description": "",
+            "display_name": "Second",
+            "id": "second",
+            "type": "std.edge_transition"
+          },
+          {
+            "default": 0.0,
+            "description": "Pixels.",
+            "display_name": "Minimum Width",
+            "id": "min_width",
+            "type": "core.float"
+          },
+          {
+            "default": 1000000.0,
+            "description": "Pixels.",
+            "display_name": "Maximum Width",
+            "id": "max_width",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "Pixels (Selection Closest).",
+            "display_name": "Nominal Width",
+            "id": "nominal",
+            "type": "core.float"
+          },
+          {
+            "default": "strongest",
+            "description": "",
+            "display_name": "Selection",
+            "id": "selection",
+            "type": "std.pair_selection"
+          },
+          {
+            "default": null,
+            "description": "Of the image's frame: gives Length.",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": {
+              "args": [
+                "std.calibration"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Pair",
+            "id": "pair",
+            "type": {
+              "args": [
+                "std.edge_pair"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Width",
+            "id": "width",
+            "type": {
+              "args": [
+                "std.pixel_length"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Length",
+            "id": "length",
+            "type": {
+              "args": [
+                "std.length"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Found",
+            "id": "found",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Pairs",
+            "id": "pairs",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.caliper_status"
+          },
+          {
+            "description": "",
+            "display_name": "Candidates",
+            "id": "candidates",
+            "type": {
+              "args": [
+                "std.caliper_edge"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Profile",
+            "id": "profile",
+            "type": "std.caliper_profile"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Geometry",
         "description": "The fields of a Circle.",
         "display_name": "Circle Fields",
@@ -14638,6 +15030,215 @@
       "capabilities": {
         "comparable": false,
         "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "clip",
+      "description": "What a caliper does with samples outside the image.",
+      "display_name": "Caliper Border",
+      "id": "std.caliper_border",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Leaves them out (counted in the profile's Outside).",
+          "display_name": "Clip",
+          "id": "clip"
+        },
+        {
+          "description": "Fails with `roi-outside-image`.",
+          "display_name": "Require Inside",
+          "id": "require_inside"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "An edge found by a caliper: where, how far along it, its contrast (signed gradient, gray levels per pixel: positive dark to light) and transition. Drawn as a tick across the caliper.",
+      "display_name": "Caliper Edge",
+      "fields": [
+        {
+          "description": "In the image's frame.",
+          "display_name": "Position",
+          "id": "position",
+          "type": "std.point2d"
+        },
+        {
+          "description": "From the caliper's start along it, image pixels.",
+          "display_name": "Distance",
+          "id": "distance",
+          "type": "core.float"
+        },
+        {
+          "description": "Gradient at the edge, gray levels per pixel (signed).",
+          "display_name": "Contrast",
+          "id": "contrast",
+          "type": "core.float"
+        },
+        {
+          "description": "Which way it goes.",
+          "display_name": "Transition",
+          "id": "transition",
+          "type": "std.edge_transition"
+        },
+        {
+          "description": "The caliper's search direction in the image's frame.",
+          "display_name": "Direction",
+          "id": "direction",
+          "type": "std.angle"
+        },
+        {
+          "description": "Half the projection width, for drawing.",
+          "display_name": "Half Width",
+          "id": "half_width",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.caliper_edge",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "What a caliper saw: the projected values, smoothed, and their gradient, one per sample from Start to End (NaN where no sample was inside the image).",
+      "display_name": "Caliper Profile",
+      "fields": [
+        {
+          "description": "The first sample, image frame.",
+          "display_name": "Start",
+          "id": "start",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The end of the search line.",
+          "display_name": "End",
+          "id": "end",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Pixels between samples.",
+          "display_name": "Step",
+          "id": "step",
+          "type": "core.float"
+        },
+        {
+          "description": "Projected gray values.",
+          "display_name": "Raw",
+          "id": "raw",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "After the Gaussian.",
+          "display_name": "Smoothed",
+          "id": "smoothed",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "Gray levels per pixel.",
+          "display_name": "Gradient",
+          "id": "gradient",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        },
+        {
+          "description": "Samples that fell outside the image.",
+          "display_name": "Outside",
+          "id": "outside",
+          "type": "core.int"
+        }
+      ],
+      "id": "std.caliper_profile",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "found",
+      "description": "Why a caliper found what it found. A failed run (bad input, a caliper outside the image with Require Inside) is an invalid result, not a status.",
+      "display_name": "Caliper Status",
+      "id": "std.caliper_status",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "An edge (or pair) was found.",
+          "display_name": "Found",
+          "id": "found"
+        },
+        {
+          "description": "Nothing reaches Minimum Contrast.",
+          "display_name": "No Edge",
+          "id": "no_edge"
+        },
+        {
+          "description": "Edges reach the contrast, none with the asked transition.",
+          "display_name": "Wrong Transition",
+          "id": "wrong_transition"
+        },
+        {
+          "description": "No edge of the first transition.",
+          "display_name": "Missing First",
+          "id": "missing_first"
+        },
+        {
+          "description": "No edge of the second transition.",
+          "display_name": "Missing Second",
+          "id": "missing_second"
+        },
+        {
+          "description": "Both kinds exist, but no pair has a width in the range.",
+          "display_name": "No Pair in Range",
+          "id": "no_pair_in_range"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
         "hashable": false,
         "numeric": false,
         "quantity": false,
@@ -15045,6 +15646,49 @@
       "capabilities": {
         "comparable": false,
         "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Two edges of a caliper and the width between them (never zero: the second lies after the first).",
+      "display_name": "Edge Pair",
+      "fields": [
+        {
+          "description": "The edge nearer the caliper's start.",
+          "display_name": "First",
+          "id": "first",
+          "type": "std.caliper_edge"
+        },
+        {
+          "description": "The other.",
+          "display_name": "Second",
+          "id": "second",
+          "type": "std.caliper_edge"
+        },
+        {
+          "description": "Between them, in the image's frame.",
+          "display_name": "Width",
+          "id": "width",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "Halfway between them.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        }
+      ],
+      "id": "std.edge_pair",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
         "hashable": true,
         "numeric": false,
         "quantity": false,
@@ -15067,6 +15711,84 @@
           "description": "An edge matches whichever way its contrast goes (contrast reversal).",
           "display_name": "Any",
           "id": "any"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "first",
+      "description": "Which of the edges that qualify a caliper reports.",
+      "display_name": "Edge Selection",
+      "id": "std.edge_selection",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The one nearest the caliper's start.",
+          "display_name": "First",
+          "id": "first"
+        },
+        {
+          "description": "The one nearest its end.",
+          "display_name": "Last",
+          "id": "last"
+        },
+        {
+          "description": "The one of largest contrast (the first of equals).",
+          "display_name": "Strongest",
+          "id": "strongest"
+        },
+        {
+          "description": "The one nearest Expected Distance from the start.",
+          "display_name": "Closest to Expected",
+          "id": "closest"
+        },
+        {
+          "description": "All, in order along the caliper, at most Maximum Edges.",
+          "display_name": "All",
+          "id": "all"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "dark_to_light",
+      "description": "Which way the gray value changes at an edge, in the caliper's search direction.",
+      "display_name": "Edge Transition",
+      "id": "std.edge_transition",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The value rises.",
+          "display_name": "Dark to Light",
+          "id": "dark_to_light"
+        },
+        {
+          "description": "The value falls.",
+          "display_name": "Light to Dark",
+          "id": "light_to_dark"
+        },
+        {
+          "description": "Either way.",
+          "display_name": "Either",
+          "id": "either"
         }
       ]
     },
@@ -15594,6 +16316,55 @@
           "description": "Poses reach the score but too few edge points support them (Minimum Coverage).",
           "display_name": "Insufficient Evidence",
           "id": "insufficient_evidence"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "strongest",
+      "description": "Which of the edge pairs within the width range is reported.",
+      "display_name": "Pair Selection",
+      "id": "std.pair_selection",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The pair whose weaker edge is strongest.",
+          "display_name": "Strongest",
+          "id": "strongest"
+        },
+        {
+          "description": "The pair whose width is nearest Nominal Width.",
+          "display_name": "Closest to Nominal",
+          "id": "closest"
+        },
+        {
+          "description": "The pair starting nearest the caliper's start.",
+          "display_name": "First",
+          "id": "first"
+        },
+        {
+          "description": "The pair ending nearest its end.",
+          "display_name": "Last",
+          "id": "last"
+        },
+        {
+          "description": "The widest pair.",
+          "display_name": "Widest",
+          "id": "widest"
+        },
+        {
+          "description": "The narrowest pair.",
+          "display_name": "Narrowest",
+          "id": "narrowest"
         }
       ]
     },
@@ -16508,6 +17279,40 @@
       "kind": "opaque",
       "overlay": "drawn",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "centroid",
+      "description": "How an edge is placed between the samples of a caliper's gradient.",
+      "display_name": "Subpixel Method",
+      "id": "std.subpixel_method",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The centroid of the gradient over the extremum's lobe (above a tenth of it); the most accurate on blurred steps (docs/calipers.md).",
+          "display_name": "Centroid",
+          "id": "centroid"
+        },
+        {
+          "description": "A parabola through the logarithm of the gradient at the extremum and its neighbours (exact for a Gaussian-blurred step).",
+          "display_name": "Gaussian",
+          "id": "gaussian"
+        },
+        {
+          "description": "A parabola through the gradient at the extremum and its neighbours.",
+          "display_name": "Parabola",
+          "id": "parabola"
+        }
+      ]
     },
     {
       "base_unit": "s",
