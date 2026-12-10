@@ -9,8 +9,9 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–5 | PR #4 merged at `d3fb6be` on 2026-12-09 (owner's conditional authorisation in the M6 brief; CI green on its head `baa16ca`) |
-| `claude/m6-classical-vision` | Milestone 6 (classical vision, OpenCV) | started from `main` at `d3fb6be`; merging needs the owner's explicit approval |
+| `main` | Milestones 1–6 | PR #5 merged at `019309f` on 2026-12-11 with the owner's approval, the 13 M6 deferrals approved; tree equal to `f336213` (CI run 48660574542, ten jobs green) |
+| `claude/m6.5-deep-learning-inference` | Milestone 6.5 (deep learning and AI inference) | started from `main` at `019309f`; draft PR; merging needs the owner's explicit approval |
+| `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
 | `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry`, `claude/m4.5-agent-access` | merged work | still on the remote; deleting them needs the owner's approval |
 
@@ -154,11 +155,34 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 
 ## Next task
 
-Milestone 6, [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md),
-on `claude/m6-classical-vision` (draft PR #5; never merge without the
-owner's explicit approval). Status per criterion: roadmap, Milestone 6.
+Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
+on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
+the owner's explicit approval). Status per criterion: roadmap, Milestone
+6.5 (all 100 not started).
 
-Done so far:
+Done so far: M6 merged and its deferrals recorded as approved; the
+specification with the owner's 100 criteria and a proposed design
+(section 13); the baseline (section 2).
+
+Next, in order:
+1. ADR 0046 (tensors in `ov-core`: `Value::Tensor`, element types,
+   strides, shared host storage, opaque device storage, placement) and
+   M6.5-A: the type, limits, conversions to and from images, `std.tensor.*`
+   operations, summaries and `.npy` export, with tests and a benchmark.
+2. ADR 0047 (backend SDK in `ov-core`, model-dependent ports through a
+   tensor map plus generated typed functions) and M6.5-B, with the example
+   extension's deterministic test backend as proof.
+3. ADR 0048 (ONNX Runtime through `ort` 2.0.0-rc.15 with `load-dynamic`,
+   no download at build or run time; library from a pinned, checksummed
+   manifest) and M6.5-C. Fetching ONNX Runtime release archives needs the
+   owner's go-ahead first.
+
+Unresolved for M6.5: `ort` is still a release candidate and targets ONNX
+Runtime 1.31 while 1.32.0 is the latest release; no Python on the
+development machine, so ONNX test graphs are written by a Rust tool.
+
+### Milestone 6 (merged): record of the work
+
 - **M6-A.** OpenCV strategy (ADR 0034: `opencv` crate 0.102, OpenCV
   4.14.0 from a pinned vcpkg manifest, optional `native`/`opencv`
   features); `ov-opencv` always loaded; Canny; `examples/opencv-edges`
