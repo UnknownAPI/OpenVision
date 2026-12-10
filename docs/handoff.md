@@ -325,7 +325,20 @@ Next:
   what each lacks), OpenCV coverage counts, final verification. Desktop
   scenario `e2e/inspection.mjs` for the demonstration (in `pnpm e2e` and
   CI).
-- **Next:** the owner's milestone review of PR #5. M6.5 is not started.
+- **M6-I final acceptance (2026-12-10):** diagnostic outputs that are read
+  are always filled (ADR 0045 amendment, `omitted_diagnostics`); surface
+  inspection and code reading restricted to their regions (4K run 474 →
+  210 ms, 294 → 74 MiB); new OpenCV nodes (border, DCT, Luv/XYZ/YUV,
+  min/max locations, channel statistics, threshold in a mask, LUT, white
+  balance, colour distance); MCP tests from an empty document, by features
+  and a fixture from a registration; zone raster in `e2e/inspection.mjs`;
+  `features_bench`. M6.5 renamed "Deep Learning and AI Inference" with its
+  direction in product-vision.md and later-milestones.md (not started).
+  Review: 55 done, 10 done headless, 2 done synthetic, 13 partial with a
+  deferral proposal each — they need the owner's approval
+  (m6-acceptance-review.md, "The partial criteria").
+- **Next:** the owner's milestone review of PR #5 and a decision on the
+  13 proposed deferrals. M6.5 is not started.
 - **Known limit:** the pattern angle refinement is weaker when the scale
   is searched too (1.36° on a 2° grid).
 

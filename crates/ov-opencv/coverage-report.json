@@ -242,9 +242,10 @@
         },
         "LUT": {
           "nodes": [
-            "opencv.core.gamma"
+            "opencv.core.gamma",
+            "opencv.core.lut"
           ],
-          "reason": "gamma tables on 8-bit images; arbitrary lookup tables await an array input",
+          "reason": "gamma tables on 8-bit images; arbitrary lookup tables await an array input; custom adapters: Lookup Table: gray8, rgb8, rgba8 through one 256-entry table of 0–255 integers (`invalid-table`)",
           "status": "generated, partial"
         },
         "Mahalanobis": {
@@ -593,9 +594,10 @@
         },
         "magnitude": {
           "nodes": [
-            "opencv.core.gradient_magnitude"
+            "opencv.core.gradient_magnitude",
+            "opencv.imgproc.colour_distance"
           ],
-          "reason": "first derivatives only; the kernel gain is not divided out",
+          "reason": "first derivatives only; the kernel gain is not divided out; custom adapters: Colour Distance: ΔE 1976 in Lab or Euclidean RGB to a colour, gray32f field (`invalid-colour`)",
           "status": "generated, partial"
         },
         "max": {
@@ -613,9 +615,10 @@
         },
         "meanStdDev": {
           "nodes": [
-            "opencv.core.mean_std_dev"
+            "opencv.core.mean_std_dev",
+            "opencv.core.channel_statistics"
           ],
-          "reason": "single-channel images, no mask",
+          "reason": "single-channel images, no mask; custom adapters: Channel Statistics: per channel (red first), optional gray8 mask, pixel count; `empty-mask`",
           "status": "generated, partial"
         },
         "merge": {
@@ -652,8 +655,10 @@
         },
         "multiply": {
           "nodes": [
-            "opencv.core.multiply"
+            "opencv.core.multiply",
+            "opencv.imgproc.white_balance"
           ],
+          "reason": "custom adapters: White Balance: per-channel gains from gray world or a neutral reference mask (`dark-reference`)",
           "status": "generated"
         },
         "noArray": {
@@ -1743,9 +1748,10 @@
           "nodes": [
             "opencv.imgproc.threshold",
             "opencv.imgproc.otsu_threshold",
-            "opencv.imgproc.triangle_threshold"
+            "opencv.imgproc.triangle_threshold",
+            "opencv.imgproc.masked_threshold"
           ],
-          "reason": "Otsu on gray8; the triangle method is open; gray8 only",
+          "reason": "Otsu on gray8; the triangle method is open; gray8 only; custom adapters: Threshold in Mask: gray8 inside a gray8 mask, fixed level or Otsu over the masked pixels only",
           "status": "generated, partial"
         },
         "thresholdWithMask": {

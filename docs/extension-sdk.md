@@ -478,10 +478,44 @@ session or the frontend:
    runs, benchmarks and batches it
    (`an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration`),
    and a CLI test that reads its typed results
-   (`the_industrial_demonstration_reports_its_evidence`).
+   (`the_industrial_demonstration_reports_its_evidence`); the desktop
+   scenario `e2e/inspection.mjs` runs it in the built application and
+   draws its code outline through the extension's overlay.
 
-What is not done: loading an extension at run time without recompiling the
-application (a dynamic library or a C ABI); see *Stability*.
+### What the two proof extensions cover (M6-I review)
+
+Both depend on `ov-core` only and use public contracts; nothing in the
+engine, the session or the frontend names them.
+
+| SDK contribution | `openvision.codes` | `ov-ext-example` |
+| --- | --- | --- |
+| Registration, manifest, requirements | yes (requires `openvision.std`) | yes |
+| Types (structures, enumerations) | `codes.code`, `codes.symbology` | `example.tolerance`, `example.annulus`, `example.force`, `example.dimension_report` … |
+| Nodes with parameter metadata (defaults, ranges, advanced) | `codes.read` | `example.contrast_map`, `example.image.flip`, `example.ring_check` … |
+| Geometry outputs in a frame | code points and centre (`std.point2d`) | `example.annulus` vertices (`List<std.point2d>`) |
+| Diagnostic outputs (ADR 0045) | — | `histogram` (full only) |
+| Plot contributions (ADR 0043) | — | dimension report plot |
+| Overlay contributions | code outline | four overlays (annulus, component result …) |
+| Resources, import and export (ADR 0042) | — | tolerance files |
+| Expression functions, agent tools | `codes.gs1_check` | five functions, one agent tool |
+| CLI, MCP, desktop | suite, batch, MCP test, `e2e/inspection.mjs` | CLI and MCP tests, `e2e/dimensional-inspection.mjs` |
+
+### Compiled in, loaded at run time, isolated
+
+- **Compiled into the applications — what exists.** An extension is a Rust
+  crate linked into each application, which loads it into its registry at
+  start (step 2 above). Adding one means rebuilding the application. This
+  is how every extension of M1–M6 works, OpenCV included (its native
+  library is optional at build time, ADR 0034).
+- **Dynamically loadable native extensions — not available.** Loading a
+  shared library without recompiling needs a stable C ABI over the plain
+  data definitions and the id-based `ExecContext`; planned for M11.
+- **Isolated extensions (WebAssembly, external processes, Python) — not
+  available.** Planned for M11, with the containment that in-process
+  panics have today (ADR 0017) replaced by process or sandbox boundaries.
+
+No OpenVision document should describe an extension as "plugged in" at run
+time before M11.
 
 ## Stability
 

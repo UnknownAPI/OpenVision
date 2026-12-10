@@ -37,7 +37,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `calib3d::estimateAffinePartial2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
 | `calib3d::estimateTranslation2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
 | `calib3d::findHomography` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
-| `core::LUT` | generated, partial | `opencv.core.gamma` | gamma tables on 8-bit images; arbitrary lookup tables await an array input |
+| `core::LUT` | generated, partial | `opencv.core.gamma`, `opencv.core.lut` | gamma tables on 8-bit images; arbitrary lookup tables await an array input; custom adapters: Lookup Table: gray8, rgb8, rgba8 through one 256-entry table of 0–255 integers (`invalid-table`) |
 | `core::PCACompute` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
 | `core::absdiff` | generated | `opencv.core.absolute_difference` |  |
 | `core::add` | generated | `opencv.core.add` |  |
@@ -60,14 +60,14 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::idft` | supported | `opencv.core.inverse_dft` | real and imaginary gray32f fields; the imaginary residual is an output |
 | `core::inRange` | generated | `opencv.core.in_range` |  |
 | `core::invert` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
-| `core::magnitude` | generated, partial | `opencv.core.gradient_magnitude` | first derivatives only; the kernel gain is not divided out |
+| `core::magnitude` | generated, partial | `opencv.core.gradient_magnitude`, `opencv.imgproc.colour_distance` | first derivatives only; the kernel gain is not divided out; custom adapters: Colour Distance: ΔE 1976 in Lab or Euclidean RGB to a colour, gray32f field (`invalid-colour`) |
 | `core::max` | generated | `opencv.core.maximum` |  |
 | `core::mean` | generated, partial | `opencv.core.mean` | single-channel images, no mask |
-| `core::meanStdDev` | generated, partial | `opencv.core.mean_std_dev` | single-channel images, no mask |
+| `core::meanStdDev` | generated, partial | `opencv.core.mean_std_dev`, `opencv.core.channel_statistics` | single-channel images, no mask; custom adapters: Channel Statistics: per channel (red first), optional gray8 mask, pixel count; `empty-mask` |
 | `core::merge` | supported | `opencv.core.merge_channels` | three gray8 planes (and alpha) of one placement to rgb8 or rgba8 |
 | `core::min` | generated | `opencv.core.minimum` |  |
 | `core::minMaxLoc` | generated | `opencv.core.min_max` |  |
-| `core::multiply` | generated | `opencv.core.multiply` |  |
+| `core::multiply` | generated | `opencv.core.multiply`, `opencv.imgproc.white_balance` | custom adapters: White Balance: per-channel gains from gray world or a neutral reference mask (`dark-reference`) |
 | `core::norm` | generated, partial | `opencv.core.norm` | one image, no mask; the norm of a difference is Absolute Difference then Norm |
 | `core::normalize` | generated, partial | `opencv.core.normalize_range` | NORM_MINMAX on single-channel images; other norms and masks not exposed |
 | `core::phase` | generated, partial | `opencv.core.gradient_direction` | about 0.3° accuracy (OpenCV's fast arctangent) |
@@ -196,7 +196,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::rectangle` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::remap` | awaiting type |  | two coordinate maps as images: needs a map type and non-affine spatial mapping |
 | `imgproc::resize` | generated | `opencv.imgproc.resize` |  |
-| `imgproc::threshold` | generated, partial | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold`, `opencv.imgproc.triangle_threshold` | Otsu on gray8; the triangle method is open; gray8 only |
+| `imgproc::threshold` | generated, partial | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold`, `opencv.imgproc.triangle_threshold`, `opencv.imgproc.masked_threshold` | Otsu on gray8; the triangle method is open; gray8 only; custom adapters: Threshold in Mask: gray8 inside a gray8 mask, fixed level or Otsu over the masked pixels only |
 | `imgproc::warpAffine` | generated, partial | `opencv.imgproc.rotate_about_centre`, `opencv.imgproc.warp_affine` | rotation and scale about the centre; general affine matrices await the Matrix type; custom adapters: std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated) |
 | `imgproc::warpPerspective` | supported | `opencv.imgproc.warp_perspective` | std.homography; a truly projective result is a new acquisition in the target frame |
 | `imgproc::watershed` | supported | `opencv.imgproc.watershed` | gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside |

@@ -682,3 +682,43 @@ the run takes 1.03 ms instead of 1.27 ms, the retained values 68 KiB
 instead of 504 KiB, their serialization 0.19 ms instead of 1.34 ms; the
 14 published outputs are identical.
 
+
+## Feature detection and matching (M6-I)
+
+`cargo run --release -p ov-opencv --features native --example
+features_bench` (Windows 11, Intel Core Ultra 7 356H, OpenCV 4.14.0,
+2026-12-10). A textured synthetic gray8 image (24-pixel blocks of random
+levels with noise; far more keypoints than a machined part gives); median
+of five runs. Matching is exact (`std.features.match`) of the strongest
+2 000 descriptors of each image against those of the image turned by 10°,
+selected with `std.features.select`: matching every keypoint of a 4K image
+is refused by the comparison limit (`too-many-comparisons`, 17 233 ×
+20 545 descriptors at 1920 × 1200), which is the guard working, so a
+workflow selects first or uses FLANN (`opencv.flann.match`).
+
+| Image | Detector | Keypoints | Detect (ms) | Match 2 000 against turned (ms) |
+| --- | --- | ---: | ---: | ---: |
+| 640 × 480 | ORB | 500 | 7.4 | 6.0 |
+| 640 × 480 | SIFT | 977 | 25.3 | 60.2 |
+| 640 × 480 | AKAZE | 1662 | 25.5 | 99.0 |
+| 640 × 480 | BRISK | 1902 | 35.4 | 118.8 |
+| 640 × 480 | FAST | 861 | 1.2 | — |
+| 640 × 480 | Corners | 100 | 3.5 | — |
+| 1920 × 1200 | ORB | 500 | 22.9 | 4.8 |
+| 1920 × 1200 | SIFT | 7790 | 149.0 | 228.6 |
+| 1920 × 1200 | AKAZE | 17233 | 194.1 | 140.9 |
+| 1920 × 1200 | BRISK | 17906 | 237.4 | 128.4 |
+| 1920 × 1200 | FAST | 6652 | 9.9 | — |
+| 1920 × 1200 | Corners | 100 | 26.8 | — |
+| 4096 × 3000 | ORB | 500 | 105.3 | 4.8 |
+| 4096 × 3000 | SIFT | 42667 | 786.1 | 230.5 |
+| 4096 × 3000 | AKAZE | 104818 | 1046.1 | 126.7 |
+| 4096 × 3000 | BRISK | 102958 | 1432.6 | 127.9 |
+| 4096 × 3000 | FAST | 36030 | 62.1 | — |
+| 4096 × 3000 | Corners | 100 | 135.9 | — |
+
+ORB and Corners stop at their default counts (500, 100); the others find
+every keypoint of this deliberately busy texture. On 4K images, detection
+on a region (the `mask` input) or a reduced pyramid level is the practical
+route; SIFT, AKAZE and BRISK over a whole 4K image take about a second.
+Synthetic workload on one machine, not a production cycle time.

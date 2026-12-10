@@ -1165,6 +1165,86 @@
       "tests": [
         "ecc_aligns_a_small_affine_misalignment"
       ]
+    },
+    {
+      "module": "core",
+      "operation": "meanStdDev",
+      "nodes": [
+        "opencv.core.channel_statistics"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Channel Statistics: per channel (red first), optional gray8 mask, pixel count; `empty-mask`",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "channel_statistics_measure_each_channel_inside_a_mask"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "threshold",
+      "nodes": [
+        "opencv.imgproc.masked_threshold"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Threshold in Mask: gray8 inside a gray8 mask, fixed level or Otsu over the masked pixels only",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "otsu_inside_a_mask_ignores_the_background_outside"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "LUT",
+      "nodes": [
+        "opencv.core.lut"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Lookup Table: gray8, rgb8, rgba8 through one 256-entry table of 0–255 integers (`invalid-table`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "a_lookup_table_maps_every_channel_and_checks_its_table"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "multiply",
+      "nodes": [
+        "opencv.imgproc.white_balance"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "White Balance: per-channel gains from gray world or a neutral reference mask (`dark-reference`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "white_balance_makes_the_reference_neutral"
+      ]
+    },
+    {
+      "module": "core",
+      "operation": "magnitude",
+      "nodes": [
+        "opencv.imgproc.colour_distance"
+      ],
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "Colour Distance: ΔE 1976 in Lab or Euclidean RGB to a colour, gray32f field (`invalid-colour`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb"
+      ]
     }
   ]
 }

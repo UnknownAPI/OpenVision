@@ -2057,3 +2057,99 @@ fn an_agent_registers_a_turned_part_by_features() {
         assert!(moved < 2.0, "({x}, {y}) moves {moved} px: {affine}");
     }
 }
+
+/// A fixture from a registration (criterion 33): an agent registers the
+/// reference plate to a moved one by ORB features, maps two points of the
+/// reference through the registration, makes the part frame from them and
+/// a fixture in the moved image. The plate in `moved.pgm` is drawn at
+/// (331.5, 228.2), turned 3.5°; in the reference at (320, 240), 0°.
+#[cfg(feature = "opencv")]
+#[test]
+fn an_agent_builds_a_fixture_from_a_feature_registration() {
+    let root = workspace("registration-fixture");
+    let mut s = service(&root, Permission::Run);
+    let created = call(
+        &mut s,
+        "new_workflow",
+        json!({"name": "Fixture by registration"}),
+    );
+    let doc = created["document"].as_str().unwrap().to_owned();
+    let dir = root.join("industrial-inspection");
+    let point = |x: f64, y: f64| json!({"const": {"frame": "image", "x": x, "y": y}});
+    let mut operations = Vec::new();
+    for (id, file) in [("reference", "reference.pgm"), ("moved", "moved.pgm")] {
+        let detector = format!("{id}_orb");
+        operations.extend([
+            json!({"op": "add_node", "node_type": "std.image.load", "id": id, "position": null}),
+            json!({"op": "set_binding", "node": id, "port": "path", "binding": {"const": dir.join(file).to_string_lossy()}}),
+            json!({"op": "add_node", "node_type": "opencv.features2d.orb", "id": detector, "position": null}),
+            json!({"op": "connect", "from_node": id, "from_port": "image", "to_node": detector, "to_port": "image"}),
+            json!({"op": "set_binding", "node": detector, "port": "max_features", "binding": {"const": 1000}}),
+        ]);
+    }
+    operations.extend([
+        json!({"op": "add_node", "node_type": "std.features.match", "id": "match", "position": null}),
+        json!({"op": "connect", "from_node": "reference_orb", "from_port": "descriptors", "to_node": "match", "to_port": "query"}),
+        json!({"op": "connect", "from_node": "moved_orb", "from_port": "descriptors", "to_node": "match", "to_port": "train"}),
+        json!({"op": "set_binding", "node": "match", "port": "cross_check", "binding": {"const": true}}),
+        json!({"op": "add_node", "node_type": "std.features.matched_points", "id": "pairs", "position": null}),
+        json!({"op": "connect", "from_node": "match", "from_port": "matches", "to_node": "pairs", "to_port": "matches"}),
+        json!({"op": "connect", "from_node": "reference_orb", "from_port": "keypoints", "to_node": "pairs", "to_port": "query_keypoints"}),
+        json!({"op": "connect", "from_node": "moved_orb", "from_port": "keypoints", "to_node": "pairs", "to_port": "train_keypoints"}),
+        json!({"op": "add_node", "node_type": "std.features.estimate_transform", "id": "register", "position": null}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "query_points", "to_node": "register", "to_port": "from_points"}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "train_points", "to_node": "register", "to_port": "to_points"}),
+    ]);
+    // The plate's centre and a point on its x axis in the reference.
+    for (id, x, y) in [("origin", 320.0, 240.0), ("axis", 420.0, 240.0)] {
+        operations.extend([
+            json!({"op": "add_node", "node_type": "std.homography.map_point", "id": id, "position": null}),
+            json!({"op": "connect", "from_node": "register", "from_port": "transform", "to_node": id, "to_port": "homography"}),
+            json!({"op": "set_binding", "node": id, "port": "point", "binding": point(x, y)}),
+        ]);
+    }
+    operations.extend([
+        json!({"op": "add_node", "node_type": "std.transform.from_points", "id": "pose", "position": null}),
+        json!({"op": "connect", "from_node": "origin", "from_port": "point", "to_node": "pose", "to_port": "origin"}),
+        json!({"op": "connect", "from_node": "axis", "from_port": "point", "to_node": "pose", "to_port": "x_axis"}),
+        json!({"op": "set_binding", "node": "pose", "port": "frame", "binding": {"const": "part"}}),
+        json!({"op": "add_node", "node_type": "std.fixture.found_in", "id": "fixture", "position": null}),
+        json!({"op": "connect", "from_node": "pose", "from_port": "transform", "to_node": "fixture", "to_port": "pose"}),
+        json!({"op": "connect", "from_node": "moved", "from_port": "image", "to_node": "fixture", "to_port": "image"}),
+        json!({"op": "add_node", "node_type": "std.fixture.pose_for", "id": "placed", "position": null}),
+        json!({"op": "connect", "from_node": "fixture", "from_port": "fixture", "to_node": "placed", "to_port": "fixture"}),
+        json!({"op": "connect", "from_node": "moved", "from_port": "image", "to_node": "placed", "to_port": "image"}),
+        json!({"op": "set_workflow_output", "id": "valid", "output": {
+            "type": "core.bool", "source": {"node": "register", "port": "valid"}}}),
+        json!({"op": "set_workflow_output", "id": "part", "output": {
+            "type": "std.transform2d", "source": {"node": "placed", "port": "transform"}}}),
+    ]);
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": created["revision"], "operations": operations}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["valid"]["value"], true, "{}", run["outputs"]);
+    let part = &run["outputs"]["part"]["value"];
+    let field = |name: &str| {
+        part["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == name)
+            .map(|f| f["value"].clone())
+            .unwrap_or_else(|| panic!("{name}: {part}"))
+    };
+    assert_eq!(field("from"), "part", "{part}");
+    assert_eq!(field("to"), "image", "{part}");
+    let (x, y) = (field("x").as_f64().unwrap(), field("y").as_f64().unwrap());
+    let angle = field("angle");
+    assert_eq!(angle["unit"], "deg", "{part}");
+    let angle = angle["value"].as_f64().unwrap();
+    // ORB features on a synthetic plate: within 1 px and 0.3° of the drawn pose.
+    assert!((x - 331.5).hypot(y - 228.2) < 1.0, "({x}, {y}): {part}");
+    assert!((angle - 3.5).abs() < 0.3, "{angle}: {part}");
+}

@@ -846,3 +846,232 @@ fn a_chain_of_opencv_nodes_keeps_results_in_the_original_frame() {
         num("y")
     );
 }
+
+fn rgb8_image(width: u32, height: u32, f: impl Fn(u32, u32) -> [u8; 3]) -> Image {
+    let data = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .flat_map(|(x, y)| f(x, y))
+        .collect();
+    Image::from_vec(width, height, PixelFormat::Rgb8, data).unwrap()
+}
+
+fn float_list(value: &Value) -> Vec<f64> {
+    match value {
+        Value::List(l) => l
+            .items()
+            .iter()
+            .map(|v| match v {
+                Value::Float(f) => *f,
+                other => panic!("{other:?}"),
+            })
+            .collect(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn some(value: Value) -> Value {
+    Value::some(value)
+}
+
+#[test]
+fn channel_statistics_measure_each_channel_inside_a_mask() {
+    // Left half (10, 20, 30), right half (50, 100, 200); the mask is the
+    // right half.
+    let image = rgb8_image(
+        8,
+        4,
+        |x, _| if x < 4 { [10, 20, 30] } else { [50, 100, 200] },
+    );
+    let mask = gray8(8, 4, |x, _| if x < 4 { 0 } else { 255 });
+    let whole = run(
+        "opencv.core.channel_statistics",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    assert_eq!(float_list(&out(&whole, "means")), [30.0, 60.0, 115.0]);
+    assert_eq!(float_list(&out(&whole, "std_devs")), [20.0, 40.0, 85.0]);
+    assert!(matches!(out(&whole, "count"), Value::Int(32)));
+    let inside = run(
+        "opencv.core.channel_statistics",
+        &[
+            ("image", Value::Image(image.clone())),
+            ("mask", some(Value::Image(mask))),
+        ],
+    )
+    .unwrap();
+    assert_eq!(float_list(&out(&inside, "means")), [50.0, 100.0, 200.0]);
+    assert_eq!(float_list(&out(&inside, "std_devs")), [0.0, 0.0, 0.0]);
+    assert!(matches!(out(&inside, "count"), Value::Int(16)));
+    let none = run(
+        "opencv.core.channel_statistics",
+        &[
+            ("image", Value::Image(image)),
+            ("mask", some(Value::Image(gray8(8, 4, |_, _| 0)))),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(none.code.as_deref(), Some("empty-mask"));
+}
+
+#[test]
+fn otsu_inside_a_mask_ignores_the_background_outside() {
+    // A dark background (0) outside the part; inside, a 100-level part
+    // with a 160-level defect. Otsu over the whole image would separate
+    // background from part; inside the mask it separates part from defect.
+    let image = gray8(20, 20, |x, y| {
+        let inside = (5..15).contains(&x) && (5..15).contains(&y);
+        if !inside {
+            0
+        } else if (8..11).contains(&x) && (8..11).contains(&y) {
+            160
+        } else {
+            100
+        }
+    });
+    let mask = gray8(20, 20, |x, y| {
+        if (5..15).contains(&x) && (5..15).contains(&y) {
+            255
+        } else {
+            0
+        }
+    });
+    let o = run(
+        "opencv.imgproc.masked_threshold",
+        &[
+            ("image", Value::Image(image.clone())),
+            ("mask", Value::Image(mask.clone())),
+        ],
+    )
+    .unwrap();
+    let level = match out(&o, "threshold") {
+        Value::Float(v) => v,
+        other => panic!("{other:?}"),
+    };
+    assert!((100.0..160.0).contains(&level), "{level}");
+    let defects = img(&o, "mask");
+    let set: usize = defects.data().iter().filter(|&&v| v == 255).count();
+    assert_eq!(set, 9, "only the defect inside the mask");
+    assert_eq!(defects.row(9)[9], 255);
+    // Inverted: the part without the defect, nothing outside the mask.
+    let inverted = run(
+        "opencv.imgproc.masked_threshold",
+        &[
+            ("image", Value::Image(image.clone())),
+            ("mask", Value::Image(mask)),
+            ("invert", Value::Bool(true)),
+        ],
+    )
+    .unwrap();
+    let part = img(&inverted, "mask");
+    assert_eq!(part.data().iter().filter(|&&v| v == 255).count(), 91);
+    assert_eq!(part.row(0)[0], 0);
+}
+
+#[test]
+fn a_lookup_table_maps_every_channel_and_checks_its_table() {
+    let image = rgb8_image(3, 1, |x, _| [x as u8, 10, 255]);
+    let inverse: Vec<Value> = (0..256).rev().map(Value::Int).collect();
+    let table = Value::list(ov_core::core_types::INT.into(), inverse).unwrap();
+    let o = run(
+        "opencv.core.lut",
+        &[("image", Value::Image(image.clone())), ("table", table)],
+    )
+    .unwrap();
+    assert_eq!(
+        img(&o, "image").row(0),
+        [255, 245, 0, 254, 245, 0, 253, 245, 0]
+    );
+    let short = Value::list(ov_core::core_types::INT.into(), vec![Value::Int(0); 10]).unwrap();
+    let error = run(
+        "opencv.core.lut",
+        &[("image", Value::Image(image)), ("table", short)],
+    )
+    .unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("invalid-table"));
+}
+
+#[test]
+fn white_balance_makes_the_reference_neutral() {
+    // A bluish cast: the grey patch (left) is (90, 100, 130); the right
+    // half is a coloured part.
+    let image = rgb8_image(
+        10,
+        4,
+        |x, _| if x < 5 { [90, 100, 130] } else { [180, 60, 40] },
+    );
+    let patch = gray8(10, 4, |x, _| if x < 5 { 255 } else { 0 });
+    let o = run(
+        "opencv.imgproc.white_balance",
+        &[
+            ("image", Value::Image(image.clone())),
+            ("reference", some(Value::Image(patch))),
+        ],
+    )
+    .unwrap();
+    let balanced = img(&o, "image");
+    // The patch becomes grey at its mean brightness, 106.67 → 107.
+    assert_eq!(&balanced.row(0)[..3], [107, 107, 107]);
+    let gains = float_list(&out(&o, "gains"));
+    assert!((gains[0] - 320.0 / 270.0).abs() < 1e-9, "{gains:?}");
+    // Gray world over the whole image: the channel means become equal.
+    let world = run(
+        "opencv.imgproc.white_balance",
+        &[("image", Value::Image(image))],
+    )
+    .unwrap();
+    let stats = run(
+        "opencv.core.channel_statistics",
+        &[("image", out(&world, "image"))],
+    )
+    .unwrap();
+    let means = float_list(&out(&stats, "means"));
+    assert!(
+        means.iter().all(|m| (m - means[0]).abs() < 1.0),
+        "{means:?}"
+    );
+}
+
+#[test]
+fn colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb() {
+    let image = rgb8_image(3, 1, |x, _| {
+        [[255, 0, 0], [255, 255, 255], [250, 0, 0]][x as usize]
+    });
+    let field = |space: &'static str| {
+        let o = run(
+            "opencv.imgproc.colour_distance",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("colour", Value::String("#ff0000".into())),
+                ("space", variant("opencv.colour_distance_space", space)),
+            ],
+        )
+        .unwrap();
+        let d = img(&o, "distance");
+        assert_eq!(d.format(), PixelFormat::Gray32F);
+        d.data()
+            .chunks(4)
+            .map(|c| f32::from_ne_bytes([c[0], c[1], c[2], c[3]]))
+            .collect::<Vec<_>>()
+    };
+    let rgb = field("rgb");
+    assert_eq!(rgb[0], 0.0);
+    assert!((rgb[1] - (2.0f32 * 255.0 * 255.0).sqrt()).abs() < 1e-3);
+    assert!((rgb[2] - 5.0).abs() < 1e-4);
+    let lab = field("lab");
+    // Red is L 53.24, a 80.09, b 67.20; white L 100, a 0, b 0: ΔE 114.6.
+    assert!(lab[0].abs() < 0.01, "{lab:?}");
+    assert!((lab[1] - 114.6).abs() < 0.3, "{lab:?}");
+    assert!(
+        lab[2] > 0.5 && lab[2] < 3.0,
+        "a slightly darker red is close: {lab:?}"
+    );
+    let error = run(
+        "opencv.imgproc.colour_distance",
+        &[
+            ("image", Value::Image(image)),
+            ("colour", Value::String("reddish".into())),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("invalid-colour"));
+}

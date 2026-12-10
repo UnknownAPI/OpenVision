@@ -187,6 +187,11 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-derivative-order` | invalid_input | `opencv.imgproc.sobel` | both orders are 0, an order is not below the kernel size, or above 2 with a kernel size of 1 |
 | `invalid-threshold` | invalid_input | `opencv.imgproc.canny` | a threshold is negative or not finite, or the low one is above the high one |
 | `invalid-aperture` | invalid_input | `opencv.imgproc.canny` | the Sobel aperture is not 3, 5 or 7 |
+| `odd-size` | invalid_input | `opencv.core.dct`, `opencv.core.inverse_dct` | the image has an odd width or height (OpenCV's cosine transform needs even sizes) |
+| `empty-mask` | invalid_input | `opencv.core.channel_statistics`, `opencv.imgproc.masked_threshold`, `opencv.imgproc.white_balance` | the mask or reference selects no pixel, so no statistic or level exists |
+| `invalid-table` | invalid_input | `opencv.core.lut` | the lookup table does not have 256 integer entries of 0–255 |
+| `dark-reference` | invalid_input | `opencv.imgproc.white_balance` | a channel of the reference is black: no gain balances it |
+| `invalid-colour` | invalid_input | `opencv.imgproc.colour_distance` | the colour is not `#rgb`, `#rrggbb`, `#rrggbbaa` or a known name |
 | `opencv-error` | processing | OpenCV nodes (`opencv.*`) | OpenCV raised an error; the message is OpenCV's |
 | `image-too-large` | invalid_input | OpenCV nodes (`opencv.*`); `opencv.imgproc.grab_cut` (Maximum Pixels) | a dimension of the image exceeds what an OpenCV matrix can hold (2³¹ − 1), or the image has more pixels than the node's explicit limit |
 | `invalid-markers` | invalid_input | `std.segment.markers`, `opencv.imgproc.watershed`, `opencv.imgproc.grab_cut` | a pixel is both seed and background; a watershed marker is negative or there is no seed; a trimap value is not 0, 64, 192 or 255 |

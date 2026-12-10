@@ -17,6 +17,8 @@ mod adapter;
 #[cfg(feature = "native")]
 mod channels;
 #[cfg(feature = "native")]
+mod colour;
+#[cfg(feature = "native")]
 mod contours;
 #[cfg(feature = "native")]
 mod features;
@@ -104,6 +106,7 @@ impl Extension for OpenCvExtension {
             native::register(registrar);
             contours::register(registrar);
             channels::register(registrar);
+            colour::register(registrar);
             frequency::register(registrar);
             regions::register(registrar);
             features::register(registrar);
