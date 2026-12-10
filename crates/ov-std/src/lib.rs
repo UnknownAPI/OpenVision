@@ -8,6 +8,7 @@ mod collections;
 mod control;
 pub mod drawing;
 pub mod features;
+pub mod fitting;
 pub mod fixtures;
 pub mod frames;
 mod functions;
@@ -73,6 +74,7 @@ impl Extension for StdExtension {
         pattern::register(registrar)?;
         shape_match::register(registrar)?;
         caliper::register(registrar)?;
+        fitting::register(registrar)?;
         Ok(())
     }
 }

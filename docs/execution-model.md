@@ -188,6 +188,8 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `pattern-too-small` | invalid_input | `std.pattern.train` | the training region gives a template under 8 × 8 pixels |
 | `pattern-without-contrast` | invalid_input | `std.pattern.train` | the template's used pixels are (nearly) uniform, so correlation is undefined |
 | `too-many-poses` | invalid_input | `opencv.imgproc.find_pattern` | angles × scales exceed Maximum Poses |
+| `weights-mismatch` | invalid_input | `std.fit.*` | the weights list is not as long as the points list |
+| `too-many-points` | invalid_input | `std.fit.*` | more than 1 000 000 points |
 | `invalid-region` | invalid_input | `std.caliper.*` | the caliper's length (rectangle width) is not positive or its projection width (height) is negative |
 | `too-many-samples` | invalid_input | `std.caliper.*` | the caliper would need more than 4 000 000 samples (or 100 000 along it): use larger steps |
 | `pattern-without-edges` | invalid_input | `std.pattern.find_shape` | the model's template has fewer than 8 edge points above the contrast (nothing to match by direction) |

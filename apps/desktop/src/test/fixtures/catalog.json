@@ -5747,6 +5747,519 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Fitting",
+        "description": "Fits a circle (geometric distances; collinear points are degenerate) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
+        "display_name": "Fit Circle",
+        "id": "std.fit.circle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "advanced": true,
+            "default": null,
+            "description": "One non-negative weight per point; 0 leaves a point out.",
+            "display_name": "Weights",
+            "id": "weights",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "core.float"
+                  ],
+                  "type": "core.list"
+                }
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Circle",
+            "id": "circle",
+            "type": {
+              "args": [
+                "std.circle"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fitting",
+        "description": "Fits an ellipse (Halíř–Flusser direct fit; geometric residuals) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
+        "display_name": "Fit Ellipse",
+        "id": "std.fit.ellipse",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "advanced": true,
+            "default": null,
+            "description": "One non-negative weight per point; 0 leaves a point out.",
+            "display_name": "Weights",
+            "id": "weights",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "core.float"
+                  ],
+                  "type": "core.list"
+                }
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Ellipse",
+            "id": "ellipse",
+            "type": {
+              "args": [
+                "std.ellipse"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Fitting",
+        "description": "Fits a line (total least squares: perpendicular distances) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
+        "display_name": "Fit Line",
+        "id": "std.fit.line",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "advanced": true,
+            "default": null,
+            "description": "One non-negative weight per point; 0 leaves a point out.",
+            "display_name": "Weights",
+            "id": "weights",
+            "type": {
+              "args": [
+                {
+                  "args": [
+                    "core.float"
+                  ],
+                  "type": "core.list"
+                }
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "ransac",
+            "description": "",
+            "display_name": "Method",
+            "id": "method",
+            "type": "std.fit_method"
+          },
+          {
+            "default": 1.0,
+            "description": "Largest distance of an inlier from the fit, units of the points' frame.",
+            "display_name": "Inlier Distance",
+            "id": "inlier_distance",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "Fewest inliers for a valid fit (at least 2, 3 or 5).",
+            "display_name": "Minimum Inliers",
+            "id": "min_inliers",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 500,
+            "description": "RANSAC samples drawn.",
+            "display_name": "Maximum Iterations",
+            "id": "max_iterations",
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": 1,
+            "description": "RANSAC's random seed: the same seed, the same fit.",
+            "display_name": "Seed",
+            "id": "seed",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Line",
+            "id": "line",
+            "type": {
+              "args": [
+                "std.line2d"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Valid",
+            "id": "valid",
+            "type": "core.bool"
+          },
+          {
+            "description": "",
+            "display_name": "Status",
+            "id": "status",
+            "type": "std.fit_status"
+          },
+          {
+            "description": "",
+            "display_name": "Inliers",
+            "id": "inliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Outliers",
+            "id": "outliers",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Inlier Count",
+            "id": "inlier_count",
+            "type": "core.int"
+          },
+          {
+            "description": "",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Maximum Residual",
+            "id": "max_residual",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Fixtures",
         "description": "The fields of a Fixture.",
         "display_name": "Fixture Fields",
@@ -15801,6 +16314,51 @@
         "quantity": false,
         "serializable": true
       },
+      "description": "An ellipse: its centre, semi-major and semi-minor axes and the angle of the major axis.",
+      "display_name": "Ellipse",
+      "fields": [
+        {
+          "description": "The centre.",
+          "display_name": "Center",
+          "id": "center",
+          "type": "std.point2d"
+        },
+        {
+          "description": "Half the major axis.",
+          "display_name": "Semi-Major",
+          "id": "semi_major",
+          "type": "core.float"
+        },
+        {
+          "description": "Half the minor axis.",
+          "display_name": "Semi-Minor",
+          "id": "semi_minor",
+          "type": "core.float"
+        },
+        {
+          "description": "Of the major axis, from the frame's x axis.",
+          "display_name": "Angle",
+          "id": "angle",
+          "type": "std.angle"
+        }
+      ],
+      "id": "std.ellipse",
+      "invariants": [
+        "Semi-Major ≥ Semi-Minor > 0."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "description": "A query descriptor's candidate in the train set. Distance is in the descriptors' metric; Ratio is the nearest distance over the second nearest (1 when there is no second). Neither is a probability.",
       "display_name": "Feature Match",
       "fields": [
@@ -15839,6 +16397,79 @@
       "invariants": [],
       "kind": "struct",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "least_squares",
+      "description": "How a geometric fit treats points that do not belong.",
+      "display_name": "Fit Method",
+      "id": "std.fit_method",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Every point, by its weight (geometric distances for lines and circles, algebraic for ellipses).",
+          "display_name": "Least Squares",
+          "id": "least_squares"
+        },
+        {
+          "description": "Seeded random minimal samples; the model with most inliers, refitted by least squares on them.",
+          "display_name": "RANSAC",
+          "id": "ransac"
+        },
+        {
+          "description": "Least squares, points beyond Inlier Distance down-weighted (Huber), repeated until it settles.",
+          "display_name": "Huber",
+          "id": "huber"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "fitted",
+      "description": "Whether a fit gave geometry, and why not. The geometry is absent unless `fitted`.",
+      "display_name": "Fit Status",
+      "id": "std.fit_status",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Valid geometry.",
+          "display_name": "Fitted",
+          "id": "fitted"
+        },
+        {
+          "description": "Fewer points than the shape needs (2, 3, 5) or than Minimum Inliers.",
+          "display_name": "Too Few Points",
+          "id": "too_few_points"
+        },
+        {
+          "description": "The points do not determine the shape (coincident; collinear for a circle; no ellipse through them).",
+          "display_name": "Degenerate",
+          "id": "degenerate"
+        },
+        {
+          "description": "Fewer points than Minimum Inliers lie within Inlier Distance.",
+          "display_name": "Too Few Inliers",
+          "id": "too_few_inliers"
+        }
+      ]
     },
     {
       "capabilities": {
