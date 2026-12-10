@@ -66,4 +66,21 @@ mod behaviour {
         assert_eq!(gray(red), 76.0);
         assert_eq!(gray(blue), 29.0);
     }
+
+    /// A crop of a camera image (origin 100, 50 in `cam`): the result of a
+    /// neighbourhood operation is in the same place of the same frame, and
+    /// only the crop's own pixels are read (a constant crop stays constant).
+    #[test]
+    fn a_cropped_image_keeps_its_place_in_the_frame() {
+        let crop = super::support::uniform_of(PixelFormat::Gray8, 80.0)
+            .with_spatial(ov_core::ImageSpatial::at("cam", 100.0, 50.0));
+        let output = super::support::run("opencv.imgproc.gaussian_blur", &crop, &[]).unwrap();
+        assert_eq!(output.frame(), "cam");
+        assert_eq!(output.spatial().origin(), (100.0, 50.0));
+        assert_eq!(
+            output.spatial().pixel_to_frame(1.0, 2.0),
+            crop.spatial().pixel_to_frame(1.0, 2.0)
+        );
+        super::support::assert_uniform(&output, 80.0, PixelFormat::Gray8);
+    }
 }

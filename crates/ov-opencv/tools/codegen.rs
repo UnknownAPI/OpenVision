@@ -630,7 +630,7 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
 pub fn generate_tests(specs: &Specs) -> Result<String, String> {
     let mut o = String::from(HEADER);
     o.push_str("//\n// Behaviour tests of every generated node, in every accepted format, with\n// rows padded so that strided lending is exercised.\n\n");
-    o.push_str("use ov_core::PixelFormat;\n\nuse super::support::{assert_uniform, image_of, run, run_with, uniform_of};\n\n");
+    o.push_str("use ov_core::PixelFormat;\n\nuse super::support::{assert_padding_is_ignored, assert_uniform, image_of, run, run_with, uniform_of};\n\n");
     for node in &specs.nodes {
         let f = fn_name(&node.id);
         let formats: Result<Vec<&str>, String> =
@@ -642,6 +642,7 @@ pub fn generate_tests(specs: &Specs) -> Result<String, String> {
             format_path(&node.output_format)?.to_owned()
         };
         writeln!(o, "#[test]\nfn {f}_keeps_size_frame_source_and_input() {{\n    for format in [{formats}] {{\n        let input = image_of(format);\n        let before = input.data().to_vec();\n        let output = run({}, &input, &[]).unwrap();\n        assert_eq!((output.width(), output.height()), (input.width(), input.height()), \"{{format}}\");\n        assert_eq!(output.format(), {out}, \"{{format}}\");\n        assert_eq!(output.frame(), input.frame());\n        assert_eq!(output.source(), input.source());\n        assert_eq!(input.data(), before.as_slice(), \"the input was changed\");\n    }}\n}}\n", lit(&node.id)).map_err(|e| e.to_string())?;
+        writeln!(o, "#[test]\nfn {f}_ignores_row_padding() {{\n    for format in [{formats}] {{\n        assert_padding_is_ignored({}, format);\n    }}\n}}\n", lit(&node.id)).map_err(|e| e.to_string())?;
         if let Some(u) = &node.uniform {
             writeln!(o, "#[test]\nfn {f}_maps_a_uniform_image_as_specified() {{\n    for format in [{formats}] {{\n        let output = run({}, &uniform_of(format, {}), &[]).unwrap();\n        assert_uniform(&output, {}, format);\n    }}\n}}\n", lit(&node.id), float_lit(u.input), float_lit(u.out)).map_err(|e| e.to_string())?;
         }

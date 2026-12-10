@@ -103,6 +103,26 @@ pub fn require_format(image: &Image, formats: &[PixelFormat], node: &str) -> Res
 /// Lends `image` to OpenCV as a read-only matrix and calls `work` with it
 /// and the way it was lent: a view when the rows are packed, a packed copy
 /// otherwise. Safe for every operation. See the module documentation.
+///
+/// What the closure computes from the matrix can be returned:
+///
+/// ```
+/// # use ov_core::{Image, PixelFormat};
+/// use opencv::prelude::*;
+/// let image = Image::from_vec(1, 1, PixelFormat::Gray8, vec![0]).unwrap();
+/// let rows = ov_opencv::interop::lend(&image, |mat, _| Ok(mat.rows())).unwrap();
+/// assert_eq!(rows, 1);
+/// ```
+///
+/// The matrix itself cannot outlive the call, so it can never outlive the
+/// image:
+///
+/// ```compile_fail
+/// # use ov_core::{Image, PixelFormat};
+/// let image = Image::from_vec(1, 1, PixelFormat::Gray8, vec![0]).unwrap();
+/// // Returning the borrowed matrix out of the closure does not compile.
+/// let escaped = ov_opencv::interop::lend(&image, |mat, _| Ok(mat)).unwrap();
+/// ```
 pub fn lend<R>(
     image: &Image,
     work: impl FnOnce(&BoxedRef<'_, Mat>, Lending) -> Result<R, NodeError>,
@@ -378,5 +398,217 @@ mod tests {
             "{}",
             error.message
         );
+    }
+
+    /// The same pixels with `padding` bytes of `fill` after each row.
+    fn laid_out(format: PixelFormat, w: u32, h: u32, padding: usize, fill: u8) -> Image {
+        let row = w as usize * format.bytes_per_pixel();
+        let stride = row + padding;
+        let data = (0..h as usize * stride)
+            .map(|i| {
+                let (y, x) = (i / stride, i % stride);
+                if x < row {
+                    ((x * 31 + y * 17) % 251) as u8
+                } else {
+                    fill
+                }
+            })
+            .collect();
+        Image::from_vec_with_stride(w, h, format, stride, data).unwrap()
+    }
+
+    fn packed(image: &Image) -> Vec<u8> {
+        image.rows().flatten().copied().collect()
+    }
+
+    /// Operations that extend borders, for every format, size, padding and
+    /// border policy: lending padded rows gives exactly the result of
+    /// packed rows. `copyMakeBorder` reads the border of every depth;
+    /// a box filter reads neighbours inside the image too.
+    #[test]
+    fn border_extending_operations_never_see_padding() {
+        let borders = [
+            core::BORDER_CONSTANT,
+            core::BORDER_REPLICATE,
+            core::BORDER_REFLECT,
+            core::BORDER_REFLECT_101,
+            core::BORDER_WRAP,
+        ];
+        for format in ALL {
+            let pixel = format.bytes_per_pixel();
+            for (w, h) in [(1, 1), (2, 3), (17, 9), (1031, 517)] {
+                for border in borders {
+                    let extend = |mat: &BoxedRef<'_, Mat>, _| {
+                        let mut out = Mat::default();
+                        core::copy_make_border(mat, &mut out, 2, 2, 3, 3, border, Scalar::all(7.0))
+                            .map_err(opencv_error)?;
+                        image_from_mat(&out, format)
+                    };
+                    let filterable = !matches!(format, PixelFormat::Gray32S);
+                    let blur = |mat: &BoxedRef<'_, Mat>, _| {
+                        let mut out = Mat::default();
+                        // BORDER_WRAP is not supported by filters.
+                        let border = if border == core::BORDER_WRAP {
+                            core::BORDER_REFLECT
+                        } else {
+                            border
+                        };
+                        opencv::imgproc::box_filter(
+                            mat,
+                            &mut out,
+                            -1,
+                            core::Size::new(5, 3),
+                            core::Point::new(-1, -1),
+                            true,
+                            border,
+                        )
+                        .map_err(opencv_error)?;
+                        image_from_mat(&out, format)
+                    };
+                    let reference = laid_out(format, w, h, 0, 0);
+                    let expected = packed(&lend(&reference, extend).unwrap());
+                    let expected_blur =
+                        filterable.then(|| packed(&lend(&reference, blur).unwrap()));
+                    for padding in [1, pixel, 3 * pixel, 64] {
+                        let image = laid_out(format, w, h, padding, 0xFF);
+                        let what = format!("{format} {w}×{h}, padding {padding}, border {border}");
+                        assert!(packed(&lend(&image, extend).unwrap()) == expected, "{what}");
+                        if let Some(expected) = &expected_blur {
+                            assert!(
+                                &packed(&lend(&image, blur).unwrap()) == expected,
+                                "{what}, blur"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The defect `lend_pointwise` must never be used for: a border
+    /// extended over a view reads the parent's padding.
+    #[test]
+    fn a_strided_view_leaks_padding_into_extended_borders() {
+        let image = laid_out(PixelFormat::Gray8, 4, 2, 1, 0xFF);
+        let extend = |mat: &BoxedRef<'_, Mat>, lending| {
+            let mut out = Mat::default();
+            core::copy_make_border(
+                mat,
+                &mut out,
+                0,
+                0,
+                0,
+                1,
+                core::BORDER_REPLICATE,
+                Scalar::default(),
+            )
+            .map_err(opencv_error)?;
+            Ok((image_from_mat(&out, PixelFormat::Gray8)?, lending))
+        };
+        let (safe, lending) = lend(&image, extend).unwrap();
+        assert_eq!(lending, Lending::Copied);
+        assert_eq!(safe.row(0)[4], image.row(0)[3]);
+        let (leaked, lending) = lend_pointwise(&image, extend).unwrap();
+        assert_eq!(lending, Lending::Strided);
+        assert_eq!(leaked.row(0)[4], 0xFF, "OpenCV reads the parent's pixel");
+    }
+
+    /// Pixels on the image border are processed like any other: a bright
+    /// pixel in each corner dilates into exactly its 2 × 2 corner block.
+    #[test]
+    fn boundary_pixels_dilate_only_inside_the_image() {
+        let (w, h) = (9u32, 7u32);
+        let mut data = vec![0u8; (w * h) as usize];
+        for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+            data[(y * w + x) as usize] = 255;
+        }
+        for padding in [0, 1, 5] {
+            let stride = w as usize + padding;
+            let mut padded = vec![0xFF; stride * h as usize];
+            for y in 0..h as usize {
+                padded[y * stride..y * stride + w as usize]
+                    .copy_from_slice(&data[y * w as usize..(y + 1) * w as usize]);
+            }
+            let image =
+                Image::from_vec_with_stride(w, h, PixelFormat::Gray8, stride, padded).unwrap();
+            let out = lend(&image, |mat, _| {
+                let kernel = Mat::new_rows_cols_with_default(3, 3, CV_8UC1, Scalar::all(1.0))
+                    .map_err(opencv_error)?;
+                let mut out = Mat::default();
+                opencv::imgproc::dilate(
+                    mat,
+                    &mut out,
+                    &kernel,
+                    core::Point::new(-1, -1),
+                    1,
+                    core::BORDER_CONSTANT,
+                    Scalar::all(0.0),
+                )
+                .map_err(opencv_error)?;
+                image_from_mat(&out, PixelFormat::Gray8)
+            })
+            .unwrap();
+            for y in 0..h {
+                for x in 0..w {
+                    let corner = (x < 2 || x >= w - 2) && (y < 2 || y >= h - 2);
+                    assert_eq!(
+                        out.scalar_at(x, y),
+                        Some(if corner { 255.0 } else { 0.0 }),
+                        "padding {padding}, ({x}, {y})"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Clones of an image share one buffer; lending both at once gives two
+    /// views of the same memory, neither written, and the clones still
+    /// share it afterwards.
+    #[test]
+    fn shared_images_are_lent_without_copies_and_stay_shared() {
+        let image = laid_out(PixelFormat::Gray16, 33, 21, 0, 0);
+        let other = image.clone().with_frame("cam");
+        assert!(other.shares_buffer_with(&image));
+        let before = image.data().to_vec();
+        let sum = lend(&image, |a, la| {
+            lend(&other, |b, lb| {
+                assert_eq!((la, lb), (Lending::Contiguous, Lending::Contiguous));
+                assert_eq!(a.data(), b.data());
+                let mut out = Mat::default();
+                core::add(a, b, &mut out, &core::no_array(), core::CV_32S).map_err(opencv_error)?;
+                image_from_mat(&out, PixelFormat::Gray32S)
+            })
+        })
+        .unwrap();
+        assert_eq!(image.data(), before.as_slice());
+        assert!(other.shares_buffer_with(&image));
+        assert_eq!(
+            sum.i32_at(5, 3),
+            Some(2 * i32::from(image.u16_at(5, 3).unwrap()))
+        );
+    }
+
+    /// A large image round-trips through both functions with every padding.
+    #[test]
+    fn a_large_image_round_trips_with_every_padding() {
+        for format in [PixelFormat::Rgb8, PixelFormat::Gray32F] {
+            let pixel = format.bytes_per_pixel();
+            for padding in [0, 1, pixel, 64] {
+                let image = laid_out(format, 2048, 1536, padding, 0xFF);
+                for pointwise in [false, true] {
+                    let copy = |mat: &BoxedRef<'_, Mat>, _| image_from_mat(mat, format);
+                    let back = if pointwise {
+                        lend_pointwise(&image, copy)
+                    } else {
+                        lend(&image, copy)
+                    }
+                    .unwrap();
+                    assert!(
+                        packed(&back) == packed(&image),
+                        "{format}, padding {padding}"
+                    );
+                }
+            }
+        }
     }
 }

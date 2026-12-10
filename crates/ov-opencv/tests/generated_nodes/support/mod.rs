@@ -15,10 +15,33 @@ const WIDTH: u32 = 24;
 const HEIGHT: u32 = 16;
 
 fn padded(format: PixelFormat, value: impl Fn(u32, u32) -> f64) -> Image {
+    // One pixel of padding per row: a strided view for pointwise lending.
+    laid_out(format, format.bytes_per_pixel(), 0xAB, value)
+}
+
+/// The image of [`image_of`] with `padding` bytes after every row, all
+/// set to `fill` (0 padding: packed rows).
+pub fn image_with_padding(format: PixelFormat, padding: usize, fill: u8) -> Image {
+    laid_out(format, padding, fill, square)
+}
+
+fn square(x: u32, y: u32) -> f64 {
+    if (6..18).contains(&x) && (4..12).contains(&y) {
+        200.0
+    } else {
+        30.0
+    }
+}
+
+fn laid_out(
+    format: PixelFormat,
+    padding: usize,
+    fill: u8,
+    value: impl Fn(u32, u32) -> f64,
+) -> Image {
     let pixel = format.bytes_per_pixel();
-    // One pixel of padding per row: lent to OpenCV as a strided view.
-    let stride = (WIDTH as usize + 1) * pixel;
-    let mut data = vec![0xAB; stride * HEIGHT as usize];
+    let stride = WIDTH as usize * pixel + padding;
+    let mut data = vec![fill; stride * HEIGHT as usize];
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
             let v = value(x, y);
@@ -41,13 +64,34 @@ fn padded(format: PixelFormat, value: impl Fn(u32, u32) -> f64) -> Image {
 
 /// A dark image with a bright square, in frame `cam`, rows padded.
 pub fn image_of(format: PixelFormat) -> Image {
-    padded(format, |x, y| {
-        if (6..18).contains(&x) && (4..12).contains(&y) {
-            200.0
-        } else {
-            30.0
-        }
-    })
+    padded(format, square)
+}
+
+/// The pixel bytes of `image` without row padding.
+pub fn packed_bytes(image: &Image) -> Vec<u8> {
+    image.rows().flatten().copied().collect()
+}
+
+/// Runs `node` on the same pixels laid out with several paddings and padding
+/// values; every result must equal the result for packed rows, byte for
+/// byte. This is what allows (and checks) lending padded rows as a view.
+pub fn assert_padding_is_ignored(node: &str, format: PixelFormat) {
+    let pixel = format.bytes_per_pixel();
+    let reference = packed_bytes(&run(node, &image_with_padding(format, 0, 0), &[]).unwrap());
+    for (padding, fill) in [
+        (1, 0x00),
+        (pixel, 0x00),
+        (pixel, 0xFF),
+        (7 * pixel, 0x7F),
+        (64, 0xFF),
+    ] {
+        let input = image_with_padding(format, padding, fill);
+        let output = run(node, &input, &[]).unwrap();
+        assert!(
+            packed_bytes(&output) == reference,
+            "{node}, {format}: {padding} bytes of padding set to {fill:#04x} changed the result"
+        );
+    }
 }
 
 /// Every pixel `value`, in frame `cam`, rows padded.

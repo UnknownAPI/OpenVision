@@ -7,7 +7,7 @@
 
 use ov_core::PixelFormat;
 
-use super::support::{assert_uniform, image_of, run, run_with, uniform_of};
+use super::support::{assert_padding_is_ignored, assert_uniform, image_of, run, run_with, uniform_of};
 
 #[test]
 fn opencv_imgproc_gaussian_blur_keeps_size_frame_source_and_input() {
@@ -20,6 +20,13 @@ fn opencv_imgproc_gaussian_blur_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_gaussian_blur_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.gaussian_blur", format);
     }
 }
 
@@ -59,6 +66,13 @@ fn opencv_imgproc_median_blur_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_median_blur_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.median_blur", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_median_blur_maps_a_uniform_image_as_specified() {
     for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
         let output = run("opencv.imgproc.median_blur", &uniform_of(format, 100.0), &[]).unwrap();
@@ -90,6 +104,13 @@ fn opencv_imgproc_box_blur_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_box_blur_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.box_blur", format);
     }
 }
 
@@ -129,6 +150,13 @@ fn opencv_imgproc_bilateral_filter_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_bilateral_filter_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray32F, PixelFormat::Rgb8] {
+        assert_padding_is_ignored("opencv.imgproc.bilateral_filter", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_bilateral_filter_maps_a_uniform_image_as_specified() {
     for format in [PixelFormat::Gray8, PixelFormat::Gray32F, PixelFormat::Rgb8] {
         let output = run("opencv.imgproc.bilateral_filter", &uniform_of(format, 100.0), &[]).unwrap();
@@ -160,6 +188,13 @@ fn opencv_imgproc_threshold_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_threshold_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.imgproc.threshold", format);
     }
 }
 
@@ -199,6 +234,13 @@ fn opencv_imgproc_adaptive_threshold_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_adaptive_threshold_ignores_row_padding() {
+    for format in [PixelFormat::Gray8] {
+        assert_padding_is_ignored("opencv.imgproc.adaptive_threshold", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_adaptive_threshold_maps_a_uniform_image_as_specified() {
     for format in [PixelFormat::Gray8] {
         let output = run("opencv.imgproc.adaptive_threshold", &uniform_of(format, 100.0), &[]).unwrap();
@@ -230,6 +272,13 @@ fn opencv_imgproc_erode_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_erode_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.erode", format);
     }
 }
 
@@ -269,6 +318,13 @@ fn opencv_imgproc_dilate_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_dilate_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.dilate", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_dilate_maps_a_uniform_image_as_specified() {
     for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
         let output = run("opencv.imgproc.dilate", &uniform_of(format, 100.0), &[]).unwrap();
@@ -300,6 +356,13 @@ fn opencv_imgproc_morphology_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_morphology_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.morphology", format);
     }
 }
 
@@ -339,6 +402,13 @@ fn opencv_imgproc_sobel_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_sobel_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.imgproc.sobel", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_sobel_maps_a_uniform_image_as_specified() {
     for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
         let output = run("opencv.imgproc.sobel", &uniform_of(format, 100.0), &[]).unwrap();
@@ -370,6 +440,13 @@ fn opencv_imgproc_laplacian_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_laplacian_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.imgproc.laplacian", format);
     }
 }
 
@@ -409,6 +486,13 @@ fn opencv_imgproc_equalize_histogram_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_equalize_histogram_ignores_row_padding() {
+    for format in [PixelFormat::Gray8] {
+        assert_padding_is_ignored("opencv.imgproc.equalize_histogram", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_equalize_histogram_refuses_other_formats() {
     let error = run("opencv.imgproc.equalize_histogram", &image_of(PixelFormat::Gray16), &[]).unwrap_err();
     assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
@@ -429,6 +513,13 @@ fn opencv_imgproc_otsu_threshold_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_otsu_threshold_ignores_row_padding() {
+    for format in [PixelFormat::Gray8] {
+        assert_padding_is_ignored("opencv.imgproc.otsu_threshold", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_otsu_threshold_refuses_other_formats() {
     let error = run("opencv.imgproc.otsu_threshold", &image_of(PixelFormat::Gray16), &[]).unwrap_err();
     assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
@@ -445,6 +536,13 @@ fn opencv_imgproc_scharr_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_scharr_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+        assert_padding_is_ignored("opencv.imgproc.scharr", format);
     }
 }
 
@@ -484,6 +582,13 @@ fn opencv_imgproc_rgb_to_gray_keeps_size_frame_source_and_input() {
 }
 
 #[test]
+fn opencv_imgproc_rgb_to_gray_ignores_row_padding() {
+    for format in [PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.imgproc.rgb_to_gray", format);
+    }
+}
+
+#[test]
 fn opencv_imgproc_rgb_to_gray_maps_a_uniform_image_as_specified() {
     for format in [PixelFormat::Rgb8, PixelFormat::Rgba8] {
         let output = run("opencv.imgproc.rgb_to_gray", &uniform_of(format, 100.0), &[]).unwrap();
@@ -508,6 +613,13 @@ fn opencv_imgproc_gray_to_rgb_keeps_size_frame_source_and_input() {
         assert_eq!(output.frame(), input.frame());
         assert_eq!(output.source(), input.source());
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_imgproc_gray_to_rgb_ignores_row_padding() {
+    for format in [PixelFormat::Gray8] {
+        assert_padding_is_ignored("opencv.imgproc.gray_to_rgb", format);
     }
 }
 

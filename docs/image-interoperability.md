@@ -96,22 +96,63 @@ extrapolating, so a view over a padded buffer would read the padding as if
 it were image pixels. The generated tests found this (a blurred border
 containing padding bytes), and `a_neighbourhood_operation_never_sees_row_padding`
 pins it: the same dilation over `lend` and `lend_pointwise` gives the
-correct and the leaked result. A generated node uses `lend_pointwise` only
-when its specification says `"pointwise": true`.
+correct and the leaked result.
+
+### The borrowing contract
+
+| Situation | `lend` | `lend_pointwise` |
+| --- | --- | --- |
+| Packed rows (`stride = width × bytes per pixel`), buffer aligned for the element type | view of the image's buffer (`Contiguous`) | same |
+| Rows padded by a whole number of pixels, aligned | private packed copy (`Copied`) | view of the full stride, then a region of interest of the image's width (`Strided`) |
+| Rows padded by a number of bytes that is not a whole pixel, or an unaligned buffer | copy | copy |
+| What the matrix covers | exactly the image's pixels; nothing outside its rows exists for OpenCV | the image's pixels, **but** OpenCV may read the parent (the padding) when it extends a border |
+| Lifetime | `BoxedRef<'_, Mat>` tied to the borrow of the image: it cannot be returned from the closure or kept (a `compile_fail` doctest on `lend`), and the image cannot be dropped while it exists | same |
+| Mutability | only `&` is handed out: OpenCV receives it as an input array, results go to new matrices; the image's bytes are unchanged afterwards (tests) | same |
+| Shared images | clones share one `Arc` buffer; both can be lent at once as views of the same memory, and stay shared (test) | same |
+
+Images own their buffers from offset 0: a crop is a new image with its own
+packed buffer and an origin in its frame, so there is no parent buffer
+beyond an image's rows except its row padding. The logical boundary of what
+an operation may read is therefore the image's width × height; the only
+way to cross it is OpenCV's region-of-interest border rule, which `lend`
+rules out by construction.
+
+**When `lend_pointwise` may be used.** Being called a pointwise operation
+is not proof. A generated node may say `"pointwise": true`, and every
+generated node, pointwise or not, has the generated test
+`<node>_ignores_row_padding`: the node's result for packed rows must be
+byte-for-byte equal to its results for the same pixels with 1 byte, 1 pixel
+(0x00 and 0xFF), 7 pixels (0x7F) and 64 bytes (0xFF) of padding, in every
+accepted format. Marking `dilate` pointwise makes that test fail (checked
+2026-12-10). A hand-written adapter that uses `lend_pointwise` needs the
+same test.
+
+Tests of the contract (`ov_opencv::interop`):
+`border_extending_operations_never_see_padding` (`copyMakeBorder` for
+every format including gray32s, and a box filter, with constant,
+replicate, reflect, reflect-101 and wrap borders, sizes 1 × 1, 2 × 3,
+17 × 9 and 1031 × 517, padding of 1 byte, 1 pixel, 3 pixels and 64 bytes),
+`a_strided_view_leaks_padding_into_extended_borders`,
+`boundary_pixels_dilate_only_inside_the_image`,
+`shared_images_are_lent_without_copies_and_stay_shared`,
+`a_large_image_round_trips_with_every_padding` (2048 × 1536 rgb8 and
+gray32f), plus the round-trip, pointer-identity and immutability tests;
+`a_cropped_image_keeps_its_place_in_the_frame` in the generated-node tests.
+
+**Optimisation target.** Lending a padded image to a neighbourhood
+operation costs a copy (3.3 ms for a 4096 × 3000 gray8 image with 64 bytes
+of padding, see Measurements). Images OpenVision creates are packed, so
+this arises only for external buffers. A stride-aware path (copying with
+`copyMakeBorder` into a buffer that already holds the border, or
+`BORDER_ISOLATED` where OpenCV honours it) may remove it later if
+profiling of real pipelines shows it matters; it must pass the same tests.
 
 Safety of borrowed views, without `unsafe` in OpenVision:
 
-- The matrix is a `BoxedRef<'_, Mat>` whose lifetime is the borrow of the
-  image: it cannot be kept after `lend` returns, and the image cannot be
-  dropped while it exists (checked by the compiler).
-- Only `&` access is handed out, so OpenCV functions receive it as an input
-  array and never as an output; results go to new matrices. A test checks
-  that an image is byte-for-byte unchanged after an operation on it.
-- A test checks that a lent matrix's data pointer is the image buffer's
-  (zero copy is real, not assumed), and that every format round-trips
-  exactly with every kind of padding through both functions.
 - The crate fails to compile on big-endian targets, where a header over a
   little-endian buffer would be wrong.
+- Zero copy is checked, not assumed: a lent matrix's data pointer is the
+  image buffer's.
 
 **Out of OpenCV: copying.** `image_from_mat(&mat, format)` copies a result
 into a new image (row by row when the matrix is not contiguous). The matrix
