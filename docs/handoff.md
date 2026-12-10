@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10.
+Last updated: 2026-12-10 (M6-F pattern matching pushed).
 
 ## Branches
 
@@ -186,32 +186,60 @@ Done so far:
   macos and windows (libclang discovery and the native cache verified).
   Later pushes have not been checked here (never wait on CI): read the
   latest run on the branch first.
-- **M6-D (partial).** 27 more generated nodes (`nodes.json`): arithmetic,
-  colour, filters, Otsu, Scharr, resize/rotate/pyramids with spatial
-  mapping. Families still missing: DFT, HSV/Lab, split/merge,
-  meanStdDev, perspective warp, gradient magnitude, triangle threshold.
-  Do not call M6-D complete because the generator works.
-- **M6-E (partial).** ADR 0038 and docs/segmentation.md: label images
-  (`gray32s`, any number of labels, 0 background, negative ignored,
-  scan-order numbering, labels are not identities), `labels` raster
-  kind and colour map, `std.blob`/`std.contour` (shared with future
-  model extensions), `std.segment.label/blobs/select/label_mask`
-  (Blob Analysis also outputs the label image it measured),
-  `std.draw.labels`; OpenCV connected components (renumbered to the same
-  order, identical to std on random masks) and 13 contour nodes
-  (`src/contours.rs`, `tests/contours.rs`). Benchmark
-  `examples/segmentation_bench.rs` (tables in docs/segmentation.md):
-  typed geometry values dominate for many regions and long contours;
-  compact geometry storage is justified, not implemented.
-  `examples/multi-component`: segmentation → blobs → fixture per
-  component → reusable subgraph → good/bad/to_clean/unknown per
-  component and per carrier, invalid kept apart; test suite, dataset,
-  CLI and MCP tests; desktop scenario `e2e/segmentation.mjs`
-  (nineteenth).
+- **M6-D (complete for the listed families, still partial overall).**
+  Generated arithmetic, colour, filters, Otsu, triangle threshold,
+  Scharr, gradient magnitude/direction, mean/stddev, norm,
+  multiply/divide/transpose, resize, rotate and pyramids. Custom adapters:
+  - DFT/inverse DFT, spectrum magnitude and frequency filter (two gray32f
+    fields in frame `frequency`; complex data never becomes 8-bit);
+  - split/merge;
+  - HSV/HLS/Lab/YCrCb (gray32f fields);
+  - affine and perspective warps;
+  - `std.affine2d`/`std.homography` in Rust (docs/projective.md).
+  Rows 20–26 stay partial for operations not yet covered.
+- **M6-E.** ADR 0038 and docs/segmentation.md:
+  - label images, `std.blob`/`std.contour`, Blob Analysis, OpenCV
+    connected components and 13 contour nodes;
+  - `std.segment.markers`; watershed, flood fill and GrabCut (seeded and
+    deterministic, iterations with cancellation, pixel limit), convexity
+    defects (`src/regions.rs`, `tests/regions.rs`);
+  - the `multi-component` example and `e2e/segmentation.mjs`.
+  Results draw through the shared raster and blob overlays, with
+  placement kept (tested).
+- **Compact geometry** investigated (`ov-cli/examples/geometry_bench.rs`):
+  about 285 against 16 bytes per vertex, 100–300× packed time. ADR 0039
+  defers it to M9 because it changes the public `ListValue` API.
+- **M6-F (first parts).** calib3d, features2d, flann and video are now
+  bound and linked (env.sh; inventory regenerated; the coverage report
+  lists classes).
+  - **Features (ADR 0040, docs/features.md):** `std.keypoint`,
+    `std.descriptors` (meaning plus an image matrix), `std.feature_match`
+    and `std.registration`. Rust: `std.features.match` (exact; ratio,
+    cross-check, kNN, limit) and `estimate_transform` (seeded RANSAC to
+    homography). OpenCV: ORB, SIFT, AKAZE, BRISK, FAST, GFTT corners,
+    phase correlation and ECC, all tested against ground truth.
+  - **Patterns (ADR 0041, docs/pattern-matching.md):**
+    `std.pattern.train` makes a `std.pattern_model` (checksum, model
+    frame). `opencv.imgproc.find_pattern` searches a bounded angle/scale
+    grid with masked NCC, NMS and subpixel refinement: ≤ 0.18 px and
+    ≤ 0.55° on synthetic images. Its pose builds a fixture.
 
-Next: the remaining M6-D families above; M6-E watershed, flood fill,
-GrabCut, convexity defects, compact geometry storage; then features and
-pattern matching (M6-F), calipers and fitting (M6-G), M6-H and M6-I.
+Next:
+- **M6-F rest:**
+  - FLANN (planned in coverage);
+  - match overlays across linked views;
+  - a model file with a resource loader;
+  - pyramids and 4K timings for pattern matching;
+  - a geometric (edge) matcher evaluation (row 38);
+  - desktop pattern authoring (row 55) and an e2e scenario;
+  - MCP;
+  - the industrial localisation example with ground truth (CLI, MCP,
+    desktop);
+  - performance on 4K (native against adapter time).
+- **Then:** M6-G calipers and fitting, M6-H inspection tools and the
+  extension proof, M6-I demonstration and acceptance review.
+- **Known limit:** the pattern angle refinement is weaker when the scale
+  is searched too (1.36° on a 2° grid).
 
 Native toolchain on the development machine (installed 2026-12-10 with the
 owner's approval): LLVM 23.1.7, CMake 4.4.4, vcpkg at `C:/Users/birli/vcpkg`
