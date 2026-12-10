@@ -286,8 +286,16 @@ Next:
   - feature-match correspondences across two views (row 32);
   - an automatic level count that considers image size;
   - host-provided models as resources (ADR 0041).
-- **Then:** M6-G calipers and fitting, M6-H inspection tools and the
-  extension proof, M6-I demonstration and acceptance review.
+- **M6-G done so far (headless, Windows):** calipers and edge pairs
+  (docs/calipers.md, `caliper_eval`), robust fitting (docs/fitting.md),
+  Find Line/Circle/Ellipse/Rectangle (`find.rs`). Roadmap rows 41, 42,
+  44–50 done (headless), 43 partial (profile not plotted in the chart).
+- **M6-G next:** an example workflow with the find tools and calipers (a
+  gauge-like part with ground truth, CLI test suite, MCP test, desktop
+  scenario), plotting a caliper profile in the viewer's chart, the
+  compact-geometry gate (ADR 0039) with find-tool point lists.
+- **Then:** M6-H inspection tools and the extension proof, M6-I
+  demonstration and acceptance review.
 - **Known limit:** the pattern angle refinement is weaker when the scale
   is searched too (1.36° on a 2° grid).
 
