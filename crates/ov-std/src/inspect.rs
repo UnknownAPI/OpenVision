@@ -716,6 +716,7 @@ fn register_surface(r: &mut Registrar) {
     .with_input(
         input("background_size", "Background Size", core_types::INT)
             .with_default(Literal::Int(31))
+            .with_range(Some(3.0), Some(1001.0))
             .with_description(
                 "Odd window (pixels) the local background is averaged over; larger than \
                      the defects.",
@@ -724,11 +725,13 @@ fn register_surface(r: &mut Registrar) {
     .with_input(
         input("tolerance", "Tolerance", core_types::FLOAT)
             .with_default(Literal::Float(25.0))
+            .with_range(Some(0.0), Some(255.0))
             .with_description("Gray levels from the background that make a defect pixel."),
     )
     .with_input(
         input("min_area", "Minimum Area", core_types::INT)
             .with_default(Literal::Int(5))
+            .with_range(Some(1.0), None)
             .with_description("Smaller regions (pixels) are left out as noise."),
     )
     .with_input(
@@ -738,12 +741,14 @@ fn register_surface(r: &mut Registrar) {
             core_types::FLOAT,
         )
         .with_default(Literal::Float(4.0))
+        .with_range(Some(1.0), None)
         .with_description("Least length-to-width ratio of a scratch.")
         .advanced(),
     )
     .with_input(
         input("scratch_length", "Scratch Length", core_types::FLOAT)
             .with_default(Literal::Float(15.0))
+            .with_range(Some(0.0), None)
             .with_description("Least length of a scratch, frame units.")
             .advanced(),
     )
@@ -1132,6 +1137,7 @@ fn register_presence(r: &mut Registrar) {
     .with_input(
         input("threshold", "Threshold", core_types::FLOAT)
             .with_default(Literal::Float(128.0))
+            .with_range(Some(0.0), Some(255.0))
             .with_description("Gray level above which a pixel is foreground (Foreground Ratio)."),
     )
     .with_input(
@@ -1147,6 +1153,7 @@ fn register_presence(r: &mut Registrar) {
     .with_input(
         input("min_coverage", "Minimum Coverage", core_types::FLOAT)
             .with_default(Literal::Float(0.9))
+            .with_range(Some(0.0), Some(1.0))
             .with_description("Least share of a region on the image to decide.")
             .advanced(),
     )
@@ -1813,18 +1820,21 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     .with_input(
         input("tolerance", "Tolerance", core_types::FLOAT)
             .with_default(Literal::Float(40.0))
+            .with_range(Some(0.0), Some(255.0))
             .with_description("A deviation beyond this many gray levels is a defect pixel."),
     )
     .with_input(enum_in("polarity", "Deviation", DEVIATION, "either"))
     .with_input(
         input("min_area", "Minimum Area", core_types::INT)
             .with_default(Literal::Int(5))
+            .with_range(Some(1.0), None)
             .with_description("Smaller defect regions (pixels) are left out as noise."),
     )
     .with_input(enum_in("brightness", "Brightness", BRIGHTNESS, "absolute").advanced())
     .with_input(
         input("min_coverage", "Minimum Coverage", core_types::FLOAT)
             .with_default(Literal::Float(0.9))
+            .with_range(Some(0.0), Some(1.0))
             .with_description(
                 "Least share of the reference (care mask) that must lie on the image.",
             )
@@ -2407,6 +2417,106 @@ mod tests {
         assert!(matches!(out(&o, "all_within"), Value::Bool(false)));
         assert_eq!(out(&o, "widths").as_list().unwrap().len(), 11);
         assert_eq!(out(&o, "calipers").as_list().unwrap().len(), 12);
+    }
+
+    /// The limits the tools check at run time are declared, so that editors
+    /// and agents see them before a run.
+    #[test]
+    fn inspection_settings_declare_their_ranges() {
+        let registry = crate::test_support::registry();
+        let range = |node: &'static str, port: &str| {
+            let definition = &registry
+                .node(&ov_core::NodeTypeId::from_static(node))
+                .unwrap()
+                .definition;
+            let input = definition
+                .inputs
+                .iter()
+                .find(|i| i.id.as_str() == port)
+                .unwrap();
+            let r = input.range.unwrap();
+            (r.min, r.max)
+        };
+        assert_eq!(
+            range("std.inspect.golden", "tolerance"),
+            (Some(0.0), Some(255.0))
+        );
+        assert_eq!(
+            range("std.inspect.golden", "min_coverage"),
+            (Some(0.0), Some(1.0))
+        );
+        assert_eq!(
+            range("std.inspect.surface", "background_size"),
+            (Some(3.0), Some(1001.0))
+        );
+        assert_eq!(range("std.inspect.surface", "min_area"), (Some(1.0), None));
+        assert_eq!(
+            range("std.inspect.surface", "scratch_elongation"),
+            (Some(1.0), None)
+        );
+        assert_eq!(
+            range("std.inspect.presence", "threshold"),
+            (Some(0.0), Some(255.0))
+        );
+        assert_eq!(
+            range("std.inspect.presence", "min_coverage"),
+            (Some(0.0), Some(1.0))
+        );
+    }
+
+    /// Vision diagnostics as vector overlays: every result of the
+    /// inspection tools draws through its type's overlay, in the frame of
+    /// its values.
+    #[test]
+    fn inspection_results_draw_as_vector_overlays() {
+        let registry = crate::test_support::registry();
+        let shapes = |v: &Value| {
+            let overlays = registry.overlays_of(v).unwrap();
+            assert_eq!(overlays.len(), 1);
+            assert_eq!(overlays[0].frame, "image");
+            overlays[0].shapes.len()
+        };
+        // Width samples: a station, and the line between the edges when
+        // the caliper found a pair.
+        let image = render(160, 80, 200.0, 30.0, |x, y| {
+            !(30.0..46.0).contains(&x) && (38.0..44.0).contains(&y)
+        });
+        let o = run_node(
+            "std.inspect.gaps",
+            &[
+                ("image", Value::Image(image)),
+                ("region", rotated(80.0, 40.0, 120.0, 24.0)),
+                ("samples", Value::Int(12)),
+            ],
+        )
+        .unwrap();
+        let all = samples(&o);
+        assert_eq!(shapes(&all[0]), 2);
+        assert_eq!(shapes(&all[1]), 1, "the closed station: a point only");
+        // Presence: a present component is its region, an absent one is
+        // crossed out.
+        let o = run_node(
+            "std.inspect.presence",
+            &[
+                ("image", Value::Image(board(0.0, 0.0, 0.0))),
+                ("regions", expected("image")),
+            ],
+        )
+        .unwrap();
+        let items = out(&o, "items").as_list().unwrap().items().to_vec();
+        assert_eq!(shapes(&items[0]), 1);
+        assert_eq!(shapes(&items[3]), 3);
+        // Surface defects draw as their region (a blob).
+        let o = run_node(
+            "std.inspect.surface",
+            &[("image", Value::Image(surface_image(true)))],
+        )
+        .unwrap();
+        let defects = out(&o, "defects").as_list().unwrap().items().to_vec();
+        assert!(!defects.is_empty());
+        for defect in &defects {
+            assert!(shapes(defect) >= 1);
+        }
     }
 
     fn ring_path(cx: f64, cy: f64, r: f64, n: usize) -> Value {

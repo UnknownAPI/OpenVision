@@ -342,3 +342,23 @@ fn the_gs1_check_digit_is_verified() {
             .any(|f| f.definition.id.as_str() == "codes.gs1_check")
     );
 }
+
+/// A code draws as its outline (2D) or scan line (1D) in the image frame,
+/// labelled with its text.
+#[test]
+fn a_code_draws_as_its_outline() {
+    let mut canvas = Canvas::new(300, 160);
+    canvas.draw(BarcodeFormat::QR_CODE, "A-top", 20, 20, (110, 110));
+    canvas.draw(BarcodeFormat::EAN_13, "4006381333931", 150, 40, (130, 60));
+    let o = run(&[("image", Value::Image(canvas.image()))]).unwrap();
+    let registry = registry();
+    let list = o.iter().find(|(p, _)| p.as_str() == "codes").unwrap();
+    let items = list.1.as_list().unwrap().items().to_vec();
+    assert_eq!(items.len(), 2);
+    for code in &items {
+        let overlays = registry.overlays_of(code).unwrap();
+        assert_eq!(overlays.len(), 1);
+        assert_eq!(overlays[0].frame, "image");
+        assert!(!overlays[0].shapes.is_empty());
+    }
+}

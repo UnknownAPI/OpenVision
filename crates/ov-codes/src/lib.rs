@@ -415,11 +415,13 @@ fn register(r: &mut Registrar) {
             .with_input(
                 input("max_codes", "Maximum Codes", core_types::INT.into())
                     .with_default(Literal::Int(16))
+                    .with_range(Some(1.0), Some(MAX_CODES as f64))
                     .with_description("At most this many codes are reported."),
             )
             .with_input(
                 input("max_length", "Maximum Length", core_types::INT.into())
                     .with_default(Literal::Int(4096))
+                    .with_range(Some(1.0), Some(f64::from(1 << 20)))
                     .with_description("Bytes of text and raw bytes kept per code.")
                     .advanced(),
             )

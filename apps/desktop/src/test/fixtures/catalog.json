@@ -10028,6 +10028,10 @@
             "description": "A deviation beyond this many gray levels is a defect pixel.",
             "display_name": "Tolerance",
             "id": "tolerance",
+            "range": {
+              "max": 255.0,
+              "min": 0.0
+            },
             "type": "core.float"
           },
           {
@@ -10042,6 +10046,10 @@
             "description": "Smaller defect regions (pixels) are left out as noise.",
             "display_name": "Minimum Area",
             "id": "min_area",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
             "type": "core.int"
           },
           {
@@ -10058,6 +10066,10 @@
             "description": "Least share of the reference (care mask) that must lie on the image.",
             "display_name": "Minimum Coverage",
             "id": "min_coverage",
+            "range": {
+              "max": 1.0,
+              "min": 0.0
+            },
             "type": "core.float"
           }
         ],
@@ -10179,6 +10191,10 @@
             "description": "Gray level above which a pixel is foreground (Foreground Ratio).",
             "display_name": "Threshold",
             "id": "threshold",
+            "range": {
+              "max": 255.0,
+              "min": 0.0
+            },
             "type": "core.float"
           },
           {
@@ -10201,6 +10217,10 @@
             "description": "Least share of a region on the image to decide.",
             "display_name": "Minimum Coverage",
             "id": "min_coverage",
+            "range": {
+              "max": 1.0,
+              "min": 0.0
+            },
             "type": "core.float"
           }
         ],
@@ -10282,6 +10302,10 @@
             "description": "Odd window (pixels) the local background is averaged over; larger than the defects.",
             "display_name": "Background Size",
             "id": "background_size",
+            "range": {
+              "max": 1001.0,
+              "min": 3.0
+            },
             "type": "core.int"
           },
           {
@@ -10289,6 +10313,10 @@
             "description": "Gray levels from the background that make a defect pixel.",
             "display_name": "Tolerance",
             "id": "tolerance",
+            "range": {
+              "max": 255.0,
+              "min": 0.0
+            },
             "type": "core.float"
           },
           {
@@ -10296,6 +10324,10 @@
             "description": "Smaller regions (pixels) are left out as noise.",
             "display_name": "Minimum Area",
             "id": "min_area",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
             "type": "core.int"
           },
           {
@@ -10304,6 +10336,10 @@
             "description": "Least length-to-width ratio of a scratch.",
             "display_name": "Scratch Elongation",
             "id": "scratch_elongation",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
             "type": "core.float"
           },
           {
@@ -10312,6 +10348,10 @@
             "description": "Least length of a scratch, frame units.",
             "display_name": "Scratch Length",
             "id": "scratch_length",
+            "range": {
+              "max": null,
+              "min": 0.0
+            },
             "type": "core.float"
           }
         ],
