@@ -71,7 +71,7 @@ export function rasterPixel(raster: RasterOverlay, x: number, y: number): { x: n
   return { x: ix, y: iy };
 }
 
-/** How a raster value reads for people: a class name for a palette, else the number (NaN: no value). */
+/** How a raster value reads for people: a class name for a palette, the meaning of a mask or label value, else the number (NaN: no value). */
 export function describeValue(raster: RasterOverlay, value: number): string {
   if (!Number.isFinite(value)) return 'no value';
   if (raster.color_map.kind === 'palette') {
@@ -79,5 +79,6 @@ export function describeValue(raster: RasterOverlay, value: number): string {
     return entry ? `${value} (${entry.name})` : `${value}`;
   }
   if (raster.kind === 'mask') return value !== 0 ? `${value} (inside)` : '0 (outside)';
+  if (raster.kind === 'labels') return value > 0 ? `label ${value}` : value === 0 ? '0 (background)' : `${value} (ignored)`;
   return Number.isInteger(value) ? `${value}` : value.toPrecision(4);
 }

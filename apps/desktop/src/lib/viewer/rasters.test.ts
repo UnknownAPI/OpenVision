@@ -70,6 +70,10 @@ describe('raster overlays', () => {
   });
 
   it('reads values as classes, inside/outside or numbers', () => {
+    const labels = raster({ kind: 'labels', color_map: { kind: 'labels' } });
+    expect(describeValue(labels, 17)).toBe('label 17');
+    expect(describeValue(labels, 0)).toBe('0 (background)');
+    expect(describeValue(labels, -1)).toBe('-1 (ignored)');
     const palette = raster({ kind: 'categories', color_map: { kind: 'palette', entries: [{ value: 2, color: [0, 0, 255, 255], name: 'dent' }], other: null } });
     expect(describeValue(palette, 2)).toBe('2 (dent)');
     expect(describeValue(palette, 3)).toBe('3');

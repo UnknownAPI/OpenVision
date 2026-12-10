@@ -102,6 +102,10 @@ pub enum ColorMap {
         name: String,
         stops: Vec<GradientStop>,
     },
+    /// Every positive value in its own colour, the same for the same value
+    /// everywhere (instance labels, any number of them); 0 and negative
+    /// values transparent. Never interpolated.
+    Labels,
 }
 
 impl ColorMap {
@@ -157,7 +161,7 @@ impl ColorMap {
             ColorMap::Palette { entries, .. } if entries.is_empty() => {
                 Some("a palette needs at least one class".into())
             }
-            ColorMap::Palette { .. } => None,
+            ColorMap::Palette { .. } | ColorMap::Labels => None,
             ColorMap::Gradient { stops, .. } => {
                 if stops.len() < 2 {
                     return Some("a gradient needs at least two stops".into());
@@ -168,6 +172,29 @@ impl ColorMap {
                     .then(|| "gradient stops must be ordered positions in [0, 1]".into())
             }
         }
+    }
+
+    /// The colour of instance label `label` (> 0): hues a golden angle
+    /// apart, so neighbouring labels differ clearly; two lightness levels.
+    /// Deterministic: the same label has the same colour everywhere.
+    pub fn label_color(label: i64) -> Rgba {
+        let hue = (label as f64 * 0.618_033_988_749_895).fract();
+        let light = if label % 2 == 0 { 0.62 } else { 0.48 };
+        let (s, l) = (0.85, light);
+        let c = (1.0 - (2.0 * l - 1.0f64).abs()) * s;
+        let h = hue * 6.0;
+        let x = c * (1.0 - (h % 2.0 - 1.0).abs());
+        let (r, g, b) = match h as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let m = l - c / 2.0;
+        let byte = |v: f64| ((v + m).clamp(0.0, 1.0) * 255.0).round() as u8;
+        [byte(r), byte(g), byte(b), 255]
     }
 
     /// The colour of position `t` in [0, 1] of a gradient.
@@ -208,8 +235,14 @@ const FIELD_STEPS: usize = 4096;
 pub enum RasterKind {
     /// Non-zero is inside (binary segmentation, an annotation mask).
     Mask,
-    /// Each value is a class (semantic or instance labels).
+    /// Each value is a class (semantic labels: the same value means the
+    /// same class in every image).
     Categories,
+    /// Each positive value is one region (connected components, instance
+    /// segmentation): 0 is background, negative values are ignored pixels.
+    /// A label numbers a region within one result; it is not an identity
+    /// that persists across runs or images.
+    Labels,
     /// A continuous quantity (anomaly, confidence, distance, depth).
     Field,
 }
@@ -324,6 +357,10 @@ impl RasterOverlay {
         }
         match (self.kind, self.format) {
             (RasterKind::Mask | RasterKind::Categories, PixelFormat::Gray8) => {}
+            (
+                RasterKind::Labels,
+                PixelFormat::Gray8 | PixelFormat::Gray16 | PixelFormat::Gray32S,
+            ) => {}
             (RasterKind::Field, PixelFormat::Gray8 | PixelFormat::Gray32F) => {}
             (kind, format) => {
                 return Some(format!("a {kind:?} raster needs one channel, not {format}"));
@@ -345,6 +382,7 @@ impl RasterOverlay {
         match image.format() {
             PixelFormat::Gray32F => image.float_at(x, y).map(f64::from),
             PixelFormat::Gray8 => Some(f64::from(image.row(y as usize)[x as usize])),
+            PixelFormat::Gray16 | PixelFormat::Gray32S => image.scalar_at(x, y),
             _ => None,
         }
     }
@@ -396,6 +434,13 @@ impl RasterOverlay {
                 .map(|e| e.color)
                 .or(*other)
                 .unwrap_or([0, 0, 0, 0]),
+            (ColorMap::Labels, _) => {
+                if value >= 1.0 {
+                    ColorMap::label_color(value as i64)
+                } else {
+                    [0, 0, 0, 0]
+                }
+            }
             (ColorMap::Gradient { stops, .. }, _) => {
                 let t = match range {
                     Some([lo, hi]) if hi > lo => (value - lo) / (hi - lo),
@@ -457,6 +502,25 @@ impl RasterOverlay {
                             }
                             _ => data.extend_from_slice(&shown(v)),
                         }
+                    }
+                }
+            }
+            // Integer labels: each value coloured once per run of equal
+            // values (labels come in runs).
+            PixelFormat::Gray16 | PixelFormat::Gray32S => {
+                let mut last: Option<(f64, Rgba)> = None;
+                for y in 0..image.height() {
+                    for x in 0..image.width() {
+                        let v = image.scalar_at(x, y).unwrap_or(f64::NAN);
+                        let colour = match last {
+                            Some((value, colour)) if value == v => colour,
+                            _ => {
+                                let colour = shown(v);
+                                last = Some((v, colour));
+                                colour
+                            }
+                        };
+                        data.extend_from_slice(&colour);
                     }
                 }
             }

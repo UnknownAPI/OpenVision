@@ -3,4 +3,4 @@
 /**
  * What the values of a raster are.
  */
-export type RasterKind = "mask" | "categories" | "field";
+export type RasterKind = "mask" | "categories" | "labels" | "field";

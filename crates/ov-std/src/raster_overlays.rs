@@ -50,6 +50,7 @@ impl CustomValue for ColorMapValue {
             ColorMap::Single { .. } => "single colour".into(),
             ColorMap::Palette { entries, .. } => format!("palette of {} class(es)", entries.len()),
             ColorMap::Gradient { name, .. } => format!("{name} gradient"),
+            ColorMap::Labels => "a colour per label".into(),
         }
     }
 }
@@ -215,6 +216,7 @@ fn draw_raster(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let kind = match ctx.input_variant("kind")? {
         "mask" => RasterKind::Mask,
         "categories" => RasterKind::Categories,
+        "labels" => RasterKind::Labels,
         _ => RasterKind::Field,
     };
     let map = color_map_of(ctx.input_value("color_map")?)?;
@@ -225,6 +227,23 @@ fn draw_raster(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         raster.range = range_input(ctx)?;
     }
     let out = raster_drawing(&image, raster)?;
+    ctx.set_output("drawing", out)
+}
+
+fn draw_labels(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let labels: Image = ctx.input("labels")?;
+    if !matches!(
+        labels.format(),
+        PixelFormat::Gray8 | PixelFormat::Gray16 | PixelFormat::Gray32S
+    ) {
+        return Err(invalid(format!(
+            "a label image holds integers (gray32s, gray16 or gray8), not {}",
+            labels.format()
+        )));
+    }
+    let mut raster = RasterOverlay::new(labels.clone(), RasterKind::Labels, ColorMap::Labels);
+    raster.opacity = opacity_input(ctx)?;
+    let out = raster_drawing(&labels, raster)?;
     ctx.set_output("drawing", out)
 }
 
@@ -244,6 +263,7 @@ fn make_color_map(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         "single" => ColorMap::Single {
             color: color_input(ctx, "color")?,
         },
+        "labels" => ColorMap::Labels,
         "palette" => {
             let entries = parse_classes(&ctx.input::<Arc<str>>("classes")?)
                 .map_err(NodeError::invalid_input)?;
@@ -456,6 +476,12 @@ pub(crate) fn register(r: &mut Registrar) {
                 "Palette",
                 "Each class value in its own colour (labels).",
             ),
+            variant(
+                "labels",
+                "Labels",
+                "Every positive value in its own colour (instance labels, any number); 0 and \
+                 negative values transparent.",
+            ),
             variant("gray", "Gray", "Black to white over the value range."),
             variant(
                 "heat",
@@ -481,6 +507,12 @@ pub(crate) fn register(r: &mut Registrar) {
         vec![
             variant("mask", "Mask", "Non-zero is inside."),
             variant("categories", "Categories", "Each value is a class."),
+            variant(
+                "labels",
+                "Labels",
+                "Each positive value is one region of one result (0 background, negative \
+                 ignored); not an identity across runs.",
+            ),
             variant(
                 "field",
                 "Field",
@@ -608,6 +640,25 @@ pub(crate) fn register(r: &mut Registrar) {
                 .with_input(interpolation("bilinear")),
         )),
         stateless(draw_heatmap),
+    );
+    r.register_node(
+        drawing_out(
+            NodeDefinition::new(NodeTypeId::from_static("std.draw.labels"), "Draw Labels")
+                .with_description(
+                    "Draws a label image (connected components, instance segmentation: 0 \
+                     background, each positive value one region, negative ignored) with a \
+                     distinct colour per label. The labels stay readable at the pointer and are \
+                     never interpolated; the image is placed by its own pixel mapping.",
+                )
+                .with_category(CATEGORY)
+                .with_input(InputDefinition::new(
+                    PortId::from_static("labels"),
+                    "Labels",
+                    core_types::IMAGE,
+                ))
+                .with_input(opacity(0.5)),
+        ),
+        stateless(draw_labels),
     );
     r.register_node(
         drawing_out(range_inputs(
@@ -956,5 +1007,34 @@ mod tests {
         )
         .unwrap();
         assert_eq!(output(&out, "omitted").as_list().unwrap().items().len(), 1);
+    }
+
+    #[test]
+    fn a_label_image_is_drawn_with_a_colour_per_label() {
+        let mut data = Vec::new();
+        for v in [0i32, 1, 2, 300, -1, 1] {
+            data.extend_from_slice(&v.to_le_bytes());
+        }
+        let labels = Image::from_vec(3, 2, PixelFormat::Gray32S, data).unwrap();
+        let mut raster = RasterOverlay::new(labels, RasterKind::Labels, ColorMap::Labels);
+        raster.opacity = 1.0;
+        assert_eq!(raster.problem(), None);
+        let colours = raster.colorize().unwrap();
+        let at = |i: usize| <[u8; 4]>::try_from(&colours.data()[i * 4..i * 4 + 4]).unwrap();
+        assert_eq!(at(0)[3], 0, "background transparent");
+        assert_eq!(at(4)[3], 0, "ignored transparent");
+        assert_eq!(at(1), at(5), "the same label, the same colour");
+        assert_ne!(at(1), at(2));
+        assert_ne!(at(2), at(3));
+        assert_eq!(at(3), ColorMap::label_color(300));
+        // Labels are never interpolated; categories stay 8-bit.
+        raster.interpolation = RasterInterpolation::Bilinear;
+        assert!(raster.problem().is_some());
+        let wide = Image::from_vec(1, 1, PixelFormat::Gray32S, vec![0; 4]).unwrap();
+        assert!(
+            RasterOverlay::new(wide, RasterKind::Categories, ColorMap::Labels)
+                .problem()
+                .is_some()
+        );
     }
 }

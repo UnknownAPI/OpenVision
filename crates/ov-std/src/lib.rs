@@ -22,6 +22,7 @@ pub mod quantities;
 pub mod raster_overlays;
 pub mod regions;
 pub mod resample;
+pub mod segmentation;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
@@ -61,6 +62,7 @@ impl Extension for StdExtension {
         overlays::register(registrar);
         drawing::register(registrar);
         raster_overlays::register(registrar);
+        segmentation::register(registrar);
         Ok(())
     }
 }

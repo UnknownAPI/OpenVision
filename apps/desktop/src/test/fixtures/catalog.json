@@ -2994,6 +2994,46 @@
           "stateful": false
         },
         "category": "Overlays",
+        "description": "Draws a label image (connected components, instance segmentation: 0 background, each positive value one region, negative ignored) with a distinct colour per label. The labels stay readable at the pointer and are never interpolated; the image is placed by its own pixel mapping.",
+        "display_name": "Draw Labels",
+        "id": "std.draw.labels",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "default": 0.5,
+            "description": "0 (invisible) to 1 (opaque).",
+            "display_name": "Opacity",
+            "id": "opacity",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Drawing",
+            "id": "drawing",
+            "type": "std.drawing"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Overlays",
         "description": "Draws a binary mask (non-zero inside) in one translucent colour over images of its frame. The mask is placed by its own pixel mapping, so a mask at another resolution or of a crop lines up.",
         "display_name": "Draw Mask",
         "id": "std.draw.mask",
@@ -8871,6 +8911,326 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Segmentation",
+        "description": "Measures the regions of a label image (gray32s, gray16) or of a mask (gray8, labelled first with Connectivity) and keeps those that pass the filters, in the chosen order. Measurements are in the image's frame (docs/segmentation.md). Rejected regions are listed only when Keep Rejected is on (diagnostics).",
+        "display_name": "Blob Analysis",
+        "id": "std.segment.blobs",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Labels or Mask",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "A single-channel image of the same size and frame for intensity statistics.",
+            "display_name": "Intensity",
+            "id": "intensity",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": "eight",
+            "description": "",
+            "display_name": "Connectivity",
+            "id": "connectivity",
+            "type": "std.segment.connectivity"
+          },
+          {
+            "default": 0.0,
+            "description": "Smallest Area kept (frame units²).",
+            "display_name": "Min Area",
+            "id": "min_area",
+            "type": "core.float"
+          },
+          {
+            "default": 1.7976931348623157e+308,
+            "description": "Largest Area kept.",
+            "display_name": "Max Area",
+            "id": "max_area",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Smallest circularity kept.",
+            "display_name": "Min Circularity",
+            "id": "min_circularity",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Largest circularity kept.",
+            "display_name": "Max Circularity",
+            "id": "max_circularity",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.0,
+            "description": "Smallest aspect ratio kept.",
+            "display_name": "Min Aspect Ratio",
+            "id": "min_aspect",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.7976931348623157e+308,
+            "description": "Largest aspect ratio kept.",
+            "display_name": "Max Aspect Ratio",
+            "id": "max_aspect",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": -90.0,
+            "description": "Smallest orientation kept, degrees.",
+            "display_name": "Min Orientation (°)",
+            "id": "min_orientation",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 90.0,
+            "description": "Largest orientation kept, degrees.",
+            "display_name": "Max Orientation (°)",
+            "id": "max_orientation",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": -1.7976931348623157e+308,
+            "description": "Smallest mean intensity kept (needs Intensity).",
+            "display_name": "Min Mean Intensity",
+            "id": "min_mean",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": 1.7976931348623157e+308,
+            "description": "Largest mean intensity kept (needs Intensity).",
+            "display_name": "Max Mean Intensity",
+            "id": "max_mean",
+            "type": "core.float"
+          },
+          {
+            "default": false,
+            "description": "Reject regions touching the image edge (possibly cut off).",
+            "display_name": "Exclude Border",
+            "id": "exclude_border",
+            "type": "core.bool"
+          },
+          {
+            "default": "label",
+            "description": "",
+            "display_name": "Order",
+            "id": "order",
+            "type": "std.segment.blob_order"
+          },
+          {
+            "default": 0,
+            "description": "Keep at most this many (after ordering); 0 keeps all.",
+            "display_name": "Max Count",
+            "id": "max_count",
+            "range": {
+              "max": null,
+              "min": 0.0
+            },
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "List rejected regions too (diagnostics; off in production).",
+            "display_name": "Keep Rejected",
+            "id": "keep_rejected",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Blobs",
+            "id": "blobs",
+            "type": {
+              "args": [
+                "std.blob"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "Regions that failed a filter (empty unless Keep Rejected).",
+            "display_name": "Rejected",
+            "id": "rejected",
+            "type": {
+              "args": [
+                "std.blob"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Numbers the connected regions of a mask (non-zero inside) 1, 2, … in the order their first pixel comes in a row-by-row scan, as a gray32s label image (0 background) of the mask's size, frame and source. Deterministic; any number of regions.",
+        "display_name": "Label Components",
+        "id": "std.segment.label",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          },
+          {
+            "default": "eight",
+            "description": "",
+            "display_name": "Connectivity",
+            "id": "connectivity",
+            "type": "std.segment.connectivity"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "description": "",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "A gray8 mask (255 inside) of one region of a label image, of its size, frame and source.",
+        "display_name": "Label to Mask",
+        "id": "std.segment.label_mask",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "default": 1,
+            "description": "",
+            "display_name": "Label",
+            "id": "label",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "A gray8 mask (255 inside) of the regions of a label image whose labels are those of the given blobs: the mask of what Blob Analysis kept.",
+        "display_name": "Select Labels",
+        "id": "std.segment.select",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Blobs",
+            "id": "blobs",
+            "type": {
+              "args": [
+                "std.blob"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Geometry",
         "description": "The fields of a Segment.",
         "display_name": "Segment Fields",
@@ -10498,6 +10858,189 @@
         "quantity": false,
         "serializable": true
       },
+      "description": "One region of a label image or mask, measured in the image's frame (frame units: pixels for an image frame). Computed from pixels: see docs/segmentation.md for each formula. The label numbers the region within one result; it is not an identity across runs or images.",
+      "display_name": "Blob",
+      "fields": [
+        {
+          "description": "The region's value in its label image.",
+          "display_name": "Label",
+          "id": "label",
+          "type": "core.int"
+        },
+        {
+          "description": "Pixels of the region in its label image: a count, not an area.",
+          "display_name": "Pixel Count",
+          "id": "pixel_count",
+          "type": "core.int"
+        },
+        {
+          "description": "The area the region's pixels cover in the frame (pixel count × the area of one pixel).",
+          "display_name": "Area",
+          "id": "area",
+          "type": "std.pixel_area"
+        },
+        {
+          "description": "The area inside the outer outline (through boundary pixel centres; holes included): smaller than Area by about half the perimeter, 0 for a line.",
+          "display_name": "Contour Area",
+          "id": "contour_area",
+          "type": "std.pixel_area"
+        },
+        {
+          "description": "The length of the outer outline through boundary pixel centres.",
+          "display_name": "Perimeter",
+          "id": "perimeter",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "The mean of the pixel centres.",
+          "display_name": "Centroid",
+          "id": "centroid",
+          "type": "std.point2d"
+        },
+        {
+          "description": "The axis-aligned box around the pixel squares.",
+          "display_name": "Bounds",
+          "id": "bounds",
+          "type": "std.rectangle"
+        },
+        {
+          "description": "The smallest rectangle around the pixel squares; its width is the longer side.",
+          "display_name": "Oriented Bounds",
+          "id": "oriented_bounds",
+          "type": "std.rotated_rectangle"
+        },
+        {
+          "description": "The longer side of the oriented bounds.",
+          "display_name": "Width",
+          "id": "width",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "The shorter side of the oriented bounds.",
+          "display_name": "Height",
+          "id": "height",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "The direction of the principal axis of the pixel centres (second moments), between −90° and 90°.",
+          "display_name": "Orientation",
+          "id": "orientation",
+          "type": "std.angle"
+        },
+        {
+          "description": "Width over height (1 for a single point).",
+          "display_name": "Aspect Ratio",
+          "id": "aspect_ratio",
+          "type": "core.float"
+        },
+        {
+          "description": "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
+          "display_name": "Circularity",
+          "id": "circularity",
+          "type": "core.float"
+        },
+        {
+          "description": "The area of the convex hull of the pixel squares.",
+          "display_name": "Convex Area",
+          "id": "convex_area",
+          "type": "std.pixel_area"
+        },
+        {
+          "description": "Area over Convex Area: 1 if convex.",
+          "display_name": "Solidity",
+          "id": "solidity",
+          "type": "core.float"
+        },
+        {
+          "description": "Area over the area of Bounds.",
+          "display_name": "Extent",
+          "id": "extent",
+          "type": "core.float"
+        },
+        {
+          "description": "The diameter of a disc of the same Area.",
+          "display_name": "Equivalent Diameter",
+          "id": "equivalent_diameter",
+          "type": "std.pixel_length"
+        },
+        {
+          "description": "Enclosed pieces of other pixels (background or other labels).",
+          "display_name": "Holes",
+          "id": "holes",
+          "type": "core.int"
+        },
+        {
+          "description": "Whether a pixel lies on the edge of the label image: the region may be cut off.",
+          "display_name": "Touches Border",
+          "id": "touches_border",
+          "type": "core.bool"
+        },
+        {
+          "description": "The outer boundary through boundary pixel centres, in order.",
+          "display_name": "Outline",
+          "id": "outline",
+          "type": "std.polygon"
+        },
+        {
+          "description": "Mean of the intensity image over the region (none without one).",
+          "display_name": "Mean Intensity",
+          "id": "mean_intensity",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "Smallest intensity.",
+          "display_name": "Min Intensity",
+          "id": "min_intensity",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "Largest intensity.",
+          "display_name": "Max Intensity",
+          "id": "max_intensity",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "Standard deviation of the intensity.",
+          "display_name": "Intensity Std. Dev.",
+          "id": "intensity_stddev",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        }
+      ],
+      "id": "std.blob",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
       "description": "The physical size of one unit of a coordinate frame: in an image frame, the size a pixel covers on the part. Uniform and without lens distortion.",
       "display_name": "Calibration",
       "fields": [
@@ -10617,6 +11160,11 @@
           "id": "palette"
         },
         {
+          "description": "Every positive value in its own colour (instance labels, any number); 0 and negative values transparent.",
+          "display_name": "Labels",
+          "id": "labels"
+        },
+        {
           "description": "Black to white over the value range.",
           "display_name": "Gray",
           "id": "gray"
@@ -10637,6 +11185,72 @@
           "id": "two_colors"
         }
       ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A boundary of a region, closed, with its place in the hierarchy of boundaries: outer boundaries have even depth, holes odd depth; a hole's parent is the boundary around it.",
+      "display_name": "Contour",
+      "fields": [
+        {
+          "description": "The contour's position in its collection.",
+          "display_name": "Index",
+          "id": "index",
+          "type": "core.int"
+        },
+        {
+          "description": "The index of the boundary around it (none at depth 0).",
+          "display_name": "Parent",
+          "id": "parent",
+          "type": {
+            "args": [
+              "core.int"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "0 for outermost boundaries.",
+          "display_name": "Depth",
+          "id": "depth",
+          "type": "core.int"
+        },
+        {
+          "description": "Whether it bounds a hole (odd depth).",
+          "display_name": "Hole",
+          "id": "hole",
+          "type": "core.bool"
+        },
+        {
+          "description": "The boundary through boundary pixel centres, in order.",
+          "display_name": "Outline",
+          "id": "outline",
+          "type": "std.polygon"
+        },
+        {
+          "description": "The area inside the outline (shoelace).",
+          "display_name": "Area",
+          "id": "area",
+          "type": "std.pixel_area"
+        },
+        {
+          "description": "The length of the closed outline.",
+          "display_name": "Length",
+          "id": "length",
+          "type": "std.pixel_length"
+        }
+      ],
+      "id": "std.contour",
+      "invariants": [],
+      "kind": "struct",
+      "overlay": "drawn",
+      "params": []
     },
     {
       "capabilities": {
@@ -11194,6 +11808,11 @@
           "id": "categories"
         },
         {
+          "description": "Each positive value is one region of one result (0 background, negative ignored); not an identity across runs.",
+          "display_name": "Labels",
+          "id": "labels"
+        },
+        {
           "description": "A continuous quantity (anomaly, confidence, distance).",
           "display_name": "Field",
           "id": "field"
@@ -11364,6 +11983,79 @@
       "kind": "struct",
       "overlay": "editable",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "label",
+      "description": "The order blobs are listed in.",
+      "display_name": "Blob Order",
+      "id": "std.segment.blob_order",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "By label: the scan order of each region's first pixel.",
+          "display_name": "Label",
+          "id": "label"
+        },
+        {
+          "description": "By area, largest first.",
+          "display_name": "Largest first",
+          "id": "area_descending"
+        },
+        {
+          "description": "By area, smallest first.",
+          "display_name": "Smallest first",
+          "id": "area_ascending"
+        },
+        {
+          "description": "By the x of the centroid in the frame.",
+          "display_name": "Left to right",
+          "id": "left_to_right"
+        },
+        {
+          "description": "By the y of the centroid in the frame.",
+          "display_name": "Top to bottom",
+          "id": "top_to_bottom"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "eight",
+      "description": "Which pixels of a region touch.",
+      "display_name": "Connectivity",
+      "id": "std.segment.connectivity",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Pixels that share an edge or a corner.",
+          "display_name": "8-connected",
+          "id": "eight"
+        },
+        {
+          "description": "Pixels that share an edge.",
+          "display_name": "4-connected",
+          "id": "four"
+        }
+      ]
     },
     {
       "capabilities": {
