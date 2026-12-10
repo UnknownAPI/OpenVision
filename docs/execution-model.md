@@ -164,19 +164,21 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-threshold` | invalid_input | `opencv.imgproc.canny` | a threshold is negative or not finite, or the low one is above the high one |
 | `invalid-aperture` | invalid_input | `opencv.imgproc.canny` | the Sobel aperture is not 3, 5 or 7 |
 | `opencv-error` | processing | OpenCV nodes (`opencv.*`) | OpenCV raised an error; the message is OpenCV's |
+| `image-too-large` | invalid_input | OpenCV nodes (`opencv.*`) | a dimension of the image exceeds what an OpenCV matrix can hold (2³¹ − 1) |
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
 | `invalid-tolerance` | invalid_input | `std.measure.within_tolerance` | a tolerance is negative or not finite |
 | `analysis-empty-region` | (session) | `Session::image_histogram`, MCP `image_histogram` | the rectangle lies outside the image or is empty |
 | `analysis-not-finite` | (session) | `Session::image_profile`, MCP `image_profile` | an end point of the profile is not finite |
 | `analysis-too-long` | (session) | `Session::image_profile` (over 100 000 samples), MCP `image_profile` (over 4096) | the profile has too many samples |
-| `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is a float field (`gray32f`): read its values instead |
+| `analysis-unsupported-format` | (session) | `Session::image_histogram`, `Session::image_profile` | the image is not 8-bit (`gray16`, `gray32s`, `gray32f`): read its values instead |
 | `pixel-mapping-unsupported` | invalid_input | `std.image.crop`, ROI nodes, `std.fixture.locate` | the image's pixels are rotated, sheared or scaled in its frame in a way the node does not handle (ADR 0032) |
 | `invalid-raster-overlay` | invalid_input | `std.draw.mask`, `std.draw.heatmap`, `std.draw.raster`, `std.color_map.make` | a raster overlay that cannot be drawn as asked: wrong pixel format for its kind, a mask or label image interpolated, an empty value range, a malformed palette (ADR 0033) |
 | `overlay-not-renderable` | invalid_input | `std.draw.render` | an overlay cannot be rendered into the image: text (unless omitted explicitly), another frame, a raster of another acquisition, a float image (ADR 0033) |
 | `raster-overlay-limit` | (problem of a raster overlay, not an error) | session presenting a run | more raster overlays than a run stores (32, 256 MiB); the raster is listed without handles (ADR 0033) |
 | `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
-| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a float field |
+| `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert` | the node needs 8-bit channels and received a `gray16`, `gray32s` or `gray32f` image |
+| `unsupported-interpolation` | invalid_input | `std.image.resize`, `std.image.rotate`, other resampling nodes | bilinear interpolation of a `gray32s` image (a label map) would invent labels; use nearest |
 | `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
 | `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
 | `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |

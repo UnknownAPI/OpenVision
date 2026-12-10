@@ -1,15 +1,14 @@
 //! The nodes that call OpenCV, and the conversions between OpenVision images
 //! and OpenCV matrices.
 //!
-//! Images are immutable: an input is lent to OpenCV read-only (without a
-//! copy when its rows are contiguous, else copied once), and every result is
-//! a new image. Errors raised by OpenCV become node errors with the code
-//! `opencv-error`; nothing of OpenCV's types leaves this module.
+//! Images are immutable: an input is lent to OpenCV read-only through
+//! [`crate::interop`] and every result is a new image. Errors raised by
+//! OpenCV become node errors with the code `opencv-error`; nothing of
+//! OpenCV's types leaves this crate.
 
-use opencv::boxed_ref::BoxedRef;
+use crate::interop::{image_from_mat, lend, opencv_error, require_format};
 use opencv::core::Mat;
 use opencv::imgproc;
-use opencv::prelude::*;
 use ov_core::{
     Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
     PixelFormat, PortId, Registrar, core_types, stateless,
@@ -21,63 +20,6 @@ const IMAGE: PortId = PortId::from_static("image");
 /// The version of the OpenCV library linked, e.g. "4.14.0".
 pub fn version() -> String {
     opencv::core::get_version_string().unwrap_or_else(|_| "unknown".into())
-}
-
-/// An error raised inside OpenCV, as a processing failure with a stable code.
-fn opencv_error(error: opencv::Error) -> NodeError {
-    NodeError::processing(format!("OpenCV: {}", error.message)).with_code("opencv-error")
-}
-
-/// Lends a single-channel 8-bit image to OpenCV and calls `work` with it.
-/// The pixels are borrowed (no copy) when the rows are contiguous.
-fn with_gray_mat<R>(
-    image: &Image,
-    node: &str,
-    work: impl FnOnce(&BoxedRef<'_, Mat>) -> Result<R, NodeError>,
-) -> Result<R, NodeError> {
-    if image.format() != PixelFormat::Gray8 {
-        return Err(NodeError::invalid_input(format!(
-            "{node} needs an 8-bit grayscale image, not {}; convert it first (Convert to Grayscale)",
-            image.format()
-        ))
-        .with_code("unsupported-pixel-format"));
-    }
-    let (width, height) = (image.width() as usize, image.height() as usize);
-    let rows = i32::try_from(height).map_err(|_| NodeError::invalid_input("image too tall"))?;
-    let cols = i32::try_from(width).map_err(|_| NodeError::invalid_input("image too wide"))?;
-    let copied: Vec<u8>;
-    let pixels: &[u8] = if image.stride() == width {
-        &image.data()[..width * height]
-    } else {
-        copied = image
-            .rows()
-            .flat_map(|row| row[..width].iter().copied())
-            .collect();
-        &copied
-    };
-    let mat = Mat::new_rows_cols_with_data(rows, cols, pixels).map_err(opencv_error)?;
-    work(&mat)
-}
-
-/// A single-channel 8-bit matrix of the input's size as a new image that
-/// keeps the input's frame, origin and source (a pixel-preserving node).
-fn gray_image(mat: &Mat, input: &Image) -> Result<Image, NodeError> {
-    let expected = (input.width() as usize, input.height() as usize);
-    let actual = (mat.cols() as usize, mat.rows() as usize);
-    if actual != expected || mat.typ() != opencv::core::CV_8UC1 {
-        return Err(NodeError::internal(format!(
-            "OpenCV returned a {}×{} matrix of type {} for a {}×{} image",
-            actual.0,
-            actual.1,
-            mat.typ(),
-            expected.0,
-            expected.1
-        )));
-    }
-    let bytes = mat.data_bytes().map_err(opencv_error)?.to_vec();
-    Image::from_vec(input.width(), input.height(), PixelFormat::Gray8, bytes)
-        .map(|image| image.derived_from(input))
-        .map_err(|e| NodeError::internal(e.to_string()))
 }
 
 fn canny(ctx: &mut ov_core::ExecContext<'_>) -> Result<(), NodeError> {
@@ -107,11 +49,14 @@ fn canny(ctx: &mut ov_core::ExecContext<'_>) -> Result<(), NodeError> {
             .with_code("invalid-aperture"));
         }
     };
-    let edges = with_gray_mat(&input, "Canny Edges", |mat| {
+    require_format(&input, &[PixelFormat::Gray8], "Canny Edges")?;
+    let edges = lend(&input, |mat, _| {
         let mut edges = Mat::default();
         imgproc::canny(mat, &mut edges, low, high, aperture, l2).map_err(opencv_error)?;
-        gray_image(&edges, &input)
+        image_from_mat(&edges, PixelFormat::Gray8)
     })?;
+    // Pixel-preserving: the edges are in the input's frame and source.
+    let edges = edges.derived_from(&input);
     ctx.set_output("edges", edges)
 }
 

@@ -13,6 +13,8 @@
 //! for the decision.
 
 #[cfg(feature = "native")]
+pub mod interop;
+#[cfg(feature = "native")]
 mod native;
 
 use ov_core::{

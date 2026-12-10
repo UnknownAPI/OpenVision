@@ -82,11 +82,15 @@ jobs:
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         run: |
           name="clang+llvm-$OV_LLVM_VERSION-x86_64-pc-windows-msvc"
-          curl -fsSL -o "$RUNNER_TEMP/llvm.tar.xz" \
+          # POSIX paths: Git Bash's tar reads `D:\…` as a remote host.
+          archive="$(cygpath -u "$RUNNER_TEMP")/llvm.tar.xz"
+          dest="$(cygpath -u "$GITHUB_WORKSPACE")/../llvm"
+          curl -fsSL -o "$archive" \
             "https://github.com/llvm/llvm-project/releases/download/llvmorg-$OV_LLVM_VERSION/$name.tar.xz"
-          echo "$OV_LLVM_SHA256  $RUNNER_TEMP/llvm.tar.xz" | sha256sum -c -
-          mkdir -p "$GITHUB_WORKSPACE/../llvm"
-          tar -xJf "$RUNNER_TEMP/llvm.tar.xz" -C "$GITHUB_WORKSPACE/../llvm" --strip-components=1
+          echo "$OV_LLVM_SHA256  $archive" | sha256sum -c -
+          mkdir -p "$dest"
+          tar --force-local -xJf "$archive" -C "$dest" --strip-components=1
+          rm "$archive"
       - name: Keep LLVM
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

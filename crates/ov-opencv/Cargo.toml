@@ -18,3 +18,7 @@ opencv = { version = "0.102", default-features = false, features = ["imgproc"], 
 
 [lints]
 workspace = true
+
+[[example]]
+name = "interop_bench"
+required-features = ["native"]

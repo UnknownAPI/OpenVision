@@ -60,8 +60,11 @@ pub fn render_overlays(
                 PixelFormat::Gray8 => rgb.extend_from_slice(&[row[x]; 3]),
                 PixelFormat::Rgb8 => rgb.extend_from_slice(&row[x * 3..x * 3 + 3]),
                 PixelFormat::Rgba8 => rgb.extend_from_slice(&row[x * 4..x * 4 + 3]),
-                PixelFormat::Gray32F => {
-                    return Err("a float image is rendered after converting it to 8 bits".into());
+                PixelFormat::Gray16 | PixelFormat::Gray32S | PixelFormat::Gray32F => {
+                    return Err(format!(
+                        "a {} image is rendered after converting it to 8 bits",
+                        image.format()
+                    ));
                 }
             }
         }

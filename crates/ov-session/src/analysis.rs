@@ -113,7 +113,7 @@ fn channel_names(format: PixelFormat) -> Vec<String> {
         PixelFormat::Gray8 => &["I"],
         PixelFormat::Rgb8 => &["R", "G", "B"],
         PixelFormat::Rgba8 => &["R", "G", "B", "A"],
-        PixelFormat::Gray32F => &["V"],
+        PixelFormat::Gray16 | PixelFormat::Gray32S | PixelFormat::Gray32F => &["V"],
     };
     names.iter().map(|n| (*n).to_owned()).collect()
 }
@@ -121,7 +121,7 @@ fn channel_names(format: PixelFormat) -> Vec<String> {
 /// The histograms of `image` over `region` (the whole image when `None`),
 /// clipped to the image.
 pub fn histogram(image: &Image, region: Option<PixelRect>) -> Result<Histogram, AnalysisError> {
-    if image.format() == PixelFormat::Gray32F {
+    if !image.format().is_8bit() {
         return Err(AnalysisError::UnsupportedFormat(image.format()));
     }
     let (iw, ih) = (image.width(), image.height());
@@ -208,7 +208,7 @@ fn summarize(name: String, bins: &[u64; 256], pixels: u64) -> ChannelHistogram {
 /// coordinates: one sample per pixel of length (nearest pixel, no
 /// interpolation, so every value shown is a value of the image).
 pub fn profile(image: &Image, from: [f64; 2], to: [f64; 2]) -> Result<Profile, AnalysisError> {
-    if image.format() == PixelFormat::Gray32F {
+    if !image.format().is_8bit() {
         return Err(AnalysisError::UnsupportedFormat(image.format()));
     }
     if !from.iter().chain(to.iter()).all(|v| v.is_finite()) {

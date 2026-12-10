@@ -114,10 +114,11 @@ impl Extension for ExampleExtension {
 
 fn invert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
-    if input.format() == PixelFormat::Gray32F {
-        return Err(NodeError::invalid_input(
-            "inverting needs 8-bit channels; this is a float field",
-        )
+    if !input.format().is_8bit() {
+        return Err(NodeError::invalid_input(format!(
+            "inverting needs 8-bit channels; this is {}",
+            input.format()
+        ))
         .with_code("unsupported-format"));
     }
     let channels = input.format().bytes_per_pixel();

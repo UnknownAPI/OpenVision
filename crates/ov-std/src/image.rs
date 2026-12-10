@@ -35,12 +35,14 @@ fn require_gray(image: &Image, node: &str) -> Result<(), NodeError> {
 }
 
 /// Reads an image file. 8-bit gray, RGB and RGBA files keep their layout;
-/// every other pixel type (16-bit, float, gray+alpha) is converted to 8-bit
-/// RGB by the decoder.
+/// with `keep_depth`, so do 16-bit gray files (as `gray16`); every other
+/// pixel type (16-bit colour, float, gray+alpha) is converted to 8-bit RGB
+/// by the decoder.
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
+    let keep_depth: bool = ctx.input("keep_depth")?;
     let full_path = ctx.resolve_path(&path);
-    let image = read_image(&full_path)?;
+    let image = read_image_with(&full_path, keep_depth)?;
     let frame = input_frame_name(ctx, "frame")?;
     let image = if &*frame == DEFAULT_IMAGE_FRAME {
         image
@@ -55,6 +57,12 @@ fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
 /// frame. Hosts use it for what is not a run, such as dataset thumbnails.
 /// Errors carry the codes `image-not-found` and `image-unreadable`.
 pub fn read_image(full_path: &std::path::Path) -> Result<Image, NodeError> {
+    read_image_with(full_path, false)
+}
+
+/// Like [`read_image`]; with `keep_depth` a 16-bit gray file is read as
+/// `gray16` with its values unchanged instead of being converted to 8 bits.
+pub fn read_image_with(full_path: &std::path::Path, keep_depth: bool) -> Result<Image, NodeError> {
     let decoded = image::open(full_path).map_err(|e| {
         let missing = matches!(&e, image::ImageError::IoError(io) if io.kind() == std::io::ErrorKind::NotFound);
         NodeError::io(format!("cannot load image `{}`: {e}", full_path.display())).with_code(
@@ -70,6 +78,14 @@ pub fn read_image(full_path: &std::path::Path) -> Result<Image, NodeError> {
         DynamicImage::ImageLuma8(buffer) => (PixelFormat::Gray8, buffer.into_raw()),
         DynamicImage::ImageRgb8(buffer) => (PixelFormat::Rgb8, buffer.into_raw()),
         DynamicImage::ImageRgba8(buffer) => (PixelFormat::Rgba8, buffer.into_raw()),
+        DynamicImage::ImageLuma16(buffer) if keep_depth => (
+            PixelFormat::Gray16,
+            buffer
+                .into_raw()
+                .into_iter()
+                .flat_map(u16::to_le_bytes)
+                .collect(),
+        ),
         other => (PixelFormat::Rgb8, other.to_rgb8().into_raw()),
     };
     Image::from_vec(width, height, format, data).map_err(image_error)
@@ -176,10 +192,11 @@ fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
 /// ITU-R BT.601 luma with 8-bit fixed-point weights (77, 150, 29) / 256.
 fn to_grayscale(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
-    if input.format() == PixelFormat::Gray32F {
-        return Err(NodeError::invalid_input(
-            "the image is a float field (gray32f), already one channel; it has no colours to convert",
-        )
+    if !input.format().is_8bit() {
+        return Err(NodeError::invalid_input(format!(
+            "the image is {}, already one channel of another depth; it has no colours to convert",
+            input.format()
+        ))
         .with_code("unsupported-format"));
     }
     let channels = input.format().bytes_per_pixel();
@@ -287,6 +304,18 @@ pub fn register(registrar: &mut Registrar) {
                         "The coordinate frame of the pixel coordinates. Each loaded image is \
                          its own source for fixtures.",
                     ),
+            )
+            .with_input(
+                InputDefinition::new(
+                    PortId::from_static("keep_depth"),
+                    "Keep 16-bit Depth",
+                    core_types::BOOL,
+                )
+                .with_default(Literal::Bool(false))
+                .with_description(
+                    "Read a 16-bit grayscale file as a gray16 image with its values unchanged. \
+                     Off: it is converted to 8-bit RGB, as other non-8-bit files are.",
+                ),
             )
             .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE))
             // Reads the file system: results depend on external state.
@@ -518,6 +547,29 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.kind, NodeErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn a_16_bit_png_keeps_its_values_only_when_asked() {
+        let dir = std::env::temp_dir().join(format!("ov-gray16-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("deep.png");
+        image::ImageBuffer::<image::Luma<u16>, Vec<u16>>::from_raw(2, 1, vec![300, 65535])
+            .unwrap()
+            .save(&path)
+            .unwrap();
+        let deep = read_image_with(&path, true).unwrap();
+        assert_eq!(deep.format(), PixelFormat::Gray16);
+        assert_eq!(
+            (deep.u16_at(0, 0), deep.u16_at(1, 0)),
+            (Some(300), Some(65535))
+        );
+        // Without keep_depth the decoder converts it, as before.
+        assert_eq!(read_image(&path).unwrap().format(), PixelFormat::Rgb8);
+        let error =
+            run_node("std.image.to_grayscale", &[("image", Value::Image(deep))]).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("unsupported-format"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

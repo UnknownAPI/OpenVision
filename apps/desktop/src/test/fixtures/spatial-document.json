@@ -133,6 +133,7 @@
       "expressions": {},
       "inputs": {
         "frame": "core.string",
+        "keep_depth": "core.bool",
         "path": "core.string"
       },
       "outputs": {
@@ -192,6 +193,7 @@
           "expressions": {},
           "inputs": {
             "frame": "core.string",
+            "keep_depth": "core.bool",
             "path": "core.string"
           },
           "outputs": {

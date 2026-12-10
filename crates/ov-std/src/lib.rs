@@ -11,7 +11,7 @@ pub mod frames;
 mod functions;
 pub mod geometry;
 mod image;
-pub use image::read_image;
+pub use image::{read_image, read_image_with};
 mod logic;
 mod math;
 pub mod measure;

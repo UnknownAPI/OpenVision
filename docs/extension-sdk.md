@@ -159,6 +159,18 @@ reason, and kept intact ([ADR 0035](adr/0035-unavailable-extensions-and-capabili
 `openvision.opencv` declares `opencv`; the example extension declares an
 `example-accelerator` it never has, as the SDK proof.
 
+## Images
+
+An `Image` is immutable and shared; a node reads its input and allocates a
+new image for its output. Its `PixelFormat` is one of `gray8`, `rgb8`,
+`rgba8`, `gray16`, `gray32s` (label maps, integer results) and `gray32f`
+(scalar fields); `gray16` and `gray32s` arrived in SDK 0.4 with M6, so an
+extension that matches on `PixelFormat` exhaustively must handle them. Take
+the formats a node means and refuse the others with a stable code; never
+convert implicitly. `PixelFormat::is_8bit`, `channels` and
+`Image::scalar_at` help. Meanings, conversions and the OpenCV boundary:
+[image-interoperability.md](image-interoperability.md).
+
 ## Node contract
 
 - A `NodeDefinition` is static metadata: id, version, display name,

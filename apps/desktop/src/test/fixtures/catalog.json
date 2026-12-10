@@ -4728,6 +4728,13 @@
             "display_name": "Frame",
             "id": "frame",
             "type": "core.string"
+          },
+          {
+            "default": false,
+            "description": "Read a 16-bit grayscale file as a gray16 image with its values unchanged. Off: it is converted to 8-bit RGB, as other non-8-bit files are.",
+            "display_name": "Keep 16-bit Depth",
+            "id": "keep_depth",
+            "type": "core.bool"
           }
         ],
         "outputs": [

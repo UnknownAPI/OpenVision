@@ -52,12 +52,8 @@ fn channels(image: &Image, x: i64, y: i64, out: &mut [f64]) -> bool {
     }
     let (x, y) = (x as usize, y as usize);
     match image.format() {
-        PixelFormat::Gray32F => {
-            let row = image.row(y);
-            let at = x * 4;
-            let mut word = [0u8; 4];
-            word.copy_from_slice(&row[at..at + 4]);
-            out[0] = f64::from(f32::from_le_bytes(word));
+        PixelFormat::Gray16 | PixelFormat::Gray32S | PixelFormat::Gray32F => {
+            out[0] = image.scalar_at(x as u32, y as u32).unwrap_or(f64::NAN);
         }
         format => {
             let n = format.bytes_per_pixel();
@@ -83,8 +79,16 @@ pub(crate) fn resample(
     cancel: &ov_core::CancellationToken,
 ) -> Result<Image, NodeError> {
     let format = image.format();
+    if format == PixelFormat::Gray32S && interpolation == Interpolation::Bilinear {
+        return Err(NodeError::invalid_input(
+            "a gray32s image (a label map or integer result) is resampled with nearest \
+             interpolation only: interpolating labels would invent ones that do not exist",
+        )
+        .with_code("unsupported-interpolation"));
+    }
     let float = format == PixelFormat::Gray32F;
-    let n = if float { 1 } else { format.bytes_per_pixel() };
+    let scalar = !format.is_8bit();
+    let n = if scalar { 1 } else { format.bytes_per_pixel() };
     let bpp = format.bytes_per_pixel();
     let mut data = vec![0u8; width as usize * height as usize * bpp];
     let empty = if float { f64::NAN } else { 0.0 };
@@ -133,6 +137,17 @@ pub(crate) fn resample(
             if float {
                 let v = if found { value[0] } else { empty };
                 data[at..at + 4].copy_from_slice(&(v as f32).to_le_bytes());
+            } else if format == PixelFormat::Gray16 {
+                let v = if found {
+                    value[0].round().clamp(0.0, 65535.0) as u16
+                } else {
+                    0
+                };
+                data[at..at + 2].copy_from_slice(&v.to_le_bytes());
+            } else if format == PixelFormat::Gray32S {
+                // Nearest only (checked above): the value is copied exactly.
+                let v = if found { value[0] as i32 } else { 0 };
+                data[at..at + 4].copy_from_slice(&v.to_le_bytes());
             } else {
                 for k in 0..n {
                     data[at + k] = if found {
@@ -418,6 +433,54 @@ mod tests {
             Value::Image(image) => image,
             other => panic!("{other:?}"),
         }
+    }
+
+    fn resize_with(
+        source: Image,
+        width: i64,
+        height: i64,
+        how: &'static str,
+    ) -> Result<Image, ov_core::NodeError> {
+        run_node(
+            "std.image.resize",
+            &[
+                ("image", Value::Image(source)),
+                ("width", Value::Int(width)),
+                ("height", Value::Int(height)),
+                (
+                    "interpolation",
+                    Value::enumeration(INTERPOLATION, VariantId::from_static(how)),
+                ),
+            ],
+        )
+        .map(|out| image(&out))
+    }
+
+    #[test]
+    fn sixteen_bit_and_label_images_keep_their_depth_and_values() {
+        let data: Vec<u8> = [1000u16, 60000]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let deep = Image::from_vec(2, 1, PixelFormat::Gray16, data).unwrap();
+        let big = resize_with(deep.clone(), 4, 1, "nearest").unwrap();
+        assert_eq!(big.format(), PixelFormat::Gray16);
+        let values: Vec<u16> = (0..4).map(|x| big.u16_at(x, 0).unwrap()).collect();
+        assert_eq!(values, [1000, 1000, 60000, 60000]);
+        // Bilinear interpolates in 16 bits, not 8.
+        let smooth = resize_with(deep, 4, 1, "bilinear").unwrap();
+        assert!(smooth.u16_at(1, 0).unwrap() > 255);
+
+        let labels: Vec<u8> = [-5i32, 70000]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let labels = Image::from_vec(2, 1, PixelFormat::Gray32S, labels).unwrap();
+        let big = resize_with(labels.clone(), 4, 1, "nearest").unwrap();
+        let values: Vec<i32> = (0..4).map(|x| big.i32_at(x, 0).unwrap()).collect();
+        assert_eq!(values, [-5, -5, 70000, 70000]);
+        let error = resize_with(labels, 4, 1, "bilinear").unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("unsupported-interpolation"));
     }
 
     /// A 4 × 2 gray image with values 0, 10, 20, … row by row.
