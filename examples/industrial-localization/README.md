@@ -38,6 +38,7 @@ rendered with 4× supersampling. The bracket's frame:
 | `no_hole.pgm` | (205.5, 151.2) | 15° | the hole is missing |
 | `clutter.pgm` | (262.8, 118.4) | −20° | among bars and a disc that are not brackets |
 | `empty.pgm` | — | — | no bracket |
+| `two_brackets.pgm` | (120.0, 110.0) and (280.5, 190.2) | 0° and 25° | two brackets, for `inspect_matches.ovflow.json` |
 
 `industrial_localization.ovtest.json` checks every pose within 0.5 px and
 1°.
@@ -85,3 +86,13 @@ scenario `apps/desktop/e2e/localization.mjs` covers both workflows:
 
 Saving a trained model as a file is a CLI command (`ov pattern save`);
 the desktop application has no command for it yet.
+
+## Seeing the matches
+
+`inspect_matches.ovflow.json` loads the model, exposes its template
+(`std.pattern_model.fields`) and finds up to four brackets in
+`two_brackets.pgm` (`ov run` on Windows, debug, OpenCV 4.14.0: (120.01,
+110.01) and (280.44, 190.13)). In the desktop application, show the
+template and compare it with the loaded image: the views are linked
+through the match chosen in the comparison pane's status line
+(docs/pattern-matching.md, "Seeing a match in two views").

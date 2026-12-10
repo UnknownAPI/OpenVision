@@ -39,8 +39,33 @@ Milestone 6-F. Decision: [ADR 0041](adr/0041-pattern-models.md).
      are compared at the same sub-pixel phase. Without this, the angle
      grid picked a pose 2° off on a 0° instance.
    - **Output:** a list of `std.pattern_match` (model, position, angle,
-     scale, score, pose, rank), the best one, Found and Count.
+     scale, score, pose, rank, source: the acquisition searched), the
+     best one, Found and Count.
 3. **Fixture**: `std.fixture.make` from a match's `pose`.
+
+## Seeing a match in two views
+
+A match is a pose: it places the model's frame in the searched image's
+frame, for images of the acquisition it was found in (its `source`). A
+model is drawn in its own frame (its template's outline and axes at the
+origin) and is itself placed in the training image's frame, for the
+training image's acquisition; a loaded model's source is its template's,
+so it places nothing over other images.
+
+In the image viewer, the model's template (`std.pattern_model.fields`,
+output Template) beside the searched image is linked through a match
+(`relate_images`, kind `placed`; docs/image-viewer.md#linked-views):
+centre, scale and the pointer's crosshair follow through the match's
+exact pose, and the status line names it. With several matches they
+relate the images differently, so the panes stay unlinked
+(`ambiguous-placement`) until the person chooses one in the status line;
+agents pass it as `through`. A match found in another image is never
+used (`stale-fixture`). Views are not rotated: for a turned match only
+the centre and scale follow, and the pane says so.
+
+`examples/industrial-localization/inspect_matches.ovflow.json` shows this
+on `two_brackets.pgm` (two brackets, at 0° and 25°);
+`apps/desktop/e2e/localization.mjs` checks it in the built application.
 
 ## Model files
 

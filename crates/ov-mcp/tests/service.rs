@@ -1535,3 +1535,173 @@ fn an_agent_saves_a_trained_model_and_references_it() {
     );
     assert!(output.to_string().contains("925fccbb83c882f6"), "{output}");
 }
+
+/// A pattern's template and the searched image are different acquisitions
+/// in different frames: they relate only through a match, found in the
+/// searched image. With one bracket every pose of the run agrees; with two
+/// the relation is ambiguous until the agent picks a match.
+#[cfg(feature = "opencv")]
+#[test]
+fn the_template_and_the_searched_image_relate_through_a_chosen_match() {
+    let root = workspace("pattern-views");
+    let dir = root.join("industrial-localization");
+    // Two copies of the reference image side by side: two brackets.
+    let reference = std::fs::read(dir.join("reference.pgm")).unwrap();
+    let header = b"P5\n260 220\n255\n";
+    assert!(reference.starts_with(header));
+    let pixels = &reference[header.len()..];
+    let mut two = b"P5\n520 220\n255\n".to_vec();
+    for row in pixels.as_chunks::<260>().0 {
+        two.extend_from_slice(row);
+        two.extend_from_slice(row);
+    }
+    std::fs::write(dir.join("two.pgm"), two).unwrap();
+
+    let mut s = service(&root, Permission::Run);
+    let doc = open(
+        &mut s,
+        "industrial-localization/industrial_localization.ovflow.json",
+    );
+    let revision = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    )["revision"]
+        .as_u64()
+        .unwrap();
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": revision, "operations": [
+            {"op": "add_node", "node_type": "std.pattern_model.fields", "id": "parts", "position": null},
+            {"op": "connect", "from_node": "model", "from_port": "model", "to_node": "parts", "to_port": "value"},
+            {"op": "set_binding", "node": "find", "port": "max_matches", "binding": {"const": 4}}
+        ]}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let handles = |run: &Value| -> (u64, u64) {
+        let images = run["images"].as_array().unwrap();
+        let of = |node: &str| {
+            images
+                .iter()
+                .find(|i| i["node"] == node)
+                .unwrap_or_else(|| panic!("{node} in {run}"))["image"]
+                .as_u64()
+                .unwrap()
+        };
+        (of("parts"), of("load"))
+    };
+
+    let one = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    );
+    assert_eq!(one["outputs"]["outcome"]["value"], "good", "{one}");
+    assert!(
+        one["spatial"]["placements"]
+            .to_string()
+            .contains("\"index\":0"),
+        "a match is a placement"
+    );
+    let (template, searched) = handles(&one);
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": template, "b": searched}),
+    )["relation"]
+        .clone();
+    assert_eq!(relation["kind"], "placed", "{relation}");
+    // The template's origin pixel (its centre) lands on the match.
+    let m = &relation["a_to_b"];
+    let f = |k: &str| m[k].as_f64().unwrap();
+    // The template's origin is its centre: half its size.
+    let size = one["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["node"] == "parts")
+        .unwrap()["width"]
+        .as_f64()
+        .unwrap();
+    let (cx, cy) = (size / 2.0, size / 2.0);
+    let (x, y) = (
+        f("a") * cx + f("b") * cy + f("tx"),
+        f("c") * cx + f("d") * cy + f("ty"),
+    );
+    let (mx, my) = (
+        one["outputs"]["x"]["value"].as_f64().unwrap(),
+        one["outputs"]["y"]["value"].as_f64().unwrap(),
+    );
+    assert!(
+        (x - mx).abs() < 0.5 && (y - my).abs() < 0.5,
+        "({x}, {y}) vs the match ({mx}, {my})"
+    );
+    assert_eq!(
+        relation["view"]["exact"], false,
+        "the bracket is turned: views follow centre and scale only"
+    );
+
+    let two = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "two.pgm"}}),
+    );
+    let matches = two["spatial"]["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["node"] == "find" && p["port"] == "matches")
+        .count();
+    assert!(
+        matches >= 2,
+        "both brackets are found: {}",
+        two["outputs"]["matches"]
+    );
+    let (template, searched) = handles(&two);
+    let relation = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": template, "b": searched}),
+    )["relation"]
+        .clone();
+    assert_eq!(relation["kind"], "unrelated", "{relation}");
+    assert_eq!(relation["problem"]["code"], "ambiguous-placement");
+    let candidates = relation["candidates"].as_array().unwrap();
+    assert!(
+        candidates
+            .iter()
+            .any(|c| c["node"] == "find" && c["index"] == 1),
+        "{relation}"
+    );
+    let chosen = call(
+        &mut s,
+        "relate_images",
+        json!({"document": doc, "a": template, "b": searched, "through": {"node": "find", "port": "matches", "index": 1}}),
+    )["relation"]
+        .clone();
+    assert_eq!(chosen["kind"], "placed", "{chosen}");
+    assert_eq!(chosen["via"]["index"], 1);
+    // Through match 1, the template's origin lands on that match.
+    let placement = two["spatial"]["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["node"] == "find" && p["index"] == 1)
+        .unwrap()["placement"]
+        .clone();
+    let m = &chosen["a_to_b"];
+    let f = |k: &str| m[k].as_f64().unwrap();
+    let (x, y) = (
+        f("a") * cx + f("b") * cy + f("tx"),
+        f("c") * cx + f("d") * cy + f("ty"),
+    );
+    let (px, py) = (
+        placement["x"].as_f64().unwrap(),
+        placement["y"].as_f64().unwrap(),
+    );
+    assert!(
+        (x - px).abs() < 1e-6 && (y - py).abs() < 1e-6,
+        "({x}, {y}) vs ({px}, {py})"
+    );
+}

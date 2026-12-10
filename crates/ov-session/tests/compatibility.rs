@@ -113,6 +113,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
             "industrial_localization.ovflow.json",
+            "inspect_matches.ovflow.json",
             "inspection_outcomes.ovflow.json",
             "multi_component.ovflow.json",
             "opencv_edges.ovflow.json",

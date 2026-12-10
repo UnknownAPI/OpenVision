@@ -5,6 +5,7 @@
 // a command and answered with a complete `DocumentState` snapshot.
 
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
@@ -157,7 +158,8 @@ export interface Backend {
    */
   imageProfile(handle: ImageHandle, from: [number, number], to: [number, number]): Promise<Profile>;
   /** How image `a` relates to image `b` in space: what linked views follow (`ov_session::relate`). */
-  relateImages(a: ImageHandle, b: ImageHandle): Promise<ImageRelation>;
+  /** How `a` relates to `b`; `through` chooses one pose of the last run (an `ambiguous-placement` candidate). */
+  relateImages(a: ImageHandle, b: ImageHandle, through?: PlacementRef | null): Promise<ImageRelation>;
   /** Whether an image is calibrated and what can be measured physically in it. */
   imageCalibration(handle: ImageHandle): Promise<CalibrationQuery>;
   /** Exact values of pixel (x, y), one per channel (NaN: no value); `null` outside the image. */

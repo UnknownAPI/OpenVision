@@ -693,6 +693,7 @@ fn find_pattern(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     };
     let to_image = image.spatial().to_frame;
     let frame = image.frame().to_owned();
+    let source = image.source();
     let mut values = Vec::with_capacity(located.len());
     for (rank, c) in located.iter().enumerate() {
         // Model frame → image frame: template pixel → (pose) → image pixel
@@ -741,6 +742,7 @@ fn find_pattern(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 f("score", Value::Float(c.score)),
                 f("pose", pose_value),
                 f("rank", Value::Int(rank as i64)),
+                f("source", Value::Int(source as i64)),
             ],
         ));
     }

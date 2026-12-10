@@ -157,7 +157,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `not-a-similarity` | processing | `std.affine2d.to_transform` | the affine transform shears, scales x and y differently or mirrors beyond the tolerance |
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
-| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` (as a candidate's problem) | a dynamic fixture is applied to an image of another acquisition |
+| `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` and `relate_images` (as a candidate's problem or the reason a chosen pose relates nothing) | a dynamic fixture is applied to an image of another acquisition |
 | `image-not-found` | io | `std.image.load` | the file does not exist |
 | `image-unreadable` | io | `std.image.load` | the file exists but cannot be read or decoded as an image |
 | `localization-failed` | processing | `std.fixture.locate` | no part found (fewer foreground pixels than the minimum) |
@@ -228,6 +228,10 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert`, `std.segment.*` | the node needs 8-bit channels and received a `gray16`, `gray32s` or `gray32f` image; a segmentation node received a mask that is not gray8, a label image that is not integer, or a multi-channel intensity image |
 | `unsupported-interpolation` | invalid_input | `std.image.resize`, `std.image.rotate`, other resampling nodes | bilinear interpolation of a `gray32s` image (a label map) would invent labels; use nearest |
 | `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
+| `ambiguous-placement` | (session) | `relate_images` | several poses of the last run (matches) relate the two images differently; the candidates are listed, one is chosen with `through` |
+| `unknown-placement` | (session) | `relate_images` with `through` | the last run has no pose at that node, port and index |
+| `placement-not-between-images` | (session) | `relate_images` with `through` | the chosen pose places neither image's frame in the other's |
+| `invalid-placement` | (session) | `relate_images` with `through` | the chosen pose is not finite or its scale is not positive |
 | `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
 | `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |
 

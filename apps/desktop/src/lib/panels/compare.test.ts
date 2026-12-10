@@ -176,6 +176,47 @@ describe('spatially linked views', () => {
     second.unmount();
     primary.unmount();
   });
+
+  const pose = (x: number) => ({ from: 'bracket', to: 'image', x, y: 100, angle: 0, scale: 1, source: 7 });
+  const match = (index: number) => ({ node: 'find', port: 'matches', index, placement: pose(120 + 260 * index) });
+  const shift = (tx: number) => ({ a: 1, b: 0, c: 0, d: 1, tx, ty: 62 });
+
+  it('lets the person choose among matches that relate the images differently, and follows the chosen one', async () => {
+    const { backend, model, other, primary, second } = await withSecond((info) => {
+      info.source = 42;
+    });
+    backend.defaultRelation = {
+      kind: 'unrelated',
+      a_to_b: null,
+      view: null,
+      problem: { code: 'ambiguous-placement', message: '2 poses of the last run relate these images differently: choose one' },
+      candidates: [match(0), match(1)],
+    };
+    // A pose the run does not have is dropped, and the default asked for again.
+    model.linkThrough = { node: 'gone', port: 'pose' };
+    await waitFor(() => expect(model.linkThrough).toBeNull());
+    backend.placedRelation = {
+      kind: 'placed',
+      a_to_b: shift(342),
+      view: { scale: 1, rotation_degrees: 0, exact: true, approximation: null },
+      problem: null,
+      via: match(1),
+      candidates: [match(0), match(1)],
+    };
+    await waitFor(() => expect(other().link?.problem).toBe('ambiguous-placement'));
+    expect(other().link).toMatchObject({ following: false, via: null, choices: ['find.matches[0]', 'find.matches[1]'] });
+    const status = screen.getByTestId('link-status');
+    expect(status.textContent).toContain('Not linked');
+    const choice = within(status).getByRole('combobox', { name: 'Relate the images through' });
+    await fireEvent.change(choice, { target: { value: 'find.matches[1]' } });
+    expect(model.linkThrough).toEqual({ node: 'find', port: 'matches', index: 1 });
+    await waitFor(() => expect(other().link?.via).toBe('find.matches[1]'));
+    expect(backend.callsTo('relateImages').some((call) => (call[2] as { index?: number } | undefined)?.index === 1)).toBe(true);
+    expect(other().link).toMatchObject({ kind: 'placed', following: true, exact: true });
+    expect(screen.getByTestId('link-status').textContent).toContain('Linked (through find.matches[1])');
+    second.unmount();
+    primary.unmount();
+  });
 });
 
 describe('raster overlays', () => {

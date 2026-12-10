@@ -5,6 +5,7 @@
 import { untrack } from 'svelte';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
 import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
@@ -125,6 +126,11 @@ export class AppModel {
    * registered).
    */
   alignPixels = $state(false);
+  /**
+   * The pose of the last run the panes are related through, chosen by the
+   * person when several relate them differently (`ambiguous-placement`).
+   */
+  linkThrough = $state.raw<PlacementRef | null>(null);
   /** The image handle each pane shows. */
   paneHandles = $state.raw<{ primary: number | null; compare: number | null }>({ primary: null, compare: null });
   /**

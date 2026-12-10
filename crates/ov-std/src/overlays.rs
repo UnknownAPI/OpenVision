@@ -134,8 +134,14 @@ fn axes(t: &Tf) -> Overlay {
     })
 }
 
+/// An acquisition as values store it: sources fit an `i64`
+/// (`SOURCE_MASK`), so a negative one is not a source.
+pub(crate) fn source_bits(stored: i64) -> Result<u64, String> {
+    u64::try_from(stored).map_err(|_| "the source is negative".to_owned())
+}
+
 /// A transform as a placement of its `from` frame in its `to` frame.
-fn placement(t: &Tf, source: Option<u64>) -> Placement {
+pub(crate) fn placement(t: &Tf, source: Option<u64>) -> Placement {
     Placement {
         from: t.from.clone(),
         to: t.to.clone(),
@@ -438,12 +444,7 @@ fn register_spatial(r: &mut Registrar) {
         OverlayDefinition::new(FIXTURE, |value| Ok(axes(&Fixture::read(value)?.pose)))
             .with_placement(|value| {
                 let fixture = Fixture::read(value)?;
-                let source = match fixture.source {
-                    Some(source) => Some(
-                        u64::try_from(source).map_err(|_| "the source is negative".to_owned())?,
-                    ),
-                    None => None,
-                };
+                let source = fixture.source.map(source_bits).transpose()?;
                 Ok(placement(&fixture.pose, source))
             }),
     );

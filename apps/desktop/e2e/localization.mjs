@@ -18,6 +18,12 @@
 //    localisation workflow; "Use a saved file" adds the loader of the saved
 //    model (checked first) without training, and with `model_path` set to
 //    that file the run gives what `ov run` gives with the same file.
+// 4. Cross-view: `inspect_matches.ovflow.json` finds two brackets in
+//    `two_brackets.pgm`. The model's template (frame `bracket`) beside the
+//    searched image (frame `image`, another acquisition) is not linked
+//    until the person chooses a match (`ambiguous-placement`); through the
+//    chosen one, the template's origin under the pointer is the crosshair at
+//    that match, as `ov run` finds it.
 //
 // Windows only (WebView2). With OpenCV (docs/opencv.md):
 //
@@ -252,10 +258,72 @@ async function reuse() {
   }
 }
 
+async function views() {
+  console.log('views: the template beside the searched image, linked through a chosen match');
+  const expected = cli('inspect_matches.ovflow.json', {}).matches.value.items;
+  const where = (i) => Object.fromEntries(expected[i].fields.find((f) => f.name === 'position').value.fields.map((f) => [f.name, f.value]));
+  const { app, page } = await launch('inspect_matches.ovflow.json', PORT + 3);
+  try {
+    const viewer = viewerTools(page);
+    const VIEWERS = `(window.__openvisionTest?.viewers() ?? [])`;
+    const pane = (n) => `document.querySelectorAll('[data-testid="image-viewer"]')[${n}]`;
+    const of = async (which) => JSON.parse(await page.evaluate(`JSON.stringify(${VIEWERS}.find((v) => v.pane === '${which}') ?? null)`));
+    const settled = async (which, condition, description) => {
+      await page.waitFor(`(() => { const v = ${VIEWERS}.find((v) => v.pane === '${which}'); return !!(v && v.ready && v.drawn && (${condition})); })()`, description, 30_000);
+      return of(which);
+    };
+    const select = (scope, label, value) =>
+      page.evaluate(`(() => {
+        const select = ${scope}.querySelector('select[aria-label="${label}"]');
+        const option = select && [...select.options].find((o) => o.value === ${JSON.stringify(value)});
+        if (!option) return false;
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      })()`);
+    const hover = async ({ x, y }) => {
+      await page.mouse('mouseMoved', x + 1, y, { buttons: 0 });
+      await page.mouse('mouseMoved', x, y, { buttons: 0 });
+    };
+    await page.waitFor(`${text(tid('status-bar'))}.includes('0 errors')`, 'the workflow to be valid');
+    await runOnce(page);
+    check(expected.length === 2, `\`ov run\` finds both brackets (${expected.length} matches)`);
+    check(await select(pane(0), 'Image output', 'template:template'), 'the template is offered as an image of the run');
+    let p = await settled('primary', `v.image?.node === 'template'`, 'the template in the main pane');
+    check(p.image.frame === 'bracket', `the template is shown in the model's frame (${p.image.frame})`);
+    await page.evaluate(`(() => { const b = ${pane(0)}.querySelector('[aria-label="Compare"]'); b.setAttribute('data-e2e-target', '1'); })()`);
+    await page.click('[data-e2e-target="1"]');
+    await page.waitFor(`${pane(1)} !== undefined`, 'the comparison pane');
+    await select(pane(1), 'Image output', 'load:image');
+    let c = await settled('compare', `v.image?.node === 'load' && v.link !== null`, 'the searched image beside it');
+    check(c.link.problem === 'ambiguous-placement' && !c.link.following, `two matches relate them differently: not linked (${c.link.problem}), views do not follow`);
+    check(c.link.choices.includes('find.matches[0]') && c.link.choices.includes('find.matches[1]'), `the person chooses among ${c.link.choices.join(', ')}`);
+    const status = await page.evaluate(text(tid('link-status')));
+    check(status.includes('Not linked') && status.includes('2 different ways'), `the pane says so: "${status.trim().slice(0, 120)}"`);
+    writeFileSync(join(output, '96-pattern-views-ambiguous.png'), await page.screenshot());
+
+    for (const index of [1, 0]) {
+      check(await select(pane(1), 'Relate the images through', `find.matches[${index}]`), `match ${index} is chosen`);
+      c = await settled('compare', `v.link?.via === 'find.matches[${index}]' && v.link.following`, `the panes linked through match ${index}`);
+      check(c.link.kind === 'placed', `linked through find.matches[${index}] (${c.link.exact ? 'exact' : 'centre and scale follow, the image is turned'})`);
+      p = await of('primary');
+      await hover(viewer.toScreen(p, 0, 0));
+      const truth = where(index);
+      c = await settled('compare', `v.crosshair !== null && Math.abs(v.crosshair.image[0] - ${truth.x}) < 2`, 'the crosshair at the match');
+      check(near(c.crosshair.image[0], truth.x, 0.6) && near(c.crosshair.image[1], truth.y, 0.6), `the template's origin is the crosshair at (${c.crosshair.image.map((n) => n.toFixed(2))}), where match ${index} is (${truth.x.toFixed(2)}, ${truth.y.toFixed(2)})`);
+    }
+    writeFileSync(join(output, '97-pattern-views-linked.png'), await page.screenshot());
+  } finally {
+    page.close();
+    app.kill();
+  }
+}
+
 try {
   await authoring();
   await localisation();
   await reuse();
+  await views();
   console.log(`\n${passed} checks passed`);
 } catch (failure) {
   console.error(failure.message);

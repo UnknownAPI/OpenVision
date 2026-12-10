@@ -3,4 +3,4 @@
 /**
  * Why two images are, or are not, spatially related.
  */
-export type RelationKind = "same_acquisition" | "shared_frame" | "unrelated";
+export type RelationKind = "same_acquisition" | "shared_frame" | "placed" | "unrelated";

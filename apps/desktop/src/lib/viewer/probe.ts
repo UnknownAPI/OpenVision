@@ -49,7 +49,8 @@ export interface ViewerSnapshot {
    * the same region, whether this pane follows the other, and whether it
    * follows by pixel position only (unrelated images, on request).
    */
-  link: { kind: string; problem: string | null; exact: boolean; following: boolean; pixelGrid: boolean } | null;
+  /** `via`: the pose the images are related through; `choices`: the poses the person can choose among. */
+  link: { kind: string; problem: string | null; exact: boolean; via: string | null; choices: string[]; following: boolean; pixelGrid: boolean } | null;
   /** The other pane's pointer mapped into this image: window position and image pixels. */
   crosshair: { x: number; y: number; image: number[] } | null;
   /** The displayed image, or null. */

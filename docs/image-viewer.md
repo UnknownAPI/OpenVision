@@ -146,6 +146,19 @@ are not linked; the pane names the code (`images-not-registered`,
 `no-frame-relationship`) and offers *Align by pixel*, which compares by
 pixel position and says "not registered".
 
+Images of different acquisitions and frames also relate through a pose
+of the last run that places one frame in the other and was found in the
+image it maps into: a pattern match places the model's template over the
+searched image (kind `placed`, "Linked (through find.matches[0])"). Poses
+that agree (the best match, the first of the list, the fixture made from
+it) are one; when they disagree (two matches), the panes stay unlinked
+(`ambiguous-placement`) and the status line offers *Relate the images
+through* with each candidate; the choice is shared by both panes
+(`AppModel.linkThrough`) and dropped when the run no longer has it. A
+pose found in another acquisition is never used (`stale-fixture`). A pose
+with no source (a configured transform) applies to every image of its
+frame, as for overlays.
+
 ## Raster overlays
 
 A layer's raster overlays (ADR 0033: masks, class labels, fields) are drawn

@@ -651,3 +651,117 @@ fn an_extension_type_draws_itself_through_a_composite_overlay() {
             .any(|shape| matches!(shape, Shape::Circle { radius, .. } if *radius == 3.0))
     );
 }
+
+/// Two images of different acquisitions in different frames are related
+/// through a pose of the run that places one frame in the other, when it
+/// was found in the image it maps into; any other pose is refused.
+#[test]
+fn images_of_different_frames_relate_through_a_pose_found_in_one_of_them() {
+    let workflow = FIXTURED
+        .replace("$PART", &example_image("rotated.pgm"))
+        .replace("$OTHER", &example_image("nominal.pgm"))
+        .replace(
+            r#"    "locate":"#,
+            r#"    "in_part": {"type": "std.image.map_frame", "type_version": 1,
+                "inputs": {"image": {"connection": {"node": "other", "port": "image"}},
+                           "transform": {"const": {"from": "image", "to": "part", "x": -10, "y": 0, "angle": {"value": 0, "unit": "deg"}, "scale": 1}}}},
+    "load_in_part": {"type": "std.image.map_frame", "type_version": 1,
+                "inputs": {"image": {"connection": {"node": "load", "port": "image"}},
+                           "transform": {"const": {"from": "image", "to": "part", "x": 0, "y": 0, "angle": {"value": 0, "unit": "deg"}, "scale": 1}}}},
+    "locate":"#,
+        );
+    let (mut session, _scratch) = open("placed", &workflow);
+    let run = session.run().unwrap();
+    assert_eq!(
+        run.report.status,
+        ov_engine::RunStatus::Completed,
+        "{:?}",
+        run.report
+    );
+    let output = |node: &str| run.node_outputs[&NodeId::new(node).unwrap()].clone();
+    let image = output("load")[0].image.clone().unwrap();
+    let part = output("in_part")[0].image.clone().unwrap();
+    let other = output("other")[0].image.clone().unwrap();
+    let load_in_part = output("load_in_part")[0].image.clone().unwrap();
+    let fixture = output("locate")
+        .into_iter()
+        .find_map(|o| o.placement)
+        .unwrap();
+
+    // `part` (frame part, the other acquisition) → `image` (frame image):
+    // through the fixture found in `image`, exactly.
+    let relation = session.relate_images(part.handle, image.handle).unwrap();
+    assert_eq!(
+        relation.kind,
+        ov_session::RelationKind::Placed,
+        "{relation:?}"
+    );
+    let via = relation.via.clone().unwrap();
+    assert_eq!((via.node.as_str(), via.index), ("locate", None));
+    let map = relation.a_to_b.unwrap();
+    // Pixel (x, y) of `part` is (x - 10, y) in the part frame (the map
+    // moved it by -10), then placed by the fixture.
+    let (px, py) = fixture.apply(3.0 - 10.0, 4.0);
+    let (mx, my) = map.apply(3.0, 4.0);
+    assert!(
+        (mx - px).abs() < 1e-9 && (my - py).abs() < 1e-9,
+        "({mx}, {my}) ≠ ({px}, {py})"
+    );
+    // The other way round it is the inverse.
+    let back = session.relate_images(image.handle, part.handle).unwrap();
+    let (x, y) = back.a_to_b.unwrap().apply(mx, my);
+    assert!((x - 3.0).abs() < 1e-9 && (y - 4.0).abs() < 1e-9);
+    assert!(
+        !back.view.unwrap().exact || fixture.angle.abs() < 1e-12,
+        "a turned pose is approximate in views"
+    );
+
+    // Chosen explicitly, the same; a pose that is not there, or not
+    // between these images, relates nothing.
+    let chosen = session
+        .relate_images_through(
+            part.handle,
+            image.handle,
+            &NodeId::new("locate").unwrap(),
+            &ov_core::PortId::new("fixture").unwrap(),
+            None,
+        )
+        .unwrap();
+    assert_eq!(chosen.a_to_b, Some(map));
+    let missing = session
+        .relate_images_through(
+            part.handle,
+            image.handle,
+            &NodeId::new("locate").unwrap(),
+            &ov_core::PortId::new("nothing").unwrap(),
+            None,
+        )
+        .unwrap();
+    assert_eq!(missing.problem.unwrap().code, "unknown-placement");
+
+    // The fixture was found in `image`, not in `other`: relating `part`
+    // with `other` (frame image too) through it would claim a pose that
+    // was never measured there.
+    let stale = session
+        .relate_images(load_in_part.handle, other.handle)
+        .unwrap();
+    assert_eq!(stale.kind, ov_session::RelationKind::Unrelated);
+    assert_eq!(stale.problem.unwrap().code, "no-frame-relationship");
+    assert_eq!(
+        stale.candidates[0].problem.as_ref().unwrap().code,
+        "stale-fixture"
+    );
+    let forced = session
+        .relate_images_through(
+            load_in_part.handle,
+            other.handle,
+            &NodeId::new("locate").unwrap(),
+            &ov_core::PortId::new("fixture").unwrap(),
+            None,
+        )
+        .unwrap();
+    assert_eq!(forced.problem.unwrap().code, "stale-fixture");
+    // Same frame, different acquisitions: no pose between frames applies.
+    let same = session.relate_images(image.handle, other.handle).unwrap();
+    assert_eq!(same.problem.unwrap().code, "images-not-registered");
+}

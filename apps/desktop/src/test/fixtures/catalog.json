@@ -10204,6 +10204,12 @@
             "display_name": "Rank",
             "id": "rank",
             "type": "core.int"
+          },
+          {
+            "description": "Acquisition the match was found in: the pose applies to its images only.",
+            "display_name": "Source",
+            "id": "source",
+            "type": "core.int"
           }
         ],
         "type_params": [],
@@ -10270,6 +10276,13 @@
             "description": "0 for the best match.",
             "display_name": "Rank",
             "id": "rank",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Acquisition the match was found in: the pose applies to its images only.",
+            "display_name": "Source",
+            "id": "source",
             "type": "core.int"
           }
         ],
@@ -15259,13 +15272,20 @@
           "display_name": "Rank",
           "id": "rank",
           "type": "core.int"
+        },
+        {
+          "description": "Acquisition the match was found in: the pose applies to its images only.",
+          "display_name": "Source",
+          "id": "source",
+          "type": "core.int"
         }
       ],
       "id": "std.pattern_match",
       "invariants": [],
       "kind": "struct",
       "overlay": "drawn",
-      "params": []
+      "params": [],
+      "placement": true
     },
     {
       "capabilities": {
@@ -15348,7 +15368,9 @@
       "id": "std.pattern_model",
       "invariants": [],
       "kind": "struct",
+      "overlay": "drawn",
       "params": [],
+      "placement": true,
       "resource": {
         "description": "A pattern model: a JSON description with the template and mask as PNG files beside it, verified by its checksum when read.",
         "format": "openvision.pattern",

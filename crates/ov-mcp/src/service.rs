@@ -1785,7 +1785,34 @@ impl AgentService {
         };
         let (a, b) = (handle("a")?, handle("b")?);
         let (_, session) = self.document_ref(args)?;
-        let relation = session.relate_images(a, b)?;
+        let relation = match args.get("through") {
+            None | Some(Value::Null) => session.relate_images(a, b)?,
+            Some(through) => {
+                let text = |name: &str| -> Result<&str, ToolError> {
+                    through.get(name).and_then(Value::as_str).ok_or_else(|| {
+                        ToolError::invalid_arguments(format!("`through.{name}` is required"))
+                    })
+                };
+                let node = NodeId::new(text("node")?)
+                    .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+                let port = PortId::new(text("port")?)
+                    .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+                let index = match through.get("index") {
+                    None | Some(Value::Null) => None,
+                    Some(index) => Some(
+                        index
+                            .as_u64()
+                            .and_then(|i| u32::try_from(i).ok())
+                            .ok_or_else(|| {
+                                ToolError::invalid_arguments(
+                                    "`through.index` is a non-negative integer",
+                                )
+                            })?,
+                    ),
+                };
+                session.relate_images_through(a, b, &node, &port, index)?
+            }
+        };
         Ok(result(
             "relate_images",
             json!({"a": a, "b": b, "relation": relation}),
@@ -2019,6 +2046,9 @@ fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
             }
             if let Some(placement) = &output.placement {
                 placements.push(json!({"node": node, "port": output.port, "placement": placement}));
+            }
+            for item in &output.placements {
+                placements.push(json!({"node": node, "port": output.port, "index": item.index, "placement": item.placement}));
             }
         }
     }

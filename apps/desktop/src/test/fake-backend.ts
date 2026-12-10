@@ -5,6 +5,7 @@
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
+import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import { compose, inverse, meanScale } from '$lib/viewer/affine';
@@ -464,8 +465,10 @@ export class FakeBackend implements Backend {
     return info;
   }
   /** A small mirror of `ov_session::relate` (the backend's is tested in `linked_views.rs`). */
-  relateImages = (a: number, b: number) =>
-    this.#answer('relateImages', [a, b], (): ImageRelation => {
+  relateImages = (a: number, b: number, through?: PlacementRef | null) =>
+    this.#answer('relateImages', through ? [a, b, through] : [a, b], (): ImageRelation => {
+      if (through) return this.placedRelation ?? { kind: 'unrelated', a_to_b: null, view: null, problem: { code: 'unknown-placement', message: 'no such pose' } };
+      if (this.defaultRelation) return this.defaultRelation;
       const ia = this.#info(a);
       const ib = this.#info(b);
       const unrelated = (code: string, message: string): ImageRelation => ({ kind: 'unrelated', a_to_b: null, view: null, problem: { code, message } });
@@ -730,6 +733,10 @@ export class FakeBackend implements Backend {
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
   /** What the resource dialogs answer. */
+  /** What `relateImages` answers when a pose is chosen (`through`). */
+  placedRelation: ImageRelation | null = null;
+  /** What `relateImages` answers without a chosen pose, instead of the mirror of the backend. */
+  defaultRelation: ImageRelation | null = null;
   resourceSavePath: string | null = 'C:/work/bracket.ovpattern.json';
   resourcePath: string | null = 'C:/work/bracket.ovpattern.json';
   /** Files that exist: exporting over one is refused unless `overwrite`. */

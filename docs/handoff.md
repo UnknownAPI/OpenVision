@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10 (M6-F: localisation example, pyramid search, FLANN, model files, geometric evaluation, desktop scenario).
+Last updated: 2026-12-10 (M6-F: generic persistent resources, desktop model save and reuse, pattern matches across two views).
 
 ## Branches
 
@@ -251,15 +251,34 @@ Done so far:
     - CLI and MCP tests;
     - desktop scenario `apps/desktop/e2e/localization.mjs` (not in
       `pnpm e2e`; needs a build with OpenCV and `ov` with OpenCV),
-      14 checks passed on Windows. It covers training, dragging the
-      training region, retraining, saving, localisation equal to
-      `ov run --json`, and the match overlay.
+      37 checks passed on Windows. It covers training, dragging the
+      training region, retraining, saving the workflow and the model
+      file, localisation equal to `ov run --json`, the match overlay,
+      reopening with "Use a saved file", and the cross-view check below.
+      CI runs it with `pnpm e2e:opencv` in the Windows OpenCV job (green
+      on `d5512c2`, run 48548880767).
+  - **Persistent resources (ADR 0042):** a type's extension registers a
+    file format (codec, version, suffix, bound, loader node; SDK 0.5.0);
+    `ov_engine::export_resource`/`import_resource` do the file work
+    (no silent overwrite, atomic renames, bounds, read-back
+    verification). `ov resource export|inspect|formats`, MCP
+    `export_resource`/`inspect_resource`/`reference_resource`,
+    desktop "Save as file" and "Use a saved file". Pattern models and
+    the example extension's tolerances use it.
+  - **Two views:** a pattern match is a pose with its source; a model
+    places its frame in the training image. `relate_images` relates
+    images of different acquisitions and frames through such a pose
+    (`placed`), or reports `ambiguous-placement` with the candidates
+    when matches disagree; `through` (MCP) or the comparison pane's
+    *Relate the images through* chooses one.
+    `examples/industrial-localization/inspect_matches.ovflow.json` with
+    `two_brackets.pgm`.
 
 Next:
 - **M6-F rest (all partial, recorded in their rows):**
-  - saving a model file from the desktop (row 55);
-  - match overlays across two views (row 32);
-  - a gradient-direction matcher (row 38);
+  - a gradient-direction matcher (row 38), its systematic evaluation
+    and the ambiguity/pose-validity states;
+  - feature-match correspondences across two views (row 32);
   - an automatic level count that considers image size;
   - host-provided models as resources (ADR 0041).
 - **Then:** M6-G calipers and fitting, M6-H inspection tools and the

@@ -1122,16 +1122,23 @@
   $effect(() => {
     const other = otherHandle;
     const mine = handle;
+    const through = model.linkThrough;
     link = null;
     synced = false;
     if (other === null || other === undefined || mine === undefined) return;
     let stale = false;
     linkRequests += 1;
     model.backend
-      .relateImages(other, mine)
+      .relateImages(other, mine, through)
       .then(
         (relation) => {
-          if (!stale) link = relation;
+          if (stale) return;
+          // A chosen pose the run no longer has: back to the default.
+          if (through && relation.problem?.code === 'unknown-placement') {
+            untrack(() => (model.linkThrough = null));
+            return;
+          }
+          link = relation;
         },
         () => {
           if (!stale) link = null;
@@ -1193,6 +1200,17 @@
     const [x, y] = sourcePoint(point);
     model.linkedCursor = { handle, x, y, from: probeId };
   }
+  /** `node.port`, or `node.port[i]` for one item of a list (a match among several). */
+  function placementLabel(candidate: { node: string; port: string; index?: number | null }): string {
+    return `${candidate.node}.${candidate.port}${candidate.index === undefined || candidate.index === null ? '' : `[${candidate.index}]`}`;
+  }
+  /** Poses of the last run that relate the two images, when there is a choice. */
+  const linkChoices = $derived((link?.candidates ?? []).filter((candidate) => !candidate.problem));
+  const chosenLink = $derived(link?.via ? placementLabel(link.via) : '');
+  function chooseLink(label: string) {
+    const candidate = linkChoices.find((c) => placementLabel(c) === label);
+    model.linkThrough = candidate ? { node: candidate.node, port: candidate.port, index: candidate.index ?? undefined } : null;
+  }
   const linkStatus = $derived.by<{ text: string; code: string | null; exact: boolean } | null>(() => {
     if (!model.comparing || pane !== 'compare' || !link) return null;
     if (!model.syncViews) return { text: 'Views not linked', code: null, exact: false };
@@ -1200,7 +1218,8 @@
       const prefix = model.alignPixels ? 'Aligned by pixel position, not registered' : 'Not linked';
       return { text: `${prefix}: ${link.problem.message}`, code: link.problem.code, exact: false };
     }
-    const kind = link.kind === 'same_acquisition' ? 'same acquisition' : 'shared frame';
+    const kind =
+      link.kind === 'same_acquisition' ? 'same acquisition' : link.kind === 'placed' && link.via ? `through ${placementLabel(link.via)}` : 'shared frame';
     if (link.view && !link.view.exact) return { text: `Linked (${kind}), approximate: ${link.view.approximation ?? ''}`, code: null, exact: false };
     return { text: `Linked (${kind})`, code: null, exact: true };
   });
@@ -1240,6 +1259,8 @@
             kind: link.kind,
             problem: link.problem?.code ?? null,
             exact: link.view?.exact ?? false,
+            via: link.via ? placementLabel(link.via) : null,
+            choices: linkChoices.map(placementLabel),
             following: follow !== null,
             pixelGrid: follow?.pixelGrid ?? false,
           }
@@ -1688,6 +1709,21 @@
             onpointerdown={(event) => event.stopPropagation()}
             onclick={() => (model.alignPixels = !model.alignPixels)}>{model.alignPixels ? 'Unalign' : 'Align by pixel'}</button
           >
+        {/if}
+        {#if linkChoices.length > 1}
+          <select
+            class="shrink-0 rounded border bg-background px-0.5 text-[10px]"
+            aria-label="Relate the images through"
+            data-testid="link-through"
+            value={chosenLink}
+            onpointerdown={(event) => event.stopPropagation()}
+            onchange={(event) => chooseLink(event.currentTarget.value)}
+          >
+            <option value="">{link?.via ? 'every pose agrees' : 'choose a pose…'}</option>
+            {#each linkChoices as candidate (placementLabel(candidate))}
+              <option value={placementLabel(candidate)}>{placementLabel(candidate)} ({describe(candidate.placement)})</option>
+            {/each}
+          </select>
         {/if}
       </div>
     {/if}

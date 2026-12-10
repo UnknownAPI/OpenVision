@@ -809,12 +809,13 @@ impl Registry {
             if !own_types.contains(&format.ty) {
                 continue;
             }
-            let fits = staged.nodes.get(&loader.node).is_some_and(|node| {
-                node.extension == manifest.id
-                    && node.definition.inputs.iter().any(|port| {
-                        port.id == loader.path && port.ty == crate::core_types::STRING
-                    })
-            });
+            let fits =
+                staged.nodes.get(&loader.node).is_some_and(|node| {
+                    node.extension == manifest.id
+                        && node.definition.inputs.iter().any(|port| {
+                            port.id == loader.path && port.ty == crate::core_types::STRING
+                        })
+                });
             if !fits {
                 return Err(RegistryError::InvalidType {
                     ty: format.ty.clone(),

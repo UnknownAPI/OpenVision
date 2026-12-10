@@ -10,13 +10,14 @@
 use ov_core::{
     Affine2, ExecContext, FieldDefinition, FieldId, Image, ImageSpatial, InputDefinition, Literal,
     NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
-    PixelFormat, PortId, Registrar, RegistryError, ResourceCodec, ResourceError, ResourceFile,
-    ResourceFormatDefinition, ResourceSummary, Shape, Type, TypeDefinition, TypeId, Value,
-    core_types, stateless,
+    PixelFormat, Placement, PortId, Registrar, RegistryError, ResourceCodec, ResourceError,
+    ResourceFile, ResourceFormatDefinition, ResourceSummary, Shape, Type, TypeDefinition, TypeId,
+    Value, core_types, stateless,
 };
 
-use crate::frames::TRANSFORM;
+use crate::frames::{TRANSFORM, Tf};
 use crate::geometry::{POINT, RECTANGLE};
+use crate::overlays::{placement, source_bits};
 use crate::quantities::ANGLE;
 
 pub const MODEL: TypeId = TypeId::from_static("std.pattern_model");
@@ -658,6 +659,76 @@ fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("model", read_model(&full)?)
 }
 
+/// A match places the model's frame in the searched image's frame, for the
+/// images of the acquisition it was found in: the model (its template and
+/// origin) can be drawn over the image, and views linked through it.
+fn match_placement(value: &Value) -> Result<Placement, String> {
+    let pose = Tf::read(field(value, "pose").map_err(|e| e.message)?)?;
+    let source = match field(value, "source").map_err(|e| e.message)? {
+        Value::Int(source) => source_bits(*source)?,
+        _ => return Err("the source is not an integer".into()),
+    };
+    Ok(placement(&pose, Some(source)))
+}
+
+/// A model's frame is the training image's frame moved to the origin (no
+/// rotation or scale, see `train`): placed there for the training
+/// image's acquisition only. A loaded model's source is its template's,
+/// so it places nothing over other images.
+fn model_placement(value: &Value) -> Result<Placement, String> {
+    let get = |n: &str| field(value, n).map_err(|e| e.message);
+    let origin = get("origin")?;
+    let coordinate = |n: &str| -> Result<f64, String> {
+        number(field(origin, n).map_err(|e| e.message)?).map_err(|e| e.message)
+    };
+    let source = match get("source")? {
+        Value::Int(source) => source_bits(*source)?,
+        _ => return Err("the source is not an integer".into()),
+    };
+    Ok(Placement {
+        from: text(get("frame")?).map_err(|e| e.message)?,
+        to: text(field(origin, "frame").map_err(|e| e.message)?).map_err(|e| e.message)?,
+        x: coordinate("x")?,
+        y: coordinate("y")?,
+        angle: 0.0,
+        scale: 1.0,
+        source: Some(source),
+    })
+}
+
+/// A model drawn in its own frame: the outline of its template (the
+/// training region as used) and axes at the origin, named after the model.
+/// Drawn over the template, or through a match over a searched image.
+fn model_overlay(value: &Value) -> Result<Overlay, String> {
+    let get = |n: &str| field(value, n).map_err(|e| e.message);
+    let frame = text(get("frame")?).map_err(|e| e.message)?;
+    let name = text(get("name")?).map_err(|e| e.message)?;
+    let Value::Image(template) = get("template")? else {
+        return Err("the template is not an image".into());
+    };
+    let to_frame = template.spatial().to_frame;
+    let (w, h) = (f64::from(template.width()), f64::from(template.height()));
+    let corners = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]
+        .iter()
+        .map(|&(x, y)| {
+            let (x, y) = to_frame.apply(x, y);
+            [x, y]
+        })
+        .collect();
+    Ok(Overlay::new(frame)
+        .with_shape(Shape::Polyline {
+            points: corners,
+            closed: true,
+        })
+        .with_shape(Shape::Axes {
+            x: 0.0,
+            y: 0.0,
+            angle: 0.0,
+            length: 20.0,
+            name,
+        }))
+}
+
 fn match_overlay(value: &Value) -> Result<Overlay, String> {
     let get = |n: &str| field(value, n).map_err(|e| e.message);
     let position = get("position")?;
@@ -759,6 +830,9 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ],
     );
     r.register_type(model.clone());
+    r.register_overlay(
+        OverlayDefinition::new(MODEL, model_overlay).with_placement(model_placement),
+    );
     r.register_resource_format(resource_format());
     r.register_struct_nodes(&model, CATEGORY)?;
     let found = TypeDefinition::structure(
@@ -791,11 +865,19 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             ),
             def("pose", "Pose", TRANSFORM, "Model frame → image frame."),
             def("rank", "Rank", core_types::INT, "0 for the best match."),
+            def(
+                "source",
+                "Source",
+                core_types::INT,
+                "Acquisition the match was found in: the pose applies to its images only.",
+            ),
         ],
     );
     r.register_type(found.clone());
     r.register_struct_nodes(&found, CATEGORY)?;
-    r.register_overlay(OverlayDefinition::new(MATCH, match_overlay));
+    r.register_overlay(
+        OverlayDefinition::new(MATCH, match_overlay).with_placement(match_placement),
+    );
     r.register_node(
         NodeDefinition::new(
             NodeTypeId::from_static("std.pattern.train"),

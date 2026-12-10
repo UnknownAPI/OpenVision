@@ -295,8 +295,16 @@ fn relate_images(
     state: State<'_, AppState>,
     a: ImageHandle,
     b: ImageHandle,
+    through: Option<ov_session::PlacementRef>,
 ) -> CommandResult<ImageRelation> {
-    state.session().relate_images(a, b).map_err(view)
+    let session = state.session();
+    match through {
+        None => session.relate_images(a, b),
+        Some(through) => {
+            session.relate_images_through(a, b, &through.node, &through.port, through.index)
+        }
+    }
+    .map_err(view)
 }
 
 #[tauri::command(async)]

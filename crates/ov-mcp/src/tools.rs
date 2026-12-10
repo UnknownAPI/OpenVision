@@ -487,12 +487,13 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Spatial relation of two images",
             Permission::Read,
             true,
-            "How two images of the last run (or pinned) relate in space, as linked image views use it: `same_acquisition` (one is a crop, resize, rotation, … of the other: related through the acquisition's pixels), `shared_frame` (different acquisitions placed in one named frame) or `unrelated` with a coded `problem` (`images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping`). `a_to_b` maps pixel coordinates of `a` to those of `b` (affine: x' = a·x + b·y + tx, y' = c·x + d·y + ty); `view` says whether views can show exactly the same region or what they approximate.",
+            "How two images of the last run (or pinned) relate in space, as linked image views use it: `same_acquisition` (one is a crop, resize, rotation, … of the other: related through the acquisition's pixels), `shared_frame` (different acquisitions placed in one named frame) `placed` (related through a pose of the last run that places one image's frame in the other's and was found in the image it maps into, such as a pattern match placing the model's template over the searched image: `via` names it) or `unrelated` with a coded `problem` (`images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping`; `ambiguous-placement` when several poses disagree, listed in `candidates`: pass one as `through`; `stale-fixture`, `unknown-placement`, `placement-not-between-images`, `invalid-placement` for a `through` that does not relate them). `a_to_b` maps pixel coordinates of `a` to those of `b` (affine: x' = a·x + b·y + tx, y' = c·x + d·y + ty); `view` says whether views can show exactly the same region or what they approximate.",
             object(
                 json!({
                     "document": document(),
                     "a": {"type": "integer", "description": "An image handle."},
-                    "b": {"type": "integer", "description": "An image handle."}
+                    "b": {"type": "integer", "description": "An image handle."},
+                    "through": {"type": "object", "description": "Relate through this pose of the last run (a candidate of an earlier answer): `node`, `port` and, for an item of a list such as one match among several, `index`.", "properties": {"node": {"type": "string"}, "port": {"type": "string"}, "index": {"type": "integer", "minimum": 0}}, "required": ["node", "port"]}
                 }),
                 &["document", "a", "b"],
             ),

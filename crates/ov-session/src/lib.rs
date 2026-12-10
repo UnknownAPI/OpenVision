@@ -62,10 +62,10 @@ pub use patch::{
 pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation, DiskStatus,
-    DocumentState, ErrorView, ExpressionCheck, ExpressionProblem, ExpressionTarget, LayoutUpdate,
-    OutputView, PauseView, PausedGraph, PausedVariable, PlacementCandidate, PortDirection, PortRef,
-    ResourceReference, RunJob, RunOutcome, RunProgressView, RunRequest, RunView, Session,
-    SessionError, UNDO_LIMIT, place_overlays,
+    DocumentState, ErrorView, ExpressionCheck, ExpressionProblem, ExpressionTarget, ItemPlacement,
+    LayoutUpdate, OutputView, PauseView, PausedGraph, PausedVariable, PlacementCandidate,
+    PlacementRef, PortDirection, PortRef, ResourceReference, RunJob, RunOutcome, RunProgressView,
+    RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
 };
 pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MeasureError,

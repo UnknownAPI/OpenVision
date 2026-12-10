@@ -77,6 +77,10 @@ const cases = {
   'no_hole.pgm': [{ x: 205.5, y: 151.2, angle: 15, hole: false }],
   'clutter.pgm': [{ x: 262.8, y: 118.4, angle: -20 }],
   'empty.pgm': [],
+  'two_brackets.pgm': [
+    { x: 120.0, y: 110.0, angle: 0 },
+    { x: 280.5, y: 190.2, angle: 25 },
+  ],
 };
 for (const [name, parts] of Object.entries(cases)) {
   write(name, W, H, render(W, H, parts, name === 'clutter.pgm'));
