@@ -107,6 +107,11 @@ pub fn result_in(outputs: &[(PortId, Value)], id: &str) -> f64 {
         Value::Float(v) => v,
         Value::Int(v) => v as f64,
         Value::Bool(v) => f64::from(u8::from(v)),
+        // A point result: its x (frame and y are checked by hand tests).
+        Value::Struct(ref s) => match s.field("x") {
+            Some(Value::Float(x)) => *x,
+            other => panic!("{id}: {other:?}"),
+        },
         ref other => panic!("{id}: {other:?}"),
     }
 }

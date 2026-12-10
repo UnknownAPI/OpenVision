@@ -7,7 +7,7 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Awaiting type support | Planned | Excluded | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | calib3d | 72 | 98 | 5 | 0 | 0 | 0 | 0 | 4 | 68 |
-| core | 220 | 336 | 52 | 26 | 4 | 5 | 0 | 53 | 132 |
+| core | 220 | 336 | 52 | 27 | 6 | 5 | 0 | 53 | 129 |
 | features2d | 8 | 12 | 19 | 0 | 0 | 0 | 0 | 0 | 8 |
 | flann | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0 |
 | imgproc | 125 | 146 | 8 | 21 | 22 | 2 | 3 | 16 | 61 |
@@ -47,13 +47,16 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::bitwise_or` | generated | `opencv.core.bitwise_or` |  |
 | `core::bitwise_xor` | generated | `opencv.core.bitwise_xor` |  |
 | `core::cartToPolar` | excluded |  | covered by magnitude and phase (opencv.core.gradient_magnitude, gradient_direction): two nodes with one output each are clearer than one with two |
+| `core::copyMakeBorder` | generated | `opencv.core.make_border` |  |
 | `core::countNonZero` | generated, partial | `opencv.core.count_non_zero` | whole image, no region |
+| `core::dct` | supported | `opencv.core.dct` | gray8, gray16 or gray32f in, gray32f coefficients in the frame `frequency`; even sizes only (`odd-size`) |
 | `core::dft` | supported | `opencv.core.dft`, `opencv.core.spectrum_magnitude`, `opencv.core.frequency_filter` | complex spectra as two gray32f fields (real, imaginary) in the frame `frequency`; centring and normalisation explicit |
 | `core::divide` | generated | `opencv.core.divide` |  |
 | `core::extractChannel` | generated | `opencv.core.extract_channel` |  |
 | `core::flip` | generated | `opencv.core.flip` |  |
 | `core::gemm` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
 | `core::getNumThreads` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
+| `core::idct` | supported | `opencv.core.inverse_dct` | gray32f coefficients; placed like `like` when given |
 | `core::idft` | supported | `opencv.core.inverse_dft` | real and imaginary gray32f fields; the imaginary residual is an output |
 | `core::inRange` | generated | `opencv.core.in_range` |  |
 | `core::invert` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
@@ -63,7 +66,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::meanStdDev` | generated, partial | `opencv.core.mean_std_dev` | single-channel images, no mask |
 | `core::merge` | supported | `opencv.core.merge_channels` | three gray8 planes (and alpha) of one placement to rgb8 or rgba8 |
 | `core::min` | generated | `opencv.core.minimum` |  |
-| `core::minMaxLoc` | generated, partial | `opencv.core.min_max` | values only; locations are not reported yet (they need a frame-aware point result) |
+| `core::minMaxLoc` | generated | `opencv.core.min_max` |  |
 | `core::multiply` | generated | `opencv.core.multiply` |  |
 | `core::norm` | generated, partial | `opencv.core.norm` | one image, no mask; the norm of a difference is Absolute Difference then Norm |
 | `core::normalize` | generated, partial | `opencv.core.normalize_range` | NORM_MINMAX on single-channel images; other norms and masks not exposed |
@@ -157,7 +160,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::convexityDefects` | excluded |  | takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices |
 | `imgproc::createCLAHE` | generated | `opencv.imgproc.clahe` |  |
 | `imgproc::createHanningWindow` | excluded |  | used inside Phase Correlation (its Window input) |
-| `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb`, `opencv.imgproc.rgb_to_hsv`, `opencv.imgproc.hsv_to_rgb`, `opencv.imgproc.rgb_to_hls`, `opencv.imgproc.hls_to_rgb`, `opencv.imgproc.rgb_to_lab`, `opencv.imgproc.lab_to_rgb`, `opencv.imgproc.rgb_to_ycrcb`, `opencv.imgproc.ycrcb_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet |
+| `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb`, `opencv.imgproc.rgb_to_hsv`, `opencv.imgproc.hsv_to_rgb`, `opencv.imgproc.rgb_to_hls`, `opencv.imgproc.hls_to_rgb`, `opencv.imgproc.rgb_to_lab`, `opencv.imgproc.lab_to_rgb`, `opencv.imgproc.rgb_to_ycrcb`, `opencv.imgproc.ycrcb_to_rgb`, `opencv.imgproc.rgb_to_luv`, `opencv.imgproc.luv_to_rgb`, `opencv.imgproc.rgb_to_xyz`, `opencv.imgproc.xyz_to_rgb`, `opencv.imgproc.rgb_to_yuv`, `opencv.imgproc.yuv_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab, YCrCb, Luv, XYZ and YUV both ways as gray32f fields; Bayer demosaicing (camera raw input, M7 acquisition) not wrapped yet |
 | `imgproc::dilate` | generated | `opencv.imgproc.dilate` |  |
 | `imgproc::distanceTransform` | generated | `opencv.imgproc.distance_transform` |  |
 | `imgproc::drawContours` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |

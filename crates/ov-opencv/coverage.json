@@ -117,6 +117,20 @@
     },
     {
       "module": "core",
+      "operation": "dct",
+      "node": "opencv.core.dct",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray8, gray16 or gray32f in, gray32f coefficients in the frame `frequency`; even sizes only (`odd-size`)",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_cosine_transform_round_trips_and_concentrates_a_smooth_image"
+      ]
+    },
+    {
+      "module": "core",
       "operation": "dft",
       "nodes": [
         "opencv.core.dft",
@@ -145,6 +159,20 @@
       "operation": "getNumThreads",
       "status": "excluded",
       "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "idct",
+      "node": "opencv.core.inverse_dct",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray32f coefficients; placed like `like` when given",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "the_cosine_transform_round_trips_and_concentrates_a_smooth_image"
+      ]
     },
     {
       "module": "core",
@@ -778,7 +806,13 @@
         "opencv.imgproc.rgb_to_lab",
         "opencv.imgproc.lab_to_rgb",
         "opencv.imgproc.rgb_to_ycrcb",
-        "opencv.imgproc.ycrcb_to_rgb"
+        "opencv.imgproc.ycrcb_to_rgb",
+        "opencv.imgproc.rgb_to_luv",
+        "opencv.imgproc.luv_to_rgb",
+        "opencv.imgproc.rgb_to_xyz",
+        "opencv.imgproc.xyz_to_rgb",
+        "opencv.imgproc.rgb_to_yuv",
+        "opencv.imgproc.yuv_to_rgb"
       ],
       "status": "supported",
       "strategy": "custom adapter",
@@ -788,7 +822,7 @@
       "tests": [
         "colour_spaces_have_documented_ranges_and_round_trip"
       ],
-      "parameters": "HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet"
+      "parameters": "HSV, HLS, Lab, YCrCb, Luv, XYZ and YUV both ways as gray32f fields; Bayer demosaicing (camera raw input, M7 acquisition) not wrapped yet"
     },
     {
       "module": "imgproc",

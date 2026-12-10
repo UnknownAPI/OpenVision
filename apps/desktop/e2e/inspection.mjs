@@ -8,6 +8,8 @@
 //   because one screw is absent;
 // - the node of the code extension (`codes.read`) drawn by the generic
 //   renderer and its result in the inspector;
+// - the inspected zone as a raster overlay (a mask), tinting the image only
+//   inside the zone;
 // - the overlays: three screw regions, the code outline, nine slot samples
 //   and eighteen bead samples (how each is drawn, the absent screw crossed
 //   out included, is tested headless in ov-std and ov-codes);
@@ -25,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
+import { viewerTools } from './viewer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
@@ -117,6 +120,8 @@ async function main() {
     await page.waitFor(`${q(tid(`inspector-output-${port}`))} !== null`, `the output ${node}.${port}`);
     return (await page.evaluate(text(tid(`inspector-output-${port}`)))).replace(/\s+/g, ' ').trim();
   };
+  const viewer = viewerTools(page);
+  const at = (v, x, y) => viewer.toScreen(v, x + 0.5, y + 0.5);
   const number = (shown) => Number((shown.match(/-?\d+(\.\d+)?/) ?? ['NaN'])[0]);
 
   check(reference.status === 'completed' && cliValue('outcome') === 'bad', `the CLI judges the part bad (${cliValue('outcome')})`);
@@ -158,6 +163,22 @@ async function main() {
   check(v.layers.some((l) => l.key.includes('slot') && l.overlays === 9), 'the nine slot samples are drawn');
   check(v.layers.some((l) => l.key.includes('bead') && l.overlays === 18), 'the eighteen bead samples are drawn');
   await shot('98-inspection-overlays');
+
+  console.log('the inspected zone as a raster overlay');
+  // The zone (part frame (−10, −22.5), 170 × 105) on the unmoved part:
+  // image x 225–395, y 165–270. Inside and outside points of the image.
+  const inside = { x: 310, y: 217 };
+  const outside = { x: 310, y: 420 };
+  const plainIn = await viewer.canvasPixel(at(v, inside.x, inside.y).x, at(v, inside.x, inside.y).y);
+  const plainOut = await viewer.canvasPixel(at(v, outside.x, outside.y).x, at(v, outside.x, outside.y).y);
+  await layerOf('zone_overlay', 'drawing');
+  v = await settled('primary', `v.rasters.drawn.length === 1 && v.rasters.drawn[0].loaded`, 'the zone raster drawn');
+  check(v.rasters.drawn[0].kind === 'mask' && v.rasters.problems.length === 0, 'the zone mask is a raster overlay the backend stored');
+  const tintedIn = await viewer.canvasPixel(at(v, inside.x, inside.y).x, at(v, inside.x, inside.y).y);
+  const tintedOut = await viewer.canvasPixel(at(v, outside.x, outside.y).x, at(v, outside.x, outside.y).y);
+  check(tintedIn[2] > plainIn[2] + 10 && tintedIn[0] < plainIn[0], `inside the zone the image is tinted blue (${plainIn.slice(0, 3)} → ${tintedIn.slice(0, 3)})`);
+  check(tintedOut.slice(0, 3).every((c, i) => Math.abs(c - plainOut[i]) <= 2), `outside it the image is unchanged (${plainOut.slice(0, 3)} → ${tintedOut.slice(0, 3)})`);
+  await shot('98-inspection-zone-raster');
 
   console.log('diagnostic outputs');
   await select('hole');

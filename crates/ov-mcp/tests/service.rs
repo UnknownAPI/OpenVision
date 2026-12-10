@@ -1898,3 +1898,162 @@ fn an_agent_inspects_edits_and_benchmarks_the_industrial_demonstration() {
     // The edited nominal (42) turns every 44 px hole bad except the small one.
     assert_eq!(report["counts"]["by_outcome"]["good"], 1, "{report}");
 }
+
+/// An agent builds a vision inspection from nothing: it finds the tool in
+/// the catalog, creates an empty document, adds an input, nodes, bindings,
+/// a variable and outputs in one edit transaction, runs it on a part with
+/// known ground truth, sees the overlays and saves the file.
+#[test]
+fn an_agent_builds_a_vision_inspection_from_an_empty_document() {
+    let root = workspace("from-empty");
+    let mut s = service(&root, Permission::Write);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "find circle"}),
+    );
+    assert!(found.to_string().contains("std.find.circle"), "{found}");
+    let created = call(&mut s, "new_workflow", json!({"name": "Hole check"}));
+    let doc = created["document"].as_str().unwrap().to_owned();
+    let revision = created["revision"].clone();
+    let image = root.join("industrial-inspection").join("small_hole.pgm");
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": revision, "operations": [
+            {"op": "set_workflow_input", "id": "image_path",
+             "input": {"type": "core.string", "description": "The part image."}},
+            {"op": "set_variable", "id": "expected", "variable": {
+                "name": "Expected Hole", "type": "std.circle", "scope": "configuration",
+                "value": {"center": {"frame": "image", "x": 180, "y": 170}, "radius": 22},
+                "description": "Where the hole should be."}},
+            {"op": "add_node", "node_type": "std.image.load", "id": "load", "position": null},
+            {"op": "set_binding", "node": "load", "port": "path", "binding": {"input": "image_path"}},
+            {"op": "add_node", "node_type": "std.find.circle", "id": "hole", "position": null},
+            {"op": "connect", "from_node": "load", "from_port": "image", "to_node": "hole", "to_port": "image"},
+            {"op": "set_binding", "node": "hole", "port": "region", "binding": {"variable": "expected"}},
+            {"op": "set_binding", "node": "hole", "port": "calipers", "binding": {"const": 24}},
+            {"op": "set_binding", "node": "hole", "port": "search_length", "binding": {"const": 12}},
+            {"op": "set_binding", "node": "hole", "port": "transition", "binding": {"const": "dark_to_light"}},
+            {"op": "add_node", "node_type": "std.value.identity", "id": "diameter", "position": null},
+            {"op": "set_binding", "node": "diameter", "port": "value", "binding": {
+                "expression": "if $hole.valid then ($hole.circle ?? expected).radius * 2.0 else -1.0"}},
+            {"op": "set_workflow_output", "id": "diameter", "output": {
+                "type": "core.float", "source": {"node": "diameter", "port": "result"}}},
+            {"op": "set_workflow_output", "id": "circle", "output": {
+                "type": {"type": "core.optional", "args": ["std.circle"]},
+                "source": {"node": "hole", "port": "circle"}}}
+        ]}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": image.to_string_lossy()}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    // small_hole.pgm: a hole of 42 px (the nominal plate is unmoved).
+    let diameter = run["outputs"]["diameter"]["value"].as_f64().unwrap();
+    assert!((diameter - 42.0).abs() < 0.1, "{diameter}");
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+    let saved = call(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": "industrial-inspection/hole_check.ovflow.json"}),
+    );
+    assert!(saved.to_string().contains("hole_check"), "{saved}");
+    let written = std::fs::read_to_string(
+        root.join("industrial-inspection")
+            .join("hole_check.ovflow.json"),
+    )
+    .unwrap();
+    assert!(written.contains("std.find.circle") && !written.contains("position"));
+}
+
+/// Features through the agent tools: an agent builds detection, matching
+/// and registration between a part and the same part turned by 25° about
+/// its centre. Turning keeps the frame, so the keypoints of both are where
+/// the features are on the part and the registration in the frame is the
+/// identity: a wrong placement anywhere along the way would show here.
+#[cfg(feature = "opencv")]
+#[test]
+fn an_agent_registers_a_turned_part_by_features() {
+    let root = workspace("features");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "extension": "openvision.opencv", "query": "orb"}),
+    );
+    assert_eq!(found["items"][0]["id"], "opencv.features2d.orb", "{found}");
+    let created = call(&mut s, "new_workflow", json!({"name": "Registration"}));
+    let doc = created["document"].as_str().unwrap().to_owned();
+    let image = root.join("industrial-inspection").join("nominal.pgm");
+    let detect = |id: &str, source: &str| {
+        vec![
+            json!({"op": "add_node", "node_type": "opencv.features2d.orb", "id": id, "position": null}),
+            json!({"op": "connect", "from_node": source, "from_port": "image", "to_node": id, "to_port": "image"}),
+            json!({"op": "set_binding", "node": id, "port": "max_features", "binding": {"const": 800}}),
+        ]
+    };
+    let mut operations = vec![
+        json!({"op": "add_node", "node_type": "std.image.load", "id": "load", "position": null}),
+        json!({"op": "set_binding", "node": "load", "port": "path", "binding": {"const": image.to_string_lossy()}}),
+        json!({"op": "add_node", "node_type": "std.image.rotate", "id": "turned", "position": null}),
+        json!({"op": "connect", "from_node": "load", "from_port": "image", "to_node": "turned", "to_port": "image"}),
+        json!({"op": "set_binding", "node": "turned", "port": "angle", "binding": {"const": {"value": 25, "unit": "deg"}}}),
+    ];
+    operations.extend(detect("a", "load"));
+    operations.extend(detect("b", "turned"));
+    operations.extend([
+        json!({"op": "add_node", "node_type": "std.features.match", "id": "match", "position": null}),
+        json!({"op": "connect", "from_node": "a", "from_port": "descriptors", "to_node": "match", "to_port": "query"}),
+        json!({"op": "connect", "from_node": "b", "from_port": "descriptors", "to_node": "match", "to_port": "train"}),
+        json!({"op": "set_binding", "node": "match", "port": "cross_check", "binding": {"const": true}}),
+        json!({"op": "add_node", "node_type": "std.features.matched_points", "id": "pairs", "position": null}),
+        json!({"op": "connect", "from_node": "match", "from_port": "matches", "to_node": "pairs", "to_port": "matches"}),
+        json!({"op": "connect", "from_node": "a", "from_port": "keypoints", "to_node": "pairs", "to_port": "query_keypoints"}),
+        json!({"op": "connect", "from_node": "b", "from_port": "keypoints", "to_node": "pairs", "to_port": "train_keypoints"}),
+        json!({"op": "add_node", "node_type": "std.features.estimate_transform", "id": "register", "position": null}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "query_points", "to_node": "register", "to_port": "from_points"}),
+        json!({"op": "connect", "from_node": "pairs", "from_port": "train_points", "to_node": "register", "to_port": "to_points"}),
+        json!({"op": "set_workflow_output", "id": "valid", "output": {
+            "type": "core.bool", "source": {"node": "register", "port": "valid"}}}),
+        json!({"op": "set_workflow_output", "id": "affine", "output": {
+            "type": {"type": "core.optional", "args": ["std.affine2d"]},
+            "source": {"node": "register", "port": "affine"}}}),
+    ]);
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "expected_revision": created["revision"], "operations": operations}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["valid"]["value"], true, "{}", run["outputs"]);
+    let affine = &run["outputs"]["affine"]["value"]["value"];
+    let field = |name: &str| {
+        affine["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == name)
+            .and_then(|f| f["value"].as_f64())
+            .unwrap_or_else(|| panic!("{affine}"))
+    };
+    let [a, b, c, d, tx, ty] = ["a", "b", "c", "d", "tx", "ty"].map(field);
+    // The identity up to ORB's accuracy (docs/features.md: 1.22 px corner
+    // error on a known similarity): every corner of the 640 × 480 image and
+    // its centre move by less than 2 px.
+    for (x, y) in [
+        (0.0, 0.0),
+        (640.0, 0.0),
+        (0.0, 480.0),
+        (640.0, 480.0),
+        (320.0, 240.0),
+    ] {
+        let moved = (a * x + b * y + tx - x).hypot(c * x + d * y + ty - y);
+        assert!(moved < 2.0, "({x}, {y}) moves {moved} px: {affine}");
+    }
+}

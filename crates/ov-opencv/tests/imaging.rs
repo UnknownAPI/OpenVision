@@ -267,7 +267,38 @@ fn colour_spaces_have_documented_ranges_and_round_trip() {
     for (x, y) in round.data().iter().zip(image.data()) {
         assert!((i32::from(*x) - i32::from(*y)).abs() <= 1, "Lab round trip");
     }
-    for space in ["hls", "ycrcb"] {
+    // Reference values (sRGB, D65): white in XYZ, red in Luv, white in YUV.
+    let o = run(
+        "opencv.imgproc.rgb_to_xyz",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    assert!((at(&img(&o, "x"), 4, 0) - 0.9505).abs() < 1e-3);
+    assert!((at(&img(&o, "y"), 4, 0) - 1.0).abs() < 1e-3);
+    assert!((at(&img(&o, "z"), 4, 0) - 1.0888).abs() < 1e-3);
+    assert!(
+        (at(&img(&o, "y"), 0, 0) - 0.2127).abs() < 1e-3,
+        "red luminance"
+    );
+    let o = run(
+        "opencv.imgproc.rgb_to_luv",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    assert!((at(&img(&o, "lightness"), 0, 0) - 53.24).abs() < 0.05);
+    assert!((at(&img(&o, "u"), 0, 0) - 175.0).abs() < 0.5);
+    assert!((at(&img(&o, "v"), 0, 0) - 37.76).abs() < 0.5);
+    let o = run(
+        "opencv.imgproc.rgb_to_yuv",
+        &[("image", Value::Image(image.clone()))],
+    )
+    .unwrap();
+    assert!((at(&img(&o, "luma"), 4, 0) - 1.0).abs() < 1e-3);
+    assert!(
+        (at(&img(&o, "u"), 4, 0) - 0.5).abs() < 1e-3
+            && (at(&img(&o, "v"), 4, 0) - 0.5).abs() < 1e-3
+    );
+    for space in ["hls", "ycrcb", "luv", "xyz", "yuv"] {
         let o = run(
             &format!("opencv.imgproc.rgb_to_{space}"),
             &[("image", Value::Image(image.clone()))],
@@ -622,4 +653,196 @@ fn statistics_thresholds_and_division_have_their_documented_values() {
     let quotient = img(&o, "image");
     assert!(!quotient.float_at(0, 0).unwrap().is_finite());
     assert_eq!(quotient.float_at(1, 0), Some(1.0));
+}
+
+#[test]
+fn the_cosine_transform_round_trips_and_concentrates_a_smooth_image() {
+    let (w, h) = (16u32, 8u32);
+    let ramp = |x: u32, y: u32| 50.0 + 2.0 * x as f32 + y as f32;
+    let image = placed(gray32f(w, h, ramp), "camera", 4.0, 6.0);
+    let o = run("opencv.core.dct", &[("image", Value::Image(image.clone()))]).unwrap();
+    let c = img(&o, "coefficients");
+    assert_eq!(
+        c.frame(),
+        "frequency",
+        "coefficients are not places on the part"
+    );
+    // Orthonormal DCT-II: coefficient (0, 0) is the mean times √(w h).
+    let mean = (0..h)
+        .flat_map(|y| (0..w).map(move |x| f64::from(ramp(x, y))))
+        .sum::<f64>()
+        / f64::from(w * h);
+    assert!((at(&c, 0, 0) - mean * f64::from(w * h).sqrt()).abs() < 1e-2);
+    // A ramp keeps its energy in the lowest frequencies.
+    let energy = |x0: u32, y0: u32| {
+        (y0..h)
+            .flat_map(|y| (x0..w).map(move |x| (x, y)))
+            .map(|(x, y)| at(&c, x, y).powi(2))
+            .sum::<f64>()
+    };
+    assert!(energy(4, 2) < 1e-3 * energy(0, 0));
+    let back = run(
+        "opencv.core.inverse_dct",
+        &[
+            ("coefficients", Value::Image(c)),
+            ("like", Value::some(Value::Image(image.clone()))),
+        ],
+    )
+    .unwrap();
+    let result = img(&back, "image");
+    assert_eq!(result.frame(), "camera");
+    assert_eq!(result.spatial().origin(), (4.0, 6.0));
+    for y in 0..h {
+        for x in 0..w {
+            assert!((at(&result, x, y) - f64::from(ramp(x, y))).abs() < 1e-3);
+        }
+    }
+    let odd = gray32f(15, 8, ramp);
+    let error = run("opencv.core.dct", &[("image", Value::Image(odd))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("odd-size"));
+}
+
+#[test]
+fn min_max_reports_where_the_extremes_are_in_the_frame() {
+    let image = placed(
+        gray32f(8, 6, |x, y| {
+            if (x, y) == (5, 2) {
+                9.0
+            } else if (x, y) == (1, 4) {
+                -3.0
+            } else {
+                0.0
+            }
+        }),
+        "camera",
+        10.0,
+        20.0,
+    );
+    let o = run("opencv.core.min_max", &[("image", Value::Image(image))]).unwrap();
+    let point = |id: &str| {
+        let value = &o.iter().find(|(p, _)| p.as_str() == id).unwrap().1;
+        let s = value.as_struct().unwrap();
+        let num = |n: &str| match s.field(n) {
+            Some(Value::Float(v)) => *v,
+            other => panic!("{other:?}"),
+        };
+        assert!(matches!(s.field("frame"), Some(Value::String(f)) if &**f == "camera"));
+        (num("x"), num("y"))
+    };
+    // Pixel centres, placed in the frame (origin at (10, 20)).
+    assert_eq!(point("max_location"), (15.5, 22.5));
+    assert_eq!(point("min_location"), (11.5, 24.5));
+}
+
+#[test]
+fn a_border_keeps_the_pixels_where_they_were() {
+    let image = placed(
+        gray32f(8, 6, |x, y| (x + 10 * y) as f32),
+        "camera",
+        10.0,
+        20.0,
+    );
+    let o = run(
+        "opencv.core.make_border",
+        &[
+            ("image", Value::Image(image.clone())),
+            ("top", Value::Int(2)),
+            ("left", Value::Int(3)),
+            ("bottom", Value::Int(0)),
+            ("right", Value::Int(1)),
+            (
+                "border",
+                Value::enumeration(
+                    ov_core::TypeId::from_static("opencv.border"),
+                    ov_core::VariantId::from_static("constant"),
+                ),
+            ),
+            ("value", Value::Float(-1.0)),
+        ],
+    )
+    .unwrap();
+    let out = img(&o, "image");
+    assert_eq!((out.width(), out.height()), (12, 8));
+    assert_eq!(at(&out, 0, 0), -1.0);
+    // Pixel (3, 2) of the result is pixel (0, 0) of the input, at the same place.
+    assert_eq!(at(&out, 3 + 4, 2 + 3), at(&image, 4, 3));
+    assert_eq!(
+        out.spatial().pixel_to_frame(3.5 + 4.0, 2.5 + 3.0),
+        image.spatial().pixel_to_frame(4.5, 3.5)
+    );
+}
+
+/// Spatial metadata through a chain of OpenCV nodes: border, rotation,
+/// flip, resize and blur move the pixels, the maximum found at the end is
+/// still where the bright pixel is in the original frame.
+#[test]
+fn a_chain_of_opencv_nodes_keeps_results_in_the_original_frame() {
+    let enumeration = |ty: &'static str, v: &'static str| {
+        Value::enumeration(
+            ov_core::TypeId::from_static(ty),
+            ov_core::VariantId::from_static(v),
+        )
+    };
+    let image = placed(
+        gray32f(20, 12, |x, y| if (x, y) == (13, 4) { 100.0 } else { 0.0 }),
+        "camera",
+        -7.0,
+        3.0,
+    );
+    let truth = image.spatial().pixel_to_frame(13.5, 4.5);
+    let step = |node: &str, image: Image, more: Vec<(&str, Value)>| {
+        let mut inputs = vec![("image", Value::Image(image))];
+        inputs.extend(more);
+        img(&run(node, &inputs).unwrap(), "image")
+    };
+    let a = step(
+        "opencv.core.make_border",
+        image,
+        vec![("left", Value::Int(5)), ("top", Value::Int(3))],
+    );
+    let b = step("opencv.core.rotate_90", a, vec![]);
+    let c = step(
+        "opencv.core.flip",
+        b,
+        vec![("axis", enumeration("opencv.flip_axis", "vertical"))],
+    );
+    let (w, h) = (c.width(), c.height());
+    let d = step(
+        "opencv.imgproc.resize",
+        c,
+        vec![
+            ("width", Value::Int(i64::from(w * 3))),
+            ("height", Value::Int(i64::from(h * 3))),
+            (
+                "interpolation",
+                enumeration("opencv.interpolation", "nearest"),
+            ),
+        ],
+    );
+    let e = step(
+        "opencv.imgproc.gaussian_blur",
+        d,
+        vec![("kernel_size", Value::Int(3))],
+    );
+    assert_eq!(e.frame(), "camera");
+    let o = run("opencv.core.min_max", &[("image", Value::Image(e))]).unwrap();
+    let found = o
+        .iter()
+        .find(|(p, _)| p.as_str() == "max_location")
+        .unwrap()
+        .1
+        .clone();
+    let s = found.as_struct().unwrap();
+    let num = |n: &str| match s.field(n) {
+        Some(Value::Float(v)) => *v,
+        other => panic!("{other:?}"),
+    };
+    // The bright pixel became a 3 × 3 block; its centre pixel's centre is
+    // the original pixel's centre, its first pixel within a third of one.
+    assert!(
+        (num("x") - truth.0).abs() <= 0.34 && (num("y") - truth.1).abs() <= 0.34,
+        "found ({}, {}), truth {truth:?}",
+        num("x"),
+        num("y")
+    );
 }

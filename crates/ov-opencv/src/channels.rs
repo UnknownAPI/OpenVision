@@ -199,15 +199,65 @@ fn space(id: &str) -> Option<Space> {
                 ("cb", "Cb", "Blue difference, 0 to 1 (0.5 neutral)."),
             ],
         },
+        "luv" => Space {
+            to: imgproc::COLOR_RGB2Luv,
+            from: imgproc::COLOR_Luv2RGB,
+            channels: [
+                ("lightness", "L*", "CIE L*, 0 to 100."),
+                (
+                    "u",
+                    "u*",
+                    "CIE u*, about −83 to 175 for sRGB colours (0 for grays).",
+                ),
+                (
+                    "v",
+                    "v*",
+                    "CIE v*, about −134 to 107 for sRGB colours (0 for grays).",
+                ),
+            ],
+        },
+        "xyz" => Space {
+            to: imgproc::COLOR_RGB2XYZ,
+            from: imgproc::COLOR_XYZ2RGB,
+            channels: [
+                ("x", "X", "CIE X (D65), 0 to 0.9505 for white."),
+                ("y", "Y", "CIE Y, relative luminance, 0 to 1."),
+                ("z", "Z", "CIE Z (D65), 0 to 1.0888 for white."),
+            ],
+        },
+        "yuv" => Space {
+            to: imgproc::COLOR_RGB2YUV,
+            from: imgproc::COLOR_YUV2RGB,
+            channels: [
+                ("luma", "Y", "Luma (BT.601 weights), 0 to 1."),
+                (
+                    "u",
+                    "U",
+                    "Blue difference 0.492 (B − Y), offset by 0.5 (neutral).",
+                ),
+                (
+                    "v",
+                    "V",
+                    "Red difference 0.877 (R − Y), offset by 0.5 (neutral).",
+                ),
+            ],
+        },
         _ => return None,
     })
 }
 
-const SPACES: [(&str, &str, &str); 4] = [
+const SPACES: [(&str, &str, &str); 7] = [
     ("hsv", "HSV", "hue, saturation, value"),
     ("hls", "HLS", "hue, lightness, saturation"),
     ("lab", "Lab", "CIE L*a*b* (sRGB, D65 white point)"),
     ("ycrcb", "YCrCb", "luma and colour differences (BT.601)"),
+    ("luv", "Luv", "CIE L*u*v* (sRGB, D65 white point)"),
+    (
+        "xyz",
+        "XYZ",
+        "CIE XYZ (sRGB primaries, D65), linear in the 0–1 RGB values",
+    ),
+    ("yuv", "YUV", "analogue YUV (BT.601), chroma offset by 0.5"),
 ];
 
 fn rgb_to(ctx: &mut ExecContext<'_>, id: &str) -> Result<(), NodeError> {

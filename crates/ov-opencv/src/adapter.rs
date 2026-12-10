@@ -117,3 +117,26 @@ pub fn require_aligned(
     }
     Ok(())
 }
+
+/// The centre of pixel `(x, y)` of `image` as a `std.point2d` in the image's
+/// frame (a generated result of type `point`): never a bare pixel index.
+pub fn pixel_point(image: &ov_core::Image, (x, y): (f64, f64)) -> ov_core::Value {
+    let (fx, fy) = image.spatial().pixel_to_frame(x + 0.5, y + 0.5);
+    ov_core::Value::structure(
+        ov_core::TypeId::from_static("std.point2d"),
+        vec![
+            (
+                ov_core::FieldId::from_static("x"),
+                ov_core::Value::Float(fx),
+            ),
+            (
+                ov_core::FieldId::from_static("y"),
+                ov_core::Value::Float(fy),
+            ),
+            (
+                ov_core::FieldId::from_static("frame"),
+                ov_core::Value::String(image.frame().into()),
+            ),
+        ],
+    )
+}

@@ -350,7 +350,10 @@
           "status": "not assessed"
         },
         "copyMakeBorder": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.make_border"
+          ],
+          "status": "generated"
         },
         "copyTo": {
           "status": "not assessed"
@@ -366,7 +369,12 @@
           "status": "not assessed"
         },
         "dct": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.dct"
+          ],
+          "parameters": "gray8, gray16 or gray32f in, gray32f coefficients in the frame `frequency`; even sizes only (`odd-size`)",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "depthToString": {
           "status": "not assessed"
@@ -507,7 +515,12 @@
           "status": "not assessed"
         },
         "idct": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.inverse_dct"
+          ],
+          "parameters": "gray32f coefficients; placed like `like` when given",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "idft": {
           "nodes": [
@@ -626,8 +639,7 @@
           "nodes": [
             "opencv.core.min_max"
           ],
-          "reason": "values only; locations are not reported yet (they need a frame-aware point result)",
-          "status": "generated, partial"
+          "status": "generated"
         },
         "mixChannels": {
           "status": "not assessed"
@@ -1406,9 +1418,15 @@
             "opencv.imgproc.rgb_to_lab",
             "opencv.imgproc.lab_to_rgb",
             "opencv.imgproc.rgb_to_ycrcb",
-            "opencv.imgproc.ycrcb_to_rgb"
+            "opencv.imgproc.ycrcb_to_rgb",
+            "opencv.imgproc.rgb_to_luv",
+            "opencv.imgproc.luv_to_rgb",
+            "opencv.imgproc.rgb_to_xyz",
+            "opencv.imgproc.xyz_to_rgb",
+            "opencv.imgproc.rgb_to_yuv",
+            "opencv.imgproc.yuv_to_rgb"
           ],
-          "reason": "RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab and YCrCb both ways as gray32f fields; Luv, XYZ, YUV and Bayer demosaicing not wrapped yet",
+          "reason": "RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab, YCrCb, Luv, XYZ and YUV both ways as gray32f fields; Bayer demosaicing (camera raw input, M7 acquisition) not wrapped yet",
           "status": "generated, partial"
         },
         "cvtColorTwoPlane": {

@@ -13,6 +13,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.core.bitwise_or",
     "opencv.core.bitwise_xor",
     "opencv.core.count_non_zero",
+    "opencv.core.dct",
     "opencv.core.dft",
     "opencv.core.divide",
     "opencv.core.extract_channel",
@@ -22,7 +23,9 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.core.gradient_direction",
     "opencv.core.gradient_magnitude",
     "opencv.core.in_range",
+    "opencv.core.inverse_dct",
     "opencv.core.inverse_dft",
+    "opencv.core.make_border",
     "opencv.core.maximum",
     "opencv.core.mean",
     "opencv.core.mean_std_dev",
@@ -75,6 +78,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.hsv_to_rgb",
     "opencv.imgproc.lab_to_rgb",
     "opencv.imgproc.laplacian",
+    "opencv.imgproc.luv_to_rgb",
     "opencv.imgproc.match_shapes",
     "opencv.imgproc.median_blur",
     "opencv.imgproc.min_area_rectangle",
@@ -90,7 +94,10 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.rgb_to_hls",
     "opencv.imgproc.rgb_to_hsv",
     "opencv.imgproc.rgb_to_lab",
+    "opencv.imgproc.rgb_to_luv",
+    "opencv.imgproc.rgb_to_xyz",
     "opencv.imgproc.rgb_to_ycrcb",
+    "opencv.imgproc.rgb_to_yuv",
     "opencv.imgproc.rotate_about_centre",
     "opencv.imgproc.scharr",
     "opencv.imgproc.sobel",
@@ -99,7 +106,9 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.warp_affine",
     "opencv.imgproc.warp_perspective",
     "opencv.imgproc.watershed",
+    "opencv.imgproc.xyz_to_rgb",
     "opencv.imgproc.ycrcb_to_rgb",
+    "opencv.imgproc.yuv_to_rgb",
     "opencv.video.find_transform_ecc",
 ];
 
@@ -206,7 +215,7 @@ mod native {
 
     fn opencv_imgproc_threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         let input: Image = ctx.input("image")?;
-        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F], "Threshold (OpenCV)")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Threshold (OpenCV)")?;
         let p_threshold = float_param(ctx, "threshold", "Threshold", Some(-1000000000.0), Some(1000000000.0))?;
         let p_maximum = float_param(ctx, "maximum", "Maximum", Some(0.0), Some(1000000000.0))?;
         let p_type = match ctx.input_variant("type")? {
@@ -761,15 +770,20 @@ mod native {
         require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F], "Minimum and Maximum")?;
         let format = input.format();
         let _ = format;
-        let (r_min, r_max) = lend_pointwise(&input, |src, _| {
+        let (r_min, r_max, r_min_location, r_max_location) = lend_pointwise(&input, |src, _| {
             let (mut low, mut high) = (0.0, 0.0);
-            core::min_max_loc(src, Some(&mut low), Some(&mut high), None, None, &core::no_array()).map_err(opencv_error)?;
+            let (mut at_low, mut at_high) = (core::Point::default(), core::Point::default());
+            core::min_max_loc(src, Some(&mut low), Some(&mut high), Some(&mut at_low), Some(&mut at_high), &core::no_array()).map_err(opencv_error)?;
             let r_min: f64 = low;
             let r_max: f64 = high;
-            Ok((r_min, r_max))
+            let r_min_location: (f64, f64) = (f64::from(at_low.x), f64::from(at_low.y));
+            let r_max_location: (f64, f64) = (f64::from(at_high.x), f64::from(at_high.y));
+            Ok((r_min, r_max, r_min_location, r_max_location))
         })?;
         ctx.set_output("min", r_min)?;
         ctx.set_output("max", r_max)?;
+        ctx.set_output("min_location", crate::adapter::pixel_point(&input, r_min_location))?;
+        ctx.set_output("max_location", crate::adapter::pixel_point(&input, r_max_location))?;
         Ok(())
     }
 
@@ -1175,6 +1189,37 @@ mod native {
         ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
     }
 
+    fn opencv_core_make_border(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Add Border")?;
+        let p_top = int_param(ctx, "top", "Top", Some(0.0), Some(4096.0))?;
+        let p_bottom = int_param(ctx, "bottom", "Bottom", Some(0.0), Some(4096.0))?;
+        let p_left = int_param(ctx, "left", "Left", Some(0.0), Some(4096.0))?;
+        let p_right = int_param(ctx, "right", "Right", Some(0.0), Some(4096.0))?;
+        let p_border = match ctx.input_variant("border")? {
+            "reflect_101" => core::BORDER_REFLECT_101,
+            "reflect" => core::BORDER_REFLECT,
+            "replicate" => core::BORDER_REPLICATE,
+            "constant" => core::BORDER_CONSTANT,
+            other => return Err(unknown_variant("border", other)),
+        };
+        let p_value = float_param(ctx, "value", "Value", Some(-1000000000.0), Some(1000000000.0))?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::copy_make_border(src, &mut dst, p_top, p_bottom, p_left, p_right, p_border, core::Scalar::all(p_value)).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = Affine2 { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: -f64::from(p_left), ty: -f64::from(p_top) };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
     pub fn register(registrar: &mut Registrar) {
         registrar.register_type(TypeDefinition::enumeration(
             TypeId::from_static("opencv.border"),
@@ -1448,9 +1493,9 @@ mod native {
         );
         registrar.register_node(
             NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.threshold"), "Threshold (OpenCV)")
-                .with_description("Compares every pixel with a fixed threshold (OpenCV `cv::threshold`). With Binary and a maximum of 255 on a gray8 image the result is a mask. Same size, format, frame and source as the input.")
+                .with_description("Compares every pixel with a fixed threshold (OpenCV `cv::threshold`), each channel of a colour image on its own. With Binary and a maximum of 255 on a gray8 image the result is a mask. Same size, format, frame and source as the input.")
                 .with_category("OpenCV/Thresholding")
-                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
                 .with_input(
                     InputDefinition::new(PortId::from_static("threshold"), "Threshold", core_types::FLOAT)
                         .with_default(Literal::Float(127.0))
@@ -1956,11 +2001,13 @@ mod native {
         );
         registrar.register_node(
             NodeDefinition::new(NodeTypeId::from_static("opencv.core.min_max"), "Minimum and Maximum")
-                .with_description("The smallest and largest value of a single-channel image (OpenCV `cv::minMaxLoc`).")
+                .with_description("The smallest and largest value of a single-channel image and where they are (OpenCV `cv::minMaxLoc`): the first such pixel in scan order, as the centre of that pixel in the image's frame.")
                 .with_category("OpenCV/Statistics")
                 .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f; others are refused (unsupported-pixel-format)."))
                 .with_output(OutputDefinition::new(PortId::from_static("min"), "Minimum", core_types::FLOAT).with_description("The smallest value."))
                 .with_output(OutputDefinition::new(PortId::from_static("max"), "Maximum", core_types::FLOAT).with_description("The largest value."))
+                .with_output(OutputDefinition::new(PortId::from_static("min_location"), "Minimum Location", TypeId::from_static("std.point2d")).with_description("The centre of the first pixel (in scan order) with the smallest value, in the image's frame."))
+                .with_output(OutputDefinition::new(PortId::from_static("max_location"), "Maximum Location", TypeId::from_static("std.point2d")).with_description("The centre of the first pixel (in scan order) with the largest value, in the image's frame."))
                 ,
             stateless(opencv_core_min_max),
         );
@@ -2305,6 +2352,51 @@ mod native {
                 .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
                 ,
             stateless(opencv_core_transpose),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.make_border"), "Add Border")
+                .with_description("Extends the image by a border of the given widths (OpenCV `cv::copyMakeBorder`). The original pixels stay where they were in the frame; the border lies outside them, so overlays and measurements still line up.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("top"), "Top", core_types::INT)
+                        .with_default(Literal::Int(8))
+                        .with_range(Some(0.0), Some(4096.0))
+                        .with_description("Rows added above."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("bottom"), "Bottom", core_types::INT)
+                        .with_default(Literal::Int(8))
+                        .with_range(Some(0.0), Some(4096.0))
+                        .with_description("Rows added below."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("left"), "Left", core_types::INT)
+                        .with_default(Literal::Int(8))
+                        .with_range(Some(0.0), Some(4096.0))
+                        .with_description("Columns added on the left."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("right"), "Right", core_types::INT)
+                        .with_default(Literal::Int(8))
+                        .with_range(Some(0.0), Some(4096.0))
+                        .with_description("Columns added on the right."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("border"), "Border", TypeId::from_static("opencv.border"))
+                        .with_default(Literal::String("replicate".into()))
+                        .with_description("How the added pixels are filled (Constant: the value below)."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("value"), "Value", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000000.0), Some(1000000000.0))
+                        .advanced()
+                        .with_description("The value of every channel of the added pixels with the Constant border."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_core_make_border),
         );
     }
 }

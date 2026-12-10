@@ -764,6 +764,24 @@
         }
       }
     },
+    "defect_overlay": {
+      "type": "std.draw.mask",
+      "type_version": 1,
+      "inputs": {
+        "color": {
+          "const": "#ff3030"
+        },
+        "mask": {
+          "connection": {
+            "node": "surface",
+            "port": "mask"
+          }
+        },
+        "opacity": {
+          "const": 0.6
+        }
+      }
+    },
     "distance": {
       "type": "std.geometry.point_line_distance",
       "type_version": 1,
@@ -1108,6 +1126,21 @@
           "variable": "training_region"
         }
       }
+    },
+    "zone_overlay": {
+      "type": "std.draw.mask",
+      "type_version": 1,
+      "inputs": {
+        "color": {
+          "const": "#3080ff"
+        },
+        "mask": {
+          "expression": "$care.mask"
+        },
+        "opacity": {
+          "const": 0.25
+        }
+      }
     }
   },
   "requires": {
@@ -1121,6 +1154,7 @@
       "version": "0.3.0",
       "node_types": [
         "std.angle.to_number",
+        "std.draw.mask",
         "std.find.circle",
         "std.find.line",
         "std.fixture.found_in",

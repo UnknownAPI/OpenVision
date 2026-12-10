@@ -649,7 +649,7 @@
     {
       "id": "opencv.imgproc.threshold",
       "name": "Threshold (OpenCV)",
-      "description": "Compares every pixel with a fixed threshold (OpenCV `cv::threshold`). With Binary and a maximum of 255 on a gray8 image the result is a mask. Same size, format, frame and source as the input.",
+      "description": "Compares every pixel with a fixed threshold (OpenCV `cv::threshold`), each channel of a colour image on its own. With Binary and a maximum of 255 on a gray8 image the result is a mask. Same size, format, frame and source as the input.",
       "category": "OpenCV/Thresholding",
       "module": "imgproc",
       "operation": "threshold",
@@ -657,7 +657,9 @@
       "formats": [
         "gray8",
         "gray16",
-        "gray32f"
+        "gray32f",
+        "rgb8",
+        "rgba8"
       ],
       "output_format": "same",
       "params": [
@@ -1784,7 +1786,7 @@
     {
       "id": "opencv.core.min_max",
       "name": "Minimum and Maximum",
-      "description": "The smallest and largest value of a single-channel image (OpenCV `cv::minMaxLoc`).",
+      "description": "The smallest and largest value of a single-channel image and where they are (OpenCV `cv::minMaxLoc`): the first such pixel in scan order, as the centre of that pixel in the image's frame.",
       "category": "OpenCV/Statistics",
       "module": "core",
       "operation": "minMaxLoc",
@@ -1799,9 +1801,10 @@
       "params": [],
       "image_output": false,
       "prelude": [
-        "let (mut low, mut high) = (0.0, 0.0);"
+        "let (mut low, mut high) = (0.0, 0.0);",
+        "let (mut at_low, mut at_high) = (core::Point::default(), core::Point::default());"
       ],
-      "call": "core::min_max_loc(src, Some(&mut low), Some(&mut high), None, None, &core::no_array())",
+      "call": "core::min_max_loc(src, Some(&mut low), Some(&mut high), Some(&mut at_low), Some(&mut at_high), &core::no_array())",
       "results": [
         {
           "id": "min",
@@ -1816,6 +1819,20 @@
           "description": "The largest value.",
           "type": "float",
           "value": "high"
+        },
+        {
+          "id": "min_location",
+          "name": "Minimum Location",
+          "description": "The centre of the first pixel (in scan order) with the smallest value, in the image's frame.",
+          "type": "point",
+          "value": "(f64::from(at_low.x), f64::from(at_low.y))"
+        },
+        {
+          "id": "max_location",
+          "name": "Maximum Location",
+          "description": "The centre of the first pixel (in scan order) with the largest value, in the image's frame.",
+          "type": "point",
+          "value": "(f64::from(at_high.x), f64::from(at_high.y))"
         }
       ],
       "pointwise": true,
@@ -1825,8 +1842,7 @@
           "min": 100,
           "max": 100
         }
-      },
-      "limits": "values only; locations are not reported yet (they need a frame-aware point result)"
+      }
     },
     {
       "id": "opencv.core.flip",
@@ -2565,6 +2581,85 @@
       "params": [],
       "call": "core::transpose(src, &mut dst)",
       "geometry": "Affine2 { a: 0.0, b: 1.0, c: 1.0, d: 0.0, tx: 0.0, ty: 0.0 }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.core.make_border",
+      "name": "Add Border",
+      "description": "Extends the image by a border of the given widths (OpenCV `cv::copyMakeBorder`). The original pixels stay where they were in the frame; the border lies outside them, so overlays and measurements still line up.",
+      "category": "OpenCV/Geometry",
+      "module": "core",
+      "operation": "copyMakeBorder",
+      "binding": "copy_make_border",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "top",
+          "name": "Top",
+          "type": "int",
+          "default": 8,
+          "min": 0,
+          "max": 4096,
+          "description": "Rows added above."
+        },
+        {
+          "id": "bottom",
+          "name": "Bottom",
+          "type": "int",
+          "default": 8,
+          "min": 0,
+          "max": 4096,
+          "description": "Rows added below."
+        },
+        {
+          "id": "left",
+          "name": "Left",
+          "type": "int",
+          "default": 8,
+          "min": 0,
+          "max": 4096,
+          "description": "Columns added on the left."
+        },
+        {
+          "id": "right",
+          "name": "Right",
+          "type": "int",
+          "default": 8,
+          "min": 0,
+          "max": 4096,
+          "description": "Columns added on the right."
+        },
+        {
+          "id": "border",
+          "name": "Border",
+          "type": "enum",
+          "enum": "opencv.border",
+          "default": "replicate",
+          "description": "How the added pixels are filled (Constant: the value below)."
+        },
+        {
+          "id": "value",
+          "name": "Value",
+          "type": "float",
+          "default": 0,
+          "min": -1000000000,
+          "max": 1000000000,
+          "advanced": true,
+          "description": "The value of every channel of the added pixels with the Constant border."
+        }
+      ],
+      "call": "core::copy_make_border(src, &mut dst, {top}, {bottom}, {left}, {right}, {border}, core::Scalar::all({value}))",
+      "geometry": "Affine2 { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: -f64::from({left}), ty: -f64::from({top}) }",
       "uniform": {
         "in": 100,
         "out": 100

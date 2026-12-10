@@ -403,7 +403,7 @@ pub fn check(specs: &Specs, inventory: &Json) -> Result<(), String> {
             if !outputs.insert(r.id.as_str()) {
                 return Err(format!("node `{}`: output `{}` is repeated", node.id, r.id));
             }
-            if !["float", "int", "bool"].contains(&r.ty.as_str()) {
+            if !["float", "int", "bool", "point"].contains(&r.ty.as_str()) {
                 return Err(format!(
                     "node `{}`: result `{}` has unknown type `{}`",
                     node.id, r.id, r.ty
@@ -629,6 +629,7 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
             let ty = match r.ty.as_str() {
                 "float" => "f64",
                 "int" => "i64",
+                "point" => "(f64, f64)",
                 _ => "bool",
             };
             writeln!(
@@ -659,8 +660,19 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
         }
         o.push_str("        })?;\n");
         for r in &node.results {
-            writeln!(o, "        ctx.set_output({}, r_{})?;", lit(&r.id), r.id)
+            if r.ty == "point" {
+                // A pixel index becomes the pixel's centre in the frame.
+                writeln!(
+                    o,
+                    "        ctx.set_output({}, crate::adapter::pixel_point(&input, r_{}))?;",
+                    lit(&r.id),
+                    r.id
+                )
                 .map_err(|e| e.to_string())?;
+            } else {
+                writeln!(o, "        ctx.set_output({}, r_{})?;", lit(&r.id), r.id)
+                    .map_err(|e| e.to_string())?;
+            }
         }
         if node.image_output {
             if let Some(g) = &node.geometry {
@@ -778,11 +790,12 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
         }
         for r in &node.results {
             let ty = match r.ty.as_str() {
-                "float" => "FLOAT",
-                "int" => "INT",
-                _ => "BOOL",
+                "float" => "core_types::FLOAT",
+                "int" => "core_types::INT",
+                "point" => "TypeId::from_static(\"std.point2d\")",
+                _ => "core_types::BOOL",
             };
-            writeln!(o, "                .with_output(OutputDefinition::new(PortId::from_static({}), {}, core_types::{ty}).with_description({}))", lit(&r.id), lit(&r.name), lit(&r.description)).map_err(|e| e.to_string())?;
+            writeln!(o, "                .with_output(OutputDefinition::new(PortId::from_static({}), {}, {ty}).with_description({}))", lit(&r.id), lit(&r.name), lit(&r.description)).map_err(|e| e.to_string())?;
         }
         o.push_str("                ,\n");
         writeln!(

@@ -268,7 +268,101 @@ fn bool_input(id: &'static str, name: &str, default: bool, description: &str) ->
         .with_description(description)
 }
 
+/// The discrete cosine transform of a single-channel image (`inverse`:
+/// of coefficients) as f32 values. OpenCV transforms even sizes only.
+fn cosine(image: &Image, inverse: bool, node: &str) -> Result<Vec<f32>, NodeError> {
+    if image.width() % 2 == 1 || image.height() % 2 == 1 {
+        return Err(NodeError::invalid_input(format!(
+            "{node}: the discrete cosine transform needs an even width and height, not {} × {}",
+            image.width(),
+            image.height()
+        ))
+        .with_code("odd-size"));
+    }
+    lend_pointwise(image, |src, _| {
+        let mut float = Mat::default();
+        src.convert_to(&mut float, core::CV_32F, 1.0, 0.0)
+            .map_err(opencv_error)?;
+        let mut out = Mat::default();
+        let flags = if inverse { core::DCT_INVERSE } else { 0 };
+        core::dct(&float, &mut out, flags).map_err(opencv_error)?;
+        Ok(floats(&image_from_mat(&out, PixelFormat::Gray32F)?))
+    })
+}
+
+fn dct(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let image: Image = ctx.input("image")?;
+    require_format(&image, &INPUT_FORMATS, "Cosine Transform")?;
+    let (w, h) = (image.width(), image.height());
+    let values = cosine(&image, false, "Cosine Transform")?;
+    // Coefficients are frequencies, not places on the part: the frame
+    // `frequency`, coefficient (0, 0) at pixel (0, 0).
+    let coefficients = image_of(w, h, &values)?.with_spatial(spectrum_spatial(w, h, false));
+    ctx.set_output("coefficients", coefficients)
+}
+
+fn inverse_dct(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let node = "Inverse Cosine Transform";
+    let coefficients: Image = ctx.input("coefficients")?;
+    require_format(&coefficients, &[PixelFormat::Gray32F], node)?;
+    let (w, h) = (coefficients.width(), coefficients.height());
+    let image = image_of(w, h, &cosine(&coefficients, true, node)?)?;
+    let image = match ctx.input_value("like")? {
+        Value::Optional(o) => match o.value() {
+            Some(Value::Image(like)) => {
+                if (like.width(), like.height()) != (w, h) {
+                    return Err(NodeError::invalid_input(format!(
+                        "{node}: Like is {}×{}, the coefficients {w}×{h}",
+                        like.width(),
+                        like.height()
+                    ))
+                    .with_code("size-mismatch"));
+                }
+                image.derived_from(like)
+            }
+            _ => image,
+        },
+        _ => image,
+    };
+    ctx.set_output("image", image)
+}
+
 pub fn register(r: &mut Registrar) {
+    r.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("opencv.core.dct"),
+            "Cosine Transform",
+        )
+        .with_description(
+            "The two-dimensional discrete cosine transform of a gray8, gray16 or gray32f image \
+             (OpenCV `cv::dct`) as a gray32f field of coefficients of the image's size, in the \
+             frame `frequency` (coefficient (0, 0) at pixel (0, 0)). Width and height must be \
+             even (`odd-size`).",
+        )
+        .with_category(CATEGORY)
+        .with_input(input("image", "Image", core_types::IMAGE))
+        .with_output(output("coefficients", "Coefficients", core_types::IMAGE)),
+        stateless(dct),
+    );
+    r.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("opencv.core.inverse_dct"),
+            "Inverse Cosine Transform",
+        )
+        .with_description(
+            "Coefficients of a cosine transform back to a gray32f image (OpenCV `cv::idct`). \
+             Placed like Like when given; otherwise in no particular frame. Width and height \
+             must be even (`odd-size`).",
+        )
+        .with_category(CATEGORY)
+        .with_input(input("coefficients", "Coefficients", core_types::IMAGE))
+        .with_input(
+            input("like", "Like", Type::optional(core_types::IMAGE.into()))
+                .with_default(Literal::Null),
+        )
+        .with_output(output("image", "Image", core_types::IMAGE)),
+        stateless(inverse_dct),
+    );
     r.register_type(TypeDefinition::enumeration(
         FILTER_KIND,
         "Frequency Filter",

@@ -179,7 +179,7 @@ fn opencv_imgproc_bilateral_filter_refuses_other_formats() {
 
 #[test]
 fn opencv_imgproc_threshold_keeps_frame_source_and_input() {
-    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
         let input = image_of(format);
         let before = input.data().to_vec();
         let outputs = run_outputs("opencv.imgproc.threshold", &input, &[]).unwrap();
@@ -194,14 +194,14 @@ fn opencv_imgproc_threshold_keeps_frame_source_and_input() {
 
 #[test]
 fn opencv_imgproc_threshold_ignores_row_padding() {
-    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
         assert_padding_is_ignored("opencv.imgproc.threshold", format, None);
     }
 }
 
 #[test]
 fn opencv_imgproc_threshold_maps_a_uniform_image_as_specified() {
-    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F] {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
         let outputs = run_outputs("opencv.imgproc.threshold", &uniform_of(format, 100.0), &[]).unwrap();
         assert_uniform(&image_in(&outputs), 0.0, format);
     }
@@ -1329,6 +1329,8 @@ fn opencv_core_min_max_keeps_frame_source_and_input() {
         let outputs = run_outputs("opencv.core.min_max", &input, &[]).unwrap();
         result_in(&outputs, "min");
         result_in(&outputs, "max");
+        result_in(&outputs, "min_location");
+        result_in(&outputs, "max_location");
         assert_eq!(input.data(), before.as_slice(), "the input was changed");
     }
 }
@@ -1988,5 +1990,53 @@ fn opencv_core_transpose_maps_a_uniform_image_as_specified() {
         let outputs = run_outputs("opencv.core.transpose", &uniform_of(format, 100.0), &[]).unwrap();
         assert_uniform(&image_in(&outputs), 100.0, format);
     }
+}
+
+#[test]
+fn opencv_core_make_border_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.core.make_border", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_core_make_border_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_padding_is_ignored("opencv.core.make_border", format, None);
+    }
+}
+
+#[test]
+fn opencv_core_make_border_places_its_result_where_the_pixels_came_from() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        assert_square_in_place("opencv.core.make_border", format);
+    }
+}
+
+#[test]
+fn opencv_core_make_border_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8] {
+        let outputs = run_outputs("opencv.core.make_border", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&image_in(&outputs), 100.0, format);
+    }
+}
+
+#[test]
+fn opencv_core_make_border_refuses_a_parameter_out_of_range() {
+    let error = run_outputs("opencv.core.make_border", &image_of(PixelFormat::Gray8), &[("top", Value::Int(4097))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("value-out-of-range"), "{error:?}");
+}
+
+#[test]
+fn opencv_core_make_border_refuses_other_formats() {
+    let error = run_outputs("opencv.core.make_border", &image_of(PixelFormat::Gray32S), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
 }
 
