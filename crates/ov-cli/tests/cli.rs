@@ -1881,6 +1881,17 @@ fn the_edge_localization_suite_passes_without_opencv() {
     assert_eq!(report["cases"].as_array().unwrap().len(), 11, "{report:#}");
 }
 
+/// The precision-measurement example (find tools, calipers) runs in
+/// every build.
+#[test]
+fn the_precision_measurement_suite_passes() {
+    let suite = repo("examples/precision-measurement/precision_measurement.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 8, "{report:#}");
+}
+
 /// `ov pattern save` writes the model a training workflow publishes; the
 /// example's committed model is what it writes, byte for byte in content
 /// (same checksum), and a model file loads back in a run.

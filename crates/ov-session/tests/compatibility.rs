@@ -119,6 +119,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "multi_component.ovflow.json",
             "opencv_edges.ovflow.json",
             "part_check.ovflow.json",
+            "precision_measurement.ovflow.json",
             "raster_overlays.ovflow.json",
             "train_bracket.ovflow.json",
             "width_tolerances.ovflow.json",

@@ -102,7 +102,8 @@ side (no geometry, statuses). No evaluation on real images yet.
 
 ## Not yet
 
-- Find tools in an example workflow and driven in the built desktop
-  application; an evaluation with noise and real images.
+- Find tools driven in the built desktop application (a scenario);
+  an evaluation on real images. `examples/precision-measurement` uses
+  them on synthetic images with ground truth.
 - Uncertainty of fitted parameters (M7), and geometric (rather than
   algebraic) least squares for ellipses.

@@ -25,6 +25,7 @@ fn workspace(name: &str) -> PathBuf {
         "multi-component",
         "opencv-edges",
         "industrial-localization",
+        "precision-measurement",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -1460,6 +1461,59 @@ fn an_agent_locates_a_part_by_pattern_matching() {
             "{inspected}"
         );
     }
+}
+
+/// The precision-measurement example through the agent tools: the find
+/// tools are discoverable, a plate is measured to its true dimensions with
+/// the calipers drawn, a part without a plate is `not_found` (a valid
+/// inspection, no dimension), and the suite passes. Core-only.
+#[test]
+fn an_agent_measures_a_part_with_find_tools() {
+    let root = workspace("measurement");
+    let mut s = service(&root, Permission::Run);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "find"}),
+    );
+    for id in ["std.find.line", "std.find.circle", "std.find.rectangle"] {
+        assert!(found.to_string().contains(id), "{id}: {found}");
+    }
+    let doc = open(
+        &mut s,
+        "precision-measurement/precision_measurement.ovflow.json",
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "moved.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    let outputs = &run["outputs"];
+    assert_eq!(outputs["outcome"]["value"], "good", "{outputs}");
+    let width = outputs["plate_width"]["value"].as_f64().unwrap();
+    let hole = outputs["hole_diameter"]["value"].as_f64().unwrap();
+    assert!(
+        (width - 220.0).abs() < 0.1 && (hole - 40.0).abs() < 0.1,
+        "{outputs}"
+    );
+    assert!(
+        !run["spatial"]["overlays"].as_array().unwrap().is_empty(),
+        "{run}"
+    );
+    let empty = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "empty.pgm"}}),
+    );
+    assert_eq!(empty["valid_inspection"], true, "{empty}");
+    assert_eq!(empty["outputs"]["outcome"]["value"], "not_found");
+    let suite = call(
+        &mut s,
+        "run_tests",
+        json!({"path": "precision-measurement/precision_measurement.ovtest.json"}),
+    );
+    assert_eq!(suite["passed"], true, "{suite}");
 }
 
 /// An agent trains a pattern model, saves it with the generic resource
