@@ -60,8 +60,8 @@ CMake 4.4.4, vcpkg at baseline `c36b16e` (2026-12-10).
    . native/opencv/env.sh        # LIBCLANG_PATH, PATH, OPENCV_* variables
    cargo test -p ov-opencv --features native
    cargo run -p ov-cli --features opencv -- run examples/opencv-edges/opencv_edges.ovflow.json -i image_path=part.pgm
-   cd apps/desktop && pnpm tauri build --debug --no-bundle --features opencv && node e2e/opencv.mjs
-   cargo build -p ov-cli --features opencv && node apps/desktop/e2e/localization.mjs   # from the root
+   cargo build -p ov-cli --features opencv
+   cd apps/desktop && pnpm tauri build --debug --no-bundle --features opencv && pnpm e2e:opencv
    ```
 
    `env.sh` sets the three `OPENCV_*` variables explicitly, so the build

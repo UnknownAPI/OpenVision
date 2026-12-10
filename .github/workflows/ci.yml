@@ -151,6 +151,7 @@ jobs:
         run: |
           . native/opencv/env.sh
           cargo run -p ov-cli --features opencv -- test examples/opencv-edges/opencv_edges.ovtest.json
+          cargo run -p ov-cli --features opencv -- test examples/industrial-localization/industrial_localization.ovtest.json
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: apps/desktop/package.json
@@ -175,11 +176,18 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-      - name: End-to-end OpenCV edges
+      # The OpenCV desktop scenarios (`pnpm e2e:opencv`): Canny edges and
+      # pattern training and localisation. localization.mjs compares the
+      # application with `ov run --json`, so `ov` is built with OpenCV too.
+      - name: End-to-end OpenCV scenarios
+        working-directory: apps/desktop
         env:
           OV_E2E_CONNECT_MS: 90000
           OV_E2E_EXPECT: opencv
-        run: node apps/desktop/e2e/opencv.mjs
+        run: |
+          . ../../native/opencv/env.sh
+          cargo build -p ov-cli --features opencv
+          pnpm e2e:opencv
       - name: End-to-end screenshots
         if: always()
         uses: actions/upload-artifact@v4

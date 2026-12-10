@@ -171,7 +171,8 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   in `crates/ov-opencv/coverage.json` (a test checks it). Builds with
   OpenCV: `. native/opencv/env.sh`, then `--features opencv` on the
   application (`native` on `ov-opencv`); its scenarios `e2e/opencv.mjs`
-  and `e2e/localization.mjs` are not part of `pnpm e2e`.
+  and `e2e/localization.mjs` are not part of `pnpm e2e`: run them with
+  `pnpm e2e:opencv` (needs `cargo build -p ov-cli --features opencv`).
 - OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
   docs/opencv-node-generation.md); `src/generated.rs`,
   `tests/generated_nodes/cases.rs`, `coverage-report.json` and
