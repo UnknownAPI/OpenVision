@@ -207,6 +207,193 @@
           "description": "Along y: responds to horizontal edges."
         }
       ]
+    },
+    {
+      "id": "opencv.flip_axis",
+      "name": "Flip Axis",
+      "description": "How an image is mirrored.",
+      "variants": [
+        {
+          "id": "horizontal",
+          "name": "Horizontal",
+          "value": "1",
+          "description": "Left and right swap (mirror about the vertical centre line)."
+        },
+        {
+          "id": "vertical",
+          "name": "Vertical",
+          "value": "0",
+          "description": "Top and bottom swap."
+        },
+        {
+          "id": "both",
+          "name": "Both",
+          "value": "-1",
+          "description": "Both: a rotation by 180 degrees."
+        }
+      ]
+    },
+    {
+      "id": "opencv.rotation",
+      "name": "Rotation",
+      "description": "A rotation by a multiple of 90 degrees.",
+      "variants": [
+        {
+          "id": "clockwise_90",
+          "name": "90° clockwise",
+          "value": "core::ROTATE_90_CLOCKWISE",
+          "description": "As seen on screen (y down)."
+        },
+        {
+          "id": "half_turn",
+          "name": "180°",
+          "value": "core::ROTATE_180",
+          "description": "Upside down."
+        },
+        {
+          "id": "counterclockwise_90",
+          "name": "90° counter-clockwise",
+          "value": "core::ROTATE_90_COUNTERCLOCKWISE",
+          "description": "As seen on screen (y down)."
+        }
+      ]
+    },
+    {
+      "id": "opencv.interpolation",
+      "name": "Interpolation",
+      "description": "How a resampled pixel is computed.",
+      "variants": [
+        {
+          "id": "nearest",
+          "name": "Nearest",
+          "value": "imgproc::INTER_NEAREST_EXACT",
+          "description": "The nearest pixel (centre-aligned); keeps values exactly."
+        },
+        {
+          "id": "linear",
+          "name": "Linear",
+          "value": "imgproc::INTER_LINEAR",
+          "description": "Bilinear: the 2 × 2 neighbourhood."
+        },
+        {
+          "id": "cubic",
+          "name": "Cubic",
+          "value": "imgproc::INTER_CUBIC",
+          "description": "Bicubic: the 4 × 4 neighbourhood; may overshoot at edges."
+        },
+        {
+          "id": "area",
+          "name": "Area",
+          "value": "imgproc::INTER_AREA",
+          "description": "Pixel-area averaging; best for shrinking (like linear when enlarging)."
+        }
+      ]
+    },
+    {
+      "id": "opencv.warp_interpolation",
+      "name": "Interpolation",
+      "description": "How a warped pixel is computed.",
+      "variants": [
+        {
+          "id": "nearest",
+          "name": "Nearest",
+          "value": "imgproc::INTER_NEAREST",
+          "description": "The nearest pixel; keeps values exactly."
+        },
+        {
+          "id": "linear",
+          "name": "Linear",
+          "value": "imgproc::INTER_LINEAR",
+          "description": "Bilinear: the 2 × 2 neighbourhood."
+        },
+        {
+          "id": "cubic",
+          "name": "Cubic",
+          "value": "imgproc::INTER_CUBIC",
+          "description": "Bicubic: the 4 × 4 neighbourhood."
+        }
+      ]
+    },
+    {
+      "id": "opencv.distance_metric",
+      "name": "Distance Metric",
+      "description": "How distances are measured.",
+      "variants": [
+        {
+          "id": "euclidean",
+          "name": "Euclidean",
+          "value": "imgproc::DIST_L2",
+          "description": "Straight-line distance."
+        },
+        {
+          "id": "city_block",
+          "name": "City Block",
+          "value": "imgproc::DIST_L1",
+          "description": "|dx| + |dy|."
+        },
+        {
+          "id": "chessboard",
+          "name": "Chessboard",
+          "value": "imgproc::DIST_C",
+          "description": "max(|dx|, |dy|)."
+        }
+      ]
+    },
+    {
+      "id": "opencv.distance_mask",
+      "name": "Distance Mask",
+      "description": "The mask used to approximate distances.",
+      "variants": [
+        {
+          "id": "mask_3",
+          "name": "3 × 3",
+          "value": "imgproc::DIST_MASK_3",
+          "description": "Fast approximation."
+        },
+        {
+          "id": "mask_5",
+          "name": "5 × 5",
+          "value": "imgproc::DIST_MASK_5",
+          "description": "Closer approximation."
+        },
+        {
+          "id": "precise",
+          "name": "Precise",
+          "value": "imgproc::DIST_MASK_PRECISE",
+          "description": "Exact Euclidean distance (Felzenszwalb); with Euclidean only."
+        }
+      ]
+    },
+    {
+      "id": "opencv.colour_channel",
+      "name": "Channel",
+      "description": "A channel of a colour image (red first, as OpenVision stores it).",
+      "variants": [
+        {
+          "id": "red",
+          "name": "Red",
+          "value": "0",
+          "description": "The first channel."
+        },
+        {
+          "id": "green",
+          "name": "Green",
+          "value": "1",
+          "description": "The second channel."
+        },
+        {
+          "id": "blue",
+          "name": "Blue",
+          "value": "2",
+          "description": "The third channel."
+        },
+        {
+          "id": "alpha",
+          "name": "Alpha",
+          "value": "3",
+          "description": "The fourth channel of rgba8 images."
+        }
+      ]
     }
   ],
   "nodes": [
@@ -854,11 +1041,16 @@
       ],
       "call": "imgproc::threshold(src, &mut dst, 0.0, 255.0, {type} | imgproc::THRESH_OTSU)",
       "pointwise": true,
-      "returns": {
-        "id": "threshold",
-        "name": "Threshold",
-        "description": "The level Otsu's method chose; pixels strictly above it are above."
-      }
+      "results": [
+        {
+          "id": "threshold",
+          "name": "Threshold",
+          "description": "The level Otsu's method chose; pixels strictly above it are above.",
+          "type": "float",
+          "value": "returned"
+        }
+      ],
+      "limits": "Otsu on gray8; the triangle method is open"
     },
     {
       "id": "opencv.imgproc.scharr",
@@ -934,7 +1126,8 @@
       "uniform": {
         "in": 100,
         "out": 100
-      }
+      },
+      "limits": "RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images"
     },
     {
       "id": "opencv.imgproc.gray_to_rgb",
@@ -954,7 +1147,1061 @@
       "uniform": {
         "in": 100,
         "out": 100
+      },
+      "limits": "gray to RGB only"
+    },
+    {
+      "id": "opencv.core.add",
+      "name": "Add (OpenCV)",
+      "description": "Adds two images pixel by pixel (OpenCV `cv::add`); 8- and 16-bit results saturate at the format's maximum, gray32f is exact. rgba8 is not accepted: the alpha channels would be added too.",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "add",
+      "binding": "add",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::add(src, src2, &mut dst, &core::no_array(), -1)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 150
       }
+    },
+    {
+      "id": "opencv.core.subtract",
+      "name": "Subtract (OpenCV)",
+      "description": "Image minus Other pixel by pixel (OpenCV `cv::subtract`); 8- and 16-bit results saturate at 0, gray32f keeps negative values. Use Absolute Difference for a distance between images.",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "subtract",
+      "binding": "subtract",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::subtract(src, src2, &mut dst, &core::no_array(), -1)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 50
+      }
+    },
+    {
+      "id": "opencv.core.absolute_difference",
+      "name": "Absolute Difference",
+      "description": "|Image − Other| pixel by pixel (OpenCV `cv::absdiff`): how much two aligned images differ, for golden-image comparison.",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "absdiff",
+      "binding": "absdiff",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::absdiff(src, src2, &mut dst)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 50
+      }
+    },
+    {
+      "id": "opencv.core.minimum",
+      "name": "Minimum (OpenCV)",
+      "description": "The smaller of two pixels, per channel (OpenCV `cv::min`).",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "min",
+      "binding": "min",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::min(src, src2, &mut dst)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 50
+      }
+    },
+    {
+      "id": "opencv.core.maximum",
+      "name": "Maximum (OpenCV)",
+      "description": "The larger of two pixels, per channel (OpenCV `cv::max`).",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "max",
+      "binding": "max",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::max(src, src2, &mut dst)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.core.weighted_sum",
+      "name": "Weighted Sum",
+      "description": "Alpha × Image + Beta × Other + Gamma pixel by pixel (OpenCV `cv::addWeighted`), saturated for 8- and 16-bit images: blending and averaging.",
+      "category": "OpenCV/Arithmetic",
+      "module": "core",
+      "operation": "addWeighted",
+      "binding": "add_weighted",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "alpha",
+          "name": "Alpha",
+          "type": "float",
+          "default": 0.5,
+          "min": -1000,
+          "max": 1000,
+          "description": "Weight of Image."
+        },
+        {
+          "id": "beta",
+          "name": "Beta",
+          "type": "float",
+          "default": 0.5,
+          "min": -1000,
+          "max": 1000,
+          "description": "Weight of Other."
+        },
+        {
+          "id": "gamma",
+          "name": "Gamma",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "advanced": true,
+          "description": "Added to every sum."
+        }
+      ],
+      "call": "core::add_weighted(src, {alpha}, src2, {beta}, {gamma}, &mut dst, -1)",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 75
+      }
+    },
+    {
+      "id": "opencv.core.bitwise_and",
+      "name": "Bitwise And",
+      "description": "The bits set in both pixels (OpenCV `cv::bitwise_and`): with gray8 masks (0/255), the intersection of two masks.",
+      "category": "OpenCV/Bitwise",
+      "module": "core",
+      "operation": "bitwise_and",
+      "binding": "bitwise_and",
+      "formats": [
+        "gray8",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::bitwise_and(src, src2, &mut dst, &core::no_array())",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 32
+      }
+    },
+    {
+      "id": "opencv.core.bitwise_or",
+      "name": "Bitwise Or",
+      "description": "The bits set in either pixel (OpenCV `cv::bitwise_or`): with masks, their union.",
+      "category": "OpenCV/Bitwise",
+      "module": "core",
+      "operation": "bitwise_or",
+      "binding": "bitwise_or",
+      "formats": [
+        "gray8",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::bitwise_or(src, src2, &mut dst, &core::no_array())",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 118
+      }
+    },
+    {
+      "id": "opencv.core.bitwise_xor",
+      "name": "Bitwise Xor",
+      "description": "The bits set in exactly one pixel (OpenCV `cv::bitwise_xor`): with masks, where they differ.",
+      "category": "OpenCV/Bitwise",
+      "module": "core",
+      "operation": "bitwise_xor",
+      "binding": "bitwise_xor",
+      "formats": [
+        "gray8",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::bitwise_xor(src, src2, &mut dst, &core::no_array())",
+      "pointwise": true,
+      "second_input": {
+        "id": "other",
+        "name": "Other",
+        "description": "The second image."
+      },
+      "uniform": {
+        "in": 100,
+        "out": 86
+      }
+    },
+    {
+      "id": "opencv.core.bitwise_not",
+      "name": "Bitwise Not",
+      "description": "Inverts every bit (OpenCV `cv::bitwise_not`): 255 − value for 8-bit images; with a mask, its complement.",
+      "category": "OpenCV/Bitwise",
+      "module": "core",
+      "operation": "bitwise_not",
+      "binding": "bitwise_not",
+      "formats": [
+        "gray8",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "core::bitwise_not(src, &mut dst, &core::no_array())",
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "out": 155
+      }
+    },
+    {
+      "id": "opencv.core.in_range",
+      "name": "In Range",
+      "description": "A gray8 mask: 255 where Lower ≤ value ≤ Upper, 0 elsewhere (OpenCV `cv::inRange`), of the input's size, frame and source.",
+      "category": "OpenCV/Thresholding",
+      "module": "core",
+      "operation": "inRange",
+      "binding": "in_range",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f"
+      ],
+      "output_format": "gray8",
+      "params": [
+        {
+          "id": "lower",
+          "name": "Lower",
+          "type": "float",
+          "default": 50,
+          "min": -1000000000000,
+          "max": 1000000000000,
+          "description": "The smallest value inside the range."
+        },
+        {
+          "id": "upper",
+          "name": "Upper",
+          "type": "float",
+          "default": 150,
+          "min": -1000000000000,
+          "max": 1000000000000,
+          "description": "The largest value inside the range."
+        }
+      ],
+      "validate": [
+        {
+          "when": "{lower} > {upper}",
+          "code": "invalid-range",
+          "message": "Lower must not be above Upper"
+        }
+      ],
+      "prelude": [
+        "let (lower, upper) = (Mat::new_rows_cols_with_default(1, 1, core::CV_64F, core::Scalar::all({lower})).map_err(opencv_error)?, Mat::new_rows_cols_with_default(1, 1, core::CV_64F, core::Scalar::all({upper})).map_err(opencv_error)?);"
+      ],
+      "call": "core::in_range(src, &lower, &upper, &mut dst)",
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "out": 255
+      }
+    },
+    {
+      "id": "opencv.core.scale_offset",
+      "name": "Scale and Offset",
+      "description": "Scale × value + Offset for every pixel and channel (contrast and brightness; OpenCV `cv::addWeighted` with the image once), saturated for 8- and 16-bit images, exact for gray32f.",
+      "category": "OpenCV/Intensity",
+      "module": "core",
+      "operation": "addWeighted",
+      "binding": "add_weighted",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "scale",
+          "name": "Scale",
+          "type": "float",
+          "default": 1,
+          "min": -1000,
+          "max": 1000,
+          "description": "Multiplies every value (contrast)."
+        },
+        {
+          "id": "offset",
+          "name": "Offset",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Added after scaling (brightness)."
+        }
+      ],
+      "call": "core::add_weighted(src, {scale}, src, 0.0, {offset}, &mut dst, -1)",
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.core.gamma",
+      "name": "Gamma Correction",
+      "description": "255 × (value / 255)^Gamma for every 8-bit value, through a lookup table (OpenCV `cv::LUT`). Gamma below 1 brightens dark tones, above 1 darkens them.",
+      "category": "OpenCV/Intensity",
+      "module": "core",
+      "operation": "LUT",
+      "binding": "lut",
+      "formats": [
+        "gray8",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "gamma",
+          "name": "Gamma",
+          "type": "float",
+          "default": 1,
+          "min": 0.01,
+          "max": 100,
+          "description": "The exponent."
+        }
+      ],
+      "prelude": [
+        "let values: Vec<u8> = (0..256u32).map(|v| (255.0 * (f64::from(v) / 255.0).powf({gamma})).round() as u8).collect();",
+        "let table = Mat::from_slice(&values).map_err(opencv_error)?;"
+      ],
+      "call": "core::lut(src, &table, &mut dst)",
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "out": 100
+      },
+      "limits": "gamma tables on 8-bit images; arbitrary lookup tables await an array input"
+    },
+    {
+      "id": "opencv.core.normalize_range",
+      "name": "Normalize Range",
+      "description": "Maps the image's minimum to Low and its maximum to High linearly (OpenCV `cv::normalize` with NORM_MINMAX), same format (saturated for integer formats). A uniform image becomes Low. The mapping depends on the whole image.",
+      "category": "OpenCV/Intensity",
+      "module": "core",
+      "operation": "normalize",
+      "binding": "normalize",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "low",
+          "name": "Low",
+          "type": "float",
+          "default": 0,
+          "min": -1000000000000,
+          "max": 1000000000000,
+          "description": "The new minimum."
+        },
+        {
+          "id": "high",
+          "name": "High",
+          "type": "float",
+          "default": 255,
+          "min": -1000000000000,
+          "max": 1000000000000,
+          "description": "The new maximum."
+        }
+      ],
+      "call": "core::normalize(src, &mut dst, {low}, {high}, core::NORM_MINMAX, -1, &core::no_array())",
+      "uniform": {
+        "in": 100,
+        "out": 0
+      },
+      "limits": "NORM_MINMAX on single-channel images; other norms and masks not exposed"
+    },
+    {
+      "id": "opencv.core.extract_channel",
+      "name": "Extract Channel",
+      "description": "One channel of a colour image as a gray8 image (OpenCV `cv::extractChannel`); channels are named in OpenVision's order (red first).",
+      "category": "OpenCV/Colour",
+      "module": "core",
+      "operation": "extractChannel",
+      "binding": "extract_channel",
+      "formats": [
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "gray8",
+      "params": [
+        {
+          "id": "channel",
+          "name": "Channel",
+          "type": "enum",
+          "enum": "opencv.colour_channel",
+          "default": "red",
+          "description": "Which channel; alpha only for rgba8 images."
+        }
+      ],
+      "validate": [
+        {
+          "when": "{channel} == 3 && input.format() == PixelFormat::Rgb8",
+          "code": "invalid-channel",
+          "message": "An rgb8 image has no alpha channel"
+        }
+      ],
+      "call": "core::extract_channel(src, &mut dst, {channel})",
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.core.count_non_zero",
+      "name": "Count Non-Zero",
+      "description": "The number of pixels whose value is not 0 (OpenCV `cv::countNonZero`): the area of a mask in pixels.",
+      "category": "OpenCV/Statistics",
+      "module": "core",
+      "operation": "countNonZero",
+      "binding": "count_non_zero",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32s",
+        "gray32f"
+      ],
+      "output_format": "same",
+      "params": [],
+      "image_output": false,
+      "call": "core::count_non_zero(src)",
+      "results": [
+        {
+          "id": "count",
+          "name": "Count",
+          "description": "Pixels that are not 0.",
+          "type": "int",
+          "value": "i64::from(returned)"
+        }
+      ],
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "results": {
+          "count": 384
+        }
+      },
+      "limits": "whole image, no region"
+    },
+    {
+      "id": "opencv.core.mean",
+      "name": "Mean (OpenCV)",
+      "description": "The mean value of a single-channel image (OpenCV `cv::mean`).",
+      "category": "OpenCV/Statistics",
+      "module": "core",
+      "operation": "mean",
+      "binding": "mean",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32s",
+        "gray32f"
+      ],
+      "output_format": "same",
+      "params": [],
+      "image_output": false,
+      "call": "core::mean(src, &core::no_array())",
+      "results": [
+        {
+          "id": "mean",
+          "name": "Mean",
+          "description": "The mean of all pixels.",
+          "type": "float",
+          "value": "returned[0]"
+        }
+      ],
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "results": {
+          "mean": 100
+        }
+      },
+      "limits": "single-channel images, no mask"
+    },
+    {
+      "id": "opencv.core.min_max",
+      "name": "Minimum and Maximum",
+      "description": "The smallest and largest value of a single-channel image (OpenCV `cv::minMaxLoc`).",
+      "category": "OpenCV/Statistics",
+      "module": "core",
+      "operation": "minMaxLoc",
+      "binding": "min_max_loc",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32s",
+        "gray32f"
+      ],
+      "output_format": "same",
+      "params": [],
+      "image_output": false,
+      "prelude": [
+        "let (mut low, mut high) = (0.0, 0.0);"
+      ],
+      "call": "core::min_max_loc(src, Some(&mut low), Some(&mut high), None, None, &core::no_array())",
+      "results": [
+        {
+          "id": "min",
+          "name": "Minimum",
+          "description": "The smallest value.",
+          "type": "float",
+          "value": "low"
+        },
+        {
+          "id": "max",
+          "name": "Maximum",
+          "description": "The largest value.",
+          "type": "float",
+          "value": "high"
+        }
+      ],
+      "pointwise": true,
+      "uniform": {
+        "in": 100,
+        "results": {
+          "min": 100,
+          "max": 100
+        }
+      },
+      "limits": "values only; locations are not reported yet (they need a frame-aware point result)"
+    },
+    {
+      "id": "opencv.core.flip",
+      "name": "Flip (OpenCV)",
+      "description": "Mirrors the image (OpenCV `cv::flip`). The result stays in the input's frame, placed so that every pixel is where it was: overlays and measurements line up with the original.",
+      "category": "OpenCV/Geometry",
+      "module": "core",
+      "operation": "flip",
+      "binding": "flip",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "axis",
+          "name": "Axis",
+          "type": "enum",
+          "enum": "opencv.flip_axis",
+          "default": "horizontal",
+          "description": "How to mirror."
+        }
+      ],
+      "call": "core::flip(src, &mut dst, {axis})",
+      "geometry": "Affine2 { a: if {axis} != 0 { -1.0 } else { 1.0 }, b: 0.0, c: 0.0, d: if {axis} <= 0 { -1.0 } else { 1.0 }, tx: if {axis} != 0 { w } else { 0.0 }, ty: if {axis} <= 0 { h } else { 0.0 } }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.core.rotate_90",
+      "name": "Rotate by 90°",
+      "description": "Rotates the image by a multiple of 90 degrees (OpenCV `cv::rotate`), without resampling. The result is placed in the input's frame where its pixels came from.",
+      "category": "OpenCV/Geometry",
+      "module": "core",
+      "operation": "rotate",
+      "binding": "rotate",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8",
+        "gray32s"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "rotation",
+          "name": "Rotation",
+          "type": "enum",
+          "enum": "opencv.rotation",
+          "default": "clockwise_90",
+          "description": "Which rotation."
+        }
+      ],
+      "call": "core::rotate(src, &mut dst, {rotation})",
+      "geometry": "match {rotation} { core::ROTATE_90_CLOCKWISE => Affine2 { a: 0.0, b: 1.0, c: -1.0, d: 0.0, tx: 0.0, ty: h }, core::ROTATE_180 => Affine2 { a: -1.0, b: 0.0, c: 0.0, d: -1.0, tx: w, ty: h }, _ => Affine2 { a: 0.0, b: -1.0, c: 1.0, d: 0.0, tx: w, ty: 0.0 } }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.imgproc.pyramid_down",
+      "name": "Pyramid Down",
+      "description": "Gaussian-smooths and halves the image (OpenCV `cv::pyrDown`; (width + 1) / 2 × (height + 1) / 2). Placed in the input's frame: pixel i of the result is centred on pixel 2i of the input.",
+      "category": "OpenCV/Geometry",
+      "module": "imgproc",
+      "operation": "pyrDown",
+      "binding": "pyr_down",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "imgproc::pyr_down(src, &mut dst, core::Size::default(), core::BORDER_DEFAULT)",
+      "geometry": "Affine2 { a: 2.0, b: 0.0, c: 0.0, d: 2.0, tx: -0.5, ty: -0.5 }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.imgproc.pyramid_up",
+      "name": "Pyramid Up",
+      "description": "Doubles the image and Gaussian-smooths it (OpenCV `cv::pyrUp`). Placed in the input's frame: pixel 2i of the result is centred on pixel i of the input.",
+      "category": "OpenCV/Geometry",
+      "module": "imgproc",
+      "operation": "pyrUp",
+      "binding": "pyr_up",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [],
+      "call": "imgproc::pyr_up(src, &mut dst, core::Size::default(), core::BORDER_DEFAULT)",
+      "geometry": "Affine2 { a: 0.5, b: 0.0, c: 0.0, d: 0.5, tx: 0.25, ty: 0.25 }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.imgproc.resize",
+      "name": "Resize (OpenCV)",
+      "description": "Resamples the image to Width × Height (OpenCV `cv::resize`, pixel centres aligned). The result stays in the input's frame, scaled so that it covers the same area; a calibration keeps describing the frame.",
+      "category": "OpenCV/Geometry",
+      "module": "imgproc",
+      "operation": "resize",
+      "binding": "resize",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "width",
+          "name": "Width",
+          "type": "int",
+          "default": 12,
+          "min": 1,
+          "max": 65536,
+          "description": "The new width in pixels."
+        },
+        {
+          "id": "height",
+          "name": "Height",
+          "type": "int",
+          "default": 8,
+          "min": 1,
+          "max": 65536,
+          "description": "The new height in pixels."
+        },
+        {
+          "id": "interpolation",
+          "name": "Interpolation",
+          "type": "enum",
+          "enum": "opencv.interpolation",
+          "default": "linear",
+          "description": "How new pixels are computed."
+        }
+      ],
+      "call": "imgproc::resize(src, &mut dst, core::Size::new({width}, {height}), 0.0, 0.0, {interpolation})",
+      "geometry": "Affine2::scaling(w / ow, h / oh)",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.imgproc.rotate_about_centre",
+      "name": "Rotate About Centre",
+      "description": "Rotates (and scales) the image about its centre by any angle (OpenCV `cv::warpAffine` with `getRotationMatrix2D`), keeping its size: corners leave the image and new areas are filled by the border policy. Placed in the input's frame where its pixels came from.",
+      "category": "OpenCV/Geometry",
+      "module": "imgproc",
+      "operation": "warpAffine",
+      "binding": "warp_affine",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8",
+        "rgba8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "angle",
+          "name": "Angle",
+          "type": "float",
+          "default": 0,
+          "min": -360,
+          "max": 360,
+          "description": "Degrees, counter-clockwise on screen (OpenCV's convention)."
+        },
+        {
+          "id": "scale",
+          "name": "Scale",
+          "type": "float",
+          "default": 1,
+          "min": 0.001,
+          "max": 1000,
+          "advanced": true,
+          "description": "Scale factor about the centre."
+        },
+        {
+          "id": "interpolation",
+          "name": "Interpolation",
+          "type": "enum",
+          "enum": "opencv.warp_interpolation",
+          "default": "linear",
+          "description": "How new pixels are computed."
+        },
+        {
+          "id": "border",
+          "name": "Border",
+          "type": "enum",
+          "enum": "opencv.border",
+          "default": "constant",
+          "advanced": true,
+          "description": "How areas outside the input are filled (constant: 0)."
+        }
+      ],
+      "prelude": [
+        "let centre = core::Point2f::new((input.width() as f32 - 1.0) / 2.0, (input.height() as f32 - 1.0) / 2.0);",
+        "let matrix = imgproc::get_rotation_matrix_2d(centre, {angle}, {scale}).map_err(opencv_error)?;"
+      ],
+      "call": "imgproc::warp_affine(src, &mut dst, &matrix, core::Size::new(input.width() as i32, input.height() as i32), {interpolation}, {border}, core::Scalar::default())",
+      "geometry": "{ let (t, s) = ({angle}.to_radians(), {scale}); let (al, be) = (s * t.cos(), s * t.sin()); let (cx, cy) = ((w - 1.0) / 2.0, (h - 1.0) / 2.0); let forward = Affine2 { a: al, b: be, c: -be, d: al, tx: (1.0 - al) * cx - be * cy + 0.5 - 0.5 * (al + be), ty: be * cx + (1.0 - al) * cy + 0.5 - 0.5 * (al - be) }; forward.inverse().unwrap_or(Affine2::IDENTITY) }",
+      "limits": "rotation and scale about the centre; general affine matrices await the Matrix type"
+    },
+    {
+      "id": "opencv.imgproc.convolve_3x3",
+      "name": "Convolve 3 × 3",
+      "description": "Correlates the image with a 3 × 3 kernel given by its nine weights, row by row (OpenCV `cv::filter2D`); the result keeps the format (saturated for 8- and 16-bit images). The default kernel is the identity. Larger kernels need a matrix input (planned).",
+      "category": "OpenCV/Filtering",
+      "module": "imgproc",
+      "operation": "filter2D",
+      "binding": "filter_2d",
+      "formats": [
+        "gray8",
+        "gray16",
+        "gray32f",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "k00",
+          "name": "Weight 0,0",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 0, column 0."
+        },
+        {
+          "id": "k01",
+          "name": "Weight 0,1",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 0, column 1."
+        },
+        {
+          "id": "k02",
+          "name": "Weight 0,2",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 0, column 2."
+        },
+        {
+          "id": "k10",
+          "name": "Weight 1,0",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 1, column 0."
+        },
+        {
+          "id": "k11",
+          "name": "Weight 1,1",
+          "type": "float",
+          "default": 1,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 1, column 1."
+        },
+        {
+          "id": "k12",
+          "name": "Weight 1,2",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 1, column 2."
+        },
+        {
+          "id": "k20",
+          "name": "Weight 2,0",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 2, column 0."
+        },
+        {
+          "id": "k21",
+          "name": "Weight 2,1",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 2, column 1."
+        },
+        {
+          "id": "k22",
+          "name": "Weight 2,2",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "description": "Kernel weight at row 2, column 2."
+        },
+        {
+          "id": "offset",
+          "name": "Offset",
+          "type": "float",
+          "default": 0,
+          "min": -1000000,
+          "max": 1000000,
+          "advanced": true,
+          "description": "Added to every result."
+        },
+        {
+          "id": "border",
+          "name": "Border",
+          "type": "enum",
+          "enum": "opencv.border",
+          "default": "reflect_101",
+          "advanced": true,
+          "description": "How pixels outside the image are taken."
+        }
+      ],
+      "prelude": [
+        "let weights = [{k00} as f32, {k01} as f32, {k02} as f32, {k10} as f32, {k11} as f32, {k12} as f32, {k20} as f32, {k21} as f32, {k22} as f32];",
+        "let kernel = Mat::new_rows_cols_with_data(3, 3, &weights).map_err(opencv_error)?;"
+      ],
+      "call": "imgproc::filter_2d(src, &mut dst, -1, &kernel, core::Point::new(-1, -1), {offset}, {border})",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      },
+      "limits": "3 × 3 kernels from nine parameters; larger kernels await a Matrix input"
+    },
+    {
+      "id": "opencv.imgproc.clahe",
+      "name": "CLAHE",
+      "description": "Contrast-limited adaptive histogram equalisation (OpenCV `cv::createCLAHE`): equalises each tile of a Tiles × Tiles grid with its histogram clipped at Clip Limit, then interpolates between tiles. Local contrast for uneven lighting.",
+      "category": "OpenCV/Intensity",
+      "module": "imgproc",
+      "operation": "createCLAHE",
+      "binding": "create_clahe",
+      "formats": [
+        "gray8",
+        "gray16"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "clip_limit",
+          "name": "Clip Limit",
+          "type": "float",
+          "default": 2,
+          "min": 0,
+          "max": 1000,
+          "description": "Contrast limit per tile (0: none)."
+        },
+        {
+          "id": "tiles",
+          "name": "Tiles",
+          "type": "int",
+          "default": 8,
+          "min": 1,
+          "max": 256,
+          "description": "Tiles along each side."
+        }
+      ],
+      "call": "imgproc::create_clahe({clip_limit}, core::Size::new({tiles}, {tiles})).and_then(|mut clahe| imgproc::CLAHETrait::apply(&mut clahe, src, &mut dst))"
+    },
+    {
+      "id": "opencv.imgproc.distance_transform",
+      "name": "Distance Transform",
+      "description": "For every non-zero pixel of a gray8 mask, the distance in pixels to the nearest zero pixel (OpenCV `cv::distanceTransform`), as a gray32f field of the input's size, frame and source; zero pixels are 0. Distances are in pixels of this image, not in frame units.",
+      "category": "OpenCV/Segmentation",
+      "module": "imgproc",
+      "operation": "distanceTransform",
+      "binding": "distance_transform",
+      "formats": [
+        "gray8"
+      ],
+      "output_format": "gray32f",
+      "params": [
+        {
+          "id": "metric",
+          "name": "Metric",
+          "type": "enum",
+          "enum": "opencv.distance_metric",
+          "default": "euclidean",
+          "description": "How distances are measured."
+        },
+        {
+          "id": "mask",
+          "name": "Mask",
+          "type": "enum",
+          "enum": "opencv.distance_mask",
+          "default": "precise",
+          "advanced": true,
+          "description": "The approximation; precise needs the Euclidean metric."
+        }
+      ],
+      "validate": [
+        {
+          "when": "{mask} == imgproc::DIST_MASK_PRECISE && {metric} != imgproc::DIST_L2",
+          "code": "invalid-distance-mask",
+          "message": "The precise mask computes Euclidean distances only; choose the 3 × 3 or 5 × 5 mask"
+        }
+      ],
+      "call": "imgproc::distance_transform(src, &mut dst, {metric}, {mask}, core::CV_32F)"
     }
   ]
 }

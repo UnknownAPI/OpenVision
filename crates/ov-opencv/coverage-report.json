@@ -12,7 +12,11 @@
           "status": "not assessed"
         },
         "LUT": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.gamma"
+          ],
+          "reason": "gamma tables on 8-bit images; arbitrary lookup tables await an array input",
+          "status": "generated, partial"
         },
         "Mahalanobis": {
           "status": "not assessed"
@@ -21,7 +25,8 @@
           "status": "not assessed"
         },
         "PCACompute": {
-          "status": "not assessed"
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
         },
         "PCAProject": {
           "status": "not assessed"
@@ -39,19 +44,50 @@
           "status": "not assessed"
         },
         "absdiff": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.absolute_difference"
+          ],
+          "status": "generated"
         },
         "add": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.add"
+          ],
+          "status": "generated"
         },
         "addWeighted": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.weighted_sum",
+            "opencv.core.scale_offset"
+          ],
+          "status": "generated"
         },
         "batchDistance": {
           "status": "not assessed"
         },
-        "bitwise": {
-          "status": "not assessed"
+        "bitwise_and": {
+          "nodes": [
+            "opencv.core.bitwise_and"
+          ],
+          "status": "generated"
+        },
+        "bitwise_not": {
+          "nodes": [
+            "opencv.core.bitwise_not"
+          ],
+          "status": "generated"
+        },
+        "bitwise_or": {
+          "nodes": [
+            "opencv.core.bitwise_or"
+          ],
+          "status": "generated"
+        },
+        "bitwise_xor": {
+          "nodes": [
+            "opencv.core.bitwise_xor"
+          ],
+          "status": "generated"
         },
         "borderInterpolate": {
           "status": "not assessed"
@@ -63,7 +99,8 @@
           "status": "not assessed"
         },
         "cartToPolar": {
-          "status": "not assessed"
+          "reason": "two outputs of a vector field; planned with gradient magnitude and direction",
+          "status": "awaiting type"
         },
         "checkHardwareSupport": {
           "status": "not assessed"
@@ -90,7 +127,11 @@
           "status": "not assessed"
         },
         "countNonZero": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.count_non_zero"
+          ],
+          "reason": "whole image, no region",
+          "status": "generated, partial"
         },
         "cubeRoot": {
           "status": "not assessed"
@@ -101,14 +142,30 @@
         "depthToString": {
           "status": "not assessed"
         },
-        "detail::check": {
+        "detail::check_failed_MatChannels": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_MatDepth": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_MatType": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_auto": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_false": {
+          "status": "not assessed"
+        },
+        "detail::check_failed_true": {
           "status": "not assessed"
         },
         "determinant": {
           "status": "not assessed"
         },
         "dft": {
-          "status": "not assessed"
+          "reason": "complex spectra: needs a complex (two-channel float) image format",
+          "status": "awaiting type"
         },
         "divide": {
           "status": "not assessed"
@@ -126,7 +183,10 @@
           "status": "not assessed"
         },
         "extractChannel": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.extract_channel"
+          ],
+          "status": "generated"
         },
         "fastAtan2": {
           "status": "not assessed"
@@ -135,13 +195,17 @@
           "status": "not assessed"
         },
         "flip": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.flip"
+          ],
+          "status": "generated"
         },
         "flipND": {
           "status": "not assessed"
         },
         "gemm": {
-          "status": "not assessed"
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
         },
         "getBuildInformation": {
           "status": "not assessed"
@@ -208,10 +272,14 @@
           "status": "not assessed"
         },
         "idft": {
-          "status": "not assessed"
+          "reason": "complex spectra: needs a complex (two-channel float) image format",
+          "status": "awaiting type"
         },
         "inRange": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.in_range"
+          ],
+          "status": "generated"
         },
         "insertChannel": {
           "status": "not assessed"
@@ -232,7 +300,8 @@
           "status": "not assessed"
         },
         "invert": {
-          "status": "not assessed"
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
         },
         "ipp::getIppErrorLocation": {
           "status": "not assessed"
@@ -252,7 +321,13 @@
         "ipp::setUseIPP": {
           "status": "not assessed"
         },
+        "ipp::setUseIPP_NotExact": {
+          "status": "not assessed"
+        },
         "ipp::useIPP": {
+          "status": "not assessed"
+        },
+        "ipp::useIPP_NotExact": {
           "status": "not assessed"
         },
         "kmeans": {
@@ -262,28 +337,45 @@
           "status": "not assessed"
         },
         "magnitude": {
-          "status": "not assessed"
+          "reason": "takes the two parts of a complex spectrum",
+          "status": "awaiting type"
         },
         "max": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.maximum"
+          ],
+          "status": "generated"
         },
         "mean": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.mean"
+          ],
+          "reason": "single-channel images, no mask",
+          "status": "generated, partial"
         },
         "meanStdDev": {
-          "status": "not assessed"
+          "reason": "two results per channel; next statistics template",
+          "status": "planned"
         },
         "merge": {
-          "status": "not assessed"
+          "reason": "a variable number of image inputs: needs list-of-images inputs",
+          "status": "awaiting type"
         },
         "min": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.minimum"
+          ],
+          "status": "generated"
         },
         "minMaxIdx": {
           "status": "not assessed"
         },
         "minMaxLoc": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.min_max"
+          ],
+          "reason": "values only; locations are not reported yet (they need a frame-aware point result)",
+          "status": "generated, partial"
         },
         "mixChannels": {
           "status": "not assessed"
@@ -304,7 +396,11 @@
           "status": "not assessed"
         },
         "normalize": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.normalize_range"
+          ],
+          "reason": "NORM_MINMAX on single-channel images; other norms and masks not exposed",
+          "status": "generated, partial"
         },
         "operatorA": {
           "status": "not assessed"
@@ -358,7 +454,8 @@
           "status": "not assessed"
         },
         "phase": {
-          "status": "not assessed"
+          "reason": "takes the two parts of a complex spectrum",
+          "status": "awaiting type"
         },
         "polarToCart": {
           "status": "not assessed"
@@ -382,7 +479,8 @@
           "status": "not assessed"
         },
         "reduce": {
-          "status": "not assessed"
+          "reason": "row or column profiles as one-dimensional arrays",
+          "status": "awaiting type"
         },
         "reduceArgMax": {
           "status": "not assessed"
@@ -394,7 +492,10 @@
           "status": "not assessed"
         },
         "rotate": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.rotate_90"
+          ],
+          "status": "generated"
         },
         "samples::addSamplesDataSearchPath": {
           "status": "not assessed"
@@ -434,7 +535,8 @@
           "status": "excluded"
         },
         "solve": {
-          "status": "not assessed"
+          "reason": "general matrices: needs the Matrix type of M6-F",
+          "status": "awaiting type"
         },
         "solveCubic": {
           "status": "not assessed"
@@ -452,13 +554,17 @@
           "status": "not assessed"
         },
         "split": {
-          "status": "not assessed"
+          "reason": "several image outputs from one node: needs a generator template for a variable number of outputs (Extract Channel covers one channel)",
+          "status": "awaiting type"
         },
         "sqrt": {
           "status": "not assessed"
         },
         "subtract": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.core.subtract"
+          ],
+          "status": "generated"
         },
         "sum": {
           "status": "not assessed"
@@ -582,8 +688,8 @@
           "reason": "a self-test helper of the binding generator, not an image operation",
           "status": "excluded"
         },
-        "utils::fs": {
-          "reason": "a self-test helper of the binding generator, not an image operation",
+        "utils::fs::getCacheDirectoryForDownloads": {
+          "reason": "a file-system helper of OpenCV (download cache), not an image operation",
           "status": "excluded"
         },
         "utils::generateVectorOfInt": {
@@ -602,11 +708,47 @@
           "reason": "a self-test helper of the binding generator, not an image operation",
           "status": "excluded"
         },
-        "utils::logging": {
-          "reason": "a self-test helper of the binding generator, not an image operation",
+        "utils::logging::getLogLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
           "status": "excluded"
         },
-        "utils::nested": {
+        "utils::logging::getLogTagLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::getGlobalLogTag": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::replaceWriteLogMessage": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::replaceWriteLogMessageEx": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::writeLogMessage": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::internal::writeLogMessageEx": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::registerLogTag": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::setLogLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::logging::setLogTagLevel": {
+          "reason": "process-wide logging configuration; belongs to the host, not to a workflow node",
+          "status": "excluded"
+        },
+        "utils::nested::testEchoBooleanFunction": {
           "reason": "a self-test helper of the binding generator, not an image operation",
           "status": "excluded"
         },
@@ -652,7 +794,7 @@
           "status": "not assessed"
         }
       },
-      "functions": 201,
+      "functions": 220,
       "overloads": 336
     },
     "imgproc": {
@@ -676,10 +818,12 @@
           "status": "generated"
         },
         "HoughCircles": {
-          "status": "not assessed"
+          "reason": "M6-G geometry results",
+          "status": "planned"
         },
         "HoughLines": {
-          "status": "not assessed"
+          "reason": "M6-G geometry results",
+          "status": "planned"
         },
         "HoughLinesP": {
           "status": "not assessed"
@@ -688,7 +832,8 @@
           "status": "not assessed"
         },
         "HuMoments": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "Laplacian": {
           "nodes": [
@@ -730,13 +875,15 @@
           "status": "not assessed"
         },
         "approxPolyDP": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "approxPolyN": {
           "status": "not assessed"
         },
         "arcLength": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "arrowedLine": {
           "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
@@ -758,7 +905,8 @@
           "status": "generated"
         },
         "boundingRect": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "boxFilter": {
           "status": "not assessed"
@@ -773,7 +921,8 @@
           "status": "not assessed"
         },
         "calcHist": {
-          "status": "not assessed"
+          "reason": "histograms as arrays; OpenVision has its own histogram analysis (ov-session) for display",
+          "status": "awaiting type"
         },
         "circle": {
           "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
@@ -786,22 +935,27 @@
           "status": "not assessed"
         },
         "connectedComponents": {
-          "status": "not assessed"
+          "reason": "M6-E segmentation: label maps (gray32s) with typed component results",
+          "status": "planned"
         },
         "connectedComponentsWithStats": {
-          "status": "not assessed"
+          "reason": "M6-E segmentation: typed component statistics",
+          "status": "planned"
         },
         "contourArea": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "convertMaps": {
           "status": "not assessed"
         },
         "convexHull": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "convexityDefects": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "cornerEigenValsAndVecs": {
           "status": "not assessed"
@@ -816,7 +970,10 @@
           "status": "not assessed"
         },
         "createCLAHE": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.clahe"
+          ],
+          "status": "generated"
         },
         "createGeneralizedHoughBallard": {
           "status": "not assessed"
@@ -835,7 +992,8 @@
             "opencv.imgproc.rgb_to_gray",
             "opencv.imgproc.gray_to_rgb"
           ],
-          "status": "generated"
+          "reason": "RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only",
+          "status": "generated, partial"
         },
         "cvtColorTwoPlane": {
           "status": "not assessed"
@@ -850,7 +1008,10 @@
           "status": "generated"
         },
         "distanceTransform": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.distance_transform"
+          ],
+          "status": "generated"
         },
         "divSpectrums": {
           "status": "not assessed"
@@ -891,16 +1052,22 @@
           "status": "excluded"
         },
         "filter2D": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.convolve_3x3"
+          ],
+          "reason": "3 × 3 kernels from nine parameters; larger kernels await a Matrix input",
+          "status": "generated, partial"
         },
         "findContours": {
-          "status": "not assessed"
+          "reason": "M6-E contours: typed contour collections with hierarchy",
+          "status": "planned"
         },
         "findContoursLinkRuns": {
           "status": "not assessed"
         },
         "fitEllipse": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "fitEllipseAMS": {
           "status": "not assessed"
@@ -909,13 +1076,16 @@
           "status": "not assessed"
         },
         "fitLine": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "floodFill": {
-          "status": "not assessed"
+          "reason": "M6-E segmentation",
+          "status": "planned"
         },
         "getAffineTransform": {
-          "status": "not assessed"
+          "reason": "returns an affine matrix: Matrix type (M6-F)",
+          "status": "awaiting type"
         },
         "getClosestEllipsePoints": {
           "status": "not assessed"
@@ -933,12 +1103,16 @@
           "status": "not assessed"
         },
         "getPerspectiveTransform": {
-          "status": "not assessed"
+          "reason": "returns a homography: Matrix type (M6-F)",
+          "status": "awaiting type"
         },
         "getRectSubPix": {
           "status": "not assessed"
         },
         "getRotationMatrix2D": {
+          "status": "not assessed"
+        },
+        "getRotationMatrix2D_": {
           "status": "not assessed"
         },
         "getStructuringElement": {
@@ -951,7 +1125,8 @@
           "status": "not assessed"
         },
         "grabCut": {
-          "status": "not assessed"
+          "reason": "M6-E segmentation",
+          "status": "planned"
         },
         "integral": {
           "status": "not assessed"
@@ -976,10 +1151,12 @@
           "status": "not assessed"
         },
         "matchShapes": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "matchTemplate": {
-          "status": "not assessed"
+          "reason": "M6-F pattern matching",
+          "status": "planned"
         },
         "medianBlur": {
           "nodes": [
@@ -988,10 +1165,12 @@
           "status": "generated"
         },
         "minAreaRect": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "minEnclosingCircle": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "minEnclosingConvexPolygon": {
           "status": "not assessed"
@@ -1000,7 +1179,8 @@
           "status": "not assessed"
         },
         "moments": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "morphologyDefaultBorderValue": {
           "status": "not assessed"
@@ -1018,7 +1198,8 @@
           "status": "not assessed"
         },
         "pointPolygonTest": {
-          "status": "not assessed"
+          "reason": "M6-E contour processing on typed geometry",
+          "status": "planned"
         },
         "polylines": {
           "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
@@ -1032,23 +1213,33 @@
           "status": "excluded"
         },
         "pyrDown": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.pyramid_down"
+          ],
+          "status": "generated"
         },
         "pyrMeanShiftFiltering": {
           "status": "not assessed"
         },
         "pyrUp": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.pyramid_up"
+          ],
+          "status": "generated"
         },
         "rectangle": {
           "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
           "status": "excluded"
         },
         "remap": {
-          "status": "not assessed"
+          "reason": "two coordinate maps as images: needs a map type and non-affine spatial mapping",
+          "status": "awaiting type"
         },
         "resize": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.resize"
+          ],
+          "status": "generated"
         },
         "rotatedRectangleIntersection": {
           "status": "not assessed"
@@ -1070,28 +1261,35 @@
             "opencv.imgproc.threshold",
             "opencv.imgproc.otsu_threshold"
           ],
-          "status": "generated"
+          "reason": "Otsu on gray8; the triangle method is open",
+          "status": "generated, partial"
         },
         "thresholdWithMask": {
           "status": "not assessed"
         },
         "warpAffine": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.rotate_about_centre"
+          ],
+          "reason": "rotation and scale about the centre; general affine matrices await the Matrix type",
+          "status": "generated, partial"
         },
         "warpPerspective": {
-          "status": "not assessed"
+          "reason": "a 3 × 3 homography input: needs the Matrix type (M6-F) and a projective spatial mapping (ImageSpatial is affine)",
+          "status": "awaiting type"
         },
         "warpPolar": {
           "status": "not assessed"
         },
         "watershed": {
-          "status": "not assessed"
+          "reason": "M6-E segmentation",
+          "status": "planned"
         },
         "wrapperEMD": {
           "status": "not assessed"
         }
       },
-      "functions": 124,
+      "functions": 125,
       "overloads": 146
     }
   },

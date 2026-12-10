@@ -154,6 +154,7 @@ mod tests {
             "custom adapter",
             "partial",
             "planned",
+            "awaiting type",
             "platform-specific",
             "unavailable",
             "excluded",

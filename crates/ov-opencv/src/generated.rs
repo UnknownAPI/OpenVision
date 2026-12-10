@@ -6,11 +6,34 @@
 
 /// Every node type of the extension (generated and custom adapters).
 pub const NODE_TYPES: &[&str] = &[
+    "opencv.core.absolute_difference",
+    "opencv.core.add",
+    "opencv.core.bitwise_and",
+    "opencv.core.bitwise_not",
+    "opencv.core.bitwise_or",
+    "opencv.core.bitwise_xor",
+    "opencv.core.count_non_zero",
+    "opencv.core.extract_channel",
+    "opencv.core.flip",
+    "opencv.core.gamma",
+    "opencv.core.in_range",
+    "opencv.core.maximum",
+    "opencv.core.mean",
+    "opencv.core.min_max",
+    "opencv.core.minimum",
+    "opencv.core.normalize_range",
+    "opencv.core.rotate_90",
+    "opencv.core.scale_offset",
+    "opencv.core.subtract",
+    "opencv.core.weighted_sum",
     "opencv.imgproc.adaptive_threshold",
     "opencv.imgproc.bilateral_filter",
     "opencv.imgproc.box_blur",
     "opencv.imgproc.canny",
+    "opencv.imgproc.clahe",
+    "opencv.imgproc.convolve_3x3",
     "opencv.imgproc.dilate",
+    "opencv.imgproc.distance_transform",
     "opencv.imgproc.equalize_histogram",
     "opencv.imgproc.erode",
     "opencv.imgproc.gaussian_blur",
@@ -19,7 +42,11 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.median_blur",
     "opencv.imgproc.morphology",
     "opencv.imgproc.otsu_threshold",
+    "opencv.imgproc.pyramid_down",
+    "opencv.imgproc.pyramid_up",
+    "opencv.imgproc.resize",
     "opencv.imgproc.rgb_to_gray",
+    "opencv.imgproc.rotate_about_centre",
     "opencv.imgproc.scharr",
     "opencv.imgproc.sobel",
     "opencv.imgproc.threshold",
@@ -33,12 +60,12 @@ mod native {
     use opencv::core::{self, Mat};
     use opencv::imgproc;
     use ov_core::{
-        EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId,
+        Affine2, EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId,
         OutputDefinition, PixelFormat, PortId, Registrar, TypeDefinition, TypeId, VariantId, core_types,
         stateless,
     };
 
-    use crate::adapter::{float_param, int_param, invalid, require_odd, unknown_variant};
+    use crate::adapter::{float_param, int_param, invalid, require_aligned, require_odd, unknown_variant};
     use crate::interop::{image_from_mat, lend, lend_pointwise, opencv_error, require_format};
 
     fn opencv_imgproc_gaussian_blur(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -328,15 +355,15 @@ mod native {
             other => return Err(unknown_variant("type", other)),
         };
         let format = input.format();
-        let output = lend_pointwise(&input, |src, _| {
+        let (output, r_threshold) = lend_pointwise(&input, |src, _| {
             let mut dst = Mat::default();
-            let returned: f64 = imgproc::threshold(src, &mut dst, 0.0, 255.0, p_type | imgproc::THRESH_OTSU).map_err(opencv_error)?;
-            Ok((image_from_mat(&dst, format)?, returned))
+            let returned = imgproc::threshold(src, &mut dst, 0.0, 255.0, p_type | imgproc::THRESH_OTSU).map_err(opencv_error)?;
+            let r_threshold: f64 = returned;
+            Ok((image_from_mat(&dst, format)?, r_threshold))
         })?;
-        let (output, returned) = output;
+        ctx.set_output("threshold", r_threshold)?;
         // Pixel-preserving: the input's size, frame, origin and source.
-        ctx.set_output("image", output.derived_from(&input))?;
-        ctx.set_output("threshold", returned)
+        ctx.set_output("image", output.derived_from(&input))
     }
 
     fn opencv_imgproc_scharr(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -387,6 +414,535 @@ mod native {
         let output = lend_pointwise(&input, |src, _| {
             let mut dst = Mat::default();
             imgproc::cvt_color(src, &mut dst, imgproc::COLOR_GRAY2RGB, 0, core::AlgorithmHint::ALGO_HINT_DEFAULT).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_add(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Add (OpenCV)")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Add (OpenCV)")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::add(src, src2, &mut dst, &core::no_array(), -1).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_subtract(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Subtract (OpenCV)")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Subtract (OpenCV)")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::subtract(src, src2, &mut dst, &core::no_array(), -1).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_absolute_difference(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Absolute Difference")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Absolute Difference")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::absdiff(src, src2, &mut dst).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_minimum(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Minimum (OpenCV)")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Minimum (OpenCV)")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::min(src, src2, &mut dst).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_maximum(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Maximum (OpenCV)")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Maximum (OpenCV)")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::max(src, src2, &mut dst).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_weighted_sum(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Weighted Sum")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Weighted Sum")?;
+        let p_alpha = float_param(ctx, "alpha", "Alpha", Some(-1000.0), Some(1000.0))?;
+        let p_beta = float_param(ctx, "beta", "Beta", Some(-1000.0), Some(1000.0))?;
+        let p_gamma = float_param(ctx, "gamma", "Gamma", Some(-1000000.0), Some(1000000.0))?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::add_weighted(src, p_alpha, src2, p_beta, p_gamma, &mut dst, -1).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_bitwise_and(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Rgb8], "Bitwise And")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Bitwise And")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::bitwise_and(src, src2, &mut dst, &core::no_array()).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_bitwise_or(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Rgb8], "Bitwise Or")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Bitwise Or")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::bitwise_or(src, src2, &mut dst, &core::no_array()).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_bitwise_xor(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Rgb8], "Bitwise Xor")?;
+        let other: Image = ctx.input("other")?;
+        require_aligned(&input, &other, "Bitwise Xor")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            lend_pointwise(&other, |src2, _| {
+                let mut dst = Mat::default();
+                core::bitwise_xor(src, src2, &mut dst, &core::no_array()).map_err(opencv_error)?;
+                image_from_mat(&dst, format)
+            })
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_bitwise_not(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Rgb8], "Bitwise Not")?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::bitwise_not(src, &mut dst, &core::no_array()).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_in_range(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F], "In Range")?;
+        let p_lower = float_param(ctx, "lower", "Lower", Some(-1000000000000.0), Some(1000000000000.0))?;
+        let p_upper = float_param(ctx, "upper", "Upper", Some(-1000000000000.0), Some(1000000000000.0))?;
+        if p_lower > p_upper {
+            return Err(invalid("invalid-range", "Lower must not be above Upper".to_owned()));
+        }
+        let format = PixelFormat::Gray8;
+        let output = lend_pointwise(&input, |src, _| {
+            let (lower, upper) = (Mat::new_rows_cols_with_default(1, 1, core::CV_64F, core::Scalar::all(p_lower)).map_err(opencv_error)?, Mat::new_rows_cols_with_default(1, 1, core::CV_64F, core::Scalar::all(p_upper)).map_err(opencv_error)?);
+            let mut dst = Mat::default();
+            core::in_range(src, &lower, &upper, &mut dst).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_scale_offset(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Scale and Offset")?;
+        let p_scale = float_param(ctx, "scale", "Scale", Some(-1000.0), Some(1000.0))?;
+        let p_offset = float_param(ctx, "offset", "Offset", Some(-1000000.0), Some(1000000.0))?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::add_weighted(src, p_scale, src, 0.0, p_offset, &mut dst, -1).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_gamma(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Rgb8], "Gamma Correction")?;
+        let p_gamma = float_param(ctx, "gamma", "Gamma", Some(0.01), Some(100.0))?;
+        let format = input.format();
+        let output = lend_pointwise(&input, |src, _| {
+            let values: Vec<u8> = (0..256u32).map(|v| (255.0 * (f64::from(v) / 255.0).powf(p_gamma)).round() as u8).collect();
+            let table = Mat::from_slice(&values).map_err(opencv_error)?;
+            let mut dst = Mat::default();
+            core::lut(src, &table, &mut dst).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_normalize_range(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F], "Normalize Range")?;
+        let p_low = float_param(ctx, "low", "Low", Some(-1000000000000.0), Some(1000000000000.0))?;
+        let p_high = float_param(ctx, "high", "High", Some(-1000000000000.0), Some(1000000000000.0))?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::normalize(src, &mut dst, p_low, p_high, core::NORM_MINMAX, -1, &core::no_array()).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_extract_channel(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Rgb8, PixelFormat::Rgba8], "Extract Channel")?;
+        let p_channel = match ctx.input_variant("channel")? {
+            "red" => 0,
+            "green" => 1,
+            "blue" => 2,
+            "alpha" => 3,
+            other => return Err(unknown_variant("channel", other)),
+        };
+        if p_channel == 3 && input.format() == PixelFormat::Rgb8 {
+            return Err(invalid("invalid-channel", "An rgb8 image has no alpha channel".to_owned()));
+        }
+        let format = PixelFormat::Gray8;
+        let output = lend_pointwise(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::extract_channel(src, &mut dst, p_channel).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_core_count_non_zero(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F], "Count Non-Zero")?;
+        let format = input.format();
+        let _ = format;
+        let r_count = lend_pointwise(&input, |src, _| {
+            let returned = core::count_non_zero(src).map_err(opencv_error)?;
+            let r_count: i64 = i64::from(returned);
+            Ok(r_count)
+        })?;
+        ctx.set_output("count", r_count)?;
+        Ok(())
+    }
+
+    fn opencv_core_mean(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F], "Mean (OpenCV)")?;
+        let format = input.format();
+        let _ = format;
+        let r_mean = lend_pointwise(&input, |src, _| {
+            let returned = core::mean(src, &core::no_array()).map_err(opencv_error)?;
+            let r_mean: f64 = returned[0];
+            Ok(r_mean)
+        })?;
+        ctx.set_output("mean", r_mean)?;
+        Ok(())
+    }
+
+    fn opencv_core_min_max(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32S, PixelFormat::Gray32F], "Minimum and Maximum")?;
+        let format = input.format();
+        let _ = format;
+        let (r_min, r_max) = lend_pointwise(&input, |src, _| {
+            let (mut low, mut high) = (0.0, 0.0);
+            core::min_max_loc(src, Some(&mut low), Some(&mut high), None, None, &core::no_array()).map_err(opencv_error)?;
+            let r_min: f64 = low;
+            let r_max: f64 = high;
+            Ok((r_min, r_max))
+        })?;
+        ctx.set_output("min", r_min)?;
+        ctx.set_output("max", r_max)?;
+        Ok(())
+    }
+
+    fn opencv_core_flip(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Flip (OpenCV)")?;
+        let p_axis = match ctx.input_variant("axis")? {
+            "horizontal" => 1,
+            "vertical" => 0,
+            "both" => -1,
+            other => return Err(unknown_variant("axis", other)),
+        };
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::flip(src, &mut dst, p_axis).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = Affine2 { a: if p_axis != 0 { -1.0 } else { 1.0 }, b: 0.0, c: 0.0, d: if p_axis <= 0 { -1.0 } else { 1.0 }, tx: if p_axis != 0 { w } else { 0.0 }, ty: if p_axis <= 0 { h } else { 0.0 } };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
+    fn opencv_core_rotate_90(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8, PixelFormat::Gray32S], "Rotate by 90°")?;
+        let p_rotation = match ctx.input_variant("rotation")? {
+            "clockwise_90" => core::ROTATE_90_CLOCKWISE,
+            "half_turn" => core::ROTATE_180,
+            "counterclockwise_90" => core::ROTATE_90_COUNTERCLOCKWISE,
+            other => return Err(unknown_variant("rotation", other)),
+        };
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            core::rotate(src, &mut dst, p_rotation).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = match p_rotation { core::ROTATE_90_CLOCKWISE => Affine2 { a: 0.0, b: 1.0, c: -1.0, d: 0.0, tx: 0.0, ty: h }, core::ROTATE_180 => Affine2 { a: -1.0, b: 0.0, c: 0.0, d: -1.0, tx: w, ty: h }, _ => Affine2 { a: 0.0, b: -1.0, c: 1.0, d: 0.0, tx: w, ty: 0.0 } };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
+    fn opencv_imgproc_pyramid_down(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Pyramid Down")?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            imgproc::pyr_down(src, &mut dst, core::Size::default(), core::BORDER_DEFAULT).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = Affine2 { a: 2.0, b: 0.0, c: 0.0, d: 2.0, tx: -0.5, ty: -0.5 };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
+    fn opencv_imgproc_pyramid_up(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Pyramid Up")?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            imgproc::pyr_up(src, &mut dst, core::Size::default(), core::BORDER_DEFAULT).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = Affine2 { a: 0.5, b: 0.0, c: 0.0, d: 0.5, tx: 0.25, ty: 0.25 };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
+    fn opencv_imgproc_resize(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Resize (OpenCV)")?;
+        let p_width = int_param(ctx, "width", "Width", Some(1.0), Some(65536.0))?;
+        let p_height = int_param(ctx, "height", "Height", Some(1.0), Some(65536.0))?;
+        let p_interpolation = match ctx.input_variant("interpolation")? {
+            "nearest" => imgproc::INTER_NEAREST_EXACT,
+            "linear" => imgproc::INTER_LINEAR,
+            "cubic" => imgproc::INTER_CUBIC,
+            "area" => imgproc::INTER_AREA,
+            other => return Err(unknown_variant("interpolation", other)),
+        };
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            imgproc::resize(src, &mut dst, core::Size::new(p_width, p_height), 0.0, 0.0, p_interpolation).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = Affine2::scaling(w / ow, h / oh);
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
+    fn opencv_imgproc_rotate_about_centre(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8, PixelFormat::Rgba8], "Rotate About Centre")?;
+        let p_angle = float_param(ctx, "angle", "Angle", Some(-360.0), Some(360.0))?;
+        let p_scale = float_param(ctx, "scale", "Scale", Some(0.001), Some(1000.0))?;
+        let p_interpolation = match ctx.input_variant("interpolation")? {
+            "nearest" => imgproc::INTER_NEAREST,
+            "linear" => imgproc::INTER_LINEAR,
+            "cubic" => imgproc::INTER_CUBIC,
+            other => return Err(unknown_variant("interpolation", other)),
+        };
+        let p_border = match ctx.input_variant("border")? {
+            "reflect_101" => core::BORDER_REFLECT_101,
+            "reflect" => core::BORDER_REFLECT,
+            "replicate" => core::BORDER_REPLICATE,
+            "constant" => core::BORDER_CONSTANT,
+            other => return Err(unknown_variant("border", other)),
+        };
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let centre = core::Point2f::new((input.width() as f32 - 1.0) / 2.0, (input.height() as f32 - 1.0) / 2.0);
+            let matrix = imgproc::get_rotation_matrix_2d(centre, p_angle, p_scale).map_err(opencv_error)?;
+            let mut dst = Mat::default();
+            imgproc::warp_affine(src, &mut dst, &matrix, core::Size::new(input.width() as i32, input.height() as i32), p_interpolation, p_border, core::Scalar::default()).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // The pixels moved: the input's frame and source, placed by the map
+        // from output to input pixels.
+        let (w, h) = (f64::from(input.width()), f64::from(input.height()));
+        let (ow, oh) = (f64::from(output.width()), f64::from(output.height()));
+        let _ = (w, h, ow, oh);
+        let new_to_old: Affine2 = { let (t, s) = (p_angle.to_radians(), p_scale); let (al, be) = (s * t.cos(), s * t.sin()); let (cx, cy) = ((w - 1.0) / 2.0, (h - 1.0) / 2.0); let forward = Affine2 { a: al, b: be, c: -be, d: al, tx: (1.0 - al) * cx - be * cy + 0.5 - 0.5 * (al + be), ty: be * cx + (1.0 - al) * cy + 0.5 - 0.5 * (al - be) }; forward.inverse().unwrap_or(Affine2::IDENTITY) };
+        let spatial = input.spatial().resampled(&new_to_old);
+        ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
+    }
+
+    fn opencv_imgproc_convolve_3x3(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16, PixelFormat::Gray32F, PixelFormat::Rgb8], "Convolve 3 × 3")?;
+        let p_k00 = float_param(ctx, "k00", "Weight 0,0", Some(-1000000.0), Some(1000000.0))?;
+        let p_k01 = float_param(ctx, "k01", "Weight 0,1", Some(-1000000.0), Some(1000000.0))?;
+        let p_k02 = float_param(ctx, "k02", "Weight 0,2", Some(-1000000.0), Some(1000000.0))?;
+        let p_k10 = float_param(ctx, "k10", "Weight 1,0", Some(-1000000.0), Some(1000000.0))?;
+        let p_k11 = float_param(ctx, "k11", "Weight 1,1", Some(-1000000.0), Some(1000000.0))?;
+        let p_k12 = float_param(ctx, "k12", "Weight 1,2", Some(-1000000.0), Some(1000000.0))?;
+        let p_k20 = float_param(ctx, "k20", "Weight 2,0", Some(-1000000.0), Some(1000000.0))?;
+        let p_k21 = float_param(ctx, "k21", "Weight 2,1", Some(-1000000.0), Some(1000000.0))?;
+        let p_k22 = float_param(ctx, "k22", "Weight 2,2", Some(-1000000.0), Some(1000000.0))?;
+        let p_offset = float_param(ctx, "offset", "Offset", Some(-1000000.0), Some(1000000.0))?;
+        let p_border = match ctx.input_variant("border")? {
+            "reflect_101" => core::BORDER_REFLECT_101,
+            "reflect" => core::BORDER_REFLECT,
+            "replicate" => core::BORDER_REPLICATE,
+            "constant" => core::BORDER_CONSTANT,
+            other => return Err(unknown_variant("border", other)),
+        };
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let weights = [p_k00 as f32, p_k01 as f32, p_k02 as f32, p_k10 as f32, p_k11 as f32, p_k12 as f32, p_k20 as f32, p_k21 as f32, p_k22 as f32];
+            let kernel = Mat::new_rows_cols_with_data(3, 3, &weights).map_err(opencv_error)?;
+            let mut dst = Mat::default();
+            imgproc::filter_2d(src, &mut dst, -1, &kernel, core::Point::new(-1, -1), p_offset, p_border).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_imgproc_clahe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Gray16], "CLAHE")?;
+        let p_clip_limit = float_param(ctx, "clip_limit", "Clip Limit", Some(0.0), Some(1000.0))?;
+        let p_tiles = int_param(ctx, "tiles", "Tiles", Some(1.0), Some(256.0))?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            imgproc::create_clahe(p_clip_limit, core::Size::new(p_tiles, p_tiles)).and_then(|mut clahe| imgproc::CLAHETrait::apply(&mut clahe, src, &mut dst)).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_imgproc_distance_transform(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8], "Distance Transform")?;
+        let p_metric = match ctx.input_variant("metric")? {
+            "euclidean" => imgproc::DIST_L2,
+            "city_block" => imgproc::DIST_L1,
+            "chessboard" => imgproc::DIST_C,
+            other => return Err(unknown_variant("metric", other)),
+        };
+        let p_mask = match ctx.input_variant("mask")? {
+            "mask_3" => imgproc::DIST_MASK_3,
+            "mask_5" => imgproc::DIST_MASK_5,
+            "precise" => imgproc::DIST_MASK_PRECISE,
+            other => return Err(unknown_variant("mask", other)),
+        };
+        if p_mask == imgproc::DIST_MASK_PRECISE && p_metric != imgproc::DIST_L2 {
+            return Err(invalid("invalid-distance-mask", "The precise mask computes Euclidean distances only; choose the 3 × 3 or 5 × 5 mask".to_owned()));
+        }
+        let format = PixelFormat::Gray32F;
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            imgproc::distance_transform(src, &mut dst, p_metric, p_mask, core::CV_32F).map_err(opencv_error)?;
             image_from_mat(&dst, format)
         })?;
         // Pixel-preserving: the input's size, frame, origin and source.
@@ -475,6 +1031,78 @@ mod native {
                 EnumVariant::new(VariantId::from_static("y"), "Y").with_description("Along y: responds to horizontal edges."),
             ],
         ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.flip_axis"),
+            "Flip Axis",
+            "How an image is mirrored.",
+            vec![
+                EnumVariant::new(VariantId::from_static("horizontal"), "Horizontal").with_description("Left and right swap (mirror about the vertical centre line)."),
+                EnumVariant::new(VariantId::from_static("vertical"), "Vertical").with_description("Top and bottom swap."),
+                EnumVariant::new(VariantId::from_static("both"), "Both").with_description("Both: a rotation by 180 degrees."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.rotation"),
+            "Rotation",
+            "A rotation by a multiple of 90 degrees.",
+            vec![
+                EnumVariant::new(VariantId::from_static("clockwise_90"), "90° clockwise").with_description("As seen on screen (y down)."),
+                EnumVariant::new(VariantId::from_static("half_turn"), "180°").with_description("Upside down."),
+                EnumVariant::new(VariantId::from_static("counterclockwise_90"), "90° counter-clockwise").with_description("As seen on screen (y down)."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.interpolation"),
+            "Interpolation",
+            "How a resampled pixel is computed.",
+            vec![
+                EnumVariant::new(VariantId::from_static("nearest"), "Nearest").with_description("The nearest pixel (centre-aligned); keeps values exactly."),
+                EnumVariant::new(VariantId::from_static("linear"), "Linear").with_description("Bilinear: the 2 × 2 neighbourhood."),
+                EnumVariant::new(VariantId::from_static("cubic"), "Cubic").with_description("Bicubic: the 4 × 4 neighbourhood; may overshoot at edges."),
+                EnumVariant::new(VariantId::from_static("area"), "Area").with_description("Pixel-area averaging; best for shrinking (like linear when enlarging)."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.warp_interpolation"),
+            "Interpolation",
+            "How a warped pixel is computed.",
+            vec![
+                EnumVariant::new(VariantId::from_static("nearest"), "Nearest").with_description("The nearest pixel; keeps values exactly."),
+                EnumVariant::new(VariantId::from_static("linear"), "Linear").with_description("Bilinear: the 2 × 2 neighbourhood."),
+                EnumVariant::new(VariantId::from_static("cubic"), "Cubic").with_description("Bicubic: the 4 × 4 neighbourhood."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.distance_metric"),
+            "Distance Metric",
+            "How distances are measured.",
+            vec![
+                EnumVariant::new(VariantId::from_static("euclidean"), "Euclidean").with_description("Straight-line distance."),
+                EnumVariant::new(VariantId::from_static("city_block"), "City Block").with_description("|dx| + |dy|."),
+                EnumVariant::new(VariantId::from_static("chessboard"), "Chessboard").with_description("max(|dx|, |dy|)."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.distance_mask"),
+            "Distance Mask",
+            "The mask used to approximate distances.",
+            vec![
+                EnumVariant::new(VariantId::from_static("mask_3"), "3 × 3").with_description("Fast approximation."),
+                EnumVariant::new(VariantId::from_static("mask_5"), "5 × 5").with_description("Closer approximation."),
+                EnumVariant::new(VariantId::from_static("precise"), "Precise").with_description("Exact Euclidean distance (Felzenszwalb); with Euclidean only."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.colour_channel"),
+            "Channel",
+            "A channel of a colour image (red first, as OpenVision stores it).",
+            vec![
+                EnumVariant::new(VariantId::from_static("red"), "Red").with_description("The first channel."),
+                EnumVariant::new(VariantId::from_static("green"), "Green").with_description("The second channel."),
+                EnumVariant::new(VariantId::from_static("blue"), "Blue").with_description("The third channel."),
+                EnumVariant::new(VariantId::from_static("alpha"), "Alpha").with_description("The fourth channel of rgba8 images."),
+            ],
+        ));
         registrar.register_node(
             NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.gaussian_blur"), "Gaussian Blur")
                 .with_description("Smooths the image with a Gaussian kernel (OpenCV `cv::GaussianBlur`). Same size, format, frame and source as the input.")
@@ -498,7 +1126,7 @@ mod native {
                         .advanced()
                         .with_description("How pixels outside the image are taken."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_gaussian_blur),
         );
@@ -513,7 +1141,7 @@ mod native {
                         .with_range(Some(3.0), Some(255.0))
                         .with_description("Width and height of the neighbourhood; odd. Above 5 only 8-bit images are accepted."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_median_blur),
         );
@@ -534,7 +1162,7 @@ mod native {
                         .advanced()
                         .with_description("How pixels outside the image are taken."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_box_blur),
         );
@@ -567,7 +1195,7 @@ mod native {
                         .advanced()
                         .with_description("How pixels outside the image are taken."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_bilateral_filter),
         );
@@ -593,7 +1221,7 @@ mod native {
                         .with_default(Literal::String("binary".into()))
                         .with_description("What becomes of pixels above and at or below the threshold."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_threshold),
         );
@@ -624,7 +1252,7 @@ mod native {
                         .with_default(Literal::String("binary".into()))
                         .with_description("Which side becomes 255."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_adaptive_threshold),
         );
@@ -651,7 +1279,7 @@ mod native {
                         .advanced()
                         .with_description("How many times the erosion is applied."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_erode),
         );
@@ -678,7 +1306,7 @@ mod native {
                         .advanced()
                         .with_description("How many times the dilation is applied."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_dilate),
         );
@@ -710,7 +1338,7 @@ mod native {
                         .advanced()
                         .with_description("How many times erosion and dilation are each applied."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_morphology),
         );
@@ -750,7 +1378,7 @@ mod native {
                         .advanced()
                         .with_description("How pixels outside the image are taken."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image of the input's size, frame and source."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_sobel),
         );
@@ -778,7 +1406,7 @@ mod native {
                         .advanced()
                         .with_description("How pixels outside the image are taken."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image of the input's size, frame and source."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_laplacian),
         );
@@ -787,7 +1415,7 @@ mod native {
                 .with_description("Spreads the gray levels so that their histogram is about flat (OpenCV `cv::equalizeHist`). gray8 only; same size, frame and source as the input.")
                 .with_category("OpenCV/Intensity")
                 .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8; others are refused (unsupported-pixel-format)."))
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_equalize_histogram),
         );
@@ -801,7 +1429,7 @@ mod native {
                         .with_default(Literal::String("binary".into()))
                         .with_description("Which side becomes 255."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format, size, frame and source as the input."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
                 .with_output(OutputDefinition::new(PortId::from_static("threshold"), "Threshold", core_types::FLOAT).with_description("The level Otsu's method chose; pixels strictly above it are above."))
                 ,
             stateless(opencv_imgproc_otsu_threshold),
@@ -829,7 +1457,7 @@ mod native {
                         .advanced()
                         .with_description("How pixels outside the image are taken."),
                 )
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image of the input's size, frame and source."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_scharr),
         );
@@ -838,7 +1466,7 @@ mod native {
                 .with_description("Luma of a colour image (OpenCV `cv::cvtColor` with COLOR_RGB2GRAY or COLOR_RGBA2GRAY: 0.299 R + 0.587 G + 0.114 B, alpha ignored). The channel order is the image's (red first), stated explicitly to OpenCV. A gray8 image of the input's size, frame and source.")
                 .with_category("OpenCV/Colour")
                 .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: rgb8, rgba8; others are refused (unsupported-pixel-format)."))
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray8 image of the input's size, frame and source."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray8 image, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_rgb_to_gray),
         );
@@ -847,9 +1475,469 @@ mod native {
                 .with_description("Repeats the gray value in the red, green and blue channels (OpenCV `cv::cvtColor` with COLOR_GRAY2RGB). An rgb8 image of the input's size, frame and source.")
                 .with_category("OpenCV/Colour")
                 .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8; others are refused (unsupported-pixel-format)."))
-                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A rgb8 image of the input's size, frame and source."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A rgb8 image, of the input's size, frame and source."))
                 ,
             stateless(opencv_imgproc_gray_to_rgb),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.add"), "Add (OpenCV)")
+                .with_description("Adds two images pixel by pixel (OpenCV `cv::add`); 8- and 16-bit results saturate at the format's maximum, gray32f is exact. rgba8 is not accepted: the alpha channels would be added too.")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_add),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.subtract"), "Subtract (OpenCV)")
+                .with_description("Image minus Other pixel by pixel (OpenCV `cv::subtract`); 8- and 16-bit results saturate at 0, gray32f keeps negative values. Use Absolute Difference for a distance between images.")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_subtract),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.absolute_difference"), "Absolute Difference")
+                .with_description("|Image − Other| pixel by pixel (OpenCV `cv::absdiff`): how much two aligned images differ, for golden-image comparison.")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_absolute_difference),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.minimum"), "Minimum (OpenCV)")
+                .with_description("The smaller of two pixels, per channel (OpenCV `cv::min`).")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_minimum),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.maximum"), "Maximum (OpenCV)")
+                .with_description("The larger of two pixels, per channel (OpenCV `cv::max`).")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_maximum),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.weighted_sum"), "Weighted Sum")
+                .with_description("Alpha × Image + Beta × Other + Gamma pixel by pixel (OpenCV `cv::addWeighted`), saturated for 8- and 16-bit images: blending and averaging.")
+                .with_category("OpenCV/Arithmetic")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("alpha"), "Alpha", core_types::FLOAT)
+                        .with_default(Literal::Float(0.5))
+                        .with_range(Some(-1000.0), Some(1000.0))
+                        .with_description("Weight of Image."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("beta"), "Beta", core_types::FLOAT)
+                        .with_default(Literal::Float(0.5))
+                        .with_range(Some(-1000.0), Some(1000.0))
+                        .with_description("Weight of Other."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("gamma"), "Gamma", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .advanced()
+                        .with_description("Added to every sum."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_weighted_sum),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.bitwise_and"), "Bitwise And")
+                .with_description("The bits set in both pixels (OpenCV `cv::bitwise_and`): with gray8 masks (0/255), the intersection of two masks.")
+                .with_category("OpenCV/Bitwise")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_bitwise_and),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.bitwise_or"), "Bitwise Or")
+                .with_description("The bits set in either pixel (OpenCV `cv::bitwise_or`): with masks, their union.")
+                .with_category("OpenCV/Bitwise")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_bitwise_or),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.bitwise_xor"), "Bitwise Xor")
+                .with_description("The bits set in exactly one pixel (OpenCV `cv::bitwise_xor`): with masks, where they differ.")
+                .with_category("OpenCV/Bitwise")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(InputDefinition::new(PortId::from_static("other"), "Other", core_types::IMAGE).with_description("The second image. Same format, size and placement as Image (format-mismatch, size-mismatch, frame-mismatch)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_bitwise_xor),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.bitwise_not"), "Bitwise Not")
+                .with_description("Inverts every bit (OpenCV `cv::bitwise_not`): 255 − value for 8-bit images; with a mask, its complement.")
+                .with_category("OpenCV/Bitwise")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_bitwise_not),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.in_range"), "In Range")
+                .with_description("A gray8 mask: 255 where Lower ≤ value ≤ Upper, 0 elsewhere (OpenCV `cv::inRange`), of the input's size, frame and source.")
+                .with_category("OpenCV/Thresholding")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("lower"), "Lower", core_types::FLOAT)
+                        .with_default(Literal::Float(50.0))
+                        .with_range(Some(-1000000000000.0), Some(1000000000000.0))
+                        .with_description("The smallest value inside the range."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("upper"), "Upper", core_types::FLOAT)
+                        .with_default(Literal::Float(150.0))
+                        .with_range(Some(-1000000000000.0), Some(1000000000000.0))
+                        .with_description("The largest value inside the range."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray8 image, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_in_range),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.scale_offset"), "Scale and Offset")
+                .with_description("Scale × value + Offset for every pixel and channel (contrast and brightness; OpenCV `cv::addWeighted` with the image once), saturated for 8- and 16-bit images, exact for gray32f.")
+                .with_category("OpenCV/Intensity")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("scale"), "Scale", core_types::FLOAT)
+                        .with_default(Literal::Float(1.0))
+                        .with_range(Some(-1000.0), Some(1000.0))
+                        .with_description("Multiplies every value (contrast)."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("offset"), "Offset", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Added after scaling (brightness)."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_scale_offset),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.gamma"), "Gamma Correction")
+                .with_description("255 × (value / 255)^Gamma for every 8-bit value, through a lookup table (OpenCV `cv::LUT`). Gamma below 1 brightens dark tones, above 1 darkens them.")
+                .with_category("OpenCV/Intensity")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("gamma"), "Gamma", core_types::FLOAT)
+                        .with_default(Literal::Float(1.0))
+                        .with_range(Some(0.01), Some(100.0))
+                        .with_description("The exponent."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_gamma),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.normalize_range"), "Normalize Range")
+                .with_description("Maps the image's minimum to Low and its maximum to High linearly (OpenCV `cv::normalize` with NORM_MINMAX), same format (saturated for integer formats). A uniform image becomes Low. The mapping depends on the whole image.")
+                .with_category("OpenCV/Intensity")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("low"), "Low", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000000000.0), Some(1000000000000.0))
+                        .with_description("The new minimum."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("high"), "High", core_types::FLOAT)
+                        .with_default(Literal::Float(255.0))
+                        .with_range(Some(-1000000000000.0), Some(1000000000000.0))
+                        .with_description("The new maximum."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_normalize_range),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.extract_channel"), "Extract Channel")
+                .with_description("One channel of a colour image as a gray8 image (OpenCV `cv::extractChannel`); channels are named in OpenVision's order (red first).")
+                .with_category("OpenCV/Colour")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("channel"), "Channel", TypeId::from_static("opencv.colour_channel"))
+                        .with_default(Literal::String("red".into()))
+                        .with_description("Which channel; alpha only for rgba8 images."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray8 image, of the input's size, frame and source."))
+                ,
+            stateless(opencv_core_extract_channel),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.count_non_zero"), "Count Non-Zero")
+                .with_description("The number of pixels whose value is not 0 (OpenCV `cv::countNonZero`): the area of a mask in pixels.")
+                .with_category("OpenCV/Statistics")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("count"), "Count", core_types::INT).with_description("Pixels that are not 0."))
+                ,
+            stateless(opencv_core_count_non_zero),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.mean"), "Mean (OpenCV)")
+                .with_description("The mean value of a single-channel image (OpenCV `cv::mean`).")
+                .with_category("OpenCV/Statistics")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("mean"), "Mean", core_types::FLOAT).with_description("The mean of all pixels."))
+                ,
+            stateless(opencv_core_mean),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.min_max"), "Minimum and Maximum")
+                .with_description("The smallest and largest value of a single-channel image (OpenCV `cv::minMaxLoc`).")
+                .with_category("OpenCV/Statistics")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32s, gray32f; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("min"), "Minimum", core_types::FLOAT).with_description("The smallest value."))
+                .with_output(OutputDefinition::new(PortId::from_static("max"), "Maximum", core_types::FLOAT).with_description("The largest value."))
+                ,
+            stateless(opencv_core_min_max),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.flip"), "Flip (OpenCV)")
+                .with_description("Mirrors the image (OpenCV `cv::flip`). The result stays in the input's frame, placed so that every pixel is where it was: overlays and measurements line up with the original.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("axis"), "Axis", TypeId::from_static("opencv.flip_axis"))
+                        .with_default(Literal::String("horizontal".into()))
+                        .with_description("How to mirror."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_core_flip),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.core.rotate_90"), "Rotate by 90°")
+                .with_description("Rotates the image by a multiple of 90 degrees (OpenCV `cv::rotate`), without resampling. The result is placed in the input's frame where its pixels came from.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8, gray32s; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("rotation"), "Rotation", TypeId::from_static("opencv.rotation"))
+                        .with_default(Literal::String("clockwise_90".into()))
+                        .with_description("Which rotation."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_core_rotate_90),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.pyramid_down"), "Pyramid Down")
+                .with_description("Gaussian-smooths and halves the image (OpenCV `cv::pyrDown`; (width + 1) / 2 × (height + 1) / 2). Placed in the input's frame: pixel i of the result is centred on pixel 2i of the input.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_imgproc_pyramid_down),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.pyramid_up"), "Pyramid Up")
+                .with_description("Doubles the image and Gaussian-smooths it (OpenCV `cv::pyrUp`). Placed in the input's frame: pixel 2i of the result is centred on pixel i of the input.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_imgproc_pyramid_up),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.resize"), "Resize (OpenCV)")
+                .with_description("Resamples the image to Width × Height (OpenCV `cv::resize`, pixel centres aligned). The result stays in the input's frame, scaled so that it covers the same area; a calibration keeps describing the frame.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                        .with_default(Literal::Int(12))
+                        .with_range(Some(1.0), Some(65536.0))
+                        .with_description("The new width in pixels."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                        .with_default(Literal::Int(8))
+                        .with_range(Some(1.0), Some(65536.0))
+                        .with_description("The new height in pixels."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("interpolation"), "Interpolation", TypeId::from_static("opencv.interpolation"))
+                        .with_default(Literal::String("linear".into()))
+                        .with_description("How new pixels are computed."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_imgproc_resize),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.rotate_about_centre"), "Rotate About Centre")
+                .with_description("Rotates (and scales) the image about its centre by any angle (OpenCV `cv::warpAffine` with `getRotationMatrix2D`), keeping its size: corners leave the image and new areas are filled by the border policy. Placed in the input's frame where its pixels came from.")
+                .with_category("OpenCV/Geometry")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8, rgba8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("angle"), "Angle", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-360.0), Some(360.0))
+                        .with_description("Degrees, counter-clockwise on screen (OpenCV's convention)."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("scale"), "Scale", core_types::FLOAT)
+                        .with_default(Literal::Float(1.0))
+                        .with_range(Some(0.001), Some(1000.0))
+                        .advanced()
+                        .with_description("Scale factor about the centre."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("interpolation"), "Interpolation", TypeId::from_static("opencv.warp_interpolation"))
+                        .with_default(Literal::String("linear".into()))
+                        .with_description("How new pixels are computed."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("border"), "Border", TypeId::from_static("opencv.border"))
+                        .with_default(Literal::String("constant".into()))
+                        .advanced()
+                        .with_description("How areas outside the input are filled (constant: 0)."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
+                ,
+            stateless(opencv_imgproc_rotate_about_centre),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.convolve_3x3"), "Convolve 3 × 3")
+                .with_description("Correlates the image with a 3 × 3 kernel given by its nine weights, row by row (OpenCV `cv::filter2D`); the result keeps the format (saturated for 8- and 16-bit images). The default kernel is the identity. Larger kernels need a matrix input (planned).")
+                .with_category("OpenCV/Filtering")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k00"), "Weight 0,0", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 0, column 0."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k01"), "Weight 0,1", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 0, column 1."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k02"), "Weight 0,2", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 0, column 2."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k10"), "Weight 1,0", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 1, column 0."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k11"), "Weight 1,1", core_types::FLOAT)
+                        .with_default(Literal::Float(1.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 1, column 1."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k12"), "Weight 1,2", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 1, column 2."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k20"), "Weight 2,0", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 2, column 0."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k21"), "Weight 2,1", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 2, column 1."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("k22"), "Weight 2,2", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .with_description("Kernel weight at row 2, column 2."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("offset"), "Offset", core_types::FLOAT)
+                        .with_default(Literal::Float(0.0))
+                        .with_range(Some(-1000000.0), Some(1000000.0))
+                        .advanced()
+                        .with_description("Added to every result."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("border"), "Border", TypeId::from_static("opencv.border"))
+                        .with_default(Literal::String("reflect_101".into()))
+                        .advanced()
+                        .with_description("How pixels outside the image are taken."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_imgproc_convolve_3x3),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.clahe"), "CLAHE")
+                .with_description("Contrast-limited adaptive histogram equalisation (OpenCV `cv::createCLAHE`): equalises each tile of a Tiles × Tiles grid with its histogram clipped at Clip Limit, then interpolates between tiles. Local contrast for uneven lighting.")
+                .with_category("OpenCV/Intensity")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("clip_limit"), "Clip Limit", core_types::FLOAT)
+                        .with_default(Literal::Float(2.0))
+                        .with_range(Some(0.0), Some(1000.0))
+                        .with_description("Contrast limit per tile (0: none)."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("tiles"), "Tiles", core_types::INT)
+                        .with_default(Literal::Int(8))
+                        .with_range(Some(1.0), Some(256.0))
+                        .with_description("Tiles along each side."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_imgproc_clahe),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.distance_transform"), "Distance Transform")
+                .with_description("For every non-zero pixel of a gray8 mask, the distance in pixels to the nearest zero pixel (OpenCV `cv::distanceTransform`), as a gray32f field of the input's size, frame and source; zero pixels are 0. Distances are in pixels of this image, not in frame units.")
+                .with_category("OpenCV/Segmentation")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("metric"), "Metric", TypeId::from_static("opencv.distance_metric"))
+                        .with_default(Literal::String("euclidean".into()))
+                        .with_description("How distances are measured."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("mask"), "Mask", TypeId::from_static("opencv.distance_mask"))
+                        .with_default(Literal::String("precise".into()))
+                        .advanced()
+                        .with_description("The approximation; precise needs the Euclidean metric."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("A gray32f image, of the input's size, frame and source."))
+                ,
+            stateless(opencv_imgproc_distance_transform),
         );
     }
 }

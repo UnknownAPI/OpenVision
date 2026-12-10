@@ -147,7 +147,9 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 
 | Code | Kind | Raised by | Meaning |
 | --- | --- | --- | --- |
-| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`) | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain |
+| `frame-mismatch` | invalid_input | geometry, transform, image and fixture nodes; session placements (`literal_overlays`, `move_handle`); OpenCV two-image nodes | inputs are in different coordinate frames, or a shape is not in the frame a transform maps from, or two transforms do not chain, or two images combined pixel by pixel are placed differently in their frame |
+| `format-mismatch` | invalid_input | OpenCV two-image nodes (`opencv.core.add`, `absolute_difference`, `bitwise_and` …) | the two images have different pixel formats; nothing is converted |
+| `size-mismatch` | invalid_input | OpenCV two-image nodes | the two images have different sizes; nothing is resampled |
 | `frame-unknown` | invalid_input | `std.frames.resolve` | the frame tree has no such frame |
 | `frame-unreachable` | invalid_input | `std.frames.resolve` | the two frames have no common ancestor |
 | `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
@@ -163,6 +165,9 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
 | `unsupported-pixel-format` | invalid_input | OpenCV nodes (`opencv.*`) | the image's pixel format is not one the node takes; it is never converted silently |
 | `invalid-kernel-size` | invalid_input | OpenCV nodes with odd kernels (`opencv.imgproc.gaussian_blur`, `median_blur`, `adaptive_threshold`, `sobel`, `laplacian`) | the kernel size is even |
+| `invalid-range` | invalid_input | `opencv.core.in_range` | Lower is above Upper |
+| `invalid-channel` | invalid_input | `opencv.core.extract_channel` | the alpha channel of an rgb8 image |
+| `invalid-distance-mask` | invalid_input | `opencv.imgproc.distance_transform` | the precise mask with a metric other than Euclidean |
 | `invalid-derivative-order` | invalid_input | `opencv.imgproc.sobel` | both orders are 0, an order is not below the kernel size, or above 2 with a kernel size of 1 |
 | `invalid-threshold` | invalid_input | `opencv.imgproc.canny` | a threshold is negative or not finite, or the low one is above the high one |
 | `invalid-aperture` | invalid_input | `opencv.imgproc.canny` | the Sobel aperture is not 3, 5 or 7 |

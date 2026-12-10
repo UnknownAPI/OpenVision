@@ -46,6 +46,43 @@ fn cpp_name(symbol: &str) -> Option<String> {
     Some(first.to_owned())
 }
 
+/// The C++ function each `sys` symbol calls, from the binding's C++ glue
+/// (`<module>.cpp` next to the bindings directory): the first
+/// `cv::<name>(` in the symbol's body, without the `cv::` prefix. Exact
+/// where the symbol is ambiguous (`cv_bitwise_and_const__…`).
+fn glue_names(cpp: &str) -> BTreeMap<String, String> {
+    let mut names = BTreeMap::new();
+    let mut current: Option<String> = None;
+    for line in cpp.lines() {
+        if !line.starts_with(['\t', ' ', '}', '/', '#']) {
+            current = line
+                .split('(')
+                .next()
+                .and_then(|head| head.rsplit([' ', '*', '&']).next())
+                .filter(|name| name.starts_with("cv_"))
+                .map(str::to_owned);
+            continue;
+        }
+        let Some(symbol) = &current else { continue };
+        if names.contains_key(symbol) {
+            continue;
+        }
+        let mut rest = line;
+        while let Some(at) = rest.find("cv::") {
+            let after = &rest[at + 4..];
+            let end = after
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == ':'))
+                .unwrap_or(after.len());
+            if after[end..].starts_with('(') && end > 0 {
+                names.insert(symbol.clone(), after[..end].to_owned());
+                break;
+            }
+            rest = after;
+        }
+    }
+    names
+}
+
 fn json_string(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
@@ -70,7 +107,7 @@ struct Module {
     classes: BTreeMap<String, BTreeSet<String>>,
 }
 
-fn read_module(text: &str) -> Module {
+fn read_module(text: &str, glue: &BTreeMap<String, String>) -> Module {
     let mut functions: BTreeMap<String, Function> = BTreeMap::new();
     let mut classes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let lines: Vec<&str> = text.lines().collect();
@@ -89,7 +126,18 @@ fn read_module(text: &str) -> Module {
                     l.find("sys::cv_")
                         .map(|at| l[at + 5..].split('(').next().unwrap_or_default().to_owned())
                 });
-            if let Some(name) = symbol.as_deref().and_then(cpp_name) {
+            let name = symbol.as_deref().and_then(|s| {
+                // The glue's name, when it extends what the symbol says
+                // (operators construct a `cv::MatExpr` first).
+                let guess = cpp_name(s)?;
+                Some(
+                    glue.get(s)
+                        .filter(|g| g.starts_with(&guess))
+                        .cloned()
+                        .unwrap_or(guess),
+                )
+            });
+            if let Some(name) = name {
                 let entry = functions.entry(name).or_default();
                 if rust.ends_with("_def") {
                     entry.defaults.insert(rust);
@@ -150,7 +198,14 @@ fn main() -> Result<(), String> {
             continue;
         }
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        modules.insert(name, read_module(&text));
+        // The C++ glue of the module, when present, names functions exactly.
+        let glue = bindings
+            .parent()
+            .map(|out| out.join(format!("{name}.cpp")))
+            .and_then(|cpp| fs::read_to_string(cpp).ok())
+            .map(|cpp| glue_names(&cpp))
+            .unwrap_or_default();
+        modules.insert(name, read_module(&text, &glue));
     }
     if modules.is_empty() {
         return Err(format!("no module bindings in {}", bindings.display()));

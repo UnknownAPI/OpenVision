@@ -87,9 +87,75 @@
   "operations": [
     {
       "module": "core",
+      "operation": "cartToPolar",
+      "status": "awaiting type",
+      "reason": "two outputs of a vector field; planned with gradient magnitude and direction"
+    },
+    {
+      "module": "core",
+      "operation": "dft",
+      "status": "awaiting type",
+      "reason": "complex spectra: needs a complex (two-channel float) image format"
+    },
+    {
+      "module": "core",
+      "operation": "gemm",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
       "operation": "getNumThreads",
       "status": "excluded",
       "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "idft",
+      "status": "awaiting type",
+      "reason": "complex spectra: needs a complex (two-channel float) image format"
+    },
+    {
+      "module": "core",
+      "operation": "invert",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "magnitude",
+      "status": "awaiting type",
+      "reason": "takes the two parts of a complex spectrum"
+    },
+    {
+      "module": "core",
+      "operation": "meanStdDev",
+      "status": "planned",
+      "reason": "two results per channel; next statistics template"
+    },
+    {
+      "module": "core",
+      "operation": "merge",
+      "status": "awaiting type",
+      "reason": "a variable number of image inputs: needs list-of-images inputs"
+    },
+    {
+      "module": "core",
+      "operation": "PCACompute",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "phase",
+      "status": "awaiting type",
+      "reason": "takes the two parts of a complex spectrum"
+    },
+    {
+      "module": "core",
+      "operation": "reduce",
+      "status": "awaiting type",
+      "reason": "row or column profiles as one-dimensional arrays"
     },
     {
       "module": "core",
@@ -114,6 +180,18 @@
       "operation": "setUseOptimized",
       "status": "excluded",
       "reason": "process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "solve",
+      "status": "awaiting type",
+      "reason": "general matrices: needs the Matrix type of M6-F"
+    },
+    {
+      "module": "core",
+      "operation": "split",
+      "status": "awaiting type",
+      "reason": "several image outputs from one node: needs a generator template for a variable number of outputs (Extract Channel covers one channel)"
     },
     {
       "module": "core",
@@ -255,9 +333,9 @@
     },
     {
       "module": "core",
-      "operation": "utils::fs",
+      "operation": "utils::fs::getCacheDirectoryForDownloads",
       "status": "excluded",
-      "reason": "a self-test helper of the binding generator, not an image operation"
+      "reason": "a file-system helper of OpenCV (download cache), not an image operation"
     },
     {
       "module": "core",
@@ -285,13 +363,67 @@
     },
     {
       "module": "core",
-      "operation": "utils::logging",
+      "operation": "utils::logging::getLogLevel",
       "status": "excluded",
-      "reason": "a self-test helper of the binding generator, not an image operation"
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
     },
     {
       "module": "core",
-      "operation": "utils::nested",
+      "operation": "utils::logging::getLogTagLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::getGlobalLogTag",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::replaceWriteLogMessage",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::replaceWriteLogMessageEx",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::writeLogMessage",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::internal::writeLogMessageEx",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::registerLogTag",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::setLogLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::logging::setLogTagLevel",
+      "status": "excluded",
+      "reason": "process-wide logging configuration; belongs to the host, not to a workflow node"
+    },
+    {
+      "module": "core",
+      "operation": "utils::nested::testEchoBooleanFunction",
       "status": "excluded",
       "reason": "a self-test helper of the binding generator, not an image operation"
     },
@@ -345,9 +477,33 @@
     },
     {
       "module": "imgproc",
+      "operation": "approxPolyDP",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "arcLength",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
       "operation": "arrowedLine",
       "status": "excluded",
       "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "boundingRect",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "calcHist",
+      "status": "awaiting type",
+      "reason": "histograms as arrays; OpenVision has its own histogram analysis (ov-session) for display"
     },
     {
       "module": "imgproc",
@@ -371,6 +527,36 @@
       "operation": "circle",
       "status": "excluded",
       "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "connectedComponents",
+      "status": "planned",
+      "reason": "M6-E segmentation: label maps (gray32s) with typed component results"
+    },
+    {
+      "module": "imgproc",
+      "operation": "connectedComponentsWithStats",
+      "status": "planned",
+      "reason": "M6-E segmentation: typed component statistics"
+    },
+    {
+      "module": "imgproc",
+      "operation": "contourArea",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "convexHull",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "convexityDefects",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
     },
     {
       "module": "imgproc",
@@ -404,9 +590,105 @@
     },
     {
       "module": "imgproc",
+      "operation": "findContours",
+      "status": "planned",
+      "reason": "M6-E contours: typed contour collections with hierarchy"
+    },
+    {
+      "module": "imgproc",
+      "operation": "fitEllipse",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "fitLine",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "floodFill",
+      "status": "planned",
+      "reason": "M6-E segmentation"
+    },
+    {
+      "module": "imgproc",
+      "operation": "getAffineTransform",
+      "status": "awaiting type",
+      "reason": "returns an affine matrix: Matrix type (M6-F)"
+    },
+    {
+      "module": "imgproc",
+      "operation": "getPerspectiveTransform",
+      "status": "awaiting type",
+      "reason": "returns a homography: Matrix type (M6-F)"
+    },
+    {
+      "module": "imgproc",
+      "operation": "grabCut",
+      "status": "planned",
+      "reason": "M6-E segmentation"
+    },
+    {
+      "module": "imgproc",
+      "operation": "HoughCircles",
+      "status": "planned",
+      "reason": "M6-G geometry results"
+    },
+    {
+      "module": "imgproc",
+      "operation": "HoughLines",
+      "status": "planned",
+      "reason": "M6-G geometry results"
+    },
+    {
+      "module": "imgproc",
+      "operation": "HuMoments",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
       "operation": "line",
       "status": "excluded",
       "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "matchShapes",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "matchTemplate",
+      "status": "planned",
+      "reason": "M6-F pattern matching"
+    },
+    {
+      "module": "imgproc",
+      "operation": "minAreaRect",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "minEnclosingCircle",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "moments",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
+    },
+    {
+      "module": "imgproc",
+      "operation": "pointPolygonTest",
+      "status": "planned",
+      "reason": "M6-E contour processing on typed geometry"
     },
     {
       "module": "imgproc",
@@ -425,6 +707,24 @@
       "operation": "rectangle",
       "status": "excluded",
       "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "imgproc",
+      "operation": "remap",
+      "status": "awaiting type",
+      "reason": "two coordinate maps as images: needs a map type and non-affine spatial mapping"
+    },
+    {
+      "module": "imgproc",
+      "operation": "warpPerspective",
+      "status": "awaiting type",
+      "reason": "a 3 × 3 homography input: needs the Matrix type (M6-F) and a projective spatial mapping (ImageSpatial is affine)"
+    },
+    {
+      "module": "imgproc",
+      "operation": "watershed",
+      "status": "planned",
+      "reason": "M6-E segmentation"
     }
   ]
 }

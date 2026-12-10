@@ -70,3 +70,50 @@ pub fn unknown_variant(port: &str, variant: &str) -> NodeError {
 pub fn invalid(code: &str, message: String) -> NodeError {
     NodeError::invalid_input(message).with_code(code.to_owned())
 }
+
+/// Two images an operation combines pixel by pixel must be the same pixels
+/// of the same place: the same format (`format-mismatch`), the same size
+/// (`size-mismatch`), and the same frame with the same pixel-to-frame map
+/// (`frame-mismatch`). Nothing is resampled or converted to make them fit.
+pub fn require_aligned(
+    a: &ov_core::Image,
+    b: &ov_core::Image,
+    node: &str,
+) -> Result<(), NodeError> {
+    if a.format() != b.format() {
+        return Err(NodeError::invalid_input(format!(
+            "{node} combines images of one format, not {} and {}",
+            a.format(),
+            b.format()
+        ))
+        .with_code("format-mismatch"));
+    }
+    if (a.width(), a.height()) != (b.width(), b.height()) {
+        return Err(NodeError::invalid_input(format!(
+            "{node} combines images of one size, not {}×{} and {}×{}",
+            a.width(),
+            a.height(),
+            b.width(),
+            b.height()
+        ))
+        .with_code("size-mismatch"));
+    }
+    let same_place = a.frame() == b.frame()
+        && [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)].iter().all(|&(x, y)| {
+            let (p, q) = (
+                a.spatial().pixel_to_frame(x, y),
+                b.spatial().pixel_to_frame(x, y),
+            );
+            (p.0 - q.0).abs() <= 1e-9 && (p.1 - q.1).abs() <= 1e-9
+        });
+    if !same_place {
+        return Err(NodeError::invalid_input(format!(
+            "{node} combines images whose pixels are the same places, but one is in frame `{}` and \
+             the other in `{}` (or they are placed differently); resample one onto the other first",
+            a.frame(),
+            b.frame()
+        ))
+        .with_code("frame-mismatch"));
+    }
+    Ok(())
+}

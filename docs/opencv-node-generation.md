@@ -69,6 +69,33 @@ matrix. Only `{lower_case_identifier}` is a placeholder; other braces are
 Rust code. Several nodes may share one operation (a fixed and an automatic
 threshold); the coverage report lists them all.
 
+## Further mechanisms
+
+| Field | Effect | Used by |
+| --- | --- | --- |
+| `second_input` | a second image port (`src2` in the call), lent like the first; both must have the same format, size and placement in one frame (`require_aligned`: `format-mismatch`, `size-mismatch`, `frame-mismatch`); nothing is converted or resampled | arithmetic, bitwise |
+| `geometry` | an `Affine2` expression from output pixel coordinates to input ones (`w`, `h`, `ow`, `oh` are the sizes); the result keeps the input's frame and source and is placed by `ImageSpatial::resampled`, so overlays and measurements line up with the original | flip, rotate, pyramids, resize, rotation about the centre |
+| `results` | Float, Int or Bool outputs computed from locals after the call (`returned` is the call's own result) | Otsu's level, statistics |
+| `image_output: false` | the node only measures | Count Non-Zero, Mean, Minimum and Maximum |
+| `limits` | what of the operation the node leaves out; the report lists the operation as "generated, partial" with it | 3 × 3 convolution, colour conversions, statistics |
+
+Generated tests follow the mechanisms: two-image nodes are run with a
+second image and refuse a second image of another size, frame, placement
+or format; geometric nodes must put an off-centre bright square back where
+it was in the frame (within a pixel; replacing a flip's mapping by the
+identity fails it); measuring nodes report the expected values on a
+uniform image.
+
+## Statuses in coverage.json
+
+`supported`, `custom adapter`, `partial`, `awaiting type` (needs a value
+type or generator template OpenVision does not have yet: complex spectra,
+matrices, variable outputs), `planned` (scheduled in a named increment),
+`platform-specific`, `unavailable`, `excluded`. Every status but
+`supported` needs a reason; unknown statuses are refused. Modules that are
+in the OpenCV build but not bound by the `opencv` crate are listed in the
+report as awaiting binding.
+
 ## What the generator refuses
 
 The generator checks a specification before generating anything
