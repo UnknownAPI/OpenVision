@@ -131,8 +131,45 @@ Findings:
 - Choosing the level count from the image size as well is an open
   improvement.
 
+## Geometric matching: evaluation
+
+Roadmap M6 row 38 asks for an edge-based matcher where one is justified.
+OpenCV's generalized Hough transform (`cv::GeneralizedHoughGuil`: edge
+points voting for position, rotation and scale) was evaluated against
+`find_pattern` with `crates/ov-opencv/examples/geometric_eval.rs`. The
+bracket was searched over the full turn at 1° steps, at 33° and
+(241.6, 132.3) in a 400 × 300 image, under five conditions. Release build,
+Windows, OpenCV 4.14.0, 2026-12-10. The best Guil result over four
+threshold settings (Canny 20/60 to 50/150, position votes 20–100, angle
+votes 200–2 000) is shown:
+
+| Condition | NCC (find_pattern) | Generalized Hough (Guil), best setting |
+| --- | --- | --- |
+| nominal | found, 0.19 px, 0.15°, 101 ms | 1.12 px, 3.00° (never closer), 5 ms |
+| uneven lighting (×0.45 to ×1.25) | found, 0.09 px, 0.33°, 97 ms | 1.20 px, 3.00°, 4 ms |
+| contrast reversed | not found (score below 0.5) | not found, or 18.5 px off |
+| about 40 % occluded | found, 0.31 px, 1.38°, score 0.69 | not found, or 52 px off |
+| clutter (bars and a disc) | found, 0.19 px, 0.15° | strongest vote on a distractor, 188 px off, at every setting |
+
+Decision: OpenCV's generalized Hough transform is not added as a node.
+- It is about 20× faster here.
+- But its angle is quantised (3° off at a 1° step), with no subpixel
+  refinement.
+- It found nothing under occlusion and took a distractor in clutter at
+  every setting.
+- Like NCC, it depends on edge polarity.
+
+The coverage manifest lists `GeneralizedHoughGuil` and
+`GeneralizedHoughBallard` as excluded with this reason.
+
+What the evaluation does show is where NCC is weak: contrast reversal,
+and a score that drops under occlusion (0.69 here). A matcher that scores
+the agreement of gradient directions, ignoring their sign, is the
+justified next step for those cases. It is not implemented in M6.
+
 ## Not yet
 
-- A geometric (edge-based) matcher.
+- A gradient-direction (polarity-invariant) matcher; see the evaluation
+  above.
 - Desktop authoring of a pattern model.
 - An automatic level count that takes the image size into account.

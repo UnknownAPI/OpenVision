@@ -1167,7 +1167,16 @@
       "overloads": 0
     },
     "imgproc": {
-      "class_status": {},
+      "class_status": {
+        "GeneralizedHoughBallard": {
+          "reason": "translation only; its rotation-aware variant GeneralizedHoughGuil was evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher",
+          "status": "excluded"
+        },
+        "GeneralizedHoughGuil": {
+          "reason": "evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher",
+          "status": "excluded"
+        }
+      },
       "classes": 8,
       "function_status": {
         "Canny": {

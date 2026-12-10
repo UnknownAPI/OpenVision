@@ -64,7 +64,11 @@ Option 3 for M6.
 - The per-pose rotated templates are derived at matching time. That is
   cheap next to the correlation itself.
 - A geometric (edge-based) matcher can produce the same `std.pattern_match`.
-  It is evaluated separately (roadmap M6 row 38).
+  OpenCV's generalized Hough transform was evaluated and not adopted. It
+  was quantised to 3°, failed under occlusion and took a distractor in
+  clutter (docs/pattern-matching.md, "Geometric matching: evaluation"). A
+  gradient-direction matcher remains the candidate for contrast reversal
+  and occlusion.
 
 ## Open questions
 
