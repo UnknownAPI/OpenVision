@@ -22,6 +22,7 @@ fn workspace(name: &str) -> PathBuf {
         "vision-studio",
         "raster-overlays",
         "inspection-outcomes",
+        "multi-component",
         "opencv-edges",
     ] {
         let to = root.join(example);
@@ -1334,4 +1335,66 @@ fn an_agent_sees_whether_opencv_is_available_and_runs_its_nodes() {
         );
     }
     assert_eq!(std::fs::read(root.join(path)).unwrap(), before);
+}
+
+#[test]
+fn an_agent_finds_blob_analysis_and_reads_one_result_per_component() {
+    let root = workspace("components");
+    let mut s = service(&root, Permission::Run);
+    // Discoverable by what it does, with its types described.
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "blob"}),
+    );
+    let ids: Vec<&str> = found["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap())
+        .collect();
+    assert!(ids.contains(&"std.segment.blobs"), "{ids:?}");
+    let types = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "types", "query": "blob"}),
+    );
+    assert!(types.to_string().contains("std.blob"), "{types}");
+
+    let doc = open(&mut s, "multi-component/multi_component.ovflow.json");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "defects.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["valid_inspection"], true);
+    assert_eq!(
+        run["outputs"]["outcomes"]["value"]["items"],
+        json!(["good", "bad", "to_clean", "unknown"]),
+        "{}",
+        run["outputs"]
+    );
+    assert_eq!(run["outputs"]["part_outcome"]["value"], "bad");
+    // Each component result is a structure an agent can read field by field.
+    let components = run["outputs"]["components"]["value"].to_string();
+    assert!(components.contains("hole_centred"), "{components}");
+    assert!(!run["spatial"]["overlays"].as_array().unwrap().is_empty());
+
+    let suite = call(
+        &mut s,
+        "run_tests",
+        json!({"path": "multi-component/multi_component.ovtest.json"}),
+    );
+    assert_eq!(suite["passed"], true, "{suite}");
+    let report = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "multi-component/carriers.ovdata.json",
+               "input": "image_path", "outcome": "part_outcome"}),
+    )["report"]
+        .clone();
+    assert_eq!(report["counts"]["invalid"], 1, "{report}");
+    assert_eq!(report["counts"]["by_outcome"]["bad"], 3, "{report}");
+    assert_eq!(report["counts"]["by_outcome"]["good"], 1, "{report}");
 }

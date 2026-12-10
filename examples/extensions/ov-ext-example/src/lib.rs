@@ -6,6 +6,7 @@
 
 pub mod annulus;
 pub mod check;
+pub mod component_result;
 pub mod contrast;
 pub mod dimensions;
 pub mod force;

@@ -1249,6 +1249,124 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Inspection/Example",
+        "description": "The fields of a Component Result.",
+        "display_name": "Component Result Fields",
+        "id": "example.component_result.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Component Result",
+            "id": "value",
+            "type": "example.component_result"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The component's region, measured in the image frame.",
+            "display_name": "Blob",
+            "id": "blob",
+            "type": "std.blob"
+          },
+          {
+            "description": "The outcome's identifier.",
+            "display_name": "Outcome",
+            "id": "outcome",
+            "type": "core.string"
+          },
+          {
+            "description": "Length and width within tolerance.",
+            "display_name": "Size OK",
+            "id": "size_ok",
+            "type": "core.bool"
+          },
+          {
+            "description": "The hole is at the component's centre (checked through its fixture).",
+            "display_name": "Hole Centred",
+            "id": "hole_centred",
+            "type": "core.bool"
+          },
+          {
+            "description": "Enclosed dark spots besides the hole (dirt on the surface).",
+            "display_name": "Extra Holes",
+            "id": "extra_holes",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Inspection/Example",
+        "description": "Builds a Component Result from its fields.",
+        "display_name": "Make Component Result",
+        "id": "example.component_result.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The component's region, measured in the image frame.",
+            "display_name": "Blob",
+            "id": "blob",
+            "type": "std.blob"
+          },
+          {
+            "default": null,
+            "description": "The outcome's identifier.",
+            "display_name": "Outcome",
+            "id": "outcome",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "Length and width within tolerance.",
+            "display_name": "Size OK",
+            "id": "size_ok",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "The hole is at the component's centre (checked through its fixture).",
+            "display_name": "Hole Centred",
+            "id": "hole_centred",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "Enclosed dark spots besides the hole (dirt on the surface).",
+            "display_name": "Extra Holes",
+            "id": "extra_holes",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Component Result",
+            "id": "value",
+            "type": "example.component_result"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image/Example",
         "description": "Local contrast of an 8-bit gray image (largest difference to the right and lower neighbour), drawn as a raster overlay.",
         "display_name": "Contrast Map",
@@ -2337,6 +2455,411 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Segmentation",
+        "description": "The fields of a Blob.",
+        "display_name": "Blob Fields",
+        "id": "std.blob.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Blob",
+            "id": "value",
+            "type": "std.blob"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The region's value in its label image.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.int"
+          },
+          {
+            "description": "Pixels of the region in its label image: a count, not an area.",
+            "display_name": "Pixel Count",
+            "id": "pixel_count",
+            "type": "core.int"
+          },
+          {
+            "description": "The area the region's pixels cover in the frame (pixel count × the area of one pixel).",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.pixel_area"
+          },
+          {
+            "description": "The area inside the outer outline (through boundary pixel centres; holes included): smaller than Area by about half the perimeter, 0 for a line.",
+            "display_name": "Contour Area",
+            "id": "contour_area",
+            "type": "std.pixel_area"
+          },
+          {
+            "description": "The length of the outer outline through boundary pixel centres.",
+            "display_name": "Perimeter",
+            "id": "perimeter",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "The mean of the pixel centres.",
+            "display_name": "Centroid",
+            "id": "centroid",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The axis-aligned box around the pixel squares.",
+            "display_name": "Bounds",
+            "id": "bounds",
+            "type": "std.rectangle"
+          },
+          {
+            "description": "The smallest rectangle around the pixel squares; its width is the longer side.",
+            "display_name": "Oriented Bounds",
+            "id": "oriented_bounds",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "description": "The longer side of the oriented bounds.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "The shorter side of the oriented bounds.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "The direction of the principal axis of the pixel centres (second moments), between −90° and 90°.",
+            "display_name": "Orientation",
+            "id": "orientation",
+            "type": "std.angle"
+          },
+          {
+            "description": "Width over height (1 for a single point).",
+            "display_name": "Aspect Ratio",
+            "id": "aspect_ratio",
+            "type": "core.float"
+          },
+          {
+            "description": "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
+            "display_name": "Circularity",
+            "id": "circularity",
+            "type": "core.float"
+          },
+          {
+            "description": "The area of the convex hull of the pixel squares.",
+            "display_name": "Convex Area",
+            "id": "convex_area",
+            "type": "std.pixel_area"
+          },
+          {
+            "description": "Area over Convex Area: 1 if convex.",
+            "display_name": "Solidity",
+            "id": "solidity",
+            "type": "core.float"
+          },
+          {
+            "description": "Area over the area of Bounds.",
+            "display_name": "Extent",
+            "id": "extent",
+            "type": "core.float"
+          },
+          {
+            "description": "The diameter of a disc of the same Area.",
+            "display_name": "Equivalent Diameter",
+            "id": "equivalent_diameter",
+            "type": "std.pixel_length"
+          },
+          {
+            "description": "Enclosed pieces of other pixels (background or other labels).",
+            "display_name": "Holes",
+            "id": "holes",
+            "type": "core.int"
+          },
+          {
+            "description": "Whether a pixel lies on the edge of the label image: the region may be cut off.",
+            "display_name": "Touches Border",
+            "id": "touches_border",
+            "type": "core.bool"
+          },
+          {
+            "description": "The outer boundary through boundary pixel centres, in order.",
+            "display_name": "Outline",
+            "id": "outline",
+            "type": "std.polygon"
+          },
+          {
+            "description": "Mean of the intensity image over the region (none without one).",
+            "display_name": "Mean Intensity",
+            "id": "mean_intensity",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Smallest intensity.",
+            "display_name": "Min Intensity",
+            "id": "min_intensity",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Largest intensity.",
+            "display_name": "Max Intensity",
+            "id": "max_intensity",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Standard deviation of the intensity.",
+            "display_name": "Intensity Std. Dev.",
+            "id": "intensity_stddev",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Builds a Blob from its fields.",
+        "display_name": "Make Blob",
+        "id": "std.blob.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The region's value in its label image.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Pixels of the region in its label image: a count, not an area.",
+            "display_name": "Pixel Count",
+            "id": "pixel_count",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The area the region's pixels cover in the frame (pixel count × the area of one pixel).",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.pixel_area"
+          },
+          {
+            "default": null,
+            "description": "The area inside the outer outline (through boundary pixel centres; holes included): smaller than Area by about half the perimeter, 0 for a line.",
+            "display_name": "Contour Area",
+            "id": "contour_area",
+            "type": "std.pixel_area"
+          },
+          {
+            "default": null,
+            "description": "The length of the outer outline through boundary pixel centres.",
+            "display_name": "Perimeter",
+            "id": "perimeter",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "The mean of the pixel centres.",
+            "display_name": "Centroid",
+            "id": "centroid",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The axis-aligned box around the pixel squares.",
+            "display_name": "Bounds",
+            "id": "bounds",
+            "type": "std.rectangle"
+          },
+          {
+            "default": null,
+            "description": "The smallest rectangle around the pixel squares; its width is the longer side.",
+            "display_name": "Oriented Bounds",
+            "id": "oriented_bounds",
+            "type": "std.rotated_rectangle"
+          },
+          {
+            "default": null,
+            "description": "The longer side of the oriented bounds.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "The shorter side of the oriented bounds.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "The direction of the principal axis of the pixel centres (second moments), between −90° and 90°.",
+            "display_name": "Orientation",
+            "id": "orientation",
+            "type": "std.angle"
+          },
+          {
+            "default": null,
+            "description": "Width over height (1 for a single point).",
+            "display_name": "Aspect Ratio",
+            "id": "aspect_ratio",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
+            "display_name": "Circularity",
+            "id": "circularity",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The area of the convex hull of the pixel squares.",
+            "display_name": "Convex Area",
+            "id": "convex_area",
+            "type": "std.pixel_area"
+          },
+          {
+            "default": null,
+            "description": "Area over Convex Area: 1 if convex.",
+            "display_name": "Solidity",
+            "id": "solidity",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Area over the area of Bounds.",
+            "display_name": "Extent",
+            "id": "extent",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The diameter of a disc of the same Area.",
+            "display_name": "Equivalent Diameter",
+            "id": "equivalent_diameter",
+            "type": "std.pixel_length"
+          },
+          {
+            "default": null,
+            "description": "Enclosed pieces of other pixels (background or other labels).",
+            "display_name": "Holes",
+            "id": "holes",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Whether a pixel lies on the edge of the label image: the region may be cut off.",
+            "display_name": "Touches Border",
+            "id": "touches_border",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "The outer boundary through boundary pixel centres, in order.",
+            "display_name": "Outline",
+            "id": "outline",
+            "type": "std.polygon"
+          },
+          {
+            "default": null,
+            "description": "Mean of the intensity image over the region (none without one).",
+            "display_name": "Mean Intensity",
+            "id": "mean_intensity",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "Smallest intensity.",
+            "display_name": "Min Intensity",
+            "id": "min_intensity",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "Largest intensity.",
+            "display_name": "Max Intensity",
+            "id": "max_intensity",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "Standard deviation of the intensity.",
+            "display_name": "Intensity Std. Dev.",
+            "id": "intensity_stddev",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Blob",
+            "id": "value",
+            "type": "std.blob"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Measurement",
         "description": "The fields of a Calibration.",
         "display_name": "Calibration Fields",
@@ -2568,6 +3091,160 @@
             "display_name": "Colour map",
             "id": "color_map",
             "type": "std.color_map"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "The fields of a Contour.",
+        "display_name": "Contour Fields",
+        "id": "std.contour.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Contour",
+            "id": "value",
+            "type": "std.contour"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The contour's position in its collection.",
+            "display_name": "Index",
+            "id": "index",
+            "type": "core.int"
+          },
+          {
+            "description": "The index of the boundary around it (none at depth 0).",
+            "display_name": "Parent",
+            "id": "parent",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "0 for outermost boundaries.",
+            "display_name": "Depth",
+            "id": "depth",
+            "type": "core.int"
+          },
+          {
+            "description": "Whether it bounds a hole (odd depth).",
+            "display_name": "Hole",
+            "id": "hole",
+            "type": "core.bool"
+          },
+          {
+            "description": "The boundary through boundary pixel centres, in order.",
+            "display_name": "Outline",
+            "id": "outline",
+            "type": "std.polygon"
+          },
+          {
+            "description": "The area inside the outline (shoelace).",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.pixel_area"
+          },
+          {
+            "description": "The length of the closed outline.",
+            "display_name": "Length",
+            "id": "length",
+            "type": "std.pixel_length"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Builds a Contour from its fields.",
+        "display_name": "Make Contour",
+        "id": "std.contour.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The contour's position in its collection.",
+            "display_name": "Index",
+            "id": "index",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The index of the boundary around it (none at depth 0).",
+            "display_name": "Parent",
+            "id": "parent",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "0 for outermost boundaries.",
+            "display_name": "Depth",
+            "id": "depth",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Whether it bounds a hole (odd depth).",
+            "display_name": "Hole",
+            "id": "hole",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "The boundary through boundary pixel centres, in order.",
+            "display_name": "Outline",
+            "id": "outline",
+            "type": "std.polygon"
+          },
+          {
+            "default": null,
+            "description": "The area inside the outline (shoelace).",
+            "display_name": "Area",
+            "id": "area",
+            "type": "std.pixel_area"
+          },
+          {
+            "default": null,
+            "description": "The length of the closed outline.",
+            "display_name": "Length",
+            "id": "length",
+            "type": "std.pixel_length"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Contour",
+            "id": "value",
+            "type": "std.contour"
           }
         ],
         "type_params": [],
@@ -10349,6 +11026,54 @@
       ],
       "kind": "struct",
       "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The inspection of one component of a part: its region, the outcome the application defines (`good`, `bad`, `to_clean`, `unknown`) and the findings that led to it. A failed inspection has no result: it is invalid, never an outcome.",
+      "display_name": "Component Result",
+      "fields": [
+        {
+          "description": "The component's region, measured in the image frame.",
+          "display_name": "Blob",
+          "id": "blob",
+          "type": "std.blob"
+        },
+        {
+          "description": "The outcome's identifier.",
+          "display_name": "Outcome",
+          "id": "outcome",
+          "type": "core.string"
+        },
+        {
+          "description": "Length and width within tolerance.",
+          "display_name": "Size OK",
+          "id": "size_ok",
+          "type": "core.bool"
+        },
+        {
+          "description": "The hole is at the component's centre (checked through its fixture).",
+          "display_name": "Hole Centred",
+          "id": "hole_centred",
+          "type": "core.bool"
+        },
+        {
+          "description": "Enclosed dark spots besides the hole (dirt on the surface).",
+          "display_name": "Extra Holes",
+          "id": "extra_holes",
+          "type": "core.int"
+        }
+      ],
+      "id": "example.component_result",
+      "invariants": [],
+      "kind": "struct",
       "params": []
     },
     {

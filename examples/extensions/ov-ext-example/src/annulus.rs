@@ -262,6 +262,7 @@ impl Extension for ExampleSpatialExtension {
         registrar.register_struct_nodes(&definition, "Regions/Example")?;
         crate::shift::register(registrar)?;
         crate::check::register(registrar)?;
+        crate::component_result::register(registrar)?;
         registrar.register_agent_tool(describe_tool());
         registrar.register_overlay(
             OverlayDefinition::new(ANNULUS, |value| Ok(Ring::read(value)?.overlay()))

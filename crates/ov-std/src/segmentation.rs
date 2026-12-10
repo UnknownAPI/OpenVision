@@ -999,7 +999,7 @@ fn optional_float_type() -> Type {
     Type::optional(core_types::FLOAT.into())
 }
 
-pub(crate) fn register(r: &mut Registrar) {
+pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> {
     r.register_type(TypeDefinition::enumeration(
         CONNECTIVITY,
         "Connectivity",
@@ -1047,7 +1047,7 @@ pub(crate) fn register(r: &mut Registrar) {
     ));
     let len = || Type::from(PIXEL_LENGTH);
     let ar = || Type::from(PIXEL_AREA);
-    r.register_type(TypeDefinition::structure(
+    let blob = TypeDefinition::structure(
         BLOB,
         "Blob",
         "One region of a label image or mask, measured in the image's frame (frame units: \
@@ -1204,8 +1204,10 @@ pub(crate) fn register(r: &mut Registrar) {
                 "Standard deviation of the intensity.",
             ),
         ],
-    ));
-    r.register_type(TypeDefinition::structure(
+    );
+    r.register_type(blob.clone());
+    r.register_struct_nodes(&blob, CATEGORY)?;
+    let contour = TypeDefinition::structure(
         CONTOUR,
         "Contour",
         "A boundary of a region, closed, with its place in the hierarchy of boundaries: outer \
@@ -1254,7 +1256,9 @@ pub(crate) fn register(r: &mut Registrar) {
                 "The length of the closed outline.",
             ),
         ],
-    ));
+    );
+    r.register_type(contour.clone());
+    r.register_struct_nodes(&contour, CATEGORY)?;
     r.register_overlay(OverlayDefinition::new(BLOB, blob_overlay));
     r.register_overlay(OverlayDefinition::new(CONTOUR, contour_overlay));
     // A contour or a blob is usable wherever a polygon is: its outline.
@@ -1527,6 +1531,7 @@ pub(crate) fn register(r: &mut Registrar) {
         )),
         stateless(label_mask_node),
     );
+    Ok(())
 }
 
 fn range_input(id: &'static str, name: &str, default: f64, description: &str) -> InputDefinition {

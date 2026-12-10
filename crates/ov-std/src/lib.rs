@@ -62,7 +62,7 @@ impl Extension for StdExtension {
         overlays::register(registrar);
         drawing::register(registrar);
         raster_overlays::register(registrar);
-        segmentation::register(registrar);
+        segmentation::register(registrar)?;
         Ok(())
     }
 }

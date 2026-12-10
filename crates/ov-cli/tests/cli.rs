@@ -1814,3 +1814,26 @@ fn a_patch_applied_by_ov_is_not_silently_overwritten_by_a_session_save() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(saved["name"], "local edit");
 }
+
+// ------------------------------------------ the multi-component example
+
+#[test]
+fn the_multi_component_suite_passes_with_one_outcome_per_component() {
+    let suite = repo("examples/multi-component/multi_component.ovtest.json");
+    let output = ov(&["test", suite.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["cases"].as_array().unwrap().len(), 6);
+    let run = ov(&[
+        "run",
+        repo("examples/multi-component/multi_component.ovflow.json")
+            .to_str()
+            .unwrap(),
+        "--input",
+        "image_path=sizes.pgm",
+        "--json",
+    ]);
+    let report = stdout_json(&run);
+    assert!(run.status.success(), "{report:#}");
+    assert!(report.to_string().contains("hole_centred"), "{report:#}");
+}
