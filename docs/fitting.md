@@ -83,11 +83,90 @@ methods above. The expected shape is in the image's frame or a fixture's
   rectangle unless every side fits; **Side Status** says which did not.
 
 Caliper Width 0 shares the outline among the calipers; on curved shapes
-it is also limited so that a straight caliper across the arc biases the
-edge by at most 0.01 (a caliper of width w over an arc of radius ρ sees
-it w² / (24 ρ) further in; ρ is the circle's radius, the ellipse's
-smallest radius of curvature b² / a). Wider calipers, set explicitly,
-average more noise but carry this bias.
+it is also at most `sqrt(0.24 ρ)` (ρ: the circle's radius, the ellipse's
+smallest radius of curvature b² / a), which keeps a caliper local when
+the outline differs from the one expected. The calipers of Find Circle
+and Find Ellipse follow the expected outline (below), so wider calipers,
+set explicitly, average more noise without moving the edge.
+
+### Diameter bias
+
+The first precision example measured its 40 px hole 0.04–0.07 px small
+on every image. `crates/ov-std/examples/circle_bias.rs` renders disks
+by integrating the ideal outline over each pixel (32 × 32 samples, 8-bit)
+at 16 fractional centres per configuration and splits the error into the
+caliper stage (mean distance of the edge points from the true centre,
+minus the radius) and the fit stage (fitted radius minus that mean).
+
+Findings with straight calipers (Windows, release build, 2026-12-10):
+
+- the fit contributed nothing (`fit − points` 0.0000 on full circles,
+  RANSAC and least squares alike); the whole bias was in the calipers;
+- it did not depend on polarity, contrast, smoothing, sample step or the
+  subpixel method; it grew with the caliper width (radius 20: −0.029 px in
+  diameter at width 1, −0.048 at the default 2.19, −0.111 at 4, −0.346 at
+  8) and with 1 / r (−0.057 at r 5 with width 0.98);
+- two mechanisms, both geometric: (1) a straight band across an arc of
+  radius ρ sees the outline at lateral offset s moved s² / (2ρ) inward,
+  and the band's samples include both of its edges, so the mean of s² is
+  larger than the w² / 12 the earlier width rule assumed (−0.02 px in
+  radius at the default width, not −0.01); (2) every sample itself sees a
+  spread across of 1/4 px² — the pixel's area (1/12) and the bilinear
+  interpolation tent (1/6) — which moves the edge 1 / (8ρ) inward even on
+  a single line (−0.0076 px at r 20, −0.028 at r 5, matching the residual
+  at one sample across).
+
+The fix, general to any curved outline: Find Circle and Find Ellipse
+bend each caliper's samples to follow the expected outline. The bend is
+measured on the expected circle or ellipse itself (where lines at ±half
+the width cross it, `outline_bend`), so it holds for ellipses crossed
+obliquely and for both search directions; a sample at `s` across is
+read `bend · (s² + 1/4)` further along, and the edge point is reported
+on the caliper's centre line. Nothing is calibrated on the result: no
+offset, no dependence on the measured radius. Straight calipers (Find
+Line, Find Rectangle, `std.caliper.*`) are unchanged.
+
+After the fix (diameter error, mean and spread over 16 centres; the
+table is the harness's output):
+
+| Configuration | points − r | fit − points | diameter error | spread | found |
+| --- | --- | --- | --- | --- | --- |
+| baseline: dark hole r 20, sharp, defaults | +0.0019 | -0.0000 | +0.0038 | 0.0028 | 16/16 |
+| r 5 | -0.0028 | -0.0010 | -0.0075 | 0.0056 | 16/16 |
+| r 10 | -0.0021 | -0.0000 | -0.0043 | 0.0058 | 16/16 |
+| r 40 | -0.0004 | -0.0000 | -0.0008 | 0.0052 | 16/16 |
+| r 80 | +0.0014 | +0.0000 | +0.0028 | 0.0019 | 16/16 |
+| bright disk on dark | +0.0022 | -0.0000 | +0.0044 | 0.0028 | 16/16 |
+| low contrast (20 levels) | +0.0021 | -0.0000 | +0.0042 | 0.0039 | 16/16 |
+| blur σ 1 | +0.0006 | -0.0000 | +0.0013 | 0.0009 | 16/16 |
+| blur σ 2 | -0.0001 | -0.0000 | -0.0003 | 0.0017 | 16/16 |
+| noise σ 4 | +0.0028 | -0.0000 | +0.0055 | 0.0100 | 16/16 |
+| expected radius +0.7 | -0.0031 | +0.0000 | -0.0061 | 0.0016 | 16/16 |
+| expected radius −0.7 | -0.0002 | -0.0000 | -0.0005 | 0.0018 | 16/16 |
+| caliper width 1 | -0.0018 | -0.0001 | -0.0038 | 0.0021 | 16/16 |
+| caliper width 4 | +0.0008 | +0.0000 | +0.0015 | 0.0025 | 16/16 |
+| caliper width 8 | +0.0013 | -0.0000 | +0.0027 | 0.0025 | 16/16 |
+| sample step 0.25 | -0.0000 | -0.0000 | -0.0001 | 0.0020 | 16/16 |
+| sample step 1 | +0.0023 | -0.0000 | +0.0047 | 0.0036 | 16/16 |
+| smoothing 0 | +0.0038 | -0.0001 | +0.0075 | 0.0070 | 16/16 |
+| smoothing 2 | +0.0020 | -0.0000 | +0.0040 | 0.0019 | 16/16 |
+| subpixel parabola | +0.0016 | -0.0001 | +0.0030 | 0.0061 | 16/16 |
+| subpixel gaussian | +0.0015 | -0.0001 | +0.0029 | 0.0059 | 16/16 |
+| 8 calipers | +0.0006 | -0.0001 | +0.0011 | 0.0057 | 16/16 |
+| 128 calipers | -0.0013 | +0.0000 | -0.0027 | 0.0017 | 16/16 |
+| half arc (180°) | +0.0024 | +0.0016 | +0.0080 | 0.0132 | 16/16 |
+| quarter arc (90°) | -0.0013 | +0.0148 | +0.0268 | 0.0390 | 16/16 |
+| least squares fit | +0.0019 | -0.0000 | +0.0038 | 0.0028 | 16/16 |
+
+Remaining limits: on partial arcs the fit stage dominates (a 90° arc:
++0.027 ± 0.039 px) because radius and centre trade off along a short
+arc; optical blur of a real disk moves its 50 % contour inward by about
+σ² / (2r), which the renderer here (erf of the radial distance) does not
+model and the method does not correct, since it cannot know the optics.
+Regression test: `wide_calipers_on_a_small_hole_measure_its_diameter`
+(radius 12, default and 6 px wide calipers, within 0.03 px; 0.077 px
+small at the default width with straight calipers). Synthetic images:
+this is what the method computes, not the accuracy of a camera system.
 
 Every find tool also outputs the edge points, how many calipers found an
 edge and the calipers placed (as rotated rectangles in the image's frame,

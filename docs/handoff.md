@@ -298,8 +298,10 @@ Next:
 - **M6-G demonstration:** `examples/precision-measurement` (8 cases,
   ground truth, CLI suite in CI, MCP test, desktop scenario
   `e2e/measurement.mjs`, 21 checks on Windows with the profile plots).
-- **M6-G next:** the hole-diameter bias investigation (−0.04 to −0.07 px
-  on the example), the compact-geometry gate (ADR 0039) with find-tool
+- **Hole-diameter bias fixed:** radial calipers bend to the expected
+  outline (docs/fitting.md "Diameter bias", `examples/circle_bias.rs`);
+  the example's holes now within 0.01 px.
+- **M6-G next:** the compact-geometry gate (ADR 0039) with find-tool
   point lists, failure and frame cases of the find tools.
 - **Then:** M6-H inspection tools and the extension proof, M6-I
   demonstration and acceptance review.

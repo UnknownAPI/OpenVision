@@ -45,6 +45,9 @@ struct Spec {
     length: f64,
     width: f64,
     theta: f64,
+    /// How the samples across bend to follow the expected outline (see
+    /// `caliper::Placed::bend`); 0 for a straight outline.
+    bend: f64,
 }
 
 /// What a set of calipers found.
@@ -96,6 +99,7 @@ impl Common {
                 s.length,
                 s.width,
                 s.theta,
+                s.bend,
                 &self.probe,
             )?;
             if let Some((point, _)) = p.hit {
@@ -229,6 +233,7 @@ fn find_line(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             length: search,
             width,
             theta: normal,
+            bend: 0.0,
         })
         .collect();
     let found = common.run(&frame, &specs, ctx)?;
@@ -254,8 +259,53 @@ fn find_line(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
 
 // ------------------------------------------------------- circle and ellipse
 
+/// Where the line `q + d·u` crosses the ellipse (centre `c`, semi-axes
+/// `a`, `b`, rotated by `rotation`): the `u` nearest 0.
+fn crossing(c: P, a: f64, b: f64, rotation: f64, q: P, d: P) -> Option<f64> {
+    let (sin, cos) = rotation.sin_cos();
+    let local = |v: P| P {
+        x: cos * v.x + sin * v.y,
+        y: -sin * v.x + cos * v.y,
+    };
+    let (p, v) = (local(q.sub(c)), local(d));
+    let qa = (v.x / a).powi(2) + (v.y / b).powi(2);
+    let qb = 2.0 * (p.x * v.x / (a * a) + p.y * v.y / (b * b));
+    let qc = (p.x / a).powi(2) + (p.y / b).powi(2) - 1.0;
+    let disc = qb * qb - 4.0 * qa * qc;
+    if !(qa > 0.0 && disc >= 0.0) {
+        return None;
+    }
+    let root = disc.sqrt();
+    let (u1, u2) = ((-qb - root) / (2.0 * qa), (-qb + root) / (2.0 * qa));
+    Some(if u1.abs() <= u2.abs() { u1 } else { u2 })
+}
+
+/// How far along the expected outline lies at `s` across, as `bend · s²`:
+/// the curvature a straight caliper of half-width `h` would see, so that
+/// its samples can follow the outline instead of its chord. Measured on
+/// the outline itself, so it holds for a circle, an ellipse crossed
+/// obliquely and either search direction; 0 when the band is wider than
+/// the outline.
+fn outline_bend(ellipse: (P, f64, f64, f64), centre: P, theta: f64, h: f64) -> f64 {
+    if h <= 0.0 {
+        return 0.0;
+    }
+    let (c, a, b, rotation) = ellipse;
+    let d = P {
+        x: theta.cos(),
+        y: theta.sin(),
+    };
+    let n = P { x: -d.y, y: d.x };
+    let at = |s: f64| crossing(c, a, b, rotation, centre.add(n.scale(s)), d);
+    match (at(-h), at(0.0), at(h)) {
+        (Some(minus), Some(zero), Some(plus)) => (minus + plus - 2.0 * zero) / (2.0 * h * h),
+        _ => 0.0,
+    }
+}
+
 /// Radial calipers around a centre: at polar angle φ (region frame), on the
-/// expected outline at distance `radius(φ)`.
+/// expected outline at distance `radius(φ)`; their samples across follow
+/// the outline (`ellipse`: centre, semi-axes, rotation).
 #[allow(clippy::too_many_arguments)]
 fn radial(
     ctx: &ExecContext<'_>,
@@ -263,8 +313,9 @@ fn radial(
     rotation: f64,
     radius: impl Fn(f64) -> f64,
     perimeter: f64,
-    bend: f64,
+    ellipse: (f64, f64),
 ) -> Result<Vec<Spec>, NodeError> {
+    let bend = ellipse.1 * ellipse.1 / ellipse.0;
     let n = count_input(ctx, "calipers")?;
     let search = positive(ctx, "search_length", false)?;
     let width = positive(ctx, "caliper_width", true)?;
@@ -276,10 +327,11 @@ fn radial(
                 .with_code("value-out-of-range"),
         );
     }
-    // By default narrow enough that the outline's curvature (radius of
-    // curvature at least `bend`) shifts the projected edge by at most
-    // 0.01: a straight caliper of width w across an arc of radius ρ sees
-    // the edge w² / (24 ρ) further in.
+    // By default the outline's length shared out, at most `sqrt(0.24 ρ)`
+    // for the smallest radius of curvature ρ: the samples across follow the
+    // expected outline (`outline_bend`), so curvature no longer moves the
+    // edge, but an outline that differs from the expected one is still
+    // seen across a band, and a narrow band keeps that local.
     let width = if width == 0.0 {
         (perimeter * sweep / 360.0 / n as f64)
             .min(search)
@@ -293,14 +345,22 @@ fn radial(
             let phi = (start + sweep * (i as f64 + 0.5) / n as f64).to_radians();
             let a = rotation + phi;
             let r = radius(phi);
+            let center = c.add(P {
+                x: a.cos() * r,
+                y: a.sin() * r,
+            });
+            let theta = if flip { a + PI } else { a };
             Spec {
-                center: c.add(P {
-                    x: a.cos() * r,
-                    y: a.sin() * r,
-                }),
+                center,
                 length: search,
                 width,
-                theta: if flip { a + PI } else { a },
+                theta,
+                bend: outline_bend(
+                    (c, ellipse.0, ellipse.1, rotation),
+                    center,
+                    theta,
+                    width / 2.0,
+                ),
             }
         })
         .collect())
@@ -316,7 +376,7 @@ fn find_circle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     if !(r.is_finite() && r > 0.0) {
         return Err(invalid_region("Find Circle needs a positive radius"));
     }
-    let specs = radial(ctx, c, 0.0, |_| r, 2.0 * PI * r, r)?;
+    let specs = radial(ctx, c, 0.0, |_| r, 2.0 * PI * r, (r, r))?;
     let found = common.run(&frame, &specs, ctx)?;
     finish(ctx, Kind::Circle, found, |m| m)
 }
@@ -343,7 +403,7 @@ fn find_ellipse(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         rotation,
         |phi| a * b / ((b * phi.cos()).powi(2) + (a * phi.sin()).powi(2)).sqrt(),
         perimeter,
-        b * b / a,
+        (a, b),
     )?;
     let found = common.run(&frame, &specs, ctx)?;
     finish(ctx, Kind::Ellipse, found, |m| m)
@@ -433,6 +493,7 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 length: search,
                 width: cw,
                 theta: normal + if flip { PI } else { 0.0 },
+                bend: 0.0,
             })
             .collect();
         let found = common.run(&frame, &specs, ctx)?;
@@ -935,6 +996,65 @@ mod tests {
             "{}",
             angle.to_degrees()
         );
+    }
+
+    /// The bend is measured on the expected outline: a circle searched
+    /// outward curves back by s² / (2r), inward the other way; an ellipse
+    /// at the end of its major axis by b² / a curvature radius.
+    #[test]
+    fn the_bend_follows_the_expected_outline() {
+        let c = P { x: 10.0, y: -4.0 };
+        let on = P {
+            x: 10.0 + 25.0,
+            y: -4.0,
+        };
+        let outward = outline_bend((c, 25.0, 25.0, 0.0), on, 0.0, 2.0);
+        let inward = outline_bend((c, 25.0, 25.0, 0.0), on, PI, 2.0);
+        assert!((outward + 1.0 / 50.0).abs() < 1e-4, "{outward}");
+        assert!((inward - 1.0 / 50.0).abs() < 1e-4, "{inward}");
+        // Semi-axes 40 and 20: at (a, 0) the radius of curvature is b²/a = 10.
+        let tip = outline_bend((c, 40.0, 20.0, 0.0), P { x: 50.0, y: -4.0 }, 0.0, 1.0);
+        assert!((tip + 1.0 / 20.0).abs() < 1e-3, "{tip}");
+        // Wider than the outline: no bend rather than a wrong one.
+        assert_eq!(
+            outline_bend((c, 2.0, 2.0, 0.0), P { x: 12.0, y: -4.0 }, 0.0, 5.0),
+            0.0
+        );
+        assert_eq!(outline_bend((c, 25.0, 25.0, 0.0), on, 0.0, 0.0), 0.0);
+    }
+
+    /// A straight caliper across a curved outline sees the edge moved
+    /// towards the outline's inside (by the mean of s² / 2r over its
+    /// samples and their own spread); the calipers follow the expected
+    /// outline instead (docs/fitting.md, "Diameter bias"). With straight
+    /// calipers this hole of radius 12 came out 0.077 px small at the
+    /// default width.
+    #[test]
+    fn wide_calipers_on_a_small_hole_measure_its_diameter() {
+        let (cx, cy, r) = (40.37, 38.81, 12.0);
+        let image = render(80, 80, 210.0, 40.0, |x, y| (x - cx).hypot(y - cy) < r);
+        for width in [0.0, 6.0] {
+            let circle = Value::structure(
+                CIRCLE,
+                vec![
+                    f("center", point_value(40.0, 39.0, "image")),
+                    f("radius", Value::Float(12.5)),
+                ],
+            );
+            let o = run(
+                "std.find.circle",
+                &image,
+                circle,
+                &[
+                    ("caliper_width", Value::Float(width)),
+                    ("search_length", Value::Float(8.0)),
+                ],
+            );
+            assert_eq!(state(&o), "fitted");
+            let c = optional(out(&o, "circle")).unwrap().clone();
+            let error = 2.0 * (num(&c, "radius") - r);
+            assert!(error.abs() < 0.03, "width {width}: diameter off by {error}");
+        }
     }
 
     #[test]

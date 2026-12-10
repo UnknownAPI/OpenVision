@@ -36,9 +36,10 @@ what it draws; the workflow never sees them.
 The test suite asks for 0.1 px on positions and dimensions and 0.05° on
 the angle (twice that with noise). Measured on Windows (debug build,
 2026-12-10): plate dimensions within 0.02 px, the plate's centre within
-0.01 px, slot widths within 0.006 px; hole diameters small on
-every image, 0.04–0.07 px (a systematic bias of the radial calipers on this curved edge,
-not corrected). The burr moves one caliper's edge 5 px; RANSAC rejects it
+0.01 px, slot widths within 0.006 px, hole diameters within 0.01 px
+(39.991–40.002 px for 40, 39.004 for 39). Before the calipers of Find
+Circle followed the expected outline they measured the holes 0.04–0.07 px
+small: docs/fitting.md, "Diameter bias". The burr moves one caliper's edge 5 px; RANSAC rejects it
 (`plate_outliers` 1) and the plate's height stays within 0.01 px.
 
 These are synthetic images with straight, ideal edges and no lens or

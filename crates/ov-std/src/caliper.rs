@@ -59,13 +59,34 @@ struct Placed {
     across: P,
     length: f64,
     width: f64,
+    /// How the samples bend along (pixels per pixel²) to follow a curved
+    /// outline (a find tool's expected circle or ellipse) instead of its
+    /// chord. 0 for a straight caliper. See [`Placed::sample`].
+    bend: f64,
 }
 
+/// The spread across of what one sample sees, in pixels²: the pixel's own
+/// area (a unit box, variance 1/12) and bilinear interpolation (a tent,
+/// variance 1/6). Across a curved outline it moves the edge a sample sees
+/// by `bend` times this, like a band of that width would.
+const SAMPLE_SPREAD: f64 = 1.0 / 12.0 + 1.0 / 6.0;
+
 impl Placed {
+    /// A point of the caliper: `t` along from the start, `s` across.
     fn at(&self, t: f64, s: f64) -> P {
         self.start
             .add(self.along.scale(t))
             .add(self.across.scale(s))
+    }
+
+    /// Where the sample for `(t, s)` is read. On a bent caliper it lies
+    /// `bend · (s² + SAMPLE_SPREAD)` further along: an outline of that
+    /// curvature then crosses every sample at the same `t` as it crosses
+    /// the centre line, so the edge found at `t` is the outline's position
+    /// at [`Placed::at`]`(t, 0)`, not one moved inward by the band's
+    /// width or by the samples' own spread.
+    fn sample(&self, t: f64, s: f64) -> P {
+        self.at(t + self.bend * (s * s + SAMPLE_SPREAD), s)
     }
 }
 
@@ -92,16 +113,19 @@ fn place(
         )
         .with_code("invalid-region"));
     }
-    place_parts(&frame, c, length, width, theta, fixture, image)
+    place_parts(&frame, c, length, width, theta, 0.0, fixture, image)
 }
 
-/// A caliper of the given geometry in `frame`, placed in the image's pixels.
+/// A caliper of the given geometry in `frame`, placed in the image's pixels;
+/// `bend` in `frame` units (see [`Placed::bend`]).
+#[allow(clippy::too_many_arguments)]
 fn place_parts(
     frame: &str,
     c: P,
     length: f64,
     width: f64,
     theta: f64,
+    bend: f64,
     fixture: Option<&Fixture>,
     image: &Image,
 ) -> Result<(Placed, Affine2), NodeError> {
@@ -157,6 +181,7 @@ fn place_parts(
             across,
             length,
             width,
+            bend: bend / (scale * k),
         },
         to_frame,
     ))
@@ -263,10 +288,10 @@ fn profile(
     let mut center = Vec::with_capacity(n);
     for i in 0..n {
         let t = i as f64 * step;
-        center.push(bilinear(image, placed.at(t, 0.0)));
+        center.push(bilinear(image, placed.sample(t, 0.0)));
         let (mut sum, mut count) = (0.0, 0usize);
         for &s in &offsets {
-            match bilinear(image, placed.at(t, s)) {
+            match bilinear(image, placed.sample(t, s)) {
                 Some(v) => {
                     sum += v;
                     count += 1;
@@ -1647,6 +1672,7 @@ pub(crate) fn probe(
     length: f64,
     width: f64,
     theta: f64,
+    bend: f64,
     set: &ProbeSettings,
 ) -> Result<Probe, NodeError> {
     if image.format() != PixelFormat::Gray8 {
@@ -1656,7 +1682,8 @@ pub(crate) fn probe(
         ))
         .with_code("unsupported-format"));
     }
-    let (placed, to_frame) = place_parts(frame, center, length, width, theta, fixture, image)?;
+    let (placed, to_frame) =
+        place_parts(frame, center, length, width, theta, bend, fixture, image)?;
     let context = Context {
         placed,
         to_frame,
