@@ -193,9 +193,10 @@ What the numbers say:
 - Renumbering OpenCV's labels to scan order costs one pass over the label
   image (part of the 24.7 − 10.0 ms with 24 discs, together with lending
   and copying the labels out).
-- For workflows with very many regions or very long contours, a compact
-  geometry storage (one buffer of coordinates per polygon) is justified by
-  these measurements. It is not implemented yet: it changes how geometry
-  values are stored in `ov-core` and needs its own decision. Until then,
-  filter regions early (area, border) and approximate long contours before
-  further geometry.
+- For workflows with very many regions or very long contours, compact
+  geometry storage (one buffer of coordinates per polygon) would remove
+  most of this cost. ADR 0039 measures it (`geometry_bench`: about 285
+  bytes and 0.3–0.5 µs per vertex for values, against 16 bytes packed) and
+  defers it to Milestone 9, because it changes `ListValue`'s public read
+  API. Until then, filter regions early (area, border) and approximate long
+  contours before further geometry.

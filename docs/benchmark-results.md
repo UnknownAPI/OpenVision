@@ -564,3 +564,28 @@ compositing, a release build of the application, and Linux or macOS. Bounds are 
 not measurement: the tile cache is an LRU of 256 MiB, pinned images are at
 most 16 and 1 GiB and share pixels with the run that made them (no copy),
 a batch keeps no images.
+
+## Compact geometry investigation (M6)
+
+`crates/ov-cli/examples/geometry_bench.rs` (release, the Windows development
+machine, 2026-12-10; median of 5–2 000 repetitions). It compares today's
+`std.polygon` (a `List<std.point2d>` of structure values) with packed
+coordinates (`Arc<[f64]>` and one frame name). The packed column is a
+baseline for comparison, not an implementation. Bytes per vertex are
+estimated from type sizes and allocations, not measured with an allocator.
+Decision: [ADR 0039](adr/0039-compact-geometry.md).
+
+| Vertices | Build values | Build values, shared frame | Build packed | Read values | Read packed | Transform values (node) | Transform packed | JSON summary values | Overlay values | Bytes/vertex values | Bytes/vertex packed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 29.4 µs | 28.5 µs | 200 ns | 800 ns | 100 ns | 36.2 µs | 200 ns | 22.5 µs | 40.3 µs | 285 | 16 |
+| 1000 | 338.6 µs | 299.4 µs | 800 ns | 8.3 µs | 900 ns | 329.1 µs | 1.1 µs | 22.0 µs | 398.7 µs | 285 | 16 |
+| 10000 | 3.28 ms | 3.06 ms | 6.6 µs | 78.2 µs | 8.8 µs | 3.37 ms | 11.0 µs | 23.7 µs | 4.72 ms | 285 | 16 |
+| 100000 | 43.77 ms | 36.04 ms | 365.9 µs | 2.09 ms | 91.2 µs | 51.01 ms | 358.3 µs | 23.2 µs | 56.46 ms | 285 | 16 |
+
+| 10 000 outlines × 32 vertices | Build values | Build packed | Overlays values |
+| --- | --- | --- | --- |
+| list of polygons | 141.49 ms | 1.23 ms | 13.55 ms |
+
+The JSON summary is constant because lists are cut to `SUMMARY_LIST_LIMIT`
+(64) items. The transform column runs the `std.transform.apply_polygon`
+node, including its per-call overhead.
