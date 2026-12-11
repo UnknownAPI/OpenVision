@@ -85,6 +85,17 @@ All at version 1.
 - `ov functions --json`: `functions` (with `signature`) and
   `expression_language` (operators, forms, limits).
 
+## Looking into a tensor: `ov tensor`
+
+`ov tensor FILE [--index 0,1] [--offset N] [--limit N] [--json]` reads a
+`.npy` or `*.ovtensor.json` file and prints a bounded window (ADR 0056):
+the summary, the leading axes fixed at `--index`, statistics of the rest
+and at most `--limit` elements (default 16, at most 4096) from
+`--offset`. Schema `openvision.tensor-window`. Exit 2 with
+`file-unreadable`, `not-a-tensor`, `invalid-index` or a tensor file
+error. MCP has the same window for outputs of the last run:
+`inspect_tensor`.
+
 ## Describing a workflow: `ov inspect`
 
 ```sh

@@ -5,6 +5,7 @@
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Plot } from '$lib/bindings/Plot';
+import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
@@ -782,6 +783,20 @@ export class FakeBackend implements Backend {
         });
       }
       return plot;
+    });
+  /** The windows `tensorWindow` answers, by `node:port:index` (index comma-separated). */
+  tensorWindows = new Map<string, TensorWindow>();
+  tensorWindow = (node: NodeId, port: PortId, index: number[], offset: number, limit: number) =>
+    this.#answer('tensorWindow', [node, port, index, offset, limit], () => {
+      const window = this.tensorWindows.get(`${node}:${port}:${index.join(',')}`);
+      if (!window) {
+        throw new BackendError({
+          kind: 'tensor',
+          message: `output ${port} of ${node} is not a tensor of the last run`,
+          diagnostics: [{ severity: 'error', code: 'tensor-unavailable', message: 'no tensor', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return window;
     });
   inspectResource = (path: string) => this.#answer('inspectResource', [path], () => this.resourceInfo(path));
   referenceResource = (path: string) =>

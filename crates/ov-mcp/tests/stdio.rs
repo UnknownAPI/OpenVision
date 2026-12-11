@@ -19,7 +19,7 @@ fn workspace(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ov-mcp-stdio-{name}"));
     let _ = std::fs::remove_dir_all(&root);
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-    for example in ["fixtured-inspection", "guarded-log"] {
+    for example in ["fixtured-inspection", "guarded-log", "inference"] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
         for entry in std::fs::read_dir(examples.join(example)).unwrap() {
@@ -395,5 +395,48 @@ async fn the_milestone_5_tools_answer_over_stdio_within_their_profiles() {
     )
     .await;
     assert_eq!(structured(&again)["code"], "file-exists");
+    client.cancel().await.unwrap();
+}
+
+/// Inference over the protocol (M6.5-K, ADR 0056): an MCP client finds the
+/// backends, runs a model on the example reference backend, reads a
+/// tensor output as a bounded window, and sees a failed device as a
+/// failed run, never a fallback.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_runs_inference_and_inspects_a_tensor_over_stdio() {
+    let root = workspace("inference");
+    let client = connect(&root, &["--profile", "write"]).await;
+    let found = call(&client, "search_catalog", json!({"kind": "backends"})).await;
+    assert!(structured(&found).to_string().contains("example.reference"));
+    let opened = call(
+        &client,
+        "open_workflow",
+        json!({"path": "inference/reference_inference.ovflow.json"}),
+    )
+    .await;
+    let doc = structured(&opened)["document"].as_str().unwrap().to_owned();
+    let run = call(&client, "run_workflow", json!({"document": doc})).await;
+    let run = structured(&run).clone();
+    assert_eq!(run["status"], "completed", "{run}");
+    // y = x · scale + 0.5 for x = [[1, 2, 3], [4, 5, 6]], scale (1, 10, 100):
+    // row 1 is 4.5, 50.5, 600.5 (by hand).
+    let window = call(
+        &client,
+        "inspect_tensor",
+        json!({"document": doc, "node": "y", "port": "tensor", "index": [1]}),
+    )
+    .await;
+    let w = &structured(&window)["window"];
+    assert_eq!(w["values"], json!([4.5, 50.5, 600.5]), "{w}");
+    assert_eq!(w["statistics"]["max"], 600.5);
+    let failed = call(
+        &client,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"device": "example-accelerator:0"}}),
+    )
+    .await;
+    let failed = structured(&failed).clone();
+    assert_eq!(failed["status"], "failed", "{failed}");
+    assert!(failed.to_string().contains("device-unavailable"));
     client.cancel().await.unwrap();
 }

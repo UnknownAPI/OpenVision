@@ -396,14 +396,31 @@ symbolic `batch` dimension. Its test suite expects totals [322.5, 655.5],
 worked out by hand. It also expects `device-unavailable` for the declared
 but unusable `example-accelerator:0`, and `model-not-found`.
 
+## Seeing results (ADR 0056)
+
+- **Overlays.** `ai.detection` (box polygon, rotated or not, with
+  "label score"), `ai.instance` (mask raster in the class colour, box,
+  label) and `ai.keypoint` (point, label, circle when visible) are drawn
+  through the ordinary overlay contract, in the desktop and for agents
+  (`get_output`, `literal_overlays`).
+- **Tensor windows.** A tensor is never sent whole. A window fixes the
+  leading axes by index (batch, channel), gives the statistics of what
+  remains (count, min, max, mean, standard deviation, NaN, infinities)
+  and at most 4096 elements from an offset. A device tensor reports the
+  bytes copied to read it.
+  - Desktop: "Elements" on a tensor output in the inspector.
+  - MCP: `inspect_tensor` (document, node, port, index, offset, limit).
+  - CLI: `ov tensor FILE [--index 0,1] [--offset N] [--limit N] [--json]`
+    on `.npy` or `*.ovtensor.json` files.
+
 ## Not yet
 
 - **Trained networks in the examples.** The ONNX examples are small
-  graphs written by a deterministic generator (`ov_onnx::fixtures`); task
-  models come with M6.5-F to I.
-- **Model resources and typed functions.** Versioned model resources and
-  a generated typed function per model arrive in M6.5-D. Until then,
-  workflows build tensor maps explicitly.
-- **Device policies.** Fallback policies with reporting arrive in M6.5-J.
-- **Remote backends.** Remote backends at contract level arrive in
-  M6.5-J.
+  graphs written by a deterministic generator (`ov_onnx::fixtures`),
+  labelled as constructed, not trained.
+- **Desktop model management.** Importing and checking models goes
+  through `ov resource` and MCP; the desktop has no model manager yet.
+- **Result inspectors.** Classification, detection and anomaly results
+  are shown by the generic value view and overlays; dedicated inspectors
+  (top-K, candidates, thresholds) are not implemented. Tensor histograms
+  and feature-map images are not either.

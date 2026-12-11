@@ -2166,6 +2166,72 @@ fn backends_are_listed_with_their_devices() {
     assert!(String::from_utf8_lossy(&text.stdout).contains("example.reference"));
 }
 
+/// Diagnostic levels never change what a model computes: the published
+/// outputs of an inference run are identical with diagnostics off,
+/// summary and full (ADR 0045, M6.5 row 87).
+#[test]
+fn inference_results_do_not_depend_on_the_diagnostic_level() {
+    let workflow = repo("examples/inference/reference_inference.ovflow.json");
+    let run = |level: &str| {
+        let out = ov(&[
+            "run",
+            workflow.to_str().unwrap(),
+            "--diagnostics",
+            level,
+            "--json",
+        ]);
+        let report = stdout_json(&out);
+        assert!(out.status.success(), "{report:#}");
+        report["outputs"].clone()
+    };
+    let full = run("full");
+    assert!(full["totals"].to_string().contains("322.5"), "{full:#}");
+    assert_eq!(run("off"), full);
+    assert_eq!(run("summary"), full);
+}
+
+/// `ov tensor` shows a bounded window of a tensor file: statistics of the
+/// selection and a few elements, never the whole tensor (ADR 0056).
+#[test]
+fn a_tensor_file_is_inspected_through_a_bounded_window() {
+    // anomaly_mean: [1, 1, 12, 16] cell means of the good images; row 11
+    // holds the second square in columns 0–3 (230/255) and background
+    // elsewhere (20/255), mean (4 · 230 + 12 · 20) / 16 / 255.
+    let file = repo("examples/onnx-inference/anomaly_mean.ovtensor.json");
+    let out = ov(&[
+        "tensor",
+        file.to_str().unwrap(),
+        "--index",
+        "0,0,11",
+        "--limit",
+        "3",
+        "--json",
+    ]);
+    let w = stdout_json(&out);
+    assert!(out.status.success(), "{w:#}");
+    assert_eq!(
+        (w["schema"].as_str(), w["shape"][0].as_u64()),
+        (Some("openvision.tensor-window"), Some(16))
+    );
+    assert_eq!(
+        (
+            w["values"].as_array().unwrap().len(),
+            w["truncated"].as_bool()
+        ),
+        (3, Some(true))
+    );
+    let mean = w["statistics"]["mean"].as_f64().unwrap();
+    assert!(
+        (mean - (4.0 * 230.0 + 12.0 * 20.0) / 16.0 / 255.0).abs() < 1e-6,
+        "{mean}"
+    );
+    assert_eq!(w["summary"]["shape"], serde_json::json!([1, 1, 12, 16]));
+    // An index outside the tensor cannot be carried out: exit 2.
+    let bad = ov(&["tensor", file.to_str().unwrap(), "--index", "3", "--json"]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert_eq!(stdout_json(&bad)["error"]["code"], "invalid-index");
+}
+
 /// A model resource is inspected with its identity and checksum, and the
 /// typed function of a model comes from `ov tool` (ADR 0049).
 #[test]

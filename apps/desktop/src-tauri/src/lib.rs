@@ -304,6 +304,22 @@ fn output_plot(
         .map_err(view)
 }
 
+/// A bounded look into a tensor output of the last run (ADR 0056).
+#[tauri::command(async)]
+fn tensor_window(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    index: Vec<usize>,
+    offset: usize,
+    limit: usize,
+) -> CommandResult<ov_core::TensorWindow> {
+    state
+        .session()
+        .tensor_window(&node, &port, &index, offset, limit)
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn relate_images(
     state: State<'_, AppState>,
@@ -889,6 +905,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             image_histogram,
             image_profile,
             output_plot,
+            tensor_window,
             relate_images,
             image_calibration,
             sample_values,

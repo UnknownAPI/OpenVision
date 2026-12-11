@@ -298,6 +298,7 @@ impl AgentService {
             "benchmark_workflow" => json(self.benchmark(&args, cancel)?),
             "get_image" => self.get_image(&args),
             "get_output" => json(self.get_output(&args)?),
+            "inspect_tensor" => json(self.inspect_tensor(&args)?),
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
             "create_geometry" => json(self.create_geometry(&args)?),
@@ -1504,6 +1505,48 @@ impl AgentService {
             "get_output",
             json!({"document": id, "revision": run.revision, "node": node, "outputs": selected,
                    "omitted_diagnostics": omitted}),
+        ))
+    }
+
+    fn inspect_tensor(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = string(args, "node")?.to_owned();
+        let port = string(args, "port")?.to_owned();
+        let count = |name: &str, default: u64| match args.get(name) {
+            None | Some(Value::Null) => Ok(default),
+            Some(v) => v
+                .as_u64()
+                .ok_or_else(|| ToolError::new("invalid-arguments", format!("`{name}` is a count"))),
+        };
+        let offset = count("offset", 0)? as usize;
+        let limit = count("limit", 16)? as usize;
+        let index: Vec<usize> = match args.get("index") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(v) => decode(v, "index")?,
+        };
+        let (id, session) = self.document_ref(args)?;
+        let (node_id, port_id) = match (NodeId::new(&node), PortId::new(&port)) {
+            (Ok(n), Ok(p)) => (n, p),
+            _ => {
+                return Err(ToolError::new(
+                    "invalid-arguments",
+                    "`node` and `port` are identifiers",
+                ));
+            }
+        };
+        let window = session
+            .tensor_window(&node_id, &port_id, &index, offset, limit)
+            .map_err(|e| {
+                let view = ov_session::ErrorView::from(&e);
+                let code = view
+                    .diagnostics
+                    .first()
+                    .map(|d| d.code.to_string())
+                    .unwrap_or_else(|| "tensor-unavailable".into());
+                ToolError::new(&code, e.to_string())
+            })?;
+        Ok(result(
+            "inspect_tensor",
+            json!({"document": id, "node": node, "port": port, "window": window}),
         ))
     }
 

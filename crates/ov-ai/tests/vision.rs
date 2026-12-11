@@ -121,6 +121,15 @@ fn keypoints_come_from_heatmaps_or_points_in_the_frame() {
         matches!(field(&k[1], "visible"), Value::Bool(false)),
         "0.7 < 0.8"
     );
+    // A keypoint under its threshold is still drawn, marked (ADR 0056).
+    let overlays = r.overlays_of(&out["keypoints"]).unwrap();
+    let o = ov_core::serde_json::to_value(&overlays).unwrap();
+    assert_eq!(
+        (o[0]["frame"].as_str(), o[0]["shapes"][0]["x"].as_f64()),
+        (Some("part"), Some(13.0))
+    );
+    assert_eq!(o[0]["shapes"][1]["text"], "hole 0.90");
+    assert_eq!(o[1]["shapes"][1]["text"], "notch 0.70 (not visible)");
     // Points with scores, in the reference's pixels.
     let pts = t(&[2, 3], vec![2.0, 1.0, 0.9, 5.0, 3.0, 0.2]);
     let out = run(

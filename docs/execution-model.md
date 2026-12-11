@@ -273,6 +273,8 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `unsupported-conversion` | invalid_input | `std.tensor.to_image` | no pixel format holds the element type and channel count exactly |
 | `not-on-host`, `device-error` | invalid_input | tensor element access, device buffers | the elements live on a backend's device; copying them failed |
 | `invalid-quantization`, `invalid-tensor-placement` | invalid_input | `std.tensor.quantize`/`dequantize`, `Tensor::with_quantization`/`with_placement` | scale not positive and finite, zero point outside the type; placement axes not two distinct axes |
+| `tensor-unavailable` | invalid_input | `Session::tensor_window`, MCP `inspect_tensor`, the desktop's tensor window | the output is not a tensor of the last run (no run, another type, not kept) (ADR 0056) |
+| `not-a-tensor`, `file-unreadable` | — (CLI) | `ov tensor` | the resource file holds another type; the file cannot be read |
 | `invalid-npy`, `invalid-tensor-file`, `tensor-not-found` | invalid_input / io | `core.tensor.load`, `Tensor::from_npy`, resource inspection | a malformed `.npy` or `*.ovtensor.json` file, or none |
 | `unknown-backend`, `no-backend-for-format`, `backend-unavailable` | invalid_input | `ai.infer`, `ai.model.inspect`, `ai.model.load` (format from the suffix) | the named backend is not registered; no registered backend reads the model's format; the backend (or every backend for the format) reports itself unavailable, with its reason (ADR 0047) |
 | `device-unavailable` | invalid_input | `ai.infer` | the device policy cannot be met: the device or provider does not exist or is not usable now. Only the `prefer` and `automatic` policies fall back, to the CPU, and say why in `fallback` (ADR 0055) |

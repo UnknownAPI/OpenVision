@@ -249,6 +249,19 @@ fn detections_are_filtered_suppressed_and_placed_in_the_frame() {
     );
     let first = &items(field(field(&d[0], "polygon"), "vertices"))[0];
     assert_eq!((f(field(first, "x")), f(field(first, "y"))), (115.0, 65.0));
+    // Drawn through the overlay contract: the closed box in `part` and
+    // its caption at the top-left corner (ADR 0056).
+    let overlays = r.overlays_of(&out["detections"]).unwrap();
+    assert_eq!(overlays.len(), 3);
+    let o = ov_core::serde_json::to_value(&overlays[0]).unwrap();
+    assert_eq!(o["frame"], "part");
+    assert_eq!(o["shapes"][0]["kind"], "polyline");
+    assert_eq!(o["shapes"][0]["closed"], true);
+    assert_eq!(
+        o["shapes"][0]["points"][0],
+        ov_core::serde_json::json!([115.0, 65.0])
+    );
+    assert_eq!(o["shapes"][1]["text"], "part 0.95");
     // Across classes B is suppressed by A.
     let out = detect(&[("class_aware", Value::Bool(false))]);
     assert_eq!(f(&out["count"]), 2.0);

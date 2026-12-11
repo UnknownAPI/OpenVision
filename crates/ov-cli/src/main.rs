@@ -192,6 +192,25 @@ enum Command {
         #[command(subcommand)]
         action: PatternAction,
     },
+    /// A bounded look into a tensor file (`.npy`, or a resource file
+    /// holding a tensor such as `*.ovtensor.json`): metadata, statistics of
+    /// the selection and at most 4096 of its elements (ADR 0056). Never
+    /// prints the whole tensor.
+    Tensor {
+        file: PathBuf,
+        /// Leading indices to fix, comma-separated (`0,2`: batch 0,
+        /// channel 2).
+        #[arg(long, value_delimiter = ',')]
+        index: Vec<usize>,
+        /// First element shown, in C order within the selection.
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        /// Elements shown (at most 4096).
+        #[arg(long, default_value_t = 16)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Values saved as files: pattern models and any other type an
     /// extension registered a resource format for (ADR 0042).
     Resource {
@@ -333,6 +352,7 @@ impl Command {
         match self {
             Command::Nodes { json }
             | Command::Backends { json }
+            | Command::Tensor { json, .. }
             | Command::Types { json }
             | Command::Functions { json }
             | Command::Inspect { json, .. }
@@ -453,6 +473,13 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Types { json } => types(&registry, json),
         Command::Backends { json } => backends(&registry, json),
+        Command::Tensor {
+            file,
+            index,
+            offset,
+            limit,
+            json,
+        } => tensor_window(&registry, &file, &index, offset, limit, json),
         Command::Tool { id, args } => tool(&registry, &id, &args),
         Command::Functions { json } => functions(&registry, json),
         Command::Inspect {
@@ -582,6 +609,67 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             }
         },
     }
+}
+
+fn tensor_window(
+    registry: &Registry,
+    file: &Path,
+    index: &[usize],
+    offset: usize,
+    limit: usize,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let tensor = if file.extension().is_some_and(|e| e == "npy") {
+        let bytes = std::fs::read(file)
+            .map_err(|e| Failure::new("file-unreadable", format!("{}: {e}", file.display())))?;
+        ov_core::Tensor::from_npy(&bytes).map_err(|e| Failure::new(e.code(), e.to_string()))?
+    } else {
+        let (value, _) = ov_engine::import_resource(registry, file)
+            .map_err(|e| Failure::new(e.code, e.message))?;
+        match value {
+            ov_core::Value::Tensor(t) => t,
+            other => {
+                return Err(Failure::new(
+                    "not-a-tensor",
+                    format!(
+                        "{} holds a {}, not a tensor",
+                        file.display(),
+                        other.value_type()
+                    ),
+                ));
+            }
+        }
+    };
+    let window = tensor
+        .window(index, offset, limit)
+        .map_err(|e| Failure::new(e.code(), e.to_string()))?;
+    if json {
+        print_json("openvision.tensor-window", &window)?;
+    } else {
+        let s = &window.statistics;
+        let num = |v: Option<f64>| v.map_or("-".to_string(), |v| format!("{v}"));
+        eprintln!("{}", tensor);
+        eprintln!(
+            "selection {:?} of shape {:?}: {} elements, min {} max {} mean {} std {} nan {} inf {}",
+            window.index,
+            window.shape,
+            window.total,
+            num(s.min),
+            num(s.max),
+            num(s.mean),
+            num(s.std_dev),
+            s.nan,
+            s.infinite
+        );
+        eprintln!(
+            "elements {}..{}{}: {:?}",
+            window.offset,
+            window.offset + window.values.len() as u64,
+            if window.truncated { " (truncated)" } else { "" },
+            window.values
+        );
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 #[derive(Serialize)]

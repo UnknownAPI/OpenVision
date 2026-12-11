@@ -86,5 +86,7 @@ mod bindings {
         ov_engine::DebugCommand::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         // Plots are fetched on their own (`Session::output_plot`, ADR 0043).
         ov_core::Plot::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        // Tensor windows too (`Session::tensor_window`, ADR 0056).
+        ov_core::TensorWindow::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
     }
 }

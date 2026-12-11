@@ -424,6 +424,24 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "inspect_tensor",
+            "Inspect a tensor output",
+            Permission::Read,
+            true,
+            "A bounded look into a tensor output of one node of the last run: its summary, the leading axes fixed at `index` (a batch, a channel), statistics of what remains (min, max, mean, standard deviation, NaN and infinity counts) and at most `limit` elements (≤ 4096, default 16) from `offset` in C order. Never the whole tensor; a device tensor reports the bytes copied to read it.",
+            object(
+                json!({
+                    "document": document(),
+                    "node": {"type": "string"},
+                    "port": {"type": "string"},
+                    "index": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+                    "offset": {"type": "integer", "minimum": 0},
+                    "limit": {"type": "integer", "minimum": 0, "maximum": 4096}
+                }),
+                &["document", "node", "port"],
+            ),
+        ),
+        spec(
             "literal_overlays",
             "Draw a value",
             Permission::Read,

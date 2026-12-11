@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final verification).
+Last updated: 2026-12-11 (M6.5-K: AI overlays and bounded tensor inspection).
 
 ## Branches
 
@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to J done headless; see the table).
+6.5 (M6.5-A to J done headless, K partly; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -231,12 +231,19 @@ Done so far:
   (f32 vs 8-bit activations); the remote contract
   (`ov_core::inference::remote`) over a loopback in the example
   extension. No accelerator verified (CPU-only runtime package).
+- **M6.5-K, seeing AI results** (ADR 0056): overlays for `ai.detection`,
+  `ai.instance` and `ai.keypoint`; `Tensor::window` (leading axes by
+  index, statistics, ≤ 4096 elements) behind `Session::tensor_window`,
+  the desktop's "Elements" toggle, MCP `inspect_tensor` (also over stdio)
+  and `ov tensor`; e2e `inference.mjs`. Rows 83–87 and 89–91 partial:
+  no desktop model manager, no dedicated result inspectors, histograms
+  or feature maps, no dataset work for inference (row 88).
 
 Next, in order:
-1. M6.5-K: desktop AI UI (model management, tensor inspection, result
-   inspectors, maps and keypoint overlays), CLI and MCP inference.
-2. M6.5-L: hybrid demonstrations (AI localisation + classical
+1. M6.5-L: hybrid demonstrations (AI localisation + classical
    measurement, OpenCV + AI in one workflow).
+2. M6.5-M: benchmarks and the acceptance review; the remaining partial
+   rows of K (model manager, result inspectors) are decided there.
 
 Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
 with ONNX Runtime 1.32.0 (found in CI; ReduceMean is right). The

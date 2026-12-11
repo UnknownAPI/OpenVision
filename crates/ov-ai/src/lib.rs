@@ -35,6 +35,7 @@ pub const SESSION_CACHE: usize = 4;
 pub const DEVICE_POLICY: TypeId = TypeId::from_static("ai.device_policy");
 
 pub mod anomaly;
+pub mod overlay;
 pub mod post;
 pub mod resource;
 pub mod segment;
@@ -687,6 +688,7 @@ impl Extension for AiExtension {
         segment::register(r)?;
         anomaly::register(r);
         vision::register(r)?;
+        overlay::register(r);
         let variant = |id: &'static str, d: &str| {
             EnumVariant::new(VariantId::from_static(id), id).with_description(d)
         };

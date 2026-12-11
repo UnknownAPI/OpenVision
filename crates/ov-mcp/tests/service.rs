@@ -2183,6 +2183,38 @@ fn an_agent_inspects_saves_and_reloads_a_tensor() {
         text.len() < 2000,
         "a bounded summary, not 48 elements: {text}"
     );
+    // A bounded window: batch 0, the red channel (4 × 4), four elements;
+    // its mean is the workflow's own `red_mean` (ADR 0056).
+    let window = call(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "index": [0, 0], "limit": 4}),
+    );
+    let w = &window["window"];
+    assert_eq!(w["shape"], json!([4, 4]), "{window}");
+    assert_eq!(
+        (w["values"].as_array().unwrap().len(), w["total"].as_u64()),
+        (4, Some(16))
+    );
+    assert_eq!(w["truncated"], true);
+    let red = run["outputs"]["red_mean"]
+        .as_f64()
+        .or_else(|| run["outputs"]["red_mean"]["value"].as_f64())
+        .unwrap_or_else(|| panic!("{}", run["outputs"]["red_mean"]));
+    assert!(
+        (w["statistics"]["mean"].as_f64().unwrap() - red).abs() < 1e-6,
+        "{window} {red}"
+    );
+    let missing = fail(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "red", "port": "value"}),
+    );
+    assert!(
+        missing.to_json().to_string().contains("tensor-unavailable"),
+        "{}",
+        missing.to_json()
+    );
     let saved = call(
         &mut s,
         "export_resource",

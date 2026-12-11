@@ -522,6 +522,10 @@ pub enum SessionError {
     /// plot in the last run) or `plot-failed` (its function failed).
     #[error("{message}")]
     Plot { code: &'static str, message: String },
+    /// `tensor-unavailable` (no tensor output of that name in the last
+    /// run) or a tensor error's code (a bad index).
+    #[error("{message}")]
+    Tensor { code: &'static str, message: String },
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -562,10 +566,13 @@ impl From<&SessionError> for ErrorView {
             SessionError::FileExists(_) => "file_exists",
             SessionError::Resource(_) => "resource",
             SessionError::Plot { .. } => "plot",
+            SessionError::Tensor { .. } => "tensor",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
-            SessionError::Placement { code, message } | SessionError::Plot { code, message } => {
+            SessionError::Placement { code, message }
+            | SessionError::Plot { code, message }
+            | SessionError::Tensor { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
             }
             SessionError::Analysis(analysis) => {
@@ -2358,6 +2365,35 @@ impl Session {
             .map_err(|message| SessionError::Plot {
                 code: "plot-failed",
                 message,
+            })
+    }
+
+    /// A bounded look into tensor output `port` of `node` of the last run
+    /// ([`ov_core::Tensor::window`]): leading axes fixed at `index`,
+    /// statistics of the rest and at most `limit` elements from `offset`.
+    /// Computed on request; the run keeps no copy.
+    pub fn tensor_window(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        index: &[usize],
+        offset: usize,
+        limit: usize,
+    ) -> Result<ov_core::TensorWindow, SessionError> {
+        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.clone(), port.clone())) else {
+            return Err(SessionError::Tensor {
+                code: "tensor-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` is not a tensor of the last run; results are \
+                     released when the next run finishes"
+                ),
+            });
+        };
+        tensor
+            .window(index, offset, limit)
+            .map_err(|e| SessionError::Tensor {
+                code: e.code(),
+                message: e.to_string(),
             })
     }
 

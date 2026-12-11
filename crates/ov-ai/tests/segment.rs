@@ -230,6 +230,16 @@ fn prototype_masks_and_overlapping_instances() {
     // B's cells are columns 1–2 of the grid: reference pixels 2–6, frame 12–16.
     let bounds = field(&items[0], "bounds");
     assert!(matches!(field(&bounds, "width"), Value::Float(w) if w == 4.0));
+    // Each instance draws its own mask as a raster below its box (ADR 0056).
+    let overlays = r.overlays_of(&out["instances"]).unwrap();
+    assert_eq!(overlays.len(), 2);
+    assert_eq!(overlays[0].rasters.len(), 1);
+    assert_eq!(
+        overlays[0].rasters[0].kind,
+        ov_core::raster::RasterKind::Mask
+    );
+    let o = ov_core::serde_json::to_value(&overlays[0]).unwrap();
+    assert_eq!(o["shapes"][1]["text"], "class 0 0.90");
     let flatten = |list: Vec<Value>, policy: &'static str| {
         let instances = Value::list(TypeId::from_static("ai.instance").into(), list).unwrap();
         run(

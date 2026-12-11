@@ -6,6 +6,7 @@
 
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { Plot } from '$lib/bindings/Plot';
+import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
@@ -216,6 +217,12 @@ export interface Backend {
    * computed when asked for from the run's own value and bounded for display.
    */
   outputPlot(node: NodeId, port: PortId, index: number): Promise<Plot>;
+  /**
+   * A bounded look into a tensor output of the last run (ADR 0056): leading
+   * axes fixed at `index`, statistics of the rest and at most `limit`
+   * (≤ 4096) elements from `offset`. Computed when asked for.
+   */
+  tensorWindow(node: NodeId, port: PortId, index: number[], offset: number, limit: number): Promise<TensorWindow>;
   /** Reads and checks a resource file. */
   inspectResource(path: string): Promise<ResourceInfo>;
   /** The commands that reference a resource file from the document (not applied). */

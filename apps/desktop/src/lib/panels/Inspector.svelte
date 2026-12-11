@@ -7,6 +7,10 @@
   import ChartLine from '@lucide/svelte/icons/chart-line';
   import Shapes from '@lucide/svelte/icons/shapes';
   import Unlink from '@lucide/svelte/icons/unlink';
+  import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+  import type { TensorSummary } from '$lib/bindings/TensorSummary';
+  import type { ValueSummary } from '$lib/bindings/ValueSummary';
+  import TensorWindowView from '$lib/inspectors/TensorWindowView.svelte';
   import type { Binding } from '$lib/bindings/Binding';
   import type { InterfaceId } from '$lib/bindings/InterfaceId';
   import type { Literal } from '$lib/bindings/Literal';
@@ -54,6 +58,12 @@
   // what the backend computed for it from the last run.
   let plotOpen = $state<{ node: string; port: PortId } | null>(null);
   let plotIndex = $state(0);
+  /** The tensor output whose window is shown (ADR 0056). */
+  let tensorOpen = $state<{ node: string; port: PortId } | null>(null);
+
+  function tensorOf(value: ValueSummary | null): TensorSummary | null {
+    return value !== null && typeof value === 'object' && 'element' in value && 'shape' in value ? (value as TensorSummary) : null;
+  }
   let plotData = $state.raw<Plot | null>(null);
   let plotError = $state<string | null>(null);
 
@@ -590,6 +600,19 @@
                 <ChartLine />Plot
               </Button>
             {/if}
+            {#if tensorOf(row.value) && plottable}
+              {@const open = tensorOpen?.node === view.nodeId && tensorOpen.port === row.id}
+              <Button
+                variant={open ? 'secondary' : 'outline'}
+                size="xs"
+                aria-pressed={open}
+                data-testid="tensor-toggle-{row.id}"
+                title="Statistics and a bounded window of this tensor's elements"
+                onclick={() => (tensorOpen = open ? null : { node: view.nodeId, port: row.id })}
+              >
+                <Grid3x3 />Elements
+              </Button>
+            {/if}
             {#if overlaysOf(row.id).length > 0 && resultsPath !== null}
               {@const shown = model.shownOverlays.includes(`${resultsPath}:${row.id}`)}
               <Button
@@ -652,6 +675,14 @@
                 <div class="text-[10px] text-muted-foreground">Computing the plot…</div>
               {/if}
             </div>
+          {/if}
+          {#if tensorOpen?.node === view.nodeId && tensorOpen.port === row.id && plottable}
+            {@const summary = tensorOf(row.value)}
+            {@const node = view.nodeId}
+            {@const port = row.id}
+            {#if summary}
+              <TensorWindowView {summary} run={model.run} fetch={(index, offset, limit) => model.backend.tensorWindow(node, port, index, offset, limit)} />
+            {/if}
           {/if}
           {#if model.resource?.action === 'saved' && model.resource.node === view.nodeId && model.resource.port === row.id}
             {@const saved = model.resource.info}

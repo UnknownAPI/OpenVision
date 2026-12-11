@@ -23,6 +23,8 @@ pub const MAX_RANK: usize = 16;
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// How many leading elements a summary shows.
 pub const SUMMARY_PREVIEW: usize = 8;
+/// The most elements one [`Tensor::window`] returns.
+pub const MAX_WINDOW: usize = 4096;
 
 /// The type of a tensor's elements.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -1309,6 +1311,74 @@ impl Tensor {
         Ok(stats)
     }
 
+    /// A bounded look into the tensor for inspectors: the leading axes
+    /// fixed at `index` (a batch, a channel …), statistics of what remains,
+    /// and at most `limit` (≤ [`MAX_WINDOW`]) of its elements from `offset`
+    /// in C order. A device tensor is copied to the host for it, and
+    /// `transferred_bytes` says how much; nothing else is copied.
+    pub fn window(
+        &self,
+        index: &[usize],
+        offset: usize,
+        limit: usize,
+    ) -> Result<TensorWindow, TensorError> {
+        if index.len() > self.rank() {
+            return Err(TensorError::InvalidIndex(format!(
+                "{} leading indices for a tensor of rank {}",
+                index.len(),
+                self.rank()
+            )));
+        }
+        let transferred_bytes = match &self.0.storage {
+            Storage::Device(_) => self.byte_len(),
+            Storage::Host(_) => 0,
+        };
+        let mut selection = match &self.0.storage {
+            Storage::Device(_) => Tensor::from_host(self.shape(), self.host_data()?)?,
+            Storage::Host(_) => self.clone(),
+        };
+        for (axis, &i) in index.iter().enumerate() {
+            let length = self.shape()[axis];
+            if i >= length {
+                return Err(TensorError::InvalidIndex(format!(
+                    "index {i} on axis {axis} of length {length}"
+                )));
+            }
+            let at = i as i64;
+            selection = selection.slice(0, at, at + 1, 1)?.squeeze(&[0])?;
+        }
+        let statistics = selection.statistics()?;
+        let total = selection.len();
+        let limit = limit.min(MAX_WINDOW);
+        let start = offset.min(total);
+        let end = start.saturating_add(limit).min(total);
+        let flat = if selection.is_contiguous() {
+            selection.reshape(&[-1])?
+        } else {
+            selection.contiguous()?.reshape(&[-1])?
+        };
+        let values = if end > start {
+            flat.slice(0, start as i64, end as i64, 1)?
+                .head(end - start)?
+                .into_iter()
+                .map(Element::as_f64)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(TensorWindow {
+            summary: self.summary(),
+            index: index.iter().map(|&i| i as u64).collect(),
+            shape: selection.shape().iter().map(|&d| d as u64).collect(),
+            statistics,
+            offset: start as u64,
+            values,
+            total: total as u64,
+            truncated: end < total || start > 0,
+            transferred_bytes,
+        })
+    }
+
     /// The metadata-only description used in reports.
     pub fn summary(&self) -> TensorSummary {
         let preview = match &self.0.storage {
@@ -1639,6 +1709,36 @@ pub struct TensorStatistics {
     pub infinite: u64,
 }
 
+/// A bounded look into a tensor ([`Tensor::window`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TensorWindow {
+    /// The whole tensor.
+    pub summary: TensorSummary,
+    /// The fixed leading indices.
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub index: Vec<u64>,
+    /// The shape of what remains.
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub shape: Vec<u64>,
+    /// Of what remains, not of the whole tensor.
+    pub statistics: TensorStatistics,
+    /// Where `values` start, in C order within what remains.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub offset: u64,
+    /// At most [`MAX_WINDOW`] elements (NaN is `null` in JSON).
+    #[cfg_attr(feature = "ts", ts(type = "Array<number | null>"))]
+    pub values: Vec<f64>,
+    /// Elements in what remains.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub total: u64,
+    /// `values` is not all of what remains.
+    pub truncated: bool,
+    /// Bytes copied from a device to read it; 0 on the host.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub transferred_bytes: u64,
+}
+
 /// What reports say about a tensor: metadata and a bounded preview.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1960,5 +2060,50 @@ mod tests {
         assert_eq!(t.statistics().unwrap().max, Some(4.0));
         let err = Tensor::from_device(ElementType::F32, &[3], d).unwrap_err();
         assert_eq!(err.code(), "shape-mismatch");
+    }
+
+    #[test]
+    fn a_window_fixes_leading_axes_and_returns_a_bounded_slice() {
+        // [2, 3, 4]: element (b, c, i) = 100b + 10c + i.
+        let mut v = Vec::new();
+        for b in 0..2 {
+            for c in 0..3 {
+                for i in 0..4 {
+                    v.push((100 * b + 10 * c + i) as f32);
+                }
+            }
+        }
+        let t = Tensor::from_host(&[2, 3, 4], HostData::from(v)).unwrap();
+        // Batch 1, channel 2: 120..=123; mean 121.5.
+        let w = t.window(&[1, 2], 0, 100).unwrap();
+        assert_eq!(
+            (w.shape.clone(), w.values.clone()),
+            (vec![4], vec![120.0, 121.0, 122.0, 123.0])
+        );
+        assert_eq!(
+            (w.statistics.min, w.statistics.max, w.statistics.mean),
+            (Some(120.0), Some(123.0), Some(121.5))
+        );
+        assert!(!w.truncated && w.transferred_bytes == 0);
+        // Batch 0: 12 elements, offset 5, limit 3 → 11, 12, 13.
+        let w = t.window(&[0], 5, 3).unwrap();
+        assert_eq!(
+            (w.shape.clone(), w.values.clone(), w.total, w.truncated),
+            (vec![3, 4], vec![11.0, 12.0, 13.0], 12, true)
+        );
+        // A permuted (non-contiguous) view reads in its own C order.
+        let p = t.permute(&[2, 1, 0]).unwrap();
+        assert_eq!(p.window(&[3, 1], 0, 10).unwrap().values, [13.0, 113.0]);
+        // Never more than MAX_WINDOW, and bad indices are refused.
+        let big = Tensor::zeros(ElementType::U8, &[10_000]).unwrap();
+        assert_eq!(
+            big.window(&[], 0, usize::MAX).unwrap().values.len(),
+            MAX_WINDOW
+        );
+        assert_eq!(t.window(&[2], 0, 1).unwrap_err().code(), "invalid-index");
+        assert_eq!(
+            t.window(&[0, 0, 0, 0], 0, 1).unwrap_err().code(),
+            "invalid-index"
+        );
     }
 }
