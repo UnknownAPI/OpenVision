@@ -1,0 +1,3300 @@
+{
+  "name": "capsules",
+  "workflow": "multi-component/inspect_capsules.ovflow.json",
+  "category": "capsules",
+  "profile": "tuning",
+  "set": {
+    "review_unjudged": false
+  },
+  "grid": {
+    "max_surface_area": [
+      400,
+      600,
+      900,
+      1400
+    ],
+    "min_solidity": [
+      0.7,
+      0.8,
+      0.85
+    ],
+    "min_area_ratio": [
+      0.6,
+      0.8
+    ],
+    "max_intensity_stddev": [
+      45,
+      60,
+      80
+    ]
+  },
+  "best_params": {
+    "max_surface_area": 900,
+    "min_solidity": 0.7,
+    "min_area_ratio": 0.6,
+    "max_intensity_stddev": 45
+  },
+  "tried": [
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.7155100999999999,
+      "mean_run_ms": 180.93156499999998
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.0214098999999999,
+      "mean_run_ms": 260.08411
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.5176998,
+      "mean_run_ms": 411.777675
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.7226166000000003,
+      "mean_run_ms": 182.774295
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.9199678999999996,
+      "mean_run_ms": 245.1970749999998
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.6852707999999994,
+      "mean_run_ms": 433.95415999999994
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.8417429999999995,
+      "mean_run_ms": 215.3234199999998
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.0012536,
+      "mean_run_ms": 265.9975449999997
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.1675313000000005,
+      "mean_run_ms": 271.27583499999974
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.3834529000000002,
+      "mean_run_ms": 379.1573599999997
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.7681154999999998,
+      "mean_run_ms": 193.92970000000014
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.9569798999999984,
+      "mean_run_ms": 256.4925099999999
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.3986567999999988,
+      "mean_run_ms": 358.8870899999999
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.2490761999999995,
+      "mean_run_ms": 348.21474500000005
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.7833066999999991,
+      "mean_run_ms": 199.72971499999986
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 0.9731009000000013,
+      "mean_run_ms": 257.5974549999998
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.416538099999998,
+      "mean_run_ms": 361.14459999999997
+    },
+    {
+      "params": {
+        "max_surface_area": 400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 9,
+        "good→good": 1,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "tn": 1,
+        "accuracy": 0.55,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "f1": 0.6896551724137931,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.9,
+        "balanced_accuracy": 0.55
+      },
+      "wall_seconds": 1.4358423999999976,
+      "mean_run_ms": 392.95314999999954
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 6,
+        "good→good": 4,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 6,
+        "fn": 0,
+        "tn": 4,
+        "accuracy": 0.7,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.7
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 6,
+        "fn": 0,
+        "tn": 4,
+        "accuracy": 0.7,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.7
+      },
+      "wall_seconds": 0.7922332999999999,
+      "mean_run_ms": 200.81398999999982
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 6,
+        "good→good": 4,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 6,
+        "fn": 0,
+        "tn": 4,
+        "accuracy": 0.7,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.7
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 6,
+        "fn": 0,
+        "tn": 4,
+        "accuracy": 0.7,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.7
+      },
+      "wall_seconds": 1.0071983,
+      "mean_run_ms": 261.8405049999998
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 6,
+        "good→good": 4,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 6,
+        "fn": 0,
+        "tn": 4,
+        "accuracy": 0.7,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.7
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 6,
+        "fn": 0,
+        "tn": 4,
+        "accuracy": 0.7,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.7
+      },
+      "wall_seconds": 1.4841404999999976,
+      "mean_run_ms": 356.29613000000006
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.3494897999999993,
+      "mean_run_ms": 362.607605
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.8179883999999984,
+      "mean_run_ms": 208.14668499999954
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.0017052000000004,
+      "mean_run_ms": 265.0494350000001
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 1.5299496,
+      "mean_run_ms": 398.36756
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 1.3640230999999985,
+      "mean_run_ms": 371.8817049999996
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.8161849000000002,
+      "mean_run_ms": 209.54240999999928
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.969431099999998,
+      "mean_run_ms": 254.21663000000044
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.4079496,
+      "mean_run_ms": 363.2234750000005
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.5804222000000008,
+      "mean_run_ms": 442.1869000000012
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7667001999999993,
+      "mean_run_ms": 195.9660649999998
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.9754153000000005,
+      "mean_run_ms": 257.18863000000056
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.208918000000005,
+      "mean_run_ms": 267.7018900000006
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.5103809000000037,
+      "mean_run_ms": 427.0299450000002
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7792542999999932,
+      "mean_run_ms": 198.5135700000006
+    },
+    {
+      "params": {
+        "max_surface_area": 600,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.9860682000000015,
+      "mean_run_ms": 264.48997000000054
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 5,
+        "good→good": 5,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 1.1999971000000005,
+      "mean_run_ms": 281.28216000000066
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 5,
+        "good→good": 5,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 1.685974599999994,
+      "mean_run_ms": 461.45715500000006
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 5,
+        "good→good": 5,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 0.7441890999999959,
+      "mean_run_ms": 191.032935
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.959818800000001,
+      "mean_run_ms": 231.55151499999994
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.8469170000000013,
+      "mean_run_ms": 199.7871950000008
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.740162000000004,
+      "mean_run_ms": 450.37757500000043
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.9824682999999932,
+      "mean_run_ms": 259.5805150000011
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.9318375999999989,
+      "mean_run_ms": 223.22605000000075
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.8822825999999986,
+      "mean_run_ms": 216.29298999999918
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 1.680099199999997,
+      "mean_run_ms": 452.2293649999989
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.8106751000000004,
+      "mean_run_ms": 207.24288000000124
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.754066899999998,
+      "mean_run_ms": 191.72299999999888
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7474459999999963,
+      "mean_run_ms": 189.61166999999878
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7365754000000015,
+      "mean_run_ms": 186.11672999999973
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.723620799999997,
+      "mean_run_ms": 185.47971499999912
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7332554000000018,
+      "mean_run_ms": 185.91300500000034
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7403133999999991,
+      "mean_run_ms": 185.3823750000003
+    },
+    {
+      "params": {
+        "max_surface_area": 900,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7520244999999995,
+      "mean_run_ms": 190.34884500000044
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 5,
+        "good→good": 5,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 0.7734858000000022,
+      "mean_run_ms": 196.7934900000004
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 5,
+        "good→good": 5,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 0.756219100000002,
+      "mean_run_ms": 192.0621349999994
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 5,
+        "good→good": 5,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "tn": 5,
+        "accuracy": 0.75,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "f1": 0.8,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.5,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 0.7512200999999986,
+      "mean_run_ms": 192.48857000000135
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7495728000000017,
+      "mean_run_ms": 188.35132500000037
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7257929000000004,
+      "mean_run_ms": 187.22421499999945
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.7,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7424363999999987,
+      "mean_run_ms": 190.6702750000004
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.7506352000000043,
+      "mean_run_ms": 192.93109500000028
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.7426272000000026,
+      "mean_run_ms": 190.00371000000013
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 7,
+        "good→good": 3,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "tn": 3,
+        "accuracy": 0.65,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "f1": 0.7407407407407407,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.7,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.7420880000000034,
+      "mean_run_ms": 189.12448999999978
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7434452000000019,
+      "mean_run_ms": 190.13845
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7377855000000054,
+      "mean_run_ms": 187.05933499999884
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.8,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7302818000000115,
+      "mean_run_ms": 188.51184999999896
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7587427000000025,
+      "mean_run_ms": 191.73915500000004
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7881029000000126,
+      "mean_run_ms": 200.08568500000183
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.6,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7548056999999971,
+      "mean_run_ms": 191.07534500000037
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 45
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7521748000000079,
+      "mean_run_ms": 189.73795499999977
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 60
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7491267999999982,
+      "mean_run_ms": 189.44308000000092
+    },
+    {
+      "params": {
+        "max_surface_area": 1400,
+        "min_solidity": 0.85,
+        "min_area_ratio": 0.8,
+        "max_intensity_stddev": 80
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 8,
+        "good→good": 2,
+        "defective→bad": 10
+      },
+      "flagged": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 10,
+        "fp": 8,
+        "fn": 0,
+        "tn": 2,
+        "accuracy": 0.6,
+        "precision": 0.5555555555555556,
+        "recall": 1,
+        "f1": 0.7142857142857143,
+        "false_accept_rate": 0,
+        "false_reject_rate": 0.8,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.7463917999999976,
+      "mean_run_ms": 190.9914249999987
+    }
+  ],
+  "best": {
+    "params": {
+      "max_surface_area": 900,
+      "min_solidity": 0.7,
+      "min_area_ratio": 0.6,
+      "max_intensity_stddev": 45
+    },
+    "samples": 20,
+    "invalid": 0,
+    "outcomes": {
+      "good→bad": 5,
+      "good→good": 5,
+      "defective→bad": 10
+    },
+    "flagged": {
+      "tp": 10,
+      "fp": 5,
+      "fn": 0,
+      "tn": 5,
+      "accuracy": 0.75,
+      "precision": 0.6666666666666666,
+      "recall": 1,
+      "f1": 0.8,
+      "false_accept_rate": 0,
+      "false_reject_rate": 0.5,
+      "balanced_accuracy": 0.75
+    },
+    "rejected": {
+      "tp": 10,
+      "fp": 5,
+      "fn": 0,
+      "tn": 5,
+      "accuracy": 0.75,
+      "precision": 0.6666666666666666,
+      "recall": 1,
+      "f1": 0.8,
+      "false_accept_rate": 0,
+      "false_reject_rate": 0.5,
+      "balanced_accuracy": 0.75
+    },
+    "wall_seconds": 1.1999971000000005,
+    "mean_run_ms": 281.28216000000066,
+    "per_sample": [
+      {
+        "id": "capsules/normal/184",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/normal/583",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/normal/544",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/normal/231",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "capsules/normal/463",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/normal/481",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "capsules/normal/003",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "capsules/normal/188",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/normal/298",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "capsules/normal/148",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "capsules/anomaly/049",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/094",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/023",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/048",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/059",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/033",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/097",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/022",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/046",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "capsules/anomaly/019",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      }
+    ]
+  }
+}

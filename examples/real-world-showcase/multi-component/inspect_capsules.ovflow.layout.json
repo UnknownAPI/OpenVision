@@ -1,0 +1,259 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "small": {
+      "x": 0,
+      "y": 170
+    },
+    "gray": {
+      "x": 0,
+      "y": 340
+    },
+    "distance": {
+      "x": 320,
+      "y": 0
+    },
+    "smooth": {
+      "x": 320,
+      "y": 170
+    },
+    "foreground": {
+      "x": 320,
+      "y": 340
+    },
+    "closed": {
+      "x": 320,
+      "y": 510
+    },
+    "opened": {
+      "x": 320,
+      "y": 680
+    },
+    "depth": {
+      "x": 640,
+      "y": 0
+    },
+    "cores": {
+      "x": 640,
+      "y": 170
+    },
+    "grown": {
+      "x": 640,
+      "y": 340
+    },
+    "background_mask": {
+      "x": 640,
+      "y": 510
+    },
+    "markers": {
+      "x": 640,
+      "y": 680
+    },
+    "separated": {
+      "x": 640,
+      "y": 850
+    },
+    "components": {
+      "x": 960,
+      "y": 0
+    },
+    "capsules": {
+      "x": 960,
+      "y": 170
+    },
+    "singles": {
+      "x": 1280,
+      "y": 0
+    },
+    "defects": {
+      "x": 1280,
+      "y": 170
+    },
+    "unjudged": {
+      "x": 1280,
+      "y": 340
+    },
+    "estimated": {
+      "x": 1280,
+      "y": 510
+    },
+    "outcome": {
+      "x": 1280,
+      "y": 680
+    },
+    "outlines": {
+      "x": 1600,
+      "y": 0
+    },
+    "boxes": {
+      "x": 1600,
+      "y": 170
+    }
+  },
+  "groups": {
+    "g_segment": {
+      "label": "Segmentation (colour distance, morphology)",
+      "nodes": [
+        "distance",
+        "smooth",
+        "foreground",
+        "closed",
+        "opened"
+      ],
+      "color": "#22c55e"
+    },
+    "g_separate": {
+      "label": "Separate touching capsules (watershed)",
+      "nodes": [
+        "depth",
+        "cores",
+        "grown",
+        "background_mask",
+        "markers",
+        "separated"
+      ],
+      "color": "#0ea5e9"
+    },
+    "g_each": {
+      "label": "Per-capsule inspection (reusable function)",
+      "nodes": [
+        "components",
+        "capsules"
+      ],
+      "color": "#a855f7"
+    },
+    "g_result": {
+      "label": "Aggregate",
+      "nodes": [
+        "singles",
+        "defects",
+        "unjudged",
+        "estimated",
+        "outcome"
+      ],
+      "color": "#ef4444"
+    }
+  },
+  "comments": {
+    "n1": {
+      "text": "Each capsule is inspected by the same function (inspect_capsule) through for_each; results stay per capsule (lists, largest first). Touching capsules are reported, not guessed.",
+      "x": 0,
+      "y": -220,
+      "width": 420,
+      "color": "#fde68a"
+    }
+  },
+  "subgraphs": {
+    "inspect_capsule": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "f": {
+          "x": 0,
+          "y": 0
+        },
+        "one": {
+          "x": 0,
+          "y": 170
+        },
+        "mask": {
+          "x": 0,
+          "y": 340
+        },
+        "gray_crop": {
+          "x": 320,
+          "y": 0
+        },
+        "mask_crop": {
+          "x": 320,
+          "y": 170
+        },
+        "surface": {
+          "x": 320,
+          "y": 340
+        },
+        "area_ratio": {
+          "x": 640,
+          "y": 0
+        },
+        "surface_area": {
+          "x": 640,
+          "y": 170
+        },
+        "stddev": {
+          "x": 640,
+          "y": 340
+        },
+        "kind": {
+          "x": 640,
+          "y": 510
+        },
+        "reason": {
+          "x": 960,
+          "y": 0
+        },
+        "status": {
+          "x": 960,
+          "y": 170
+        },
+        "is_single": {
+          "x": 960,
+          "y": 340
+        },
+        "is_defect": {
+          "x": 960,
+          "y": 510
+        },
+        "is_unjudged": {
+          "x": 960,
+          "y": 680
+        }
+      },
+      "groups": {
+        "g_geo": {
+          "label": "Geometry",
+          "nodes": [
+            "f",
+            "area_ratio",
+            "kind"
+          ],
+          "color": "#0ea5e9"
+        },
+        "g_surface": {
+          "label": "Surface inside the capsule's own mask",
+          "nodes": [
+            "one",
+            "mask",
+            "gray_crop",
+            "mask_crop",
+            "surface",
+            "surface_area"
+          ],
+          "color": "#f59e0b"
+        },
+        "g_rule": {
+          "label": "Decision (first failing check)",
+          "nodes": [
+            "stddev",
+            "reason",
+            "status"
+          ],
+          "color": "#ef4444"
+        }
+      }
+    }
+  }
+}

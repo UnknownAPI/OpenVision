@@ -1,0 +1,1425 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Hybrid PCB inspection — classical alignment + AI anomaly + classical measurement",
+  "description": "VisA PCB1: the board is localised by a persistent shape pattern over ±180° and warped upright into its own frame; frozen SqueezeNet features of the aligned board are compared per cell with statistics of aligned known-good boards; the anomaly mask's regions are measured by the blob tools in the board frame, and explicit rules decide (good, manual_review, bad, or unknown when the board is not localised). Not a confirmed defect classifier: an anomaly is a deviation from the references.",
+  "inputs": {
+    "epsilon": {
+      "type": "core.float",
+      "description": "Added to every deviation (20: chosen on the tuning profile).",
+      "default": 20
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "",
+      "default": ""
+    },
+    "image_threshold": {
+      "type": "core.float",
+      "description": "Chosen on the tuning profile (max F1).",
+      "default": 1.69
+    },
+    "max_review_area": {
+      "type": "core.float",
+      "description": "Anomalous with a largest region below this (px²): manual review rather than bad.",
+      "default": 1500
+    },
+    "mean_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/statistics/pcb1-aligned/mean.ovtensor.json"
+    },
+    "min_region_area": {
+      "type": "core.float",
+      "description": "px² in the board frame",
+      "default": 400
+    },
+    "min_score": {
+      "type": "core.float",
+      "description": "Pattern score for a localisation.",
+      "default": 0.3
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/models/squeezenet_features/1.0.0/squeezenet_features.ovmodel.json"
+    },
+    "model_sha256": {
+      "type": "core.string",
+      "description": "",
+      "default": ""
+    },
+    "pattern_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/patterns/pcb1_board.ovpattern.json"
+    },
+    "pixel_threshold": {
+      "type": "core.float",
+      "description": "Chosen on the tuning profile (max Dice).",
+      "default": 0.84
+    },
+    "review_band": {
+      "type": "core.float",
+      "description": "Scores within this factor below the threshold: manual review.",
+      "default": 0.85
+    },
+    "std_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/statistics/pcb1-aligned/std.ovtensor.json"
+    }
+  },
+  "outputs": {
+    "aligned_board": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "inspect",
+        "port": "aligned"
+      }
+    },
+    "anomalous": {
+      "type": "core.bool",
+      "description": "Score above the image threshold, or not localised.",
+      "source": {
+        "node": "inspect",
+        "port": "anomalous"
+      }
+    },
+    "anomaly_map": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "inspect",
+        "port": "anomaly_map"
+      }
+    },
+    "heatmap": {
+      "type": "std.drawing",
+      "description": "",
+      "source": {
+        "node": "heatmap",
+        "port": "drawing"
+      }
+    },
+    "largest_region": {
+      "type": "core.int",
+      "description": "px",
+      "source": {
+        "node": "inspect",
+        "port": "largest_region"
+      }
+    },
+    "localized": {
+      "type": "core.bool",
+      "description": "",
+      "source": {
+        "node": "locate",
+        "port": "found"
+      }
+    },
+    "match": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.pattern_match"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "locate",
+        "port": "best"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, manual_review, bad or unknown (illustrative).",
+      "source": {
+        "node": "inspect",
+        "port": "outcome"
+      }
+    },
+    "region_outlines": {
+      "type": "std.drawing",
+      "description": "",
+      "source": {
+        "node": "outlines",
+        "port": "drawing"
+      }
+    },
+    "regions": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "Regions in the board frame with area, size, orientation.",
+      "source": {
+        "node": "inspect",
+        "port": "regions"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "Image anomaly score (−1: not localised).",
+      "source": {
+        "node": "inspect",
+        "port": "score"
+      }
+    }
+  },
+  "subgraphs": {
+    "align_board": {
+      "name": "Align board",
+      "description": "Resamples an image into the board frame through the inverse of the board's pose: every board looks the same way up.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": "Board → image."
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "The board in its own frame.",
+          "source": {
+            "node": "warp",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "affine": {
+          "type": "std.affine2d.from_transform",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "connection": {
+                "node": "inverse",
+                "port": "inverse"
+              }
+            }
+          }
+        },
+        "inverse": {
+          "type": "std.transform.invert",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "input": "pose"
+            }
+          }
+        },
+        "warp": {
+          "type": "opencv.imgproc.warp_affine",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "transform": {
+              "connection": {
+                "node": "affine",
+                "port": "affine"
+              }
+            },
+            "width": {
+              "const": 1000
+            },
+            "height": {
+              "const": 640
+            },
+            "origin_x": {
+              "const": -500
+            },
+            "origin_y": {
+              "const": -380
+            },
+            "pixel_size": {
+              "const": 1
+            },
+            "interpolation": {
+              "const": "linear"
+            }
+          }
+        }
+      }
+    },
+    "anomaly_map": {
+      "name": "Anomaly map",
+      "description": "Mean squared standard score of the 384 features per cell: a diagonal Mahalanobis distance against the reference statistics.",
+      "inputs": {
+        "epsilon": {
+          "type": "core.float",
+          "description": "Added to every deviation."
+        },
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55]"
+        },
+        "mean": {
+          "type": "core.tensor",
+          "description": "Reference means."
+        },
+        "std": {
+          "type": "core.tensor",
+          "description": "Reference deviations."
+        }
+      },
+      "outputs": {
+        "map": {
+          "type": "core.tensor",
+          "description": "[55, 55] mean squared z-score per cell.",
+          "source": {
+            "node": "per_cell",
+            "port": "tensor"
+          }
+        }
+      },
+      "nodes": {
+        "per_cell": {
+          "type": "std.tensor.reduce",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "z2",
+                "port": "tensor"
+              }
+            },
+            "reduction": {
+              "const": "mean"
+            },
+            "axes": {
+              "const": [
+                0,
+                1
+              ]
+            }
+          }
+        },
+        "z": {
+          "type": "ai.anomaly.standard_score",
+          "type_version": 1,
+          "inputs": {
+            "features": {
+              "input": "features"
+            },
+            "mean": {
+              "input": "mean"
+            },
+            "std": {
+              "input": "std"
+            },
+            "epsilon": {
+              "input": "epsilon"
+            }
+          }
+        },
+        "z2": {
+          "type": "std.tensor.elementwise",
+          "type_version": 1,
+          "inputs": {
+            "operation": {
+              "const": "multiply"
+            },
+            "a": {
+              "connection": {
+                "node": "z",
+                "port": "scores"
+              }
+            },
+            "b": {
+              "connection": {
+                "node": "z",
+                "port": "scores"
+              }
+            }
+          }
+        }
+      }
+    },
+    "extract_features": {
+      "name": "Extract features",
+      "description": "Model preprocessing, inference and the pooling of two intermediate feature maps onto one 55 × 55 grid.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "The image to describe (any size; the model resource resizes it)."
+        },
+        "model": {
+          "type": "ai.model",
+          "description": "The feature extractor."
+        }
+      },
+      "outputs": {
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55] features per cell.",
+          "source": {
+            "node": "features",
+            "port": "tensor"
+          }
+        },
+        "model_view": {
+          "type": "core.image",
+          "description": "What the model sees, placed in the source frame.",
+          "source": {
+            "node": "prepare",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "features": {
+          "type": "std.tensor.concatenate",
+          "type_version": 1,
+          "inputs": {
+            "tensors": {
+              "connection": {
+                "node": "pair2",
+                "port": "result"
+              }
+            },
+            "axis": {
+              "const": 1
+            }
+          }
+        },
+        "fire3": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire3/concat_1"
+            }
+          }
+        },
+        "fire3_blocks": {
+          "type": "std.tensor.reshape",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_even",
+                "port": "tensor"
+              }
+            },
+            "shape": {
+              "const": [
+                1,
+                128,
+                55,
+                2,
+                55,
+                2
+              ]
+            }
+          }
+        },
+        "fire3_even": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_even_rows",
+                "port": "tensor"
+              }
+            },
+            "axis": {
+              "const": 3
+            },
+            "start": {
+              "const": 0
+            },
+            "end": {
+              "const": 110
+            }
+          }
+        },
+        "fire3_even_rows": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3",
+                "port": "tensor"
+              }
+            },
+            "axis": {
+              "const": 2
+            },
+            "start": {
+              "const": 0
+            },
+            "end": {
+              "const": 110
+            }
+          }
+        },
+        "fire3_pooled": {
+          "type": "std.tensor.reduce",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_blocks",
+                "port": "tensor"
+              }
+            },
+            "reduction": {
+              "const": "mean"
+            },
+            "axes": {
+              "const": [
+                3,
+                5
+              ]
+            }
+          }
+        },
+        "fire5": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire5/concat_1"
+            }
+          }
+        },
+        "infer": {
+          "type": "ai.infer",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "inputs": {
+              "connection": {
+                "node": "prepare",
+                "port": "inputs"
+              }
+            },
+            "backend": {
+              "const": "openvision.onnx"
+            }
+          }
+        },
+        "pair": {
+          "type": "std.list.single",
+          "type_version": 1,
+          "inputs": {
+            "item": {
+              "connection": {
+                "node": "fire3_pooled",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "pair2": {
+          "type": "std.list.append",
+          "type_version": 1,
+          "inputs": {
+            "list": {
+              "connection": {
+                "node": "pair",
+                "port": "list"
+              }
+            },
+            "item": {
+              "connection": {
+                "node": "fire5",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "prepare": {
+          "type": "ai.preprocess",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "input": "image"
+            }
+          }
+        }
+      }
+    },
+    "inspect_aligned": {
+      "name": "Inspect aligned board",
+      "description": "AI anomaly map on the canonical board, classical measurement of its regions, explicit rules.",
+      "inputs": {
+        "color": {
+          "type": "core.image",
+          "description": ""
+        },
+        "epsilon": {
+          "type": "core.float",
+          "description": ""
+        },
+        "image_threshold": {
+          "type": "core.float",
+          "description": ""
+        },
+        "max_review_area": {
+          "type": "core.float",
+          "description": ""
+        },
+        "mean": {
+          "type": "core.tensor",
+          "description": ""
+        },
+        "min_region_area": {
+          "type": "core.float",
+          "description": ""
+        },
+        "model": {
+          "type": "ai.model",
+          "description": ""
+        },
+        "pixel_threshold": {
+          "type": "core.float",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": ""
+        },
+        "review_band": {
+          "type": "core.float",
+          "description": ""
+        },
+        "std": {
+          "type": "core.tensor",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "aligned",
+            "port": "aligned"
+          }
+        },
+        "anomalous": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "decode",
+            "port": "anomalous"
+          }
+        },
+        "anomaly_map": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "decode",
+            "port": "map"
+          }
+        },
+        "largest_region": {
+          "type": "core.int",
+          "description": "px",
+          "source": {
+            "node": "largest",
+            "port": "result"
+          }
+        },
+        "mask": {
+          "type": "core.image",
+          "description": "Anomalous pixels at the aligned board's resolution.",
+          "source": {
+            "node": "mask_full",
+            "port": "image"
+          }
+        },
+        "outcome": {
+          "type": "core.string",
+          "description": "",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "regions": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.blob"
+            ]
+          },
+          "description": "Anomalous regions, board frame.",
+          "source": {
+            "node": "regions",
+            "port": "blobs"
+          }
+        },
+        "score": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "decode",
+            "port": "raw_score"
+          }
+        }
+      },
+      "nodes": {
+        "aligned": {
+          "call": "align_board",
+          "inputs": {
+            "image": {
+              "input": "color"
+            },
+            "pose": {
+              "input": "pose"
+            }
+          }
+        },
+        "decode": {
+          "type": "ai.anomaly.decode",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "scores",
+                "port": "map"
+              }
+            },
+            "normalization": {
+              "const": "none"
+            },
+            "pixel_threshold": {
+              "input": "pixel_threshold"
+            },
+            "image_threshold": {
+              "input": "image_threshold"
+            },
+            "image_score": {
+              "const": "max"
+            },
+            "reference": {
+              "connection": {
+                "node": "features",
+                "port": "model_view"
+              }
+            }
+          }
+        },
+        "features": {
+          "call": "extract_features",
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "connection": {
+                "node": "aligned",
+                "port": "aligned"
+              }
+            }
+          }
+        },
+        "labels": {
+          "type": "std.segment.label",
+          "type_version": 1,
+          "inputs": {
+            "mask": {
+              "connection": {
+                "node": "mask_full",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "largest": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $regions.count > 0 then $regions.blobs[0].pixel_count else 0"
+            }
+          }
+        },
+        "mask_full": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "decode",
+                "port": "mask"
+              }
+            },
+            "width": {
+              "expression": "$mask_size.shape[1]"
+            },
+            "height": {
+              "expression": "$mask_size.shape[0]"
+            },
+            "interpolation": {
+              "const": "nearest"
+            }
+          }
+        },
+        "mask_size": {
+          "type": "std.tensor.shape",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "mask_size_pixels",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "mask_size_pixels": {
+          "type": "std.tensor.from_image",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "aligned",
+                "port": "aligned"
+              }
+            },
+            "layout": {
+              "const": "hwc"
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $decode.anomalous and $largest.result >= @max_review_area then \"bad\" else if $decode.anomalous then \"manual_review\" else if $decode.raw_score >= @image_threshold * @review_band then \"manual_review\" else \"good\""
+            }
+          }
+        },
+        "regions": {
+          "type": "std.segment.blobs",
+          "type_version": 1,
+          "inputs": {
+            "labels": {
+              "connection": {
+                "node": "labels",
+                "port": "labels"
+              }
+            },
+            "order": {
+              "const": "area_descending"
+            },
+            "min_area": {
+              "input": "min_region_area"
+            }
+          }
+        },
+        "scores": {
+          "call": "anomaly_map",
+          "inputs": {
+            "features": {
+              "connection": {
+                "node": "features",
+                "port": "features"
+              }
+            },
+            "mean": {
+              "input": "mean"
+            },
+            "std": {
+              "input": "std"
+            },
+            "epsilon": {
+              "input": "epsilon"
+            }
+          }
+        }
+      }
+    },
+    "locate_board": {
+      "name": "Locate board",
+      "description": "Finds the board pattern at half resolution over ±180°; a pose only for one clear match.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "Gray image."
+        },
+        "min_score": {
+          "type": "core.float",
+          "description": ""
+        },
+        "model": {
+          "type": "std.pattern_model",
+          "description": "The board pattern."
+        }
+      },
+      "outputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "best"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "found"
+          }
+        },
+        "outcome": {
+          "type": "std.match_outcome",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "outcome"
+          }
+        },
+        "pose": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.transform2d"
+            ]
+          },
+          "description": "Board frame → image frame.",
+          "source": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.pattern.find_shape",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "small",
+                "port": "image"
+              }
+            },
+            "model": {
+              "input": "model"
+            },
+            "min_angle": {
+              "const": -180
+            },
+            "max_angle": {
+              "const": 180
+            },
+            "min_score": {
+              "input": "min_score"
+            },
+            "max_features": {
+              "const": 256
+            }
+          }
+        },
+        "small": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "width": {
+              "const": 702
+            },
+            "height": {
+              "const": 535
+            },
+            "interpolation": {
+              "const": "area"
+            }
+          }
+        }
+      }
+    },
+    "not_localized": {
+      "name": "Board not localised",
+      "description": "Nothing can be judged: unknown (valid), score −1, empty board-frame mask and map.",
+      "inputs": {
+        "color": {
+          "type": "core.image",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "image",
+            "port": "result"
+          }
+        },
+        "anomalous": {
+          "type": "core.bool",
+          "description": "Not localised: never accepted.",
+          "source": {
+            "node": "flag",
+            "port": "result"
+          }
+        },
+        "anomaly_map": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "empty",
+            "port": "image"
+          }
+        },
+        "largest_region": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "zero",
+            "port": "result"
+          }
+        },
+        "mask": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "empty",
+            "port": "image"
+          }
+        },
+        "outcome": {
+          "type": "core.string",
+          "description": "",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "regions": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.blob"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "regions",
+            "port": "list"
+          }
+        },
+        "score": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "score",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "empty": {
+          "type": "std.image.threshold",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "frame",
+                "port": "aligned"
+              }
+            },
+            "threshold": {
+              "const": 255
+            }
+          }
+        },
+        "flag": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": true
+            }
+          }
+        },
+        "frame": {
+          "call": "align_board",
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "gray",
+                "port": "image"
+              }
+            },
+            "pose": {
+              "input": "pose"
+            }
+          }
+        },
+        "gray": {
+          "type": "std.image.to_grayscale",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "color"
+            }
+          }
+        },
+        "image": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "input": "color"
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": "unknown"
+            }
+          }
+        },
+        "regions": {
+          "type": "std.list.empty",
+          "type_version": 1,
+          "inputs": {},
+          "type_args": {
+            "t": "std.blob"
+          }
+        },
+        "score": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": -1
+            }
+          }
+        },
+        "zero": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "heatmap": {
+      "type": "std.draw.heatmap",
+      "type_version": 1,
+      "inputs": {
+        "field": {
+          "connection": {
+            "node": "inspect",
+            "port": "anomaly_map"
+          }
+        },
+        "map": {
+          "const": "heat"
+        },
+        "opacity": {
+          "const": 0.55
+        },
+        "auto_range": {
+          "const": false
+        },
+        "min": {
+          "const": 0
+        },
+        "max": {
+          "expression": "@image_threshold * 2.0"
+        }
+      }
+    },
+    "inspect": {
+      "if": {
+        "then": "inspect_aligned",
+        "else": "not_localized"
+      },
+      "inputs": {
+        "condition": {
+          "connection": {
+            "node": "locate",
+            "port": "found"
+          }
+        },
+        "color": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "pose",
+            "port": "value"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "mean": {
+          "connection": {
+            "node": "mean",
+            "port": "tensor"
+          }
+        },
+        "std": {
+          "connection": {
+            "node": "std",
+            "port": "tensor"
+          }
+        },
+        "epsilon": {
+          "input": "epsilon"
+        },
+        "image_threshold": {
+          "input": "image_threshold"
+        },
+        "pixel_threshold": {
+          "input": "pixel_threshold"
+        },
+        "min_region_area": {
+          "input": "min_region_area"
+        },
+        "review_band": {
+          "input": "review_band"
+        },
+        "max_review_area": {
+          "input": "max_review_area"
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "locate": {
+      "call": "locate_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "pattern",
+            "port": "model"
+          }
+        },
+        "min_score": {
+          "input": "min_score"
+        }
+      }
+    },
+    "mean": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "mean_path"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "sha256": {
+          "input": "model_sha256"
+        }
+      }
+    },
+    "outlines": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "inspect",
+            "port": "regions"
+          }
+        },
+        "color": {
+          "const": "#ef4444"
+        },
+        "label": {
+          "const": "anomalous region"
+        }
+      }
+    },
+    "pattern": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "pattern_path"
+        }
+      }
+    },
+    "pose": {
+      "type": "std.optional.unwrap_or",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "locate",
+            "port": "pose"
+          }
+        },
+        "fallback": {
+          "const": {
+            "from": "board",
+            "to": "image",
+            "x": 0,
+            "y": 0,
+            "angle": {
+              "unit": "deg",
+              "value": 0
+            },
+            "scale": 1
+          }
+        }
+      }
+    },
+    "std": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "std_path"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.anomaly.decode",
+        "ai.anomaly.standard_score",
+        "ai.infer",
+        "ai.model.open",
+        "ai.preprocess",
+        "ai.tensor_map.get"
+      ]
+    },
+    "openvision.core": {
+      "version": "0.11.0",
+      "node_types": [
+        "core.tensor.load"
+      ]
+    },
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.warp_affine"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.affine2d.from_transform",
+        "std.draw",
+        "std.draw.heatmap",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.threshold",
+        "std.image.to_grayscale",
+        "std.list.append",
+        "std.list.empty",
+        "std.list.single",
+        "std.optional.unwrap_or",
+        "std.pattern.find_shape",
+        "std.pattern.load",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.tensor.concatenate",
+        "std.tensor.elementwise",
+        "std.tensor.from_image",
+        "std.tensor.reduce",
+        "std.tensor.reshape",
+        "std.tensor.shape",
+        "std.tensor.slice",
+        "std.transform.invert",
+        "std.value.identity"
+      ]
+    }
+  }
+}
