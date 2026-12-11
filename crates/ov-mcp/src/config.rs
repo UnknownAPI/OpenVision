@@ -144,6 +144,60 @@ impl Config {
         Ok(resolved)
     }
 
+    /// Creates the missing folders of a file's directory (showcase G12), then
+    /// checks the file as [`Self::writable`] does. Folders are created
+    /// only below an existing folder inside a root, and only for plain names:
+    /// `..`, `.` or a prefix among the missing part is refused, so nothing
+    /// is created outside the roots.
+    pub fn writable_creating(&self, path: &str) -> Result<PathBuf, ToolError> {
+        let candidate = self.join(path)?;
+        let Some(parent) = candidate.parent() else {
+            return Err(ToolError::invalid_arguments(format!(
+                "`{path}` names no file"
+            )));
+        };
+        let mut existing = parent;
+        let mut missing = Vec::new();
+        while !existing.exists() {
+            let (Some(up), Some(name)) = (existing.parent(), existing.file_name()) else {
+                return Err(ToolError::invalid_arguments(format!(
+                    "`{path}` has no existing folder"
+                )));
+            };
+            missing.push(name.to_owned());
+            existing = up;
+        }
+        if !missing.is_empty() {
+            let base = existing.canonicalize().map_err(|e| {
+                ToolError::new("not-found", format!("the directory of `{path}`: {e}"))
+            })?;
+            self.inside(&base, path)?;
+            // A missing name of `..` would have been taken by `parent()`;
+            // the components are checked as well so the rule holds on its own.
+            if parent.strip_prefix(existing).map_or(true, |rest| {
+                rest.components()
+                    .any(|c| !matches!(c, Component::Normal(_)))
+            }) {
+                return Err(ToolError::invalid_arguments(format!(
+                    "`{path}`: folders to create must be plain names"
+                )));
+            }
+            let mut folder = base;
+            for name in missing.iter().rev() {
+                folder.push(name);
+                std::fs::create_dir(&folder)
+                    .or_else(|e| if folder.is_dir() { Ok(()) } else { Err(e) })
+                    .map_err(|e| {
+                        ToolError::new(
+                            "unwritable-file",
+                            format!("cannot create `{}`: {e}", folder.display()),
+                        )
+                    })?;
+            }
+        }
+        self.writable(path)
+    }
+
     fn join(&self, path: &str) -> Result<PathBuf, ToolError> {
         if path.is_empty() || path.contains('\0') {
             return Err(ToolError::invalid_arguments("an empty or invalid path"));

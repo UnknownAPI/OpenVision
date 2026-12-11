@@ -5,4 +5,4 @@
  * variables with these; the runtime guarantees them for every value of a
  * type that declares them.
  */
-export type Capability = "equatable" | "comparable" | "numeric" | "hashable" | "serializable" | "quantity";
+export type Capability = "equatable" | "comparable" | "numeric" | "hashable" | "serializable" | "quantity" | "enumeration";

@@ -2679,3 +2679,46 @@ fn nested_plots_and_images_inside_values_reach_an_agent() {
     assert_eq!(preview.json["mapping"]["source_width"], 60);
     assert_eq!(preview.images.len(), 1);
 }
+
+/// G12 of the real-world showcase: a workflow is saved into folders that do
+/// not exist yet when the agent asks for them, and only inside a root.
+#[test]
+fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
+    let root = workspace("create-folders");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let target = "new/deeper/copy.ovflow.json";
+    // Without the option the missing folder is refused, as before.
+    let error = fail(&mut s, "save_workflow", json!({"document": doc, "path": target}));
+    assert_eq!(error.code, "not-found", "{}", error.to_json());
+    assert!(!root.join("new").exists());
+    // With it, the folders are created and the file is written.
+    call(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": target, "create_folders": true}),
+    );
+    assert!(root.join(target).is_file());
+    // Nothing is created outside the root, with `..` or an absolute path.
+    let outside = root.parent().unwrap().join("ov-mcp-create-folders-outside");
+    let _ = std::fs::remove_dir_all(&outside);
+    for path in [
+        "../ov-mcp-create-folders-outside/x/copy.ovflow.json".to_owned(),
+        "new/../../ov-mcp-create-folders-outside/copy.ovflow.json".to_owned(),
+        "missing/../../ov-mcp-create-folders-outside/copy.ovflow.json".to_owned(),
+        outside.join("x/copy.ovflow.json").to_string_lossy().into_owned(),
+    ] {
+        let error = fail(
+            &mut s,
+            "save_workflow",
+            json!({"document": doc, "path": path, "create_folders": true}),
+        );
+        assert!(
+            matches!(error.code.as_str(), "path-outside-roots" | "invalid-arguments"),
+            "{path}: {}",
+            error.to_json()
+        );
+    }
+    assert!(!outside.exists());
+    assert!(!root.join("missing").exists());
+}

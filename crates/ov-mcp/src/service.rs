@@ -1181,7 +1181,11 @@ impl AgentService {
                         "a workflow file name ends in `.ovflow.json`",
                     ));
                 }
-                Some(self.config.writable(path)?)
+                if optional_bool(args, "create_folders")? {
+                    Some(self.config.writable_creating(path)?)
+                } else {
+                    Some(self.config.writable(path)?)
+                }
             }
             None => None,
         };

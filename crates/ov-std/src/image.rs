@@ -260,6 +260,107 @@ fn count_nonzero(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("total", to_int(input.pixel_count())?)
 }
 
+/// What an image is (G1 of the real-world showcase): its size, format and
+/// frame, so that a workflow can, e.g., resize a mask back to its source.
+fn info(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (x, y) = input.spatial().origin();
+    ctx.set_output("width", i64::from(input.width()))?;
+    ctx.set_output("height", i64::from(input.height()))?;
+    ctx.set_output("format", Value::from(input.format().to_string().as_str()))?;
+    ctx.set_output(
+        "channels",
+        match input.format() {
+            PixelFormat::Rgb8 => 3i64,
+            PixelFormat::Rgba8 => 4,
+            _ => 1,
+        },
+    )?;
+    ctx.set_output("frame", Value::from(input.frame()))?;
+    ctx.set_output("origin", point(P { x, y }, input.frame())?)
+}
+
+/// An optional finite limit of `to_gray8`.
+fn limit(ctx: &ExecContext<'_>, port: &str) -> Result<Option<f64>, NodeError> {
+    let value = match ctx.input_value(port)? {
+        Value::Optional(o) => o.value(),
+        v => Some(v),
+    };
+    match value {
+        None => Ok(None),
+        Some(Value::Float(v)) if v.is_finite() => Ok(Some(*v)),
+        Some(Value::Int(v)) => Ok(Some(*v as f64)),
+        Some(_) => Err(
+            NodeError::invalid_input(format!("{port} must be a finite number"))
+                .with_code("value-out-of-range"),
+        ),
+    }
+}
+
+/// One channel of any depth to gray8 (G2): [low, high] onto 0..=255,
+/// rounded and clamped; without limits the image's own finite min and
+/// max. NaN becomes 0 and is counted, never hidden.
+fn to_gray8(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    if matches!(input.format(), PixelFormat::Rgb8 | PixelFormat::Rgba8) {
+        return Err(NodeError::invalid_input(format!(
+            "the image is {}; convert colours with Convert to Grayscale",
+            input.format()
+        ))
+        .with_code("unsupported-format"));
+    }
+    let (w, h) = (input.width(), input.height());
+    let at = |x: u32, y: u32| input.scalar_at(x, y).unwrap_or(f64::NAN);
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (low, high) = (limit(ctx, "low")?, limit(ctx, "high")?);
+    if low.is_none() || high.is_none() {
+        for y in 0..h {
+            for x in 0..w {
+                let v = at(x, y);
+                if v.is_finite() {
+                    lo = lo.min(v);
+                    hi = hi.max(v);
+                }
+            }
+        }
+        if lo > hi {
+            (lo, hi) = (0.0, 0.0);
+        }
+    }
+    let (low, high) = (low.unwrap_or(lo), high.unwrap_or(hi));
+    if high < low {
+        return Err(
+            NodeError::invalid_input(format!("High ({high}) is below Low ({low})"))
+                .with_code("value-out-of-range"),
+        );
+    }
+    let span = high - low;
+    let mut nan = 0i64;
+    let mut data = Vec::with_capacity(input.pixel_count());
+    for y in 0..h {
+        for x in 0..w {
+            let v = at(x, y);
+            data.push(if v.is_nan() {
+                nan += 1;
+                0
+            } else if span > 0.0 {
+                ((v - low) / span * 255.0).round().clamp(0.0, 255.0) as u8
+            } else if v > low {
+                255
+            } else {
+                0
+            });
+        }
+    }
+    let output = Image::from_vec(w, h, PixelFormat::Gray8, data)
+        .map_err(image_error)?
+        .derived_from(&input);
+    ctx.set_output("image", output)?;
+    ctx.set_output("low", low)?;
+    ctx.set_output("high", high)?;
+    ctx.set_output("nan", nan)
+}
+
 pub fn register(registrar: &mut Registrar) {
     let variant = |id: &'static str, name: &str, description: &str| {
         EnumVariant::new(VariantId::from_static(id), name).with_description(description)
@@ -363,6 +464,89 @@ pub fn register(registrar: &mut Registrar) {
             )
             .with_output(OutputDefinition::new(IMAGE, "Mask", core_types::IMAGE)),
         stateless(threshold),
+    );
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.info"), "Image Info")
+            .with_description(
+                "What an image is: its size in pixels, pixel format, channels, frame, and the \
+                 position of its top-left pixel corner in that frame (its origin).",
+            )
+            .with_category(CATEGORY)
+            .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
+            .with_output(
+                OutputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                    .with_description("Pixels per row."),
+            )
+            .with_output(
+                OutputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                    .with_description("Rows."),
+            )
+            .with_output(
+                OutputDefinition::new(PortId::from_static("format"), "Format", core_types::STRING)
+                    .with_description("gray8, gray16, gray32s, gray32f, rgb8 or rgba8."),
+            )
+            .with_output(
+                OutputDefinition::new(PortId::from_static("channels"), "Channels", core_types::INT)
+                    .with_description("1, 3 or 4."),
+            )
+            .with_output(
+                OutputDefinition::new(PortId::from_static("frame"), "Frame", core_types::STRING)
+                    .with_description("The coordinate frame of its pixels."),
+            )
+            .with_output(
+                OutputDefinition::new(PortId::from_static("origin"), "Origin", POINT)
+                    .with_description("Where pixel (0, 0)'s top-left corner is in the frame."),
+            ),
+        stateless(info),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.to_gray8"),
+            "Convert to 8-bit",
+        )
+        .with_description(
+            "Maps a one-channel image of any depth (gray16, gray32s, gray32f, gray8) onto \
+                 gray8: Low becomes 0, High 255, values between are scaled and rounded, values \
+                 outside are clamped. Without Low or High, the image's own smallest or largest \
+                 finite value; the limits used are outputs. NaN becomes 0 and is counted. Frame, \
+                 origin and source are kept. Colour images are refused (`unsupported-format`).",
+        )
+        .with_category(CATEGORY)
+        .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
+        .with_input(
+            InputDefinition::new(
+                PortId::from_static("low"),
+                "Low",
+                ov_core::Type::optional(core_types::FLOAT.into()),
+            )
+            .with_default(Literal::Null)
+            .with_description("The value that becomes 0; none: the image's smallest finite value."),
+        )
+        .with_input(
+            InputDefinition::new(
+                PortId::from_static("high"),
+                "High",
+                ov_core::Type::optional(core_types::FLOAT.into()),
+            )
+            .with_default(Literal::Null)
+            .with_description(
+                "The value that becomes 255; none: the image's largest finite value.",
+            ),
+        )
+        .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE))
+        .with_output(
+            OutputDefinition::new(PortId::from_static("low"), "Low", core_types::FLOAT)
+                .with_description("The value mapped to 0."),
+        )
+        .with_output(
+            OutputDefinition::new(PortId::from_static("high"), "High", core_types::FLOAT)
+                .with_description("The value mapped to 255."),
+        )
+        .with_output(
+            OutputDefinition::new(PortId::from_static("nan"), "NaN Pixels", core_types::INT)
+                .with_description("Pixels that were NaN (written as 0)."),
+        ),
+        stateless(to_gray8),
     );
     registrar.register_node(
         NodeDefinition::new(
@@ -570,6 +754,95 @@ mod tests {
             run_node("std.image.to_grayscale", &[("image", Value::Image(deep))]).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("unsupported-format"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn info_gives_size_format_frame_and_origin() {
+        let image = Image::from_vec(3, 2, PixelFormat::Rgb8, vec![0; 18])
+            .unwrap()
+            .with_spatial(ov_core::ImageSpatial::at("board", -5.0, 7.5));
+        let o = run_node("std.image.info", &[("image", Value::Image(image))]).unwrap();
+        assert!(matches!(output(&o, "width"), Value::Int(3)));
+        assert!(matches!(output(&o, "height"), Value::Int(2)));
+        assert!(matches!(output(&o, "channels"), Value::Int(3)));
+        assert_eq!(output(&o, "format").to_string(), "\"rgb8\"");
+        assert_eq!(output(&o, "frame").to_string(), "\"board\"");
+        let origin = output(&o, "origin");
+        let field = |k: &str| match origin.as_struct().unwrap().field(k).unwrap() {
+            Value::Float(v) => *v,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!((field("x"), field("y")), (-5.0, 7.5));
+    }
+
+    /// G2 of the real-world showcase: an anomaly map (gray32f) becomes a
+    /// gray8 image that the 8-bit nodes accept.
+    #[test]
+    fn a_float_image_becomes_gray8_by_its_limits() {
+        let values: [f32; 4] = [0.0, 0.25, 1.0, f32::NAN];
+        let data: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let image = Image::from_vec(4, 1, PixelFormat::Gray32F, data)
+            .unwrap()
+            .with_frame("map");
+        let pixels = |o: &Vec<(PortId, Value)>| match output(o, "image") {
+            Value::Image(i) => (i.format(), i.frame().to_owned(), i.row(0).to_vec()),
+            other => panic!("{other:?}"),
+        };
+        // Its own range: 0 → 0, 1 → 255; NaN → 0, counted.
+        let o = run_node(
+            "std.image.to_gray8",
+            &[("image", Value::Image(image.clone()))],
+        )
+        .unwrap();
+        assert_eq!(
+            pixels(&o),
+            (PixelFormat::Gray8, "map".to_owned(), vec![0, 64, 255, 0])
+        );
+        assert!(matches!(output(&o, "nan"), Value::Int(1)));
+        assert!(matches!(output(&o, "high"), Value::Float(h) if h == 1.0));
+        // Explicit limits: 0.25 and above is white.
+        let o = run_node(
+            "std.image.to_gray8",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("low", Value::some(Value::Float(0.0))),
+                ("high", Value::some(Value::Float(0.25))),
+            ],
+        )
+        .unwrap();
+        assert_eq!(pixels(&o).2, vec![0, 255, 255, 0]);
+        // Limits the wrong way round are refused; colour is refused.
+        let error = run_node(
+            "std.image.to_gray8",
+            &[
+                ("image", Value::Image(image)),
+                ("low", Value::some(Value::Float(1.0))),
+                ("high", Value::some(Value::Float(0.0))),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("value-out-of-range"));
+        let rgb = Image::from_vec(1, 1, PixelFormat::Rgb8, vec![1, 2, 3]).unwrap();
+        let error = run_node("std.image.to_gray8", &[("image", Value::Image(rgb))]).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("unsupported-format"));
+        // gray16 by its full range.
+        let deep = Image::from_vec(
+            2,
+            1,
+            PixelFormat::Gray16,
+            [0u16, 65535].iter().flat_map(|v| v.to_le_bytes()).collect(),
+        )
+        .unwrap();
+        let o = run_node(
+            "std.image.to_gray8",
+            &[
+                ("image", Value::Image(deep)),
+                ("low", Value::some(Value::Float(0.0))),
+                ("high", Value::some(Value::Float(65535.0))),
+            ],
+        )
+        .unwrap();
+        assert_eq!(pixels(&o).2, vec![0, 255]);
     }
 
     #[test]

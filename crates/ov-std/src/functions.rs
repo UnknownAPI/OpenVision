@@ -438,6 +438,142 @@ pub fn register(r: &mut Registrar) {
             },
         );
     }
+    register_text_and_lists(r);
+}
+
+/// A text function: identifier, description, implementation.
+type TextFunction = (&'static str, &'static str, fn(&str) -> String);
+
+/// Text and list functions asked for by the real-world showcase (G6).
+/// There are no lambdas in the language, so a predicate `filter` or a
+/// comprehension is not offered here (docs/expressions.md).
+fn register_text_and_lists(r: &mut Registrar) {
+    r.register_function(
+        function("count", int(), "Number of elements equal to `value`.")
+            .with_type_param(any().with_constraint(Capability::Equatable))
+            .with_param("items", Type::list(t()))
+            .with_param("value", t()),
+        |args| match args {
+            [Value::List(list), value] => {
+                let mut n = 0i64;
+                for item in list.items() {
+                    match item.try_eq(value) {
+                        Some(true) => n += 1,
+                        Some(false) => {}
+                        None => return Err(FunctionError::new("the values cannot be compared")),
+                    }
+                }
+                Ok(Value::Int(n))
+            }
+            _ => Err(bad_arguments()),
+        },
+    );
+    r.register_function(
+        function(
+            "concat",
+            Type::list(t()),
+            "The elements of `a` followed by those of `b`.",
+        )
+        .with_type_param(any())
+        .with_param("a", Type::list(t()))
+        .with_param("b", Type::list(t())),
+        |args| match args {
+            [Value::List(a), Value::List(b)] => {
+                let items: Vec<Value> = a.items().iter().chain(b.items()).cloned().collect();
+                Value::list(a.element_type().clone(), items)
+                    .map_err(|e| FunctionError::new(e.to_string()))
+            }
+            _ => Err(bad_arguments()),
+        },
+    );
+    r.register_function(
+        function(
+            "replace",
+            string(),
+            "`text` with every occurrence of `from` replaced by `to`, exactly as written \
+             (case-sensitive, left to right, without overlaps). `from` must not be empty. \
+             Only the characters named are touched: nothing is treated as equivalent \
+             unless an expression says so.",
+        )
+        .with_param("text", string())
+        .with_param("from", string())
+        .with_param("to", string()),
+        |args| match args {
+            [Value::String(text), Value::String(from), Value::String(to)] => {
+                if from.is_empty() {
+                    return Err(FunctionError::new("`from` is empty"));
+                }
+                Ok(Value::from(text.replace(from.as_ref() as &str, to)))
+            }
+            _ => Err(bad_arguments()),
+        },
+    );
+    let text_functions: [TextFunction; 3] = [
+        (
+            "upper",
+            "`text` in upper case (Unicode rules; e.g. ß becomes SS).",
+            str::to_uppercase,
+        ),
+        (
+            "lower",
+            "`text` in lower case (Unicode rules).",
+            str::to_lowercase,
+        ),
+        (
+            "trim",
+            "`text` without white space at its start and end.",
+            |text| text.trim().to_owned(),
+        ),
+    ];
+    for (id, description, apply) in text_functions {
+        r.register_function(
+            function(id, string(), description).with_param("text", string()),
+            move |args| match args {
+                [Value::String(text)] => Ok(Value::from(apply(text))),
+                _ => Err(bad_arguments()),
+            },
+        );
+    }
+    r.register_function(
+        function(
+            "to_string",
+            string(),
+            "The identifier of an enum's variant, e.g. `good` for #good.",
+        )
+        .with_type_param(any().with_constraint(Capability::Enumeration))
+        .with_param("value", t()),
+        |args| match args {
+            [Value::Enum(value)] => Ok(Value::from(value.variant().as_str())),
+            _ => Err(bad_arguments()),
+        },
+    );
+    r.register_function(
+        function(
+            "magnitude",
+            float(),
+            "The number of a quantity in the unit it is written in (5 mm gives 5.0, \
+             0.5 cm gives 0.5); see `unit`.",
+        )
+        .with_type_param(any().with_constraint(Capability::Quantity))
+        .with_param("value", t()),
+        |args| match args {
+            [Value::Quantity(q)] => Ok(Value::Float(q.magnitude())),
+            _ => Err(bad_arguments()),
+        },
+    );
+    r.register_function(
+        function(
+            "unit",
+            string(),
+            "The identifier of the unit a quantity is written in, e.g. `mm`.",
+        )
+        .with_type_param(any().with_constraint(Capability::Quantity))
+        .with_param("value", t()),
+        |args| match args {
+            [Value::Quantity(q)] => Ok(Value::from(q.unit_id().as_str())),
+            _ => Err(bad_arguments()),
+        },
+    );
 }
 
 fn floats(items: &[Value]) -> Result<Vec<f64>, FunctionError> {

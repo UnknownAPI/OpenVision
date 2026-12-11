@@ -486,6 +486,54 @@
     },
     {
       "definition": {
+        "description": "The elements of `a` followed by those of `b`.",
+        "id": "concat",
+        "params": [
+          {
+            "name": "a",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "name": "b",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "result": {
+          "args": [
+            {
+              "var": "t"
+            }
+          ],
+          "type": "core.list"
+        },
+        "type_params": [
+          {
+            "constraints": [],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "concat(a: core.list<t>, b: core.list<t>) -> core.list<t>"
+    },
+    {
+      "definition": {
         "description": "Whether an element equals `value`.",
         "id": "contains",
         "params": [
@@ -557,6 +605,44 @@
       },
       "extension": "openvision.std",
       "signature": "cos(x: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "Number of elements equal to `value`.",
+        "id": "count",
+        "params": [
+          {
+            "name": "items",
+            "type": {
+              "args": [
+                {
+                  "var": "t"
+                }
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "name": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": "core.int",
+        "type_params": [
+          {
+            "constraints": [
+              "equatable"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "count(items: core.list<t>, value: t) -> core.int"
     },
     {
       "definition": {
@@ -877,6 +963,49 @@
     },
     {
       "definition": {
+        "description": "`text` in lower case (Unicode rules).",
+        "id": "lower",
+        "params": [
+          {
+            "name": "text",
+            "type": "core.string"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "lower(text: core.string) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "The number of a quantity in the unit it is written in (5 mm gives 5.0, 0.5 cm gives 0.5); see `unit`.",
+        "id": "magnitude",
+        "params": [
+          {
+            "name": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": "core.float",
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "magnitude(value: t) -> core.float"
+    },
+    {
+      "definition": {
         "description": "The larger of two values.",
         "id": "max",
         "params": [
@@ -985,6 +1114,30 @@
       },
       "extension": "openvision.std",
       "signature": "pow(base: core.float, exponent: core.float) -> core.float"
+    },
+    {
+      "definition": {
+        "description": "`text` with every occurrence of `from` replaced by `to`, exactly as written (case-sensitive, left to right, without overlaps). `from` must not be empty. Only the characters named are touched: nothing is treated as equivalent unless an expression says so.",
+        "id": "replace",
+        "params": [
+          {
+            "name": "text",
+            "type": "core.string"
+          },
+          {
+            "name": "from",
+            "type": "core.string"
+          },
+          {
+            "name": "to",
+            "type": "core.string"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "replace(text: core.string, from: core.string, to: core.string) -> core.string"
     },
     {
       "definition": {
@@ -1162,6 +1315,92 @@
       },
       "extension": "openvision.std",
       "signature": "to_string(value: core.bool) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "The identifier of an enum's variant, e.g. `good` for #good.",
+        "id": "to_string",
+        "params": [
+          {
+            "name": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": "core.string",
+        "type_params": [
+          {
+            "constraints": [
+              "enumeration"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "to_string(value: t) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "`text` without white space at its start and end.",
+        "id": "trim",
+        "params": [
+          {
+            "name": "text",
+            "type": "core.string"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "trim(text: core.string) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "The identifier of the unit a quantity is written in, e.g. `mm`.",
+        "id": "unit",
+        "params": [
+          {
+            "name": "value",
+            "type": {
+              "var": "t"
+            }
+          }
+        ],
+        "result": "core.string",
+        "type_params": [
+          {
+            "constraints": [
+              "quantity"
+            ],
+            "description": "",
+            "display_name": "Value",
+            "id": "t"
+          }
+        ]
+      },
+      "extension": "openvision.std",
+      "signature": "unit(value: t) -> core.string"
+    },
+    {
+      "definition": {
+        "description": "`text` in upper case (Unicode rules; e.g. ß becomes SS).",
+        "id": "upper",
+        "params": [
+          {
+            "name": "text",
+            "type": "core.string"
+          }
+        ],
+        "result": "core.string",
+        "type_params": []
+      },
+      "extension": "openvision.std",
+      "signature": "upper(text: core.string) -> core.string"
     }
   ],
   "nodes": [
@@ -9716,6 +9955,69 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Image",
+        "description": "What an image is: its size in pixels, pixel format, channels, frame, and the position of its top-left pixel corner in that frame (its origin).",
+        "display_name": "Image Info",
+        "id": "std.image.info",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Pixels per row.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.int"
+          },
+          {
+            "description": "Rows.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.int"
+          },
+          {
+            "description": "gray8, gray16, gray32s, gray32f, rgb8 or rgba8.",
+            "display_name": "Format",
+            "id": "format",
+            "type": "core.string"
+          },
+          {
+            "description": "1, 3 or 4.",
+            "display_name": "Channels",
+            "id": "channels",
+            "type": "core.int"
+          },
+          {
+            "description": "The coordinate frame of its pixels.",
+            "display_name": "Frame",
+            "id": "frame",
+            "type": "core.string"
+          },
+          {
+            "description": "Where pixel (0, 0)'s top-left corner is in the frame.",
+            "display_name": "Origin",
+            "id": "origin",
+            "type": "std.point2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image/Geometry",
         "description": "Scales the image to fit Width × Height keeping its aspect ratio and pads the rest with Fill, centred (an odd leftover pixel goes to the right and bottom). The result keeps the frame and source: positions found in it map back to the original image exactly (ADR 0050). Scale, Left and Top say where the content is.",
         "display_name": "Letterbox Image",
@@ -10169,6 +10471,81 @@
             "display_name": "Mask",
             "id": "image",
             "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image",
+        "description": "Maps a one-channel image of any depth (gray16, gray32s, gray32f, gray8) onto gray8: Low becomes 0, High 255, values between are scaled and rounded, values outside are clamped. Without Low or High, the image's own smallest or largest finite value; the limits used are outputs. NaN becomes 0 and is counted. Frame, origin and source are kept. Colour images are refused (`unsupported-format`).",
+        "display_name": "Convert to 8-bit",
+        "id": "std.image.to_gray8",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The value that becomes 0; none: the image's smallest finite value.",
+            "display_name": "Low",
+            "id": "low",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "The value that becomes 255; none: the image's largest finite value.",
+            "display_name": "High",
+            "id": "high",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "description": "The value mapped to 0.",
+            "display_name": "Low",
+            "id": "low",
+            "type": "core.float"
+          },
+          {
+            "description": "The value mapped to 255.",
+            "display_name": "High",
+            "id": "high",
+            "type": "core.float"
+          },
+          {
+            "description": "Pixels that were NaN (written as 0).",
+            "display_name": "NaN Pixels",
+            "id": "nan",
+            "type": "core.int"
           }
         ],
         "type_params": [],
@@ -19229,6 +19606,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -19246,6 +19624,7 @@
     {
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": true,
@@ -19263,6 +19642,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -19279,6 +19659,7 @@
     {
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": true,
         "numeric": true,
@@ -19296,6 +19677,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -19319,6 +19701,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -19342,6 +19725,7 @@
     {
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -19359,6 +19743,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -19386,6 +19771,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19428,6 +19814,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19476,6 +19863,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -19493,6 +19881,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19542,6 +19931,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -19577,6 +19967,7 @@
       "base_unit": "n",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19618,6 +20009,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -19652,6 +20044,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -19681,6 +20074,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19697,6 +20091,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19757,6 +20152,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19788,6 +20184,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19836,6 +20233,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19914,6 +20312,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -19989,6 +20388,7 @@
       "base_unit": "rad",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20028,6 +20428,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -20063,6 +20464,7 @@
       "base_unit": "m2",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20108,6 +20510,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -20147,6 +20550,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20330,6 +20734,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20377,6 +20782,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -20406,6 +20812,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20461,6 +20868,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20600,6 +21008,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -20649,6 +21058,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -20688,6 +21098,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20725,6 +21136,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -20741,6 +21153,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -20795,6 +21208,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20861,6 +21275,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20922,6 +21337,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -20971,6 +21387,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21000,6 +21417,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21039,6 +21457,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -21098,6 +21517,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21132,6 +21552,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21161,6 +21582,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -21178,6 +21600,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21221,6 +21644,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21250,6 +21674,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21294,6 +21719,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21328,6 +21754,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21373,6 +21800,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21421,6 +21849,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21455,6 +21884,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21514,6 +21944,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21554,6 +21985,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21585,6 +22017,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21614,6 +22047,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21643,6 +22077,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21709,6 +22144,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21743,6 +22179,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21838,6 +22275,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21872,6 +22310,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -21911,6 +22350,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -21967,6 +22407,7 @@
       "base_unit": "m",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22024,6 +22465,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22073,6 +22515,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22107,6 +22550,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22156,6 +22600,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22205,6 +22650,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22247,6 +22693,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22315,6 +22762,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -22412,6 +22860,7 @@
       "base_unit": "px2",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22439,6 +22888,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22464,6 +22914,7 @@
       "base_unit": "px",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22491,6 +22942,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22515,6 +22967,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22558,6 +23011,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22596,6 +23050,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22650,6 +23105,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22679,6 +23135,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22713,6 +23170,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -22730,6 +23188,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22769,6 +23228,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22812,6 +23272,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22851,6 +23312,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -22946,6 +23408,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -22990,6 +23453,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23019,6 +23483,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23073,6 +23538,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23102,6 +23568,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23146,6 +23613,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23175,6 +23643,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23211,6 +23680,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23288,6 +23758,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": false,
         "hashable": false,
         "numeric": false,
@@ -23305,6 +23776,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23339,6 +23811,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23399,6 +23872,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23448,6 +23922,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23532,6 +24007,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23561,6 +24037,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23610,6 +24087,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23655,6 +24133,7 @@
       "base_unit": "s",
       "capabilities": {
         "comparable": true,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23700,6 +24179,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": true,
         "equatable": true,
         "hashable": true,
         "numeric": false,
@@ -23739,6 +24219,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23804,6 +24285,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23843,6 +24325,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,
@@ -23930,6 +24413,7 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
         "equatable": true,
         "hashable": false,
         "numeric": false,

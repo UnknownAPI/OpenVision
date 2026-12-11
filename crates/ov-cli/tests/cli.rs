@@ -2297,3 +2297,74 @@ fn model_resources_are_inspected_and_their_functions_generated() {
     assert_eq!(unknown.status.code(), Some(2));
     assert_eq!(stdout_json(&unknown)["error"]["code"], "unknown-tool");
 }
+
+/// G6 of the real-world showcase: text, list, enum and quantity functions
+/// in expressions, checked by the type checker before a run.
+#[test]
+fn text_list_enum_and_quantity_functions_in_expressions() {
+    const TEXT: &str = r#"{
+      "format": "openvision.workflow",
+      "format_version": 2,
+      "name": "text",
+      "inputs": {
+        "reading": { "type": "core.string", "default": " lot O8-a " },
+        "mode": { "type": "std.image.threshold_mode", "default": "to_zero" },
+        "width": { "type": "std.length", "default": { "value": 2.5, "unit": "mm" } }
+      },
+      "outputs": {
+        "code": { "type": "core.string", "source": { "node": "code", "port": "result" } },
+        "mode_name": { "type": "core.string", "source": { "node": "mode_name", "port": "result" } },
+        "zeros": { "type": "core.int", "source": { "node": "zeros", "port": "result" } },
+        "all": { "type": "core.int", "source": { "node": "all", "port": "result" } },
+        "width_text": { "type": "core.string", "source": { "node": "width_text", "port": "result" } }
+      },
+      "nodes": {
+        "code": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "upper(replace(trim(@reading), \"O\", \"0\"))" } } },
+        "mode_name": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "to_string(@mode) + \"/\" + lower(\"ABC\")" } } },
+        "zeros": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "count([\"0\", \"O\", \"0\", \"o\"], \"0\")" } } },
+        "all": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "length(concat([1, 2], [3]))" } } },
+        "width_text": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "to_string(magnitude(@width)) + \" \" + unit(@width)" } } }
+      }
+    }"#;
+    let dir = deviation_project("text-functions", TEXT);
+    let workflow = dir.join("deviation.ovflow.json");
+    let run = ov(&["run", workflow.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&run);
+    assert!(run.status.success(), "{report}");
+    let out = |id: &str| report["outputs"][id]["value"].clone();
+    // `replace` touches exactly the character named: "a" stays, nothing
+    // else is taken for a 0.
+    assert_eq!(out("code"), "LOT 08-A");
+    assert_eq!(out("mode_name"), "to_zero/abc");
+    assert_eq!(out("zeros"), 2);
+    assert_eq!(out("all"), 3);
+    assert_eq!(out("width_text"), "2.5 mm");
+
+    // `to_string` takes an enum, not a structure: refused before a run.
+    let refused = TEXT
+        .replace(
+            r#""default": "to_zero" }"#,
+            r#""default": "to_zero" }, "p": { "type": "std.point2d", "default": {"x": 1, "y": 2} }"#,
+        )
+        .replace("to_string(@mode)", "to_string(@p)");
+    std::fs::write(&workflow, refused).unwrap();
+    let invalid = ov(&["validate", workflow.to_str().unwrap()]);
+    assert!(!invalid.status.success());
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&invalid.stdout),
+        String::from_utf8_lossy(&invalid.stderr)
+    );
+    assert!(
+        text.contains("to_string")
+            && text.contains("std.point2d")
+            && !text.contains("unknown type"),
+        "{text}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

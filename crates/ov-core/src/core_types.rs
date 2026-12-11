@@ -47,6 +47,7 @@ impl Extension for CoreExtension {
             comparable: false,
             numeric: false,
             quantity: false,
+            enumeration: false,
         };
         registrar.register_type(scalar(
             BOOL,

@@ -1107,6 +1107,7 @@ impl Registry {
                     quantity: true,
                     hashable: false,
                     numeric: false,
+                    enumeration: false,
                 }
             }
             TypeKind::Enum { variants, default } => {
@@ -1134,6 +1135,7 @@ impl Registry {
                     comparable: false,
                     numeric: false,
                     quantity: false,
+                    enumeration: true,
                 }
             }
             TypeKind::Struct { fields } => {
@@ -1148,6 +1150,7 @@ impl Registry {
                     comparable: false,
                     numeric: false,
                     quantity: false,
+                    enumeration: false,
                 };
                 for field in fields {
                     if !seen.insert(&field.id) {

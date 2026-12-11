@@ -212,7 +212,7 @@ fn a_batch_by_outcome_counts_each_outcome_and_keeps_invalid_runs_apart() {
         "--json",
     ]);
     assert_eq!(refused.status.code(), Some(2));
-    assert_eq!(stdout_json(&refused)["error"]["code"], "invalid-input");
+    assert_eq!(stdout_json(&refused)["error"]["code"], "run-input");
 
     // A verdict and an outcome together are refused (by the arguments).
     let both = ov(&[

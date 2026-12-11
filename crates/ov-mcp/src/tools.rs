@@ -283,12 +283,13 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 "Save a workflow",
                 Permission::Write,
                 false,
-                "Writes a document to its file, or to `path` under a root. A file another program changed since it was read is not replaced unless `overwrite_external_changes` is true.",
+                "Writes a document to its file, or to `path` under a root. A file another program changed since it was read is not replaced unless `overwrite_external_changes` is true. A folder of `path` that does not exist is refused (`not-found`) unless `create_folders` is true; then the missing folders are created, only below an existing folder inside a root.",
                 object(
                     json!({
                         "document": document(),
                         "path": {"type": "string"},
-                        "overwrite_external_changes": {"type": "boolean"}
+                        "overwrite_external_changes": {"type": "boolean"},
+                        "create_folders": {"type": "boolean", "description": "Create the missing folders of `path` (plain names below a root)."}
                     }),
                     &["document"],
                 ),

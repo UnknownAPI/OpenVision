@@ -132,9 +132,16 @@ pub struct SampleResult {
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+/// Samples per execution status. `accepted` and `rejected` count
+/// verdicts and stay 0 in a batch by outcome, where every completed run is
+/// `classified`; how outcomes accept or reject is in `by_outcome`,
+/// `Agreement` and `BatchReport::by_expected`.
 pub struct BatchCounts {
+    /// Verdict `true` (batch by verdict only).
     pub accepted: u32,
+    /// Verdict `false` (batch by verdict only).
     pub rejected: u32,
+    /// Completed runs of a batch by outcome, whatever the outcome.
     pub classified: u32,
     pub invalid: u32,
     pub cancelled: u32,

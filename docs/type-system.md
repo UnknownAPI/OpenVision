@@ -45,15 +45,18 @@ Tuples, maps and result types are **not** implemented (see Planned).
 ### Capabilities
 
 `Capability`: `equatable`, `comparable`, `numeric`, `hashable`,
-`serializable`, `quantity`. Scalar and opaque types declare them. For the
+`serializable`, `quantity`, `enumeration`. Scalar and opaque types declare them. For the
 other kinds the registry derives them and ignores what the definition says:
 
 - quantity: equatable, comparable, serializable, quantity (not numeric: a
   length is not a number; not hashable: values in different units can be
   equal);
-- enum: equatable, hashable, serializable;
+- enum: equatable, hashable, serializable, enumeration (M6.5: lets a
+  generic function such as `to_string(value: t)` accept any enum and refuse
+  a structure);
 - struct: equatable/hashable/serializable if every field is; never comparable;
-- list: equatable/comparable/hashable/serializable if the element is;
+- list: equatable/comparable/hashable/serializable if the element is (never
+  quantity or enumeration);
 - optional: as its inner type (none orders before any present value).
 
 `Registry::capabilities(&Type)` answers for any concrete type. Type

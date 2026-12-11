@@ -216,6 +216,9 @@ pub enum Capability {
     /// and scaled by a number, and carry a unit. Derived for quantity
     /// types only.
     Quantity,
+    /// An enumeration: a value is one of the type's named variants. Derived
+    /// for enum types only.
+    Enumeration,
 }
 
 impl fmt::Display for Capability {
@@ -227,6 +230,7 @@ impl fmt::Display for Capability {
             Capability::Hashable => "hashable",
             Capability::Serializable => "serializable",
             Capability::Quantity => "quantity",
+            Capability::Enumeration => "enumeration",
         })
     }
 }
@@ -242,6 +246,9 @@ pub struct TypeCapabilities {
     pub serializable: bool,
     /// Derived by the registry for quantity types; never declared.
     pub quantity: bool,
+    /// Derived by the registry for enum types; never declared.
+    #[serde(default)]
+    pub enumeration: bool,
 }
 
 impl TypeCapabilities {
@@ -252,6 +259,7 @@ impl TypeCapabilities {
         hashable: false,
         serializable: false,
         quantity: false,
+        enumeration: false,
     };
 
     pub fn has(&self, capability: Capability) -> bool {
@@ -262,6 +270,7 @@ impl TypeCapabilities {
             Capability::Hashable => self.hashable,
             Capability::Serializable => self.serializable,
             Capability::Quantity => self.quantity,
+            Capability::Enumeration => self.enumeration,
         }
     }
 
@@ -271,6 +280,7 @@ impl TypeCapabilities {
             comparable: false,
             numeric: false,
             quantity: false,
+            enumeration: false,
             ..self
         }
     }
@@ -283,6 +293,7 @@ impl TypeCapabilities {
             hashable: self.hashable && other.hashable,
             serializable: self.serializable && other.serializable,
             quantity: self.quantity && other.quantity,
+            enumeration: self.enumeration && other.enumeration,
         }
     }
 }

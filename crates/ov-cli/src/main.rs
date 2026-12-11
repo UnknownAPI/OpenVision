@@ -1225,7 +1225,7 @@ fn batch(
             Failure::new(
                 match view.kind.as_str() {
                     "dataset" => "dataset",
-                    "run_input" => "invalid-input",
+                    "run_input" => "run-input",
                     "invalid_workflow" => "invalid-workflow",
                     _ => "batch-refused",
                 },

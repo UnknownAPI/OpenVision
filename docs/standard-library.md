@@ -104,6 +104,7 @@ parameter resolved per node instance
 | `std.homography.map_polygon` | homography: std.homography, polygon: std.polygon | polygon: std.polygon | Every vertex mapped into the `to` frame; fails like Map Point by Homography. |
 | `std.image.calibrate` | image: Image, calibration: std.calibration | image: Image | Attaches a calibration (the physical size of a unit of the image's frame) to the image, so viewers and agents can show physical lengths and areas. The pixels are shared. Fails with `calibration-mismatch` when the calibration is for another frame and `invalid-calibration` when it has no identity or no positive size. |
 | `std.image.center_crop` | image: Image, width: Int, height: Int | image: Image | The Width × Height pixels at the centre of the image (an odd leftover pixel is cut on the right and bottom). Keeps frame and source. A crop larger than the image is `invalid-size`. |
+| `std.image.info` | image: Image | width: Int, height: Int, format: String, channels: Int, frame: String, origin: Point2D | What an image is: size, pixel format, channels, frame and origin (showcase G1). |
 | `std.image.count_nonzero` | image: Image | count: Int, total: Int | Counts the non-zero pixels of a grayscale image. |
 | `std.image.crop` | image: Image, rectangle: std.rectangle | image: Image | The pixels whose centres lie inside an axis-aligned rectangle given in the image's frame, clipped to the image. The crop keeps the frame and source and records its offset as its origin, so positions found in it are in the frame's coordinates. Fails with `roi-outside-image` when no pixel is covered and `frame-mismatch` when the rectangle is in another frame. |
 | `std.image.letterbox` | image: Image, width: Int, height: Int, fill: Float = 0, interpolation: std.image.interpolation = "bilinear" | image: Image, scale: Float, left: Int, top: Int | Scales the image to fit Width × Height keeping its aspect ratio and pads the rest with Fill, centred (an odd leftover pixel goes to the right and bottom). The result keeps the frame and source: positions found in it map back to the original image exactly (ADR 0050). Scale, Left and Top say where the content is. |
@@ -115,6 +116,7 @@ parameter resolved per node instance
 | `std.image.rotate` | image: Image, angle: std.angle, interpolation: std.image.interpolation = "bilinear" | image: Image | Turns the image about its centre, counter-clockwise as people see it, into the bounding box of the turned image; uncovered pixels are 0 (NaN for a float field). Keeps frame, source and calibration: the pixels are rotated in the frame. |
 | `std.image.set_frame` | image: Image, frame: String | image: Image | The same pixels (shared, not copied) declared to be in another coordinate frame, for example the name of the camera that took them. Origin and source are kept. |
 | `std.image.threshold` | image: Image, threshold: Int = 128, mode: std.image.threshold_mode = "binary" | image: Image | Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. |
+| `std.image.to_gray8` | image: Image, low: Float? = none, high: Float? = none | image: Image, low: Float, high: Float, nan: Int | Maps one channel of any depth onto gray8: `low` → 0, `high` → 255, linear, rounded, clamped; without limits the image's finite min and max. NaN → 0, counted. Colour is refused (`unsupported-format`). Showcase G2: an anomaly map or a gray16 image for the 8-bit nodes. |
 | `std.image.to_grayscale` | image: Image | image: Image | Converts RGB or RGBA to 8-bit grayscale (BT.601 luma). Alpha is ignored. |
 | `std.inspect.bead` | image, path: std.polygon, closed = false, search_length = 20, fixture: Optional<std.fixture>, samples = 20, caliper_width = 0 (the spacing), min_contrast = 10, first/second: std.edge_transition = either, min_width = 0, max_width = 10⁶ (candidate range), selection: std.pair_selection = strongest, nominal, smoothing, sample_step, projection_step, subpixel, lower = 0, upper = 10⁶, max_offset = 10⁶ (tolerance) | samples: List<std.width_sample>, widths: List<Float>, statistics: Optional<std.width_statistics>, all_within: Bool, calipers: List<std.rotated_rectangle>, missing: List<std.path_segment>, longest_missing: Float, continuous: Bool | Bead along a path: width and displacement (offset) per caliper, invalid samples with their status, violations, missing segments (wrapping on a closed path). docs/inspection-tools.md. |
 | `std.inspect.gaps` | image, region: std.rotated_rectangle (calipers along its width, searching across), fixture: Optional<std.fixture>, samples = 20, caliper_width = 0 (the spacing), min_contrast = 10, first/second: std.edge_transition = either, min_width = 0, max_width = 10⁶ (candidate range), selection: std.pair_selection = strongest, nominal, smoothing, sample_step, projection_step, subpixel, lower = 0, upper = 10⁶, max_offset = 10⁶ (tolerance) | samples: List<std.width_sample>, widths: List<Float>, statistics: Optional<std.width_statistics>, all_within: Bool, calipers: List<std.rotated_rectangle> | Distributed gap or width measurement; invalid samples are kept with their status, never a width of 0. docs/inspection-tools.md. |
@@ -296,8 +298,10 @@ A float result that is infinite or not a number is always a failure.
 | `atan2(y: core.float, x: core.float) -> core.float` | Angle in radians of the point (`x`, `y`), from -π to π. |
 | `ceil(x: core.float) -> core.int` | The smallest integer not below `x`. |
 | `clamp(x: t, low: t, high: t) -> t` | `x` limited to the range from `low` to `high`. Fails if `low` is above `high`. |
+| `concat(a: core.list<t>, b: core.list<t>) -> core.list<t>` | The elements of `a` followed by those of `b`. |
 | `contains(items: core.list<t>, value: t) -> core.bool` | Whether an element equals `value`. |
 | `contains(text: core.string, part: core.string) -> core.bool` | Whether `part` occurs in `text`. |
+| `count(items: core.list<t>, value: t) -> core.int` | Number of elements equal to `value` (`t` equatable). |
 | `cos(x: core.float) -> core.float` | Cosine of an angle in radians. |
 | `exp(x: core.float) -> core.float` | e raised to the power `x`. |
 | `first(items: core.list<t>) -> core.optional<t>` | The first element; absent for an empty list. |
@@ -309,10 +313,13 @@ A float result that is infinite or not a number is always a failure.
 | `length(items: core.list<t>) -> core.int` | Number of elements. |
 | `length(text: core.string) -> core.int` | Number of characters. |
 | `ln(x: core.float) -> core.float` | Natural logarithm. Fails unless `x` is above zero. |
+| `lower(text: core.string) -> core.string` | `text` in lower case (Unicode rules). |
+| `magnitude(value: t) -> core.float` | The number of a quantity in the unit it is written in (5 mm gives 5.0); `t` a quantity type. See `unit`. |
 | `max(a: t, b: t) -> t` | The larger of two values. |
 | `mean(items: core.list<core.float>) -> core.float` | Arithmetic mean of the elements. Fails for an empty list. |
 | `min(a: t, b: t) -> t` | The smaller of two values. |
 | `pow(base: core.float, exponent: core.float) -> core.float` | `base` raised to the power `exponent`. |
+| `replace(text: core.string, from: core.string, to: core.string) -> core.string` | Every occurrence of `from` replaced by `to`, exactly as written (case-sensitive, left to right, without overlaps); `from` must not be empty. Nothing is treated as equivalent unless the expression says so: `replace(code, "O", "0")` is a decision of the workflow, never a global rule. |
 | `round(x: core.float) -> core.int` | The nearest integer; halves round away from zero. |
 | `sin(x: core.float) -> core.float` | Sine of an angle in radians. |
 | `smallest(items: core.list<t>) -> core.optional<t>` | The smallest element; absent for an empty list. |
@@ -322,6 +329,10 @@ A float result that is infinite or not a number is always a failure.
 | `to_string(value: core.int) -> core.string` | The integer as text. |
 | `to_string(value: core.float) -> core.string` | The number as text, in the shortest form that reads back as the same number. |
 | `to_string(value: core.bool) -> core.string` | `true` or `false`. |
+| `to_string(value: t) -> core.string` | The identifier of an enum's variant, e.g. `good` for `#good` (`t` an enum type: capability `enumeration`). |
+| `trim(text: core.string) -> core.string` | `text` without white space at its start and end. |
+| `unit(value: t) -> core.string` | The identifier of the unit a quantity is written in, e.g. `mm`. |
+| `upper(text: core.string) -> core.string` | `text` in upper case (Unicode rules; ß becomes SS). |
 
 `min`, `max`, `clamp`, `smallest` and `largest` need a comparable type
 (numbers and strings, for example); `contains` on a list needs an equatable

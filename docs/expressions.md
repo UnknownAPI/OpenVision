@@ -233,7 +233,10 @@ are listed separately because they are registered, not built in.
 ## Not implemented
 
 - Lambdas and higher-order functions (`map`, `filter`, `all(items, x => …)`).
-  Collection logic is done with nodes, or with a registered function.
+  Collection logic is done with nodes, or with a registered function. A
+  predicate `filter` and comprehensions need lambdas, a language change
+  that M6.5 investigated and did not make (showcase G6; docs/m6.5-type-system-investigation.md): `count(items, value)`,
+  `concat` and per-item outputs summed with `sum` cover the showcase's cases.
 - String formatting beyond `+` and `to_string`.
 - User-defined functions inside a workflow.
 - Named arguments, default arguments, variadic functions.

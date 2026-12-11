@@ -99,7 +99,9 @@ in `agreement` (showcase D6: a dataset labelled good/defective,
 classified by outcome, reported all zeros before).
 
 The report (`openvision.batch`, version 3) has `results` in run order,
-`counts` (per status, and `by_outcome` per outcome id), `agreement` (good
+`counts` (per status, and `by_outcome` per outcome id; `accepted` and
+`rejected` are verdicts and stay 0 in a batch by outcome, where every
+completed run is `classified`), `agreement` (good
 accepted, good rejected = false rejects, defective accepted = escapes,
 defective rejected; for outcomes by acceptance), `by_expected` (expected
 `good`/`defective` → what was found: `accepted`, `rejected`, an outcome

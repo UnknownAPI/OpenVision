@@ -48,7 +48,7 @@ and the MCP server give the same outputs for the same saved workflow.
   Codes: `isolation-failed` (ADR 0060: a command run isolated from a plugin
   execution provider's output ended without its document), `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
   the dataset codes (`dataset-io`, `dataset-format`, `unknown-sample`,
-  `dataset-too-large`, `dataset-invalid`), `batch-refused`, `invalid-input`,
+  `dataset-too-large`, `dataset-invalid`), `batch-refused`, `run-input` (a workflow input or variable the session refuses; the same code as MCP, called `invalid-input` before M6.5),
   the pattern codes (`unknown-output`, `output-invalid`, `type-mismatch`,
   `write-failed`),
   `invalid-workflow`, and `command-failed` for everything not yet told apart (invalid run
