@@ -52,7 +52,16 @@ fi
 
 rm -rf "$dist"; mkdir -p "$dist"
 case "$file" in
-  *.zip) unzip -q "$archive" -d "$dist" ;;
+  *.zip)
+    # unzip is not on every Windows runner image: fall back to Windows'
+    # own bsdtar, then to PowerShell.
+    if command -v unzip >/dev/null; then
+      unzip -q "$archive" -d "$dist"
+    elif [ -n "${SYSTEMROOT:-}" ] && [ -x "$SYSTEMROOT/System32/tar.exe" ]; then
+      "$SYSTEMROOT/System32/tar.exe" -xf "$archive" -C "$dist"
+    else
+      powershell -NoProfile -Command "Expand-Archive -LiteralPath '$archive' -DestinationPath '$dist' -Force"
+    fi ;;
   *.tgz) tar -xzf "$archive" -C "$dist" ;;
 esac
 root="$dist/${file%.*}"
