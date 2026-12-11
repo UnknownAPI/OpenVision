@@ -297,18 +297,63 @@ pub fn brightness_segmenter() -> Vec<u8> {
 /// A 128 × 96 gray8 PGM: background 20, two 32 × 32 squares of 230 at
 /// (48, 32)–(80, 64) and (0, 64)–(32, 96).
 pub fn parts_image() -> Vec<u8> {
+    parts(20, 230, None)
+}
+
+/// [`parts_image`] with other background and square values and an
+/// optional 16 × 16 spot `(x0, y0, value)`.
+pub fn parts(background: u8, square: u8, spot: Option<(usize, usize, u8)>) -> Vec<u8> {
     let (w, h) = (128usize, 96usize);
-    let mut px = vec![20u8; w * h];
+    let mut px = vec![background; w * h];
     for (x0, y0) in [(48, 32), (0, 64)] {
         for y in y0..y0 + 32 {
             for x in x0..x0 + 32 {
-                px[y * w + x] = 230;
+                px[y * w + x] = square;
+            }
+        }
+    }
+    if let Some((x0, y0, v)) = spot {
+        for y in y0..y0 + 16 {
+            for x in x0..x0 + 16 {
+                px[y * w + x] = v;
             }
         }
     }
     let mut out = format!("P5\n{w} {h}\n255\n").into_bytes();
     out.extend(px);
     out
+}
+
+/// A constructed feature extractor — **not trained**: the mean of each
+/// 8 × 8 cell (AveragePool, stride 8). Input `image` f32
+/// `[1, 1, height, width]`; output `features` f32 `[1, 1, height / 8,
+/// width / 8]`. With per-cell statistics of good images it makes a
+/// diagonal Gaussian anomaly model (ADR 0053).
+pub fn cell_means() -> Vec<u8> {
+    model(
+        "cell_means",
+        &[node(
+            "AveragePool",
+            &["image"],
+            &["features"],
+            &[
+                Attr::Ints("kernel_shape", vec![8, 8]),
+                Attr::Ints("strides", vec![8, 8]),
+            ],
+        )],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+        )],
+        &[value_info(
+            "features",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("rows"), D::Sym("columns")],
+        )],
+        &[],
+        17,
+    )
 }
 
 /// The files of `examples/onnx-inference`, by name.
@@ -322,6 +367,11 @@ pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
         ("brightness_classifier.onnx", brightness_classifier()),
         ("window_detector.onnx", window_detector()),
         ("brightness_segmenter.onnx", brightness_segmenter()),
+        ("cell_means.onnx", cell_means()),
+        ("good_a.pgm", parts(18, 228, None)),
+        ("good_b.pgm", parts(20, 230, None)),
+        ("good_c.pgm", parts(22, 232, None)),
+        ("defect.pgm", parts(20, 230, Some((96, 16, 150)))),
         ("parts.pgm", parts_image()),
     ]
 }

@@ -32,6 +32,7 @@ pub const MAX_COMPANION_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Prepared sessions one inference node keeps (least recently used out).
 pub const SESSION_CACHE: usize = 4;
 
+pub mod anomaly;
 pub mod post;
 pub mod resource;
 pub mod segment;
@@ -643,6 +644,7 @@ impl Extension for AiExtension {
         post::register(r);
         tasks::register(r)?;
         segment::register(r)?;
+        anomaly::register(r);
         r.register_type(spec);
 
         let input = |id: &'static str, name: &str, ty: Type, description: &str| {

@@ -1,0 +1,325 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Inspect Anomalies",
+  "description": "Anomaly inspection with a constructed diagonal Gaussian model: cell means from ONNX Runtime, standard scores against the saved reference statistics, a decoded map, its regions measured by the M6 blob tools, and a decision. Scores are reference deviations, not probabilities; an anomaly is not called a defect (ADR 0053).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image.",
+      "default": "defect.pgm"
+    },
+    "pixel_threshold": {
+      "type": "core.float",
+      "description": "Deviations at which a cell is anomalous.",
+      "default": 4
+    },
+    "image_threshold": {
+      "type": "core.float",
+      "description": "Deviations at which the image is anomalous.",
+      "default": 4
+    }
+  },
+  "outputs": {
+    "anomalous": {
+      "type": "core.bool",
+      "description": "The image score reaches the image threshold.",
+      "source": {
+        "node": "decode",
+        "port": "anomalous"
+      }
+    },
+    "raw_score": {
+      "type": "core.float",
+      "description": "The largest standard score.",
+      "source": {
+        "node": "decode",
+        "port": "raw_score"
+      }
+    },
+    "regions": {
+      "type": "core.int",
+      "description": "Anomalous regions.",
+      "source": {
+        "node": "blobs",
+        "port": "count"
+      }
+    },
+    "cells": {
+      "type": "core.int",
+      "description": "Anomalous cells.",
+      "source": {
+        "node": "decode",
+        "port": "cells"
+      }
+    },
+    "peak_x": {
+      "type": "core.float",
+      "description": "Peak in the source frame, x.",
+      "source": {
+        "node": "peak",
+        "port": "x"
+      }
+    },
+    "peak_y": {
+      "type": "core.float",
+      "description": "Peak, y.",
+      "source": {
+        "node": "peak",
+        "port": "y"
+      }
+    }
+  },
+  "nodes": {
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "cell_means.onnx"
+        }
+      }
+    },
+    "s_load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "s_tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "s_load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "s_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "s_tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "s_unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "s_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "s_inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "s_unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "s_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "s_inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "s_features": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "s_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "features"
+        }
+      }
+    },
+    "mean": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "anomaly_mean.ovtensor.json"
+        }
+      }
+    },
+    "std": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "anomaly_std.ovtensor.json"
+        }
+      }
+    },
+    "scores": {
+      "type": "ai.anomaly.standard_score",
+      "type_version": 1,
+      "inputs": {
+        "features": {
+          "connection": {
+            "node": "s_features",
+            "port": "tensor"
+          }
+        },
+        "mean": {
+          "connection": {
+            "node": "mean",
+            "port": "tensor"
+          }
+        },
+        "std": {
+          "connection": {
+            "node": "std",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "decode": {
+      "type": "ai.anomaly.decode",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "scores",
+            "port": "scores"
+          }
+        },
+        "pixel_threshold": {
+          "input": "pixel_threshold"
+        },
+        "image_threshold": {
+          "input": "image_threshold"
+        },
+        "reference": {
+          "connection": {
+            "node": "s_load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "peak": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "decode",
+            "port": "peak"
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "decode",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.anomaly.decode",
+        "ai.anomaly.standard_score",
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.core": {
+      "node_types": [
+        "core.tensor.load"
+      ],
+      "version": "0.8.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.image.load",
+        "std.point2d.fields",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}

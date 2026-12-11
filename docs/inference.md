@@ -211,6 +211,39 @@ and its external data, each with its SHA-256.
   parts of 256 cells, at (64, 48) and (16, 80), worked out by hand; a
   wrong expected count gives a valid `ok = false`.
 
+## Anomaly detection (ADR 0053)
+
+- **References are resources.** Statistics or memory banks are tensor
+  resources, computed from good samples with `std.tensor.stack` and
+  `std.tensor.reduce` and loaded with `core.tensor.load`.
+- **`ai.anomaly.standard_score`**: `|features − mean| / (std + ε)`, the
+  diagonal Gaussian deviation.
+- **`ai.anomaly.decode`** decodes a map:
+  - normalisation (`none`, or `min_max` with given low and high);
+  - an optional inspection mask;
+  - the normalised map (`gray32f`) and the pixel mask (`gray8`), placed
+    over the reference;
+  - raw and normalised image scores (maximum or mean);
+  - `anomalous`, the threshold decision;
+  - the peak in the frame;
+  - the number of anomalous cells.
+
+  Regions come from `std.segment.label` and `std.segment.blobs`.
+- **Kept apart.** The raw score, the normalised score, the threshold
+  decision and the application outcome are separate values. Scores are
+  not probabilities, models' scores are not compared, and an anomaly is
+  not called a defect.
+- **Example.**
+  - `train_anomaly` computes per-cell means and deviations from three
+    good images, saved as `anomaly_mean` and `anomaly_std` tensors.
+  - `inspect_anomalies` scores an image against them: the spot of
+    `defect.pgm` is one region of 4 cells, peaking at (100, 20), with
+    79.596 reference deviations; the good images stay below 4.
+  - Both use a **constructed** feature extractor (8 × 8 cell means, not a
+    trained network) run by ONNX Runtime. The values are worked out by
+    hand. Nothing is claimed about anomaly-detection quality, and no
+    PatchCore, PaDiM or EfficientAD model is run.
+
 ## Cancellation
 
 Each session says what it can do:

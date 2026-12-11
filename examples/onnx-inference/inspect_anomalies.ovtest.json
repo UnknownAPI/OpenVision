@@ -1,0 +1,85 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "inspect_anomalies.ovflow.json",
+  "cases": [
+    {
+      "name": "the 16 × 16 spot is one anomalous region of 4 cells, peak at cell centre (100, 20); score (130/255) / (√(8/3)/255 + 1e-6) = 79.5960 reference deviations (hand-computed)",
+      "expect": {
+        "anomalous": {
+          "equals": true
+        },
+        "regions": {
+          "equals": 1
+        },
+        "cells": {
+          "equals": 4
+        },
+        "raw_score": {
+          "approx": {
+            "value": 79.59598733135168,
+            "tolerance": 0.001
+          }
+        },
+        "peak_x": {
+          "approx": {
+            "value": 100,
+            "tolerance": 1e-9
+          }
+        },
+        "peak_y": {
+          "approx": {
+            "value": 20,
+            "tolerance": 1e-9
+          }
+        }
+      }
+    },
+    {
+      "name": "a good image like the middle reference is normal: no region, not anomalous",
+      "inputs": {
+        "image_path": "good_b.pgm"
+      },
+      "expect": {
+        "anomalous": {
+          "equals": false
+        },
+        "regions": {
+          "equals": 0
+        },
+        "cells": {
+          "equals": 0
+        }
+      }
+    },
+    {
+      "name": "a good image at the edge of the references scores 2 / √(8/3) = 1.2247, below the threshold",
+      "inputs": {
+        "image_path": "good_a.pgm"
+      },
+      "expect": {
+        "anomalous": {
+          "equals": false
+        },
+        "raw_score": {
+          "approx": {
+            "value": 1.224744871391589,
+            "tolerance": 0.001
+          }
+        }
+      }
+    },
+    {
+      "name": "a missing image is an invalid run, never a score of zero",
+      "inputs": {
+        "image_path": "gone.pgm"
+      },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": {
+        "anomalous": "invalid",
+        "raw_score": "invalid"
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "axes": null,
+  "checksum": "fnv1a64:be051218502f5e85",
+  "data": "anomaly_mean.npy",
+  "element": "f32",
+  "format": "openvision.tensor",
+  "format_version": 1,
+  "shape": [
+    1,
+    1,
+    12,
+    16
+  ]
+}

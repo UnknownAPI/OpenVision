@@ -522,8 +522,8 @@ Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046), M6.5-B (backend
 SDK, ADR 0047), M6.5-C (ONNX Runtime, ADR 0048), M6.5-D (model
 resources, ADR 0049), M6.5-E (pre- and postprocessing, ADR 0050),
-M6.5-F (classification and detection, ADR 0051) and M6.5-G (segmentation,
-ADR 0052). Statuses: not
+M6.5-F (classification and detection, ADR 0051), M6.5-G (segmentation,
+ADR 0052) and M6.5-H (anomaly detection, ADR 0053). Statuses: not
 started, partial, done (with the platforms verified), deferred with
 approval, deferred awaiting approval, blocked, unverified.
 
@@ -595,9 +595,9 @@ approval, deferred awaiting approval, blocked, unverified.
 | 64 | Detection geometry is compatible with existing spatial tools | done (headless) | Detections carry `std.polygon`, `std.point2d` and `std.rectangle` in the source frame (a frame offset and a letterbox tested), the types crops, regions and measurements use; `detect_parts` maps centres to (64, 48) and (16, 80) and bounds width 32, worked out by hand. Integration into per-component inspection functions: M6.5-L |
 | 65 | Semantic segmentation produces compatible masks and label maps | done (headless) | `ai.segment.semantic` (ADR 0052): `gray32s` label images (integers, −1 unassigned), `gray8` 0/255 masks and `gray32f` confidence placed over the reference image; hand-computed grids, ties, minimum score, binary sigmoid (`crates/ov-ai/tests/segment.rs`); with ONNX Runtime on a constructed segmenter (`segment_parts.ovtest.json`). Windows 11 local, 2026-12-11; the ONNX suite runs in the CI job `ONNX Runtime` |
 | 66 | Instance segmentation supports separate instance masks | done (headless) | `ai.segment.instances` gives each instance its own mask (overlaps kept), `ai.segment.prototypes` decodes prototype masks, `ai.instances.flatten` needs an explicit overlap policy (`prototype_masks_and_overlapping_instances`). A real instance-segmentation model is not run yet: verified on hand-made tensors |
-| 67 | Representative anomaly-model inference is verified | not started | |
-| 68 | Anomaly scores and anomaly maps are available | not started | |
-| 69 | Anomaly regions integrate with classical measurement tools | not started | |
+| 67 | Representative anomaly-model inference is verified | partial | A model needing a statistical reference resource runs end to end: a constructed feature extractor (8 × 8 cell means) by ONNX Runtime, per-cell statistics from good images saved as tensor resources, `ai.anomaly.standard_score` (`inspect_anomalies.ovtest.json`, 4 cases, values by hand). Representative trained families (PatchCore, PaDiM, EfficientAD …) are not run: no licensed model is available in this environment |
+| 68 | Anomaly scores and anomaly maps are available | done (headless) | `ai.anomaly.decode` (ADR 0053): raw and normalised image scores, a `gray32f` map and `gray8` mask placed over the reference, a threshold decision, the peak in the frame, inspection masks (`crates/ov-ai/tests/anomaly.rs` by hand); with ONNX Runtime in `inspect_anomalies`. Windows 11 local, 2026-12-11; suite in the CI job `ONNX Runtime` |
+| 69 | Anomaly regions integrate with classical measurement tools | done (headless) | The anomaly mask goes through `std.segment.label` and `std.segment.blobs` unchanged: one region of 4 cells for the defect image, none for good images (`inspect_anomalies`); areas and geometry in the frame as for classical masks |
 | 70 | Keypoint inference and spatial remapping are demonstrated | not started | |
 | 71 | Learned embeddings and compatible similarity operations are demonstrated | not started | |
 | 72 | Representative OCR inference and decoding are demonstrated | not started | |
@@ -623,7 +623,7 @@ approval, deferred awaiting approval, blocked, unverified.
 | 92 | An independent inference-related extension uses public contracts | not started | |
 | 93 | Hybrid AI localization and classical measurement are demonstrated | not started | |
 | 94 | AI segmentation and classical defect measurement are demonstrated | partial | `segment_parts`: segmentation by ONNX Runtime → class mask → `std.segment.label` → `std.segment.blobs` → centroids and cell counts → an ok/not-ok outcome, with the M6 tools unchanged. The model is constructed (not trained) and the parts are synthetic squares; the full defect demonstration B (defects, small irrelevant regions, touching objects) is M6.5-L |
-| 95 | Industrial anomaly inspection is demonstrated | not started | |
+| 95 | Industrial anomaly inspection is demonstrated | partial | `train_anomaly` and `inspect_anomalies`: references from good images, inference, map, threshold, regions, peak and decision, a missing image as an invalid run. Synthetic images and a constructed model; real industrial images (licensed datasets), heatmap overlays in the desktop and the full case list (contamination, damage, borderline, unknown) are M6.5-K/L |
 | 96 | Numerical accuracy and model-result limitations are documented | not started | |
 | 97 | Representative inference latency, throughput and memory benchmarks are recorded | not started | |
 | 98 | Existing and new required automated tests and desktop scenarios pass | not started | |
