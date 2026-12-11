@@ -7,7 +7,9 @@
 //
 //   node evaluate.mjs <name> <workflow> <category> <profile>
 //        [--set '{"input": value}'] [--grid '{"input": [v1, v2]}'] [--record a,b]
-//        [--input image_path] [--jobs 6]
+//        [--input image_path] [--truth ground_truth_path] [--score output] [--jobs 6]
+// --truth passes the VisA mask to an evaluation workflow's input of that name
+// and aggregates its true_positive_pixels / predicted_pixels / truth_pixels.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { showcase, extracted, parallel, runWorkflow, binaryMetrics, arg, auroc } from "./common.mjs";
@@ -19,6 +21,7 @@ const grid = JSON.parse(arg("grid", "{}"));
 const record = (arg("record", "") || "").split(",").filter(Boolean);
 const scoreOutput = arg("score", "");
 const imageInput = arg("input", "image_path");
+const truthInput = arg("truth", "");
 const jobs = Number(arg("jobs", "6"));
 const folder = join(extracted, category);
 const samples = JSON.parse(readFileSync(join(folder, `${profile}.ovdata.json`), "utf8")).samples;
@@ -32,7 +35,8 @@ function combos(g) {
 async function evaluate(params) {
   const started = performance.now();
   const runs = await parallel(samples, jobs, async (s) => {
-    const r = await runWorkflow(workflow, { ...set, ...params, [imageInput]: join(folder, ...s.path.split("/")) });
+    const r = await runWorkflow(workflow, { ...set, ...params, [imageInput]: join(folder, ...s.path.split("/")),
+      ...(truthInput ? { [truthInput]: s.metadata.ground_truth_mask ? join(folder, ...s.metadata.ground_truth_mask.split("/")) : "" } : {}) });
     return { s, ...r };
   });
   const wall = (performance.now() - started) / 1000;
@@ -56,6 +60,12 @@ async function evaluate(params) {
     per_sample: runs.map((r) => ({ id: r.s.metadata.visa_id, expected: r.s.expected, ok: r.ok, outcome: r.out?.outcome, error: r.error,
       ...Object.fromEntries(record.map((k) => [k, r.out?.[k]])) })),
   };
+  if (truthInput) {
+    const t = { tp: 0, pred: 0, truth: 0 };
+    for (const r of ok) { t.tp += r.out.true_positive_pixels; t.pred += r.out.predicted_pixels; t.truth += r.out.truth_pixels; }
+    const precision = t.pred ? t.tp / t.pred : 0, recall = t.truth ? t.tp / t.truth : 0;
+    result.pixel = { ...t, precision, recall, dice: precision + recall ? (2 * precision * recall) / (precision + recall) : 0, iou: t.pred + t.truth - t.tp ? t.tp / (t.pred + t.truth - t.tp) : 0 };
+  }
   if (scoreOutput) result.auroc = auroc(ok.map((r) => ({ score: r.out[scoreOutput], positive: r.s.expected === "defective" })));
   return result;
 }
@@ -64,7 +74,7 @@ const results = [];
 for (const params of combos(grid)) {
   const r = await evaluate(params);
   results.push(r);
-  console.log(`${name} ${category}/${profile} ${JSON.stringify(params)}: flagged bal.acc ${r.flagged.balanced_accuracy.toFixed(3)} (FA ${r.flagged.fn}, FR ${r.flagged.fp}), rejected bal.acc ${r.rejected.balanced_accuracy.toFixed(3)}, invalid ${r.invalid}${r.auroc !== undefined ? `, AUROC ${r.auroc?.toFixed(3)}` : ""}, ${r.mean_run_ms.toFixed(0)} ms/run`);
+  console.log(`${name} ${category}/${profile} ${JSON.stringify(params)}: flagged bal.acc ${r.flagged.balanced_accuracy.toFixed(3)} (FA ${r.flagged.fn}, FR ${r.flagged.fp}), rejected bal.acc ${r.rejected.balanced_accuracy.toFixed(3)}, invalid ${r.invalid}${r.pixel ? `, Dice ${r.pixel.dice.toFixed(3)}` : ""}${r.auroc !== undefined ? `, AUROC ${r.auroc?.toFixed(3)}` : ""}, ${r.mean_run_ms.toFixed(0)} ms/run`);
 }
 const best = results.reduce((a, b) => (b.flagged.balanced_accuracy > a.flagged.balanced_accuracy ? b : a));
 mkdirSync(join(showcase, "reports", "results"), { recursive: true });
