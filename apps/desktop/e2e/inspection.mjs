@@ -106,8 +106,14 @@ async function main() {
       select.dispatchEvent(new Event('change', { bubbles: true }));
       return option.textContent;
     })()`);
+  // Through the canvas's finder, which selects a node and zooms onto it:
+  // the whole 35-node graph fits the canvas only at about 1/8 scale, where a
+  // neighbour's identifier line could cover the one clicked (seen on the CI
+  // runner, whose fonts differ). Enter moves on to the next match.
   const select = async (node) => {
-    await page.click(`${tid(`node-${node}`)} .truncate`);
+    const chosen = `document.querySelector('.svelte-flow__node[data-id="${node}"]')?.classList.contains('selected') ?? false`;
+    await page.fill(tid('find-node'), node);
+    for (let i = 0; i < 10 && !(await page.evaluate(chosen)); i++) await page.key('Enter', { keyCode: 13, text: '\r' });
     await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
   };
   const layerOf = async (node, port) => {
