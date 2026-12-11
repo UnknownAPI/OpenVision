@@ -1,0 +1,18 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "inspect_capsules.ovflow.json",
+  "cases": [
+    {
+      "name": "normal image 000: 19 components after watershed, 16 single capsules, 3 not judged",
+      "inputs": { "image_path": "../cache/visa/extracted/capsules/Data/Images/Normal/000.JPG" },
+      "expect": { "components": { "equals": 19 }, "single_capsules": { "equals": 16 }, "estimated_capsules": { "equals": 19 }, "not_judged": { "equals": 3 }, "defective_capsules": { "equals": 3 }, "outcome": { "equals": "bad" } }
+    },
+    {
+      "name": "a missing image is an invalid inspection",
+      "inputs": { "image_path": "missing.png" },
+      "status": "failed",
+      "expect": { "outcome": "invalid" }
+    }
+  ]
+}

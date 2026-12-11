@@ -1,0 +1,22 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "inspect_surface.ovflow.json",
+  "cases": [
+    {
+      "name": "macaroni1 normal 0000 is good with the tuned macaroni settings",
+      "inputs": { "image_path": "../cache/visa/extracted/macaroni1/Data/Images/Normal/0000.JPG", "tolerance": 20, "edge_margin": 12, "reject_area": 100, "review_area": 60 },
+      "expect": { "outcome": { "equals": "good" }, "parts": { "equals": 4 }, "score": { "equals": 37.0 } }
+    },
+    {
+      "name": "macaroni1 anomaly 000 is bad (surface)",
+      "inputs": { "image_path": "../cache/visa/extracted/macaroni1/Data/Images/Anomaly/000.JPG", "tolerance": 20, "edge_margin": 12, "reject_area": 100, "review_area": 60 },
+      "expect": { "outcome": { "equals": "bad" }, "reason": { "equals": "surface" }, "score": { "equals": 260.0 } }
+    },
+    {
+      "name": "candle normal 0000 needs review with the tuned candle settings (a known false alarm)",
+      "inputs": { "image_path": "../cache/visa/extracted/candle/Data/Images/Normal/0000.JPG", "tolerance": 30, "edge_margin": 6, "reject_area": 100, "review_area": 60 },
+      "expect": { "outcome": { "equals": "manual_review" }, "parts": { "equals": 4 } }
+    }
+  ]
+}

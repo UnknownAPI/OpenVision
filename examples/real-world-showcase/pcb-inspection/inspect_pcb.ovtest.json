@@ -1,0 +1,24 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "inspect_pcb.ovflow.json",
+  "cases": [
+    {
+      "name": "the reference board passes with four pins, four holes and its geometry",
+      "inputs": { "image_path": "../cache/visa/extracted/pcb1/Data/Images/Normal/0083.JPG" },
+      "expect": { "outcome": { "equals": "good" }, "localized": { "equals": true }, "pins_present": { "equals": 4 }, "holes_found": { "equals": 4 },
+        "board_width": { "approx": { "value": 953.47, "tolerance": 0.5 } }, "transducer_spacing": { "approx": { "value": 545.39, "tolerance": 0.5 } } }
+    },
+    {
+      "name": "anomaly 039 goes to manual review (golden-template difference between the review and reject areas)",
+      "inputs": { "image_path": "../cache/visa/extracted/pcb1/Data/Images/Anomaly/039.JPG" },
+      "expect": { "outcome": { "equals": "manual_review" }, "localized": { "equals": true } }
+    },
+    {
+      "name": "a missing image is an invalid inspection",
+      "inputs": { "image_path": "missing.png" },
+      "status": "failed",
+      "expect": { "outcome": "invalid" }
+    }
+  ]
+}
