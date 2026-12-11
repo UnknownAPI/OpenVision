@@ -33,24 +33,32 @@ large area. `opencv.imgproc.find_contours` had the same defect.
 ## Decision
 
 Alternative 5. A component whose walk through boundary pixel centres
-encloses no area gets as outline the boundary of its pixel cells in the
-frame. These are one pixel, two, and any line one pixel wide, straight
-or diagonal: their walk goes out and back. The outline is a square for
+visits a pixel twice gets as outline the boundary of its pixel cells in
+the frame. Such a walk is no simple polygon. This covers one pixel, two,
+any line one pixel wide (straight, diagonal or bent), a spike of two
+pixels or more, and a one-pixel bridge: the walk goes out and back
+there. A bent line's walk even encloses area (it cuts the inner corner),
+so area is not the test. The outline is a square for
 one pixel and a rectangle for a straight line. Cells joined only at a
 corner (8-connectivity: a diagonal pair, a diagonal line) are walked
 round together and the polygon is pinched at each shared corner: that
 vertex appears twice. This is the component's exact extent; nothing is
 invented. Any other component keeps the outline through boundary pixel
-centres, unchanged.
+centres, unchanged: its walk is simple (a spike of one pixel is a vertex
+of it).
 
-The cell boundary is traced generally: the sides of cells with no cell
-across them, followed clockwise from the top side of the first cell,
+The cell boundary is traced generally. The cells are the walk's pixels
+and those whose centre lies inside the walk (even-odd, so a stretch
+walked out and back encloses nothing; holes are filled, the outline is
+the outer boundary). Then the sides of cells with no cell across them, followed clockwise from the top side of the first cell,
 turning left where two cells meet at a corner only, then merged where
 they run straight.
 
-Amended after the showcase's verification of 75daafe: the first version
-covered one and two pixels only, and three collinear pixels still gave a
-zero-area walk with a repeated vertex.
+Amended twice after the showcase's verifications. At 75daafe only one
+and two pixels were covered, and three collinear pixels still gave a
+zero-area walk with a repeated vertex. At 173ca70 the test was a walk of
+zero area, which missed a one-pixel-wide L (pixels (1,1) (1,2) (1,3)
+(2,3) (3,3)): its walk encloses half a pixel and overlaps itself.
 
 Pixel count, area, centroid, bounds, oriented bounds, intensity
 statistics and frame are unchanged. Contour area and perimeter are still
@@ -74,7 +82,9 @@ or two pixels (its own copy: extensions share no code).
   outline in source pixels); `tiny_contours_have_the_outline_of_their_cells`
   (ov-opencv); `thin_components_have_the_outline_of_their_cells`
   (ov-std: lines of 3 and 4, diagonal and anti-diagonal lines of 3, walks
-  that enclose area left alone). The showcase reproduction passed 4 of 4
+  that enclose area left alone, the showcase's L);
+  `tiny_components.rs` also checks the L and a block with spikes of one
+  pixel (walk kept) and two (cells). The showcase reproduction passed 4 of 4
   (1 of 4 before); the showcase verified 10 of 10 independently
   (2 of 10 before) on 75daafe.
 - On a mask placed in a larger frame (an anomaly map), `pixel_count`
@@ -83,12 +93,13 @@ or two pixels (its own copy: extensions share no code).
 
 ## Open questions
 
-- A thin spike or a one-pixel bridge on a larger component makes the
-  walk through centres touch itself, although it encloses area. Such
-  outlines are valid polygons by the vertex rule but not simple; they
-  keep the walk, so results of existing workflows do not move. Tracing
-  cells for every component would make outlines uniform, but it would
-  shift every outline by half a pixel.
+- Contour area and perimeter stay those of the walk (a bent line has
+  contour area 0.5 and a small circularity, a straight one 0). They are
+  documented as the walk's; a cell-based contour area would change them
+  for every component.
+- Tracing cells for every component would make outlines uniform, but it
+  would shift every outline by half a pixel. No example result moved
+  with the rule above.
 
 - A component's outline mixes two conventions (centres from three
   pixels, cells below). A future outline type with an explicit

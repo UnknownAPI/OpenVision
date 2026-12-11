@@ -330,28 +330,61 @@ const DIRS: [(i32, i32); 8] = [
 ];
 
 /// The outline of the pixel cells of a component whose walk through
-/// pixel centres (its boundary pixels, `pixels`, in order) encloses no
-/// area: one pixel, two, a line one pixel wide in any direction, a thin
-/// branch (D1). Such a walk is no polygon (repeated vertices, zero
-/// area); the boundary of the cells is the component's exact extent and
+/// pixel centres (its boundary pixels, `pixels`, in order) is no simple
+/// polygon because it visits a pixel twice: one pixel, two, a line one
+/// pixel wide, straight, diagonal or bent, a spike or a one-pixel bridge
+/// (D1). The boundary of the cells is the component's exact extent and
 /// nothing is invented. In pixel-corner coordinates, clockwise on screen
 /// from the top left corner; cells joined only at a corner (8-connected)
 /// are walked round together, through that corner twice. `None` when the
-/// walk encloses area (it is then the outline).
+/// walk is simple (it is then the outline).
 pub fn cell_outline(pixels: &[(i64, i64)]) -> Option<Vec<(f64, f64)>> {
     use std::collections::{BTreeMap, BTreeSet};
-    let cells: BTreeSet<(i64, i64)> = pixels.iter().copied().collect();
-    // Twice the area of the walk through centres (integer: the centres
-    // are offset by the same half pixel). A clockwise walk round a
-    // component encloses none only when it goes out and back along a
-    // line of cells.
-    let mut walk = 0i64;
-    for i in 0..pixels.len() {
-        let (a, b) = (pixels[i], pixels[(i + 1) % pixels.len()]);
-        walk += a.0 * b.1 - b.0 * a.1;
-    }
-    if walk != 0 || cells.is_empty() {
+    let mut cells: BTreeSet<(i64, i64)> = pixels.iter().copied().collect();
+    // A walk that visits no pixel twice is a simple polygon through
+    // centres: it is the outline. One that returns to a pixel goes out and
+    // back somewhere (a line one pixel wide, a spike, a bridge).
+    if cells.is_empty() || (cells.len() == pixels.len() && pixels.len() >= 3) {
         return None;
+    }
+    // The component's cells: the walk's, and those whose centre lies
+    // inside it (even-odd: a stretch walked out and back is crossed twice
+    // and encloses nothing). Pixel coordinates stand for centres; no
+    // inner centre lies on the walk, whose steps join 8-neighbours.
+    let (x0, x1) = (
+        cells.iter().map(|c| c.0).min()?,
+        cells.iter().map(|c| c.0).max()?,
+    );
+    let (y0, y1) = (
+        cells.iter().map(|c| c.1).min()?,
+        cells.iter().map(|c| c.1).max()?,
+    );
+    for y in y0 + 1..y1 {
+        for x in x0 + 1..x1 {
+            if cells.contains(&(x, y)) {
+                continue;
+            }
+            let mut inside = false;
+            for i in 0..pixels.len() {
+                let (a, b) = (pixels[i], pixels[(i + 1) % pixels.len()]);
+                if (a.1 > y) != (b.1 > y) {
+                    // Where the step crosses the row, compared without
+                    // division: x < a.x + (y − a.y)(b.x − a.x)/(b.y − a.y).
+                    let (dy, t) = (b.1 - a.1, (y - a.1) * (b.0 - a.0));
+                    let left = if dy > 0 {
+                        (x - a.0) * dy < t
+                    } else {
+                        (x - a.0) * dy > t
+                    };
+                    if left {
+                        inside = !inside;
+                    }
+                }
+            }
+            if inside {
+                cells.insert((x, y));
+            }
+        }
     }
     // Directed cell sides with no cell across them, the cells on their
     // right on screen (y down): clockwise around each cell.
@@ -557,8 +590,8 @@ pub struct Blob {
     pub holes: u32,
     pub touches_border: bool,
     /// The outer boundary: boundary pixel centres in the frame, in order;
-    /// when that walk encloses no area (one or two pixels, a line one
-    /// pixel wide) the boundary of their cells ([`cell_outline`]).
+    /// when that walk visits a pixel twice (a thin line, a spike) the
+    /// boundary of the cells ([`cell_outline`]).
     pub outline: Vec<Pt>,
     pub intensity: Option<Intensity>,
 }
@@ -765,8 +798,8 @@ pub fn analyze(
             .iter()
             .map(|&(x, y)| to_frame(f64::from(x) + 0.5, f64::from(y) + 0.5))
             .collect();
-        // A walk that encloses nothing (one or two pixels, a line one pixel
-        // wide) is no polygon: the outline is the boundary of the cells (D1).
+        // A walk that visits a pixel twice (a thin line, a spike) is no
+        // simple polygon: the outline is the boundary of the cells (D1).
         let cells: Vec<(i64, i64)> = boundary
             .iter()
             .map(|&(x, y)| (i64::from(x), i64::from(y)))
@@ -1303,9 +1336,9 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
                 "Outline",
                 POLYGON,
                 "The outer boundary through boundary pixel centres, in order. A region whose walk \
-                 through centres encloses nothing (one or two pixels, a line one pixel wide) has \
-                 no polygon there: its outline is the boundary of its pixel cells (a square, a \
-                 rectangle; cells joined at a corner share that vertex twice).",
+                 through centres visits a pixel twice (one or two pixels, a line one pixel wide, \
+                 a spike) has no simple polygon there: its outline is the boundary of its pixel \
+                 cells (cells joined at a corner share that vertex twice).",
             ),
             def(
                 "mean_intensity",
@@ -2149,7 +2182,7 @@ mod tests {
         assert_eq!(one(&corner, Connectivity::Eight).holes, 2);
     }
 
-    /// Components whose centre walk encloses nothing get the boundary of
+    /// Components whose centre walk visits a pixel twice get the boundary of
     /// their cells: a simple polygon (or, for cells joined at a corner,
     /// one pinched there), never a walk out and back.
     #[test]
@@ -2204,7 +2237,13 @@ mod tests {
                 (2, 1)
             ]))
         );
-        // A walk that encloses area is the outline itself.
+        // A bent line (the showcase's L): the walk cuts the inner corner
+        // and encloses half a pixel, but it visits pixels twice.
+        assert_eq!(
+            cell_outline(&[(1, 1), (1, 2), (2, 3), (3, 3), (2, 3), (1, 3), (1, 2)]),
+            Some(f(&[(1, 1), (2, 1), (2, 3), (4, 3), (4, 4), (1, 4)]))
+        );
+        // A simple walk is the outline itself.
         assert_eq!(cell_outline(&[(0, 0), (1, 0), (1, 1)]), None);
         assert_eq!(cell_outline(&[(0, 0), (1, 0), (1, 1), (0, 1)]), None);
     }

@@ -371,8 +371,8 @@ fn find_contours(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             .iter()
             .map(|p| spatial.pixel_to_frame(f64::from(p.x) + 0.5, f64::from(p.y) + 0.5))
             .collect();
-        // A contour whose walk through pixel centres encloses nothing (one
-        // or two pixels, a line one pixel wide) is no polygon: its outline
+        // A contour whose walk through pixel centres visits a pixel twice
+        // (a thin line, a spike) is no simple polygon: its outline
         // is the boundary of its cells (D1, as `std.segment.blobs`); area
         // and length stay those of the centres.
         let pixels: Vec<(i64, i64)> = contour
@@ -930,23 +930,56 @@ pub fn register(r: &mut Registrar) {
 }
 
 /// The outline of the pixel cells of a contour whose walk through pixel
-/// centres encloses no area (a pixel, two, a line one pixel wide): the
-/// same rule as `std.segment.blobs` (ov-std's `cell_outline`; extensions
-/// share no code). `None` when the walk encloses area.
+/// centres visits a pixel twice (a pixel, two, a line one pixel wide, a
+/// spike): the same rule as `std.segment.blobs` (ov-std's `cell_outline`;
+/// extensions share no code). `None` when the walk is simple.
 fn cell_outline(pixels: &[(i64, i64)]) -> Option<Vec<(f64, f64)>> {
     use std::collections::{BTreeMap, BTreeSet};
-    let cells: BTreeSet<(i64, i64)> = pixels.iter().copied().collect();
-    // Twice the area of the walk through centres (integer: the centres
-    // are offset by the same half pixel). A clockwise walk round a
-    // component encloses none only when it goes out and back along a
-    // line of cells.
-    let mut walk = 0i64;
-    for i in 0..pixels.len() {
-        let (a, b) = (pixels[i], pixels[(i + 1) % pixels.len()]);
-        walk += a.0 * b.1 - b.0 * a.1;
-    }
-    if walk != 0 || cells.is_empty() {
+    let mut cells: BTreeSet<(i64, i64)> = pixels.iter().copied().collect();
+    // A walk that visits no pixel twice is a simple polygon through
+    // centres: it is the outline. One that returns to a pixel goes out and
+    // back somewhere (a line one pixel wide, a spike, a bridge).
+    if cells.is_empty() || (cells.len() == pixels.len() && pixels.len() >= 3) {
         return None;
+    }
+    // The component's cells: the walk's, and those whose centre lies
+    // inside it (even-odd: a stretch walked out and back is crossed twice
+    // and encloses nothing). Pixel coordinates stand for centres; no
+    // inner centre lies on the walk, whose steps join 8-neighbours.
+    let (x0, x1) = (
+        cells.iter().map(|c| c.0).min()?,
+        cells.iter().map(|c| c.0).max()?,
+    );
+    let (y0, y1) = (
+        cells.iter().map(|c| c.1).min()?,
+        cells.iter().map(|c| c.1).max()?,
+    );
+    for y in y0 + 1..y1 {
+        for x in x0 + 1..x1 {
+            if cells.contains(&(x, y)) {
+                continue;
+            }
+            let mut inside = false;
+            for i in 0..pixels.len() {
+                let (a, b) = (pixels[i], pixels[(i + 1) % pixels.len()]);
+                if (a.1 > y) != (b.1 > y) {
+                    // Where the step crosses the row, compared without
+                    // division: x < a.x + (y − a.y)(b.x − a.x)/(b.y − a.y).
+                    let (dy, t) = (b.1 - a.1, (y - a.1) * (b.0 - a.0));
+                    let left = if dy > 0 {
+                        (x - a.0) * dy < t
+                    } else {
+                        (x - a.0) * dy > t
+                    };
+                    if left {
+                        inside = !inside;
+                    }
+                }
+            }
+            if inside {
+                cells.insert((x, y));
+            }
+        }
     }
     // Directed cell sides with no cell across them, the cells on their
     // right on screen (y down): clockwise around each cell.

@@ -200,5 +200,67 @@ fn components_of_one_or_two_pixels_are_blobs_with_cell_outlines() {
     let out = run(dir, "three.pgm", &[]);
     let corners = vertices(&field(&items(&out["blobs"])[0], "outline"));
     assert_eq!(corners, [(1.0, 2.0), (4.0, 2.0), (4.0, 3.0), (1.0, 3.0)]);
+    // A bent line (the showcase's L) and a block with a spike: walks that
+    // visit pixels twice give the boundary of the cells (a simple polygon),
+    // not a walk that overlaps itself.
+    pgm(
+        dir,
+        "bent.pgm",
+        6,
+        5,
+        &[(1, 1), (1, 2), (1, 3), (2, 3), (3, 3)],
+    );
+    let out = run(dir, "bent.pgm", &[]);
+    let corners = vertices(&field(&items(&out["blobs"])[0], "outline"));
+    assert_eq!(
+        corners,
+        [
+            (1.0, 1.0),
+            (2.0, 1.0),
+            (2.0, 3.0),
+            (4.0, 3.0),
+            (4.0, 4.0),
+            (1.0, 4.0)
+        ]
+    );
+    let block = |spike: &[(usize, usize)]| {
+        let mut set = Vec::new();
+        for y in 1..4 {
+            for x in 1..4 {
+                set.push((x, y));
+            }
+        }
+        set.extend_from_slice(spike);
+        set
+    };
+    // A spike of one pixel is a vertex of a simple walk: the walk stays.
+    pgm(dir, "spike1.pgm", 6, 5, &block(&[(4, 2)]));
+    let out = run(dir, "spike1.pgm", &[]);
+    let corners = vertices(&field(&items(&out["blobs"])[0], "outline"));
+    assert!(
+        corners
+            .iter()
+            .all(|&(x, y)| x.fract() == 0.5 && y.fract() == 0.5),
+        "{corners:?}"
+    );
+    // A spike of two goes out and back: the cells.
+    pgm(dir, "spike2.pgm", 6, 5, &block(&[(4, 2), (5, 2)]));
+    let out = run(dir, "spike2.pgm", &[]);
+    let blob = &items(&out["blobs"])[0];
+    let corners = vertices(&field(blob, "outline"));
+    assert_eq!(
+        corners,
+        [
+            (1.0, 1.0),
+            (4.0, 1.0),
+            (4.0, 2.0),
+            (6.0, 2.0),
+            (6.0, 3.0),
+            (4.0, 3.0),
+            (4.0, 4.0),
+            (1.0, 4.0)
+        ]
+    );
+    assert_eq!(field(blob, "pixel_count").as_f64().unwrap(), 11.0);
     std::fs::remove_dir_all(dir).ok();
 }
