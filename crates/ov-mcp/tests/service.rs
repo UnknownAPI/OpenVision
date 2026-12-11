@@ -2560,3 +2560,95 @@ fn an_agent_creates_a_model_resource_from_a_model_file() {
     );
     assert_ne!(refused.code, "resource-exists", "{}", refused.code);
 }
+
+/// D2 and D3 of the real-world showcase (`scripts/plot-probe.mjs`,
+/// `scripts/mcp-preview.mjs`): the same find tool at the top level and
+/// inside a called subgraph lists its plots under both paths and each is
+/// plotted; an image inside an optional output is listed with its path
+/// and previewed through `get_image`.
+#[test]
+fn nested_plots_and_images_inside_values_reach_an_agent() {
+    let root = workspace("nested-results");
+    let dir = root.join("probe");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut pgm = b"P5\n60 60\n255\n".to_vec();
+    for y in 0..60 {
+        for x in 0..60 {
+            let d =
+                ((f64::from(x) + 0.5 - 30.0).powi(2) + (f64::from(y) + 0.5 - 30.0).powi(2)).sqrt();
+            pgm.push(if d < 10.0 { 30 } else { 220 });
+        }
+    }
+    std::fs::write(dir.join("disc.pgm"), pgm).unwrap();
+    let region = json!({"center": {"x": 30, "y": 30, "frame": "image"}, "radius": 10});
+    let workflow = json!({
+      "format": "openvision.workflow", "format_version": 3, "name": "Plot probe",
+      "inputs": {},
+      "outputs": {
+        "valid": {"type": "core.bool", "source": {"node": "hole", "port": "valid"}},
+        "inner_valid": {"type": "core.bool", "source": {"node": "inner", "port": "valid"}},
+        "difference": {"type": {"type": "core.optional", "args": [{"type": "core.image"}]},
+                       "source": {"node": "some", "port": "optional"}}
+      },
+      "subgraphs": {"nested": {
+        "inputs": {"image": {"type": "core.image"}},
+        "outputs": {"valid": {"type": "core.bool", "source": {"node": "hole", "port": "valid"}}},
+        "nodes": {"hole": {"type": "std.find.circle", "type_version": 1, "inputs": {
+          "image": {"input": "image"}, "region": {"const": region}}}}
+      }},
+      "nodes": {
+        "load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "disc.pgm"}}},
+        "hole": {"type": "std.find.circle", "type_version": 1, "inputs": {
+          "image": {"connection": {"node": "load", "port": "image"}}, "region": {"const": region}}},
+        "inner": {"call": "nested", "inputs": {"image": {"connection": {"node": "load", "port": "image"}}}},
+        "some": {"type": "std.optional.some", "type_version": 1,
+                 "inputs": {"value": {"connection": {"node": "load", "port": "image"}}}}
+      }
+    });
+    std::fs::write(dir.join("probe.ovflow.json"), workflow.to_string()).unwrap();
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "probe/probe.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let plots = run["spatial"]["plots"].as_array().unwrap();
+    let listed: Vec<&str> = plots
+        .iter()
+        .filter(|p| p["port"] == "profiles")
+        .map(|p| p["node"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, ["hole", "inner/0/hole"], "{plots:?}");
+    let top = call(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "hole", "port": "profiles", "index": 2}),
+    );
+    let nested = call(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "inner/0/hole", "port": "profiles", "index": 2}),
+    );
+    assert_eq!(top["plot"], nested["plot"]);
+    assert_eq!(nested["node"], "inner/0/hole");
+    let bad = fail(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "inner/x/hole", "port": "profiles"}),
+    );
+    assert!(bad.to_string().contains("node path"), "{bad}");
+    // The optional image is listed with its path in the value and previewed.
+    let images = run["images"].as_array().unwrap();
+    let difference = images
+        .iter()
+        .find(|i| i["node"] == "some" && i["path"] == "?")
+        .unwrap_or_else(|| panic!("{images:?}"));
+    let handle = difference["image"].as_u64().unwrap();
+    let preview = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": handle, "max_dimension": 30}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(preview.json["mapping"]["source_width"], 60);
+    assert_eq!(preview.images.len(), 1);
+}

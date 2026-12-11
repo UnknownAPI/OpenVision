@@ -43,7 +43,7 @@ fn the_profiles_of_a_find_tool_are_plotted_one_caliper_at_a_time() {
     let mut s = session();
     s.open(&dir.join("precision_measurement.ovflow.json"))
         .unwrap();
-    let error = s.output_plot(&hole, &profiles, 0).unwrap_err();
+    let error = s.output_plot(hole.as_str(), &profiles, 0).unwrap_err();
     assert_eq!(code(&error), "plot-unavailable");
 
     let run = s.run().unwrap();
@@ -61,7 +61,7 @@ fn the_profiles_of_a_find_tool_are_plotted_one_caliper_at_a_time() {
         .unwrap();
     assert!(circle.plots.is_empty());
 
-    let plot = s.output_plot(&hole, &profiles, 5).unwrap();
+    let plot = s.output_plot(hole.as_str(), &profiles, 5).unwrap();
     assert_eq!(plot.series.len(), 4);
     assert!(plot.series.iter().all(|s| s.decimated_from.is_none()));
     // The hole's edge (dark to light, searching outward) is accepted near
@@ -80,12 +80,12 @@ fn the_profiles_of_a_find_tool_are_plotted_one_caliper_at_a_time() {
     );
     let along = plot.along.as_ref().unwrap();
     assert_eq!(along.frame, "image");
-    let error = s.output_plot(&hole, &profiles, 32).unwrap_err();
+    let error = s.output_plot(hole.as_str(), &profiles, 32).unwrap_err();
     assert_eq!(code(&error), "plot-unavailable");
 
     // A new document releases them.
     s.open(&dir.join("precision_measurement.ovflow.json"))
         .unwrap();
-    assert!(s.output_plot(&hole, &profiles, 5).is_err());
+    assert!(s.output_plot(hole.as_str(), &profiles, 5).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

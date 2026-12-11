@@ -57,9 +57,16 @@ export function runValues(run: RunView | null): RunValue[] {
   return found;
 }
 
-/** The images of a run, top level and nested, in execution order. */
+/**
+ * The images of a run, top level and nested, in execution order. An image
+ * inside a value (an optional image, a list or struct of images) is listed
+ * with its typed path after the port: `difference?`, `crops[2]` (D3).
+ */
 export function runImages(run: RunView | null): (RunValue & { info: ImageInfo })[] {
-  return runValues(run).flatMap((value) => (value.output.image ? [{ ...value, info: value.output.image }] : []));
+  return runValues(run).flatMap((value) => [
+    ...(value.output.image ? [{ ...value, info: value.output.image }] : []),
+    ...(value.output.images ?? []).map((item) => ({ ...value, key: `${value.key}${item.path}`, port: `${value.port}${item.path}`, info: item.image })),
+  ]);
 }
 
 /** Overlays split into those drawn over an image of `frame` and the frames of the rest. */

@@ -58,7 +58,7 @@ fn a_model_is_saved_from_a_run_and_used_again_after_reopening() {
     // Nothing to save before a run.
     let error = s
         .export_output(
-            &train,
+            train.as_str(),
             &model,
             Path::new("b.ovpattern.json"),
             Overwrite::Refuse,
@@ -77,7 +77,7 @@ fn a_model_is_saved_from_a_run_and_used_again_after_reopening() {
     // Relative to the workflow's folder.
     let info = s
         .export_output(
-            &train,
+            train.as_str(),
             &model,
             Path::new("bracket.ovpattern.json"),
             Overwrite::Refuse,
@@ -88,7 +88,7 @@ fn a_model_is_saved_from_a_run_and_used_again_after_reopening() {
     assert_eq!(info.summary.checksum.as_deref(), Some(trained.as_str()));
     let error = s
         .export_output(
-            &train,
+            train.as_str(),
             &model,
             Path::new("bracket.ovpattern.json"),
             Overwrite::Refuse,
@@ -96,7 +96,7 @@ fn a_model_is_saved_from_a_run_and_used_again_after_reopening() {
         .unwrap_err();
     assert_eq!(code(&error), "resource-exists");
     s.export_output(
-        &train,
+        train.as_str(),
         &model,
         Path::new("bracket.ovpattern.json"),
         Overwrite::Replace,
@@ -105,7 +105,7 @@ fn a_model_is_saved_from_a_run_and_used_again_after_reopening() {
     // A node output that is not a resource cannot be saved.
     let error = s
         .export_output(
-            &train,
+            train.as_str(),
             &PortId::new("nothing").unwrap(),
             Path::new("x.ovpattern.json"),
             Overwrite::Refuse,
@@ -121,7 +121,7 @@ fn a_model_is_saved_from_a_run_and_used_again_after_reopening() {
     s.new_document();
     let error = s
         .export_output(
-            &train,
+            train.as_str(),
             &model,
             Path::new("c.ovpattern.json"),
             Overwrite::Refuse,

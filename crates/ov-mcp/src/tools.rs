@@ -305,7 +305,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 object(
                     json!({
                         "document": document(),
-                        "node": {"type": "string"},
+                        "node": {"type": "string", "description": "The node's path in the last run: its id, or inside subgraph runs `call/0/node` (node, run index, …, node), as `run_workflow` lists it."},
                         "port": {"type": "string"},
                         "path": {"type": "string"},
                         "overwrite": {"type": "boolean"}
@@ -319,11 +319,11 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Plot an output of the last run",
             Permission::Read,
             true,
-            "Returns diagnostic plot `index` (default 0) of output `port` of node `node` from the document's last run (ADR 0043): axes with labels and units, series of the value's own numbers (long series decimated for display, `decimated_from` gives their length), markers with a state (candidate, accepted, rejected with `detail`, expected), threshold levels, and `along`: where the x axis lies in an image. `run_workflow` lists the outputs that have plots under `spatial.plots` (a caliper profile, one per caliper of a find tool). Changes nothing.",
+            "Returns diagnostic plot `index` (default 0) of output `port` of node `node` from the document's last run (ADR 0043): axes with labels and units, series of the value's own numbers (long series decimated for display, `decimated_from` gives their length), markers with a state (candidate, accepted, rejected with `detail`, expected), threshold levels, and `along`: where the x axis lies in an image. `run_workflow` lists the outputs that have plots under `spatial.plots` (a caliper profile, one per caliper of a find tool), inside subgraph runs too: `node` is then the path listed there (`call/0/hole`). Changes nothing.",
             object(
                 json!({
                     "document": document(),
-                    "node": {"type": "string"},
+                    "node": {"type": "string", "description": "The node's path in the last run: its id, or inside subgraph runs `call/0/node` (node, run index, …, node), as `run_workflow` lists it."},
                     "port": {"type": "string"},
                     "index": {"type": "integer", "minimum": 0}
                 }),
@@ -418,7 +418,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Run a workflow",
             Permission::Run,
             false,
-            "Executes a document with the engine, within a budget, and keeps its values for `get_output`, `get_image` and the spatial tools. Returns the status (an inspection that could not be carried out is `failed`, never a rejected part), published outputs, failed nodes with error codes, image handles and spatial values. Changes no file.",
+            "Executes a document with the engine, within a budget, and keeps its values for `get_output`, `get_image` and the spatial tools. Returns the status (an inspection that could not be carried out is `failed`, never a rejected part), published outputs, failed nodes with error codes, image handles (images inside optional, list and struct values too, each with its `path` in the value: `?` an optional's content, `[i]` an item, `.name` a field) and spatial values. Nodes inside subgraph runs are named by their path (`call/0/node`). Changes no file.",
             object(
                 json!({
                     "document": document(),
@@ -492,7 +492,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             object(
                 json!({
                     "document": document(),
-                    "node": {"type": "string"},
+                    "node": {"type": "string", "description": "The node's path in the last run: its id, or inside subgraph runs `call/0/node` (node, run index, …, node), as `run_workflow` lists it."},
                     "port": {"type": "string"},
                     "index": {"type": "array", "items": {"type": "integer", "minimum": 0}},
                     "offset": {"type": "integer", "minimum": 0},

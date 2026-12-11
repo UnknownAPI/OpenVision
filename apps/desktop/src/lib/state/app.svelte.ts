@@ -61,6 +61,7 @@ export type BottomTab = string;
 export interface ImageSelection {
   /** The node, or its path inside subgraph runs (`call/0/load`). */
   node: string;
+  /** The port, followed for an image inside a value by its path (`difference?`). */
   port: PortId;
 }
 
@@ -877,8 +878,10 @@ export class AppModel {
    * person picks where; when files exist already, they are asked before
    * they are replaced. Generic: any type with a resource format.
    */
-  async exportOutput(node: NodeId, port: PortId, suffix: string): Promise<ResourceInfo | null> {
-    const path = await this.#backend.pickResourceSavePath(`${node}${suffix}`, suffix);
+  async exportOutput(node: string, port: PortId, suffix: string): Promise<ResourceInfo | null> {
+    // `node` is the node's path (`call/0/node` inside subgraph runs); the
+    // file is named after the node itself.
+    const path = await this.#backend.pickResourceSavePath(`${node.split('/').at(-1) ?? node}${suffix}`, suffix);
     if (path === null) return null;
     let info: ResourceInfo | null = null;
     await this.#guard(async () => {
@@ -940,7 +943,8 @@ export class AppModel {
   /** Image handles change with every run; re-resolve the selection by name. */
   #keepImageSelection(): void {
     const selected = this.imageSelection;
-    if (selected && outputsAt(this.run, selected.node).some((o) => o.port === selected.port && o.image)) return;
+    const shown = (o: OutputView) => (o.port === selected?.port && o.image) || (o.images ?? []).some((i) => `${o.port}${i.path}` === selected?.port);
+    if (selected && outputsAt(this.run, selected.node).some(shown)) return;
     this.imageSelection = null;
   }
 

@@ -1045,8 +1045,7 @@ impl AgentService {
     }
 
     fn export_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
-        let node = NodeId::new(string(args, "node")?)
-            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let node = node_path(string(args, "node")?)?;
         let port = PortId::new(string(args, "port")?)
             .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
         // The main file under a root; its companions are written beside it.
@@ -1064,8 +1063,7 @@ impl AgentService {
     }
 
     fn plot_output(&mut self, args: &Args) -> Result<Value, ToolError> {
-        let node = NodeId::new(string(args, "node")?)
-            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let node = node_path(string(args, "node")?)?;
         let port = PortId::new(string(args, "port")?)
             .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
         let index = match args.get("index") {
@@ -1595,15 +1593,9 @@ impl AgentService {
             Some(v) => decode(v, "index")?,
         };
         let (id, session) = self.document_ref(args)?;
-        let (node_id, port_id) = match (NodeId::new(&node), PortId::new(&port)) {
-            (Ok(n), Ok(p)) => (n, p),
-            _ => {
-                return Err(ToolError::new(
-                    "invalid-arguments",
-                    "`node` and `port` are identifiers",
-                ));
-            }
-        };
+        let node_id = node_path(&node)?;
+        let port_id = PortId::new(&port)
+            .map_err(|_| ToolError::new("invalid-arguments", "`port` is an identifier"))?;
         let window = session
             .tensor_window(&node_id, &port_id, &index, offset, limit)
             .map_err(|e| {
@@ -2202,12 +2194,39 @@ fn edges_of(nodes: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
     edges
 }
 
+/// A node's path in a run: its id at the top level, inside subgraph runs
+/// the steps that lead there (`call/0/hole`: node, run index, …, node),
+/// as `run_workflow` lists them.
+fn node_path(path: &str) -> Result<String, ToolError> {
+    let parts: Vec<&str> = path.split('/').collect();
+    let valid = parts.len() % 2 == 1
+        && parts.iter().enumerate().all(|(i, part)| {
+            if i % 2 == 0 {
+                NodeId::new(*part).is_ok()
+            } else {
+                part.parse::<u32>().is_ok()
+            }
+        });
+    if valid {
+        Ok(path.to_owned())
+    } else {
+        Err(ToolError::invalid_arguments(format!(
+            "`{path}` is no node path: a node id, or inside subgraph runs `call/0/node`"
+        )))
+    }
+}
+
 fn images_in(run: &RunView) -> Vec<ImageInfo> {
     run.node_outputs
         .values()
         .chain(run.nested_outputs.values())
         .flatten()
-        .filter_map(|o| o.image.clone())
+        .flat_map(|o| {
+            o.image
+                .iter()
+                .chain(o.images.iter().map(|i| &i.image))
+                .cloned()
+        })
         .collect()
 }
 
@@ -2225,6 +2244,21 @@ fn images_of(run: &RunView) -> Vec<Value> {
                     "node": node, "port": output.port, "image": info.handle.0,
                     "width": info.width, "height": info.height, "format": info.format,
                     "frame": info.frame, "source": info.source,
+                }));
+            }
+            // Images inside optional, list and struct values (D3), with
+            // their typed path in the value.
+            for item in &output.images {
+                let info = &item.image;
+                found.push(json!({
+                    "node": node, "port": output.port, "path": item.path,
+                    "image": info.handle.0, "width": info.width, "height": info.height,
+                    "format": info.format, "frame": info.frame, "source": info.source,
+                }));
+            }
+            if output.images_omitted > 0 {
+                found.push(json!({
+                    "node": node, "port": output.port, "omitted": output.images_omitted,
                 }));
             }
         }

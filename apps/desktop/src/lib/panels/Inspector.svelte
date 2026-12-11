@@ -71,8 +71,11 @@
     return results.find((result) => result.port === port)?.plots ?? [];
   }
 
-  /** Plots are of the last finished run's top-level outputs. */
-  const plottable = $derived(view !== null && model.scope === null && view.nodeId === resultsPath && !view.stale && !model.debug.paused);
+  /**
+   * Plots, tensors and saving reach the last finished run's values by the
+   * node's path: its id, or inside subgraph runs `call/0/node` (D2).
+   */
+  const plottable = $derived(view !== null && resultsPath !== null && !view.stale && !model.debug.paused);
 
   function togglePlot(port: PortId) {
     if (!view) return;
@@ -89,12 +92,13 @@
     void model.run;
     plotData = null;
     plotError = null;
-    if (!open || !plottable || view?.nodeId !== open.node) {
+    const path = resultsPath;
+    if (!open || !plottable || path === null || view?.nodeId !== open.node) {
       model.plotFocus = null;
       return;
     }
     let current = true;
-    model.backend.outputPlot(open.node, open.port, index).then(
+    model.backend.outputPlot(path, open.port, index).then(
       (plot) => {
         if (current) plotData = plot;
       },
@@ -626,13 +630,13 @@
                 <Shapes />Overlay
               </Button>
             {/if}
-            {#if resourceSuffix(row.id) !== null && model.scope === null && view.nodeId === resultsPath && !view.stale && !model.debug.paused}
+            {#if resourceSuffix(row.id) !== null && plottable && resultsPath !== null}
               <Button
                 variant="outline"
                 size="xs"
                 data-testid="export-{row.id}"
                 title="Save this value of the last run as files that a workflow can load again ({resourceSuffix(row.id)})"
-                onclick={() => model.exportOutput(view.nodeId, row.id, resourceSuffix(row.id) ?? '')}
+                onclick={() => resultsPath !== null && model.exportOutput(resultsPath, row.id, resourceSuffix(row.id) ?? '')}
               >
                 <FileDown />Save as file
               </Button>
@@ -678,7 +682,7 @@
           {/if}
           {#if tensorOpen?.node === view.nodeId && tensorOpen.port === row.id && plottable}
             {@const summary = tensorOf(row.value)}
-            {@const node = view.nodeId}
+            {@const node = resultsPath ?? view.nodeId}
             {@const port = row.id}
             {#if summary}
               <TensorWindowView
@@ -689,7 +693,7 @@
               />
             {/if}
           {/if}
-          {#if model.resource?.action === 'saved' && model.resource.node === view.nodeId && model.resource.port === row.id}
+          {#if model.resource?.action === 'saved' && model.resource.node === resultsPath && model.resource.port === row.id}
             {@const saved = model.resource.info}
             <div class="mt-0.5 text-[10px] text-muted-foreground" data-testid="resource-saved">
               Saved {fileName(saved.files[0] ?? '')} ({saved.format.format} v{saved.version}{saved.summary.checksum ? `, checksum ${saved.summary.checksum}` : ''}, {saved.files.length} files)

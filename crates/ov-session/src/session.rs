@@ -319,8 +319,8 @@ pub struct OutputView {
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<u32>>>", optional))]
     pub overlay_items: Vec<Option<u32>>,
     /// The diagnostic plots of the value, fetched one at a time with
-    /// `Session::output_plot` (ADR 0043); listed for outputs of a finished
-    /// run at the top level only.
+    /// `Session::output_plot` by the node's path (ADR 0043); listed for
+    /// outputs of a finished run, inside subgraph runs too.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ov_core::PlotEntry>>", optional))]
     pub plots: Vec<ov_core::PlotEntry>,
@@ -347,6 +347,34 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub resource: Option<String>,
+    /// Images inside the value (an optional image, a list or struct that
+    /// holds images), each with its typed path, in order, at most
+    /// [`MAX_ITEM_IMAGES`]; a plain image is `image`. Pixels are fetched by
+    /// handle like any image of the run.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ItemImage>>", optional))]
+    pub images: Vec<ItemImage>,
+    /// Images inside the value beyond [`MAX_ITEM_IMAGES`], not listed.
+    #[serde(skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+    pub images_omitted: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// At most this many images inside one output value are listed.
+pub const MAX_ITEM_IMAGES: usize = 64;
+
+/// An image inside an output value, and where it is: `?` the content of an
+/// optional, `[i]` item `i` of a list, `.name` a struct field, in order
+/// (`?.mask`, `[2].image`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ItemImage {
+    pub path: String,
+    pub image: ImageInfo,
 }
 
 /// A node that loads a resource file, and what checking the file gives
@@ -845,10 +873,10 @@ pub struct Session {
     /// Values of the last run that can be saved as files (a resource format
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
-    exportable: BTreeMap<(NodeId, PortId), Value>,
+    exportable: BTreeMap<(String, PortId), Value>,
     /// Outputs of the last run that have plots (ADR 0043), kept until the
     /// next run finishes so that plots are computed when asked for.
-    plottable: BTreeMap<(NodeId, PortId), Value>,
+    plottable: BTreeMap<(String, PortId), Value>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
@@ -1931,10 +1959,10 @@ impl Session {
             view.plots = self.registry.plot_entries(&value);
             if !view.plots.is_empty() {
                 self.plottable
-                    .insert((node.clone(), port.clone()), value.clone());
+                    .insert((node.to_string(), port.clone()), value.clone());
             }
             if view.resource.is_some() {
-                self.exportable.insert((node.clone(), port), value);
+                self.exportable.insert((node.to_string(), port), value);
             }
             node_outputs.entry(node).or_default().push(view);
         }
@@ -1997,6 +2025,8 @@ impl Session {
             if let Some(image) = &view.image {
                 self.pause_images.push(image.handle);
             }
+            self.pause_images
+                .extend(view.images.iter().map(|i| i.image.handle));
             for raster in view.overlays.iter().flat_map(|o| &o.rasters) {
                 self.pause_images.extend(
                     raster
@@ -2077,10 +2107,17 @@ impl Session {
             .id()
             .and_then(|id| self.registry.resource_format(id))
             .map(|f| f.format.format.clone());
+        let mut images = Vec::new();
+        let mut images_omitted = 0u32;
+        if !matches!(value, Value::Image(_)) {
+            self.item_images(value, String::new(), &mut images, &mut images_omitted);
+        }
         OutputView {
             port,
             value: value.summary(),
             image,
+            images,
+            images_omitted,
             overlays,
             overlay_items,
             plots: Vec::new(),
@@ -2088,6 +2125,44 @@ impl Session {
             placement,
             placements,
             resource,
+        }
+    }
+
+    /// The images inside `value` (whose path so far is `path`): optional
+    /// contents, list items and struct fields, depth first, at most
+    /// [`MAX_ITEM_IMAGES`] listed and the rest counted.
+    fn item_images(
+        &mut self,
+        value: &Value,
+        path: String,
+        found: &mut Vec<ItemImage>,
+        omitted: &mut u32,
+    ) {
+        match value {
+            Value::Image(image) if !path.is_empty() => {
+                if found.len() < MAX_ITEM_IMAGES {
+                    let image = self.images.insert(image.clone());
+                    found.push(ItemImage { path, image });
+                } else {
+                    *omitted = omitted.saturating_add(1);
+                }
+            }
+            Value::Optional(optional) => {
+                if let Some(inner) = optional.value() {
+                    self.item_images(inner, format!("{path}?"), found, omitted);
+                }
+            }
+            Value::List(list) => {
+                for (i, item) in list.items().iter().enumerate() {
+                    self.item_images(item, format!("{path}[{i}]"), found, omitted);
+                }
+            }
+            Value::Struct(s) => {
+                for (field, inner) in s.fields() {
+                    self.item_images(inner, format!("{path}.{field}"), found, omitted);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -2151,10 +2226,21 @@ impl Session {
         let path = format!("{prefix}{}", node.node);
         let values = std::mem::take(&mut node.values);
         if !values.is_empty() {
-            let views = values
-                .into_iter()
-                .map(|(port, value)| self.output_view(port, &value))
-                .collect();
+            let mut views = Vec::with_capacity(values.len());
+            for (port, value) in values {
+                // Plots and saving reach nested values by path, as top-level
+                // ones by id (D2): `call/0/hole`.
+                let mut view = self.output_view(port.clone(), &value);
+                view.plots = self.registry.plot_entries(&value);
+                if !view.plots.is_empty() {
+                    self.plottable
+                        .insert((path.clone(), port.clone()), value.clone());
+                }
+                if view.resource.is_some() {
+                    self.exportable.insert((path.clone(), port), value);
+                }
+                views.push(view);
+            }
             found.insert(path.clone(), views);
         }
         for (index, run) in node.nested.iter_mut().enumerate() {
@@ -2386,12 +2472,12 @@ impl Session {
     /// document changes (`resource-unavailable`).
     pub fn export_output(
         &self,
-        node: &NodeId,
+        node: &str,
         port: &PortId,
         path: &Path,
         overwrite: ov_engine::Overwrite,
     ) -> Result<ov_engine::ResourceInfo, SessionError> {
-        let Some(value) = self.exportable.get(&(node.clone(), port.clone())) else {
+        let Some(value) = self.exportable.get(&(node.to_owned(), port.clone())) else {
             let why = if self.last_run.is_none() {
                 "no run has produced it"
             } else {
@@ -2408,15 +2494,18 @@ impl Session {
     }
 
     /// Plot `index` of output `port` of `node` of the last run (its
-    /// `OutputView::plots`), bounded for display (ADR 0043). The value
-    /// itself is unchanged; a decimated series says how long it is.
+    /// `OutputView::plots`), bounded for display (ADR 0043). `node` is the
+    /// node's path: its id at the top level, inside subgraph runs the steps
+    /// that lead there (`call/0/hole`, the keys of
+    /// `RunView::nested_outputs`). The value itself is unchanged; a
+    /// decimated series says how long it is.
     pub fn output_plot(
         &self,
-        node: &NodeId,
+        node: &str,
         port: &PortId,
         index: u32,
     ) -> Result<ov_core::Plot, SessionError> {
-        let Some(value) = self.plottable.get(&(node.clone(), port.clone())) else {
+        let Some(value) = self.plottable.get(&(node.to_owned(), port.clone())) else {
             return Err(SessionError::Plot {
                 code: "plot-unavailable",
                 message: format!(
@@ -2449,13 +2538,14 @@ impl Session {
     /// Computed on request; the run keeps no copy.
     pub fn tensor_window(
         &self,
-        node: &NodeId,
+        node: &str,
         port: &PortId,
         index: &[usize],
         offset: usize,
         limit: usize,
     ) -> Result<ov_core::TensorWindow, SessionError> {
-        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.clone(), port.clone())) else {
+        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.to_owned(), port.clone()))
+        else {
             return Err(SessionError::Tensor {
                 code: "tensor-unavailable",
                 message: format!(
@@ -2477,12 +2567,13 @@ impl Session {
     /// (ADR 0059): only the selection is read, nothing is kept.
     pub fn tensor_feature_map(
         &self,
-        node: &NodeId,
+        node: &str,
         port: &PortId,
         index: &[usize],
         max_side: usize,
     ) -> Result<ov_core::FeatureMap, SessionError> {
-        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.clone(), port.clone())) else {
+        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.to_owned(), port.clone()))
+        else {
             return Err(SessionError::Tensor {
                 code: "tensor-unavailable",
                 message: format!(
