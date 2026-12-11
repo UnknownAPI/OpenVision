@@ -37,6 +37,7 @@ pub mod post;
 pub mod resource;
 pub mod segment;
 pub mod tasks;
+pub mod vision;
 
 pub(crate) fn ierr(e: InferenceError) -> NodeError {
     let kind = match e.code {
@@ -645,6 +646,7 @@ impl Extension for AiExtension {
         tasks::register(r)?;
         segment::register(r)?;
         anomaly::register(r);
+        vision::register(r)?;
         r.register_type(spec);
 
         let input = |id: &'static str, name: &str, ty: Type, description: &str| {

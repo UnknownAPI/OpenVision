@@ -1,0 +1,142 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "locate_marks.ovflow.json",
+  "cases": [
+    {
+      "name": "marks on cells (3, 8) and (11, 2): keypoints at the cell centres (28, 68) and (92, 20); the pose's angle atan2(−48, 64) = -36.8699° and spacing 80 (a 3-4-5 triangle, hand-computed)",
+      "expect": {
+        "left_x": {
+          "approx": {
+            "value": 28,
+            "tolerance": 1e-9
+          }
+        },
+        "left_y": {
+          "approx": {
+            "value": 68,
+            "tolerance": 1e-9
+          }
+        },
+        "right_x": {
+          "approx": {
+            "value": 92,
+            "tolerance": 1e-9
+          }
+        },
+        "right_y": {
+          "approx": {
+            "value": 20,
+            "tolerance": 1e-9
+          }
+        },
+        "right_visible": {
+          "equals": true
+        },
+        "angle_deg": {
+          "approx": {
+            "value": -36.86989764584402,
+            "tolerance": 1e-9
+          }
+        },
+        "spacing": {
+          "approx": {
+            "value": 80,
+            "tolerance": 1e-9
+          }
+        }
+      }
+    },
+    {
+      "name": "level marks on cells (2, 6) and (10, 6): (20, 52) and (84, 52), angle 0, spacing 64",
+      "inputs": {
+        "image_path": "marks_level.pgm"
+      },
+      "expect": {
+        "left_x": {
+          "approx": {
+            "value": 20,
+            "tolerance": 1e-9
+          }
+        },
+        "left_y": {
+          "approx": {
+            "value": 52,
+            "tolerance": 1e-9
+          }
+        },
+        "right_x": {
+          "approx": {
+            "value": 84,
+            "tolerance": 1e-9
+          }
+        },
+        "right_y": {
+          "approx": {
+            "value": 52,
+            "tolerance": 1e-9
+          }
+        },
+        "angle_deg": {
+          "approx": {
+            "value": 0,
+            "tolerance": 1e-9
+          }
+        },
+        "spacing": {
+          "approx": {
+            "value": 64,
+            "tolerance": 1e-9
+          }
+        }
+      }
+    },
+    {
+      "name": "without the right mark its heatmap is flat background (20/255 < 0.5): reported as not visible at the first cell (68, 4), never silently found",
+      "inputs": {
+        "image_path": "marks_one.pgm"
+      },
+      "expect": {
+        "left_x": {
+          "approx": {
+            "value": 28,
+            "tolerance": 1e-9
+          }
+        },
+        "left_y": {
+          "approx": {
+            "value": 68,
+            "tolerance": 1e-9
+          }
+        },
+        "right_x": {
+          "approx": {
+            "value": 68,
+            "tolerance": 1e-9
+          }
+        },
+        "right_y": {
+          "approx": {
+            "value": 4,
+            "tolerance": 1e-9
+          }
+        },
+        "right_visible": {
+          "equals": false
+        }
+      }
+    },
+    {
+      "name": "a missing image is an invalid run",
+      "inputs": {
+        "image_path": "gone.pgm"
+      },
+      "status": "failed",
+      "error_code": "image-not-found",
+      "expect": {
+        "angle_deg": "invalid",
+        "left_x": "invalid"
+      }
+    }
+  ]
+}

@@ -124,6 +124,8 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "inspect_matches.ovflow.json",
             "inspection_outcomes.ovflow.json",
             "letterbox_boxes.ovflow.json",
+            "locate_marks.ovflow.json",
+            "match_parts.ovflow.json",
             "multi_component.ovflow.json",
             "onnx_inference.ovflow.json",
             "opencv_edges.ovflow.json",

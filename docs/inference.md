@@ -244,6 +244,36 @@ and its external data, each with its SHA-256.
     hand. Nothing is claimed about anomaly-detection quality, and no
     PatchCore, PaDiM or EfficientAD model is run.
 
+## Keypoints, embeddings and text (ADR 0054)
+
+- **`ai.keypoints.decode`** reads heatmaps `[K, H, W]` or points
+  `[K, 2]` / `[K, 3]` and returns named `ai.keypoint`s in the reference's
+  frame, each with a score and `visible`.
+  - From heatmaps, a keypoint is the best cell's centre; there is no
+    sub-cell refinement.
+  - A pose comes from two keypoints with `std.transform.from_points`.
+- **`ai.embedding`** carries the producing model's id and version. The
+  nodes:
+  - `ai.embedding.from_tensor` makes one, optionally normalised;
+  - `ai.embedding.compare` uses cosine, Euclidean or dot;
+  - `ai.embedding.nearest` ranks labelled references.
+
+  Embeddings of different models are refused even when their lengths
+  match.
+- **`ai.ocr.ctc_decode`** does greedy CTC decoding with an explicit
+  alphabet and blank index. Its score is the mean value of the emitted
+  characters, not a probability. Recognised text is untrusted data.
+- **Examples.** Both models are **constructed** (cell means, not trained),
+  run by ONNX Runtime, with values worked out by hand:
+  - `locate_marks`: heatmap keypoints and the pose they define (angle
+    −36.87°, spacing 80 for marks 3-4-5 apart). A missing mark is reported
+    as not visible.
+  - `match_parts`: the nearest labelled reference by Euclidean distance
+    (2·√192/255 for a neighbouring good image); another model's embedding
+    is refused.
+- **OCR** is verified only on hand-made score sequences
+  (`crates/ov-ai/tests/vision.rs`). No recognition model is run.
+
 ## Cancellation
 
 Each session says what it can do:

@@ -293,6 +293,8 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `label-mismatch`, `invalid-activation`, `invalid-class` | invalid_input | `ai.classify`, `ai.detect` | labels and classes differ in number; softmax asked for one score per box; a class index that is negative or fractional (ADR 0051) |
 | `overlapping-instances`, `invalid-label` | invalid_input | `ai.instances.flatten` (policy `reject`), `ai.segment.semantic` | two instance masks cover one pixel; the unassigned label does not fit in i32 (ADR 0052) |
 | `empty-inspection` | invalid_input | `ai.anomaly.decode` | the inspection mask leaves no cell, or every inspected value is NaN (ADR 0053) |
+| `incompatible-embeddings` | invalid_input | `ai.embedding.compare`, `ai.embedding.nearest` | embeddings of different models or dimensions; a matching length is not enough (ADR 0054) |
+| `label-mismatch`, `invalid-class` | invalid_input | `ai.keypoints.decode`, `ai.embedding.nearest`, `ai.ocr.ctc_decode` | names or labels differ in number from keypoints or references; an alphabet that does not match the classes; a blank index outside the classes (ADR 0054) |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

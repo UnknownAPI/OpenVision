@@ -1,0 +1,497 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Match Parts",
+  "description": "Embeddings from a constructed feature extractor (8 × 8 cell means by ONNX Runtime; not trained) compared by Euclidean distance with two labelled references; embeddings of another model are refused, even of the same length (ADR 0054).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to identify.",
+      "default": "good_a.pgm"
+    },
+    "query_model": {
+      "type": "core.string",
+      "description": "The model id recorded with the query embedding.",
+      "default": "openvision.examples.cell_means 1"
+    }
+  },
+  "outputs": {
+    "label": {
+      "type": "core.string",
+      "description": "The nearest reference.",
+      "source": {
+        "node": "nearest",
+        "port": "label"
+      }
+    },
+    "distance": {
+      "type": "core.float",
+      "description": "Its distance.",
+      "source": {
+        "node": "nearest",
+        "port": "value"
+      }
+    }
+  },
+  "nodes": {
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "cell_means.onnx"
+        }
+      }
+    },
+    "q_load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "q_tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "q_load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "q_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "q_tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "q_unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "q_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "q_inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "q_unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "q_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "q_inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "q_out": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "q_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "features"
+        }
+      }
+    },
+    "q_embedding": {
+      "type": "ai.embedding.from_tensor",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "q_out",
+            "port": "tensor"
+          }
+        },
+        "model": {
+          "input": "query_model"
+        }
+      }
+    },
+    "g_load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "good_b.pgm"
+        }
+      }
+    },
+    "g_tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "g_load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "g_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "g_tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "g_unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "g_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "g_inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "g_unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "g_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "g_inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "g_out": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "g_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "features"
+        }
+      }
+    },
+    "g_embedding": {
+      "type": "ai.embedding.from_tensor",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "g_out",
+            "port": "tensor"
+          }
+        },
+        "model": {
+          "const": "openvision.examples.cell_means 1"
+        }
+      }
+    },
+    "d_load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "defect.pgm"
+        }
+      }
+    },
+    "d_tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "d_load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "d_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "d_tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "d_unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "d_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "d_inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "d_unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "d_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "d_inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "d_out": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "d_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "features"
+        }
+      }
+    },
+    "d_embedding": {
+      "type": "ai.embedding.from_tensor",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "d_out",
+            "port": "tensor"
+          }
+        },
+        "model": {
+          "const": "openvision.examples.cell_means 1"
+        }
+      }
+    },
+    "first": {
+      "type": "std.list.single",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "connection": {
+            "node": "g_embedding",
+            "port": "embedding"
+          }
+        }
+      }
+    },
+    "references": {
+      "type": "std.list.append",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "first",
+            "port": "list"
+          }
+        },
+        "item": {
+          "connection": {
+            "node": "d_embedding",
+            "port": "embedding"
+          }
+        }
+      }
+    },
+    "nearest": {
+      "type": "ai.embedding.nearest",
+      "type_version": 1,
+      "inputs": {
+        "query": {
+          "connection": {
+            "node": "q_embedding",
+            "port": "embedding"
+          }
+        },
+        "references": {
+          "connection": {
+            "node": "references",
+            "port": "result"
+          }
+        },
+        "labels": {
+          "const": [
+            "good",
+            "defect"
+          ]
+        },
+        "metric": {
+          "const": "euclidean"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.embedding.from_tensor",
+        "ai.embedding.nearest",
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.image.load",
+        "std.list.append",
+        "std.list.single",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}

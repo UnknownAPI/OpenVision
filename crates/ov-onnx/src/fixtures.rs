@@ -172,7 +172,9 @@ pub fn slow_products(count: usize) -> Vec<u8> {
 }
 
 /// A constructed brightness classifier — **not trained**: the image's mean
-/// `m` (GlobalAveragePool) gives the logits `(6 − 12m, 0, 12m − 6)` for the
+/// `m` (ReduceMean over the spatial axes; not GlobalAveragePool, which
+/// returned the background value for a non-uniform image on macOS arm64
+/// with ONNX Runtime 1.32.0, see `docs/onnxruntime.md`) gives the logits `(6 − 12m, 0, 12m − 6)` for the
 /// classes dark, medium and bright (MatMul and Add with fixed weights).
 /// Input `image` f32 `[1, 1, height, width]` (values 0 to 1), output
 /// `logits` f32 `[1, 3]`. For `m = 0.9`: logits `(−4.8, 0, 4.8)`.
@@ -180,7 +182,12 @@ pub fn brightness_classifier() -> Vec<u8> {
     model(
         "brightness_classifier",
         &[
-            node("GlobalAveragePool", &["image"], &["mean"], &[]),
+            node(
+                "ReduceMean",
+                &["image"],
+                &["mean"],
+                &[Attr::Ints("axes", vec![2, 3]), Attr::Int("keepdims", 1)],
+            ),
             node("Reshape", &["mean", "flat"], &["m"], &[]),
             node("MatMul", &["m", "weights"], &["weighted"], &[]),
             node("Add", &["weighted", "bias"], &["logits"], &[]),
@@ -393,6 +400,71 @@ pub fn cell_means() -> Vec<u8> {
     )
 }
 
+/// A 128 × 96 gray8 PGM: background 20 and an 8 × 8 mark of 230 on each
+/// given cell `(column, row)` of the 16 × 12 grid of 8 × 8 cells.
+pub fn marks(cells: &[(usize, usize)]) -> Vec<u8> {
+    let (w, h) = (128usize, 96usize);
+    let mut px = vec![20u8; w * h];
+    for &(c, r) in cells {
+        for y in 8 * r..8 * r + 8 {
+            for x in 8 * c..8 * c + 8 {
+                px[y * w + x] = 230;
+            }
+        }
+    }
+    let mut out = format!("P5\n{w} {h}\n255\n").into_bytes();
+    out.extend(px);
+    out
+}
+
+/// A constructed keypoint model — **not trained**: two heatmaps
+/// `[1, 2, 12, 16]`, each the 8 × 8 cell means (AveragePool, stride 8)
+/// times a constant mask: keypoint 0 sees the left half of the grid
+/// (columns 0–7), keypoint 1 the right half (columns 8–15). Input `image`
+/// f32 `[1, 1, 96, 128]` (values 0 to 1); output `heatmaps`.
+pub fn keypoint_heatmaps() -> Vec<u8> {
+    let mut mask = Vec::with_capacity(2 * 12 * 16);
+    for k in 0..2 {
+        for _ in 0..12 {
+            for c in 0..16 {
+                mask.push(if (c < 8) == (k == 0) { 1.0f32 } else { 0.0 });
+            }
+        }
+    }
+    model(
+        "keypoint_heatmaps",
+        &[
+            node(
+                "AveragePool",
+                &["image"],
+                &["cells"],
+                &[
+                    Attr::Ints("kernel_shape", vec![8, 8]),
+                    Attr::Ints("strides", vec![8, 8]),
+                ],
+            ),
+            node("Mul", &["cells", "halves"], &["heatmaps"], &[]),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::N(96), D::N(128)],
+        )],
+        &[value_info(
+            "heatmaps",
+            dtype::FLOAT,
+            &[D::N(1), D::N(2), D::N(12), D::N(16)],
+        )],
+        &[initializer(
+            "halves",
+            dtype::FLOAT,
+            &[1, 2, 12, 16],
+            &f32s(&mask),
+        )],
+        17,
+    )
+}
+
 /// The files of `examples/onnx-inference`, by name.
 pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
     let (external, bias) = affine_sum_external();
@@ -410,6 +482,10 @@ pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
         ("good_c.pgm", parts(22, 232, None)),
         ("defect.pgm", parts(20, 230, Some((96, 16, 150)))),
         ("parts.pgm", parts_image()),
+        ("keypoint_heatmaps.onnx", keypoint_heatmaps()),
+        ("marks_tilted.pgm", marks(&[(3, 8), (11, 2)])),
+        ("marks_level.pgm", marks(&[(2, 6), (10, 6)])),
+        ("marks_one.pgm", marks(&[(3, 8)])),
     ]
 }
 

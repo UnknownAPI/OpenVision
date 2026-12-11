@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to H done headless; see the table).
+6.5 (M6.5-A to I done headless; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -221,19 +221,21 @@ Done so far:
   `ai.anomaly.decode`; a constructed feature extractor (`cell_means`),
   reference statistics as tensor resources (`train_anomaly`), and
   `inspect_anomalies`.
+- **M6.5-I, keypoints, embeddings, OCR** (ADR 0054): `ai.keypoints.decode`,
+  `ai.embedding.*`, `ai.ocr.ctc_decode`; a constructed heatmap model
+  (`keypoint_heatmaps`) with `locate_marks` (pose from two keypoints) and
+  `match_parts` (nearest labelled embedding). OCR is checked only on
+  hand-made scores.
 
 Next, in order:
-1. M6.5-I: keypoints and poses, embeddings and similarity, OCR (CTC
-   decoding), and a custom non-image model demonstration.
-2. M6.5-J: hardware and backend selection policies, quantisation
+1. M6.5-J: hardware and backend selection policies, quantisation
    evaluation, remote-backend contract.
+2. M6.5-K: desktop AI UI (model resources, maps and keypoints overlays).
 
-Unresolved for M6.5: on macOS arm64 (CI, ONNX Runtime 1.32.0) the
-`classify_brightness` example computes the image mean as 20/255 instead
-of 55/255; Linux and Windows are right. The runtime test
-`image_means_agree_with_the_hand_value_on_a_non_uniform_image` was added to
-locate it (GlobalAveragePool vs ReduceMean); read its result in the next
-CI run before changing the example. Also: `ort` is still a release candidate (built against
+Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
+with ONNX Runtime 1.32.0 (found in CI; ReduceMean is right). The
+classifier example now uses ReduceMean; see `docs/onnxruntime.md`, known
+issues. Confirm the macOS ONNX job is green on the next run. Also: `ort` is still a release candidate (built against
 API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime
 version without `unsafe`, so the backend reports "≥ 1.24" and the build
 commit. No Python on the development machine: ONNX test graphs are

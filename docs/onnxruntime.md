@@ -90,3 +90,19 @@ cargo test -p ov-onnx --features runtime
 The vcpkg port `onnxruntime` 1.32.0 builds from source with a large
 dependency tree. It is the reproducible-from-source option, should a
 platform lack an official archive. ADR 0048 decides between them.
+
+## Known issues
+
+- **GlobalAveragePool on macOS arm64** (ONNX Runtime 1.32.0, CPU,
+  observed in CI on 2026-12-11).
+  - For a 128 × 96 non-uniform image, GlobalAveragePool returned 20/255
+    (the background value). ReduceMean over the same axes returned the
+    correct 55/255.
+  - Linux x64 and Windows x64 were correct.
+  - The cause inside ONNX Runtime has not been investigated.
+  - The constructed classifier uses ReduceMean.
+  - `image_means_agree_with_the_hand_value_on_a_non_uniform_image` still
+    checks GlobalAveragePool on the other platforms. On macOS arm64 it
+    prints the value instead.
+  - A model that uses GlobalAveragePool should be validated with its own
+    reference outputs on that platform before it is trusted there.

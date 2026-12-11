@@ -334,7 +334,11 @@ fn the_constructed_segmenter_computes_logits_per_cell() {
 /// (opset 17: axes as an attribute) against the value worked out by hand.
 /// Added after the classifier example gave 20/255 instead of 55/255 for
 /// `parts.pgm` on macOS arm64 in CI (run on ba80045), while Linux and
-/// Windows gave 55/255: this test tells which operation differs.
+/// Windows gave 55/255. CI on f00d935 showed it: on macOS arm64
+/// GlobalAveragePool returned 20/255 (the background) and ReduceMean the
+/// right value. The classifier now uses ReduceMean; GlobalAveragePool is
+/// still checked everywhere else, and on macOS arm64 its value is printed
+/// so that a fixed runtime shows up (`docs/onnxruntime.md`, known issues).
 #[test]
 fn image_means_agree_with_the_hand_value_on_a_non_uniform_image() {
     let dir = folder("means");
@@ -362,7 +366,15 @@ fn image_means_agree_with_the_hand_value_on_a_non_uniform_image() {
     let (global, reduced) = (values(&out["global"])[0], values(&out["reduced"])[0]);
     let want = 55.0 / 255.0;
     assert!(
-        (global - want).abs() < 1e-5 && (reduced - want).abs() < 1e-5,
-        "GlobalAveragePool {global}, ReduceMean {reduced}, expected {want}"
+        (reduced - want).abs() < 1e-5,
+        "ReduceMean {reduced}, expected {want}"
     );
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        eprintln!("known issue on macOS arm64: GlobalAveragePool {global}, expected {want}");
+    } else {
+        assert!(
+            (global - want).abs() < 1e-5,
+            "GlobalAveragePool {global}, expected {want}"
+        );
+    }
 }
