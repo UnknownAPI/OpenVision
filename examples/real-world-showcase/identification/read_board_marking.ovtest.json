@@ -1,0 +1,22 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "read_board_marking.ovflow.json",
+  "cases": [
+    {
+      "name": "the reference board's marking reads HC-SR04",
+      "inputs": { "image_path": "../cache/visa/extracted/pcb1/Data/Images/Normal/0083.JPG" },
+      "expect": { "outcome": { "equals": "good" }, "text": { "equals": "HC-SR04" }, "matches": { "equals": true } }
+    },
+    {
+      "name": "a board photographed upside down is aligned first; this one reads O for 0 and goes to review",
+      "inputs": { "image_path": "../cache/visa/extracted/pcb1/Data/Images/Anomaly/039.JPG" },
+      "expect": { "outcome": { "equals": "manual_review" }, "text": { "equals": "HC-SRO4" }, "localized": { "equals": true } }
+    },
+    {
+      "name": "no board found: unknown, nothing read",
+      "inputs": { "image_path": "../cache/visa/extracted/pcb1/Data/Images/Normal/0796.JPG" },
+      "expect": { "outcome": { "equals": "unknown" }, "text": { "equals": "" } }
+    }
+  ]
+}

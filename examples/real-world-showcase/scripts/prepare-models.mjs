@@ -15,7 +15,7 @@
 // 2. `ov resource create` turns it into an OpenVision model resource with
 //    its preprocessing (Caffe conventions, as verified for this model).
 // 3. The verified PP-OCRv5 recogniser resource is referenced in place.
-import { existsSync, mkdirSync, rmSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
@@ -72,6 +72,28 @@ if (!existsSync(resource)) {
 // Remove the intermediate copy: the resource holds its own verified file.
 rmSync(extractor, { force: true });
 
-const ppocr = join(pretrained, "resources", "ppocr");
-console.log(existsSync(ppocr) ? `PP-OCRv5 recogniser resource: ${ppocr}` : "PP-OCRv5 resource not prepared (optional; see fixtures/pretrained/README.md)");
+// PP-OCRv5 English recogniser (optional: Demonstration J).
+const ocrSource = join(pretrained, "en_PP-OCRv5_mobile_rec");
+const ocrDir = join(models, "ppocr_rec", "5.0.0");
+const ocrResource = join(ocrDir, "ppocr_rec.ovmodel.json");
+if (!existsSync(join(ocrSource, "inference.onnx"))) {
+  console.log("PP-OCRv5 recogniser not in the pretrained cache (optional; node fixtures/pretrained/fetch.mjs fetches it)");
+} else if (!existsSync(ocrResource)) {
+  const onnx = join(ocrSource, "inference.onnx");
+  if (!JSON.stringify(expected).includes(sha256(onnx))) fail(`${onnx}: its SHA-256 is not the one fixtures/pretrained/manifest.json records`);
+  mkdirSync(ocrDir, { recursive: true });
+  copyFileSync(join(ocrSource, "dict.txt"), join(ocrDir, "dict.txt"));
+  const options = {
+    id: "showcase.ppocr_rec", version: "5.0.0", name: "PP-OCRv5 English mobile text-line recogniser",
+    description: "PaddleOCR PP-OCRv5 mobile English recogniser (ONNX, as pinned in fixtures/pretrained/manifest.json). One text line in, per-step class scores out: blank, 436 dictionary characters, space. The showcase resizes its crops to 320 × 48 (the crop's own aspect ratio is chosen near 320:48).",
+    task: "ocr", licence: "Apache-2.0",
+    source: "https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx (revision 3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b)",
+    author: "PaddlePaddle (PaddleOCR)", training_data: "not stated by the repository",
+    notes: "Weights are not redistributed by OpenVision.",
+    preprocessing: { input: "x", channels: "bgr", layout: "nchw", element: "f32", crop: "none",
+      resize: { mode: "stretch", width: 320, height: 48, interpolation: "bilinear" }, scale: 1 / 255, mean: [0.5, 0.5, 0.5], std: [0.5, 0.5, 0.5] },
+  };
+  const out = execFileSync(ov, ["resource", "create", onnx, "--to", ocrResource, "--options", JSON.stringify(options), "--json"]).toString();
+  console.log(JSON.parse(out).schema, "->", ocrResource);
+}
 console.log(`feature extractor resource: ${resource}`);
