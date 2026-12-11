@@ -329,3 +329,40 @@ fn the_constructed_segmenter_computes_logits_per_cell() {
         assert!((got - want).abs() < 1e-5, "{v:?}");
     }
 }
+
+/// The mean of a non-uniform image by GlobalAveragePool and by ReduceMean
+/// (opset 17: axes as an attribute) against the value worked out by hand.
+/// Added after the classifier example gave 20/255 instead of 55/255 for
+/// `parts.pgm` on macOS arm64 in CI (run on ba80045), while Linux and
+/// Windows gave 55/255: this test tells which operation differs.
+#[test]
+fn image_means_agree_with_the_hand_value_on_a_non_uniform_image() {
+    let dir = folder("means");
+    let backend = OnnxBackend;
+    let model = load(&dir, "means.onnx", &fixtures::mean_two_ways());
+    let mut session = backend.prepare(&model, &cpu(1)).unwrap();
+    // parts.pgm: 128 × 96, background 20, two 32 × 32 squares of 230:
+    // mean (20 · 10240 + 230 · 2048) / 12288 / 255 = 55 / 255.
+    let (w, h) = (128usize, 96usize);
+    let mut px = vec![20.0f32 / 255.0; w * h];
+    for (x0, y0) in [(48usize, 32usize), (0, 64)] {
+        for y in y0..y0 + 32 {
+            for x in x0..x0 + 32 {
+                px[y * w + x] = 230.0 / 255.0;
+            }
+        }
+    }
+    let image = Tensor::from_host(&[1, 1, h, w], HostData::from(px)).unwrap();
+    let out = session
+        .run(
+            &BTreeMap::from([("image".into(), image)]),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+    let (global, reduced) = (values(&out["global"])[0], values(&out["reduced"])[0]);
+    let want = 55.0 / 255.0;
+    assert!(
+        (global - want).abs() < 1e-5 && (reduced - want).abs() < 1e-5,
+        "GlobalAveragePool {global}, ReduceMean {reduced}, expected {want}"
+    );
+}

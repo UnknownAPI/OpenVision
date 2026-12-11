@@ -200,6 +200,43 @@ pub fn brightness_classifier() -> Vec<u8> {
     )
 }
 
+/// The image mean two ways, for diagnosing a runtime: `global` by
+/// GlobalAveragePool and `reduced` by ReduceMean over the spatial axes,
+/// both `[1, 1, 1, 1]`. Input `image` f32 `[1, 1, height, width]`.
+pub fn mean_two_ways() -> Vec<u8> {
+    model(
+        "mean_two_ways",
+        &[
+            node("GlobalAveragePool", &["image"], &["global"], &[]),
+            node(
+                "ReduceMean",
+                &["image"],
+                &["reduced"],
+                &[Attr::Ints("axes", vec![2, 3]), Attr::Int("keepdims", 1)],
+            ),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+        )],
+        &[
+            value_info(
+                "global",
+                dtype::FLOAT,
+                &[D::N(1), D::N(1), D::N(1), D::N(1)],
+            ),
+            value_info(
+                "reduced",
+                dtype::FLOAT,
+                &[D::N(1), D::N(1), D::N(1), D::N(1)],
+            ),
+        ],
+        &[],
+        17,
+    )
+}
+
 /// A constructed sliding-window detector — **not trained**: for a 64 × 64
 /// image (values 0 to 1) the score of each 16 × 16 window at a stride of 8
 /// is its mean intensity (AveragePool), and the boxes are the 49 windows

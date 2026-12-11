@@ -228,7 +228,12 @@ Next, in order:
 2. M6.5-J: hardware and backend selection policies, quantisation
    evaluation, remote-backend contract.
 
-Unresolved for M6.5: `ort` is still a release candidate (built against
+Unresolved for M6.5: on macOS arm64 (CI, ONNX Runtime 1.32.0) the
+`classify_brightness` example computes the image mean as 20/255 instead
+of 55/255; Linux and Windows are right. The runtime test
+`image_means_agree_with_the_hand_value_on_a_non_uniform_image` was added to
+locate it (GlobalAveragePool vs ReduceMean); read its result in the next
+CI run before changing the example. Also: `ort` is still a release candidate (built against
 API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime
 version without `unsafe`, so the backend reports "≥ 1.24" and the build
 commit. No Python on the development machine: ONNX test graphs are
