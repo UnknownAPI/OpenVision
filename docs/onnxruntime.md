@@ -127,7 +127,14 @@ platform lack an official archive. ADR 0048 decides between them.
        points `OV_ONNXRUNTIME` at a defective runtime therefore gets an
        invalid run, never a wrong prediction that looks valid.
        `a_global_average_pool_model_is_right_or_refused` checks this on
-       every runtime of the diagnostics matrix.
+       every runtime of the diagnostics matrix. The first version of the
+       self-check used only a model with a fixed `[1, 2, 9, 9]` input and
+       did **not** detect the defect on macOS arm64 with 1.32.0 (the
+       diagnostics run of `6d372ec` failed that test: the runtime ran and
+       gave wrong values). The self-check now also runs the probe model
+       itself, whose spatial size is symbolic, at 1×3×8×8 and 1×1×7×7;
+       which of the two differences (symbolic shape or size) matters is not
+       established.
     3. Other operators are not covered by the self-check: a model should
        still be validated with its own reference outputs on a new platform
        (fixtures/pretrained).

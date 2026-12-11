@@ -333,17 +333,71 @@ fn check_reference(op: &str) -> Vec<f64> {
 /// with what it gave: found once per process by running
 /// [`crate::fixtures::pooling_self_check`] at two optimisation levels.
 /// An error of the check itself counts against every operator it covers.
+/// Runs a self-check model once at an optimisation level.
+fn run_check(
+    runtime: &Runtime,
+    model: &ModelArtifact,
+    level: Optimization,
+    input: &str,
+    shape: &[usize],
+    data: Vec<f32>,
+) -> Result<BTreeMap<String, Tensor>, String> {
+    let x = Tensor::from_host(shape, HostData::from(data)).map_err(|e| e.to_string())?;
+    let session = commit_with(runtime, model, level, 1).map_err(|e| e.message)?;
+    let schema = schema(&session, model);
+    let mut session = OnnxSession {
+        session,
+        schema,
+        version: runtime.version.clone(),
+        runs: 0,
+    };
+    session
+        .run(
+            &BTreeMap::from([(input.to_string(), x)]),
+            &CancellationToken::new(),
+        )
+        .map_err(|e| e.message)
+}
+
+/// Where a self-check output differs from its reference by more than
+/// 1e-4, a description of it.
+fn compare(
+    outputs: &Result<BTreeMap<String, Tensor>, String>,
+    port: &str,
+    want: &[f64],
+    what: &str,
+) -> Option<String> {
+    match outputs {
+        Err(e) => Some(format!("the self-check could not run: {e}")),
+        Ok(out) => match out.get(port).map(|t| t.head(usize::MAX)) {
+            Some(Ok(v)) => {
+                let got: Vec<f64> = v.into_iter().map(ov_core::Element::as_f64).collect();
+                let wrong = got.len() != want.len()
+                    || got.iter().zip(want).any(|(g, w)| (g - w).abs() > 1e-4);
+                wrong.then(|| {
+                    format!(
+                        "gave {:?} for {:?} ({what})",
+                        &got[..got.len().min(4)],
+                        &want[..want.len().min(4)]
+                    )
+                })
+            }
+            _ => Some(format!("no output `{port}`")),
+        },
+    }
+}
+
+/// Checks the pooling operators of the loaded runtime once against
+/// references worked out here (M6.5-M, docs/onnxruntime.md): a model with
+/// a fixed `[1, 2, 9, 9]` input, and the probe model of the macOS arm64
+/// defect, whose spatial size is symbolic, at 8×8 with three channels and
+/// 7×7 with one. Each at optimisation levels `disable` and `layout`.
+/// Returns, per ONNX operator found wrong, what it gave.
 fn self_check(runtime: &Runtime) -> &'static BTreeMap<String, String> {
     static DEFECTS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     DEFECTS.get_or_init(|| {
-        let checked = [
-            ("gap", "GlobalAveragePool"),
-            ("gmp", "GlobalMaxPool"),
-            ("ap", "AveragePool"),
-            ("mp", "MaxPool"),
-        ];
         let mut defects = BTreeMap::new();
-        let model = ModelArtifact::new(
+        let fixed = ModelArtifact::new(
             "onnx",
             "pooling_self_check.onnx",
             crate::fixtures::pooling_self_check(),
@@ -357,48 +411,54 @@ fn self_check(runtime: &Runtime) -> &'static BTreeMap<String, String> {
                 }
             }
         }
+        let probe = ModelArtifact::new(
+            "onnx",
+            "pool_probe.onnx",
+            crate::fixtures::pool_probe(),
+            "self-check",
+        );
         for level in [Optimization::Disable, Optimization::Layout] {
-            let outputs = Tensor::from_host(&[1, 2, 9, 9], HostData::from(data.clone()))
-                .map_err(|e| e.to_string())
-                .and_then(|x| {
-                    let session = commit_with(runtime, &model, level, 1).map_err(|e| e.message)?;
-                    let schema = schema(&session, &model);
-                    let mut session = OnnxSession {
-                        session,
-                        schema,
-                        version: runtime.version.clone(),
-                        runs: 0,
-                    };
-                    session
-                        .run(
-                            &BTreeMap::from([("x".to_string(), x)]),
-                            &CancellationToken::new(),
-                        )
-                        .map_err(|e| e.message)
-                });
-            for (port, op) in checked {
-                let problem = match &outputs {
-                    Err(e) => Some(format!("the self-check could not run: {e}")),
-                    Ok(out) => match out.get(port).map(|t| t.head(usize::MAX)) {
-                        Some(Ok(v)) => {
-                            let got: Vec<f64> =
-                                v.into_iter().map(ov_core::Element::as_f64).collect();
-                            let want = check_reference(port);
-                            let wrong = got.len() != want.len()
-                                || got.iter().zip(&want).any(|(g, w)| (g - w).abs() > 1e-4);
-                            wrong.then(|| {
-                                format!(
-                                    "gave {:?} for {:?} (optimisation {level:?})",
-                                    &got[..got.len().min(4)],
-                                    &want[..want.len().min(4)]
-                                )
-                            })
-                        }
-                        _ => Some(format!("no output `{port}`")),
-                    },
-                };
-                if let Some(problem) = problem {
+            let outputs = run_check(runtime, &fixed, level, "x", &[1, 2, 9, 9], data.clone());
+            for (port, op) in [
+                ("gap", "GlobalAveragePool"),
+                ("gmp", "GlobalMaxPool"),
+                ("ap", "AveragePool"),
+                ("mp", "MaxPool"),
+            ] {
+                let what = format!("fixed 1×2×9×9, optimisation {level:?}");
+                if let Some(problem) = compare(&outputs, port, &check_reference(port), &what) {
                     defects.entry(op.to_string()).or_insert(problem);
+                }
+            }
+            for (channels, size) in [(3usize, 8usize), (1, 7)] {
+                let mut image = Vec::with_capacity(channels * size * size);
+                let (mut mean, mut max) = (Vec::new(), Vec::new());
+                for c in 0..channels {
+                    let plane: Vec<f32> = (0..size * size)
+                        .map(|i| check_pixel(c, i / size, i % size))
+                        .collect();
+                    mean.push(
+                        plane.iter().map(|v| f64::from(*v)).sum::<f64>() / plane.len() as f64,
+                    );
+                    max.push(plane.iter().map(|v| f64::from(*v)).fold(f64::MIN, f64::max));
+                    image.extend(plane);
+                }
+                let outputs = run_check(
+                    runtime,
+                    &probe,
+                    level,
+                    "image",
+                    &[1, channels, size, size],
+                    image,
+                );
+                let what = format!("symbolic 1×{channels}×{size}×{size}, optimisation {level:?}");
+                for (port, op, want) in [
+                    ("global", "GlobalAveragePool", &mean),
+                    ("max", "GlobalMaxPool", &max),
+                ] {
+                    if let Some(problem) = compare(&outputs, port, want, &what) {
+                        defects.entry(op.to_string()).or_insert(problem);
+                    }
                 }
             }
         }
