@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-11 (M6.5 completion and the real-world showcase corrections; acceptance review brought up to date).
+Last updated: 2026-12-11 (M6.5 final regression and CI recorded, rows 98 and 99; the milestone awaits the owner's decisions).
 
 ## Branches
 
@@ -177,8 +177,25 @@ awaiting the owner, docs/m6.5-acceptance-review.md).
   `reports/verification/<commit>/`), D5 and the G12 fix in a2e0bfc.
 - The roadmap's M6.5 rows were reconciled with the 25 commits after the
   M6.5-M review: those commits had not updated it.
-- Next: the final regression (row 98), CI on the final head (row 99), the
-  PR #6 description, and the owner's decisions on rows 67, 92 and 95.
+- Final regression (row 98, at 2d3e143, Windows 11 x64):
+  - every CLAUDE.md command;
+  - the ONNX, OpenCV and combined builds;
+  - `verify.mjs` 170/170;
+  - frontend checks;
+  - `pnpm e2e` (22 scenarios), `e2e:onnx` and `e2e:opencv`.
+
+  It found three defects, all fixed:
+  - the hybrid example's reading of a rejected fit (2d3e143);
+  - `verify.mjs` resources after the checked preprocessing format
+    (b760115);
+  - the `inspection.mjs` click at 1/8 scale that had failed CI's
+    `Desktop (windows-latest)` since a5c9c7e (91b66c4).
+- CI (row 99): run 48874021806 on 91b66c4, all 14 jobs green. The Windows
+  desktop job needed a second attempt: a one-off `hidpi.mjs` startup
+  timeout. Watch for it to recur.
+- The showcase session cross-checked 2d3e143 independently: all green.
+- PR #6's description is current.
+- Next: the owner's decisions on rows 67, 92 and 95, and on merging PR #6.
   Do not merge PR #6 or PR #7; do not begin M7.
 
 Done so far:
