@@ -93,16 +93,43 @@ platform lack an official archive. ADR 0048 decides between them.
 
 ## Known issues
 
-- **GlobalAveragePool on macOS arm64** (ONNX Runtime 1.32.0, CPU,
-  observed in CI on 2026-12-11).
-  - For a 128 × 96 non-uniform image, GlobalAveragePool returned 20/255
-    (the background value). ReduceMean over the same axes returned the
-    correct 55/255.
-  - Linux x64 and Windows x64 were correct.
-  - The cause inside ONNX Runtime has not been investigated.
-  - The constructed classifier uses ReduceMean.
-  - `image_means_agree_with_the_hand_value_on_a_non_uniform_image` still
-    checks GlobalAveragePool on the other platforms. On macOS arm64 it
-    prints the value instead.
-  - A model that uses GlobalAveragePool should be validated with its own
-    reference outputs on that platform before it is trusted there.
+- **Pooling on macOS arm64 (ONNX Runtime 1.31.1 and 1.32.0).** Found in
+  CI on 2026-12-11, characterised with
+  `crates/ov-onnx/tests/pool_probe.rs` and
+  `.github/workflows/onnxruntime-diagnostics.yml` (M6.5-M).
+  - **Affected:** the official `onnxruntime-osx-arm64` archives of 1.31.1
+    and 1.32.0 (SHA-256 2e1344a1… and 8ddca23f…), on GitHub's Apple M1
+    and M2 Pro virtual runners (macOS 26, Darwin 25.6). GlobalAveragePool
+    and GlobalMaxPool return a wrong value for every input larger than
+    1 × 1: for 8 × 8 and larger it is the first spatial element, for
+    7 × 7 another wrong value.
+  - **Every configuration:** all five graph optimisation levels (including
+    none: it is the kernel, not the NCHWc layout transformation), one and
+    the default number of threads, 1 to 64 channels, f32.
+  - **Not affected:** ReduceMean over the same axes and the same input (so
+    OpenVision's tensor layout and the binding pass the data correctly);
+    the macOS arm64 archives of 1.28.3 and 1.30.1; Linux aarch64
+    (Neoverse-N2 and V3) with 1.28.3 to 1.32.0; Windows x64 and Linux x64
+    with 1.32.0. 1.31.0 was not tested; no official osx-x86_64 archive
+    exists for these releases.
+  - **Upstream:** no matching ONNX Runtime issue was found on 2026-12-11;
+    the release notes of 1.31.0 mention ARM64 NEON NCHWc kernel changes.
+    The defect is in the native runtime, not in OpenVision or `ort`.
+  - **Resolution.**
+    1. `manifest.json` pins macOS arm64 to 1.30.1, verified by the same
+       probe; the other platforms stay on 1.32.0.
+    2. The backend runs a self-check of GlobalAveragePool, GlobalMaxPool,
+       AveragePool and MaxPool (`fixtures::pooling_self_check`, values
+       computed independently in f64) the first time it prepares a model,
+       at two optimisation levels. A model that uses an operator which
+       failed is refused with `runtime-defect`, naming the operator and
+       what the runtime gave; `ov backends` shows the result. A user who
+       points `OV_ONNXRUNTIME` at a defective runtime therefore gets an
+       invalid run, never a wrong prediction that looks valid.
+       `a_global_average_pool_model_is_right_or_refused` checks this on
+       every runtime of the diagnostics matrix.
+    3. Other operators are not covered by the self-check: a model should
+       still be validated with its own reference outputs on a new platform
+       (fixtures/pretrained).
+  - The classifier example keeps ReduceMean; the GlobalAveragePool test
+    asserts on every platform again.

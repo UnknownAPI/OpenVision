@@ -336,9 +336,10 @@ fn the_constructed_segmenter_computes_logits_per_cell() {
 /// `parts.pgm` on macOS arm64 in CI (run on ba80045), while Linux and
 /// Windows gave 55/255. CI on f00d935 showed it: on macOS arm64
 /// GlobalAveragePool returned 20/255 (the background) and ReduceMean the
-/// right value. The classifier now uses ReduceMean; GlobalAveragePool is
-/// still checked everywhere else, and on macOS arm64 its value is printed
-/// so that a fixed runtime shows up (`docs/onnxruntime.md`, known issues).
+/// right value. The defect is in the official osx-arm64 builds of 1.31.1
+/// and 1.32.0 (not 1.30.1, not Linux aarch64): macOS arm64 now pins 1.30.1
+/// and the backend refuses models using a pooling operator that fails its
+/// self-check (`docs/onnxruntime.md`, known issues). Asserted everywhere.
 #[test]
 fn image_means_agree_with_the_hand_value_on_a_non_uniform_image() {
     let dir = folder("means");
@@ -369,12 +370,8 @@ fn image_means_agree_with_the_hand_value_on_a_non_uniform_image() {
         (reduced - want).abs() < 1e-5,
         "ReduceMean {reduced}, expected {want}"
     );
-    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        eprintln!("known issue on macOS arm64: GlobalAveragePool {global}, expected {want}");
-    } else {
-        assert!(
-            (global - want).abs() < 1e-5,
-            "GlobalAveragePool {global}, expected {want}"
-        );
-    }
+    assert!(
+        (global - want).abs() < 1e-5,
+        "GlobalAveragePool {global}, expected {want}"
+    );
 }

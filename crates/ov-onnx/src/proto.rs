@@ -267,6 +267,9 @@ pub struct ModelInfo {
     pub opsets: BTreeMap<String, i64>,
     /// External-data file names, as the model writes them.
     pub external_files: Vec<String>,
+    /// Every operator the graph and its subgraphs use, as `op` for the
+    /// default domain and `domain::op` otherwise.
+    pub operators: std::collections::BTreeSet<String>,
 }
 
 fn text(b: &[u8]) -> String {
@@ -296,35 +299,49 @@ fn scan_tensor(b: &[u8], files: &mut Vec<String>) -> Result<(), ProtoError> {
     Ok(())
 }
 
-fn scan_graph(b: &[u8], files: &mut Vec<String>, depth: usize) -> Result<(), ProtoError> {
+fn scan_graph(b: &[u8], info: &mut ModelInfo, depth: usize) -> Result<(), ProtoError> {
     if depth > MAX_DEPTH {
         return Err(ProtoError("subgraphs nested too deeply".into()));
     }
     for (n, f) in fields(b)? {
         match (n, f) {
             // initializer, sparse_initializer (values and indices are tensors)
-            (5, Field::Bytes(t)) => scan_tensor(t, files)?,
+            (5, Field::Bytes(t)) => scan_tensor(t, &mut info.external_files)?,
             (15, Field::Bytes(sparse)) => {
                 for (_, f) in fields(sparse)? {
                     if let Field::Bytes(t) = f {
-                        scan_tensor(t, files)?;
+                        scan_tensor(t, &mut info.external_files)?;
                     }
                 }
             }
             // nodes: attributes may hold tensors (t = 5, tensors = 10) and
             // graphs (g = 6, graphs = 11)
             (1, Field::Bytes(node)) => {
+                let (mut op, mut domain) = (String::new(), String::new());
                 for (k, f) in fields(node)? {
-                    if let (5, Field::Bytes(attr)) = (k, f) {
-                        for (a, f) in fields(attr)? {
-                            match (a, f) {
-                                (5 | 10, Field::Bytes(t)) => scan_tensor(t, files)?,
-                                (6 | 11, Field::Bytes(g)) => scan_graph(g, files, depth + 1)?,
-                                _ => {}
+                    match (k, f) {
+                        (4, Field::Bytes(s)) => op = text(s),
+                        (7, Field::Bytes(s)) => domain = text(s),
+                        (5, Field::Bytes(attr)) => {
+                            for (a, f) in fields(attr)? {
+                                match (a, f) {
+                                    (5 | 10, Field::Bytes(t)) => {
+                                        scan_tensor(t, &mut info.external_files)?;
+                                    }
+                                    (6 | 11, Field::Bytes(g)) => scan_graph(g, info, depth + 1)?,
+                                    _ => {}
+                                }
                             }
                         }
+                        _ => {}
                     }
                 }
+                info.operators
+                    .insert(if domain.is_empty() || domain == "ai.onnx" {
+                        op
+                    } else {
+                        format!("{domain}::{op}")
+                    });
             }
             _ => {}
         }
@@ -343,7 +360,7 @@ pub fn read_model_info(b: &[u8]) -> Result<ModelInfo, ProtoError> {
             (3, Field::Bytes(s)) => info.producer_version = text(s),
             (7, Field::Bytes(g)) => {
                 has_graph = true;
-                scan_graph(g, &mut info.external_files, 0)?;
+                scan_graph(g, &mut info, 0)?;
             }
             (8, Field::Bytes(o)) => {
                 let mut domain = String::new();

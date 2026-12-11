@@ -248,7 +248,15 @@ fn commit(
     optimization: Optimization,
     threads: u32,
 ) -> Result<Session, InferenceError> {
-    let runtime = runtime()?;
+    commit_with(runtime()?, model, optimization, threads)
+}
+
+fn commit_with(
+    runtime: &Runtime,
+    model: &ModelArtifact,
+    optimization: Optimization,
+    threads: u32,
+) -> Result<Session, InferenceError> {
     let info = read_model_info(&model.bytes)
         .map_err(|e| InferenceError::new("invalid-model", format!("`{}`: {}", model.name, e.0)))?;
     // Every external file is read through the confined companion reader
@@ -277,6 +285,149 @@ fn commit(
     builder
         .commit_from_memory(&model.bytes)
         .map_err(|e| ort_error("prepare", e))
+}
+
+/// The self-check's input: channel `c`, row `y`, column `x` of a
+/// `[1, 2, 9, 9]` tensor, distinct values so that reading a wrong element
+/// shows.
+fn check_pixel(c: usize, y: usize, x: usize) -> f32 {
+    ((c * 81 + y * 9 + x) % 23) as f32 * 0.25 + c as f32
+}
+
+/// The reference values of the self-check, computed here in f64.
+fn check_reference(op: &str) -> Vec<f64> {
+    let px = |c, y, x| f64::from(check_pixel(c, y, x));
+    let mut out = Vec::new();
+    for c in 0..2 {
+        match op {
+            "gap" | "gmp" => {
+                let all = (0..9).flat_map(|y| (0..9).map(move |x| (y, x)));
+                let values: Vec<f64> = all.map(|(y, x)| px(c, y, x)).collect();
+                out.push(if op == "gap" {
+                    values.iter().sum::<f64>() / 81.0
+                } else {
+                    values.iter().copied().fold(f64::MIN, f64::max)
+                });
+            }
+            _ => {
+                for oy in 0..4 {
+                    for ox in 0..4 {
+                        let window: Vec<f64> = (0..3)
+                            .flat_map(|dy| (0..3).map(move |dx| (dy, dx)))
+                            .map(|(dy, dx)| px(c, 2 * oy + dy, 2 * ox + dx))
+                            .collect();
+                        out.push(if op == "ap" {
+                            window.iter().sum::<f64>() / 9.0
+                        } else {
+                            window.iter().copied().fold(f64::MIN, f64::max)
+                        });
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Operators the loaded runtime computed wrongly, by ONNX operator name,
+/// with what it gave: found once per process by running
+/// [`crate::fixtures::pooling_self_check`] at two optimisation levels.
+/// An error of the check itself counts against every operator it covers.
+fn self_check(runtime: &Runtime) -> &'static BTreeMap<String, String> {
+    static DEFECTS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    DEFECTS.get_or_init(|| {
+        let checked = [
+            ("gap", "GlobalAveragePool"),
+            ("gmp", "GlobalMaxPool"),
+            ("ap", "AveragePool"),
+            ("mp", "MaxPool"),
+        ];
+        let mut defects = BTreeMap::new();
+        let model = ModelArtifact::new(
+            "onnx",
+            "pooling_self_check.onnx",
+            crate::fixtures::pooling_self_check(),
+            "self-check",
+        );
+        let mut data = Vec::with_capacity(162);
+        for c in 0..2 {
+            for y in 0..9 {
+                for x in 0..9 {
+                    data.push(check_pixel(c, y, x));
+                }
+            }
+        }
+        for level in [Optimization::Disable, Optimization::Layout] {
+            let outputs = Tensor::from_host(&[1, 2, 9, 9], HostData::from(data.clone()))
+                .map_err(|e| e.to_string())
+                .and_then(|x| {
+                    let session = commit_with(runtime, &model, level, 1).map_err(|e| e.message)?;
+                    let schema = schema(&session, &model);
+                    let mut session = OnnxSession {
+                        session,
+                        schema,
+                        version: runtime.version.clone(),
+                        runs: 0,
+                    };
+                    session
+                        .run(
+                            &BTreeMap::from([("x".to_string(), x)]),
+                            &CancellationToken::new(),
+                        )
+                        .map_err(|e| e.message)
+                });
+            for (port, op) in checked {
+                let problem = match &outputs {
+                    Err(e) => Some(format!("the self-check could not run: {e}")),
+                    Ok(out) => match out.get(port).map(|t| t.head(usize::MAX)) {
+                        Some(Ok(v)) => {
+                            let got: Vec<f64> =
+                                v.into_iter().map(ov_core::Element::as_f64).collect();
+                            let want = check_reference(port);
+                            let wrong = got.len() != want.len()
+                                || got.iter().zip(&want).any(|(g, w)| (g - w).abs() > 1e-4);
+                            wrong.then(|| {
+                                format!(
+                                    "gave {:?} for {:?} (optimisation {level:?})",
+                                    &got[..got.len().min(4)],
+                                    &want[..want.len().min(4)]
+                                )
+                            })
+                        }
+                        _ => Some(format!("no output `{port}`")),
+                    },
+                };
+                if let Some(problem) = problem {
+                    defects.entry(op.to_string()).or_insert(problem);
+                }
+            }
+        }
+        defects
+    })
+}
+
+/// Refuses a model that uses an operator the runtime computed wrongly
+/// (`runtime-defect`), so that a defective runtime never gives results
+/// that look valid (M6.5-M, docs/onnxruntime.md).
+pub fn refuse_defective(
+    operators: &std::collections::BTreeSet<String>,
+    defects: &BTreeMap<String, String>,
+    runtime: &str,
+) -> Result<(), InferenceError> {
+    let affected: Vec<String> = operators
+        .iter()
+        .filter_map(|op| defects.get(op).map(|d| format!("{op} {d}")))
+        .collect();
+    if affected.is_empty() {
+        return Ok(());
+    }
+    Err(InferenceError::new(
+        "runtime-defect",
+        format!(
+            "ONNX Runtime {runtime} computes operators this model uses wrongly on this              platform, so it is not run: {}. Use the runtime pinned in              native/onnxruntime/manifest.json (docs/onnxruntime.md, known issues)",
+            affected.join("; ")
+        ),
+    ))
 }
 
 fn schema(session: &Session, model: &ModelArtifact) -> ModelSchema {
@@ -597,9 +748,24 @@ impl InferenceBackend for OnnxBackend {
 
     fn availability(&self) -> Availability {
         match runtime() {
-            Ok(r) => Availability::Available {
-                detail: format!("ONNX Runtime {} from {}", r.version, r.path.display()),
-            },
+            Ok(r) => {
+                let defects = self_check(r);
+                let check = if defects.is_empty() {
+                    "pooling self-check passed".to_string()
+                } else {
+                    format!(
+                        "pooling self-check FAILED for {}: models using them are refused",
+                        defects.keys().cloned().collect::<Vec<_>>().join(", ")
+                    )
+                };
+                Availability::Available {
+                    detail: format!(
+                        "ONNX Runtime {} from {}; {check}",
+                        r.version,
+                        r.path.display()
+                    ),
+                }
+            }
             Err(e) => Availability::Unavailable { reason: e.message },
         }
     }
@@ -672,14 +838,52 @@ impl InferenceBackend for OnnxBackend {
             Some(name) => Optimization::parse(name)?,
             None => Optimization::Layout,
         };
+        let runtime = runtime()?;
+        let info = read_model_info(&model.bytes).map_err(|e| {
+            InferenceError::new("invalid-model", format!("`{}`: {}", model.name, e.0))
+        })?;
+        refuse_defective(&info.operators, self_check(runtime), &runtime.version)?;
         let session = commit(model, optimization, options.threads)?;
         let schema = schema(&session, model);
         refuse_unsupported(&schema)?;
         Ok(Box::new(OnnxSession {
             session,
             schema,
-            version: runtime()?.version.clone(),
+            version: runtime.version.clone(),
             runs: 0,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_using_a_defective_operator_is_refused() {
+        let defects = BTreeMap::from([(
+            "GlobalAveragePool".to_string(),
+            "gave [0.0] for [1.0]".to_string(),
+        )]);
+        let uses = |ops: &[&str]| ops.iter().map(|s| (*s).to_string()).collect();
+        let err = refuse_defective(&uses(&["Conv", "GlobalAveragePool"]), &defects, "1.32.0")
+            .unwrap_err();
+        assert_eq!(err.code, "runtime-defect");
+        assert!(err.message.contains("GlobalAveragePool"), "{}", err.message);
+        assert!(refuse_defective(&uses(&["Conv", "ReduceMean"]), &defects, "1.32.0").is_ok());
+        assert!(
+            refuse_defective(&uses(&["GlobalAveragePool"]), &BTreeMap::new(), "1.32.0").is_ok()
+        );
+    }
+
+    #[test]
+    fn the_self_check_references_are_worked_out_independently() {
+        // Channel 0 holds (y·9 + x) mod 23 · 0.25: the first 3 × 3 window
+        // holds 0, 1, 2, 9, 10, 11, 18, 19, 20 (all < 23) · 0.25.
+        let ap = check_reference("ap");
+        assert!((ap[0] - 90.0 * 0.25 / 9.0).abs() < 1e-12);
+        let mp = check_reference("mp");
+        assert!((mp[0] - 20.0 * 0.25).abs() < 1e-12);
+        assert_eq!(check_reference("gap").len(), 2);
     }
 }

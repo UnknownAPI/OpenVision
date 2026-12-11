@@ -331,6 +331,46 @@ pub fn pool_probe() -> Vec<u8> {
     )
 }
 
+/// The pooling operators the backend checks when it loads a runtime
+/// (docs/onnxruntime.md, known issues): GlobalAveragePool (`gap`),
+/// GlobalMaxPool (`gmp`), AveragePool (`ap`) and MaxPool (`mp`), both
+/// 3 × 3 with stride 2, of an f32 input `x` `[1, 2, 9, 9]`.
+pub fn pooling_self_check() -> Vec<u8> {
+    let pool = |op: &str, out: &str| {
+        node(
+            op,
+            &["x"],
+            &[out],
+            &[
+                Attr::Ints("kernel_shape", vec![3, 3]),
+                Attr::Ints("strides", vec![2, 2]),
+            ],
+        )
+    };
+    model(
+        "pooling_self_check",
+        &[
+            node("GlobalAveragePool", &["x"], &["gap"], &[]),
+            node("GlobalMaxPool", &["x"], &["gmp"], &[]),
+            pool("AveragePool", "ap"),
+            pool("MaxPool", "mp"),
+        ],
+        &[value_info(
+            "x",
+            dtype::FLOAT,
+            &[D::N(1), D::N(2), D::N(9), D::N(9)],
+        )],
+        &[
+            value_info("gap", dtype::FLOAT, &[D::N(1), D::N(2), D::N(1), D::N(1)]),
+            value_info("gmp", dtype::FLOAT, &[D::N(1), D::N(2), D::N(1), D::N(1)]),
+            value_info("ap", dtype::FLOAT, &[D::N(1), D::N(2), D::N(4), D::N(4)]),
+            value_info("mp", dtype::FLOAT, &[D::N(1), D::N(2), D::N(4), D::N(4)]),
+        ],
+        &[],
+        17,
+    )
+}
+
 /// A constructed sliding-window detector — **not trained**: for a 64 × 64
 /// image (values 0 to 1) the score of each 16 × 16 window at a stride of 8
 /// is its mean intensity (AveragePool), and the boxes are the 49 windows

@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/onnxruntime-diagnostics.yml
       - crates/ov-onnx/tests/pool_probe.rs
+      - crates/ov-onnx/src/backend.rs
 
 jobs:
   probe:
@@ -19,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel, ubuntu-24.04-arm]
+        # No official osx-x86_64 archive exists for these releases (404).
+        os: [macos-latest, ubuntu-24.04-arm]
         version: ["1.32.0", "1.31.1", "1.30.1", "1.28.3"]
     defaults:
       run:
@@ -34,7 +36,6 @@ jobs:
         run: |
           case "${{ matrix.os }}" in
             macos-latest) platform=osx-arm64; lib=libonnxruntime.dylib ;;
-            macos-15-intel) platform=osx-x86_64; lib=libonnxruntime.dylib ;;
             ubuntu-24.04-arm) platform=linux-aarch64; lib=libonnxruntime.so ;;
           esac
           name=onnxruntime-$platform-${{ matrix.version }}
@@ -49,7 +50,7 @@ jobs:
           set +e
           cargo test -p ov-onnx --features runtime --test pool_probe -- --nocapture > probe.log 2>&1
           status=$?
-          grep -E "^(macos|linux) |disagree|test result" probe.log
+          grep -E "^(macos|linux) |disagree|test result|^ran:|^refused:|a_global_average_pool_model_is_right_or_refused" probe.log
           echo "--- configurations with a GlobalAveragePool, ReduceMean or GlobalMaxPool error above the limits"
-          grep -E "^(disable|basic|extended|layout|all) " probe.log | awk -F'|' '{split($2,a," "); if (a[1]+0>1e-4||a[2]+0>1e-4||a[3]+0>1e-6) print}' | head -40
+          grep -E "^(disable|basic|extended|layout|all) " probe.log | awk -F'|' '{split($2,a," "); if ($2 ~ /refused/ || a[1]+0>1e-4||a[2]+0>1e-4||a[3]+0>1e-6) print}' | head -40
           echo "probe exit $status"

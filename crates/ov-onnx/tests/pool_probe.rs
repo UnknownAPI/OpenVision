@@ -32,8 +32,12 @@ struct Case {
 }
 
 /// Runs one case; returns the largest error of each output against the
-/// value computed here.
-fn run(backend: &OnnxBackend, model: &ov_core::ModelArtifact, case: &Case) -> [f64; 3] {
+/// value computed here, or the error code when the backend refuses it.
+fn run(
+    backend: &OnnxBackend,
+    model: &ov_core::ModelArtifact,
+    case: &Case,
+) -> Result<[f64; 3], String> {
     let (c, h, w) = (case.channels, case.height, case.width);
     let mut px = Vec::with_capacity(c * h * w);
     for ch in 0..c {
@@ -55,7 +59,7 @@ fn run(backend: &OnnxBackend, model: &ov_core::ModelArtifact, case: &Case) -> [f
         threads: case.threads,
         extra: BTreeMap::from([("optimization".into(), case.optimization.into())]),
     };
-    let mut session = backend.prepare(model, &options).unwrap();
+    let mut session = backend.prepare(model, &options).map_err(|e| e.code)?;
     let image = Tensor::from_host(&[1, c, h, w], HostData::from(px)).unwrap();
     let out = session
         .run(
@@ -76,11 +80,11 @@ fn run(backend: &OnnxBackend, model: &ov_core::ModelArtifact, case: &Case) -> [f
             .map(|(g, w)| (g - w).abs())
             .fold(0.0, f64::max)
     };
-    [
+    Ok([
         err("global", &mean),
         err("reduced", &mean),
         err("max", &max),
-    ]
+    ])
 }
 
 /// Every optimisation level OpenVision can select, with one and with the
@@ -109,16 +113,27 @@ fn spatial_reductions_agree_with_the_reference_in_every_configuration() {
                         height,
                         width,
                     };
-                    let [g, r, m] = run(&backend, &model, &case);
-                    let line = format!(
-                        "{optimization:9} {threads} {channels:3} {height}x{width} | {g:.2e} {r:.2e} {m:.2e}"
-                    );
+                    let (line, wrong) = match run(&backend, &model, &case) {
+                        Ok([g, r, m]) => (
+                            format!(
+                                "{optimization:9} {threads} {channels:3} {height}x{width} | {g:.2e} {r:.2e} {m:.2e}"
+                            ),
+                            // f32 accumulation over up to 50 176 pixels:
+                            // errors up to 2e-5 were measured on Windows;
+                            // the defect looked for was 0.137 (20/255 for
+                            // 55/255).
+                            g > 1e-4 || r > 1e-4 || m > 1e-6,
+                        ),
+                        Err(code) => (
+                            format!(
+                                "{optimization:9} {threads} {channels:3} {height}x{width} | refused: {code}"
+                            ),
+                            true,
+                        ),
+                    };
                     table.push_str(&line);
                     table.push('\n');
-                    // f32 accumulation over up to 50 176 pixels: errors up to 2e-5
-                    // were measured on Windows; the defect being looked for
-                    // was 0.137 (20/255 for 55/255).
-                    if g > 1e-4 || r > 1e-4 || m > 1e-6 {
+                    if wrong {
                         failures.push(line);
                     }
                 }
@@ -136,4 +151,35 @@ fn spatial_reductions_agree_with_the_reference_in_every_configuration() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// Whatever the runtime, a model using GlobalAveragePool either gives the
+/// right mean or is refused with `runtime-defect` (the backend's self-check
+/// policy): never a wrong value that looks valid. The diagnostics workflow
+/// also runs this against the defective runtimes.
+#[test]
+fn a_global_average_pool_model_is_right_or_refused() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-onnx-pool-policy");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pool_probe.onnx");
+    std::fs::write(&path, fixtures::pool_probe()).unwrap();
+    let model = ov_ai::read_model(&path, "onnx", &ov_core::InferenceBackends::default()).unwrap();
+    let case = Case {
+        optimization: "layout",
+        threads: 0,
+        channels: 3,
+        height: 96,
+        width: 128,
+    };
+    match run(&OnnxBackend, &model, &case) {
+        Ok([g, r, m]) => {
+            println!("ran: errors {g:.2e} {r:.2e} {m:.2e}");
+            assert!(g < 1e-4 && r < 1e-4 && m < 1e-6, "{g} {r} {m}");
+        }
+        Err(code) => {
+            println!("refused: {code}");
+            assert_eq!(code, "runtime-defect");
+        }
+    }
 }

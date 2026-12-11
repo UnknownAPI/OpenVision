@@ -24,7 +24,7 @@ if [ -z "$platform" ]; then
   esac
 fi
 
-field() { node -e 'const m=require(process.argv[1]);const a=m.archives[process.argv[2]];if(!a){process.exit(3)}process.stdout.write(String(process.argv[3]==="version"?m.version:a[process.argv[3]]))' "$manifest" "$platform" "$1"; }
+field() { node -e 'const m=require(process.argv[1]);const a=m.archives[process.argv[2]];if(!a){process.exit(3)}process.stdout.write(String(process.argv[3]==="version"?(a.version||m.version):a[process.argv[3]]))' "$manifest" "$platform" "$1"; }
 version="$(field version)" || { echo "platform '$platform' is not in manifest.json" >&2; exit 2; }
 file="$(field file)"; size="$(field size)"; sha="$(field sha256)"; library="$(field library)"
 

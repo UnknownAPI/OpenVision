@@ -4,3 +4,5 @@ dist/
 *.log
 .DS_Store
 /native/onnxruntime/dist/
+/tools/tract-reference/target/
+/fixtures/pretrained/cache/

@@ -31,10 +31,14 @@
       "library": "lib/libonnxruntime.so"
     },
     "macos-arm64": {
-      "file": "onnxruntime-osx-arm64-1.32.0.tgz",
-      "size": 38721388,
-      "sha256": "8ddca23f532b9d4fbb279ba9b08dab6c0ac94fdc9aec2eb44a1db7049216c043",
-      "library": "lib/libonnxruntime.dylib"
+      "version": "1.30.1",
+      "file": "onnxruntime-osx-arm64-1.30.1.tgz",
+      "size": 42491948,
+      "sha256": "b9b1f72babd1b121b2323ac3069939623ce1d75db693b282bf5c2e593d340c79",
+      "library": "lib/libonnxruntime.dylib",
+      "published": "2026-10-29",
+      "source": "https://github.com/microsoft/onnxruntime/releases/tag/v1.30.1",
+      "reason": "The official osx-arm64 builds of 1.31.1 and 1.32.0 return wrong GlobalAveragePool and GlobalMaxPool results (docs/onnxruntime.md, known issues; .github/workflows/onnxruntime-diagnostics.yml); 1.30.1 passes the same probe. Checksum from the GitHub REST API (releases/tags/v1.30.1), 2026-12-11."
     }
   }
 }

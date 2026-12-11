@@ -10,6 +10,9 @@ rust-version = "1.92"
 # ONNX Runtime through `ort`, loaded at run time from an explicit path
 # (`load-dynamic`): nothing native is linked and nothing is downloaded.
 runtime = ["dep:ort", "dep:half"]
+# Tests against pretrained models in the local cache prepared by
+# `node fixtures/pretrained/fetch.mjs` (never downloaded by a test).
+pretrained = ["runtime"]
 
 [dependencies]
 ov-core.workspace = true
