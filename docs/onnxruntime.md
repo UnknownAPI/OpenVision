@@ -85,6 +85,58 @@ cargo test -p ov-onnx --features runtime
 - **Without `--features onnx`.** The capability `onnxruntime` is declared
   unavailable and an `.onnx` model gives `no-backend-for-format`.
 
+## A portable package (Windows x64)
+
+```sh
+native/onnxruntime/fetch.sh
+(cd apps/desktop && pnpm tauri build --no-bundle --features onnx)
+cargo build --release -p ov-cli --features onnx
+node native/onnxruntime/package.mjs      # target/package/openvision-windows-x64-onnx
+node native/onnxruntime/smoke.mjs        # the package, outside the developer environment
+```
+
+- **Contents (60 MiB).** `openvision-studio.exe`, `ov.exe`,
+  `onnxruntime.dll` and `onnxruntime_providers_shared.dll` side by
+  side; the Visual C++ runtime DLLs that ONNX Runtime and the programs
+  need, copied app-local from Visual Studio's redistributable folder
+  (`--crt` names another; without one the package says the
+  redistributable must be installed); `licences/` with ONNX Runtime's
+  MIT licence and `ThirdPartyNotices.txt` and OpenVision's licence;
+  `openvision-package.json`: platform, architecture, the ONNX Runtime
+  version, source archive and its SHA-256, and every file with its size
+  and SHA-256. No `.pdb`, import libraries or headers.
+- **Discovery.** The library beside the executable is found without any
+  environment variable. Nothing is downloaded at build or run time.
+- **Integrity.** Each packaged library has `<library>.sha256`; `ov-onnx`
+  hashes the library before loading it and refuses one that no longer
+  matches (`check_packaged_digest`). A library named by
+  `OV_ONNXRUNTIME` or `ORT_DYLIB_PATH` is the user's choice and is not
+  checked. The digest detects a damaged or replaced file; it is not a
+  signature and does not protect against someone who can write the
+  folder (they can rewrite the record too).
+- **Verified on Windows x64 (2026-12-11), `smoke.mjs`, 8 checks.** The
+  package copied to a temporary folder, run with an environment holding
+  only Windows' own variables (`PATH` = System32; no
+  `OV_ONNXRUNTIME`/`ORT_DYLIB_PATH`, no Rust, Node or repository on the
+  path), from outside the repository:
+  - `ov backends` loads ONNX Runtime from the package folder and its
+    self-check passes;
+  - `ov test` passes `onnx_inference`, `classify_brightness` and
+    `detect_parts`;
+  - a copy whose library has one byte changed is refused, with the digest
+    mismatch as the reason;
+  - the packaged **release** application (no test build; driven through
+    WebView2's remote debugging) opens `classify_brightness` and runs it
+    on ONNX Runtime: `dark`, 0.96705 as computed by hand.
+- **Not verified.** A machine without the Visual C++ runtime installed
+  (this one has it in System32, so the app-local copies were not what
+  made it work); an installer (`pnpm tauri build` with bundling) and
+  code signing; Windows arm64 and Linux packages (the script supports
+  Linux x64/aarch64 but it has not been run there).
+- **macOS is refused** by the script: the pinned runtime fails the
+  self-check there (Known issues), so there is no working macOS inference
+  distribution to package.
+
 ## Alternatives kept open
 
 The vcpkg port `onnxruntime` 1.32.0 builds from source with a large

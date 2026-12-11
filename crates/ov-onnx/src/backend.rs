@@ -33,8 +33,35 @@ fn library_name() -> &'static str {
     }
 }
 
+/// A packaged library's integrity: when `<library>.sha256` lies beside it
+/// (written by `native/onnxruntime/package.mjs`), the library's SHA-256
+/// must be the one it records, or the library is not loaded. Without the
+/// file nothing is checked (a developer's own library).
+pub fn check_packaged_digest(library: &Path) -> Result<(), String> {
+    let mut record = library.as_os_str().to_owned();
+    record.push(".sha256");
+    let record = PathBuf::from(record);
+    let Ok(expected) = std::fs::read_to_string(&record) else {
+        return Ok(());
+    };
+    let expected = expected.trim();
+    let bytes =
+        std::fs::read(library).map_err(|e| format!("cannot read {}: {e}", library.display()))?;
+    let actual = ov_core::checksum::sha256_text(&bytes);
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "the packaged ONNX Runtime {} does not match its recorded digest ({} records {expected}, the file is {actual}); it is not loaded",
+            library.display(),
+            record.display()
+        ))
+    }
+}
+
 /// Where the library is: `OV_ONNXRUNTIME`, `ORT_DYLIB_PATH`, or beside the
-/// executable. Never a bare-name search of the system's library paths.
+/// executable (checked against its packaged digest). Never a bare-name
+/// search of the system's library paths.
 fn library_path() -> Result<PathBuf, String> {
     let mut tried = Vec::new();
     for var in ["OV_ONNXRUNTIME", "ORT_DYLIB_PATH"] {
@@ -52,6 +79,7 @@ fn library_path() -> Result<PathBuf, String> {
     {
         let path = dir.join(library_name());
         if path.is_file() {
+            check_packaged_digest(&path)?;
             return Ok(path);
         }
         tried.push(path.display().to_string());
@@ -65,6 +93,30 @@ fn library_path() -> Result<PathBuf, String> {
             format!("tried {}", tried.join(", "))
         }
     ))
+}
+
+#[cfg(test)]
+mod packaged {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::check_packaged_digest;
+
+    #[test]
+    fn a_packaged_library_must_match_its_recorded_digest() {
+        let dir = std::env::temp_dir().join(format!("ov-onnx-digest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lib = dir.join("onnxruntime.dll");
+        std::fs::write(&lib, b"library bytes").unwrap();
+        // No record: a developer's library, not checked.
+        assert!(check_packaged_digest(&lib).is_ok());
+        let digest = ov_core::checksum::sha256_text(b"library bytes");
+        std::fs::write(dir.join("onnxruntime.dll.sha256"), format!("{digest}\n")).unwrap();
+        assert!(check_packaged_digest(&lib).is_ok());
+        std::fs::write(&lib, b"library bytes, changed").unwrap();
+        let refused = check_packaged_digest(&lib).unwrap_err();
+        assert!(refused.contains("does not match"), "{refused}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 struct Runtime {
