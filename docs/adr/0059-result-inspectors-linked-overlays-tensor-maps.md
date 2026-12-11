@@ -45,6 +45,17 @@ materialising a tensor because an inspector is open.
    score, centre, size), `ai.instance` (class, score, mask cells — cells
    of the model's grid, not a source-resolution area), `ai.keypoint`
    (name, point, score, visibility). Every value is the decoded one.
+   Amended (M6.5 completion): three decoders gained structured outputs
+   so their results are tables too, not only images and scalars —
+   `ai.segment.semantic` `classes` (`ai.class_area`: class, label,
+   cells, share, pixels = cells × one cell's area, mean winning score;
+   an area at the model's resolution, not a source-resolution
+   segmentation), `ai.anomaly.decode` `regions` (`ai.anomaly_region`:
+   8-connected regions of the thresholded map, peak and mean normalised
+   score, cells, pixels, bounds in the frame; drawn and linked like a
+   detection, at most 1000) and `ai.ocr.ctc_decode` `characters`
+   (`ai.ocr_character`: character, class, time step, position along the
+   line, score of its step).
 4. **Tensor window additions.** `TensorWindow` gains the whole tensor's
    element strides, its storage (`host`, `host view`, `device <name>`)
    and a 32-bin histogram of the finite elements of the selection
@@ -59,6 +70,8 @@ materialising a tensor because an inspector is open.
 
 - `pnpm e2e:onnx` checks on the built application: the detection table,
   a row emphasising its box, a click on a box emphasising its row, the
+  classes present of the segmentation example, an anomaly region's row
+  emphasising its box, the
   input tensor's storage, strides, histogram and statistics (mean 55/255,
   the image mean the classifier sees) and its feature map.
 - A device tensor is still copied whole to the host for a window or a map
@@ -66,9 +79,10 @@ materialising a tensor because an inspector is open.
 
 ## Open questions
 
-- Semantic segmentation and anomaly results are images and scalars: they
-  use the image viewer's raster overlays and the generic views; OCR is a
-  string with per-step scores in its tensor. No table of their own.
+- An OCR character's position is along the model input (time steps), not
+  a box in the image: a recogniser gives no character geometry.
+- Anomaly regions are boxes of the map's cells, not contours; the label
+  and score maps stay raster overlays.
 - Binary export of a tensor is the existing resource export
   (`openvision.tensor`, `.npy` companion); a selection is not exported
   separately.

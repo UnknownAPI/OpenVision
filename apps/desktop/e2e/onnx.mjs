@@ -357,6 +357,21 @@ async function examplesAgainstCli() {
       await page.waitFor(`document.querySelectorAll('[data-testid^="result-"]').length >= ${ids.length}`, 'the results table');
       check(true, `${name}: every output is listed in the Results tab`);
       if (name === 'detection') await detectionInspector(page);
+      if (name === 'segmentation') {
+        // The classes present: a table, with their share of the label image.
+        await selectNode(page, 'segment');
+        await page.waitFor(`${q(tid('ai-results-classes present'))} !== null`, 'the class-area inspector');
+        check(/classes present/.test(await page.evaluate(text(tid('ai-results-classes present')))) && (await page.evaluate(text(tid('ai-row-classes present-0')))).includes('%'), 'segmentation: the classes present are a table with their share');
+      }
+      if (name === 'anomaly') {
+        // The regions: a table linked to their boxes in the viewer.
+        await selectNode(page, 'decode');
+        await page.waitFor(`${q(tid('ai-results-regions'))} !== null`, 'the anomaly-region inspector');
+        await page.click(tid('ai-row-regions-0'));
+        await page.waitFor(`window.__openvisionTest.viewers().some((v) => v.layers.some((l) => l.key.endsWith(':regions') && l.style.color === '#facc15'))`, 'the emphasised region', 30_000);
+        check(true, 'anomaly: a region row emphasises its box in the image viewer');
+        writeFileSync(join(output, '98-onnx-anomaly-regions.png'), await page.screenshot());
+      }
     });
   }
 }
