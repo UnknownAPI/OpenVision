@@ -465,23 +465,91 @@ const SCHEMA_VERSION: u32 = 1;
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.command.json();
+    if json && std::env::var_os(JSON_TO).is_none() && ov_onnx::plugins_configured() {
+        return isolated();
+    }
     match dispatch(cli.command) {
         Ok(code) => code,
         Err(failure) => {
             eprintln!("error: {}", failure.message);
             if json {
-                println!(
-                    "{}",
-                    serde_json::json!({
+                emit_json(
+                    &serde_json::json!({
                         "schema": "openvision.error",
                         "schema_version": SCHEMA_VERSION,
                         "error": { "code": failure.code, "message": failure.message },
                     })
+                    .to_string(),
                 );
             }
             ExitCode::from(2)
         }
     }
+}
+
+/// Where a child started by [`isolated`] writes its JSON document.
+const JSON_TO: &str = "OV_JSON_TO";
+
+/// Writes the command's one JSON document: to standard output, or to the
+/// file the parent named when this process runs isolated.
+fn emit_json(text: &str) {
+    match std::env::var_os(JSON_TO) {
+        Some(path) => {
+            if let Err(e) = std::fs::write(&path, format!("{text}\n")) {
+                eprintln!("error: cannot write the JSON document: {e}");
+            }
+        }
+        None => println!("{text}"),
+    }
+}
+
+/// Runs this command again as a child whose standard output goes to
+/// standard error, its JSON document coming back through a file: a plugin
+/// execution provider is native code that may print to standard output
+/// (ADR 0060), and `--json` promises exactly one JSON document there.
+fn isolated() -> ExitCode {
+    let fail = |code: &str, message: String| {
+        eprintln!("error: {message}");
+        println!(
+            "{}",
+            serde_json::json!({
+                "schema": "openvision.error",
+                "schema_version": SCHEMA_VERSION,
+                "error": { "code": code, "message": message },
+            })
+        );
+        ExitCode::from(2)
+    };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let document =
+        std::env::temp_dir().join(format!("ov-json-{}-{stamp}.json", std::process::id()));
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return fail("isolation-failed", format!("cannot find this program: {e}")),
+    };
+    let status = std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .env(JSON_TO, &document)
+        .stdout(std::process::Stdio::from(std::io::stderr()))
+        .status();
+    let status = match status {
+        Ok(status) => status,
+        Err(e) => return fail("isolation-failed", format!("cannot run the command: {e}")),
+    };
+    let text = std::fs::read_to_string(&document);
+    let _ = std::fs::remove_file(&document);
+    match text {
+        Ok(text) => print!("{text}"),
+        Err(_) => {
+            return fail(
+                "isolation-failed",
+                format!("the command ended ({status}) without its JSON document"),
+            );
+        }
+    }
+    ExitCode::from(status.code().map_or(2, |c| u8::try_from(c).unwrap_or(2)))
 }
 
 /// Reads a workflow file, telling an unreadable file from an invalid one.
@@ -1136,7 +1204,7 @@ fn batch(
         && counts.cancelled == 0
         && report.results.iter().all(|r| r.agrees != Some(false));
     if json {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        emit_json(&serde_json::to_string_pretty(&report)?);
     }
     Ok(if all_good {
         ExitCode::SUCCESS
@@ -1152,7 +1220,7 @@ fn print_json<T: Serialize>(schema: &str, value: &T) -> Result<(), Failure> {
         fields.insert("schema".to_owned(), schema.into());
         fields.insert("schema_version".to_owned(), SCHEMA_VERSION.into());
     }
-    println!("{}", serde_json::to_string_pretty(&document)?);
+    emit_json(&serde_json::to_string_pretty(&document)?);
     Ok(())
 }
 
@@ -1311,7 +1379,7 @@ fn inspect(
     }
     let inspection = ov_engine::inspect(&workflow, registry, max_nodes)?;
     if json {
-        println!("{}", serde_json::to_string_pretty(&inspection)?);
+        emit_json(&serde_json::to_string_pretty(&inspection)?);
         return Ok(ExitCode::SUCCESS);
     }
     println!("{} ({})", inspection.name, path.display());
@@ -1442,7 +1510,7 @@ fn patch_file(
             fields.insert("file".to_owned(), serde_json::json!(target));
             fields.insert("written".to_owned(), written.into());
         }
-        println!("{}", serde_json::to_string_pretty(&document)?);
+        emit_json(&serde_json::to_string_pretty(&document)?);
         return Ok(ExitCode::SUCCESS);
     }
     println!(

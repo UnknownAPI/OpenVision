@@ -197,7 +197,12 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `pnpm e2e:onnx` after `pnpm tauri build --debug --no-bundle --features onnx`
   and `cargo build -p ov-cli --features onnx`. The test
   models are generated (`cargo run -p ov-onnx --example make_fixtures`),
-  never edited by hand.
+  never edited by hand. The optional WebGPU execution provider
+  (ADR 0060): `node native/onnxruntime/fetch-ep.mjs webgpu`, then `env.sh`
+  sets `OV_ONNXRUNTIME_EP_WEBGPU`; a non-CPU session runs every node there
+  or is refused; `verify.mjs devices` checks it. The portable Windows
+  package: `node native/onnxruntime/package.mjs` then `smoke.mjs`
+  (docs/onnxruntime.md). Security notes: docs/security-review.md.
 - OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
   docs/opencv-node-generation.md); `src/generated.rs`,
   `tests/generated_nodes/cases.rs`, `coverage-report.json` and

@@ -143,6 +143,8 @@ Native library for AI inference (loaded at run time by `ov-onnx` with the
 | Library | Version | Why | Licence |
 | --- | --- | --- | --- |
 | ONNX Runtime (CPU, official release archives) | 1.32.0 | ONNX model inference behind the `openvision.onnx` backend | MIT; bundled third-party code listed in the archive's `ThirdPartyNotices.txt` |
+| ONNX Runtime WebGPU plugin execution provider (`Microsoft.ML.OnnxRuntime.EP.WebGpu` on nuget.org; optional, fetched by `native/onnxruntime/fetch-ep.mjs webgpu`, registered at run time, ADR 0060) | 0.6.0 | inference on a GPU through Direct3D 12 / Vulkan / Metal | MIT (package `LICENSE`); Dawn and other components listed in its `ThirdPartyNotices.txt`; the Windows files include Microsoft's `dxcompiler.dll` and the preview D3D12 Agility SDK |
+| Microsoft Visual C++ runtime (`msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) | 14.x from the installed Visual Studio | copied app-local into the portable Windows package by `native/onnxruntime/package.mjs`; never committed | Microsoft Visual Studio redistributable files ("Distributable Code" of the Visual Studio licence) |
 
 Frontend packages (`apps/desktop/package.json`):
 

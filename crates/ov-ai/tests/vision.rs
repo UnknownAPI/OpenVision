@@ -307,6 +307,34 @@ fn ctc_collapses_repeats_and_removes_blanks() {
         items(&out["steps"]).iter().map(f).collect::<Vec<_>>(),
         [0.0, 3.0, 4.0]
     );
+    // The characters with their class, step, position (step + ½) / 7 and
+    // the value of their step.
+    let chars = items(&out["characters"]);
+    let got: Vec<(String, f64, f64, f64, f64)> = chars
+        .iter()
+        .map(|c| {
+            (
+                s(&field(c, "text")),
+                f(&field(c, "class_id")),
+                f(&field(c, "step")),
+                f(&field(c, "position")),
+                f(&field(c, "score")),
+            )
+        })
+        .collect();
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let want = [
+        ("a", 1.0, 0.0, 0.5 / 7.0, 0.9),
+        ("a", 1.0, 3.0, 3.5 / 7.0, 0.7),
+        ("b", 2.0, 4.0, 4.5 / 7.0, 0.6),
+    ];
+    assert_eq!(got.len(), 3);
+    for (g, w) in got.iter().zip(want) {
+        assert!(
+            g.0 == w.0 && g.1 == w.1 && g.2 == w.2 && close(g.3, w.3) && close(g.4, w.4),
+            "{g:?} vs {w:?}"
+        );
+    }
     // The blank last: class 0 is 'a', 1 is 'b', 2 the blank.
     let out = run(
         &r,

@@ -23,7 +23,10 @@ and the MCP server give the same outputs for the same saved workflow.
 - **`--json`**: stdout carries exactly one JSON document, also when the
   command fails. Everything meant for people — the error message, the
   reason a patch was refused — goes to stderr. Without `--json`, stdout is
-  text for people and its wording is not an interface.
+  text for people and its wording is not an interface. When a plugin
+  execution provider is configured, a `--json` command runs as a child
+  whose own standard output goes to stderr, so native code cannot add to
+  the document (ADR 0060).
 - **Schemas**: every document has `schema` and `schema_version`.
   Fields are added without a new version; a field that is removed, renamed
   or changes meaning gets one.
@@ -42,7 +45,8 @@ and the MCP server give the same outputs for the same saved workflow.
     "error": { "code": "unreadable-file", "message": "cannot read …" } }
   ```
 
-  Codes: `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
+  Codes: `isolation-failed` (ADR 0060: a command run isolated from a plugin
+  execution provider's output ended without its document), `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
   the dataset codes (`dataset-io`, `dataset-format`, `unknown-sample`,
   `dataset-too-large`, `dataset-invalid`), `batch-refused`, `invalid-input`,
   the pattern codes (`unknown-output`, `output-invalid`, `type-mismatch`,

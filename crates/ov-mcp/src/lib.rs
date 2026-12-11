@@ -34,6 +34,9 @@ pub fn registry() -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
     registry.load(&ov_ai::AiExtension)?;
+    // Standard output carries the protocol, and a plugin execution
+    // provider is native code that may write to it (ADR 0060).
+    ov_onnx::disable_plugins();
     registry.load(&ov_onnx::OnnxExtension)?;
     Ok(Arc::new(registry))
 }

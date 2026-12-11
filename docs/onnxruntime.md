@@ -137,6 +137,52 @@ node native/onnxruntime/smoke.mjs        # the package, outside the developer en
   self-check there (Known issues), so there is no working macOS inference
   distribution to package.
 
+## Execution providers (ADR 0060)
+
+```sh
+node native/onnxruntime/fetch-ep.mjs webgpu   # pinned nuget package, SHA-512 verified
+. native/onnxruntime/env.sh                    # also sets OV_ONNXRUNTIME_EP_WEBGPU
+cargo run -p ov-cli --features onnx -- backends   # lists webgpu:0
+OV=target/debug/ov node fixtures/pretrained/verify.mjs devices
+cargo test -p ov-onnx --features runtime --test runtime a_gpu_session
+```
+
+- **What.** ONNX Runtime's WebGPU plugin execution provider 0.6.0 (MIT,
+  matched to 1.32.0), registered at run time; it reaches the GPU through
+  Direct3D 12 on Windows, Vulkan on Linux, Metal on macOS. The official
+  runtime package stays the CPU one.
+- **Device ids.** `webgpu:0`, … (provider short name, index); `cpu`.
+  `ai.infer` chooses with its policy (ADR 0055).
+- **All nodes or none.** A non-CPU session is created with CPU fallback
+  disabled: a model with a node WebGPU cannot run is refused
+  (`device-unsupported-model`); `exact` and `provider` fail, `prefer`
+  and `automatic` run it on the CPU and record why.
+- **Standard output.** The plugin prints an Agility SDK note when Windows
+  Developer Mode is off (the preview Agility SDK is then not used; the
+  system's Direct3D 12 is). `ov --json` isolates runs so that stdout
+  stays one document; `ov-mcp` registers no plugin.
+
+### Verified on Windows x64, Intel integrated GPU (2026-12-11)
+
+Intel Core Ultra 7 356H, "Intel(R) Graphics", driver 32.0.101.8356,
+Developer Mode off. `verify.mjs devices` (36 checks passed)
+and `a_gpu_session_runs_every_node_on_the_gpu_or_is_refused`:
+
+- `webgpu:0` is discovered (vendor Intel Corporation) and available.
+- **Runs entirely on the GPU, outputs equal to the CPU's:**
+  - SqueezeNet 1.0 f32 on three photographs: probabilities within
+    7.7e-7 of the CPU's (relative 1.3e-6), identical top-5;
+  - the constructed classifier, its QDQ form and `affine_sum`, within
+    1e-4 of the CPU's.
+- **Refused under `exact`, recorded fallback under `prefer`:** int8
+  SqueezeNet, FCN ResNet-50, SSD-MobileNetV1, Mask R-CNN and PP-OCRv5.
+  ONNX Runtime assigns some of their nodes to the CPU (it does not say
+  which), so with the fallback disabled the session is refused. These
+  models do **not** run on this GPU through OpenVision.
+- An unknown device (`webgpu:9`) is `device-unavailable`.
+- **Not verified:** other GPUs and drivers, Linux (Vulkan) and macOS,
+  the CUDA plugin (no NVIDIA hardware), packaging the plugin.
+
 ## Alternatives kept open
 
 The vcpkg port `onnxruntime` 1.32.0 builds from source with a large

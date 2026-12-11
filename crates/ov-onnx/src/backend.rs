@@ -123,6 +123,153 @@ struct Runtime {
     environment: ort::environment::Environment,
     path: PathBuf,
     version: String,
+    plugins: Vec<Plugin>,
+}
+
+/// A plugin execution provider library (ADR 0060): registered with the
+/// environment when it is found, never searched for on the system.
+struct Plugin {
+    /// The execution provider it adds, as ONNX Runtime names it.
+    provider: &'static str,
+    /// The short name of its devices' ids (`webgpu:0`).
+    short: &'static str,
+    path: PathBuf,
+    /// Registered, or why not.
+    status: Result<(), String>,
+}
+
+/// The plugin execution providers OpenVision knows how to find: the
+/// variable naming the library, and the file name beside the executable.
+const PLUGINS: &[(&str, &str, &str, &str)] = &[(
+    "WebGpuExecutionProvider",
+    "webgpu",
+    "OV_ONNXRUNTIME_EP_WEBGPU",
+    if cfg!(windows) {
+        "onnxruntime_providers_webgpu.dll"
+    } else if cfg!(target_os = "macos") {
+        "libonnxruntime_providers_webgpu.dylib"
+    } else {
+        "libonnxruntime_providers_webgpu.so"
+    },
+)];
+
+static PLUGINS_DISABLED: AtomicBool = AtomicBool::new(false);
+
+pub fn disable_plugins() {
+    PLUGINS_DISABLED.store(true, Ordering::SeqCst);
+}
+
+pub fn plugins_configured() -> bool {
+    if PLUGINS_DISABLED.load(Ordering::SeqCst) {
+        return false;
+    }
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf));
+    PLUGINS.iter().any(|&(_, _, var, file)| {
+        std::env::var_os(var).is_some_and(|v| !v.is_empty())
+            || beside.as_ref().is_some_and(|d| d.join(file).is_file())
+    })
+}
+
+fn register_plugins(environment: &ort::environment::Environment) -> Vec<Plugin> {
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf));
+    let mut plugins = Vec::new();
+    if PLUGINS_DISABLED.load(Ordering::SeqCst) {
+        return plugins;
+    }
+    for &(provider, short, var, file) in PLUGINS {
+        let named = std::env::var_os(var)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from);
+        let (path, packaged) = match (named, &beside) {
+            (Some(path), _) => (path, false),
+            (None, Some(dir)) if dir.join(file).is_file() => (dir.join(file), true),
+            _ => continue,
+        };
+        let status = if !path.is_file() {
+            Err(format!("{var}={} (no such file)", path.display()))
+        } else if let Err(e) = if packaged {
+            check_packaged_digest(&path)
+        } else {
+            Ok(())
+        } {
+            Err(e)
+        } else {
+            contained("registering an execution provider", || {
+                environment
+                    .register_ep_library(short, &path)
+                    .map_err(|e| format!("ONNX Runtime refused `{}`: {e}", path.display()))
+            })
+            .map_err(|e| e.message)
+            .and_then(|r| r)
+        };
+        plugins.push(Plugin {
+            provider,
+            short,
+            path,
+            status,
+        });
+    }
+    plugins
+}
+
+/// A device of an execution provider other than the CPU's, with the id
+/// OpenVision gives it: the provider's short name and its index among that
+/// provider's devices.
+struct EpDevice {
+    id: String,
+    /// Its position in the environment's enumeration.
+    position: usize,
+    provider: String,
+    kind: DeviceKind,
+    vendor: String,
+    /// Its provider was registered by OpenVision (a plugin that loaded).
+    enabled: bool,
+}
+
+fn ep_devices(runtime: &Runtime) -> Vec<EpDevice> {
+    contained("devices", || {
+        let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+        runtime
+            .environment
+            .devices()
+            .enumerate()
+            .filter_map(|(position, d)| {
+                let ep = d.ep().ok()?.to_string();
+                if ep == "CPUExecutionProvider" {
+                    return None;
+                }
+                let plugin = runtime.plugins.iter().find(|p| p.provider == ep);
+                let short = plugin.map_or_else(
+                    || ep.trim_end_matches("ExecutionProvider").to_lowercase(),
+                    |p| p.short.to_string(),
+                );
+                let n = counts.entry(short.clone()).or_default();
+                let id = format!("{short}:{n}");
+                *n += 1;
+                let hardware = d.hardware_device();
+                let kind = match hardware.ty() {
+                    ort::memory::DeviceType::GPU => DeviceKind::Gpu,
+                    ort::memory::DeviceType::NPU => DeviceKind::Npu,
+                    ort::memory::DeviceType::CPU => DeviceKind::Cpu,
+                    #[allow(unreachable_patterns)]
+                    _ => DeviceKind::Other,
+                };
+                Some(EpDevice {
+                    id,
+                    vendor: hardware.vendor().unwrap_or("unknown vendor").to_string(),
+                    position,
+                    provider: ep,
+                    kind,
+                    enabled: plugin.is_some_and(|p| p.status.is_ok()),
+                })
+            })
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 static RUNTIME: OnceLock<Result<Runtime, String>> = OnceLock::new();
@@ -150,10 +297,12 @@ fn load() -> Result<Runtime, String> {
         })
         .unwrap_or_else(|| "unknown".into());
     let version = format!("≥ 1.24 (commit {commit})");
+    let plugins = register_plugins(&environment);
     Ok(Runtime {
         environment,
         path,
         version,
+        plugins,
     })
 }
 
@@ -300,7 +449,7 @@ fn commit(
     optimization: Optimization,
     threads: u32,
 ) -> Result<Session, InferenceError> {
-    commit_with(runtime()?, model, optimization, threads)
+    commit_with(runtime()?, model, optimization, threads, None)
 }
 
 fn commit_with(
@@ -308,6 +457,7 @@ fn commit_with(
     model: &ModelArtifact,
     optimization: Optimization,
     threads: u32,
+    device: Option<&EpDevice>,
 ) -> Result<Session, InferenceError> {
     let info = read_model_info(&model.bytes)
         .map_err(|e| InferenceError::new("invalid-model", format!("`{}`: {}", model.name, e.0)))?;
@@ -333,6 +483,39 @@ fn commit_with(
         builder = builder
             .with_external_initializer_file_in_memory(&name, Arc::from(bytes))
             .map_err(prepare)?;
+    }
+    if let Some(device) = device {
+        // Every node on that device or no session: ONNX Runtime must not
+        // move a node it cannot place there to the CPU (ADR 0060).
+        builder = builder.with_disable_cpu_fallback().map_err(prepare)?;
+        let Some(found) = runtime.environment.devices().nth(device.position) else {
+            return Err(InferenceError::new(
+                "device-unavailable",
+                format!("`{}` is no longer reported by ONNX Runtime", device.id),
+            ));
+        };
+        builder = contained("appending an execution provider", || {
+            builder
+                .with_devices([found], None)
+                .map_err(|e| e.message().to_string())
+        })
+        .map_err(|e| InferenceError::new("device-unavailable", e.message))?
+        .map_err(|e| {
+            InferenceError::new(
+                "device-unavailable",
+                format!("cannot use `{}` ({}): {e}", device.id, device.provider),
+            )
+        })?;
+        return builder.commit_from_memory(&model.bytes).map_err(|e| {
+            InferenceError::new(
+                "device-unsupported-model",
+                format!(
+                    "`{}` cannot run every node of `{}` on {} and falling back to the CPU is \
+                     disabled: {e}",
+                    device.id, model.name, device.provider
+                ),
+            )
+        });
     }
     builder
         .commit_from_memory(&model.bytes)
@@ -395,13 +578,15 @@ fn run_check(
     data: Vec<f32>,
 ) -> Result<BTreeMap<String, Tensor>, String> {
     let x = Tensor::from_host(shape, HostData::from(data)).map_err(|e| e.to_string())?;
-    let session = commit_with(runtime, model, level, 1).map_err(|e| e.message)?;
+    let session = commit_with(runtime, model, level, 1, None).map_err(|e| e.message)?;
     let schema = schema(&session, model);
     let mut session = OnnxSession {
         session,
         schema,
         version: runtime.version.clone(),
         runs: 0,
+        device: "cpu".into(),
+        provider: "CPUExecutionProvider".into(),
     };
     session
         .run(
@@ -602,6 +787,9 @@ pub struct OnnxSession {
     schema: ModelSchema,
     version: String,
     runs: u64,
+    /// The device id and its execution provider.
+    device: String,
+    provider: String,
 }
 
 fn shape_i64(t: &Tensor) -> Vec<i64> {
@@ -672,12 +860,22 @@ impl InferenceSession for OnnxSession {
     }
 
     fn execution(&self) -> ExecutionInfo {
+        let placement = if self.provider == "CPUExecutionProvider" {
+            "every node on the CPU execution provider: no other was appended to this session"
+                .to_string()
+        } else {
+            format!(
+                "every node on {}: the session was created with falling back to the CPU \
+                 disabled, so ONNX Runtime refused it unless it could place them all there",
+                self.provider
+            )
+        };
         ExecutionInfo {
-            device: "cpu".into(),
-            provider: Some("CPUExecutionProvider".into()),
+            device: self.device.clone(),
+            provider: Some(self.provider.clone()),
             notes: vec![
                 format!("ONNX Runtime {}", self.version),
-                "every node on the CPU execution provider, the only one registered".into(),
+                placement,
                 format!("inference {} of this session", self.runs),
             ],
         }
@@ -851,7 +1049,7 @@ impl InferenceBackend for OnnxBackend {
             quantized_models: true,
             remote: false,
             limitations: vec![
-                "CPU execution provider only: the ONNX Runtime package used has no other provider, and none is verified on hardware (ADR 0055)".into(),
+                "the CPU execution provider, and the WebGPU plugin execution provider when its library is supplied (ADR 0060); a non-CPU device runs every node or none".into(),
                 "string, sequence, map and optional values are refused".into(),
                 "no custom-operator libraries are loaded".into(),
             ],
@@ -870,11 +1068,24 @@ impl InferenceBackend for OnnxBackend {
                         defects.keys().cloned().collect::<Vec<_>>().join(", ")
                     )
                 };
+                let plugins: Vec<String> = r
+                    .plugins
+                    .iter()
+                    .map(|p| match &p.status {
+                        Ok(()) => format!("{} registered from {}", p.provider, p.path.display()),
+                        Err(e) => format!("{} not registered: {e}", p.provider),
+                    })
+                    .collect();
                 Availability::Available {
                     detail: format!(
-                        "ONNX Runtime {} from {}; {check}",
+                        "ONNX Runtime {} from {}; {check}{}",
                         r.version,
-                        r.path.display()
+                        r.path.display(),
+                        if plugins.is_empty() {
+                            String::new()
+                        } else {
+                            format!("; {}", plugins.join("; "))
+                        }
                     ),
                 }
             }
@@ -895,37 +1106,28 @@ impl InferenceBackend for OnnxBackend {
             available: true,
             detail: String::new(),
         }];
-        let reported = contained("devices", || {
-            runtime
-                .environment
-                .devices()
-                .filter_map(|d| {
-                    let ep = d.ep().ok()?.to_string();
-                    if ep == "CPUExecutionProvider" {
-                        return None;
-                    }
-                    let hardware = d.hardware_device();
-                    let kind = match hardware.ty() {
-                        ort::memory::DeviceType::GPU => DeviceKind::Gpu,
-                        ort::memory::DeviceType::NPU => DeviceKind::Npu,
-                        ort::memory::DeviceType::CPU => DeviceKind::Cpu,
-                        ort::memory::DeviceType::FPGA => DeviceKind::Other,
-                    };
-                    Some(DeviceDescription {
-                        id: format!("{}:{}", ep.to_lowercase(), hardware.id()),
-                        kind,
-                        name: hardware.vendor().unwrap_or("unknown vendor").to_string(),
-                        provider: Some(ep),
-                        memory_bytes: None,
-                        available: false,
-                        detail: "reported by ONNX Runtime; its execution provider is not \
-                                 enabled in this build (ADR 0055)"
-                            .into(),
-                    })
-                })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        let reported = ep_devices(runtime).into_iter().map(|d| {
+            let plugin = runtime.plugins.iter().find(|p| p.provider == d.provider);
+            DeviceDescription {
+                detail: match plugin {
+                    Some(p) if p.status.is_ok() => format!(
+                        "{} from {} (plugin execution provider, ADR 0060)",
+                        d.provider,
+                        p.path.display()
+                    ),
+                    _ => format!(
+                        "reported by ONNX Runtime; {} is not enabled by OpenVision (ADR 0060)",
+                        d.provider
+                    ),
+                },
+                id: d.id,
+                kind: d.kind,
+                name: d.vendor,
+                provider: Some(d.provider),
+                memory_bytes: None,
+                available: d.enabled,
+            }
+        });
         devices.extend(reported);
         devices
     }
@@ -940,22 +1142,51 @@ impl InferenceBackend for OnnxBackend {
         model: &ModelArtifact,
         options: &SessionOptions,
     ) -> Result<Box<dyn InferenceSession>, InferenceError> {
-        if options.device != "cpu" {
-            return Err(InferenceError::new(
-                "device-unavailable",
-                format!("device `{}` is not enabled in this build", options.device),
-            ));
-        }
+        let runtime = runtime()?;
+        let device = if options.device == "cpu" {
+            None
+        } else {
+            let found = ep_devices(runtime)
+                .into_iter()
+                .find(|d| d.id == options.device);
+            match found {
+                Some(d) if d.enabled => Some(d),
+                Some(d) => {
+                    return Err(InferenceError::new(
+                        "device-unavailable",
+                        format!(
+                            "device `{}` ({}) is not enabled by OpenVision",
+                            d.id, d.provider
+                        ),
+                    ));
+                }
+                None => {
+                    return Err(InferenceError::new(
+                        "device-unavailable",
+                        format!("ONNX Runtime reports no device `{}`", options.device),
+                    ));
+                }
+            }
+        };
         let optimization = match options.extra.get("optimization") {
             Some(name) => Optimization::parse(name)?,
             None => Optimization::Layout,
         };
-        let runtime = runtime()?;
         let info = read_model_info(&model.bytes).map_err(|e| {
             InferenceError::new("invalid-model", format!("`{}`: {}", model.name, e.0))
         })?;
-        refuse_defective(&info.operators, self_check(runtime), &runtime.version)?;
-        let session = commit(model, optimization, options.threads)?;
+        // The self-check is of the CPU provider; another device's kernels
+        // are its own and are compared against the CPU in the tests.
+        if device.is_none() {
+            refuse_defective(&info.operators, self_check(runtime), &runtime.version)?;
+        }
+        let session = commit_with(
+            runtime,
+            model,
+            optimization,
+            options.threads,
+            device.as_ref(),
+        )?;
         let schema = schema(&session, model);
         refuse_unsupported(&schema)?;
         Ok(Box::new(OnnxSession {
@@ -963,6 +1194,10 @@ impl InferenceBackend for OnnxBackend {
             schema,
             version: runtime.version.clone(),
             runs: 0,
+            device: device
+                .as_ref()
+                .map_or_else(|| "cpu".to_string(), |d| d.id.clone()),
+            provider: device.map_or_else(|| "CPUExecutionProvider".to_string(), |d| d.provider),
         }))
     }
 }

@@ -698,7 +698,7 @@ impl Extension for AiExtension {
         post::register(r);
         tasks::register(r)?;
         segment::register(r)?;
-        anomaly::register(r);
+        anomaly::register(r)?;
         vision::register(r)?;
         overlay::register(r);
         let variant = |id: &'static str, d: &str| {
@@ -933,5 +933,57 @@ impl Extension for AiExtension {
             Arc::new(|| Ok(Box::new(Infer::default()) as Box<dyn Node>)),
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod reading {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::read_bounded;
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ov-ai-read-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_model_file_is_bounded_and_never_read_through_a_link() {
+        let dir = folder("bounded");
+        let file = dir.join("m.onnx");
+        std::fs::write(&file, b"0123456789").unwrap();
+        assert_eq!(read_bounded(&file, 10, "model").unwrap().len(), 10);
+        // One byte over the limit: refused before reading it all.
+        assert_eq!(
+            read_bounded(&file, 9, "model").unwrap_err().code,
+            "model-too-large"
+        );
+        assert_eq!(
+            read_bounded(&dir, 10, "model").unwrap_err().code,
+            "model-unreadable"
+        );
+        assert_eq!(
+            read_bounded(&dir.join("missing.onnx"), 10, "model")
+                .unwrap_err()
+                .code,
+            "model-not-found"
+        );
+        // A link to the file. Creating one needs a privilege on Windows
+        // (Developer Mode or administrator): without it the case is skipped.
+        let link = dir.join("link.onnx");
+        #[cfg(windows)]
+        let made = std::os::windows::fs::symlink_file(&file, &link);
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(&file, &link);
+        match made {
+            Ok(()) => {
+                let err = read_bounded(&link, 10, "model").unwrap_err();
+                assert_eq!(err.code, "external-data-refused", "{}", err.message);
+            }
+            Err(e) => eprintln!("skipped the link case: cannot create a symbolic link ({e})"),
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

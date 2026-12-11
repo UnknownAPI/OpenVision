@@ -73,9 +73,13 @@ fn onnx_runtime_is_loaded_from_an_explicit_path_and_reports_itself() {
     let devices = backend.devices();
     assert_eq!(devices[0].id, "cpu");
     assert!(devices[0].available);
+    // Besides the CPU, only devices of a plugin OpenVision registered
+    // (ADR 0060) are available.
+    let plugin = std::env::var_os("OV_ONNXRUNTIME_EP_WEBGPU").is_some();
     assert!(
-        devices[1..].iter().all(|d| !d.available),
-        "only the CPU is enabled: {devices:?}"
+        devices[1..].iter().all(|d| !d.available
+            || (plugin && d.provider.as_deref() == Some("WebGpuExecutionProvider"))),
+        "only the CPU and registered plugins are enabled: {devices:?}"
     );
 }
 
@@ -374,4 +378,94 @@ fn image_means_agree_with_the_hand_value_on_a_non_uniform_image() {
         (global - want).abs() < 1e-5,
         "GlobalAveragePool {global}, expected {want}"
     );
+}
+
+/// A plugin execution provider (ADR 0060), when its library is supplied
+/// (`OV_ONNXRUNTIME_EP_WEBGPU`, set by `env.sh` after
+/// `fetch-ep.mjs webgpu`) and the machine has a GPU: a session on the GPU
+/// runs every node there or is refused; it never runs on the CPU. Skipped
+/// (and says so) otherwise.
+#[test]
+fn a_gpu_session_runs_every_node_on_the_gpu_or_is_refused() {
+    if std::env::var_os("OV_ONNXRUNTIME_EP_WEBGPU").is_none() {
+        eprintln!("skipped: OV_ONNXRUNTIME_EP_WEBGPU is not set");
+        return;
+    }
+    let backend = OnnxBackend;
+    let devices = backend.devices();
+    let Some(gpu) = devices.iter().find(|d| d.id == "webgpu:0" && d.available) else {
+        eprintln!("skipped: no available webgpu device ({devices:?})");
+        return;
+    };
+    assert_eq!(gpu.provider.as_deref(), Some("WebGpuExecutionProvider"));
+    let on = |device: &str| SessionOptions {
+        device: device.into(),
+        threads: 1,
+        extra: BTreeMap::new(),
+    };
+    // An unknown device is refused, never replaced by the CPU.
+    let err = backend
+        .prepare(
+            &load(&folder("gpu-none"), "a.onnx", &fixtures::affine_sum()),
+            &on("webgpu:9"),
+        )
+        .err()
+        .unwrap();
+    assert_eq!(err.code, "device-unavailable");
+    let dir = folder("gpu");
+    let image = Tensor::from_host(
+        &[1, 1, 8, 8],
+        HostData::from(
+            (0..64)
+                .map(|v| (v % 13) as f32 / 13.0)
+                .collect::<Vec<f32>>(),
+        ),
+    )
+    .unwrap();
+    let mut ran = Vec::new();
+    for (name, bytes) in [
+        (
+            "brightness_classifier.onnx",
+            fixtures::brightness_classifier(),
+        ),
+        (
+            "brightness_classifier_qdq.onnx",
+            fixtures::brightness_classifier_qdq(),
+        ),
+        ("affine_sum.onnx", fixtures::affine_sum()),
+    ] {
+        let model = load(&dir, name, &bytes);
+        let schema = backend.inspect(&model).unwrap();
+        let inputs: BTreeMap<String, Tensor> = if name.starts_with("affine") {
+            affine_inputs(2)
+        } else {
+            BTreeMap::from([(schema.inputs[0].name.clone(), image.clone())])
+        };
+        match backend.prepare(&model, &on("webgpu:0")) {
+            Ok(mut session) => {
+                let execution = session.execution();
+                assert_eq!(execution.device, "webgpu:0");
+                assert_eq!(
+                    execution.provider.as_deref(),
+                    Some("WebGpuExecutionProvider")
+                );
+                let gpu_out = session.run(&inputs, &CancellationToken::new()).unwrap();
+                let mut cpu_session = backend.prepare(&model, &cpu(1)).unwrap();
+                let cpu_out = cpu_session.run(&inputs, &CancellationToken::new()).unwrap();
+                for (port, t) in &cpu_out {
+                    let (a, b) = (values(t), values(&gpu_out[port]));
+                    assert_eq!(a.len(), b.len());
+                    for (x, y) in a.iter().zip(&b) {
+                        assert!(
+                            (x - y).abs() <= 1e-4 * x.abs().max(1.0),
+                            "{name} {port}: {x} vs {y}"
+                        );
+                    }
+                }
+                ran.push(name);
+            }
+            Err(e) => assert_eq!(e.code, "device-unsupported-model", "{name}: {e:?}"),
+        }
+    }
+    eprintln!("ran on webgpu:0: {ran:?}");
 }

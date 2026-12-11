@@ -6,3 +6,4 @@ dist/
 /native/onnxruntime/dist/
 /tools/tract-reference/target/
 /fixtures/pretrained/cache/
+fixtures/pretrained/workflows/.*.ovflow.json

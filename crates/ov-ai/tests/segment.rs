@@ -92,6 +92,27 @@ fn reference() -> Value {
 /// (0,0) [5, 1, 0] → 0; (1,0) [0, 4, 1] → 1; (2,0) [0, 1, 6] → 2;
 /// (0,1) [1, 1, 0] → 0 (tie, lower index); (1,1) [0, 0, 2] → 2;
 /// (2,1) [0.2, 0.3, 0.1] → 1, below a minimum score of 0.5 → unassigned.
+/// (class, cells, pixels, mean score rounded to 1e-6: the scores are f32) of a `classes` list.
+fn class_areas(v: &Value) -> Vec<(i64, i64, f64, f64)> {
+    let Value::List(l) = v else { panic!("{v:?}") };
+    let num = |c: &Value, n: &str| match c.as_struct().unwrap().field(n).unwrap() {
+        Value::Float(x) => *x,
+        Value::Int(i) => *i as f64,
+        o => panic!("{o:?}"),
+    };
+    l.items()
+        .iter()
+        .map(|c| {
+            (
+                num(c, "class_id") as i64,
+                num(c, "cells") as i64,
+                num(c, "pixels"),
+                (num(c, "mean_score") * 1e6).round() / 1e6,
+            )
+        })
+        .collect()
+}
+
 fn three_classes() -> Value {
     let c0 = [5.0, 0.0, 0.0, 1.0, 0.0, 0.2];
     let c1 = [1.0, 4.0, 1.0, 1.0, 0.0, 0.3];
@@ -115,6 +136,14 @@ fn class_scores_become_a_label_image_a_mask_and_counts() {
     assert_eq!(labels.format(), PixelFormat::Gray32S);
     assert_eq!(labels_of(&labels), [0, 1, 2, 0, 2, 1]);
     assert_eq!(ints(&out["cells"]), [2, 2, 2]);
+    // The classes present with area and mean winning score: class 0 won
+    // with 5 and 1, class 1 with 4 and 0.3, class 2 with 6 and 2; a cell
+    // is 2 × 2 reference pixels.
+    let areas = class_areas(&out["classes"]);
+    assert_eq!(
+        areas,
+        [(0, 2, 8.0, 3.0), (1, 2, 8.0, 2.15), (2, 2, 8.0, 4.0)]
+    );
     // Mask of everything but the background (class 0).
     assert_eq!(bytes(&img(&out["mask"])), [0, 255, 255, 0, 255, 255]);
     // The 3 × 2 grid is placed over the 6 × 4 reference: cell (1, 1) starts
@@ -136,6 +165,43 @@ fn class_scores_become_a_label_image_a_mask_and_counts() {
     assert_eq!(labels_of(&img(&out["labels"])), [0, 1, 2, 0, 2, -1]);
     assert_eq!(bytes(&img(&out["mask"])), [0, 0, 255, 0, 255, 0]);
     assert_eq!(ints(&out["cells"]), [2, 1, 2]);
+    // Largest first, ties by index; the unassigned cell is in no class.
+    let order: Vec<i64> = class_areas(&out["classes"]).iter().map(|a| a.0).collect();
+    assert_eq!(order, [0, 2, 1]);
+    // Names from the labels.
+    let out = run(
+        &r,
+        "ai.segment.semantic",
+        &[
+            ("scores", three_classes()),
+            ("reference", reference()),
+            (
+                "labels",
+                Value::list(
+                    ov_core::core_types::STRING.into(),
+                    vec![
+                        Value::from("ground"),
+                        Value::from("part"),
+                        Value::from("hole"),
+                    ],
+                )
+                .unwrap(),
+            ),
+        ],
+    )
+    .unwrap();
+    let Value::List(l) = &out["classes"] else {
+        panic!()
+    };
+    let names: Vec<String> = l
+        .items()
+        .iter()
+        .map(|c| match c.as_struct().unwrap().field("label").unwrap() {
+            Value::String(s) => s.to_string(),
+            o => panic!("{o:?}"),
+        })
+        .collect();
+    assert_eq!(names, ["ground", "part", "hole"]);
     let err = run(
         &r,
         "ai.segment.semantic",

@@ -16,8 +16,8 @@
 // when a check fails.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maxAbsDiff, readNpy, topK, writeNpy } from './npy.mjs';
 import { addOutputs, onlyOutputsAdded } from './add_outputs.mjs';
@@ -1118,7 +1118,96 @@ function instances() {
   }
 }
 
-const tasks = { classification, detection, segmentation, ocr, presets, anomaly, instances };
+
+/**
+ * Execution providers (ADR 0060): every pretrained workflow on the CPU and
+ * on a GPU device of a plugin execution provider (OV_DEVICE, default
+ * webgpu:0), the device set on every ai.infer node of a copy of the
+ * workflow. The GPU run must report that device and provider with no
+ * fallback, and its tensors and decisions are compared with the CPU's.
+ * A model the GPU cannot run whole is refused under \`exact\` and falls
+ * back, recorded, under \`prefer\`. Skipped (not passed) without the device.
+ */
+function onDevice(workflow, device, policy) {
+  const w = JSON.parse(readFileSync(workflow, 'utf8'));
+  let first = null;
+  const visit = (graph) => {
+    for (const [id, node] of Object.entries(graph.nodes ?? {})) {
+      if (node.type === 'ai.infer') {
+        node.inputs.device = { const: device };
+        node.inputs.policy = { const: policy };
+        first ??= id;
+      }
+    }
+    for (const sub of Object.values(graph.subgraphs ?? {})) visit(sub);
+  };
+  visit(w);
+  for (const port of ['device', 'provider', 'fallback']) {
+    w.outputs[`ran_${port}`] = { type: 'core.string', description: `ai.infer's ${port}`, source: { node: first, port } };
+  }
+  const copy = join(dirname(workflow), `.${basename(workflow, '.ovflow.json')}.${device.replace(':', '_')}.${policy}.ovflow.json`);
+  writeFileSync(copy, JSON.stringify(w, null, 2));
+  return copy;
+}
+
+function devices() {
+  const task = 'devices';
+  const device = process.env.OV_DEVICE ?? 'webgpu:0';
+  const listed = JSON.parse(run(ov, ['backends', '--json'])).backends.find((b) => b.id === 'openvision.onnx')?.devices ?? [];
+  const target = listed.find((d) => d.id === device && d.available);
+  if (!target) {
+    console.log(`SKIP devices: ${device} is not available (${JSON.stringify(listed.map((d) => d.id))})`);
+    report.checks.push({ task, name: `${device} not available: skipped`, ok: null });
+    return;
+  }
+  check(task, `${device} is listed and available`, true, { provider: target.provider, name: target.name, detail: target.detail });
+  const photo = (f) => join(cache, 'images-cc0', f);
+  const res = (...p) => join(cache, 'resources', ...p);
+  const cases = [];
+  for (const image of IMAGES) {
+    const side = Math.min(image.width, image.height);
+    cases.push({ name: `squeezenet f32 ${image.file}`, workflow: 'classify_squeezenet', inputs: { image_path: photo(image.file), crop: side, model_path: res('squeezenet', '1.0.0', 'squeezenet.ovmodel.json') }, tensors: ['probabilities'], decision: (o) => o.top5.value.items.map(fields).map((c) => c.class_id).join() });
+    cases.push({ name: `squeezenet int8 ${image.file}`, workflow: 'classify_squeezenet', inputs: { image_path: photo(image.file), crop: side, model_path: res('squeezenet-int8', '1.0.0', 'squeezenet_int8.ovmodel.json') }, tensors: ['probabilities'], decision: (o) => o.top5.value.items.map(fields)[0].class_id });
+    const seg = SEGMENT[image.file];
+    cases.push({ name: `fcn f32 ${image.file}`, workflow: 'segment_fcn', inputs: { image_path: photo(image.file), width: seg.width, height: seg.height, class: seg.class, model_path: res('fcn-f32', '1.0.0', 'fcn.ovmodel.json') }, tensors: ['scores'], decision: null });
+    cases.push({ name: `ssd f32 ${image.file}`, workflow: 'detect_ssd', inputs: { image_path: photo(image.file), model_path: res('ssd_mobilenet-f32', '1.0.0', 'ssd_mobilenet.ovmodel.json'), min_score: 0.5 }, tensors: ['raw_scores'], decision: (o) => o.detections.value.items.map(fields).map((d) => d.class_id ?? d.label).sort().join() });
+    cases.push({ name: `mask r-cnn ${image.file}`, workflow: 'segment_maskrcnn', inputs: { image_path: photo(image.file), model_path: res('maskrcnn', '1.0.0', 'maskrcnn.ovmodel.json'), score_threshold: 0.7 }, tensors: ['raw_scores'], decision: null });
+  }
+  cases.push({ name: 'pp-ocrv5 line', workflow: 'read_ppocr', inputs: { image_path: join(cache, 'text-lines', JSON.parse(readFileSync(join(cache, 'text-lines', 'truth.json'), 'utf8').replace(/^\uFEFF/, ''))[0].file), model_path: res('ppocr', '5.0.0', 'ppocr_rec.ovmodel.json') }, tensors: ['probabilities'], decision: (o) => o.text.value });
+  for (const c of cases) {
+    const workflow = join(here, 'workflows', `${c.workflow}.ovflow.json`);
+    const dir = join(work, task, c.name.replace(/[^a-z0-9.]+/gi, '_'));
+    const exact = onDevice(workflow, device, 'exact');
+    const gpu = runWorkflow(exact, c.inputs);
+    if (gpu.outputs?.ran_device?.value == null) {
+      // Refused: the strict request must fail, not run on the CPU.
+      const failed = (gpu.nodes ?? []).find((n) => n.status !== 'ok');
+      const why = JSON.stringify(failed?.error ?? failed ?? gpu).slice(0, 400);
+      check(task, `${c.name}: exact on ${device} refused, not run on the CPU`, /device-unsupported-model|device-unavailable/.test(why), { why });
+      const prefer = runWorkflow(onDevice(workflow, device, 'prefer'), c.inputs).outputs;
+      check(task, `${c.name}: prefer falls back to the CPU and says why`, prefer?.ran_device?.value === 'cpu' && /cannot run every node/.test(prefer?.ran_fallback?.value ?? ''), { fallback: (prefer?.ran_fallback?.value ?? '').slice(0, 300) });
+      continue;
+    }
+    const placed = gpu.outputs.ran_device.value === device && gpu.outputs.ran_provider.value === target.provider && gpu.outputs.ran_fallback.value === '';
+    check(task, `${c.name}: ran on ${device} (${target.provider}), no fallback`, placed, { device: gpu.outputs.ran_device.value, provider: gpu.outputs.ran_provider.value, fallback: gpu.outputs.ran_fallback.value });
+    const cpu = runWorkflow(workflow, c.inputs).outputs;
+    for (const t of c.tensors) {
+      const a = exportTensor(workflow, c.inputs, t, join(dir, 'cpu')).data;
+      const b = exportTensor(exact, c.inputs, t, join(dir, 'gpu')).data;
+      const d = maxAbsDiff(a, b);
+      let peak = 0;
+      for (const v of a) peak = Math.max(peak, Math.abs(v));
+      check(task, `${c.name}: ${t} on the GPU vs the CPU`, d.max <= 1e-3 * Math.max(1, peak), { max_abs: d.max, peak, relative: d.max / Math.max(1e-12, peak) });
+    }
+    if (c.decision) {
+      const x = c.decision(cpu);
+      const y = c.decision(gpu.outputs);
+      check(task, `${c.name}: same decision on both`, x === y, { cpu: String(x).slice(0, 120), gpu: String(y).slice(0, 120) });
+    }
+  }
+}
+
+const tasks = { classification, detection, segmentation, ocr, presets, anomaly, instances, devices };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {
