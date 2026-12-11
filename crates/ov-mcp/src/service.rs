@@ -401,6 +401,7 @@ impl AgentService {
                     "operations": ov_engine::operations().len(),
                     "agent_tools": self.registry.agent_tools().count(),
                     "capabilities": self.registry.declared_capabilities().count(),
+                    "backends": self.registry.inference_backends().iter().count(),
                     "unavailable_capabilities": self
                         .registry
                         .declared_capabilities()
@@ -409,7 +410,7 @@ impl AgentService {
                 },
                 "extensions": extensions,
                 "node_categories": categories,
-                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities"],
+                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities", "backends"],
             }),
         )
     }
@@ -523,10 +524,37 @@ impl AgentService {
                     extra: json!({"available": c.available, "node_types": c.node_types}),
                 })
                 .collect(),
+            // Discovery only: availability and devices as the backend reports
+            // them now; nothing is loaded or run.
+            "backends" => self
+                .registry
+                .inference_backends()
+                .reports()
+                .into_iter()
+                .map(|r| {
+                    let extension = r.description.id.split('.').next().unwrap_or_default().to_string();
+                    Entry {
+                        id: r.description.id.clone(),
+                        name: r.description.name.clone(),
+                        description: r.description.description.clone(),
+                        category: String::new(),
+                        extension,
+                        extra: json!({
+                            "version": r.description.version,
+                            "formats": r.description.formats,
+                            "element_types": r.description.element_types,
+                            "remote": r.description.remote,
+                            "limitations": r.description.limitations,
+                            "availability": r.availability,
+                            "devices": r.devices,
+                        }),
+                    }
+                })
+                .collect(),
             other => {
                 return Err(ToolError::invalid_arguments(format!(
                     "`{other}` is not a kind; use nodes, types, functions, operations, \
-                     extensions, agent_tools or capabilities"
+                     extensions, agent_tools, capabilities or backends"
                 )));
             }
         };

@@ -28,6 +28,7 @@ fn session() -> Session {
         .unwrap();
     registry.load(&ov_opencv::OpenCvExtension).unwrap();
     registry.load(&ov_codes::CodesExtension).unwrap();
+    registry.load(&ov_ai::AiExtension).unwrap();
     Session::new(Arc::new(registry))
 }
 
@@ -123,6 +124,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "part_check.ovflow.json",
             "precision_measurement.ovflow.json",
             "raster_overlays.ovflow.json",
+            "reference_inference.ovflow.json",
             "tensor_preprocessing.ovflow.json",
             "train_bracket.ovflow.json",
             "width_tolerances.ovflow.json",

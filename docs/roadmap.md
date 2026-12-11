@@ -519,16 +519,16 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 Specification: [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md).
 Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 (PR #5 merged with the owner's approval on 2026-12-11). Increments
-M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046).
-The rest of the design direction (section 13) becomes binding with ADRs
-0047–0048. Statuses: not
+M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046) and M6.5-B (backend
+SDK, ADR 0047). The ONNX Runtime part of the design direction (section 13)
+becomes binding with ADR 0048. Statuses: not
 started, partial, done (with the platforms verified), deferred with
 approval, deferred awaiting approval, blocked, unverified.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
 | 1 | The central engine remains independent of ONNX Runtime | not started | |
-| 2 | Inference runtimes remain optional capability packages | not started | |
+| 2 | Inference runtimes remain optional capability packages | partial | Backends are extension contributions (`register_inference_backend`, ADR 0047); `openvision.ai` and the reference backend are plain extensions. ONNX Runtime as an optional package is M6.5-C |
 | 3 | Core-only OpenVision builds remain functional | not started | |
 | 4 | OpenCV and inference capabilities can operate independently | not started | |
 | 5 | OpenCV and AI inference compose in the same workflow | not started | |
@@ -552,20 +552,20 @@ approval, deferred awaiting approval, blocked, unverified.
 | 23 | Tensor summaries and bounded previews exist | done (headless) | `ValueSummary::Tensor`: element type, shape, bytes, device, axes, frame and at most 8 leading elements; statistics on request (`std.tensor.statistics`, `ov resource inspect`, MCP `inspect_resource`). CLI test `tensors_are_reported_compactly_and_exported_as_resources`; MCP test `an_agent_inspects_saves_and_reloads_a_tensor`; the desktop shows the one-line summary (`formatTensor`, vitest) — a desktop tensor inspector is criterion 83 |
 | 24 | Large tensors are not unnecessarily embedded in JSON | done (headless) | Reports never serialize elements (a 1000-element tensor summary is under 300 bytes, `inspection_nodes_report_without_dumping`); tensors are saved as `*.ovtensor.json` + `.npy` (`openvision.tensor`, ADR 0042) and referenced by path through `core.tensor.load`, never embedded |
 | 25 | Tensor memory and conversion performance are measured | done (headless) | `cargo run --release -p ov-std --example tensor_bench`: conversions, casts, normalisation, reductions, `.npy`, softmax/top-K at 640 × 480, 1920 × 1200 and 4096 × 3000 with result memory (docs/benchmark-results.md, Tensors (M6.5-A)); the measurements led to three optimisations recorded there. Windows only |
-| 26 | A public inference backend contribution contract exists | not started | |
-| 27 | Backend discovery is available | not started | |
-| 28 | Device and provider capability discovery is available | not started | |
+| 26 | A public inference backend contribution contract exists | done (headless) | `ov_core::inference` (SDK 0.7.0): `InferenceBackend` (describe, availability, devices, inspect, prepare), `InferenceSession` (schema, execution, cancellation, run), `ModelArtifact`, `ModelSchema`, `SessionOptions`; no ONNX, layout, element-type, arity or device assumption. Tests: `ov-core` inference unit tests, `crates/ov-ai/tests/inference.rs`. Windows 11, local, 2026-12-11 |
+| 27 | Backend discovery is available | done (headless) | `Registry::inference_backends().reports()` (discovery contained against panics); `Catalog::backends`; `ov backends [--json]` (`backends_are_listed_with_their_devices`); MCP `search_catalog` kind `backends` (`an_agent_discovers_backends_and_runs_a_model`). No desktop view yet (M6.5-K) |
+| 28 | Device and provider capability discovery is available | partial | Devices with kind, provider, memory, availability and detail are part of the contract and listed everywhere; exercised with the reference backend of the example extension (a deterministic interpreter, not a neural network), whose accelerator is declared unavailable. Real providers (CPU, CUDA, DirectML …) with ONNX Runtime: M6.5-C/J |
 | 29 | Actual ONNX CPU inference is implemented | not started | |
-| 30 | Multiple named model inputs are supported | not started | |
-| 31 | Multiple named model outputs are supported | not started | |
-| 32 | Relevant dynamic shapes and batch dimensions are supported | not started | |
-| 33 | Model input schemas are validated | not started | |
-| 34 | Model output schemas are inspectable | not started | |
-| 35 | Prepared inference sessions are reusable | not started | |
-| 36 | Session and resource caches are bounded | not started | |
-| 37 | Model loading and inference failures produce structured diagnostics | not started | |
-| 38 | Cancellation limitations are accurately documented and tested | not started | |
-| 39 | An independent inference backend contribution proof exists | not started | |
+| 30 | Multiple named model inputs are supported | partial | `ai.infer` takes any number of named inputs (`ai.tensor_map`); verified with the reference backend of the example extension (a deterministic interpreter, not a neural network) (two inputs, one not an image: `examples/inference`). ONNX models: M6.5-C |
+| 31 | Multiple named model outputs are supported | partial | Any number of named outputs, read with `ai.tensor_map.get`; verified with the reference backend of the example extension (a deterministic interpreter, not a neural network) (two outputs). ONNX models: M6.5-C |
+| 32 | Relevant dynamic shapes and batch dimensions are supported | partial | Symbolic dimensions (`batch`) bound consistently across inputs and outputs, a different batch per run on one session (`a_model_is_inspected_and_run_with_checked_inputs_and_reused_sessions`); with the reference backend of the example extension (a deterministic interpreter, not a neural network). ONNX: M6.5-C |
+| 33 | Model input schemas are validated | done (headless) | `ModelSchema::check_inputs` in `ai.infer`, backend-independent: `missing-model-input`, `unexpected-input`, `input-mismatch` (element type, rank, fixed and symbolic dimensions) before the backend runs; tests in `ov-core` and `ov-ai` |
+| 34 | Model output schemas are inspectable | done (headless) | `ai.model.inspect` gives inputs and outputs as `ai.tensor_spec` (name, element type, fixed lengths, dimension names, rank known) without preparing a session; outputs are checked after each run (`check_outputs`, `unexpected-output`) |
+| 35 | Prepared inference sessions are reusable | done (headless) | Sessions kept by the `ai.infer` node instance across runs, keyed by backend id and version, model checksum, device, threads and options; the test sees "inference 2 of this session" on the second run and a new session after `reset` |
+| 36 | Session and resource caches are bounded | done (headless) | At most 4 sessions per node, least recently used evicted, all dropped by `Node::reset` (ADR 0047). Model-level and memory-based bounds: M6.5-D/J |
+| 37 | Model loading and inference failures produce structured diagnostics | partial | Stable codes for backend, device, model, input, output and runtime failures (docs/execution-model.md); a failure is an invalid run (`examples/inference`: `device-unavailable`, `model-not-found`). Native runtime failures of ONNX Runtime: M6.5-C |
+| 38 | Cancellation limitations are accurately documented and tested | partial | The contract states each session's cancellation (`between_runs` / `during_run`); `ai.infer` refuses to start when cancelled and discards a result finished after cancellation (tested); the reference backend checks between steps. ONNX Runtime's behaviour: M6.5-C |
+| 39 | An independent inference backend contribution proof exists | done (headless) | `example.reference` in `examples/extensions/ov-ext-example` (`ov-core` only): registration, discovery, inspection, preparation with external data, execution, an unavailable device, cancellation; run through the generic node, the CLI suite `examples/inference` and MCP. Labelled everywhere as not neural-network inference |
 | 40 | Actual inference runs without internet access for local models | not started | |
 | 41 | Persistent model resources are implemented | not started | |
 | 42 | Models have stable identities and versions | not started | |

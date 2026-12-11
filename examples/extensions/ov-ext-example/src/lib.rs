@@ -12,6 +12,7 @@ pub mod dimensions;
 pub mod force;
 pub mod histogram;
 pub mod journal;
+pub mod reference_backend;
 pub mod shift;
 pub mod tolerance_file;
 
@@ -113,6 +114,7 @@ impl Extension for ExampleExtension {
         force::register(registrar)?;
         tolerance_file::register(registrar);
         histogram::register(registrar);
+        reference_backend::register(registrar);
         dimensions::register(registrar)
     }
 }

@@ -63,7 +63,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 6, 0);
+pub const SDK_VERSION: Version = Version::new(0, 7, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -247,9 +247,23 @@ pub struct Registrar {
     agent_tools: Vec<AgentToolDefinition>,
     capabilities: Vec<ExtensionCapability>,
     resource_formats: Vec<ResourceFormatDefinition>,
+    backends: Vec<Arc<dyn crate::inference::InferenceBackend>>,
 }
 
 impl Registrar {
+    /// Contributes an inference runtime (ADR 0047). Its id, from
+    /// [`InferenceBackend::describe`](crate::inference::InferenceBackend::describe),
+    /// is in the extension's namespace (`example.reference` for an
+    /// extension `example.…`) and unique in the registry. Declare it in
+    /// every build: an unavailable backend says why through
+    /// `availability`.
+    pub fn register_inference_backend(
+        &mut self,
+        backend: Arc<dyn crate::inference::InferenceBackend>,
+    ) {
+        self.backends.push(backend);
+    }
+
     /// Declares an optional capability of the extension, available or not
     /// (see [`ExtensionCapability`]). Declare it in every build: an
     /// unavailable one lists the node types it would bring.
@@ -385,6 +399,8 @@ pub enum RegistryError {
     },
     #[error("invalid agent tool `{tool}`: {reason}")]
     InvalidAgentTool { tool: String, reason: String },
+    #[error("invalid inference backend `{backend}`: {reason}")]
+    InvalidBackend { backend: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
     InvalidFunction {
         function: FunctionId,
@@ -584,9 +600,16 @@ pub struct Registry {
     /// Declared capabilities, per extension, in declaration order.
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
     resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
+    backends: BTreeMap<String, crate::inference::RegisteredBackend>,
 }
 
 impl Registry {
+    /// The inference backends of every loaded extension, as a run hands
+    /// them to nodes (ADR 0047).
+    pub fn inference_backends(&self) -> crate::inference::InferenceBackends {
+        crate::inference::InferenceBackends::new(self.backends.clone())
+    }
+
     /// A registry with nothing loaded — not even the core types.
     pub fn empty() -> Self {
         Self::default()
@@ -771,6 +794,49 @@ impl Registry {
                 });
             }
             staged.conversions.insert(key, conversion);
+        }
+        for backend in registrar.backends {
+            let description = crate::inference::contained("describe", || backend.describe())
+                .map_err(|e| RegistryError::InvalidBackend {
+                    backend: "?".into(),
+                    reason: e.message,
+                })?;
+            let id = description.id.clone();
+            let namespace = manifest.id.as_str().split('.').next().unwrap_or_default();
+            let well_formed = id.split('.').all(|part| {
+                !part.is_empty()
+                    && part
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            });
+            if !well_formed || !id.starts_with(&format!("{namespace}.")) {
+                return Err(RegistryError::InvalidBackend {
+                    backend: id,
+                    reason: format!(
+                        "a backend of extension `{}` is named `{namespace}.…` in lowercase words",
+                        manifest.id
+                    ),
+                });
+            }
+            if description.formats.is_empty() {
+                return Err(RegistryError::InvalidBackend {
+                    backend: id,
+                    reason: "a backend reads at least one model format".into(),
+                });
+            }
+            if staged.backends.contains_key(&id) {
+                return Err(RegistryError::InvalidBackend {
+                    backend: id,
+                    reason: "a backend of this id is already registered".into(),
+                });
+            }
+            staged.backends.insert(
+                id,
+                crate::inference::RegisteredBackend {
+                    description,
+                    backend,
+                },
+            );
         }
         for tool in registrar.agent_tools {
             if let Some(reason) = tool.problem(manifest.id.as_str()) {

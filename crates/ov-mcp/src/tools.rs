@@ -119,7 +119,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Lists catalog entries of one kind, optionally filtered by words (all must occur in id, name or description; id matches rank first), node category or extension; paginated and deterministic.",
             object(
                 json!({
-                    "kind": {"type": "string", "enum": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities"]},
+                    "kind": {"type": "string", "enum": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities", "backends"]},
                     "query": {"type": "string"},
                     "category": {"type": "string", "description": "Node category, e.g. `Regions`."},
                     "extension": {"type": "string", "description": "Extension id, e.g. `openvision.std`."},

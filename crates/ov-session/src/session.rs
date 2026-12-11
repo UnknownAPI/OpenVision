@@ -49,6 +49,9 @@ pub struct Catalog {
     /// inference backend …), available or not, with the node types that
     /// come with each.
     pub capabilities: Vec<CatalogCapability>,
+    /// Inference backends (ADR 0047), with their availability and devices
+    /// as discovered when the catalog was made.
+    pub backends: Vec<ov_core::BackendReport>,
 }
 
 /// A declared capability with the extension that declared it.
@@ -882,6 +885,7 @@ impl Session {
                     extension: extension.clone(),
                 })
                 .collect(),
+            backends: self.registry.inference_backends().reports(),
         }
     }
 

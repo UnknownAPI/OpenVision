@@ -28,6 +28,7 @@ fn workspace(name: &str) -> PathBuf {
         "precision-measurement",
         "industrial-inspection",
         "tensors",
+        "inference",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -2216,4 +2217,32 @@ fn an_agent_inspects_saves_and_reloads_a_tensor() {
         loaded.to_string().contains("\"shape\":[1,3,4,4]"),
         "{loaded}"
     );
+}
+
+/// An agent discovers the inference backends and their devices, runs a
+/// model through the generic node, and learns why an unavailable device
+/// fails instead of falling back.
+#[test]
+fn an_agent_discovers_backends_and_runs_a_model() {
+    let root = workspace("inference");
+    let mut s = service(&root, Permission::Write);
+    let found = call(&mut s, "search_catalog", json!({"kind": "backends"}));
+    let text = found.to_string();
+    assert!(text.contains("example.reference"), "{text}");
+    assert!(text.contains("example-accelerator:0"), "{text}");
+    let doc = open(&mut s, "inference/reference_inference.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let totals = run["outputs"]["totals"].to_string();
+    assert!(
+        totals.contains("322.5") && totals.contains("655.5"),
+        "{totals}"
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"device": "example-accelerator:0"}}),
+    );
+    assert_eq!(run["status"], "failed", "{run}");
+    assert!(run.to_string().contains("device-unavailable"), "{run}");
 }

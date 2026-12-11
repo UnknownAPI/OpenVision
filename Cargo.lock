@@ -2456,10 +2456,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
+name = "ov-ai"
+version = "0.1.0"
+dependencies = [
+ "ov-core",
+ "ov-ext-example",
+]
+
+[[package]]
 name = "ov-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "ov-ai",
  "ov-codes",
  "ov-core",
  "ov-engine",
@@ -2494,6 +2503,7 @@ dependencies = [
 name = "ov-desktop"
 version = "0.1.0"
 dependencies = [
+ "ov-ai",
  "ov-codes",
  "ov-core",
  "ov-ext-example",
@@ -2540,6 +2550,7 @@ dependencies = [
 name = "ov-mcp"
 version = "0.1.0"
 dependencies = [
+ "ov-ai",
  "ov-codes",
  "ov-core",
  "ov-engine",
@@ -2569,6 +2580,7 @@ dependencies = [
 name = "ov-session"
 version = "0.1.0"
 dependencies = [
+ "ov-ai",
  "ov-codes",
  "ov-core",
  "ov-engine",

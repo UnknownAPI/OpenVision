@@ -41,6 +41,13 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// List the inference backends with their availability, formats and
+    /// devices (ADR 0047). Runs nothing.
+    Backends {
+        /// Print machine-readable JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// List the registered types.
     Types {
         /// Print machine-readable JSON.
@@ -315,6 +322,7 @@ impl Command {
     fn json(&self) -> bool {
         match self {
             Command::Nodes { json }
+            | Command::Backends { json }
             | Command::Types { json }
             | Command::Functions { json }
             | Command::Inspect { json, .. }
@@ -422,6 +430,7 @@ fn build_registry() -> Result<Registry, Failure> {
     registry.load(&ov_ext_example::ExampleSpatialExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
+    registry.load(&ov_ai::AiExtension)?;
     Ok(registry)
 }
 
@@ -430,6 +439,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
     match command {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Types { json } => types(&registry, json),
+        Command::Backends { json } => backends(&registry, json),
         Command::Functions { json } => functions(&registry, json),
         Command::Inspect {
             workflow,
@@ -883,6 +893,48 @@ fn function_entries(registry: &Registry) -> Vec<FunctionEntry<'_>> {
         .collect()
 }
 
+fn backends(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
+    let reports = registry.inference_backends().reports();
+    if json {
+        #[derive(Serialize)]
+        struct Output {
+            backends: Vec<ov_core::BackendReport>,
+        }
+        print_json("openvision.backends", &Output { backends: reports })?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    if reports.is_empty() {
+        println!("No inference backend is registered.");
+    }
+    for r in reports {
+        let d = &r.description;
+        let state = match &r.availability {
+            ov_core::Availability::Available { detail } => format!("available ({detail})"),
+            ov_core::Availability::Unavailable { reason } => format!("unavailable: {reason}"),
+        };
+        println!("{} {} — {} [{state}]", d.id, d.version, d.name);
+        for f in &d.formats {
+            println!("    format {} ({})", f.format, f.suffixes.join(", "));
+        }
+        for device in &r.devices {
+            println!(
+                "    device {} — {}{}",
+                device.id,
+                device.name,
+                if device.available {
+                    String::new()
+                } else {
+                    format!(" (unavailable: {})", device.detail)
+                }
+            );
+        }
+        for l in &d.limitations {
+            println!("    limitation: {l}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
 fn types(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
     if json {
         #[derive(Serialize)]
@@ -1137,6 +1189,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             operations: Vec<ov_engine::OperationDescription>,
             agent_tools: Vec<ov_core::AgentToolDescription>,
             capabilities: Vec<CapabilityEntry<'a>>,
+            backends: Vec<ov_core::BackendReport>,
         }
         #[derive(Serialize)]
         struct CapabilityEntry<'a> {
@@ -1167,6 +1220,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                         extension,
                     })
                     .collect(),
+                backends: registry.inference_backends().reports(),
             },
         )?;
         return Ok(ExitCode::SUCCESS);

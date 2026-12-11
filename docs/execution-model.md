@@ -274,6 +274,15 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `not-on-host`, `device-error` | invalid_input | tensor element access, device buffers | the elements live on a backend's device; copying them failed |
 | `invalid-quantization`, `invalid-tensor-placement` | invalid_input | `std.tensor.quantize`/`dequantize`, `Tensor::with_quantization`/`with_placement` | scale not positive and finite, zero point outside the type; placement axes not two distinct axes |
 | `invalid-npy`, `invalid-tensor-file`, `tensor-not-found` | invalid_input / io | `core.tensor.load`, `Tensor::from_npy`, resource inspection | a malformed `.npy` or `*.ovtensor.json` file, or none |
+| `unknown-backend`, `no-backend-for-format`, `backend-unavailable` | invalid_input | `ai.infer`, `ai.model.inspect`, `ai.model.load` (format from the suffix) | the named backend is not registered; no registered backend reads the model's format; the backend (or every backend for the format) reports itself unavailable, with its reason (ADR 0047) |
+| `device-unavailable` | invalid_input | `ai.infer` | the device does not exist or is not usable now; nothing falls back to another device |
+| `model-not-found`, `model-unreadable`, `model-too-large` | io / invalid_input | `ai.model.load` | the model file is missing, not a readable regular file, or larger than 2 GiB |
+| `external-data-refused` | invalid_input | model reading and backends (`ModelArtifact::companion`) | a model asked for a file outside its folder (a directory, `..`, an absolute path), or through a symbolic link |
+| `invalid-model`, `unsupported-model`, `unsupported-operator` | invalid_input | backends through `ai.model.inspect` and `ai.infer` | the model file is malformed; it is not one the backend runs, or uses a type tensors cannot hold; it uses an operation the backend does not have |
+| `missing-model-input`, `unexpected-input`, `input-mismatch` | invalid_input | `ai.infer` (`ModelSchema::check_inputs`) | an input of the model is not given; a tensor the model has no input for; an element type, rank, fixed or symbolic dimension does not match |
+| `unexpected-output` | invalid_input | `ai.infer` (`ModelSchema::check_outputs`) | the backend returned something other than the model declares |
+| `inference-failed`, `out-of-memory`, `backend-panicked` | invalid_input | backends | the runtime failed; a device ran out of memory; a backend panicked during discovery or inspection (contained) |
+| `missing-tensor`, `duplicate-name`, `invalid-options` | invalid_input | `ai.tensor_map.*`, `ai.infer` | no tensor of that name; a name given twice; a negative thread count |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (18 rows updated: M6.5-A done headless, acquisition of ONNX Runtime partial).
+6.5 (32 rows updated: M6.5-A and M6.5-B done headless, ONNX Runtime acquisition partial).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -177,12 +177,19 @@ Done so far:
   `examples/tensors` (suite added to CLAUDE.md and CI); CLI and MCP
   tests; `tensor_bench` in docs/benchmark-results.md. The desktop shows a
   one-line tensor summary (`formatTensor`); no desktop scenario yet.
+- **M6.5-B, backend SDK** (ADR 0047, docs/inference.md, SDK 0.7.0):
+  `ov_core::inference` (backend and session traits, `ModelArtifact` with a
+  confined companion reader, `ModelSchema` input/output checks, discovery
+  contained against panics); registry and `ExecContext::inference_backends`
+  (the engine passes the plan's set on, as with overlays); new crate
+  `ov-ai` (`openvision.ai`: `ai.model.load`, `ai.model.inspect`,
+  `ai.tensor_map.*`, `ai.infer` with a 4-session cache per node, no device
+  fallback); `example.reference` backend in the example extension (not a
+  neural network); `ov backends`, `Catalog::backends`, MCP kind
+  `backends`; `examples/inference` (suite in CLAUDE.md and CI).
 
 Next, in order:
-1. ADR 0047 (backend SDK in `ov-core`, model-dependent ports through a
-   tensor map plus generated typed functions) and M6.5-B, with the example
-   extension's deterministic test backend as proof.
-2. ADR 0048 (ONNX Runtime through `ort` 2.0.0-rc.15 with `load-dynamic`,
+1. ADR 0048 (ONNX Runtime through `ort` 2.0.0-rc.15 with `load-dynamic`,
    no download at build or run time; library from a pinned, checksummed
    manifest) and M6.5-C; then Linux and macOS archives through CI.
 

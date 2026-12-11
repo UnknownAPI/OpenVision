@@ -1,0 +1,18 @@
+[package]
+name = "ov-ai"
+description = "AI inference for OpenVision: model values, tensor maps and the generic inference node over registered backends (ADR 0047). Depends on ov-core only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+
+[dev-dependencies]
+# Tests run the generic node against the example extension's reference
+# backend, through public contracts only.
+ov-ext-example = { path = "../../examples/extensions/ov-ext-example" }
+
+[lints]
+workspace = true

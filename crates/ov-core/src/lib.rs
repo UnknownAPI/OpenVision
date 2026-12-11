@@ -12,6 +12,7 @@ pub mod diagnostics;
 pub mod function;
 pub mod id;
 pub mod image;
+pub mod inference;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
@@ -39,6 +40,11 @@ pub use id::{
 };
 pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
+};
+pub use inference::{
+    Availability, BackendDescription, BackendReport, Cancellation, DeviceDescription, DeviceKind,
+    Dim, ExecutionInfo, InferenceBackend, InferenceBackends, InferenceError, InferenceSession,
+    ModelArtifact, ModelFormatSupport, ModelSchema, RegisteredBackend, SessionOptions, TensorSpec,
 };
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,

@@ -2142,3 +2142,26 @@ fn tensors_are_reported_compactly_and_exported_as_resources() {
     let mean: f64 = details["mean"].as_str().unwrap().parse().unwrap();
     assert!((mean - (-4950.0 / 12240.0)).abs() < 1e-6, "{mean}");
 }
+
+// ------------------------------------------------------------- inference
+
+/// `ov backends` lists the registered inference backends with their
+/// formats, availability and devices, and runs nothing (ADR 0047).
+#[test]
+fn backends_are_listed_with_their_devices() {
+    let output = ov(&["backends", "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.backends");
+    let reference = report["backends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == "example.reference")
+        .unwrap();
+    assert_eq!(reference["availability"]["state"], "available");
+    assert_eq!(reference["formats"][0]["suffixes"][0], ".exmodel.json");
+    assert_eq!(reference["devices"][1]["available"], false);
+    let text = ov(&["backends"]);
+    assert!(String::from_utf8_lossy(&text.stdout).contains("example.reference"));
+}

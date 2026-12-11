@@ -37,6 +37,53 @@
       "title": "Describe an annulus"
     }
   ],
+  "backends": [
+    {
+      "availability": {
+        "detail": "built in (pure Rust)",
+        "state": "available"
+      },
+      "description": "Runs example.program files: a few elementwise and reduction steps on f32 tensors. A deterministic proof of the backend contract, not neural-network inference.",
+      "devices": [
+        {
+          "available": true,
+          "detail": "",
+          "id": "cpu",
+          "kind": "cpu",
+          "name": "This process"
+        },
+        {
+          "available": false,
+          "detail": "no such hardware exists; declared to exercise device selection",
+          "id": "example-accelerator:0",
+          "kind": "npu",
+          "name": "Example accelerator"
+        }
+      ],
+      "dynamic_batch": true,
+      "dynamic_shapes": true,
+      "element_types": [
+        "f32"
+      ],
+      "formats": [
+        {
+          "format": "example.program",
+          "suffixes": [
+            ".exmodel.json"
+          ]
+        }
+      ],
+      "id": "example.reference",
+      "limitations": [
+        "f32 only",
+        "four operations: add, multiply, relu, sum_last"
+      ],
+      "name": "Example reference interpreter",
+      "quantized_models": false,
+      "remote": false,
+      "version": "1.0.0"
+    }
+  ],
   "capabilities": [
     {
       "available": false,
@@ -261,7 +308,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 6,
+        "minor": 7,
         "patch": 0
       },
       "version": {
@@ -277,7 +324,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 6,
+        "minor": 7,
         "patch": 0
       },
       "version": {
@@ -293,12 +340,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 6,
+        "minor": 7,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 6,
+        "minor": 7,
         "patch": 0
       }
     },
@@ -309,7 +356,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 6,
+        "minor": 7,
         "patch": 0
       },
       "version": {

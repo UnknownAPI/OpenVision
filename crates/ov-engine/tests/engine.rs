@@ -1592,3 +1592,134 @@ fn a_debug_run_keeps_every_diagnostic_output() {
     );
     assert_eq!(text(&report, "level"), "full");
 }
+
+// ------------------------------------------------------------- inference
+
+/// A backend that reads `test.fmt` models and is never run: the engine
+/// only hands it to nodes (ADR 0047).
+struct EchoBackend;
+
+impl ov_core::InferenceBackend for EchoBackend {
+    fn describe(&self) -> ov_core::BackendDescription {
+        ov_core::BackendDescription {
+            id: "test.echo".into(),
+            name: "Echo".into(),
+            version: "1".into(),
+            description: String::new(),
+            formats: vec![ov_core::ModelFormatSupport {
+                format: "test.fmt".into(),
+                suffixes: vec![".fmt".into()],
+            }],
+            element_types: vec![],
+            dynamic_shapes: false,
+            dynamic_batch: false,
+            quantized_models: false,
+            remote: false,
+            limitations: vec![],
+        }
+    }
+    fn availability(&self) -> ov_core::Availability {
+        ov_core::Availability::Available {
+            detail: String::new(),
+        }
+    }
+    fn devices(&self) -> Vec<ov_core::DeviceDescription> {
+        Vec::new()
+    }
+    fn inspect(
+        &self,
+        _: &ov_core::ModelArtifact,
+    ) -> Result<ov_core::ModelSchema, ov_core::InferenceError> {
+        Ok(ov_core::ModelSchema::default())
+    }
+    fn prepare(
+        &self,
+        _: &ov_core::ModelArtifact,
+        _: &ov_core::SessionOptions,
+    ) -> Result<Box<dyn ov_core::InferenceSession>, ov_core::InferenceError> {
+        Err(ov_core::InferenceError::new(
+            "inference-failed",
+            "never prepared",
+        ))
+    }
+}
+
+struct BackendExtension;
+
+impl Extension for BackendExtension {
+    fn manifest(&self) -> ExtensionManifest {
+        ExtensionManifest {
+            id: ExtensionId::from_static("test.backends"),
+            name: "Backend test".into(),
+            version: Version::new(1, 0, 0),
+            sdk_version: SDK_VERSION,
+            license: "Apache-2.0".into(),
+            description: String::new(),
+        }
+    }
+
+    fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+        registrar.register_inference_backend(std::sync::Arc::new(EchoBackend));
+        registrar.register_node(
+            NodeDefinition::new(
+                NodeTypeId::from_static("test.backends.select"),
+                "Select backend",
+            )
+            .with_output(OutputDefinition::new(port("id"), "Id", core_types::STRING)),
+            stateless(|ctx: &mut ExecContext<'_>| {
+                let id = ctx
+                    .inference_backends()
+                    .select("", "test.fmt")
+                    .map(|b| b.description.id.clone())
+                    .map_err(|e| NodeError::invalid_input(e.message).with_code(e.code))?;
+                ctx.set_output("id", Value::from(id))
+            }),
+        );
+        Ok(())
+    }
+}
+
+/// Nodes reach the inference backends of the registry the workflow was
+/// compiled with, through the context, and nothing else: the engine names
+/// no backend. A backend registered under another extension's namespace is
+/// refused.
+#[test]
+fn nodes_see_the_inference_backends_of_their_registry() {
+    let text = r#"{
+      "format": "openvision.workflow", "format_version": 5, "name": "Backends",
+      "outputs": { "id": { "type": "core.string", "source": { "node": "pick", "port": "id" } } },
+      "nodes": { "pick": { "type": "test.backends.select", "type_version": 1 } }
+    }"#;
+    let workflow = Workflow::from_json(text).unwrap();
+    let mut with = registry();
+    with.load(&BackendExtension).unwrap();
+    let plan = compile(&workflow, &with).plan.unwrap();
+    let report = Executor::new(plan)
+        .unwrap()
+        .run(&no_inputs(), &RunOptions::default());
+    assert_eq!(output(&report, "id").to_string(), "\"test.echo\"");
+    assert_eq!(
+        with.inference_backends().reports()[0].description.id,
+        "test.echo"
+    );
+
+    struct Squatter;
+    impl Extension for Squatter {
+        fn manifest(&self) -> ExtensionManifest {
+            ExtensionManifest {
+                id: ExtensionId::from_static("other.thing"),
+                name: "Squatter".into(),
+                version: Version::new(1, 0, 0),
+                sdk_version: SDK_VERSION,
+                license: "Apache-2.0".into(),
+                description: String::new(),
+            }
+        }
+        fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+            registrar.register_inference_backend(std::sync::Arc::new(EchoBackend));
+            Ok(())
+        }
+    }
+    let err = registry().load(&Squatter).unwrap_err();
+    assert!(matches!(err, RegistryError::InvalidBackend { .. }), "{err}");
+}
