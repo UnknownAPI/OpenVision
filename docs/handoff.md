@@ -174,7 +174,7 @@ awaiting the owner, docs/m6.5-acceptance-review.md).
 - The tracking table is in docs/m6.5-acceptance-review.md, "Real-world
   showcase corrections".
 - Each correction was verified independently by the showcase session (its
-  `reports/verification/<commit>/`), except D5 and the G12 fix of a6ae96b.
+  `reports/verification/<commit>/`), D5 and the G12 fix in a2e0bfc.
 - The roadmap's M6.5 rows were reconciled with the 25 commits after the
   M6.5-M review: those commits had not updated it.
 - Next: the final regression (row 98), CI on the final head (row 99), the

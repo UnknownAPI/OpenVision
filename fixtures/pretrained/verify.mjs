@@ -49,9 +49,13 @@ function ensureTract() {
 }
 
 /** Creates a model resource with the Model Manager's operation (`ov resource create`). */
-function modelResource(source, to, options) {
+function modelResource(source, to, { preset, ...options }) {
   mkdirSync(dirname(to), { recursive: true });
-  const out = run(ov, ['resource', 'create', source, '--to', to, '--overwrite', '--json', '--options', JSON.stringify(options)]);
+  // Pre- and postprocessing are checked formats since ADR 0058: they come
+  // from the preset that records each model's conventions.
+  const args = ['resource', 'create', source, '--to', to, '--overwrite', '--json', '--options', JSON.stringify(options)];
+  if (preset) args.push('--preset', preset);
+  const out = run(ov, args);
   return JSON.parse(out);
 }
 
@@ -174,8 +178,7 @@ function classification() {
     labels_file: 'synset.txt',
     licence: 'apache-2.0 (repository metadata); original weights BSD-2-Clause (DeepScale)',
     training_data: 'ImageNet-1k',
-    preprocessing: { layout: 'NCHW', channels: 'BGR', range: '0-255', mean: CAFFE.mean, std: CAFFE.std, size: [224, 224], resize: 'centred square crop, area' },
-    postprocessing: { output: 'softmaxout_1', activation: 'none (the model ends with Softmax)' },
+    preset: 'imagenet_caffe',
   };
   const f32 = join(cache, 'resources', 'squeezenet', '1.0.0', 'squeezenet.ovmodel.json');
   const q8 = join(cache, 'resources', 'squeezenet-int8', '1.0.0', 'squeezenet_int8.ovmodel.json');
@@ -265,8 +268,7 @@ function detection() {
       labels_file: 'coco_labels.txt',
       licence: 'apache-2.0 (repository metadata; model card says MIT); TensorFlow Object Detection API, Apache-2.0',
       training_data: 'COCO 2017 (annotations CC BY 4.0, images under Flickr terms)',
-      preprocessing: { layout: 'NHWC', element: 'u8', channels: 'RGB', size: 'any (resized inside the model)' },
-      postprocessing: { boxes: 'detection_boxes [top, left, bottom, right] normalised', classes: 'COCO category id', nms: 'inside the model' },
+      preset: 'ssd_tensorflow',
     });
     check(task, `${variant} model resource with 91 labels`, created.summary.details.labels === '91', {});
     resources[variant] = to;
@@ -405,8 +407,7 @@ function segmentation() {
       labels_file: 'voc_classes.txt',
       licence: 'apache-2.0 (repository metadata; model card says MIT); torchvision weights, BSD-3-Clause',
       training_data: 'COCO 2017 subset with the 20 Pascal VOC categories',
-      preprocessing: { layout: 'NCHW', channels: 'RGB', mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], size: 'any' },
-      postprocessing: { output: 'out', scores: 'logits at the input resolution' },
+      preset: 'fcn_torchvision',
     });
     check(task, `${variant} model resource with 21 labels`, created.summary.details.labels === '21', {});
     resources[variant] = to;
@@ -578,8 +579,7 @@ function ocr() {
     task: 'ocr',
     labels_file: 'dict.txt',
     licence: 'Apache-2.0 (PaddleOCR)',
-    preprocessing: { layout: 'NCHW', channels: 'BGR', height: 48, resize: 'bilinear, aspect kept', normalise: '(v/255 - 0.5)/0.5', pad: 'right, 0, to at least 320' },
-    postprocessing: { output: 'fetch_name_0', decoding: 'greedy CTC, blank 0, dictionary then space' },
+    preset: 'ppocr_recognition',
   });
   const workflowAlphabet = JSON.parse(readFileSync(workflow, 'utf8')).nodes.decode.inputs.alphabet.const;
   check(task, 'model resource and workflow alphabet match the model dictionary', created.summary.details.labels === String(dict.length) && workflowAlphabet === alphabet.join(''), {
