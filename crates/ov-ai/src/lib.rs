@@ -35,6 +35,7 @@ pub const SESSION_CACHE: usize = 4;
 pub const DEVICE_POLICY: TypeId = TypeId::from_static("ai.device_policy");
 
 pub mod anomaly;
+pub mod check;
 pub mod overlay;
 pub mod post;
 pub mod preprocess;

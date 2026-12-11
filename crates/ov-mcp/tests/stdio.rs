@@ -440,3 +440,64 @@ async fn a_client_runs_inference_and_inspects_a_tensor_over_stdio() {
     assert!(failed.to_string().contains("device-unavailable"));
     client.cancel().await.unwrap();
 }
+
+/// A model imported and used over the protocol (ADR 0057): an MCP client
+/// creates a model resource from a model file (identity, version,
+/// provenance, its external data copied and recorded), inspects it, and a
+/// workflow that pins that exact version and checksum runs it; asking for
+/// another version is a failed run with its code, never another model.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_imports_a_model_and_a_workflow_uses_that_exact_version_over_stdio() {
+    let root = workspace("model-import");
+    std::fs::create_dir_all(root.join("inference/models")).unwrap();
+    let client = connect(&root, &["--profile", "write"]).await;
+    let options = json!({"id": "example.affine", "version": "1.0.0", "task": "custom",
+        "licence": "Apache-2.0", "source": "OpenVision"});
+    let created = call(
+        &client,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json",
+               "path": "inference/models/affine.ovmodel.json", "options": options}),
+    )
+    .await;
+    let created = structured(&created).clone();
+    assert_eq!(
+        created["summary"]["details"]["version"], "1.0.0",
+        "{created}"
+    );
+    assert_eq!(created["files"].as_array().unwrap().len(), 3, "{created}");
+    let inspected = call(
+        &client,
+        "inspect_resource",
+        json!({"path": "inference/models/affine.ovmodel.json"}),
+    )
+    .await;
+    assert_eq!(
+        structured(&inspected)["summary"]["checksum"],
+        created["summary"]["checksum"]
+    );
+    let opened = call(
+        &client,
+        "open_workflow",
+        json!({"path": "inference/use_model.ovflow.json"}),
+    )
+    .await;
+    let doc = structured(&opened)["document"].as_str().unwrap().to_owned();
+    let run = call(&client, "run_workflow", json!({"document": doc})).await;
+    let run = structured(&run).clone();
+    assert_eq!(run["status"], "completed", "{run}");
+    assert!(run.to_string().contains("322.5"), "{run}");
+    let other = call(
+        &client,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"version": "2.0.0"}}),
+    )
+    .await;
+    let other = structured(&other).clone();
+    assert_eq!(other["status"], "failed", "{other}");
+    assert!(
+        other.to_string().contains("model-version-mismatch"),
+        "{other}"
+    );
+    client.cancel().await.unwrap();
+}

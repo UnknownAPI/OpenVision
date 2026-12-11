@@ -180,6 +180,13 @@ and `a_gpu_session_runs_every_node_on_the_gpu_or_is_refused`:
   which), so with the fallback disabled the session is refused. These
   models do **not** run on this GPU through OpenVision.
 - An unknown device (`webgpu:9`) is `device-unavailable`.
+- Before building a workflow for a device, ask whether a model runs
+  there without running it: `ov backends --check <model> --device webgpu:0`
+  prepares a session on exactly that device (exit 0 yes with the
+  provider, 1 no with the code, 2 not answerable). On this machine it
+  answers yes for SqueezeNet f32 and its feature extractor and
+  `device-unsupported-model` for the seven other pretrained resources,
+  as above.
 - **Not verified:** other GPUs and drivers, Linux (Vulkan) and macOS,
   the CUDA plugin (no NVIDIA hardware), packaging the plugin.
 

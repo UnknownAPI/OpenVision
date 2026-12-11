@@ -2166,6 +2166,43 @@ fn backends_are_listed_with_their_devices() {
     assert!(String::from_utf8_lossy(&text.stdout).contains("example.reference"));
 }
 
+/// `ov backends --check` answers whether a model can run on a device
+/// without running it: yes (0) with the device, provider and the schema
+/// read there; no (1) with the code of the refusal (a device that is not
+/// available, no fallback); not answerable (2) for a missing or changed
+/// model.
+#[test]
+fn a_model_is_checked_against_a_device() {
+    let model = repo("examples/inference/models/affine.ovmodel.json");
+    let model = model.to_str().unwrap();
+    let output = ov(&["backends", "--check", model, "--json"]);
+    let answer = stdout_json(&output);
+    assert_eq!(output.status.code(), Some(0), "{answer:#}");
+    assert_eq!(answer["schema"], "openvision.model-check");
+    assert_eq!(answer["compatible"], true);
+    assert_eq!(answer["backend"], "example.reference");
+    assert_eq!(answer["device"], "cpu");
+    assert_eq!(answer["version"], "1.0.0");
+    assert_eq!(answer["model_schema"]["inputs"][0]["name"], "x");
+    let output = ov(&[
+        "backends",
+        "--check",
+        model,
+        "--device",
+        "example-accelerator:0",
+        "--json",
+    ]);
+    let answer = stdout_json(&output);
+    assert_eq!(output.status.code(), Some(1), "{answer:#}");
+    assert_eq!(answer["compatible"], false);
+    assert_eq!(answer["code"], "device-unavailable");
+    let missing = repo("examples/inference/models/none.ovmodel.json");
+    let output = ov(&["backends", "--check", missing.to_str().unwrap(), "--json"]);
+    let answer = stdout_json(&output);
+    assert_eq!(output.status.code(), Some(2), "{answer:#}");
+    assert_eq!(answer["error"]["code"], "resource-not-found");
+}
+
 /// Diagnostic levels never change what a model computes: the published
 /// outputs of an inference run are identical with diagnostics off,
 /// summary and full (ADR 0045, M6.5 row 87).

@@ -42,11 +42,23 @@ enum Command {
         json: bool,
     },
     /// List the inference backends with their availability, formats and
-    /// devices (ADR 0047). Runs nothing.
+    /// devices (ADR 0047). Runs nothing. With `--check`: whether a model
+    /// (a model file or `*.ovmodel.json`) can run on a device, without
+    /// running it — read and verified, a session prepared on exactly that
+    /// device (exit 0 yes, 1 no with its code, 2 not answerable).
     Backends {
         /// Print machine-readable JSON.
         #[arg(long)]
         json: bool,
+        /// A model file or model resource to check.
+        #[arg(long, value_name = "MODEL")]
+        check: Option<PathBuf>,
+        /// The device to check it on (`ov backends` lists them).
+        #[arg(long, default_value = "cpu", requires = "check")]
+        device: String,
+        /// The backend; empty: the first available one that reads the model.
+        #[arg(long, default_value = "", requires = "check")]
+        backend: String,
     },
     /// Call an agent tool of an extension (`ov nodes --json` lists them):
     /// a pure operation from JSON arguments to a JSON result, the same as
@@ -400,7 +412,7 @@ impl Command {
     fn json(&self) -> bool {
         match self {
             Command::Nodes { json }
-            | Command::Backends { json }
+            | Command::Backends { json, .. }
             | Command::Tensor { json, .. }
             | Command::Types { json }
             | Command::Functions { json }
@@ -591,7 +603,13 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
     match command {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Types { json } => types(&registry, json),
-        Command::Backends { json } => backends(&registry, json),
+        Command::Backends {
+            json,
+            check: Some(model),
+            device,
+            backend,
+        } => check_model(&registry, &model, &backend, &device, json),
+        Command::Backends { json, .. } => backends(&registry, json),
         Command::Tensor {
             file,
             index,
@@ -1271,6 +1289,42 @@ fn tool(registry: &Registry, id: &str, args: &str) -> Result<ExitCode, Failure> 
     }
     print_json("openvision.tool-result", &Output { tool: id, result })?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn check_model(
+    registry: &Registry,
+    model: &std::path::Path,
+    backend: &str,
+    device: &str,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let answer = ov_ai::check::check_model(model, backend, device, &registry.inference_backends())
+        .map_err(|e| Failure::new(e.code, e.message))?;
+    let compatible = answer["compatible"] == true;
+    if json {
+        print_json("openvision.model-check", &answer)?;
+    } else if compatible {
+        println!(
+            "{} runs on {} ({}) with {} {}",
+            model.display(),
+            answer["device"].as_str().unwrap_or_default(),
+            answer["provider"].as_str().unwrap_or("no provider named"),
+            answer["backend"].as_str().unwrap_or_default(),
+            answer["backend_version"].as_str().unwrap_or_default(),
+        );
+    } else {
+        println!(
+            "{} does not run on {device}: {} ({})",
+            model.display(),
+            answer["message"].as_str().unwrap_or_default(),
+            answer["code"].as_str().unwrap_or_default(),
+        );
+    }
+    Ok(if compatible {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 fn backends(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {

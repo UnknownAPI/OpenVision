@@ -76,6 +76,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov resource inspect <file> --json` | `openvision.resource-inspect` |
 | `ov resource formats --json` | `openvision.resource-formats` |
 | `ov backends --json` | `openvision.backends` ([ADR 0047](adr/0047-inference-backends.md)) |
+| `ov backends --check <model> [--device D] [--backend B] --json` | `openvision.model-check`: `compatible`, backend, device, provider, notes and `model_schema`, or `code` and `message`; exit 0 yes, 1 no, 2 not answerable (ADR 0060) |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 
 All at version 1.
