@@ -6207,6 +6207,37 @@
             "type": "core.float"
           },
           {
+            "default": null,
+            "description": "How far the found centre may be from the expected one (frame of the expected shape); none: the search length. Farther is `implausible_center`.",
+            "display_name": "Maximum Centre Offset",
+            "id": "max_center_offset",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "How much the radius (each semi-axis) may differ from the expected one; none: half the search length. More is `implausible_size`.",
+            "display_name": "Maximum Size Deviation",
+            "id": "max_size_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 0.0,
+            "description": "Fraction of calipers (0 to 1) that must give an inlier edge; less is `insufficient_support`.",
+            "display_name": "Minimum Support",
+            "id": "min_support",
+            "type": "core.float"
+          },
+          {
             "default": 10.0,
             "description": "Least gradient of an edge, gray levels per pixel.",
             "display_name": "Minimum Contrast",
@@ -6383,6 +6414,23 @@
             }
           },
           {
+            "description": "For diagnosis only: a fit of the points found implausible against the expected shape (Status says why). Never a result; absent otherwise.",
+            "display_name": "Rejected Fit",
+            "id": "rejected",
+            "type": {
+              "args": [
+                "std.circle"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Inlier edges ÷ calipers of the fit (before the plausibility checks); 0 without a fit.",
+            "display_name": "Support",
+            "id": "support",
+            "type": "core.float"
+          },
+          {
             "description": "",
             "display_name": "Edge Points",
             "id": "points",
@@ -6514,6 +6562,37 @@
             "description": "How far round the calipers go, degrees (0 to 360).",
             "display_name": "Sweep",
             "id": "sweep",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "How far the found centre may be from the expected one (frame of the expected shape); none: the search length. Farther is `implausible_center`.",
+            "display_name": "Maximum Centre Offset",
+            "id": "max_center_offset",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "How much the radius (each semi-axis) may differ from the expected one; none: half the search length. More is `implausible_size`.",
+            "display_name": "Maximum Size Deviation",
+            "id": "max_size_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 0.0,
+            "description": "Fraction of calipers (0 to 1) that must give an inlier edge; less is `insufficient_support`.",
+            "display_name": "Minimum Support",
+            "id": "min_support",
             "type": "core.float"
           },
           {
@@ -6693,6 +6772,23 @@
             }
           },
           {
+            "description": "For diagnosis only: a fit of the points found implausible against the expected shape (Status says why). Never a result; absent otherwise.",
+            "display_name": "Rejected Fit",
+            "id": "rejected",
+            "type": {
+              "args": [
+                "std.ellipse"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Inlier edges ÷ calipers of the fit (before the plausibility checks); 0 without a fit.",
+            "display_name": "Support",
+            "id": "support",
+            "type": "core.float"
+          },
+          {
             "description": "",
             "display_name": "Edge Points",
             "id": "points",
@@ -6802,6 +6898,25 @@
             "display_name": "Search Direction",
             "id": "direction",
             "type": "std.search_direction"
+          },
+          {
+            "default": null,
+            "description": "How far the found line may be from the expected one at the outer calipers; none: half the region's height. Farther is `outside_search_region`.",
+            "display_name": "Maximum Offset",
+            "id": "max_offset",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": 0.0,
+            "description": "Fraction of calipers (0 to 1) that must give an inlier edge; less is `insufficient_support`.",
+            "display_name": "Minimum Support",
+            "id": "min_support",
+            "type": "core.float"
           },
           {
             "default": 10.0,
@@ -6980,6 +7095,23 @@
             }
           },
           {
+            "description": "For diagnosis only: a fit of the points found implausible against the expected shape (Status says why). Never a result; absent otherwise.",
+            "display_name": "Rejected Fit",
+            "id": "rejected",
+            "type": {
+              "args": [
+                "std.line2d"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Inlier edges ÷ calipers of the fit (before the plausibility checks); 0 without a fit.",
+            "display_name": "Support",
+            "id": "support",
+            "type": "core.float"
+          },
+          {
             "description": "",
             "display_name": "Edge Points",
             "id": "points",
@@ -7096,6 +7228,18 @@
             "display_name": "Search Direction",
             "id": "direction",
             "type": "std.search_direction"
+          },
+          {
+            "default": null,
+            "description": "How far a side line may be from the expected side at its outer calipers (frame of the expected rectangle); none: half the search length. A side outside is `outside_search_region`.",
+            "display_name": "Maximum Offset",
+            "id": "max_offset",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
           },
           {
             "default": 10.0,
@@ -21344,6 +21488,26 @@
           "description": "Fewer points than Minimum Inliers lie within Inlier Distance.",
           "display_name": "Too Few Inliers",
           "id": "too_few_inliers"
+        },
+        {
+          "description": "Find tools: the fitted centre is farther from the expected one than Maximum Centre Offset. A good fit of the points is not a plausible feature.",
+          "display_name": "Implausible Centre",
+          "id": "implausible_center"
+        },
+        {
+          "description": "Find tools: the fitted radius or an axis differs from the expected one by more than Maximum Size Deviation.",
+          "display_name": "Implausible Size",
+          "id": "implausible_size"
+        },
+        {
+          "description": "Find tools: the fitted line leaves its search band (farther than Maximum Offset from the expected line at an outer caliper).",
+          "display_name": "Outside Search Region",
+          "id": "outside_search_region"
+        },
+        {
+          "description": "Find tools: fewer calipers than Minimum Support (a fraction) gave an inlier edge.",
+          "display_name": "Insufficient Support",
+          "id": "insufficient_support"
         }
       ]
     },
