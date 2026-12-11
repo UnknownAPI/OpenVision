@@ -171,6 +171,98 @@ pub fn slow_products(count: usize) -> Vec<u8> {
     )
 }
 
+/// A constructed brightness classifier — **not trained**: the image's mean
+/// `m` (GlobalAveragePool) gives the logits `(6 − 12m, 0, 12m − 6)` for the
+/// classes dark, medium and bright (MatMul and Add with fixed weights).
+/// Input `image` f32 `[1, 1, height, width]` (values 0 to 1), output
+/// `logits` f32 `[1, 3]`. For `m = 0.9`: logits `(−4.8, 0, 4.8)`.
+pub fn brightness_classifier() -> Vec<u8> {
+    model(
+        "brightness_classifier",
+        &[
+            node("GlobalAveragePool", &["image"], &["mean"], &[]),
+            node("Reshape", &["mean", "flat"], &["m"], &[]),
+            node("MatMul", &["m", "weights"], &["weighted"], &[]),
+            node("Add", &["weighted", "bias"], &["logits"], &[]),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+        )],
+        &[value_info("logits", dtype::FLOAT, &[D::N(1), D::N(3)])],
+        &[
+            initializer("flat", dtype::INT64, &[2], &i64s(&[1, 1])),
+            initializer("weights", dtype::FLOAT, &[1, 3], &f32s(&[-12.0, 0.0, 12.0])),
+            initializer("bias", dtype::FLOAT, &[3], &f32s(&[6.0, 0.0, -6.0])),
+        ],
+        17,
+    )
+}
+
+/// A constructed sliding-window detector — **not trained**: for a 64 × 64
+/// image (values 0 to 1) the score of each 16 × 16 window at a stride of 8
+/// is its mean intensity (AveragePool), and the boxes are the 49 windows
+/// `[8x, 8y, 8x + 16, 8y + 16]` in row-major order (a constant). Input
+/// `image` f32 `[1, 1, 64, 64]`; outputs `boxes` f32 `[49, 4]` and
+/// `scores` f32 `[49]`.
+pub fn window_detector() -> Vec<u8> {
+    let mut anchors = Vec::new();
+    for y in 0..7 {
+        for x in 0..7 {
+            let (x0, y0) = (8.0 * x as f32, 8.0 * y as f32);
+            anchors.extend([x0, y0, x0 + 16.0, y0 + 16.0]);
+        }
+    }
+    model(
+        "window_detector",
+        &[
+            node(
+                "AveragePool",
+                &["image"],
+                &["pooled"],
+                &[
+                    Attr::Ints("kernel_shape", vec![16, 16]),
+                    Attr::Ints("strides", vec![8, 8]),
+                ],
+            ),
+            node("Reshape", &["pooled", "flat"], &["scores"], &[]),
+            node("Identity", &["anchors"], &["boxes"], &[]),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::N(64), D::N(64)],
+        )],
+        &[
+            value_info("boxes", dtype::FLOAT, &[D::N(49), D::N(4)]),
+            value_info("scores", dtype::FLOAT, &[D::N(49)]),
+        ],
+        &[
+            initializer("flat", dtype::INT64, &[1], &i64s(&[49])),
+            initializer("anchors", dtype::FLOAT, &[49, 4], &f32s(&anchors)),
+        ],
+        17,
+    )
+}
+
+/// A 128 × 96 gray8 PGM: background 20, two 32 × 32 squares of 230 at
+/// (48, 32)–(80, 64) and (0, 64)–(32, 96).
+pub fn parts_image() -> Vec<u8> {
+    let (w, h) = (128usize, 96usize);
+    let mut px = vec![20u8; w * h];
+    for (x0, y0) in [(48, 32), (0, 64)] {
+        for y in y0..y0 + 32 {
+            for x in x0..x0 + 32 {
+                px[y * w + x] = 230;
+            }
+        }
+    }
+    let mut out = format!("P5\n{w} {h}\n255\n").into_bytes();
+    out.extend(px);
+    out
+}
+
 /// The files of `examples/onnx-inference`, by name.
 pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
     let (external, bias) = affine_sum_external();
@@ -179,6 +271,9 @@ pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
         ("affine_sum_external.onnx", external),
         ("affine_bias.bin", bias),
         ("mixed_types.onnx", mixed_types()),
+        ("brightness_classifier.onnx", brightness_classifier()),
+        ("window_detector.onnx", window_detector()),
+        ("parts.pgm", parts_image()),
     ]
 }
 

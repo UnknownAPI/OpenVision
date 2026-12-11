@@ -251,3 +251,53 @@ fn a_run_in_progress_is_terminated_when_cancelled() {
         "stopped after {elapsed:?}"
     );
 }
+
+#[test]
+fn the_constructed_classifier_and_detector_compute_what_their_graphs_say() {
+    let dir = folder("tasks");
+    let backend = OnnxBackend;
+    // Classifier: a uniform image of 0.9 has mean 0.9, logits (6 − 10.8, 0,
+    // 10.8 − 6) = (−4.8, 0, 4.8); any size (symbolic height and width).
+    let model = load(&dir, "classifier.onnx", &fixtures::brightness_classifier());
+    let mut session = backend.prepare(&model, &cpu(1)).unwrap();
+    let image = Tensor::from_host(&[1, 1, 6, 8], HostData::from(vec![0.9f32; 48])).unwrap();
+    let out = session
+        .run(
+            &BTreeMap::from([("image".into(), image)]),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+    let logits = values(&out["logits"]);
+    for (got, want) in logits.iter().zip([-4.8, 0.0, 4.8]) {
+        assert!((got - want).abs() < 1e-5, "{logits:?}");
+    }
+    // Detector: a 16 × 16 square of 1 at (24, 24) in a 64 × 64 image of 0.
+    // Window (3, 3) covers it exactly (1); the windows shifted by 8 along
+    // one axis cover half (0.5); diagonally a quarter (0.25).
+    let model = load(&dir, "detector.onnx", &fixtures::window_detector());
+    let mut session = backend.prepare(&model, &cpu(1)).unwrap();
+    let mut px = vec![0f32; 64 * 64];
+    for y in 24..40 {
+        for x in 24..40 {
+            px[y * 64 + x] = 1.0;
+        }
+    }
+    let image = Tensor::from_host(&[1, 1, 64, 64], HostData::from(px)).unwrap();
+    let out = session
+        .run(
+            &BTreeMap::from([("image".into(), image)]),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+    let scores = values(&out["scores"]);
+    assert_eq!(scores.len(), 49);
+    assert_eq!(scores[3 * 7 + 3], 1.0);
+    assert_eq!(
+        (scores[3 * 7 + 2], scores[2 * 7 + 3], scores[4 * 7 + 3]),
+        (0.5, 0.5, 0.5)
+    );
+    assert_eq!(scores[2 * 7 + 2], 0.25);
+    assert_eq!(scores[0], 0.0);
+    let boxes = values(&out["boxes"]);
+    assert_eq!(boxes[24 * 4..25 * 4], [24.0, 24.0, 40.0, 40.0]);
+}

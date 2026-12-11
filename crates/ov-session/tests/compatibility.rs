@@ -109,7 +109,9 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
     assert_eq!(
         checked,
         [
+            "classify_brightness.ovflow.json",
             "component_inspection.ovflow.json",
+            "detect_parts.ovflow.json",
             "dimensional_inspection.ovflow.json",
             "edge_localization.ovflow.json",
             "fixtured_inspection.ovflow.json",

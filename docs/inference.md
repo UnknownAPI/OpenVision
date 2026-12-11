@@ -147,6 +147,42 @@ and its external data, each with its SHA-256.
   values standing in for a detector) and maps the kept one back onto the
   drawn rectangle, centre (25, 18), worked out by hand.
 
+## Classification and detection (ADR 0051)
+
+- **`ai.classify`** decodes a score vector `[C]` (or `[1, C]`).
+  - The activation is applied only when asked: `none`, `softmax` or
+    `sigmoid`. `score_kind` records how the scores were made, and a
+    softmax value is not called calibrated.
+  - Modes: `multiclass` accepts the best class if it reaches its
+    threshold; `multilabel` accepts every class that does. Thresholds are
+    global or per class; top-K limits the list.
+  - `unknown` is a valid answer when nothing is accepted, distinct from a
+    failed inference.
+  - Results are `ai.class_score`: class id, label, score, rank, accepted,
+    score kind.
+- **`ai.detect`** turns boxes and scores into `ai.detection`s.
+  - Inputs: boxes `[N, 4]` in a format, and scores `[N]` with optional
+    classes, or class scores `[N, C]`.
+  - Steps: score threshold, kept classes, NMS (per class or across), a
+    maximum count.
+  - Each detection has a per-run index, class, label and score, and its
+    geometry in the source frame as standard types: a `std.polygon`, a
+    `std.point2d` centre and `std.rectangle` bounds. Crops, regions,
+    measurements and per-component loops take them unchanged.
+  - Model layouts (YOLO-style `[1, 4 + C, N]`, SSD-style) are rearranged
+    first with tensor nodes; no family is built in.
+- **Examples** with ONNX Runtime, in
+  [`examples/onnx-inference`](../examples/onnx-inference). Both models
+  are **constructed analytically, not trained**:
+  - `classify_brightness`: logits `(6 − 12m, 0, 12m − 6)` from the image
+    mean; dark at 0.96705 for `parts.pgm`, unknown at threshold 0.99;
+  - `detect_parts`: a sliding-window detector whose scores are 16 × 16
+    window means. It finds both squares of `parts.pgm` after a letterbox,
+    and maps their centres back to (64, 48) and (16, 80).
+
+  The expected values are worked out by hand. No claim about model
+  quality follows from them.
+
 ## Cancellation
 
 Each session says what it can do:

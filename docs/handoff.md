@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to E done headless; see the table).
+6.5 (M6.5-A to F done headless; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -208,11 +208,18 @@ Done so far:
   `pad`, `center_crop` composing the image placement; `ai.boxes.convert`,
   `ai.nms`, `ai.boxes.to_frame`, `ai.points.to_frame`, `ai.grid.to_image`;
   spatial tests (`crates/ov-ai/tests/spatial.rs`); `examples/preprocessing`.
+- **M6.5-F, classification and detection** (ADR 0051): `ai.classify`,
+  `ai.detect`, `ai.class_score`, `ai.detection`, activations and score
+  kinds; constructed ONNX models (`brightness_classifier`, `window_detector`
+  in `ov_onnx::fixtures`, not trained) with `classify_brightness` and
+  `detect_parts` examples.
 
 Next, in order:
-1. M6.5-F: classification and detection result types and decoders,
-   with a model that really runs (an ONNX graph constructed analytically,
-   documented as constructed, or a licensed pretrained model).
+1. M6.5-G: semantic and instance segmentation (masks and label maps from
+   output grids, instance masks, overlap policies), reusing masks, label
+   maps, blobs and contours.
+2. M6.5-H: anomaly maps, scores, regions; M6.5-I: keypoints, embeddings,
+   OCR.
 
 Unresolved for M6.5: `ort` is still a release candidate (built against
 API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime

@@ -358,6 +358,8 @@ jobs:
           . native/onnxruntime/env.sh
           cargo run -p ov-cli --features onnx -- backends
           cargo run -p ov-cli --features onnx -- test examples/onnx-inference/onnx_inference.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/classify_brightness.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/detect_parts.ovtest.json
 
   frontend:
     name: Frontend

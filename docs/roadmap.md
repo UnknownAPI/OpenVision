@@ -521,7 +521,8 @@ Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 (PR #5 merged with the owner's approval on 2026-12-11). Increments
 M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046), M6.5-B (backend
 SDK, ADR 0047), M6.5-C (ONNX Runtime, ADR 0048), M6.5-D (model
-resources, ADR 0049) and M6.5-E (pre- and postprocessing, ADR 0050). Statuses: not
+resources, ADR 0049), M6.5-E (pre- and postprocessing, ADR 0050) and
+M6.5-F (classification and detection, ADR 0051). Statuses: not
 started, partial, done (with the platforms verified), deferred with
 approval, deferred awaiting approval, blocked, unverified.
 
@@ -587,10 +588,10 @@ approval, deferred awaiting approval, blocked, unverified.
 | 58 | Model-specific interpretation does not rely on undocumented shape assumptions | done (headless) | Box formats, scales and offsets are explicit inputs of `ai.boxes.convert`; outputs are read by name from the model's schema; `ai.grid.to_image` and the decoders refuse tensors of other shapes (`invalid-shape`); no decoder guesses a layout |
 | 59 | Predictions map correctly into source-image coordinates | done (headless) | `ai.boxes.to_frame`, `ai.points.to_frame` and `ai.grid.to_image` map through the image placement into its frame (a fixture's too); `examples/preprocessing` maps the kept box onto the drawn rectangle (25, 18) exactly |
 | 60 | Spatial correctness is verified across representative preprocessing cases | done (headless) | `crates/ov-ai/tests/spatial.rs`: non-square and odd sizes, asymmetric letterbox, centre crop, region of interest, non-uniform resize, 30° rotation, stride-8 output grid; boxes found by thresholding the preprocessed pixels, never from the metadata. Several images per batch with separate placements: open question of ADR 0050 |
-| 61 | Multiclass classification is implemented | not started | |
-| 62 | Multi-label classification is supported through an appropriate decoder | not started | |
-| 63 | Object detection supports multiple structured detections | not started | |
-| 64 | Detection geometry is compatible with existing spatial tools | not started | |
+| 61 | Multiclass classification is implemented | done (headless) | `ai.classify` (ADR 0051) with `ai.class_score`: softmax values 0.659/0.242/0.099 for logits (2, 1, 0.1), threshold, unknown, top-K, ties (`a_multiclass_decision_is_accepted_or_unknown`); with ONNX Runtime on a constructed classifier (`classify_brightness.ovtest.json`, dark at 0.96705, worked out by hand). Windows 11, local, 2026-12-11; the ONNX suites also run in the CI job `ONNX Runtime` |
+| 62 | Multi-label classification is supported through an appropriate decoder | done (headless) | `ai.classify` mode `multilabel` with sigmoid and global or per-class thresholds (`multilabel_accepts_every_class_over_its_threshold`) |
+| 63 | Object detection supports multiple structured detections | done (headless) | `ai.detect` with `ai.detection`: several detections, per-class or global NMS, kept classes, maximum count, empty results (`detections_are_filtered_suppressed_and_placed_in_the_frame`); with ONNX Runtime on a constructed sliding-window detector (`detect_parts.ovtest.json`: both squares found). Windows 11, local, 2026-12-11; the ONNX suites also run in the CI job `ONNX Runtime` |
+| 64 | Detection geometry is compatible with existing spatial tools | done (headless) | Detections carry `std.polygon`, `std.point2d` and `std.rectangle` in the source frame (a frame offset and a letterbox tested), the types crops, regions and measurements use; `detect_parts` maps centres to (64, 48) and (16, 80) and bounds width 32, worked out by hand. Integration into per-component inspection functions: M6.5-L |
 | 65 | Semantic segmentation produces compatible masks and label maps | not started | |
 | 66 | Instance segmentation supports separate instance masks | not started | |
 | 67 | Representative anomaly-model inference is verified | not started | |
@@ -599,9 +600,9 @@ approval, deferred awaiting approval, blocked, unverified.
 | 70 | Keypoint inference and spatial remapping are demonstrated | not started | |
 | 71 | Learned embeddings and compatible similarity operations are demonstrated | not started | |
 | 72 | Representative OCR inference and decoding are demonstrated | not started | |
-| 73 | Arbitrary compatible custom models can execute | not started | |
-| 74 | At least one non-image multi-input, multi-output model is demonstrated | not started | |
-| 75 | Model scores are distinguished from final application outcomes | not started | |
+| 73 | Arbitrary compatible custom models can execute | done (headless) | `ai.infer` runs any ONNX model whose inputs and outputs are tensors, with any names and numbers of inputs and outputs (affine, mixed types, f16, classifier, detector in `crates/ov-onnx/tests/runtime.rs`), and the reference backend's programs; no engine change per model; typed functions per model (ADR 0049) |
+| 74 | At least one non-image multi-input, multi-output model is demonstrated | done (headless) | `affine_sum.onnx`: inputs `x` [batch, 3] and `scale` [3] (not an image), outputs `y` and `total`, run by ONNX Runtime (`examples/onnx-inference/onnx_inference.ovtest.json`, totals [322.5, 655.5] by hand); `mixed_types.onnx` with i64, u8 and bool |
+| 75 | Model scores are distinguished from final application outcomes | done (headless) | Every score carries `score_kind` (logit, score, probability, softmax, sigmoid); `unknown` is a valid result distinct from an invalid run; classes and detections are results, never outcomes — workflows map them with the outcome tools (ADR 0051) |
 | 76 | CPU inference is verified on supported desktop platforms | done | CPU inference with ONNX Runtime 1.32.0 verified on Windows x64 (local) and on Linux x64, Windows x64 and macOS arm64 in CI (CI run 48754837652 on `ab8450d`: the job `ONNX Runtime` passed on ubuntu-latest (Linux x64), windows-latest and macos-latest (macOS arm64) — fetch, clippy, `cargo test -p ov-onnx -p ov-ai -p ov-cli -p ov-mcp` with the runtime, and the ONNX suite). Windows arm64 and macOS x86_64 are not verified |
 | 77 | Backend and provider-selection policies are implemented | not started | |
 | 78 | Fallback behavior is explicit and observable | not started | |

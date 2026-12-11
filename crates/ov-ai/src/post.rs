@@ -12,15 +12,15 @@ use ov_core::{
 };
 
 pub const BOX_FORMAT: TypeId = TypeId::from_static("ai.box_format");
-const POINT: TypeId = TypeId::from_static("std.point2d");
-const POLYGON: TypeId = TypeId::from_static("std.polygon");
+pub(crate) const POINT: TypeId = TypeId::from_static("std.point2d");
+pub(crate) const POLYGON: TypeId = TypeId::from_static("std.polygon");
 
-fn invalid(code: &'static str, message: String) -> NodeError {
+pub(crate) fn invalid(code: &'static str, message: String) -> NodeError {
     NodeError::invalid_input(message).with_code(code)
 }
 
 /// The rows of an `[N, k]` tensor as `f64` (any numeric element type).
-fn rows(t: &Tensor, k: usize, what: &str) -> Result<Vec<Vec<f64>>, NodeError> {
+pub(crate) fn rows(t: &Tensor, k: usize, what: &str) -> Result<Vec<Vec<f64>>, NodeError> {
     let shape = t.shape();
     let ok = match shape {
         [_, c] => *c == k,
@@ -47,7 +47,7 @@ fn rows(t: &Tensor, k: usize, what: &str) -> Result<Vec<Vec<f64>>, NodeError> {
 }
 
 /// A vector `[N]` (or `[1, N]`) as `f64`.
-fn vector(t: &Tensor, what: &str) -> Result<Vec<f64>, NodeError> {
+pub(crate) fn vector(t: &Tensor, what: &str) -> Result<Vec<f64>, NodeError> {
     let n = match t.shape() {
         [n] | [1, n] => *n,
         other => {
@@ -201,7 +201,7 @@ fn nms_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
 }
 
 /// The map from pixels of `reference` to its frame, checked usable.
-fn placement(reference: &Image) -> Result<ImageSpatial, NodeError> {
+pub(crate) fn placement(reference: &Image) -> Result<ImageSpatial, NodeError> {
     let spatial = reference.spatial().clone();
     if !spatial.to_frame.is_finite() || spatial.to_frame.inverse().is_none() {
         return Err(invalid(
@@ -215,7 +215,7 @@ fn placement(reference: &Image) -> Result<ImageSpatial, NodeError> {
     Ok(spatial)
 }
 
-fn point(x: f64, y: f64, frame: &str) -> Value {
+pub(crate) fn point(x: f64, y: f64, frame: &str) -> Value {
     Value::structure(
         POINT,
         vec![
@@ -226,7 +226,7 @@ fn point(x: f64, y: f64, frame: &str) -> Value {
     )
 }
 
-fn list(ty: TypeId, items: Vec<Value>) -> Result<Value, NodeError> {
+pub(crate) fn list(ty: TypeId, items: Vec<Value>) -> Result<Value, NodeError> {
     Value::list(ty.into(), items).map_err(|e| NodeError::internal(e.to_string()))
 }
 

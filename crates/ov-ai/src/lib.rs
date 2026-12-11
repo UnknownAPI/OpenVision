@@ -34,6 +34,7 @@ pub const SESSION_CACHE: usize = 4;
 
 pub mod post;
 pub mod resource;
+pub mod tasks;
 
 pub(crate) fn ierr(e: InferenceError) -> NodeError {
     let kind = match e.code {
@@ -639,6 +640,7 @@ impl Extension for AiExtension {
         r.register_struct_nodes(&spec, CATEGORY)?;
         resource::register(r);
         post::register(r);
+        tasks::register(r)?;
         r.register_type(spec);
 
         let input = |id: &'static str, name: &str, ty: Type, description: &str| {

@@ -1,0 +1,410 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Detect Parts (constructed detector)",
+  "description": "Letterboxes an image, runs a constructed sliding-window detector (an ONNX graph whose scores are window mean intensities: not a trained network) with ONNX Runtime, decodes the detections and maps them back into the source frame (ADR 0050, 0051).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image.",
+      "default": "parts.pgm"
+    },
+    "score_threshold": {
+      "type": "core.float",
+      "description": "Minimum window score.",
+      "default": 0.6
+    }
+  },
+  "outputs": {
+    "count": {
+      "type": "core.int",
+      "description": "Detections.",
+      "source": {
+        "node": "detect",
+        "port": "count"
+      }
+    },
+    "first_x": {
+      "type": "core.float",
+      "description": "Centre of the best detection, x, source frame.",
+      "source": {
+        "node": "first_center",
+        "port": "x"
+      }
+    },
+    "first_y": {
+      "type": "core.float",
+      "description": "Centre of the best detection, y.",
+      "source": {
+        "node": "first_center",
+        "port": "y"
+      }
+    },
+    "first_score": {
+      "type": "core.float",
+      "description": "Its score (a window mean intensity).",
+      "source": {
+        "node": "first_fields",
+        "port": "score"
+      }
+    },
+    "second_x": {
+      "type": "core.float",
+      "description": "Centre of the second detection, x.",
+      "source": {
+        "node": "second_center",
+        "port": "x"
+      }
+    },
+    "second_y": {
+      "type": "core.float",
+      "description": "Centre of the second detection, y.",
+      "source": {
+        "node": "second_center",
+        "port": "y"
+      }
+    },
+    "width": {
+      "type": "core.float",
+      "description": "Width of the best detection's bounds in the source frame.",
+      "source": {
+        "node": "first_bounds",
+        "port": "width"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "letterbox": {
+      "type": "std.image.letterbox",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 64
+        },
+        "height": {
+          "const": 64
+        },
+        "fill": {
+          "const": 0
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "letterbox",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "window_detector.onnx"
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "boxes": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "boxes"
+        }
+      }
+    },
+    "scores": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "scores"
+        }
+      }
+    },
+    "detect": {
+      "type": "ai.detect",
+      "type_version": 1,
+      "inputs": {
+        "boxes": {
+          "connection": {
+            "node": "boxes",
+            "port": "tensor"
+          }
+        },
+        "scores": {
+          "connection": {
+            "node": "scores",
+            "port": "tensor"
+          }
+        },
+        "labels": {
+          "const": [
+            "bright part"
+          ]
+        },
+        "score_threshold": {
+          "input": "score_threshold"
+        },
+        "iou_threshold": {
+          "const": 0.3
+        },
+        "class_aware": {
+          "const": false
+        },
+        "reference": {
+          "connection": {
+            "node": "letterbox",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "first": {
+      "type": "std.list.get",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "detect",
+            "port": "detections"
+          }
+        },
+        "index": {
+          "const": 0
+        }
+      }
+    },
+    "first_item": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "first",
+            "port": "item"
+          }
+        }
+      }
+    },
+    "first_fields": {
+      "type": "ai.detection.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "first_item",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "first_center": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "first_fields",
+            "port": "center"
+          }
+        }
+      }
+    },
+    "first_bounds": {
+      "type": "std.rectangle.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "first_fields",
+            "port": "bounds"
+          }
+        }
+      }
+    },
+    "second": {
+      "type": "std.list.get",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "detect",
+            "port": "detections"
+          }
+        },
+        "index": {
+          "const": 1
+        }
+      }
+    },
+    "second_item": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "second",
+            "port": "item"
+          }
+        }
+      }
+    },
+    "second_fields": {
+      "type": "ai.detection.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "second_item",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "second_center": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "second_fields",
+            "port": "center"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "node_types": [
+        "std.image.letterbox",
+        "std.image.load",
+        "std.list.get",
+        "std.optional.require",
+        "std.point2d.fields",
+        "std.rectangle.fields",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset"
+      ],
+      "version": "0.3.0"
+    },
+    "openvision.ai": {
+      "node_types": [
+        "ai.detect",
+        "ai.detection.fields",
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    }
+  }
+}
