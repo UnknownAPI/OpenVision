@@ -109,6 +109,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
     assert_eq!(
         checked,
         [
+            "ai_localized_measurement.ovflow.json",
             "classify_brightness.ovflow.json",
             "compare_precision.ovflow.json",
             "component_inspection.ovflow.json",
@@ -134,6 +135,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "precision_measurement.ovflow.json",
             "raster_overlays.ovflow.json",
             "reference_inference.ovflow.json",
+            "segment_and_measure.ovflow.json",
             "segment_parts.ovflow.json",
             "tensor_preprocessing.ovflow.json",
             "train_anomaly.ovflow.json",

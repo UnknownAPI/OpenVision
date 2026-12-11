@@ -365,6 +365,7 @@ jobs:
           cargo run -p ov-cli --features onnx -- test examples/onnx-inference/locate_marks.ovtest.json
           cargo run -p ov-cli --features onnx -- test examples/onnx-inference/match_parts.ovtest.json
           cargo run -p ov-cli --features onnx -- test examples/onnx-inference/compare_precision.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/hybrid-ai/ai_localized_measurement.ovtest.json
 
   frontend:
     name: Frontend

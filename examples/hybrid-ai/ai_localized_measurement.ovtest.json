@@ -1,0 +1,121 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "ai_localized_measurement.ovflow.json",
+  "cases": [
+    {
+      "name": "four good plates, three turned a little: every plate measured good, the carrier good",
+      "inputs": {
+        "image_path": "nominal.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 4
+        },
+        "sorted_outcomes": {
+          "equals": [
+            "good",
+            "good",
+            "good",
+            "good"
+          ]
+        },
+        "part_outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "too long, no hole, hole off centre, good: three plates bad, the carrier bad",
+      "inputs": {
+        "image_path": "defects.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 4
+        },
+        "sorted_outcomes": {
+          "equals": [
+            "bad",
+            "bad",
+            "bad",
+            "good"
+          ]
+        },
+        "part_outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a missing plate: three good plates, the carrier bad for its count",
+      "inputs": {
+        "image_path": "missing.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 3
+        },
+        "sorted_outcomes": {
+          "equals": [
+            "good",
+            "good",
+            "good"
+          ]
+        },
+        "part_outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a plate on its side is found but has the wrong geometry: bad",
+      "inputs": {
+        "image_path": "turned.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 4
+        },
+        "sorted_outcomes": {
+          "equals": [
+            "bad",
+            "good",
+            "good",
+            "good"
+          ]
+        },
+        "part_outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "an empty carrier: the detector finds nothing, the carrier bad",
+      "inputs": {
+        "image_path": "empty.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 0
+        },
+        "sorted_outcomes": {
+          "equals": []
+        },
+        "part_outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a missing image cannot be inspected: an invalid run, not a bad carrier",
+      "inputs": {
+        "image_path": "no_such_image.pgm"
+      },
+      "status": "failed",
+      "expect": {
+        "part_outcome": "invalid"
+      }
+    }
+  ]
+}

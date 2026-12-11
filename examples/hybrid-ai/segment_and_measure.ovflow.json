@@ -1,0 +1,572 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "AI Segmentation and Defect Measurement",
+  "description": "M6.5 demonstration B, and OpenCV with AI in one workflow. A segmenter run by ONNX Runtime (a constructed network deciding per 2 × 2 cell from the cell mean: not a trained network) gives the mask of the bright plates in the image frame. The M6 blob tools measure every region of that mask (plates, and regions too small to be one); OpenCV Find Contours gives the holes of the same mask, which are defects when their area reaches a minimum. The image is bad when a plate is missing, extra or of the wrong size, or has a defect; unknown when only an unexpected small region is seen; good otherwise. A run that cannot be carried out is invalid. Pixels only (no calibration).",
+  "inputs": {
+    "expected": {
+      "type": "core.int",
+      "description": "How many plates a good image has.",
+      "default": 2
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "The image (8-bit gray, 128 × 128, even sizes).",
+      "default": "seg_good.pgm"
+    },
+    "min_defect_area": {
+      "type": "core.float",
+      "description": "Smallest hole, in square pixels (area inside its contour), that is a defect.",
+      "default": 12
+    },
+    "min_plate_pixels": {
+      "type": "core.int",
+      "description": "Smallest region, in pixels, that is a plate; smaller bright regions are unexpected.",
+      "default": 200
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The segmenter.",
+      "default": "../onnx-inference/brightness_segmenter.onnx"
+    },
+    "nominal_length": {
+      "type": "std.pixel_length",
+      "description": "Nominal plate length.",
+      "default": {
+        "unit": "px",
+        "value": 40
+      }
+    },
+    "nominal_width": {
+      "type": "std.pixel_length",
+      "description": "Nominal plate width.",
+      "default": {
+        "unit": "px",
+        "value": 24
+      }
+    },
+    "tolerance": {
+      "type": "std.pixel_length",
+      "description": "Permitted deviation of length and width (the mask is decided per 2 × 2 cell).",
+      "default": {
+        "unit": "px",
+        "value": 2
+      }
+    }
+  },
+  "outputs": {
+    "blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "Every bright region, measured.",
+      "source": {
+        "node": "blobs",
+        "port": "blobs"
+      }
+    },
+    "contours": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.contour"
+        ]
+      },
+      "description": "Every boundary of the mask (OpenCV), holes included.",
+      "source": {
+        "node": "contours",
+        "port": "contours"
+      }
+    },
+    "defects": {
+      "type": "core.int",
+      "description": "Holes of at least the minimum area.",
+      "source": {
+        "node": "defects",
+        "port": "result"
+      }
+    },
+    "largest_defect": {
+      "type": "core.float",
+      "description": "Area of the largest defect, px² (0 without one).",
+      "source": {
+        "node": "largest_defect",
+        "port": "result"
+      }
+    },
+    "mask": {
+      "type": "core.image",
+      "description": "The plate mask (segmentation, image frame).",
+      "source": {
+        "node": "segment",
+        "port": "mask"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, bad or unknown.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "plates": {
+      "type": "core.int",
+      "description": "Regions of plate size.",
+      "source": {
+        "node": "plates",
+        "port": "result"
+      }
+    },
+    "unexpected": {
+      "type": "core.int",
+      "description": "Bright regions too small to be a plate.",
+      "source": {
+        "node": "unexpected",
+        "port": "result"
+      }
+    },
+    "wrong_size": {
+      "type": "core.int",
+      "description": "Plates out of tolerance.",
+      "source": {
+        "node": "wrong_size",
+        "port": "result"
+      }
+    }
+  },
+  "subgraphs": {
+    "hole": {
+      "name": "Hole",
+      "description": "One contour of the mask: a defect when it bounds a hole whose area reaches the minimum.",
+      "inputs": {
+        "contour": {
+          "type": "std.contour"
+        },
+        "min_defect_area": {
+          "type": "core.float"
+        }
+      },
+      "outputs": {
+        "area": {
+          "type": "core.float",
+          "source": {
+            "node": "defect_area",
+            "port": "result"
+          }
+        },
+        "defect": {
+          "type": "core.int",
+          "source": {
+            "node": "defect",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "area": {
+          "type": "std.pixel_area.to_number",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "@contour.area"
+            }
+          }
+        },
+        "defect": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if @contour.hole and $area.number >= @min_defect_area then 1 else 0"
+            }
+          }
+        },
+        "defect_area": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $defect.result == 1 then $area.number else 0.0"
+            }
+          }
+        }
+      }
+    },
+    "region": {
+      "name": "Region",
+      "description": "One bright region of the mask: a plate when it has at least the minimum pixel count, and then whether its size is within tolerance.",
+      "inputs": {
+        "blob": {
+          "type": "std.blob"
+        },
+        "min_plate_pixels": {
+          "type": "core.int"
+        },
+        "nominal_length": {
+          "type": "std.pixel_length"
+        },
+        "nominal_width": {
+          "type": "std.pixel_length"
+        },
+        "tolerance": {
+          "type": "std.pixel_length"
+        }
+      },
+      "outputs": {
+        "plate": {
+          "type": "core.int",
+          "source": {
+            "node": "plate",
+            "port": "result"
+          }
+        },
+        "size_bad": {
+          "type": "core.int",
+          "source": {
+            "node": "size_bad",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "plate": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if @blob.pixel_count >= @min_plate_pixels then 1 else 0"
+            }
+          }
+        },
+        "size_bad": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $plate.result == 1 and not (abs((@blob.width - @nominal_length) / @tolerance) <= 1.0 and abs((@blob.height - @nominal_width) / @tolerance) <= 1.0) then 1 else 0"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "element": {
+          "const": "f32"
+        },
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        },
+        "order": {
+          "const": "label"
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "segment",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "contours": {
+      "type": "opencv.imgproc.find_contours",
+      "type_version": 1,
+      "inputs": {
+        "approximation": {
+          "const": "none"
+        },
+        "mask": {
+          "connection": {
+            "node": "segment",
+            "port": "mask"
+          }
+        },
+        "retrieval": {
+          "const": "tree"
+        }
+      }
+    },
+    "defects": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($holes.defect)"
+        }
+      }
+    },
+    "holes": {
+      "for_each": {
+        "body": "hole",
+        "item": "contour",
+        "max_iterations": 256
+      },
+      "inputs": {
+        "items": {
+          "connection": {
+            "node": "contours",
+            "port": "contours"
+          }
+        },
+        "min_defect_area": {
+          "input": "min_defect_area"
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "backend": {
+          "const": "openvision.onnx"
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "largest_defect": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "largest($holes.area) ?? 0.0"
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "logits": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $plates.result != @expected or $wrong_size.result > 0 or $defects.result > 0 then \"bad\" else if $unexpected.result > 0 then \"unknown\" else \"good\""
+        }
+      }
+    },
+    "plates": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($regions.plate)"
+        }
+      }
+    },
+    "regions": {
+      "for_each": {
+        "body": "region",
+        "item": "blob",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "items": {
+          "connection": {
+            "node": "blobs",
+            "port": "blobs"
+          }
+        },
+        "min_plate_pixels": {
+          "input": "min_plate_pixels"
+        },
+        "nominal_length": {
+          "input": "nominal_length"
+        },
+        "nominal_width": {
+          "input": "nominal_width"
+        },
+        "tolerance": {
+          "input": "tolerance"
+        }
+      }
+    },
+    "segment": {
+      "type": "ai.segment.semantic",
+      "type_version": 1,
+      "inputs": {
+        "class": {
+          "const": 2
+        },
+        "reference": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "scores": {
+          "connection": {
+            "node": "logits",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "batch": {
+          "const": true
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        }
+      }
+    },
+    "unexpected": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$blobs.count - $plates.result"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "scale": {
+          "const": 0.00392156862745098
+        },
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "wrong_size": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($regions.size_bad)"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.infer",
+        "ai.model.load",
+        "ai.segment.semantic",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ]
+    },
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.find_contours"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.load",
+        "std.pixel_area.to_number",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset",
+        "std.value.identity"
+      ]
+    }
+  }
+}

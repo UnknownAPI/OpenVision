@@ -1,0 +1,862 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "AI Localisation and Precision Measurement",
+  "description": "M6.5 demonstration A. A detector run by ONNX Runtime finds the plates of a carrier (a constructed sliding-window detector whose scores are window mean intensities: not a trained network); its detections are mapped back into the image frame. One reusable subgraph per detection measures the plate with classical tools (Find Rectangle, a fixture, Find Circle) and gives it an outcome; the carrier is bad when a plate is bad or not found, or when the count differs from the expected one. A run that cannot be carried out (no image, no model) is invalid. Pixels only (no calibration).",
+  "inputs": {
+    "expected_count": {
+      "type": "core.int",
+      "description": "How many plates the carrier holds.",
+      "default": 4
+    },
+    "hole_radius": {
+      "type": "core.float",
+      "description": "Nominal hole radius, px.",
+      "default": 8
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "The image (8-bit gray, 256 × 256): bright plates on a dark background.",
+      "default": "nominal.pgm"
+    },
+    "max_hole_offset": {
+      "type": "core.float",
+      "description": "Largest permitted distance of the hole from the plate centre, px.",
+      "default": 1.5
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The detector.",
+      "default": "../onnx-inference/window_detector.onnx"
+    },
+    "nominal_length": {
+      "type": "core.float",
+      "description": "Nominal plate length, px.",
+      "default": 72
+    },
+    "nominal_width": {
+      "type": "core.float",
+      "description": "Nominal plate width, px.",
+      "default": 40
+    },
+    "score_threshold": {
+      "type": "core.float",
+      "description": "Minimum detection score (window mean intensity, 0 to 1).",
+      "default": 0.35
+    },
+    "tolerance": {
+      "type": "core.float",
+      "description": "Permitted deviation of length, width and hole radius, px.",
+      "default": 1.5
+    }
+  },
+  "outputs": {
+    "angles": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Measured plate angles, degrees.",
+      "source": {
+        "node": "each",
+        "port": "angle"
+      }
+    },
+    "count": {
+      "type": "core.int",
+      "description": "Detections kept.",
+      "source": {
+        "node": "detect",
+        "port": "count"
+      }
+    },
+    "detected": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "Where the detector put each plate (window centres).",
+      "source": {
+        "node": "each",
+        "port": "detected"
+      }
+    },
+    "detections": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.detection"
+        ]
+      },
+      "description": "The detections in the image frame.",
+      "source": {
+        "node": "detect",
+        "port": "detections"
+      }
+    },
+    "hole_offsets": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Distance of each hole from its plate centre, px (−1: no hole found).",
+      "source": {
+        "node": "each",
+        "port": "hole_offset"
+      }
+    },
+    "holes": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          {
+            "type": "core.optional",
+            "args": [
+              "std.circle"
+            ]
+          }
+        ]
+      },
+      "description": "The measured holes.",
+      "source": {
+        "node": "each",
+        "port": "hole"
+      }
+    },
+    "lengths": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Measured plate lengths, px.",
+      "source": {
+        "node": "each",
+        "port": "length"
+      }
+    },
+    "outcomes": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "The outcome of every plate, in detection order.",
+      "source": {
+        "node": "each",
+        "port": "outcome"
+      }
+    },
+    "part_outcome": {
+      "type": "core.string",
+      "description": "good, bad (a plate bad or not found, or a wrong count).",
+      "source": {
+        "node": "part_outcome",
+        "port": "result"
+      }
+    },
+    "rectangles": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "description": "The measured plates (the search region where the sides were not found).",
+      "source": {
+        "node": "each",
+        "port": "rectangle"
+      }
+    },
+    "sorted_outcomes": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "The outcomes in alphabetical order (independent of detection order).",
+      "source": {
+        "node": "sorted_outcomes",
+        "port": "result"
+      }
+    },
+    "widths": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Measured plate widths, px.",
+      "source": {
+        "node": "each",
+        "port": "width"
+      }
+    }
+  },
+  "subgraphs": {
+    "measure_part": {
+      "name": "Measure part",
+      "description": "One part found by the detector. The detection only says where to look: a region of the nominal size, centred on the detection and not turned (a box is not an orientation). Find Rectangle fits a line to each side within it (searching ±36 px), and a second Find Rectangle in the rectangle found (±8 px, more calipers) gives the part's precise centre, size and angle; a fixture from that pose places the expected hole, which Find Circle measures. The outcome follows from the measurements: not_found when the sides are not found, bad when the size or the hole is out of tolerance, good otherwise.",
+      "inputs": {
+        "detection": {
+          "type": "ai.detection"
+        },
+        "hole_radius": {
+          "type": "core.float"
+        },
+        "image": {
+          "type": "core.image"
+        },
+        "max_hole_offset": {
+          "type": "core.float"
+        },
+        "nominal_length": {
+          "type": "core.float"
+        },
+        "nominal_width": {
+          "type": "core.float"
+        },
+        "tolerance": {
+          "type": "core.float"
+        }
+      },
+      "outputs": {
+        "angle": {
+          "type": "core.float",
+          "source": {
+            "node": "angle",
+            "port": "number"
+          }
+        },
+        "detected": {
+          "type": "std.point2d",
+          "source": {
+            "node": "detected",
+            "port": "result"
+          }
+        },
+        "hole": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.circle"
+            ]
+          },
+          "source": {
+            "node": "hole",
+            "port": "circle"
+          }
+        },
+        "hole_offset": {
+          "type": "core.float",
+          "source": {
+            "node": "hole_offset",
+            "port": "result"
+          }
+        },
+        "length": {
+          "type": "core.float",
+          "source": {
+            "node": "length",
+            "port": "result"
+          }
+        },
+        "outcome": {
+          "type": "core.string",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "rectangle": {
+          "type": "std.rotated_rectangle",
+          "source": {
+            "node": "rect",
+            "port": "result"
+          }
+        },
+        "width": {
+          "type": "core.float",
+          "source": {
+            "node": "width",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "angle": {
+          "type": "std.angle.to_number",
+          "type_version": 1,
+          "inputs": {
+            "unit": {
+              "const": "deg"
+            },
+            "value": {
+              "expression": "$rect.result.angle"
+            }
+          }
+        },
+        "coarse": {
+          "type": "std.find.rectangle",
+          "type_version": 1,
+          "inputs": {
+            "calipers": {
+              "const": 6
+            },
+            "image": {
+              "input": "image"
+            },
+            "region": {
+              "connection": {
+                "node": "region",
+                "port": "value"
+              }
+            },
+            "search_length": {
+              "const": 36
+            }
+          }
+        },
+        "coarse_rect": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$coarse.rectangle ?? $region.value"
+            }
+          }
+        },
+        "detected": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "@detection.center"
+            }
+          }
+        },
+        "expected_hole": {
+          "type": "std.circle.make",
+          "type_version": 1,
+          "inputs": {
+            "center": {
+              "const": {
+                "frame": "part",
+                "x": 0,
+                "y": 0
+              }
+            },
+            "radius": {
+              "input": "hole_radius"
+            }
+          }
+        },
+        "fixture": {
+          "type": "std.fixture.found_in",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "pose": {
+              "connection": {
+                "node": "pose",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "hole": {
+          "type": "std.find.circle",
+          "type_version": 1,
+          "inputs": {
+            "calipers": {
+              "const": 16
+            },
+            "direction": {
+              "const": "inward"
+            },
+            "fixture": {
+              "expression": "$fixture.fixture"
+            },
+            "image": {
+              "input": "image"
+            },
+            "region": {
+              "connection": {
+                "node": "expected_hole",
+                "port": "value"
+              }
+            },
+            "search_length": {
+              "const": 14
+            },
+            "transition": {
+              "const": "light_to_dark"
+            }
+          }
+        },
+        "hole_circle": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$hole.circle ?? $expected_hole.value"
+            }
+          }
+        },
+        "hole_offset": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $hole.valid and is_some($hole.circle) then hypot($hole_circle.result.center.x - $rect.result.center.x, $hole_circle.result.center.y - $rect.result.center.y) else -1.0"
+            }
+          }
+        },
+        "hole_ok": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$hole.valid and $hole_offset.result >= 0.0 and $hole_offset.result <= @max_hole_offset and abs($hole_circle.result.radius - @hole_radius) <= @tolerance"
+            }
+          }
+        },
+        "length": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$rect.result.width"
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if not ($coarse.valid and $plate.valid) then \"not_found\" else if not ($size_ok.result and $hole_ok.result) then \"bad\" else \"good\""
+            }
+          }
+        },
+        "plate": {
+          "type": "std.find.rectangle",
+          "type_version": 1,
+          "inputs": {
+            "calipers": {
+              "const": 8
+            },
+            "image": {
+              "input": "image"
+            },
+            "region": {
+              "connection": {
+                "node": "coarse_rect",
+                "port": "result"
+              }
+            },
+            "search_length": {
+              "const": 8
+            }
+          }
+        },
+        "pose": {
+          "type": "std.transform2d.make",
+          "type_version": 1,
+          "inputs": {
+            "angle": {
+              "expression": "$rect.result.angle"
+            },
+            "from": {
+              "const": "part"
+            },
+            "scale": {
+              "const": 1
+            },
+            "to": {
+              "expression": "$rect.result.center.frame"
+            },
+            "x": {
+              "expression": "$rect.result.center.x"
+            },
+            "y": {
+              "expression": "$rect.result.center.y"
+            }
+          }
+        },
+        "rect": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$plate.rectangle ?? $region.value"
+            }
+          }
+        },
+        "region": {
+          "type": "std.rotated_rectangle.make",
+          "type_version": 1,
+          "inputs": {
+            "angle": {
+              "const": {
+                "unit": "deg",
+                "value": 0
+              }
+            },
+            "center": {
+              "expression": "@detection.center"
+            },
+            "height": {
+              "input": "nominal_width"
+            },
+            "width": {
+              "input": "nominal_length"
+            }
+          }
+        },
+        "size_ok": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "abs($length.result - @nominal_length) <= @tolerance and abs($width.result - @nominal_width) <= @tolerance"
+            }
+          }
+        },
+        "width": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$rect.result.height"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "any_bad": {
+      "type": "std.list.contains",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "const": "bad"
+        },
+        "list": {
+          "connection": {
+            "node": "each",
+            "port": "outcome"
+          }
+        }
+      }
+    },
+    "any_not_found": {
+      "type": "std.list.contains",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "const": "not_found"
+        },
+        "list": {
+          "connection": {
+            "node": "each",
+            "port": "outcome"
+          }
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "element": {
+          "const": "f32"
+        },
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "boxes": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "boxes"
+        }
+      }
+    },
+    "detect": {
+      "type": "ai.detect",
+      "type_version": 1,
+      "inputs": {
+        "boxes": {
+          "connection": {
+            "node": "boxes",
+            "port": "tensor"
+          }
+        },
+        "class_aware": {
+          "const": false
+        },
+        "iou_threshold": {
+          "const": 0.05
+        },
+        "labels": {
+          "const": [
+            "plate"
+          ]
+        },
+        "reference": {
+          "connection": {
+            "node": "letterbox",
+            "port": "image"
+          }
+        },
+        "score_threshold": {
+          "input": "score_threshold"
+        },
+        "scores": {
+          "connection": {
+            "node": "scores",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "each": {
+      "for_each": {
+        "body": "measure_part",
+        "item": "detection",
+        "max_iterations": 16
+      },
+      "inputs": {
+        "hole_radius": {
+          "input": "hole_radius"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "items": {
+          "connection": {
+            "node": "detect",
+            "port": "detections"
+          }
+        },
+        "max_hole_offset": {
+          "input": "max_hole_offset"
+        },
+        "nominal_length": {
+          "input": "nominal_length"
+        },
+        "nominal_width": {
+          "input": "nominal_width"
+        },
+        "tolerance": {
+          "input": "tolerance"
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "backend": {
+          "const": "openvision.onnx"
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "letterbox": {
+      "type": "std.image.letterbox",
+      "type_version": 1,
+      "inputs": {
+        "fill": {
+          "const": 0
+        },
+        "height": {
+          "const": 64
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 64
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        }
+      }
+    },
+    "part_outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $detect.count != @expected_count or $any_bad.result or $any_not_found.result then \"bad\" else \"good\""
+        }
+      }
+    },
+    "scores": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "scores"
+        }
+      }
+    },
+    "sorted_outcomes": {
+      "type": "std.list.sort",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "each",
+            "port": "outcome"
+          }
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "batch": {
+          "const": true
+        },
+        "image": {
+          "connection": {
+            "node": "letterbox",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "scale": {
+          "const": 0.00392156862745098
+        },
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.detect",
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.angle.to_number",
+        "std.circle.make",
+        "std.find.circle",
+        "std.find.rectangle",
+        "std.fixture.found_in",
+        "std.image.letterbox",
+        "std.image.load",
+        "std.list.contains",
+        "std.list.sort",
+        "std.rotated_rectangle.make",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset",
+        "std.transform2d.make",
+        "std.value.identity"
+      ]
+    }
+  }
+}

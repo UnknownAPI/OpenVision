@@ -396,6 +396,15 @@ symbolic `batch` dimension. Its test suite expects totals [322.5, 655.5],
 worked out by hand. It also expects `device-unavailable` for the declared
 but unusable `example-accelerator:0`, and `model-not-found`.
 
+## Hybrid demonstrations
+
+[`examples/hybrid-ai`](../examples/hybrid-ai) combines models with the
+classical tools: a detector only says where to look and Find Rectangle,
+a fixture and Find Circle measure each part; a segmenter's mask is
+measured by the M6 blob tools and OpenCV contours in one workflow. The
+models are constructed, not trained; the README lists the cases and how
+the expected values were worked out.
+
 ## Seeing results (ADR 0056)
 
 - **Overlays.** `ai.detection` (box polygon, rotated or not, with

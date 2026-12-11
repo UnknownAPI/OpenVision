@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-11 (M6.5-K: AI overlays and bounded tensor inspection).
+Last updated: 2026-12-11 (M6.5-L: hybrid demonstrations).
 
 ## Branches
 
@@ -158,7 +158,7 @@ Last updated: 2026-12-11 (M6.5-K: AI overlays and bounded tensor inspection).
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to J done headless, K partly; see the table).
+6.5 (M6.5-A to J and L done headless, K partly; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -239,10 +239,16 @@ Done so far:
   no desktop model manager, no dedicated result inspectors, histograms
   or feature maps, no dataset work for inference (row 88).
 
+- **M6.5-L, hybrid demonstrations** (`examples/hybrid-ai`, README):
+  A, a detector localises plates and one subgraph per detection measures
+  them with Find Rectangle, a fixture and Find Circle (checked per plate
+  against the generator in `crates/ov-cli/tests/hybrid.rs`, batch over
+  `carriers.ovdata.json`); B, a segmenter's mask measured by the M6 blob
+  tools and OpenCV contours in one workflow (`--features opencv,onnx`,
+  local only: no CI job builds both). Rows 5–7, 93 and 94 done headless.
+
 Next, in order:
-1. M6.5-L: hybrid demonstrations (AI localisation + classical
-   measurement, OpenCV + AI in one workflow).
-2. M6.5-M: benchmarks and the acceptance review; the remaining partial
+1. M6.5-M: benchmarks and the acceptance review; the remaining partial
    rows of K (model manager, result inspectors) are decided there.
 
 Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
