@@ -16,6 +16,8 @@ use ov_core::{
 
 fn registry() -> Registry {
     let mut r = Registry::with_core().unwrap();
+    // openvision.ai uses the standard library's geometry types.
+    r.load(&ov_std::StdExtension).unwrap();
     r.load(&ov_ext_example::ExampleExtension).unwrap();
     r.load(&AiExtension).unwrap();
     r

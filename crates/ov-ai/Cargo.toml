@@ -13,6 +13,8 @@ ov-core.workspace = true
 # Tests run the generic node against the example extension's reference
 # backend, through public contracts only.
 ov-ext-example = { path = "../../examples/extensions/ov-ext-example" }
+# Spatial tests preprocess with the standard library's image operations.
+ov-std.workspace = true
 
 [lints]
 workspace = true

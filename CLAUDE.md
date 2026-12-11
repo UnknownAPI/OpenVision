@@ -29,6 +29,7 @@ cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection
 cargo run -p ov-cli -- test examples/tensors/tensor_preprocessing.ovtest.json
 cargo run -p ov-cli -- test examples/inference/reference_inference.ovtest.json
 cargo run -p ov-cli -- test examples/inference/use_model.ovtest.json
+cargo run -p ov-cli -- test examples/preprocessing/letterbox_boxes.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a

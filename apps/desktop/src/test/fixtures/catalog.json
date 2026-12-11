@@ -9221,6 +9221,53 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Image/Geometry",
+        "description": "The Width × Height pixels at the centre of the image (an odd leftover pixel is cut on the right and bottom). Keeps frame and source. A crop larger than the image is `invalid-size`.",
+        "display_name": "Centre Crop",
+        "id": "std.image.center_crop",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Pixels, at most the image's width.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Pixels, at most the image's height.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image",
         "description": "Counts the non-zero pixels of a grayscale image.",
         "display_name": "Count Foreground Pixels",
@@ -9286,6 +9333,85 @@
             "display_name": "Image",
             "id": "image",
             "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Geometry",
+        "description": "Scales the image to fit Width × Height keeping its aspect ratio and pads the rest with Fill, centred (an odd leftover pixel goes to the right and bottom). The result keeps the frame and source: positions found in it map back to the original image exactly (ADR 0050). Scale, Left and Top say where the content is.",
+        "display_name": "Letterbox Image",
+        "id": "std.image.letterbox",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Pixels, 1 to 65536.",
+            "display_name": "Width",
+            "id": "width",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Pixels, 1 to 65536.",
+            "display_name": "Height",
+            "id": "height",
+            "type": "core.int"
+          },
+          {
+            "default": 0.0,
+            "description": "The value of the padding in every channel (a model's convention, such as 114).",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.float"
+          },
+          {
+            "default": "bilinear",
+            "description": "Nearest for masks and labels, bilinear for images and fields.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "description": "Output pixels per input pixel.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          },
+          {
+            "description": "Padding on the left, in pixels.",
+            "display_name": "Left",
+            "id": "left",
+            "type": "core.int"
+          },
+          {
+            "description": "Padding at the top, in pixels.",
+            "display_name": "Top",
+            "id": "top",
+            "type": "core.int"
           }
         ],
         "type_params": [],
@@ -9365,6 +9491,74 @@
             "display_name": "Transform",
             "id": "transform",
             "type": "std.transform2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Geometry",
+        "description": "Adds margins of Fill around the image. Keeps frame and source: the original pixels stay where they were in the frame.",
+        "display_name": "Pad Image",
+        "id": "std.image.pad",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": 0,
+            "description": "Pixels, 0 to 65536.",
+            "display_name": "Left",
+            "id": "left",
+            "type": "core.int"
+          },
+          {
+            "default": 0,
+            "description": "Pixels, 0 to 65536.",
+            "display_name": "Top",
+            "id": "top",
+            "type": "core.int"
+          },
+          {
+            "default": 0,
+            "description": "Pixels, 0 to 65536.",
+            "display_name": "Right",
+            "id": "right",
+            "type": "core.int"
+          },
+          {
+            "default": 0,
+            "description": "Pixels, 0 to 65536.",
+            "display_name": "Bottom",
+            "id": "bottom",
+            "type": "core.int"
+          },
+          {
+            "default": 0.0,
+            "description": "The value of the margins in every channel.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.float"
           }
         ],
         "outputs": [

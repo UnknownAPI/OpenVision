@@ -104,6 +104,49 @@ and its external data, each with its SHA-256.
   - compatible: it runs;
   - verified: a test suite passes.
 
+## Preprocessing and postprocessing (ADR 0050)
+
+- **No AI-specific coordinates.** Every step keeps the image's placement
+  (`ImageSpatial`, ADR 0032), and decoders map through it.
+  - Pixel `(i, j)` covers the unit square from `(i, j)`.
+  - Box and point coordinates are continuous pixel coordinates of the
+    image the model saw.
+- **Preprocessing** (`ov-std`):
+  - `std.image.letterbox`: fit, keep the aspect ratio, pad with a given
+    fill; an odd leftover pixel goes right and down; outputs Scale, Left
+    and Top;
+  - `std.image.pad` and `std.image.center_crop`;
+  - the existing `crop` (regions of interest), `resize`, `rotate` and
+    `map_frame` (fixtures);
+  - then the tensor nodes: layout, channel order with `gather`, `cast`,
+    `scale_offset`, `normalize`. Every setting is an input; nothing is
+    assumed from an architecture.
+- **Postprocessing** (`openvision.ai`):
+  - `ai.boxes.convert`: `xyxy`, `xywh` or `cxcywh` with scale and offset,
+    for normalised or otherwise scaled boxes;
+  - `ai.nms`: greedy, class-aware with `classes`, deterministic ties, NaN
+    never kept;
+  - `ai.boxes.to_frame`: polygons and centres;
+  - `ai.points.to_frame`;
+  - `ai.grid.to_image`: an output map as a `gray32f` image placed over the
+    model's input image, so overlays and linked views align it with the
+    source.
+- **Verified** (`crates/ov-ai/tests/spatial.rs`). A rectangle drawn at
+  known source coordinates is found again by thresholding the
+  preprocessed pixels and mapped back. The cases:
+  - letterbox with asymmetric padding;
+  - odd sizes with a centre crop and then a letterbox;
+  - a region of interest with a non-uniform resize;
+  - a 30° rotation (centre);
+  - a stride-8 output grid.
+
+  The tolerances are the preprocessing's pixel size. The centre crop maps
+  back exactly.
+- **Example.** [`examples/preprocessing`](../examples/preprocessing)
+  letterboxes an image, suppresses overlapping candidate boxes (fixed
+  values standing in for a detector) and maps the kept one back onto the
+  drawn rectangle, centre (25, 18), worked out by hand.
+
 ## Cancellation
 
 Each session says what it can do:

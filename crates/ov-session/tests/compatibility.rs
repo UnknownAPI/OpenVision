@@ -120,6 +120,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "industrial_localization.ovflow.json",
             "inspect_matches.ovflow.json",
             "inspection_outcomes.ovflow.json",
+            "letterbox_boxes.ovflow.json",
             "multi_component.ovflow.json",
             "onnx_inference.ovflow.json",
             "opencv_edges.ovflow.json",

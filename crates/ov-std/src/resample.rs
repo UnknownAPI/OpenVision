@@ -166,6 +166,172 @@ pub(crate) fn resample(
         .with_spatial(spatial))
 }
 
+/// The bytes of one pixel of `format` with every channel `fill` (alpha
+/// opaque), saturated to the format's range.
+fn fill_pixel(format: PixelFormat, fill: f64) -> Vec<u8> {
+    match format {
+        PixelFormat::Gray8 => vec![fill.round().clamp(0.0, 255.0) as u8],
+        PixelFormat::Rgb8 => vec![fill.round().clamp(0.0, 255.0) as u8; 3],
+        PixelFormat::Rgba8 => {
+            let v = fill.round().clamp(0.0, 255.0) as u8;
+            vec![v, v, v, 255]
+        }
+        PixelFormat::Gray16 => (fill.round().clamp(0.0, 65535.0) as u16)
+            .to_le_bytes()
+            .to_vec(),
+        PixelFormat::Gray32S => (fill.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX))
+            as i32)
+            .to_le_bytes()
+            .to_vec(),
+        PixelFormat::Gray32F => (fill as f32).to_le_bytes().to_vec(),
+    }
+}
+
+/// A `width × height` image filled with `fill`, with `image` copied so
+/// that its pixel `(x, y)` lands at `(x + dx, y + dy)` (offsets may be
+/// negative: a crop). The spatial metadata is composed with the
+/// translation, and the source kept (ADR 0050).
+pub(crate) fn place_on_canvas(
+    image: &Image,
+    width: u32,
+    height: u32,
+    dx: i64,
+    dy: i64,
+    fill: f64,
+) -> Result<Image, NodeError> {
+    let format = image.format();
+    let bpp = format.bytes_per_pixel();
+    let pixel = fill_pixel(format, fill);
+    let row_bytes = width as usize * bpp;
+    let mut data: Vec<u8> = pixel
+        .iter()
+        .copied()
+        .cycle()
+        .take(row_bytes * height as usize)
+        .collect();
+    let (sw, sh) = (i64::from(image.width()), i64::from(image.height()));
+    let x0 = dx.max(0);
+    let x1 = (dx + sw).min(i64::from(width));
+    for y in dy.max(0)..(dy + sh).min(i64::from(height)) {
+        if x1 <= x0 {
+            break;
+        }
+        let src = image.row((y - dy) as usize);
+        let from = ((x0 - dx) as usize) * bpp;
+        let to = ((x1 - dx) as usize) * bpp;
+        let at = y as usize * row_bytes + x0 as usize * bpp;
+        data[at..at + (to - from)].copy_from_slice(&src[from..to]);
+    }
+    let spatial = image
+        .spatial()
+        .resampled(&Affine2::translation(-(dx as f64), -(dy as f64)));
+    Ok(Image::from_vec(width, height, format, data)
+        .map_err(image_error)?
+        .derived_from(image)
+        .with_spatial(spatial))
+}
+
+/// Scales `image` to fit `width × height` keeping its aspect ratio and
+/// pads the rest with `fill`, centred; an odd leftover pixel goes right
+/// and down. Returns the image, the scale and the offsets of the content.
+pub(crate) fn letterbox(
+    image: &Image,
+    width: u32,
+    height: u32,
+    fill: f64,
+    interpolation: Interpolation,
+    cancel: &ov_core::CancellationToken,
+) -> Result<(Image, f64, u32, u32), NodeError> {
+    let (w, h) = (f64::from(image.width()), f64::from(image.height()));
+    let scale = (f64::from(width) / w).min(f64::from(height) / h);
+    let nw = ((w * scale).round() as u32).clamp(1, width);
+    let nh = ((h * scale).round() as u32).clamp(1, height);
+    let scaled = if nw == image.width() && nh == image.height() {
+        image.clone()
+    } else {
+        let new_to_old = Affine2::scaling(w / f64::from(nw), h / f64::from(nh));
+        resample(image, nw, nh, &new_to_old, interpolation, cancel)?
+    };
+    let (left, top) = ((width - nw) / 2, (height - nh) / 2);
+    let out = place_on_canvas(
+        &scaled,
+        width,
+        height,
+        i64::from(left),
+        i64::from(top),
+        fill,
+    )?;
+    Ok((out, scale, left, top))
+}
+
+fn letterbox_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (width, height) = (size(ctx, "width")?, size(ctx, "height")?);
+    let fill: f64 = ctx.input("fill")?;
+    let interpolation = Interpolation::input(ctx, "interpolation")?;
+    let (out, scale, left, top) = letterbox(
+        &input,
+        width,
+        height,
+        fill,
+        interpolation,
+        ctx.cancellation(),
+    )?;
+    ctx.set_output("image", out)?;
+    ctx.set_output("scale", ov_core::Value::Float(scale))?;
+    ctx.set_output("left", ov_core::Value::Int(i64::from(left)))?;
+    ctx.set_output("top", ov_core::Value::Int(i64::from(top)))
+}
+
+fn margin(ctx: &ExecContext<'_>, port: &str) -> Result<u32, NodeError> {
+    let v: i64 = ctx.input(port)?;
+    u32::try_from(v)
+        .ok()
+        .filter(|v| *v <= 65_536)
+        .ok_or_else(|| {
+            NodeError::invalid_input(format!("{port} must be between 0 and 65536, got {v}"))
+                .with_code("invalid-size")
+        })
+}
+
+fn pad(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (l, t, r, b) = (
+        margin(ctx, "left")?,
+        margin(ctx, "top")?,
+        margin(ctx, "right")?,
+        margin(ctx, "bottom")?,
+    );
+    let fill: f64 = ctx.input("fill")?;
+    let width = input.width() + l + r;
+    let height = input.height() + t + b;
+    if width > 65_536 || height > 65_536 {
+        return Err(
+            NodeError::invalid_input("the padded image would exceed 65536 pixels")
+                .with_code("invalid-size"),
+        );
+    }
+    let out = place_on_canvas(&input, width, height, i64::from(l), i64::from(t), fill)?;
+    ctx.set_output("image", out)
+}
+
+fn center_crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (width, height) = (size(ctx, "width")?, size(ctx, "height")?);
+    if width > input.width() || height > input.height() {
+        return Err(NodeError::invalid_input(format!(
+            "a {width}×{height} crop does not fit in a {}×{} image; letterbox or pad instead",
+            input.width(),
+            input.height()
+        ))
+        .with_code("invalid-size"));
+    }
+    let dx = -i64::from((input.width() - width) / 2);
+    let dy = -i64::from((input.height() - height) / 2);
+    let out = place_on_canvas(&input, width, height, dx, dy, 0.0)?;
+    ctx.set_output("image", out)
+}
+
 fn size(ctx: &ExecContext<'_>, port: &str) -> Result<u32, NodeError> {
     let v: i64 = ctx.input(port)?;
     u32::try_from(v)
@@ -340,6 +506,84 @@ pub fn register(registrar: &mut Registrar) {
             .with_input(interpolation("bilinear"))
             .with_output(image_out()),
         stateless(resize),
+    );
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.letterbox"), "Letterbox Image")
+            .with_description(
+                "Scales the image to fit Width × Height keeping its aspect ratio and pads the \
+                 rest with Fill, centred (an odd leftover pixel goes to the right and bottom). \
+                 The result keeps the frame and source: positions found in it map back to the \
+                 original image exactly (ADR 0050). Scale, Left and Top say where the content is.",
+            )
+            .with_category(CATEGORY)
+            .with_input(image_in())
+            .with_input(
+                InputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                    .with_description("Pixels, 1 to 65536."),
+            )
+            .with_input(
+                InputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                    .with_description("Pixels, 1 to 65536."),
+            )
+            .with_input(
+                InputDefinition::new(PortId::from_static("fill"), "Fill", core_types::FLOAT)
+                    .with_default(Literal::Float(0.0))
+                    .with_description("The value of the padding in every channel (a model's convention, such as 114)."),
+            )
+            .with_input(interpolation("bilinear"))
+            .with_output(image_out())
+            .with_output(OutputDefinition::new(PortId::from_static("scale"), "Scale", core_types::FLOAT).with_description("Output pixels per input pixel."))
+            .with_output(OutputDefinition::new(PortId::from_static("left"), "Left", core_types::INT).with_description("Padding on the left, in pixels."))
+            .with_output(OutputDefinition::new(PortId::from_static("top"), "Top", core_types::INT).with_description("Padding at the top, in pixels.")),
+        stateless(letterbox_node),
+    );
+    let margin_in = |id: &'static str, name: &str| {
+        InputDefinition::new(PortId::from_static(id), name, core_types::INT)
+            .with_default(Literal::Int(0))
+            .with_description("Pixels, 0 to 65536.")
+    };
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.pad"), "Pad Image")
+            .with_description(
+                "Adds margins of Fill around the image. Keeps frame and source: the original \
+                 pixels stay where they were in the frame.",
+            )
+            .with_category(CATEGORY)
+            .with_input(image_in())
+            .with_input(margin_in("left", "Left"))
+            .with_input(margin_in("top", "Top"))
+            .with_input(margin_in("right", "Right"))
+            .with_input(margin_in("bottom", "Bottom"))
+            .with_input(
+                InputDefinition::new(PortId::from_static("fill"), "Fill", core_types::FLOAT)
+                    .with_default(Literal::Float(0.0))
+                    .with_description("The value of the margins in every channel."),
+            )
+            .with_output(image_out()),
+        stateless(pad),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.center_crop"),
+            "Centre Crop",
+        )
+        .with_description(
+            "The Width × Height pixels at the centre of the image (an odd leftover pixel is \
+                 cut on the right and bottom). Keeps frame and source. A crop larger than the \
+                 image is `invalid-size`.",
+        )
+        .with_category(CATEGORY)
+        .with_input(image_in())
+        .with_input(
+            InputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                .with_description("Pixels, at most the image's width."),
+        )
+        .with_input(
+            InputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                .with_description("Pixels, at most the image's height."),
+        )
+        .with_output(image_out()),
+        stateless(center_crop),
     );
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.rotate"), "Rotate Image")
