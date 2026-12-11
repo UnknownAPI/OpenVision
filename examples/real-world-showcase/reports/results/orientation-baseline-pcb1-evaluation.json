@@ -1,0 +1,622 @@
+{
+  "what": "Orientation-only baseline: an image is called defective when the board pattern is found rotated by ~180° or not found at all. Uses no defect evidence; it measures how much of a score can come from the dataset's acquisition orientation.",
+  "workflow": "pcb-inspection/inspect_pcb.ovflow.json (output match: pattern angle)",
+  "profile": "pcb1/evaluation",
+  "confusion": {
+    "tp": 49,
+    "fp": 14,
+    "fn": 1,
+    "tn": 36
+  },
+  "balanced_accuracy": 0.85,
+  "table": {
+    "good / 180°": 11,
+    "good / 0°": 36,
+    "good / not found": 3,
+    "defective / 180°": 41,
+    "defective / not found": 8,
+    "defective / 0°": 1
+  },
+  "per_sample": [
+    {
+      "id": "pcb1/normal/0617",
+      "expected": "good",
+      "angle_deg": 179.70727422094288,
+      "score": 0.35396514030199866
+    },
+    {
+      "id": "pcb1/normal/0159",
+      "expected": "good",
+      "angle_deg": -0.7959889852785503,
+      "score": 0.49904849912285976
+    },
+    {
+      "id": "pcb1/normal/0333",
+      "expected": "good",
+      "angle_deg": -1.736123258849954,
+      "score": 0.4377287300759906
+    },
+    {
+      "id": "pcb1/normal/0796",
+      "expected": "good",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/normal/0294",
+      "expected": "good",
+      "angle_deg": 0.15623719524275195,
+      "score": 0.6089530418855604
+    },
+    {
+      "id": "pcb1/normal/0751",
+      "expected": "good",
+      "angle_deg": -179.65106784433453,
+      "score": 0.3539401286230976
+    },
+    {
+      "id": "pcb1/normal/0377",
+      "expected": "good",
+      "angle_deg": 0.851390242305555,
+      "score": 0.5690942447808978
+    },
+    {
+      "id": "pcb1/normal/0685",
+      "expected": "good",
+      "angle_deg": 179.3582681858985,
+      "score": 0.436785061486182
+    },
+    {
+      "id": "pcb1/normal/0168",
+      "expected": "good",
+      "angle_deg": -1.0345753445461516,
+      "score": 0.6433522646951079
+    },
+    {
+      "id": "pcb1/normal/0690",
+      "expected": "good",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/normal/0483",
+      "expected": "good",
+      "angle_deg": 0.3071898967151606,
+      "score": 0.6344201136634638
+    },
+    {
+      "id": "pcb1/normal/0694",
+      "expected": "good",
+      "angle_deg": 179.4675328157692,
+      "score": 0.41290501993797873
+    },
+    {
+      "id": "pcb1/normal/0725",
+      "expected": "good",
+      "angle_deg": -179.87278371273294,
+      "score": 0.4495240612010498
+    },
+    {
+      "id": "pcb1/normal/0545",
+      "expected": "good",
+      "angle_deg": -1.075365823176326,
+      "score": 0.626309636202436
+    },
+    {
+      "id": "pcb1/normal/0994",
+      "expected": "good",
+      "angle_deg": 0.4487680860132925,
+      "score": 0.5125457614693748
+    },
+    {
+      "id": "pcb1/normal/0621",
+      "expected": "good",
+      "angle_deg": -179.97405527302675,
+      "score": 0.4927026484476229
+    },
+    {
+      "id": "pcb1/normal/0027",
+      "expected": "good",
+      "angle_deg": -0.674951194784334,
+      "score": 0.6706747899703573
+    },
+    {
+      "id": "pcb1/normal/0619",
+      "expected": "good",
+      "angle_deg": -179.43359639662128,
+      "score": 0.3737355324553793
+    },
+    {
+      "id": "pcb1/normal/0026",
+      "expected": "good",
+      "angle_deg": -1.3564145581100004,
+      "score": 0.6350849514174343
+    },
+    {
+      "id": "pcb1/normal/0800",
+      "expected": "good",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/normal/0989",
+      "expected": "good",
+      "angle_deg": -1.6284960733856653,
+      "score": 0.6507155468290418
+    },
+    {
+      "id": "pcb1/normal/0923",
+      "expected": "good",
+      "angle_deg": -0.4676718911699595,
+      "score": 0.48337099997254057
+    },
+    {
+      "id": "pcb1/normal/0648",
+      "expected": "good",
+      "angle_deg": 179.73251205353884,
+      "score": 0.4378916444923384
+    },
+    {
+      "id": "pcb1/normal/0174",
+      "expected": "good",
+      "angle_deg": -0.23006394119228896,
+      "score": 0.49702269808349486
+    },
+    {
+      "id": "pcb1/normal/0892",
+      "expected": "good",
+      "angle_deg": -0.04481225319881482,
+      "score": 0.5058631035437454
+    },
+    {
+      "id": "pcb1/normal/0479",
+      "expected": "good",
+      "angle_deg": -1.5115592125423147,
+      "score": 0.5744721427935955
+    },
+    {
+      "id": "pcb1/normal/0518",
+      "expected": "good",
+      "angle_deg": -1.1802467993927124,
+      "score": 0.5534665201538436
+    },
+    {
+      "id": "pcb1/normal/0490",
+      "expected": "good",
+      "angle_deg": -0.06364693555453194,
+      "score": 0.6416140865841751
+    },
+    {
+      "id": "pcb1/normal/0844",
+      "expected": "good",
+      "angle_deg": -0.28913662640913074,
+      "score": 0.5379388266131767
+    },
+    {
+      "id": "pcb1/normal/0046",
+      "expected": "good",
+      "angle_deg": -0.059650071744430246,
+      "score": 0.6456568130968275
+    },
+    {
+      "id": "pcb1/normal/0520",
+      "expected": "good",
+      "angle_deg": 0.18246819838435707,
+      "score": 0.4839328691700246
+    },
+    {
+      "id": "pcb1/normal/0013",
+      "expected": "good",
+      "angle_deg": 0.14973256964413706,
+      "score": 0.576599524534199
+    },
+    {
+      "id": "pcb1/normal/0730",
+      "expected": "good",
+      "angle_deg": 179.78897605133645,
+      "score": 0.45957980336371224
+    },
+    {
+      "id": "pcb1/normal/0469",
+      "expected": "good",
+      "angle_deg": -1.5918452973068054,
+      "score": 0.5625216101363447
+    },
+    {
+      "id": "pcb1/normal/0394",
+      "expected": "good",
+      "angle_deg": -0.1123370369072633,
+      "score": 0.5162497217634336
+    },
+    {
+      "id": "pcb1/normal/0569",
+      "expected": "good",
+      "angle_deg": -0.11001467438790698,
+      "score": 0.5618839867166739
+    },
+    {
+      "id": "pcb1/normal/0286",
+      "expected": "good",
+      "angle_deg": -0.8158091577644837,
+      "score": 0.5127480405442352
+    },
+    {
+      "id": "pcb1/normal/0657",
+      "expected": "good",
+      "angle_deg": 179.4720965668562,
+      "score": 0.40509984695128515
+    },
+    {
+      "id": "pcb1/normal/0964",
+      "expected": "good",
+      "angle_deg": -0.4015285515005504,
+      "score": 0.544975714781049
+    },
+    {
+      "id": "pcb1/normal/0196",
+      "expected": "good",
+      "angle_deg": -0.1451842265265354,
+      "score": 0.5115271090854265
+    },
+    {
+      "id": "pcb1/normal/0552",
+      "expected": "good",
+      "angle_deg": -0.003399199650108439,
+      "score": 0.4663238839403993
+    },
+    {
+      "id": "pcb1/normal/0170",
+      "expected": "good",
+      "angle_deg": -0.7773153688896473,
+      "score": 0.6374386249855636
+    },
+    {
+      "id": "pcb1/normal/0784",
+      "expected": "good",
+      "angle_deg": 179.71419993039646,
+      "score": 0.38757345395650733
+    },
+    {
+      "id": "pcb1/normal/1000",
+      "expected": "good",
+      "angle_deg": -0.13198237183815179,
+      "score": 0.4675212351124946
+    },
+    {
+      "id": "pcb1/normal/0208",
+      "expected": "good",
+      "angle_deg": -0.7063065076596281,
+      "score": 0.5551948688760726
+    },
+    {
+      "id": "pcb1/normal/0957",
+      "expected": "good",
+      "angle_deg": -0.6458969700970065,
+      "score": 0.5656864908118963
+    },
+    {
+      "id": "pcb1/normal/0214",
+      "expected": "good",
+      "angle_deg": -1.4948036109930127,
+      "score": 0.4837874178709287
+    },
+    {
+      "id": "pcb1/normal/0297",
+      "expected": "good",
+      "angle_deg": 0.33127337398990564,
+      "score": 0.6305044853247521
+    },
+    {
+      "id": "pcb1/normal/0261",
+      "expected": "good",
+      "angle_deg": -0.05477724193780237,
+      "score": 0.5295638098042346
+    },
+    {
+      "id": "pcb1/normal/0320",
+      "expected": "good",
+      "angle_deg": -1.3909328093393554,
+      "score": 0.5626077664177416
+    },
+    {
+      "id": "pcb1/anomaly/022",
+      "expected": "defective",
+      "angle_deg": 179.50630256608048,
+      "score": 0.4369205764912249
+    },
+    {
+      "id": "pcb1/anomaly/017",
+      "expected": "defective",
+      "angle_deg": 179.59874247119006,
+      "score": 0.3975302167893972
+    },
+    {
+      "id": "pcb1/anomaly/064",
+      "expected": "defective",
+      "angle_deg": -179.77234154310457,
+      "score": 0.37619080737769706
+    },
+    {
+      "id": "pcb1/anomaly/071",
+      "expected": "defective",
+      "angle_deg": 179.8623651259567,
+      "score": 0.4600305771170234
+    },
+    {
+      "id": "pcb1/anomaly/052",
+      "expected": "defective",
+      "angle_deg": 179.40831605968256,
+      "score": 0.46507082629080065
+    },
+    {
+      "id": "pcb1/anomaly/094",
+      "expected": "defective",
+      "angle_deg": -179.64476171002516,
+      "score": 0.4771005204173984
+    },
+    {
+      "id": "pcb1/anomaly/066",
+      "expected": "defective",
+      "angle_deg": 179.99770638543225,
+      "score": 0.34501691533048745
+    },
+    {
+      "id": "pcb1/anomaly/050",
+      "expected": "defective",
+      "angle_deg": -179.95691393514375,
+      "score": 0.44380938829784067
+    },
+    {
+      "id": "pcb1/anomaly/080",
+      "expected": "defective",
+      "angle_deg": -179.79534564967454,
+      "score": 0.4967531826352807
+    },
+    {
+      "id": "pcb1/anomaly/040",
+      "expected": "defective",
+      "angle_deg": 179.77235134684685,
+      "score": 0.44741739126263275
+    },
+    {
+      "id": "pcb1/anomaly/045",
+      "expected": "defective",
+      "angle_deg": -179.8323125910979,
+      "score": 0.3524153992590805
+    },
+    {
+      "id": "pcb1/anomaly/021",
+      "expected": "defective",
+      "angle_deg": 179.73205475606045,
+      "score": 0.3786797529760416
+    },
+    {
+      "id": "pcb1/anomaly/033",
+      "expected": "defective",
+      "angle_deg": 179.59722328856265,
+      "score": 0.3566356179900331
+    },
+    {
+      "id": "pcb1/anomaly/009",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/079",
+      "expected": "defective",
+      "angle_deg": -179.75960583490922,
+      "score": 0.48245523790251243
+    },
+    {
+      "id": "pcb1/anomaly/028",
+      "expected": "defective",
+      "angle_deg": -179.91722597003397,
+      "score": 0.43994503934046353
+    },
+    {
+      "id": "pcb1/anomaly/098",
+      "expected": "defective",
+      "angle_deg": 179.77145874970202,
+      "score": 0.47959244732472567
+    },
+    {
+      "id": "pcb1/anomaly/078",
+      "expected": "defective",
+      "angle_deg": 178.78012641809912,
+      "score": 0.45181386638619125
+    },
+    {
+      "id": "pcb1/anomaly/010",
+      "expected": "defective",
+      "angle_deg": 179.97551592155284,
+      "score": 0.32701697869747076
+    },
+    {
+      "id": "pcb1/anomaly/000",
+      "expected": "defective",
+      "angle_deg": 179.96277407658616,
+      "score": 0.44036728853329377
+    },
+    {
+      "id": "pcb1/anomaly/043",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/038",
+      "expected": "defective",
+      "angle_deg": -179.69865005730665,
+      "score": 0.3587685576874308
+    },
+    {
+      "id": "pcb1/anomaly/004",
+      "expected": "defective",
+      "angle_deg": -179.9726520469223,
+      "score": 0.39156629947778315
+    },
+    {
+      "id": "pcb1/anomaly/083",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/076",
+      "expected": "defective",
+      "angle_deg": 178.83697676140437,
+      "score": 0.4489268701937912
+    },
+    {
+      "id": "pcb1/anomaly/018",
+      "expected": "defective",
+      "angle_deg": -179.67960096052778,
+      "score": 0.3816356544099336
+    },
+    {
+      "id": "pcb1/anomaly/014",
+      "expected": "defective",
+      "angle_deg": 179.6802736167655,
+      "score": 0.4007394895063725
+    },
+    {
+      "id": "pcb1/anomaly/053",
+      "expected": "defective",
+      "angle_deg": 179.56620999599878,
+      "score": 0.3737891205357385
+    },
+    {
+      "id": "pcb1/anomaly/063",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/093",
+      "expected": "defective",
+      "angle_deg": 179.9192156628699,
+      "score": 0.41034280476125035
+    },
+    {
+      "id": "pcb1/anomaly/034",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/027",
+      "expected": "defective",
+      "angle_deg": 179.04014341270937,
+      "score": 0.5401542378285538
+    },
+    {
+      "id": "pcb1/anomaly/099",
+      "expected": "defective",
+      "angle_deg": -179.54865640885728,
+      "score": 0.45419046403369456
+    },
+    {
+      "id": "pcb1/anomaly/059",
+      "expected": "defective",
+      "angle_deg": 179.98219982027086,
+      "score": 0.38917669648103176
+    },
+    {
+      "id": "pcb1/anomaly/003",
+      "expected": "defective",
+      "angle_deg": -179.93435278849768,
+      "score": 0.46587267568397633
+    },
+    {
+      "id": "pcb1/anomaly/074",
+      "expected": "defective",
+      "angle_deg": -179.9963122252635,
+      "score": 0.4681471445525034
+    },
+    {
+      "id": "pcb1/anomaly/086",
+      "expected": "defective",
+      "angle_deg": 0.1396535945339119,
+      "score": 0.5760183516578155
+    },
+    {
+      "id": "pcb1/anomaly/054",
+      "expected": "defective",
+      "angle_deg": -178.2655951797945,
+      "score": 0.368464478363655
+    },
+    {
+      "id": "pcb1/anomaly/037",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/057",
+      "expected": "defective",
+      "angle_deg": 179.8363480159553,
+      "score": 0.3907519568802244
+    },
+    {
+      "id": "pcb1/anomaly/047",
+      "expected": "defective",
+      "angle_deg": 179.54998149475006,
+      "score": 0.46540599540508476
+    },
+    {
+      "id": "pcb1/anomaly/031",
+      "expected": "defective",
+      "angle_deg": -179.9829564244866,
+      "score": 0.45003883603378025
+    },
+    {
+      "id": "pcb1/anomaly/072",
+      "expected": "defective",
+      "angle_deg": 179.37982707895762,
+      "score": 0.5767625130091962
+    },
+    {
+      "id": "pcb1/anomaly/011",
+      "expected": "defective",
+      "angle_deg": -179.3911733442655,
+      "score": 0.4361993695515874
+    },
+    {
+      "id": "pcb1/anomaly/087",
+      "expected": "defective",
+      "angle_deg": 179.9640151609383,
+      "score": 0.41802854243607135
+    },
+    {
+      "id": "pcb1/anomaly/092",
+      "expected": "defective",
+      "angle_deg": 179.83192384876088,
+      "score": 0.3806313690046557
+    },
+    {
+      "id": "pcb1/anomaly/067",
+      "expected": "defective",
+      "angle_deg": 179.45981310385045,
+      "score": 0.42943434186869217
+    },
+    {
+      "id": "pcb1/anomaly/085",
+      "expected": "defective",
+      "angle_deg": 179.734481953801,
+      "score": 0.4187724785303063
+    },
+    {
+      "id": "pcb1/anomaly/049",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    },
+    {
+      "id": "pcb1/anomaly/024",
+      "expected": "defective",
+      "angle_deg": null,
+      "score": null
+    }
+  ]
+}

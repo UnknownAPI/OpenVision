@@ -1,0 +1,2506 @@
+{
+  "generated_by": "scripts/probe-transducers.mjs",
+  "binary": "C:/Users/birli/Documents/rust/OpenVision-showcase/target/release/ov.exe",
+  "rows": [
+    {
+      "id": "pcb1/normal/0617",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": -1,
+      "left": {
+        "cx": 901.5096346589901,
+        "cy": 504.0261496993845,
+        "r": 175.8960188078961,
+        "inliers": 9,
+        "rms": 0.524457302495387,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 0,
+        "cy": 0,
+        "r": 0,
+        "inliers": 0,
+        "rms": -1,
+        "valid": false,
+        "status": "implausible_center"
+      }
+    },
+    {
+      "id": "pcb1/normal/0159",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 564.160254179081,
+      "left": {
+        "cx": 355.8870641818352,
+        "cy": 588.2161728138707,
+        "r": 172.49336110572997,
+        "inliers": 15,
+        "rms": 0.7779327039287647,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 919.9690636840289,
+        "cy": 578.8198845566669,
+        "r": 171.89577321032286,
+        "inliers": 19,
+        "rms": 0.9657598122757622,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0333",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 563.9672697451301,
+      "left": {
+        "cx": 395.89546627499965,
+        "cy": 604.0760526118836,
+        "r": 169.80480973991777,
+        "inliers": 15,
+        "rms": 0.850676385320793,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 959.5831229495654,
+        "cy": 586.3191650323238,
+        "r": 170.54649200302617,
+        "inliers": 24,
+        "rms": 0.8162746834797611,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0796",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/normal/0294",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 567.7983011368019,
+      "left": {
+        "cx": 381.0897028047177,
+        "cy": 582.5920691425218,
+        "r": 171.50392672055332,
+        "inliers": 24,
+        "rms": 0.8483029542208346,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 948.8636058954895,
+        "cy": 587.8556936455843,
+        "r": 169.5053970509606,
+        "inliers": 18,
+        "rms": 0.6940591850702076,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0751",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 554.2539591215369,
+      "left": {
+        "cx": 948.1899339616424,
+        "cy": 515.7536453006896,
+        "r": 170.78423664276602,
+        "inliers": 12,
+        "rms": 0.582361715034814,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 393.97615889112944,
+        "cy": 509.0796117384989,
+        "r": 171.6263783223244,
+        "inliers": 12,
+        "rms": 0.7835141272748111,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0377",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 562.1919793058389,
+      "left": {
+        "cx": 387.6648940193146,
+        "cy": 588.6532049236521,
+        "r": 170.19340460930715,
+        "inliers": 17,
+        "rms": 0.8677936013780532,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 949.8231461197296,
+        "cy": 594.8112233730424,
+        "r": 171.2758265313562,
+        "inliers": 19,
+        "rms": 0.7496043548961699,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0685",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 560.399148014307,
+      "left": {
+        "cx": 928.6583010535851,
+        "cy": 498.41818553978857,
+        "r": 170.4024785982742,
+        "inliers": 14,
+        "rms": 0.772067725426172,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 368.2939823836647,
+        "cy": 504.66602170578534,
+        "r": 170.87600247780455,
+        "inliers": 18,
+        "rms": 0.8560400486806745,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0168",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 556.6947541789746,
+      "left": {
+        "cx": 396.21429994958845,
+        "cy": 592.8821254822589,
+        "r": 170.89526868032073,
+        "inliers": 17,
+        "rms": 0.8512266220667315,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 952.8256229559667,
+        "cy": 583.2444685326547,
+        "r": 171.61485807970425,
+        "inliers": 19,
+        "rms": 0.9648658332291254,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0690",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/normal/0483",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 562.0620365526786,
+      "left": {
+        "cx": 409.8521955031715,
+        "cy": 573.1869523450785,
+        "r": 176.4266810667823,
+        "inliers": 13,
+        "rms": 0.624876774603105,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 971.6791526401854,
+        "cy": 589.4412800121513,
+        "r": 171.5529153965408,
+        "inliers": 20,
+        "rms": 0.9525204022382887,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0694",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 559.2955977125785,
+      "left": {
+        "cx": 981.9260250860439,
+        "cy": 491.0270773786947,
+        "r": 171.0895232788073,
+        "inliers": 15,
+        "rms": 0.7325840728188526,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 422.6533381512322,
+        "cy": 496.08941571059273,
+        "r": 174.3828301592902,
+        "inliers": 10,
+        "rms": 0.8007497263603576,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0725",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.2623539309265,
+      "left": {
+        "cx": 931.2863257654881,
+        "cy": 504.85010423131877,
+        "r": 171.23088755072052,
+        "inliers": 13,
+        "rms": 0.748490683573544,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 373.0247835112324,
+        "cy": 503.89812923223593,
+        "r": 170.91693737072114,
+        "inliers": 12,
+        "rms": 0.9586179359856465,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0545",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 564.6120164977551,
+      "left": {
+        "cx": 413.5681836207357,
+        "cy": 572.77318470315,
+        "r": 172.52240601770708,
+        "inliers": 19,
+        "rms": 1.0527848126687738,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 978.1435086464764,
+        "cy": 566.3364506135323,
+        "r": 170.51200879474155,
+        "inliers": 23,
+        "rms": 0.9963031330849781,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0994",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 558.0014736386156,
+      "left": {
+        "cx": 412.8122673898614,
+        "cy": 579.0389103028216,
+        "r": 171.2848006276903,
+        "inliers": 17,
+        "rms": 1.0714467453547958,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 970.8137023254243,
+        "cy": 579.2467388843858,
+        "r": 170.80249626510678,
+        "inliers": 17,
+        "rms": 0.7935654480066762,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0621",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 552.608851217575,
+      "left": {
+        "cx": 912.1088249229146,
+        "cy": 493.7565214858302,
+        "r": 171.87132121010086,
+        "inliers": 15,
+        "rms": 0.670707463643655,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 359.5572198981153,
+        "cy": 501.71052855938495,
+        "r": 171.19548642313885,
+        "inliers": 12,
+        "rms": 0.9314924640627374,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0027",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.0848301441467,
+      "left": {
+        "cx": 399.8506978911368,
+        "cy": 576.586962694846,
+        "r": 170.10394652238878,
+        "inliers": 17,
+        "rms": 0.7572325899032403,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 957.8857147538725,
+        "cy": 569.1305834108167,
+        "r": 170.9825477321635,
+        "inliers": 24,
+        "rms": 0.8750816768458411,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0619",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 556.875484289,
+      "left": {
+        "cx": 906.7565622090724,
+        "cy": 507.6054106926785,
+        "r": 170.71642827720774,
+        "inliers": 15,
+        "rms": 0.4565336838491508,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 349.9519669032329,
+        "cy": 498.7201617705265,
+        "r": 173.25467968796713,
+        "inliers": 12,
+        "rms": 0.9180766390843346,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0026",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 557.0734702192062,
+      "left": {
+        "cx": 368.13242899918566,
+        "cy": 592.6153241433285,
+        "r": 171.77216617747436,
+        "inliers": 17,
+        "rms": 1.1028656891109414,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 925.1541798233402,
+        "cy": 585.0245184639351,
+        "r": 169.8863488617433,
+        "inliers": 19,
+        "rms": 1.0273376156123297,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0800",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/normal/0989",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 561.7686768929027,
+      "left": {
+        "cx": 427.5456845059365,
+        "cy": 591.6309052449474,
+        "r": 169.68988648809867,
+        "inliers": 16,
+        "rms": 0.9574516576278643,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 989.2295385571679,
+        "cy": 581.8690183291104,
+        "r": 168.86578445043398,
+        "inliers": 17,
+        "rms": 0.7423584020151667,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0923",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 549.3554157078003,
+      "left": {
+        "cx": 391.59698827392145,
+        "cy": 581.2147320896111,
+        "r": 168.3697658211563,
+        "inliers": 16,
+        "rms": 0.7066889363421881,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 940.9522713977217,
+        "cy": 580.833062783449,
+        "r": 165.85899955365875,
+        "inliers": 16,
+        "rms": 0.9210523153458968,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0648",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 560.0166023675863,
+      "left": {
+        "cx": 989.1828856107866,
+        "cy": 505.08225143159433,
+        "r": 171.13272747572447,
+        "inliers": 10,
+        "rms": 0.7837063177669457,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 429.1924065469928,
+        "cy": 499.67315860211784,
+        "r": 170.5596937644225,
+        "inliers": 18,
+        "rms": 0.8318235483998586,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0174",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 556.2429616333789,
+      "left": {
+        "cx": 408.8797443970463,
+        "cy": 593.0712370981403,
+        "r": 171.43695301933477,
+        "inliers": 14,
+        "rms": 0.8916730502118324,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 965.1209651116529,
+        "cy": 591.6795673827536,
+        "r": 170.677344204881,
+        "inliers": 16,
+        "rms": 1.1198321652157728,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0892",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 559.612253700269,
+      "left": {
+        "cx": 362.8107694308232,
+        "cy": 578.7799387957725,
+        "r": 174.3904119739154,
+        "inliers": 15,
+        "rms": 0.9538193666435887,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 922.371734147132,
+        "cy": 571.2035770536041,
+        "r": 181.02583856064058,
+        "inliers": 13,
+        "rms": 0.514656718545209,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0479",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 555.6826088640364,
+      "left": {
+        "cx": 360.5154953312958,
+        "cy": 575.7352748431774,
+        "r": 167.73122743820593,
+        "inliers": 16,
+        "rms": 0.8205401207991578,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 915.7844090217905,
+        "cy": 554.2971013454265,
+        "r": 176.0000825656546,
+        "inliers": 19,
+        "rms": 0.8764868002940083,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0518",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 554.8494690883244,
+      "left": {
+        "cx": 389.41710269917894,
+        "cy": 594.14394312502,
+        "r": 168.60295628227612,
+        "inliers": 14,
+        "rms": 0.8326935074375513,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 943.8114091729819,
+        "cy": 571.674268071151,
+        "r": 178.74847709346,
+        "inliers": 15,
+        "rms": 0.3812520444773009,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0490",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 572.1910135806485,
+      "left": {
+        "cx": 345.02935439441313,
+        "cy": 557.1273729756231,
+        "r": 173.51557435235145,
+        "inliers": 17,
+        "rms": 1.0378088390417393,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 917.2002855589465,
+        "cy": 561.9212808554826,
+        "r": 168.34560400341627,
+        "inliers": 15,
+        "rms": 0.8641311886545934,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0844",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 566.8258847657241,
+      "left": {
+        "cx": 371.36766202684686,
+        "cy": 587.2009622466655,
+        "r": 169.1939477899673,
+        "inliers": 20,
+        "rms": 0.6616988129563306,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 938.1821857921097,
+        "cy": 583.6121895868033,
+        "r": 169.94667294064652,
+        "inliers": 22,
+        "rms": 0.8711409514457471,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0046",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 562.517020440546,
+      "left": {
+        "cx": 387.7410569495801,
+        "cy": 573.090558229483,
+        "r": 171.70419554644073,
+        "inliers": 26,
+        "rms": 1.036513570847868,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 950.2577135413461,
+        "cy": 572.4507597213624,
+        "r": 170.70222970321993,
+        "inliers": 23,
+        "rms": 1.1663085794032642,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0520",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 554.2743910524322,
+      "left": {
+        "cx": 386.71068362267675,
+        "cy": 588.3658204824316,
+        "r": 167.95280653553894,
+        "inliers": 16,
+        "rms": 0.8432305259936066,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 940.8411639553065,
+        "cy": 575.7360404814378,
+        "r": 179.174876266791,
+        "inliers": 16,
+        "rms": 0.8542061987753776,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0013",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 553.9730086293293,
+      "left": {
+        "cx": 455.4851840023561,
+        "cy": 588.4263402030747,
+        "r": 165.99494392706777,
+        "inliers": 15,
+        "rms": 0.7868604419912142,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 1009.4170834285944,
+        "cy": 581.6776301136646,
+        "r": 175.73304730508457,
+        "inliers": 18,
+        "rms": 1.026397195414092,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0730",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 559.7875370033254,
+      "left": {
+        "cx": 922.430140194216,
+        "cy": 508.68418351248346,
+        "r": 171.89008464761378,
+        "inliers": 9,
+        "rms": 0.6049605245290608,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 362.6451725416922,
+        "cy": 506.98813678192585,
+        "r": 171.30681056528923,
+        "inliers": 13,
+        "rms": 0.6904350474707442,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0469",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 561.6980379668645,
+      "left": {
+        "cx": 362.7828403636201,
+        "cy": 574.3133971623076,
+        "r": 173.30890975240575,
+        "inliers": 19,
+        "rms": 0.9316835488319363,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 924.4184040533294,
+        "cy": 565.9360792879658,
+        "r": 169.90737185893323,
+        "inliers": 20,
+        "rms": 0.7316166374090793,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0394",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 564.3083369920205,
+      "left": {
+        "cx": 437.5175812653525,
+        "cy": 584.1626602578965,
+        "r": 175.40248652392526,
+        "inliers": 15,
+        "rms": 0.9990583939998419,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 1001.8256269563115,
+        "cy": 583.5892780552903,
+        "r": 175.50416105222584,
+        "inliers": 14,
+        "rms": 0.6921871445438055,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0569",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 552.7534074238029,
+      "left": {
+        "cx": 413.00325837818934,
+        "cy": 565.7629244921866,
+        "r": 175.24713496210387,
+        "inliers": 17,
+        "rms": 0.8023298813934452,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 965.7379433516272,
+        "cy": 570.3123690669706,
+        "r": 166.96817352188611,
+        "inliers": 18,
+        "rms": 0.8963924523197251,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0286",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 567.5779648826609,
+      "left": {
+        "cx": 421.2794659762844,
+        "cy": 586.9052183619125,
+        "r": 170.6586703820316,
+        "inliers": 25,
+        "rms": 0.9126797762396951,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 988.7830607988993,
+        "cy": 577.7173957824102,
+        "r": 169.98768480446046,
+        "inliers": 22,
+        "rms": 1.0271192801589697,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0657",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 559.3827469010117,
+      "left": {
+        "cx": 940.8326142580519,
+        "cy": 510.64798912790786,
+        "r": 170.7972792948492,
+        "inliers": 13,
+        "rms": 0.44615610051566845,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 381.4652585962167,
+        "cy": 514.7975614441076,
+        "r": 171.31765617109545,
+        "inliers": 14,
+        "rms": 1.0038677666032396,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0964",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 561.1518038915365,
+      "left": {
+        "cx": 417.3918324192496,
+        "cy": 575.6999998124141,
+        "r": 169.95514753746087,
+        "inliers": 21,
+        "rms": 0.5622943333794547,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 978.3682062214193,
+        "cy": 561.6694956698761,
+        "r": 175.21781665581,
+        "inliers": 16,
+        "rms": 0.7982462618740861,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0196",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 565.937136580769,
+      "left": {
+        "cx": 385.481391803531,
+        "cy": 571.2123878194344,
+        "r": 173.58523996732785,
+        "inliers": 14,
+        "rms": 0.8390120514434661,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 951.418250314647,
+        "cy": 570.651371055871,
+        "r": 171.84502876933297,
+        "inliers": 17,
+        "rms": 0.9013375265834886,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0552",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 572.0054949688127,
+      "left": {
+        "cx": 340.42421163420084,
+        "cy": 579.3391486874755,
+        "r": 179.3863718268562,
+        "inliers": 9,
+        "rms": 0.5245528133960807,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 912.4290756719676,
+        "cy": 578.4895654646775,
+        "r": 169.3674192129033,
+        "inliers": 15,
+        "rms": 0.6794938279162502,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0170",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 553.9311437398813,
+      "left": {
+        "cx": 406.89634240178054,
+        "cy": 583.4155429091508,
+        "r": 171.4941298298216,
+        "inliers": 16,
+        "rms": 0.9434605791726657,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 960.5617769822062,
+        "cy": 566.2604108536542,
+        "r": 176.69272958801534,
+        "inliers": 17,
+        "rms": 0.8124755198191349,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0784",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 552.9134355090904,
+      "left": {
+        "cx": 948.4667227684267,
+        "cy": 501.94514092900016,
+        "r": 171.7611272430661,
+        "inliers": 13,
+        "rms": 1.071219688878432,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 395.556932799843,
+        "cy": 503.9529564986436,
+        "r": 172.7851505667299,
+        "inliers": 16,
+        "rms": 0.724993178142622,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/1000",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 562.7456366860753,
+      "left": {
+        "cx": 363.3269686907847,
+        "cy": 590.3604887998848,
+        "r": 169.89671511383526,
+        "inliers": 16,
+        "rms": 0.7527393971626534,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 926.0579985603188,
+        "cy": 594.4150703060067,
+        "r": 170.37474534918982,
+        "inliers": 21,
+        "rms": 0.9393378557632545,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0208",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 559.1986949979744,
+      "left": {
+        "cx": 337.4863344159321,
+        "cy": 585.2609603418769,
+        "r": 171.4424284874755,
+        "inliers": 21,
+        "rms": 1.0087578914878284,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 896.651118772216,
+        "cy": 579.1026794755935,
+        "r": 170.878685125466,
+        "inliers": 23,
+        "rms": 0.9452096858152089,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0957",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 565.1307746044139,
+      "left": {
+        "cx": 388.87756177513336,
+        "cy": 596.4211389711212,
+        "r": 169.29173987290406,
+        "inliers": 20,
+        "rms": 0.9224317996586276,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 953.9913026986549,
+        "cy": 592.0334032899406,
+        "r": 170.373757097978,
+        "inliers": 21,
+        "rms": 0.9394066184104106,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0214",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 561.8603079722225,
+      "left": {
+        "cx": 357.82675981147287,
+        "cy": 593.1793691157451,
+        "r": 175.8349256917102,
+        "inliers": 13,
+        "rms": 0.797170272265324,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 919.0227714759964,
+        "cy": 565.8655966470309,
+        "r": 176.37865937682776,
+        "inliers": 15,
+        "rms": 0.9068303058867744,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0297",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 562.6919791701898,
+      "left": {
+        "cx": 391.89064891662076,
+        "cy": 581.2053330655798,
+        "r": 167.0794564146428,
+        "inliers": 17,
+        "rms": 0.8975320796658256,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 954.5512848376949,
+        "cy": 587.1443740115432,
+        "r": 169.35036421290252,
+        "inliers": 19,
+        "rms": 0.7970942437338224,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0261",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 555.3468180601125,
+      "left": {
+        "cx": 402.3152157833448,
+        "cy": 588.6184905840464,
+        "r": 168.89680090020417,
+        "inliers": 17,
+        "rms": 0.6598427534059838,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 957.6225627139191,
+        "cy": 581.9974049919136,
+        "r": 171.32778648736095,
+        "inliers": 18,
+        "rms": 0.8843004472104069,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/normal/0320",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 566.7746970174449,
+      "left": {
+        "cx": 395.9500908136703,
+        "cy": 610.3914232522981,
+        "r": 172.4412494197038,
+        "inliers": 20,
+        "rms": 0.9124335661858232,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 962.5665602493765,
+        "cy": 596.9998683227274,
+        "r": 172.8615981111308,
+        "inliers": 16,
+        "rms": 0.7582413406682529,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/022",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 540.2850610815995,
+      "left": {
+        "cx": 945.0751385853795,
+        "cy": 513.4789536473729,
+        "r": 189.9208666213813,
+        "inliers": 10,
+        "rms": 0.6897055632390073,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 404.8437526371323,
+        "cy": 505.86338640758663,
+        "r": 172.27959649578779,
+        "inliers": 10,
+        "rms": 0.6694264100648605,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/017",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.7067646213507,
+      "left": {
+        "cx": 957.9611240391728,
+        "cy": 510.33723167921903,
+        "r": 171.8799502257491,
+        "inliers": 10,
+        "rms": 0.6514667240490568,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 399.26390729258117,
+        "cy": 513.6035496780386,
+        "r": 173.29309159032144,
+        "inliers": 10,
+        "rms": 0.7872470601063817,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/064",
+      "ok": true,
+      "outcome": "manual_review",
+      "localized": true,
+      "spacing": 552.5953507305766,
+      "left": {
+        "cx": 979.913164822317,
+        "cy": 501.83723145891116,
+        "r": 176.14006416678285,
+        "inliers": 10,
+        "rms": 0.8163922372778518,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 427.35830944456677,
+        "cy": 495.1474297038164,
+        "r": 174.18413507799954,
+        "inliers": 16,
+        "rms": 0.6428263463139013,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/071",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 562.1181697880605,
+      "left": {
+        "cx": 941.8716734188415,
+        "cy": 496.8986587475146,
+        "r": 171.76624710996649,
+        "inliers": 14,
+        "rms": 0.7442237146879733,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 379.79583405047003,
+        "cy": 490.00028182105575,
+        "r": 171.21733939005142,
+        "inliers": 19,
+        "rms": 1.2100223516631556,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/052",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 559.2478450300716,
+      "left": {
+        "cx": 940.1969524286545,
+        "cy": 482.07756125418825,
+        "r": 172.06370625557568,
+        "inliers": 15,
+        "rms": 0.9760307656216316,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 380.9677100991266,
+        "cy": 486.63899680902813,
+        "r": 167.849042802747,
+        "inliers": 17,
+        "rms": 1.1056292107080459,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/094",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 564.1919251625296,
+      "left": {
+        "cx": 941.1370560092187,
+        "cy": 509.17030313428364,
+        "r": 173.93048454790934,
+        "inliers": 9,
+        "rms": 0.437593238788911,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 376.963374083215,
+        "cy": 504.6332291148334,
+        "r": 173.29712070489697,
+        "inliers": 12,
+        "rms": 0.8623828872818584,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/066",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 550.3761928133943,
+      "left": {
+        "cx": 992.3049051905923,
+        "cy": 490.16753332664973,
+        "r": 172.3051932420211,
+        "inliers": 14,
+        "rms": 0.6571310938678218,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 441.92890675616593,
+        "cy": 489.70497189854177,
+        "r": 170.13090866570252,
+        "inliers": 17,
+        "rms": 0.6543055941668645,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/050",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": -1,
+      "left": {
+        "cx": 1001.4482586403179,
+        "cy": 504.5506648493303,
+        "r": 170.5167401071889,
+        "inliers": 11,
+        "rms": 0.32528370555893926,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 0,
+        "cy": 0,
+        "r": 0,
+        "inliers": 0,
+        "rms": -1,
+        "valid": false,
+        "status": "implausible_center"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/080",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.0207998955004,
+      "left": {
+        "cx": 945.0292414413606,
+        "cy": 488.5566255513771,
+        "r": 171.03476306445305,
+        "inliers": 24,
+        "rms": 0.879836241614301,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 387.0133891425456,
+        "cy": 490.9064551709943,
+        "r": 171.58739632935797,
+        "inliers": 20,
+        "rms": 0.8174629903993581,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/040",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 551.2848130574821,
+      "left": {
+        "cx": 962.740310146625,
+        "cy": 493.1464650013242,
+        "r": 172.3831974730939,
+        "inliers": 15,
+        "rms": 0.8048603653974654,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 411.4703212414765,
+        "cy": 497.1892907878748,
+        "r": 168.34179700372428,
+        "inliers": 14,
+        "rms": 0.8977098436328413,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/045",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 557.3814640181769,
+      "left": {
+        "cx": 963.5670920500331,
+        "cy": 498.9237925213719,
+        "r": 173.6065131093497,
+        "inliers": 15,
+        "rms": 0.8567922032855693,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 406.24193943004286,
+        "cy": 506.84658799713253,
+        "r": 173.52630204065588,
+        "inliers": 11,
+        "rms": 0.761728966899599,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/021",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 556.6556306011005,
+      "left": {
+        "cx": 1012.9681400201755,
+        "cy": 490.08624857016054,
+        "r": 172.80329507464785,
+        "inliers": 14,
+        "rms": 0.7713955753089675,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 456.3770345497268,
+        "cy": 498.5616477402688,
+        "r": 170.99330537094494,
+        "inliers": 18,
+        "rms": 0.9613669502549977,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/033",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": -1,
+      "left": {
+        "cx": 955.170824411908,
+        "cy": 501.0017209480206,
+        "r": 170.6265824240874,
+        "inliers": 14,
+        "rms": 0.41961648780079835,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 0,
+        "cy": 0,
+        "r": 0,
+        "inliers": 0,
+        "rms": -1,
+        "valid": false,
+        "status": "implausible_center"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/009",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/079",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 556.3076107305193,
+      "left": {
+        "cx": 977.3933656882987,
+        "cy": 491.9740567967747,
+        "r": 172.13447305608545,
+        "inliers": 14,
+        "rms": 0.9884689966757225,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 421.18123516212194,
+        "cy": 481.66757280705565,
+        "r": 175.1957414283188,
+        "inliers": 11,
+        "rms": 0.8026071167446039,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/028",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 563.3031668265517,
+      "left": {
+        "cx": 967.0032466820868,
+        "cy": 487.1189775884211,
+        "r": 171.87884682231177,
+        "inliers": 16,
+        "rms": 0.9863898052966161,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 403.7055388304967,
+        "cy": 489.5989142744226,
+        "r": 170.16710403522094,
+        "inliers": 16,
+        "rms": 1.0316249572022236,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/098",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 540.3148817254262,
+      "left": {
+        "cx": 875.8244061977326,
+        "cy": 504.4650177194465,
+        "r": 184.88419382075224,
+        "inliers": 9,
+        "rms": 0.5800431007158401,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 335.5591538908887,
+        "cy": 497.14186513441854,
+        "r": 170.79621617353152,
+        "inliers": 14,
+        "rms": 0.6407806317288743,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/078",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 561.6521024291432,
+      "left": {
+        "cx": 935.5805935156908,
+        "cy": 494.4225487212455,
+        "r": 171.52347804554947,
+        "inliers": 17,
+        "rms": 0.5754165637336756,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 374.0039762476646,
+        "cy": 503.6305398635947,
+        "r": 171.37083510742406,
+        "inliers": 18,
+        "rms": 0.759325468897114,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/010",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 562.9040858012438,
+      "left": {
+        "cx": 950.1849848537814,
+        "cy": 491.34685545766,
+        "r": 172.49416708788385,
+        "inliers": 18,
+        "rms": 0.9350164675925907,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 387.2814982256566,
+        "cy": 490.5255433156736,
+        "r": 172.5732301658227,
+        "inliers": 17,
+        "rms": 1.1107333911864716,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/000",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 562.4234302362452,
+      "left": {
+        "cx": 937.2912260047408,
+        "cy": 503.0040698408298,
+        "r": 174.23950714971448,
+        "inliers": 13,
+        "rms": 0.827241532562609,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 374.87210474511943,
+        "cy": 500.8024976162574,
+        "r": 174.186670398536,
+        "inliers": 19,
+        "rms": 0.759217287634649,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/043",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/038",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 554.1966280749889,
+      "left": {
+        "cx": 935.4431816202634,
+        "cy": 521.762418868015,
+        "r": 175.9243109282149,
+        "inliers": 10,
+        "rms": 0.7401866093158979,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 381.3229477172899,
+        "cy": 512.5608456872201,
+        "r": 171.72469458422464,
+        "inliers": 14,
+        "rms": 0.9212113919573363,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/004",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 546.6296349946458,
+      "left": {
+        "cx": 851.3511695792655,
+        "cy": 519.2601863071163,
+        "r": 188.1470871738022,
+        "inliers": 11,
+        "rms": 0.8696610034317553,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 304.838474440895,
+        "cy": 507.95390898103307,
+        "r": 172.3206316409177,
+        "inliers": 22,
+        "rms": 0.710070422357936,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/083",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/076",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 562.1266458796962,
+      "left": {
+        "cx": 950.1681133939021,
+        "cy": 487.227343315612,
+        "r": 171.63470442720674,
+        "inliers": 10,
+        "rms": 1.0017666462020312,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 388.2399450866224,
+        "cy": 502.16386469051025,
+        "r": 170.8529314550369,
+        "inliers": 19,
+        "rms": 1.0320181562308863,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/018",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 594.0819132063034,
+      "left": {
+        "cx": 1036.174925491375,
+        "cy": 509.2832592813966,
+        "r": 171.73538481199841,
+        "inliers": 10,
+        "rms": 0.7133883573807837,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 442.70687648423745,
+        "cy": 482.28336286449064,
+        "r": 170.91256702456124,
+        "inliers": 9,
+        "rms": 0.9427895695653499,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/014",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 563.4870162459939,
+      "left": {
+        "cx": 965.9109194923084,
+        "cy": 504.9675269154769,
+        "r": 165.78022575590796,
+        "inliers": 11,
+        "rms": 0.6951756645318475,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 402.51297887153805,
+        "cy": 494.9486456362109,
+        "r": 169.14797172356865,
+        "inliers": 18,
+        "rms": 0.828146610025231,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/053",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 533.1819472013672,
+      "left": {
+        "cx": 955.0446018249188,
+        "cy": 505.419010710094,
+        "r": 190.7262774081641,
+        "inliers": 10,
+        "rms": 0.8827030868515374,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 421.87147504962593,
+        "cy": 502.352138345776,
+        "r": 173.33825328433576,
+        "inliers": 10,
+        "rms": 0.7237884485552286,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/063",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/093",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 556.1781164085024,
+      "left": {
+        "cx": 946.7358597146423,
+        "cy": 504.4743293279242,
+        "r": 179.56935846884377,
+        "inliers": 9,
+        "rms": 0.6587578175081092,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 390.57504070634315,
+        "cy": 500.08792171717266,
+        "r": 173.6547851132484,
+        "inliers": 10,
+        "rms": 0.536256360836473,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/034",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/027",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 561.2647258927135,
+      "left": {
+        "cx": 936.8668289270684,
+        "cy": 495.31121666782445,
+        "r": 171.21931419441168,
+        "inliers": 23,
+        "rms": 0.8711533813060317,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 375.6967935994695,
+        "cy": 505.6206289616617,
+        "r": 169.94830184935205,
+        "inliers": 20,
+        "rms": 0.8653372160259356,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/099",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 561.1581345977249,
+      "left": {
+        "cx": 925.5352764169849,
+        "cy": 507.7191134568671,
+        "r": 172.5205686700941,
+        "inliers": 19,
+        "rms": 1.0250331152548755,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 364.394441695743,
+        "cy": 503.31279599822363,
+        "r": 175.28573569670203,
+        "inliers": 18,
+        "rms": 0.8670878812750265,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/059",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 553.2747800866348,
+      "left": {
+        "cx": 970.666392196958,
+        "cy": 496.72014486923933,
+        "r": 167.31956463398896,
+        "inliers": 7,
+        "rms": 0.18778420733007112,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 417.7211150862934,
+        "cy": 515.8121013149369,
+        "r": 173.33314166115224,
+        "inliers": 11,
+        "rms": 0.7057404454056249,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/003",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 559.7660044106822,
+      "left": {
+        "cx": 985.5465552366284,
+        "cy": 496.03767002296235,
+        "r": 172.87800056524085,
+        "inliers": 17,
+        "rms": 0.9405251259692184,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 425.78063138180505,
+        "cy": 495.73736208759493,
+        "r": 171.81830911645264,
+        "inliers": 18,
+        "rms": 0.7596224407495138,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/074",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 555.7402650130925,
+      "left": {
+        "cx": 944.2845228323373,
+        "cy": 508.59890071337543,
+        "r": 172.165292339769,
+        "inliers": 10,
+        "rms": 0.8483421133712281,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 388.5449739503614,
+        "cy": 507.70673185027545,
+        "r": 173.3672655239064,
+        "inliers": 10,
+        "rms": 0.8623738996701337,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/086",
+      "ok": true,
+      "outcome": "manual_review",
+      "localized": true,
+      "spacing": 565.3805377089924,
+      "left": {
+        "cx": 399.5448410465339,
+        "cy": 583.4253159681963,
+        "r": 172.5278238956611,
+        "inliers": 27,
+        "rms": 1.0638205607554292,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 964.9153729049708,
+        "cy": 586.7889637228847,
+        "r": 171.879013828228,
+        "inliers": 24,
+        "rms": 0.8449761922404727,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/054",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": 558.6510251910562,
+      "left": {
+        "cx": 979.3817297038999,
+        "cy": 504.6420070004244,
+        "r": 170.2327760879059,
+        "inliers": 16,
+        "rms": 0.8489055171450016,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 421.10752205928156,
+        "cy": 484.1267193887009,
+        "r": 170.76876262994827,
+        "inliers": 27,
+        "rms": 0.8384491316756418,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/037",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/057",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.8283552643559,
+      "left": {
+        "cx": 955.2861791497522,
+        "cy": 488.5940603099758,
+        "r": 170.4205059796745,
+        "inliers": 11,
+        "rms": 0.37628182844252134,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 396.477082673815,
+        "cy": 493.2334938111531,
+        "r": 172.5624705473601,
+        "inliers": 10,
+        "rms": 0.8519796783088331,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/047",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 559.0496691743788,
+      "left": {
+        "cx": 968.9937617369078,
+        "cy": 495.4801975328265,
+        "r": 170.11445176671285,
+        "inliers": 9,
+        "rms": 0.42295775937701796,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 409.9449839898366,
+        "cy": 496.4785479162626,
+        "r": 170.8894278597461,
+        "inliers": 11,
+        "rms": 1.032254673945798,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/031",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.4978341800763,
+      "left": {
+        "cx": 942.0301518276068,
+        "cy": 502.09821637531803,
+        "r": 173.4442868190572,
+        "inliers": 13,
+        "rms": 0.8869881756769128,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 383.58465350453946,
+        "cy": 494.45255181708654,
+        "r": 172.17275368324246,
+        "inliers": 14,
+        "rms": 0.8992516507356922,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/072",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 560.104734375983,
+      "left": {
+        "cx": 919.9124437253543,
+        "cy": 492.5621454881766,
+        "r": 170.13378579217945,
+        "inliers": 20,
+        "rms": 0.8679388357771585,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 359.84263486443496,
+        "cy": 498.8169574664732,
+        "r": 169.93060384293616,
+        "inliers": 22,
+        "rms": 0.922029705552936,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/011",
+      "ok": true,
+      "outcome": "manual_review",
+      "localized": true,
+      "spacing": 559.7461105717466,
+      "left": {
+        "cx": 945.7685800145141,
+        "cy": 508.777459177143,
+        "r": 172.41769464369,
+        "inliers": 15,
+        "rms": 0.9870593380916941,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 386.0373042214926,
+        "cy": 504.7022660142978,
+        "r": 171.1255162042697,
+        "inliers": 17,
+        "rms": 0.8339755013776659,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/087",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 564.2319190966557,
+      "left": {
+        "cx": 957.5188146167689,
+        "cy": 512.2948180173962,
+        "r": 172.36168303660557,
+        "inliers": 15,
+        "rms": 0.7249348733293148,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 393.290061646837,
+        "cy": 514.1850162849383,
+        "r": 173.32608662579162,
+        "inliers": 16,
+        "rms": 0.9259081190703552,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/092",
+      "ok": true,
+      "outcome": "manual_review",
+      "localized": true,
+      "spacing": 551.9516498451237,
+      "left": {
+        "cx": 924.3578746563255,
+        "cy": 473.7177289295995,
+        "r": 157.36314368017992,
+        "inliers": 10,
+        "rms": 0.9302109467440876,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 373.39136834238235,
+        "cy": 506.6803242000207,
+        "r": 177.4095575307664,
+        "inliers": 10,
+        "rms": 0.8049979082113227,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/067",
+      "ok": true,
+      "outcome": "good",
+      "localized": true,
+      "spacing": 558.4855179683983,
+      "left": {
+        "cx": 1001.6781769920386,
+        "cy": 495.220656326398,
+        "r": 173.21554160165553,
+        "inliers": 13,
+        "rms": 0.8375702374002769,
+        "valid": true,
+        "status": "fitted"
+      },
+      "right": {
+        "cx": 443.2084678997478,
+        "cy": 499.4227756491011,
+        "r": 170.84696510590086,
+        "inliers": 22,
+        "rms": 1.0229305883074866,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/085",
+      "ok": true,
+      "outcome": "bad",
+      "localized": true,
+      "spacing": -1,
+      "left": {
+        "cx": 0,
+        "cy": 0,
+        "r": 0,
+        "inliers": 0,
+        "rms": -1,
+        "valid": false,
+        "status": "implausible_center"
+      },
+      "right": {
+        "cx": 333.0123151503189,
+        "cy": 486.89267011636014,
+        "r": 174.98825002147234,
+        "inliers": 16,
+        "rms": 0.7749748264149534,
+        "valid": true,
+        "status": "fitted"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/049",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    },
+    {
+      "id": "pcb1/anomaly/024",
+      "ok": true,
+      "outcome": "unknown",
+      "localized": false,
+      "spacing": -1,
+      "left": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      },
+      "right": {
+        "cx": -1,
+        "cy": -1,
+        "r": -1,
+        "inliers": -1,
+        "rms": -1,
+        "valid": false,
+        "status": "too_few_points"
+      }
+    }
+  ]
+}

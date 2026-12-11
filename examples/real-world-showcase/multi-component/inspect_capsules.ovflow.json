@@ -1,0 +1,1099 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Multi-component capsule inspection",
+  "description": "VisA Capsules: every capsule in the image is segmented (Lab colour distance from the background), touching capsules are separated by a distance-transform watershed, and each capsule is inspected by the same reusable function (geometry, intensity, surface inside its own mask). Capsules the separation could not resolve are reported as touching and never judged good. Work is at half resolution (750 × 500); measurements are image-space pixels at that resolution. Per-capsule statuses and the image outcome are an illustrative policy: VisA labels only whole images.",
+  "inputs": {
+    "background": {
+      "type": "core.string",
+      "description": "Background colour (sRGB hex).",
+      "default": "#55585c"
+    },
+    "distance_threshold": {
+      "type": "core.float",
+      "description": "Lab ΔE from the background above which a pixel belongs to a capsule.",
+      "default": 38
+    },
+    "fragment_ratio": {
+      "type": "core.float",
+      "description": "Area / nominal below which a component is a fragment of a capsule the segmentation split (not judged).",
+      "default": 0.5
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "A VisA capsules image.",
+      "default": "../cache/visa/extracted/capsules/Data/Images/Normal/000.JPG"
+    },
+    "max_area_ratio": {
+      "type": "core.float",
+      "description": "Largest acceptable area / nominal.",
+      "default": 1.2
+    },
+    "max_aspect": {
+      "type": "core.float",
+      "description": "",
+      "default": 2.9
+    },
+    "max_intensity_stddev": {
+      "type": "core.float",
+      "description": "Above: discolouration or bubbles.",
+      "default": 45
+    },
+    "max_surface_area": {
+      "type": "core.float",
+      "description": "Surface-defect pixels per capsule before it is a defect.",
+      "default": 900
+    },
+    "min_area_ratio": {
+      "type": "core.float",
+      "description": "Smallest acceptable area / nominal.",
+      "default": 0.6
+    },
+    "min_aspect": {
+      "type": "core.float",
+      "description": "",
+      "default": 1.7
+    },
+    "min_solidity": {
+      "type": "core.float",
+      "description": "Below: dented or broken outline.",
+      "default": 0.7
+    },
+    "nominal_area": {
+      "type": "core.float",
+      "description": "Area of one capsule (px², half resolution), from reference images.",
+      "default": 4450
+    },
+    "review_unjudged": {
+      "type": "core.bool",
+      "description": "Policy: an image with touching or fragmented components goes to manual review (true) or is judged on its single capsules only (false; the count of unjudged components is still reported).",
+      "default": true
+    },
+    "seed_distance": {
+      "type": "core.float",
+      "description": "Distance to the background (px) that makes a pixel a capsule core (watershed seed).",
+      "default": 14
+    },
+    "surface_tolerance": {
+      "type": "core.float",
+      "description": "Contrast against the local background (gray levels).",
+      "default": 40
+    },
+    "touching_ratio": {
+      "type": "core.float",
+      "description": "Area / nominal above which a component is several touching capsules (not judged).",
+      "default": 1.6
+    }
+  },
+  "outputs": {
+    "areas": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.int"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "area"
+      }
+    },
+    "aspect_ratios": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "aspect_ratio"
+      }
+    },
+    "blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "components",
+        "port": "blobs"
+      }
+    },
+    "capsule_bounds": {
+      "type": "std.drawing",
+      "description": "",
+      "source": {
+        "node": "boxes",
+        "port": "drawing"
+      }
+    },
+    "capsule_outlines": {
+      "type": "std.drawing",
+      "description": "",
+      "source": {
+        "node": "outlines",
+        "port": "drawing"
+      }
+    },
+    "components": {
+      "type": "core.int",
+      "description": "Separated components.",
+      "source": {
+        "node": "components",
+        "port": "count"
+      }
+    },
+    "defective_capsules": {
+      "type": "core.int",
+      "description": "",
+      "source": {
+        "node": "defects",
+        "port": "result"
+      }
+    },
+    "estimated_capsules": {
+      "type": "core.int",
+      "description": "Total area / nominal area (counts capsules the separation merged).",
+      "source": {
+        "node": "estimated",
+        "port": "result"
+      }
+    },
+    "foreground": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "opened",
+        "port": "image"
+      }
+    },
+    "intensity_stddevs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "intensity_stddev"
+      }
+    },
+    "kinds": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "Per capsule, largest first.",
+      "source": {
+        "node": "capsules",
+        "port": "kind"
+      }
+    },
+    "labels": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "separated",
+        "port": "labels"
+      }
+    },
+    "not_judged": {
+      "type": "core.int",
+      "description": "",
+      "source": {
+        "node": "unjudged",
+        "port": "result"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, manual_review (touching capsules not judged), bad (a defective capsule) or unknown (nothing found).",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "reasons": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "reason"
+      }
+    },
+    "single_capsules": {
+      "type": "core.int",
+      "description": "",
+      "source": {
+        "node": "singles",
+        "port": "result"
+      }
+    },
+    "solidities": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "solidity"
+      }
+    },
+    "statuses": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "status"
+      }
+    },
+    "surface_areas": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "capsules",
+        "port": "surface_area"
+      }
+    }
+  },
+  "subgraphs": {
+    "inspect_capsule": {
+      "name": "Inspect capsule",
+      "description": "One component: kind (single, touching, fragment) from its area against the nominal capsule area; for a single capsule, shape, intensity and surface checks; a status with the reason.",
+      "inputs": {
+        "capsule": {
+          "type": "std.blob",
+          "description": "The component."
+        },
+        "fragment_ratio": {
+          "type": "core.float",
+          "description": ""
+        },
+        "gray": {
+          "type": "core.image",
+          "description": "Gray image (half resolution)."
+        },
+        "labels": {
+          "type": "core.image",
+          "description": "Label image of the separation."
+        },
+        "max_area_ratio": {
+          "type": "core.float",
+          "description": ""
+        },
+        "max_aspect": {
+          "type": "core.float",
+          "description": ""
+        },
+        "max_intensity_stddev": {
+          "type": "core.float",
+          "description": ""
+        },
+        "max_surface_area": {
+          "type": "core.float",
+          "description": "px²"
+        },
+        "min_area_ratio": {
+          "type": "core.float",
+          "description": ""
+        },
+        "min_aspect": {
+          "type": "core.float",
+          "description": ""
+        },
+        "min_solidity": {
+          "type": "core.float",
+          "description": ""
+        },
+        "nominal_area": {
+          "type": "core.float",
+          "description": "px²"
+        },
+        "surface_tolerance": {
+          "type": "core.float",
+          "description": ""
+        },
+        "touching_ratio": {
+          "type": "core.float",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "area": {
+          "type": "core.int",
+          "description": "px² (half resolution)",
+          "source": {
+            "node": "f",
+            "port": "pixel_count"
+          }
+        },
+        "area_ratio": {
+          "type": "core.float",
+          "description": "Area / nominal capsule area.",
+          "source": {
+            "node": "area_ratio",
+            "port": "result"
+          }
+        },
+        "aspect_ratio": {
+          "type": "core.float",
+          "description": "Length / width of the oriented bounds.",
+          "source": {
+            "node": "f",
+            "port": "aspect_ratio"
+          }
+        },
+        "centroid": {
+          "type": "std.point2d",
+          "description": "",
+          "source": {
+            "node": "f",
+            "port": "centroid"
+          }
+        },
+        "intensity_stddev": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "stddev",
+            "port": "result"
+          }
+        },
+        "is_defect": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "is_defect",
+            "port": "result"
+          }
+        },
+        "is_single": {
+          "type": "core.int",
+          "description": "1 for a single capsule (for counting).",
+          "source": {
+            "node": "is_single",
+            "port": "result"
+          }
+        },
+        "is_unjudged": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "is_unjudged",
+            "port": "result"
+          }
+        },
+        "kind": {
+          "type": "core.string",
+          "description": "single, touching or fragment",
+          "source": {
+            "node": "kind",
+            "port": "result"
+          }
+        },
+        "length": {
+          "type": "std.pixel_length",
+          "description": "",
+          "source": {
+            "node": "f",
+            "port": "height"
+          }
+        },
+        "orientation": {
+          "type": "std.angle",
+          "description": "",
+          "source": {
+            "node": "f",
+            "port": "orientation"
+          }
+        },
+        "oriented_bounds": {
+          "type": "std.rotated_rectangle",
+          "description": "",
+          "source": {
+            "node": "f",
+            "port": "oriented_bounds"
+          }
+        },
+        "reason": {
+          "type": "core.string",
+          "description": "Why (first failing check).",
+          "source": {
+            "node": "reason",
+            "port": "result"
+          }
+        },
+        "solidity": {
+          "type": "core.float",
+          "description": "Area / convex area.",
+          "source": {
+            "node": "f",
+            "port": "solidity"
+          }
+        },
+        "status": {
+          "type": "core.string",
+          "description": "ok, defect or not_judged",
+          "source": {
+            "node": "status",
+            "port": "result"
+          }
+        },
+        "surface_area": {
+          "type": "core.float",
+          "description": "Surface-defect pixels inside the capsule (px²).",
+          "source": {
+            "node": "surface_area",
+            "port": "result"
+          }
+        },
+        "surface_defects": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.defect"
+            ]
+          },
+          "description": "In the crop's frame.",
+          "source": {
+            "node": "surface",
+            "port": "defects"
+          }
+        },
+        "width": {
+          "type": "std.pixel_length",
+          "description": "",
+          "source": {
+            "node": "f",
+            "port": "width"
+          }
+        }
+      },
+      "nodes": {
+        "area_ratio": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$f.pixel_count / @nominal_area"
+            }
+          }
+        },
+        "f": {
+          "type": "std.blob.fields",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "input": "capsule"
+            }
+          }
+        },
+        "gray_crop": {
+          "type": "std.image.crop",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "rectangle": {
+              "connection": {
+                "node": "f",
+                "port": "bounds"
+              }
+            }
+          }
+        },
+        "is_defect": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $status.result == \"defect\" then 1 else 0"
+            }
+          }
+        },
+        "is_single": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $kind.result == \"single\" then 1 else 0"
+            }
+          }
+        },
+        "is_unjudged": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $status.result == \"not_judged\" then 1 else 0"
+            }
+          }
+        },
+        "kind": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $area_ratio.result > @touching_ratio then \"touching\" else if $area_ratio.result < @fragment_ratio then \"fragment\" else \"single\""
+            }
+          }
+        },
+        "mask": {
+          "type": "std.segment.select",
+          "type_version": 1,
+          "inputs": {
+            "labels": {
+              "input": "labels"
+            },
+            "blobs": {
+              "connection": {
+                "node": "one",
+                "port": "list"
+              }
+            }
+          }
+        },
+        "mask_crop": {
+          "type": "std.image.crop",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "mask",
+                "port": "mask"
+              }
+            },
+            "rectangle": {
+              "connection": {
+                "node": "f",
+                "port": "bounds"
+              }
+            }
+          }
+        },
+        "one": {
+          "type": "std.list.single",
+          "type_version": 1,
+          "inputs": {
+            "item": {
+              "input": "capsule"
+            }
+          }
+        },
+        "reason": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $kind.result != \"single\" then $kind.result else if $area_ratio.result < @min_area_ratio then \"small\" else if $area_ratio.result > @max_area_ratio then \"large\" else if $f.solidity < @min_solidity then \"dented outline\" else if $f.aspect_ratio < @min_aspect or $f.aspect_ratio > @max_aspect then \"misshapen\" else if $stddev.result > @max_intensity_stddev then \"uneven intensity\" else if $surface_area.result > @max_surface_area then \"surface defect\" else \"ok\""
+            }
+          }
+        },
+        "status": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $reason.result == \"ok\" then \"ok\" else if $kind.result == \"single\" then \"defect\" else \"not_judged\""
+            }
+          }
+        },
+        "stddev": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$f.intensity_stddev ?? 0.0"
+            }
+          }
+        },
+        "surface": {
+          "type": "std.inspect.surface",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "gray_crop",
+                "port": "image"
+              }
+            },
+            "care": {
+              "expression": "$mask_crop.image"
+            },
+            "background_size": {
+              "const": 15
+            },
+            "tolerance": {
+              "input": "surface_tolerance"
+            },
+            "min_area": {
+              "const": 8
+            }
+          }
+        },
+        "surface_area": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$surface.statistics.defect_pixels"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "background_mask": {
+      "type": "opencv.core.bitwise_not",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "grown",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "boxes": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "capsules",
+            "port": "oriented_bounds"
+          }
+        },
+        "color": {
+          "const": "#eab308"
+        },
+        "label": {
+          "const": "oriented bounds"
+        }
+      }
+    },
+    "capsules": {
+      "for_each": {
+        "body": "inspect_capsule",
+        "item": "capsule",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "items": {
+          "connection": {
+            "node": "components",
+            "port": "blobs"
+          }
+        },
+        "gray": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "labels": {
+          "connection": {
+            "node": "separated",
+            "port": "labels"
+          }
+        },
+        "nominal_area": {
+          "input": "nominal_area"
+        },
+        "touching_ratio": {
+          "input": "touching_ratio"
+        },
+        "fragment_ratio": {
+          "input": "fragment_ratio"
+        },
+        "min_area_ratio": {
+          "input": "min_area_ratio"
+        },
+        "max_area_ratio": {
+          "input": "max_area_ratio"
+        },
+        "min_aspect": {
+          "input": "min_aspect"
+        },
+        "max_aspect": {
+          "input": "max_aspect"
+        },
+        "min_solidity": {
+          "input": "min_solidity"
+        },
+        "max_intensity_stddev": {
+          "input": "max_intensity_stddev"
+        },
+        "surface_tolerance": {
+          "input": "surface_tolerance"
+        },
+        "max_surface_area": {
+          "input": "max_surface_area"
+        }
+      }
+    },
+    "closed": {
+      "type": "opencv.imgproc.morphology",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "foreground",
+            "port": "image"
+          }
+        },
+        "operation": {
+          "const": "close"
+        },
+        "kernel_size": {
+          "const": 11
+        },
+        "shape": {
+          "const": "ellipse"
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "separated",
+            "port": "labels"
+          }
+        },
+        "intensity": {
+          "expression": "$gray.image"
+        },
+        "min_area": {
+          "const": 500
+        },
+        "max_area": {
+          "const": 100000
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    },
+    "cores": {
+      "type": "opencv.core.in_range",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "depth",
+            "port": "image"
+          }
+        },
+        "lower": {
+          "input": "seed_distance"
+        },
+        "upper": {
+          "const": 1000
+        }
+      }
+    },
+    "defects": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($capsules.is_defect)"
+        }
+      }
+    },
+    "depth": {
+      "type": "opencv.imgproc.distance_transform",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "opened",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "distance": {
+      "type": "opencv.imgproc.colour_distance",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "colour": {
+          "input": "background"
+        },
+        "space": {
+          "const": "lab"
+        }
+      }
+    },
+    "estimated": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "round(sum($capsules.area) / @nominal_area)"
+        }
+      }
+    },
+    "foreground": {
+      "type": "opencv.core.in_range",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "smooth",
+            "port": "image"
+          }
+        },
+        "lower": {
+          "input": "distance_threshold"
+        },
+        "upper": {
+          "const": 1000
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "grown": {
+      "type": "opencv.imgproc.dilate",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "opened",
+            "port": "image"
+          }
+        },
+        "kernel_size": {
+          "const": 9
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "markers": {
+      "type": "std.segment.markers",
+      "type_version": 1,
+      "inputs": {
+        "seeds": {
+          "connection": {
+            "node": "cores",
+            "port": "image"
+          }
+        },
+        "background": {
+          "expression": "$background_mask.image"
+        }
+      }
+    },
+    "opened": {
+      "type": "opencv.imgproc.morphology",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "closed",
+            "port": "image"
+          }
+        },
+        "operation": {
+          "const": "open"
+        },
+        "kernel_size": {
+          "const": 7
+        },
+        "shape": {
+          "const": "ellipse"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $components.count == 0 then \"unknown\" else if $defects.result > 0 then \"bad\" else if $unjudged.result > 0 and @review_unjudged then \"manual_review\" else \"good\""
+        }
+      }
+    },
+    "outlines": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "components",
+            "port": "blobs"
+          }
+        },
+        "color": {
+          "const": "#22c55e"
+        },
+        "label": {
+          "const": "capsule"
+        }
+      }
+    },
+    "separated": {
+      "type": "opencv.imgproc.watershed",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "markers": {
+          "connection": {
+            "node": "markers",
+            "port": "markers"
+          }
+        }
+      }
+    },
+    "singles": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($capsules.is_single)"
+        }
+      }
+    },
+    "small": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 750
+        },
+        "height": {
+          "const": 500
+        },
+        "interpolation": {
+          "const": "area"
+        }
+      }
+    },
+    "smooth": {
+      "type": "opencv.imgproc.gaussian_blur",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "distance",
+            "port": "distance"
+          }
+        },
+        "kernel_size": {
+          "const": 5
+        }
+      }
+    },
+    "unjudged": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($capsules.is_unjudged)"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.core.bitwise_not",
+        "opencv.core.in_range",
+        "opencv.imgproc.colour_distance",
+        "opencv.imgproc.dilate",
+        "opencv.imgproc.distance_transform",
+        "opencv.imgproc.gaussian_blur",
+        "opencv.imgproc.morphology",
+        "opencv.imgproc.watershed"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.blob.fields",
+        "std.draw",
+        "std.image.crop",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.inspect.surface",
+        "std.list.single",
+        "std.segment.blobs",
+        "std.segment.markers",
+        "std.segment.select",
+        "std.value.identity"
+      ]
+    }
+  }
+}

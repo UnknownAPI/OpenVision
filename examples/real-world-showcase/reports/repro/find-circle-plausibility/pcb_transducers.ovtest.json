@@ -1,0 +1,27 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "pcb_transducers.ovflow.json",
+  "cases": [
+    {
+      "name": "D4: good board 0617, the right transducer fit (radius 12 156 px at dbd3060) is rejected as implausible and no spacing is published",
+      "inputs": { "image_path": "../../../cache/visa/extracted/pcb1/Data/Images/Normal/0617.JPG" },
+      "expect": { "probe_right_valid": { "equals": false }, "probe_right_status": { "equals": "implausible_center" }, "probe_left_valid": { "equals": true }, "transducer_spacing": { "equals": -1.0 } }
+    },
+    {
+      "name": "D4: board anomaly/033, the right fit of radius 196.3 px (6.5 standard deviations from the 87 other boards) is rejected",
+      "inputs": { "image_path": "../../../cache/visa/extracted/pcb1/Data/Images/Anomaly/033.JPG" },
+      "expect": { "probe_right_valid": { "equals": false }, "probe_right_status": { "equals": "implausible_center" } }
+    },
+    {
+      "name": "D4: board anomaly/085, the left fit (radius 10 345 px) is rejected, the right one is kept",
+      "inputs": { "image_path": "../../../cache/visa/extracted/pcb1/Data/Images/Anomaly/085.JPG" },
+      "expect": { "probe_left_valid": { "equals": false }, "probe_right_valid": { "equals": true }, "probe_right_r": { "approx": { "value": 174.99, "tolerance": 0.05 } } }
+    },
+    {
+      "name": "control: board anomaly/053 keeps both fits, including a left radius of 190.7 px near the default size limit",
+      "inputs": { "image_path": "../../../cache/visa/extracted/pcb1/Data/Images/Anomaly/053.JPG" },
+      "expect": { "probe_left_valid": { "equals": true }, "probe_right_valid": { "equals": true }, "probe_left_r": { "approx": { "value": 190.73, "tolerance": 0.05 } } }
+    }
+  ]
+}

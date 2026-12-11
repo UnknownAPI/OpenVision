@@ -1,0 +1,161 @@
+{
+  "generated_by": "scripts/cross-check.mjs",
+  "label": "2d3e143",
+  "ov": "C:/Users/birli/Documents/rust/OpenVision-verify/target/release/ov.exe",
+  "ov_mcp": "C:/Users/birli/Documents/rust/OpenVision-verify/target/release/ov-mcp.exe",
+  "suites": {
+    "hybrid-inspection/inspect_hybrid": {
+      "passed": 4,
+      "total": 4,
+      "failed": []
+    },
+    "pcb-inspection/inspect_pcb": {
+      "passed": 3,
+      "total": 3,
+      "failed": []
+    },
+    "multi-component/inspect_capsules": {
+      "passed": 2,
+      "total": 2,
+      "failed": []
+    },
+    "surface-inspection/inspect_surface": {
+      "passed": 3,
+      "total": 3,
+      "failed": []
+    },
+    "identification/read_board_marking": {
+      "passed": 3,
+      "total": 3,
+      "failed": []
+    },
+    "reports/repro/blobs-tiny-component/repro": {
+      "passed": 14,
+      "total": 14,
+      "failed": []
+    },
+    "reports/repro/blobs-placed-mask/hybrid_direct_labels": {
+      "passed": 2,
+      "total": 2,
+      "failed": []
+    },
+    "reports/repro/find-circle-plausibility/pcb_transducers": {
+      "passed": 4,
+      "total": 4,
+      "failed": []
+    }
+  },
+  "comparisons": {
+    "variant hybrid": {
+      "completed": 100,
+      "same_outcome_as_reference": 100,
+      "of": 100
+    },
+    "variant ocr": {
+      "completed": 100,
+      "same_outcome_as_reference": 100,
+      "of": 100,
+      "normalized_matches": 87,
+      "localized": 89
+    },
+    "variant capsules": {
+      "completed": 100,
+      "same_outcome_as_reference": 100,
+      "of": 100,
+      "count_equals_sum": 100
+    },
+    "transducer probe vs f31d8a4": {
+      "completed": 100,
+      "identical": 100,
+      "of": 100,
+      "differ": []
+    }
+  },
+  "mcp": {
+    "nested diagnostics and images (D2, D3)": [
+      {
+        "name": "plots listed (all)",
+        "ok": true
+      },
+      {
+        "name": "nested plot paths are distinct per loop iteration",
+        "ok": true
+      },
+      {
+        "name": "plot_output on inspect/0/left.profiles",
+        "ok": true
+      },
+      {
+        "name": "malformed node path",
+        "ok": false,
+        "code": "invalid-arguments"
+      },
+      {
+        "name": "node path that does not exist",
+        "ok": false,
+        "code": "plot-unavailable"
+      },
+      {
+        "name": "images listed, including inside structured values",
+        "ok": true
+      },
+      {
+        "name": "get_image on difference?",
+        "ok": true
+      },
+      {
+        "name": "second run lists its own plots",
+        "ok": true
+      },
+      {
+        "name": "plot_output on inspect/0/left after the second run (expect the second run's plot)",
+        "ok": true
+      },
+      {
+        "name": "get_image with the first run's handle after the second run",
+        "ok": false,
+        "code": "stale-image"
+      }
+    ],
+    "batch agreement and overrides (D6, G8)": [
+      {
+        "name": "run_batch with tuned inputs (macaroni1 quick)",
+        "ok": true
+      },
+      {
+        "name": "run_batch with the defaults (same profile, for contrast)",
+        "ok": true
+      },
+      {
+        "name": "run_batch overriding the sample input (expect a refusal)",
+        "ok": false,
+        "code": "run-input"
+      },
+      {
+        "name": "run_batch hybrid agreement (pcb1 quick)",
+        "ok": true
+      }
+    ],
+    "save into new folders (G12)": [
+      {
+        "name": "missing folder, no option (expect not-found)",
+        "ok": false,
+        "code": "not-found"
+      },
+      {
+        "name": "missing nested folders with create_folders",
+        "ok": true
+      },
+      {
+        "name": "`..` in the path with create_folders (expect a refusal)",
+        "ok": false,
+        "code": "invalid-arguments"
+      },
+      {
+        "name": "absolute path outside the root (expect a refusal)",
+        "ok": false,
+        "code": "path-outside-roots"
+      }
+    ]
+  }
+}

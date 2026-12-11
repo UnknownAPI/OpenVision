@@ -1,0 +1,1105 @@
+{
+  "demonstration": "F — hybrid: classical localisation and alignment, then the anomaly model on the aligned board, then classical region measurement",
+  "workflow": "hybrid-inspection/evaluate_hybrid.ovflow.json",
+  "not_localized": [
+    {
+      "id": "pcb1/normal/0796",
+      "expected": "good"
+    },
+    {
+      "id": "pcb1/normal/0690",
+      "expected": "good"
+    },
+    {
+      "id": "pcb1/normal/0800",
+      "expected": "good"
+    },
+    {
+      "id": "pcb1/anomaly/009",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/043",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/083",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/063",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/034",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/037",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/049",
+      "expected": "defective"
+    },
+    {
+      "id": "pcb1/anomaly/024",
+      "expected": "defective"
+    }
+  ],
+  "auroc_note": "images that could not be localised are ranked as most anomalous (they are never accepted)",
+  "category": "pcb1",
+  "profile": "evaluation",
+  "model": "showcase.squeezenet_features 1.0.0",
+  "model_sha256": "sha256:018ab93a44ad1f3a70685b1a51ad00e033b623eb3abddfa7e909bffb83059cb3",
+  "references": 100,
+  "tuning_images": 20,
+  "thresholds": {
+    "epsilon": 20,
+    "image": 1.6856855154037476,
+    "pixel": 0.8428427577018738,
+    "chosen_on": "tuning profile only"
+  },
+  "evaluated": 100,
+  "invalid": 0,
+  "invalid_reasons": [],
+  "image_auroc": 0.914,
+  "at_threshold": {
+    "tp": 48,
+    "fp": 12,
+    "fn": 2,
+    "tn": 38,
+    "accuracy": 0.86,
+    "precision": 0.8,
+    "recall": 0.96,
+    "f1": 0.8727272727272728,
+    "false_accept_rate": 0.04,
+    "false_reject_rate": 0.24
+  },
+  "outcomes": {
+    "good → bad": 7,
+    "good → good": 33,
+    "good → unknown": 3,
+    "good → manual_review": 7,
+    "defective → bad": 40,
+    "defective → unknown": 8,
+    "defective → manual_review": 1,
+    "defective → good": 1
+  },
+  "pixel": {
+    "tp": 407063,
+    "pred": 829700,
+    "truth": 566464,
+    "precision": 0.490614680004821,
+    "recall": 0.7186034770082477,
+    "dice": 0.5831163101182956,
+    "iou": 0.4115484667389882
+  },
+  "timing": {
+    "wall_seconds": 29.782595099999998,
+    "mean_run_ms": 1172.403475,
+    "note": "per `ov run` process including start-up, model load and statistics load; see benchmarks for warm in-process figures"
+  },
+  "per_sample": [
+    {
+      "id": "pcb1/normal/0617",
+      "expected": "good",
+      "ok": true,
+      "score": 2.3350093364715576,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 15758,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0159",
+      "expected": "good",
+      "ok": true,
+      "score": 1.2360012531280518,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 444,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0333",
+      "expected": "good",
+      "ok": true,
+      "score": 1.90967857837677,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2939,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0796",
+      "expected": "good",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0294",
+      "expected": "good",
+      "ok": true,
+      "score": 1.5514552593231201,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 642,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0751",
+      "expected": "good",
+      "ok": true,
+      "score": 1.3205705881118774,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 1932,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0377",
+      "expected": "good",
+      "ok": true,
+      "score": 1.930567979812622,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 1044,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0685",
+      "expected": "good",
+      "ok": true,
+      "score": 2.1090104579925537,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 1716,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0168",
+      "expected": "good",
+      "ok": true,
+      "score": 0.8197572827339172,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0690",
+      "expected": "good",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0483",
+      "expected": "good",
+      "ok": true,
+      "score": 1.41236412525177,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 2111,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0694",
+      "expected": "good",
+      "ok": true,
+      "score": 2.455695390701294,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 5326,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0725",
+      "expected": "good",
+      "ok": true,
+      "score": 1.6615172624588013,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 2334,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0545",
+      "expected": "good",
+      "ok": true,
+      "score": 1.3458030223846436,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 198,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0994",
+      "expected": "good",
+      "ok": true,
+      "score": 0.919597327709198,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 630,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0621",
+      "expected": "good",
+      "ok": true,
+      "score": 1.176223635673523,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 630,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0027",
+      "expected": "good",
+      "ok": true,
+      "score": 1.018604040145874,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 198,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0619",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7439944744110107,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0026",
+      "expected": "good",
+      "ok": true,
+      "score": 1.2597883939743042,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 432,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0800",
+      "expected": "good",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0989",
+      "expected": "good",
+      "ok": true,
+      "score": 0.6088502407073975,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0923",
+      "expected": "good",
+      "ok": true,
+      "score": 0.6703268885612488,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0648",
+      "expected": "good",
+      "ok": true,
+      "score": 0.8337483406066895,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0174",
+      "expected": "good",
+      "ok": true,
+      "score": 0.5525229573249817,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0892",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7089178562164307,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0479",
+      "expected": "good",
+      "ok": true,
+      "score": 1.4383593797683716,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 672,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0518",
+      "expected": "good",
+      "ok": true,
+      "score": 0.5945000052452087,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0490",
+      "expected": "good",
+      "ok": true,
+      "score": 0.6514984369277954,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0844",
+      "expected": "good",
+      "ok": true,
+      "score": 0.5402544736862183,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0046",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7303476333618164,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0520",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7109665870666504,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0013",
+      "expected": "good",
+      "ok": true,
+      "score": 0.9258522987365723,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 444,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0730",
+      "expected": "good",
+      "ok": true,
+      "score": 4.019190311431885,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 4914,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0469",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7519242763519287,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0394",
+      "expected": "good",
+      "ok": true,
+      "score": 1.7601368427276611,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2106,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0569",
+      "expected": "good",
+      "ok": true,
+      "score": 0.6740449070930481,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0286",
+      "expected": "good",
+      "ok": true,
+      "score": 0.9177192449569702,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 198,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0657",
+      "expected": "good",
+      "ok": true,
+      "score": 1.164002776145935,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 414,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0964",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7293714880943298,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0196",
+      "expected": "good",
+      "ok": true,
+      "score": 1.6280031204223633,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 2164,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0552",
+      "expected": "good",
+      "ok": true,
+      "score": 2.0233778953552246,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 6354,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0170",
+      "expected": "good",
+      "ok": true,
+      "score": 1.0974229574203491,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 216,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0784",
+      "expected": "good",
+      "ok": true,
+      "score": 1.0567396879196167,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 1044,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/1000",
+      "expected": "good",
+      "ok": true,
+      "score": 1.5908019542694092,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 2136,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0208",
+      "expected": "good",
+      "ok": true,
+      "score": 0.6507300734519958,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0957",
+      "expected": "good",
+      "ok": true,
+      "score": 0.633790135383606,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0214",
+      "expected": "good",
+      "ok": true,
+      "score": 1.416953444480896,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 1056,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0297",
+      "expected": "good",
+      "ok": true,
+      "score": 0.5925279259681702,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0261",
+      "expected": "good",
+      "ok": true,
+      "score": 3.3685288429260254,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2159,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/normal/0320",
+      "expected": "good",
+      "ok": true,
+      "score": 0.7847169041633606,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/022",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.4466567039489746,
+      "outcome": "bad",
+      "tp": 2539,
+      "predicted": 12106,
+      "truth": 3142
+    },
+    {
+      "id": "pcb1/anomaly/017",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.8904592990875244,
+      "outcome": "bad",
+      "tp": 2497,
+      "predicted": 6598,
+      "truth": 2946
+    },
+    {
+      "id": "pcb1/anomaly/064",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.761266708374023,
+      "outcome": "bad",
+      "tp": 2879,
+      "predicted": 9363,
+      "truth": 3163
+    },
+    {
+      "id": "pcb1/anomaly/071",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.483451843261719,
+      "outcome": "bad",
+      "tp": 7769,
+      "predicted": 20303,
+      "truth": 7870
+    },
+    {
+      "id": "pcb1/anomaly/052",
+      "expected": "defective",
+      "ok": true,
+      "score": 1.694164514541626,
+      "outcome": "bad",
+      "tp": 1119,
+      "predicted": 3395,
+      "truth": 2385
+    },
+    {
+      "id": "pcb1/anomaly/094",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.177685260772705,
+      "outcome": "bad",
+      "tp": 3115,
+      "predicted": 13992,
+      "truth": 3668
+    },
+    {
+      "id": "pcb1/anomaly/066",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.637107849121094,
+      "outcome": "bad",
+      "tp": 2929,
+      "predicted": 6950,
+      "truth": 3334
+    },
+    {
+      "id": "pcb1/anomaly/050",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.842475414276123,
+      "outcome": "bad",
+      "tp": 78292,
+      "predicted": 91941,
+      "truth": 95936
+    },
+    {
+      "id": "pcb1/anomaly/080",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.18200945854187,
+      "outcome": "bad",
+      "tp": 1266,
+      "predicted": 5885,
+      "truth": 2710
+    },
+    {
+      "id": "pcb1/anomaly/040",
+      "expected": "defective",
+      "ok": true,
+      "score": 9.203792572021484,
+      "outcome": "bad",
+      "tp": 51626,
+      "predicted": 57324,
+      "truth": 74468
+    },
+    {
+      "id": "pcb1/anomaly/045",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.9200477600097656,
+      "outcome": "bad",
+      "tp": 92033,
+      "predicted": 96217,
+      "truth": 118582
+    },
+    {
+      "id": "pcb1/anomaly/021",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.121615886688232,
+      "outcome": "bad",
+      "tp": 2181,
+      "predicted": 7042,
+      "truth": 2626
+    },
+    {
+      "id": "pcb1/anomaly/033",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.649970531463623,
+      "outcome": "bad",
+      "tp": 1965,
+      "predicted": 8869,
+      "truth": 2387
+    },
+    {
+      "id": "pcb1/anomaly/009",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/079",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.500960350036621,
+      "outcome": "bad",
+      "tp": 1566,
+      "predicted": 3999,
+      "truth": 1963
+    },
+    {
+      "id": "pcb1/anomaly/028",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.505609035491943,
+      "outcome": "bad",
+      "tp": 1563,
+      "predicted": 6076,
+      "truth": 2095
+    },
+    {
+      "id": "pcb1/anomaly/098",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.4729011058807373,
+      "outcome": "bad",
+      "tp": 2595,
+      "predicted": 7882,
+      "truth": 2813
+    },
+    {
+      "id": "pcb1/anomaly/078",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.363783597946167,
+      "outcome": "bad",
+      "tp": 1150,
+      "predicted": 3550,
+      "truth": 1631
+    },
+    {
+      "id": "pcb1/anomaly/010",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.465549468994141,
+      "outcome": "bad",
+      "tp": 4430,
+      "predicted": 29169,
+      "truth": 5152
+    },
+    {
+      "id": "pcb1/anomaly/000",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.205719470977783,
+      "outcome": "bad",
+      "tp": 466,
+      "predicted": 4572,
+      "truth": 1526
+    },
+    {
+      "id": "pcb1/anomaly/043",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/038",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.90464973449707,
+      "outcome": "bad",
+      "tp": 2378,
+      "predicted": 7420,
+      "truth": 2524
+    },
+    {
+      "id": "pcb1/anomaly/004",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.613414764404297,
+      "outcome": "bad",
+      "tp": 1831,
+      "predicted": 9712,
+      "truth": 2202
+    },
+    {
+      "id": "pcb1/anomaly/083",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/076",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.9428510665893555,
+      "outcome": "bad",
+      "tp": 1175,
+      "predicted": 2927,
+      "truth": 1602
+    },
+    {
+      "id": "pcb1/anomaly/018",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.6782093048095703,
+      "outcome": "bad",
+      "tp": 1446,
+      "predicted": 26771,
+      "truth": 2338
+    },
+    {
+      "id": "pcb1/anomaly/014",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.938990116119385,
+      "outcome": "bad",
+      "tp": 4544,
+      "predicted": 25550,
+      "truth": 4645
+    },
+    {
+      "id": "pcb1/anomaly/053",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.299755096435547,
+      "outcome": "bad",
+      "tp": 1208,
+      "predicted": 7616,
+      "truth": 28038
+    },
+    {
+      "id": "pcb1/anomaly/063",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/093",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.384307861328125,
+      "outcome": "bad",
+      "tp": 2536,
+      "predicted": 19008,
+      "truth": 2862
+    },
+    {
+      "id": "pcb1/anomaly/034",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/027",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.1463918685913086,
+      "outcome": "bad",
+      "tp": 2080,
+      "predicted": 3004,
+      "truth": 3768
+    },
+    {
+      "id": "pcb1/anomaly/099",
+      "expected": "defective",
+      "ok": true,
+      "score": 12.2273530960083,
+      "outcome": "bad",
+      "tp": 3383,
+      "predicted": 9944,
+      "truth": 3430
+    },
+    {
+      "id": "pcb1/anomaly/059",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.410113334655762,
+      "outcome": "bad",
+      "tp": 53305,
+      "predicted": 67659,
+      "truth": 79995
+    },
+    {
+      "id": "pcb1/anomaly/003",
+      "expected": "defective",
+      "ok": true,
+      "score": 7.297881603240967,
+      "outcome": "bad",
+      "tp": 1615,
+      "predicted": 9916,
+      "truth": 1615
+    },
+    {
+      "id": "pcb1/anomaly/074",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.3204188346862793,
+      "outcome": "bad",
+      "tp": 1802,
+      "predicted": 22554,
+      "truth": 2715
+    },
+    {
+      "id": "pcb1/anomaly/086",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.797751426696777,
+      "outcome": "bad",
+      "tp": 3575,
+      "predicted": 9561,
+      "truth": 4163
+    },
+    {
+      "id": "pcb1/anomaly/054",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.3293890953063965,
+      "outcome": "bad",
+      "tp": 45189,
+      "predicted": 71926,
+      "truth": 59260
+    },
+    {
+      "id": "pcb1/anomaly/037",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/057",
+      "expected": "defective",
+      "ok": true,
+      "score": 1.465890884399414,
+      "outcome": "manual_review",
+      "tp": 1204,
+      "predicted": 2892,
+      "truth": 3591
+    },
+    {
+      "id": "pcb1/anomaly/047",
+      "expected": "defective",
+      "ok": true,
+      "score": 1.3975138664245605,
+      "outcome": "good",
+      "tp": 1302,
+      "predicted": 7458,
+      "truth": 2775
+    },
+    {
+      "id": "pcb1/anomaly/031",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.933640241622925,
+      "outcome": "bad",
+      "tp": 1429,
+      "predicted": 5049,
+      "truth": 3424
+    },
+    {
+      "id": "pcb1/anomaly/072",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.217863082885742,
+      "outcome": "bad",
+      "tp": 1132,
+      "predicted": 4438,
+      "truth": 1356
+    },
+    {
+      "id": "pcb1/anomaly/011",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.7227110862731934,
+      "outcome": "bad",
+      "tp": 3688,
+      "predicted": 10342,
+      "truth": 3896
+    },
+    {
+      "id": "pcb1/anomaly/087",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.779260158538818,
+      "outcome": "bad",
+      "tp": 2238,
+      "predicted": 9374,
+      "truth": 2337
+    },
+    {
+      "id": "pcb1/anomaly/092",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.639706134796143,
+      "outcome": "bad",
+      "tp": 5104,
+      "predicted": 25824,
+      "truth": 7089
+    },
+    {
+      "id": "pcb1/anomaly/067",
+      "expected": "defective",
+      "ok": true,
+      "score": 2.500349283218384,
+      "outcome": "bad",
+      "tp": 1080,
+      "predicted": 4057,
+      "truth": 2154
+    },
+    {
+      "id": "pcb1/anomaly/085",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.339406967163086,
+      "outcome": "bad",
+      "tp": 1839,
+      "predicted": 11254,
+      "truth": 2288
+    },
+    {
+      "id": "pcb1/anomaly/049",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "pcb1/anomaly/024",
+      "expected": "defective",
+      "ok": true,
+      "score": -1,
+      "outcome": "unknown",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    }
+  ]
+}

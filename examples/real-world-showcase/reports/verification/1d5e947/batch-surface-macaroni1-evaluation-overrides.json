@@ -1,0 +1,987 @@
+{
+  "schema": "openvision.batch",
+  "schema_version": 3,
+  "dataset": "VisA Macaroni1 — Evaluation",
+  "workflow": "Classical surface inspection (four parts on a plain background)",
+  "input": "image_path",
+  "outcome": "outcome",
+  "outcomes": [
+    {
+      "id": "good",
+      "name": "Good",
+      "description": "Nothing found: the part passes.",
+      "color": "#22c55e",
+      "order": 0,
+      "severity": 0,
+      "routing": "line",
+      "acceptance": "accept"
+    },
+    {
+      "id": "to_clean",
+      "name": "To clean",
+      "description": "Illustrative policy: only small, faint surface findings; clean and inspect again. VisA has no such label.",
+      "color": "#eab308",
+      "order": 1,
+      "severity": 1,
+      "routing": "cleaning",
+      "acceptance": "rework"
+    },
+    {
+      "id": "manual_review",
+      "name": "Manual review",
+      "description": "Illustrative policy: evidence near a threshold; a person decides. VisA has no such label.",
+      "color": "#a855f7",
+      "order": 2,
+      "severity": 2,
+      "routing": "review",
+      "acceptance": "review"
+    },
+    {
+      "id": "unknown",
+      "name": "Unknown",
+      "description": "The inspection ran but could not judge the part (e.g. not localized): not a failed run.",
+      "color": "#64748b",
+      "order": 3,
+      "severity": 3,
+      "routing": "review",
+      "acceptance": "undecided"
+    },
+    {
+      "id": "bad",
+      "name": "Bad",
+      "description": "A finding beyond tolerance: reject.",
+      "color": "#ef4444",
+      "order": 4,
+      "severity": 4,
+      "routing": "scrap",
+      "acceptance": "reject"
+    }
+  ],
+  "results": [
+    {
+      "sample": "s000001",
+      "name": "macaroni1_normal_0994",
+      "outcome": "classified",
+      "duration_ms": 47.6303,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000002",
+      "name": "macaroni1_normal_0483",
+      "outcome": "classified",
+      "duration_ms": 40.3219,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000003",
+      "name": "macaroni1_normal_0952",
+      "outcome": "classified",
+      "duration_ms": 49.6671,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000004",
+      "name": "macaroni1_normal_0871",
+      "outcome": "classified",
+      "duration_ms": 30.4205,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000005",
+      "name": "macaroni1_normal_0297",
+      "outcome": "classified",
+      "duration_ms": 40.882099999999994,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000006",
+      "name": "macaroni1_normal_0629",
+      "outcome": "classified",
+      "duration_ms": 27.7047,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000007",
+      "name": "macaroni1_normal_0423",
+      "outcome": "classified",
+      "duration_ms": 26.461499999999997,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000008",
+      "name": "macaroni1_normal_0286",
+      "outcome": "classified",
+      "duration_ms": 28.4618,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000009",
+      "name": "macaroni1_normal_0985",
+      "outcome": "classified",
+      "duration_ms": 37.9092,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000010",
+      "name": "macaroni1_normal_0797",
+      "outcome": "classified",
+      "duration_ms": 39.0768,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000011",
+      "name": "macaroni1_normal_0306",
+      "outcome": "classified",
+      "duration_ms": 28.2912,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000012",
+      "name": "macaroni1_normal_0520",
+      "outcome": "classified",
+      "duration_ms": 28.034,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000013",
+      "name": "macaroni1_normal_0631",
+      "outcome": "classified",
+      "duration_ms": 27.718,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000014",
+      "name": "macaroni1_normal_0751",
+      "outcome": "classified",
+      "duration_ms": 28.2127,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000015",
+      "name": "macaroni1_normal_0804",
+      "outcome": "classified",
+      "duration_ms": 27.6204,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000016",
+      "name": "macaroni1_normal_0694",
+      "outcome": "classified",
+      "duration_ms": 38.667899999999996,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000017",
+      "name": "macaroni1_normal_0685",
+      "outcome": "classified",
+      "duration_ms": 29.3311,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000018",
+      "name": "macaroni1_normal_0674",
+      "outcome": "classified",
+      "duration_ms": 39.446799999999996,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000019",
+      "name": "macaroni1_normal_0215",
+      "outcome": "classified",
+      "duration_ms": 28.226000000000003,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000020",
+      "name": "macaroni1_normal_0796",
+      "outcome": "classified",
+      "duration_ms": 27.4588,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000021",
+      "name": "macaroni1_normal_0869",
+      "outcome": "classified",
+      "duration_ms": 38.7729,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000022",
+      "name": "macaroni1_normal_0214",
+      "outcome": "classified",
+      "duration_ms": 28.8293,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000023",
+      "name": "macaroni1_normal_0705",
+      "outcome": "classified",
+      "duration_ms": 27.3755,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000024",
+      "name": "macaroni1_normal_0187",
+      "outcome": "classified",
+      "duration_ms": 28.9399,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000025",
+      "name": "macaroni1_normal_0196",
+      "outcome": "classified",
+      "duration_ms": 28.355999999999998,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000026",
+      "name": "macaroni1_normal_0725",
+      "outcome": "classified",
+      "duration_ms": 30.4938,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000027",
+      "name": "macaroni1_normal_0479",
+      "outcome": "classified",
+      "duration_ms": 32.9431,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000028",
+      "name": "macaroni1_normal_0261",
+      "outcome": "classified",
+      "duration_ms": 27.434900000000003,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000029",
+      "name": "macaroni1_normal_0320",
+      "outcome": "classified",
+      "duration_ms": 28.250999999999998,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000030",
+      "name": "macaroni1_normal_0488",
+      "outcome": "classified",
+      "duration_ms": 29.062,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000031",
+      "name": "macaroni1_normal_0100",
+      "outcome": "classified",
+      "duration_ms": 27.751,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000032",
+      "name": "macaroni1_normal_0892",
+      "outcome": "classified",
+      "duration_ms": 27.540599999999998,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000033",
+      "name": "macaroni1_normal_0168",
+      "outcome": "classified",
+      "duration_ms": 39.184400000000004,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000034",
+      "name": "macaroni1_normal_0333",
+      "outcome": "classified",
+      "duration_ms": 29.923000000000002,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000035",
+      "name": "macaroni1_normal_0657",
+      "outcome": "classified",
+      "duration_ms": 29.2505,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000036",
+      "name": "macaroni1_normal_0469",
+      "outcome": "classified",
+      "duration_ms": 29.2485,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000037",
+      "name": "macaroni1_normal_0303",
+      "outcome": "classified",
+      "duration_ms": 27.8523,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000038",
+      "name": "macaroni1_normal_0621",
+      "outcome": "classified",
+      "duration_ms": 27.087699999999998,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000039",
+      "name": "macaroni1_normal_0779",
+      "outcome": "classified",
+      "duration_ms": 27.9541,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000040",
+      "name": "macaroni1_normal_0953",
+      "outcome": "classified",
+      "duration_ms": 29.0619,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000041",
+      "name": "macaroni1_normal_0172",
+      "outcome": "classified",
+      "duration_ms": 28.5276,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000042",
+      "name": "macaroni1_normal_0996",
+      "outcome": "classified",
+      "duration_ms": 30.6442,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000043",
+      "name": "macaroni1_normal_0016",
+      "outcome": "classified",
+      "duration_ms": 26.2714,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000044",
+      "name": "macaroni1_normal_0764",
+      "outcome": "classified",
+      "duration_ms": 28.4813,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000045",
+      "name": "macaroni1_normal_0427",
+      "outcome": "classified",
+      "duration_ms": 28.315,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000046",
+      "name": "macaroni1_normal_0569",
+      "outcome": "classified",
+      "duration_ms": 30.4979,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000047",
+      "name": "macaroni1_normal_0844",
+      "outcome": "classified",
+      "duration_ms": 28.3923,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000048",
+      "name": "macaroni1_normal_0294",
+      "outcome": "classified",
+      "duration_ms": 28.762800000000002,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000049",
+      "name": "macaroni1_normal_0739",
+      "outcome": "classified",
+      "duration_ms": 37.5387,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000050",
+      "name": "macaroni1_normal_0659",
+      "outcome": "classified",
+      "duration_ms": 27.6593,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000051",
+      "name": "macaroni1_anomaly_040",
+      "outcome": "classified",
+      "duration_ms": 28.3222,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000052",
+      "name": "macaroni1_anomaly_093",
+      "outcome": "classified",
+      "duration_ms": 27.8745,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000053",
+      "name": "macaroni1_anomaly_028",
+      "outcome": "classified",
+      "duration_ms": 27.3351,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000054",
+      "name": "macaroni1_anomaly_032",
+      "outcome": "classified",
+      "duration_ms": 27.1734,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000055",
+      "name": "macaroni1_anomaly_055",
+      "outcome": "classified",
+      "duration_ms": 27.755200000000002,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000056",
+      "name": "macaroni1_anomaly_085",
+      "outcome": "classified",
+      "duration_ms": 27.1552,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000057",
+      "name": "macaroni1_anomaly_068",
+      "outcome": "classified",
+      "duration_ms": 29.0973,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000058",
+      "name": "macaroni1_anomaly_075",
+      "outcome": "classified",
+      "duration_ms": 26.723,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000059",
+      "name": "macaroni1_anomaly_062",
+      "outcome": "classified",
+      "duration_ms": 38.6451,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000060",
+      "name": "macaroni1_anomaly_067",
+      "outcome": "classified",
+      "duration_ms": 26.5622,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000061",
+      "name": "macaroni1_anomaly_021",
+      "outcome": "classified",
+      "duration_ms": 30.2911,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000062",
+      "name": "macaroni1_anomaly_050",
+      "outcome": "classified",
+      "duration_ms": 28.3593,
+      "classification": "manual_review",
+      "expected": "defective"
+    },
+    {
+      "sample": "s000063",
+      "name": "macaroni1_anomaly_082",
+      "outcome": "classified",
+      "duration_ms": 28.554,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000064",
+      "name": "macaroni1_anomaly_052",
+      "outcome": "classified",
+      "duration_ms": 27.965899999999998,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000065",
+      "name": "macaroni1_anomaly_087",
+      "outcome": "classified",
+      "duration_ms": 29.6126,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000066",
+      "name": "macaroni1_anomaly_046",
+      "outcome": "classified",
+      "duration_ms": 30.3932,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000067",
+      "name": "macaroni1_anomaly_088",
+      "outcome": "classified",
+      "duration_ms": 37.6083,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000068",
+      "name": "macaroni1_anomaly_001",
+      "outcome": "classified",
+      "duration_ms": 33.582300000000004,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000069",
+      "name": "macaroni1_anomaly_072",
+      "outcome": "classified",
+      "duration_ms": 38.3891,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000070",
+      "name": "macaroni1_anomaly_044",
+      "outcome": "classified",
+      "duration_ms": 41.7143,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000071",
+      "name": "macaroni1_anomaly_081",
+      "outcome": "classified",
+      "duration_ms": 28.511100000000003,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000072",
+      "name": "macaroni1_anomaly_033",
+      "outcome": "classified",
+      "duration_ms": 43.9033,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000073",
+      "name": "macaroni1_anomaly_015",
+      "outcome": "classified",
+      "duration_ms": 27.316300000000002,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000074",
+      "name": "macaroni1_anomaly_035",
+      "outcome": "classified",
+      "duration_ms": 27.9559,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000075",
+      "name": "macaroni1_anomaly_086",
+      "outcome": "classified",
+      "duration_ms": 26.5423,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000076",
+      "name": "macaroni1_anomaly_077",
+      "outcome": "classified",
+      "duration_ms": 29.4466,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000077",
+      "name": "macaroni1_anomaly_070",
+      "outcome": "classified",
+      "duration_ms": 27.671999999999997,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000078",
+      "name": "macaroni1_anomaly_063",
+      "outcome": "classified",
+      "duration_ms": 26.7621,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000079",
+      "name": "macaroni1_anomaly_048",
+      "outcome": "classified",
+      "duration_ms": 26.8363,
+      "classification": "manual_review",
+      "expected": "defective"
+    },
+    {
+      "sample": "s000080",
+      "name": "macaroni1_anomaly_004",
+      "outcome": "classified",
+      "duration_ms": 27.915399999999998,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000081",
+      "name": "macaroni1_anomaly_051",
+      "outcome": "classified",
+      "duration_ms": 27.0741,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000082",
+      "name": "macaroni1_anomaly_058",
+      "outcome": "classified",
+      "duration_ms": 26.967299999999998,
+      "classification": "manual_review",
+      "expected": "defective"
+    },
+    {
+      "sample": "s000083",
+      "name": "macaroni1_anomaly_041",
+      "outcome": "classified",
+      "duration_ms": 27.073300000000003,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000084",
+      "name": "macaroni1_anomaly_019",
+      "outcome": "classified",
+      "duration_ms": 27.3138,
+      "classification": "manual_review",
+      "expected": "defective"
+    },
+    {
+      "sample": "s000085",
+      "name": "macaroni1_anomaly_042",
+      "outcome": "classified",
+      "duration_ms": 27.4663,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000086",
+      "name": "macaroni1_anomaly_031",
+      "outcome": "classified",
+      "duration_ms": 25.4934,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000087",
+      "name": "macaroni1_anomaly_003",
+      "outcome": "classified",
+      "duration_ms": 38.1639,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000088",
+      "name": "macaroni1_anomaly_013",
+      "outcome": "classified",
+      "duration_ms": 28.536099999999998,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000089",
+      "name": "macaroni1_anomaly_000",
+      "outcome": "classified",
+      "duration_ms": 28.1513,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000090",
+      "name": "macaroni1_anomaly_011",
+      "outcome": "classified",
+      "duration_ms": 27.6004,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000091",
+      "name": "macaroni1_anomaly_061",
+      "outcome": "classified",
+      "duration_ms": 27.102,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000092",
+      "name": "macaroni1_anomaly_023",
+      "outcome": "classified",
+      "duration_ms": 27.723399999999998,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000093",
+      "name": "macaroni1_anomaly_094",
+      "outcome": "classified",
+      "duration_ms": 26.8798,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000094",
+      "name": "macaroni1_anomaly_025",
+      "outcome": "classified",
+      "duration_ms": 26.3549,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000095",
+      "name": "macaroni1_anomaly_037",
+      "outcome": "classified",
+      "duration_ms": 26.612099999999998,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000096",
+      "name": "macaroni1_anomaly_010",
+      "outcome": "classified",
+      "duration_ms": 27.471700000000002,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000097",
+      "name": "macaroni1_anomaly_071",
+      "outcome": "classified",
+      "duration_ms": 26.3841,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000098",
+      "name": "macaroni1_anomaly_078",
+      "outcome": "classified",
+      "duration_ms": 53.212799999999994,
+      "classification": "good",
+      "expected": "defective",
+      "agrees": false
+    },
+    {
+      "sample": "s000099",
+      "name": "macaroni1_anomaly_043",
+      "outcome": "classified",
+      "duration_ms": 39.2001,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000100",
+      "name": "macaroni1_anomaly_024",
+      "outcome": "classified",
+      "duration_ms": 27.5289,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    }
+  ],
+  "counts": {
+    "accepted": 0,
+    "rejected": 0,
+    "classified": 100,
+    "invalid": 0,
+    "cancelled": 0,
+    "by_outcome": {
+      "bad": 39,
+      "good": 48,
+      "manual_review": 13
+    }
+  },
+  "agreement": {
+    "good_accepted": 33,
+    "good_rejected": 8,
+    "defective_accepted": 15,
+    "defective_rejected": 31
+  },
+  "confusion": {},
+  "by_expected": {
+    "defective": {
+      "bad": 31,
+      "good": 15,
+      "manual_review": 4
+    },
+    "good": {
+      "bad": 8,
+      "good": 33,
+      "manual_review": 9
+    }
+  },
+  "inputs": {
+    "edge_margin": 12,
+    "reject_area": 100,
+    "review_area": 60,
+    "tolerance": 20
+  },
+  "duration_ms": 3092.1606
+}

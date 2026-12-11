@@ -1,0 +1,63 @@
+{
+  "generated_by": "scripts/verify-nested-mcp.mjs",
+  "server": "C:\\Users\\birli\\Documents\\rust\\OpenVision-showcase\\target\\release\\ov-mcp.exe",
+  "steps": [
+    {
+      "name": "plots listed (all)",
+      "ok": true,
+      "value": {
+        "count": 0,
+        "plots": []
+      }
+    },
+    {
+      "name": "nested plot paths are distinct per loop iteration",
+      "ok": true,
+      "value": {
+        "nested": 0,
+        "hole_iterations": [],
+        "distinct": true
+      }
+    },
+    {
+      "name": "malformed node path",
+      "ok": false,
+      "value": {
+        "code": "invalid-arguments",
+        "message": "invalid identifier `inspect/x/left`: may only contain lowercase ASCII letters, digits, `_`, `.` and `-`"
+      }
+    },
+    {
+      "name": "node path that does not exist",
+      "ok": false,
+      "value": {
+        "code": "invalid-arguments",
+        "message": "invalid identifier `inspect/0/nonexistent`: may only contain lowercase ASCII letters, digits, `_`, `.` and `-`"
+      }
+    },
+    {
+      "name": "images listed, including inside structured values",
+      "ok": true,
+      "value": [
+        "gray.image",
+        "inspect.aligned",
+        "load.image",
+        "reference.image",
+        "reference_gray.image",
+        "inspect/0/aligned.aligned",
+        "inspect/0/aligned/0/warp.image",
+        "inspect/0/aligned_reference.aligned",
+        "inspect/0/aligned_reference/0/warp.image",
+        "inspect/0/care.mask",
+        "locate/0/small.image"
+      ]
+    },
+    {
+      "name": "second run lists its own plots",
+      "ok": true,
+      "value": {
+        "count": 0
+      }
+    }
+  ]
+}

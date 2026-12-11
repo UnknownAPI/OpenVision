@@ -1,0 +1,453 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Reference statistics for anomaly inspection",
+  "description": "Computes, per cell of the 55 × 55 feature grid, the mean and standard deviation of 384 frozen SqueezeNet features over known-good reference images (a PaDiM-style model with a diagonal covariance). Run it on the references profile of a category and export `mean` and `std` with `ov resource export`. The references come from the official training split only; no evaluation image is used.",
+  "inputs": {
+    "model_path": {
+      "type": "core.string",
+      "description": "The feature extractor's model resource.",
+      "default": "../cache/models/squeezenet_features/1.0.0/squeezenet_features.ovmodel.json"
+    },
+    "model_sha256": {
+      "type": "core.string",
+      "description": "Pinned checksum of the model file (from `ov resource inspect`).",
+      "default": ""
+    },
+    "reference_paths": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "Known-good images (the references profile).",
+      "default": []
+    }
+  },
+  "outputs": {
+    "mean": {
+      "type": "core.tensor",
+      "description": "Per-cell feature means [1, 384, 55, 55].",
+      "source": {
+        "node": "mean",
+        "port": "tensor"
+      }
+    },
+    "references": {
+      "type": "core.int",
+      "description": "How many references were used.",
+      "source": {
+        "node": "count",
+        "port": "result"
+      }
+    },
+    "std": {
+      "type": "core.tensor",
+      "description": "Per-cell feature standard deviations (population) [1, 384, 55, 55].",
+      "source": {
+        "node": "std",
+        "port": "tensor"
+      }
+    }
+  },
+  "subgraphs": {
+    "describe_reference": {
+      "name": "Describe a reference image",
+      "description": "Loads one known-good image and extracts its features.",
+      "inputs": {
+        "model": {
+          "type": "ai.model",
+          "description": "The feature extractor."
+        },
+        "path": {
+          "type": "core.string",
+          "description": "A reference image."
+        }
+      },
+      "outputs": {
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55]",
+          "source": {
+            "node": "features",
+            "port": "features"
+          }
+        }
+      },
+      "nodes": {
+        "features": {
+          "call": "extract_features",
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "connection": {
+                "node": "load",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "load": {
+          "type": "std.image.load",
+          "type_version": 1,
+          "inputs": {
+            "path": {
+              "input": "path"
+            }
+          }
+        }
+      }
+    },
+    "extract_features": {
+      "name": "Extract features",
+      "description": "Model preprocessing, inference and the pooling of two intermediate feature maps onto one grid.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "The image to describe (any size; the model resource resizes it)."
+        },
+        "model": {
+          "type": "ai.model",
+          "description": "The feature extractor."
+        }
+      },
+      "outputs": {
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55] features per cell.",
+          "source": {
+            "node": "features",
+            "port": "tensor"
+          }
+        },
+        "model_view": {
+          "type": "core.image",
+          "description": "What the model sees, placed in the source frame (the reference for decoded maps).",
+          "source": {
+            "node": "prepare",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "features": {
+          "type": "std.tensor.concatenate",
+          "type_version": 1,
+          "inputs": {
+            "tensors": {
+              "connection": {
+                "node": "pair2",
+                "port": "result"
+              }
+            },
+            "axis": {
+              "const": 1
+            }
+          }
+        },
+        "fire3": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire3/concat_1"
+            }
+          }
+        },
+        "fire3_blocks": {
+          "type": "std.tensor.reshape",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_even",
+                "port": "tensor"
+              }
+            },
+            "shape": {
+              "const": [
+                1,
+                128,
+                55,
+                2,
+                55,
+                2
+              ]
+            }
+          }
+        },
+        "fire3_even": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_even_rows",
+                "port": "tensor"
+              }
+            },
+            "axis": {
+              "const": 3
+            },
+            "start": {
+              "const": 0
+            },
+            "end": {
+              "const": 110
+            }
+          }
+        },
+        "fire3_even_rows": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3",
+                "port": "tensor"
+              }
+            },
+            "axis": {
+              "const": 2
+            },
+            "start": {
+              "const": 0
+            },
+            "end": {
+              "const": 110
+            }
+          }
+        },
+        "fire3_pooled": {
+          "type": "std.tensor.reduce",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_blocks",
+                "port": "tensor"
+              }
+            },
+            "reduction": {
+              "const": "mean"
+            },
+            "axes": {
+              "const": [
+                3,
+                5
+              ]
+            }
+          }
+        },
+        "fire5": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire5/concat_1"
+            }
+          }
+        },
+        "infer": {
+          "type": "ai.infer",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "inputs": {
+              "connection": {
+                "node": "prepare",
+                "port": "inputs"
+              }
+            },
+            "backend": {
+              "const": "openvision.onnx"
+            }
+          }
+        },
+        "pair": {
+          "type": "std.list.single",
+          "type_version": 1,
+          "inputs": {
+            "item": {
+              "connection": {
+                "node": "fire3_pooled",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "pair2": {
+          "type": "std.list.append",
+          "type_version": 1,
+          "inputs": {
+            "list": {
+              "connection": {
+                "node": "pair",
+                "port": "list"
+              }
+            },
+            "item": {
+              "connection": {
+                "node": "fire5",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "prepare": {
+          "type": "ai.preprocess",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "input": "image"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "count": {
+      "type": "std.list.length",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "input": "reference_paths"
+        }
+      }
+    },
+    "each": {
+      "for_each": {
+        "body": "describe_reference",
+        "item": "path",
+        "max_iterations": 200
+      },
+      "inputs": {
+        "items": {
+          "input": "reference_paths"
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "mean": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "samples",
+            "port": "tensor"
+          }
+        },
+        "reduction": {
+          "const": "mean"
+        },
+        "axes": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "sha256": {
+          "input": "model_sha256"
+        }
+      }
+    },
+    "samples": {
+      "type": "std.tensor.stack",
+      "type_version": 1,
+      "inputs": {
+        "tensors": {
+          "connection": {
+            "node": "each",
+            "port": "features"
+          }
+        },
+        "axis": {
+          "const": 0
+        }
+      }
+    },
+    "std": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "samples",
+            "port": "tensor"
+          }
+        },
+        "reduction": {
+          "const": "std_dev"
+        },
+        "axes": {
+          "const": [
+            0
+          ]
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.infer",
+        "ai.model.open",
+        "ai.preprocess",
+        "ai.tensor_map.get"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.load",
+        "std.list.append",
+        "std.list.length",
+        "std.list.single",
+        "std.tensor.concatenate",
+        "std.tensor.reduce",
+        "std.tensor.reshape",
+        "std.tensor.slice",
+        "std.tensor.stack"
+      ]
+    }
+  }
+}

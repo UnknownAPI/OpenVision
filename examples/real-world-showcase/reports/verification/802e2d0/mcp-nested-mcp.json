@@ -1,0 +1,123 @@
+{
+  "generated_by": "scripts/verify-nested-mcp.mjs",
+  "server": "C:/Users/birli/Documents/rust/OpenVision-showcase/target/release/ov-mcp.exe",
+  "steps": [
+    {
+      "name": "plots listed (all)",
+      "ok": true,
+      "value": {
+        "count": 7,
+        "plots": [
+          "inspect/0/board.profiles ×48",
+          "inspect/0/holes/0/find.profiles ×16",
+          "inspect/0/holes/1/find.profiles ×16",
+          "inspect/0/holes/2/find.profiles ×16",
+          "inspect/0/holes/3/find.profiles ×16",
+          "inspect/0/left.profiles ×36",
+          "inspect/0/right.profiles ×36"
+        ]
+      }
+    },
+    {
+      "name": "nested plot paths are distinct per loop iteration",
+      "ok": true,
+      "value": {
+        "nested": 7,
+        "hole_iterations": [
+          "inspect/0/holes/0/find",
+          "inspect/0/holes/1/find",
+          "inspect/0/holes/2/find",
+          "inspect/0/holes/3/find"
+        ],
+        "distinct": true
+      }
+    },
+    {
+      "name": "plot_output on inspect/0/left.profiles",
+      "ok": true,
+      "value": {
+        "series": 4,
+        "markers": [
+          "edge 0 (light→dark, -27.4) [accepted]",
+          "edge 1 (dark→light, 20.9) [rejected]",
+          "expected [expected]"
+        ],
+        "frame": "image"
+      }
+    },
+    {
+      "name": "malformed node path",
+      "ok": false,
+      "value": {
+        "code": "invalid-arguments",
+        "message": "`inspect/x/left` is no node path: a node id, or inside subgraph runs `call/0/node`"
+      }
+    },
+    {
+      "name": "node path that does not exist",
+      "ok": false,
+      "value": {
+        "code": "plot-unavailable",
+        "message": "output `profiles` of `inspect/0/nonexistent` has no plot in the last run; results are released when the next run finishes"
+      }
+    },
+    {
+      "name": "images listed, including inside structured values",
+      "ok": true,
+      "value": [
+        "gray.image",
+        "inspect.aligned",
+        "inspect.difference?",
+        "load.image",
+        "pattern.model.template",
+        "reference.image",
+        "reference_gray.image",
+        "inspect/0/aligned.aligned",
+        "inspect/0/aligned/0/warp.image",
+        "inspect/0/aligned_reference.aligned",
+        "inspect/0/aligned_reference/0/warp.image",
+        "inspect/0/care.mask",
+        "inspect/0/golden.difference?",
+        "inspect/0/golden.defects?",
+        "inspect/0/orb_image.descriptors.matrix?",
+        "inspect/0/orb_reference.descriptors.matrix?",
+        "locate/0/small.image"
+      ]
+    },
+    {
+      "name": "get_image on difference?",
+      "ok": true,
+      "value": {
+        "format": "image/png",
+        "preview_saved": true
+      }
+    },
+    {
+      "name": "second run lists its own plots",
+      "ok": true,
+      "value": {
+        "count": 7
+      }
+    },
+    {
+      "name": "plot_output on inspect/0/left after the second run (expect the second run's plot)",
+      "ok": true,
+      "value": {
+        "markers": [
+          "edge 0 (light→dark, -27.1) [accepted]",
+          "edge 1 (dark→light, 17.8) [rejected]",
+          "expected [expected]"
+        ],
+        "differs_from_first_run": true
+      }
+    },
+    {
+      "name": "get_image with the first run's handle after the second run",
+      "ok": false,
+      "value": {
+        "code": "stale-image",
+        "message": "image handle 7 is stale or unknown; images are only available for the most recent run"
+      }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "small": {
+      "x": 0,
+      "y": 170
+    },
+    "gray": {
+      "x": 0,
+      "y": 340
+    },
+    "otsu": {
+      "x": 320,
+      "y": 0
+    },
+    "filled": {
+      "x": 320,
+      "y": 170
+    },
+    "labels": {
+      "x": 320,
+      "y": 340
+    },
+    "parts": {
+      "x": 320,
+      "y": 510
+    },
+    "part_mask": {
+      "x": 320,
+      "y": 680
+    },
+    "care": {
+      "x": 320,
+      "y": 850
+    },
+    "surface": {
+      "x": 640,
+      "y": 0
+    },
+    "defect_area": {
+      "x": 640,
+      "y": 170
+    },
+    "outcome": {
+      "x": 640,
+      "y": 340
+    },
+    "reason": {
+      "x": 640,
+      "y": 510
+    },
+    "defect_outlines": {
+      "x": 960,
+      "y": 0
+    },
+    "part_outlines": {
+      "x": 960,
+      "y": 170
+    }
+  },
+  "groups": {
+    "g_seg": {
+      "label": "Parts and care region",
+      "nodes": [
+        "otsu",
+        "filled",
+        "labels",
+        "parts",
+        "part_mask",
+        "care"
+      ],
+      "color": "#22c55e"
+    },
+    "g_surface": {
+      "label": "Surface against local background",
+      "nodes": [
+        "surface",
+        "defect_area"
+      ],
+      "color": "#f59e0b"
+    },
+    "g_rule": {
+      "label": "Rules",
+      "nodes": [
+        "outcome",
+        "reason"
+      ],
+      "color": "#ef4444"
+    }
+  }
+}

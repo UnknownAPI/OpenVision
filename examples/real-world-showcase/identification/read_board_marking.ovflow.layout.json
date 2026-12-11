@@ -1,0 +1,165 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "gray": {
+      "x": 0,
+      "y": 170
+    },
+    "pattern": {
+      "x": 0,
+      "y": 340
+    },
+    "model": {
+      "x": 0,
+      "y": 510
+    },
+    "locate": {
+      "x": 320,
+      "y": 0
+    },
+    "pose": {
+      "x": 320,
+      "y": 170
+    },
+    "read": {
+      "x": 640,
+      "y": 0
+    },
+    "matches": {
+      "x": 960,
+      "y": 0
+    },
+    "outcome": {
+      "x": 960,
+      "y": 170
+    }
+  },
+  "groups": {
+    "g_align": {
+      "label": "Classical localisation",
+      "nodes": [
+        "gray",
+        "pattern",
+        "locate",
+        "pose"
+      ],
+      "color": "#0ea5e9"
+    },
+    "g_read": {
+      "label": "Fixture-relative crop + OCR",
+      "nodes": [
+        "model",
+        "read"
+      ],
+      "color": "#a855f7"
+    }
+  },
+  "subgraphs": {
+    "locate_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "small": {
+          "x": 0,
+          "y": 0
+        },
+        "find": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    },
+    "align_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "inverse": {
+          "x": 0,
+          "y": 0
+        },
+        "affine": {
+          "x": 0,
+          "y": 170
+        },
+        "warp": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    },
+    "read_marking": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "aligned": {
+          "x": 0,
+          "y": 0
+        },
+        "crop": {
+          "x": 0,
+          "y": 170
+        },
+        "upright": {
+          "x": 0,
+          "y": 340
+        },
+        "prepare": {
+          "x": 0,
+          "y": 510
+        },
+        "infer": {
+          "x": 0,
+          "y": 680
+        },
+        "scores": {
+          "x": 0,
+          "y": 850
+        },
+        "decode": {
+          "x": 0,
+          "y": 1020
+        }
+      }
+    },
+    "no_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "text": {
+          "x": 0,
+          "y": 0
+        },
+        "score": {
+          "x": 0,
+          "y": 170
+        },
+        "crop": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    }
+  }
+}

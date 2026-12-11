@@ -1,0 +1,390 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "gray": {
+      "x": 0,
+      "y": 170
+    },
+    "pattern": {
+      "x": 0,
+      "y": 340
+    },
+    "model": {
+      "x": 0,
+      "y": 510
+    },
+    "mean": {
+      "x": 0,
+      "y": 680
+    },
+    "std": {
+      "x": 0,
+      "y": 850
+    },
+    "locate": {
+      "x": 320,
+      "y": 0
+    },
+    "pose": {
+      "x": 320,
+      "y": 170
+    },
+    "inspect": {
+      "x": 640,
+      "y": 0
+    },
+    "heatmap": {
+      "x": 960,
+      "y": 0
+    },
+    "outlines": {
+      "x": 960,
+      "y": 170
+    },
+    "gt": {
+      "x": 1280,
+      "y": 0
+    },
+    "gt_and": {
+      "x": 1280,
+      "y": 170
+    },
+    "gt_tp": {
+      "x": 1280,
+      "y": 340
+    },
+    "gt_pred": {
+      "x": 1280,
+      "y": 510
+    },
+    "gt_true": {
+      "x": 1280,
+      "y": 680
+    }
+  },
+  "groups": {
+    "g_classical": {
+      "label": "Classical localisation",
+      "nodes": [
+        "gray",
+        "pattern",
+        "locate",
+        "pose"
+      ],
+      "color": "#0ea5e9"
+    },
+    "g_ai": {
+      "label": "AI anomaly + classical measurement (only when localised)",
+      "nodes": [
+        "inspect"
+      ],
+      "color": "#a855f7"
+    }
+  },
+  "comments": {
+    "n1": {
+      "text": "Hybrid: the pattern pose makes every board upright before the CNN sees it, so the per-cell statistics compare like with like. Orientation is not an anomaly here.",
+      "x": 0,
+      "y": -220,
+      "width": 420,
+      "color": "#fde68a"
+    }
+  },
+  "subgraphs": {
+    "locate_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "small": {
+          "x": 0,
+          "y": 0
+        },
+        "find": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    },
+    "align_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "inverse": {
+          "x": 0,
+          "y": 0
+        },
+        "affine": {
+          "x": 0,
+          "y": 170
+        },
+        "warp": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    },
+    "extract_features": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "prepare": {
+          "x": 0,
+          "y": 0
+        },
+        "infer": {
+          "x": 0,
+          "y": 170
+        },
+        "fire3": {
+          "x": 320,
+          "y": 0
+        },
+        "fire5": {
+          "x": 320,
+          "y": 170
+        },
+        "fire3_even_rows": {
+          "x": 640,
+          "y": 0
+        },
+        "fire3_even": {
+          "x": 640,
+          "y": 170
+        },
+        "fire3_blocks": {
+          "x": 640,
+          "y": 340
+        },
+        "fire3_pooled": {
+          "x": 640,
+          "y": 510
+        },
+        "pair": {
+          "x": 960,
+          "y": 0
+        },
+        "pair2": {
+          "x": 960,
+          "y": 170
+        },
+        "features": {
+          "x": 960,
+          "y": 340
+        }
+      },
+      "groups": {
+        "g_infer": {
+          "label": "Model-specific preprocessing and inference",
+          "nodes": [
+            "prepare",
+            "infer"
+          ],
+          "color": "#3b82f6"
+        },
+        "g_pool": {
+          "label": "Two scales on one grid",
+          "nodes": [
+            "fire3",
+            "fire5",
+            "fire3_even_rows",
+            "fire3_even",
+            "fire3_blocks",
+            "fire3_pooled",
+            "pair",
+            "pair2",
+            "features"
+          ],
+          "color": "#8b5cf6"
+        }
+      }
+    },
+    "anomaly_map": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "z": {
+          "x": 0,
+          "y": 0
+        },
+        "z2": {
+          "x": 0,
+          "y": 170
+        },
+        "per_cell": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    },
+    "inspect_aligned": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "aligned": {
+          "x": 0,
+          "y": 0
+        },
+        "features": {
+          "x": 0,
+          "y": 170
+        },
+        "scores": {
+          "x": 0,
+          "y": 340
+        },
+        "decode": {
+          "x": 320,
+          "y": 0
+        },
+        "mask_size_pixels": {
+          "x": 640,
+          "y": 0
+        },
+        "mask_size": {
+          "x": 640,
+          "y": 170
+        },
+        "mask_full": {
+          "x": 640,
+          "y": 340
+        },
+        "labels": {
+          "x": 640,
+          "y": 510
+        },
+        "regions": {
+          "x": 640,
+          "y": 680
+        },
+        "largest": {
+          "x": 960,
+          "y": 0
+        },
+        "outcome": {
+          "x": 960,
+          "y": 170
+        }
+      }
+    },
+    "not_localized": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "outcome": {
+          "x": 0,
+          "y": 0
+        },
+        "score": {
+          "x": 0,
+          "y": 170
+        },
+        "zero": {
+          "x": 0,
+          "y": 340
+        },
+        "flag": {
+          "x": 0,
+          "y": 510
+        },
+        "regions": {
+          "x": 0,
+          "y": 680
+        },
+        "image": {
+          "x": 0,
+          "y": 850
+        },
+        "gray": {
+          "x": 0,
+          "y": 1020
+        },
+        "frame": {
+          "x": 0,
+          "y": 1190
+        },
+        "empty": {
+          "x": 0,
+          "y": 1360
+        }
+      }
+    },
+    "load_truth": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "mask": {
+          "x": 0,
+          "y": 0
+        },
+        "gray": {
+          "x": 0,
+          "y": 170
+        },
+        "binary": {
+          "x": 0,
+          "y": 340
+        },
+        "aligned": {
+          "x": 0,
+          "y": 510
+        },
+        "again": {
+          "x": 0,
+          "y": 680
+        }
+      }
+    },
+    "no_truth": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "gray": {
+          "x": 0,
+          "y": 0
+        },
+        "aligned": {
+          "x": 0,
+          "y": 170
+        },
+        "empty": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    }
+  }
+}

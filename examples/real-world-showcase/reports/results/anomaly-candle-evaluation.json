@@ -1,0 +1,1055 @@
+{
+  "demonstration": "E — anomaly inspection (frozen SqueezeNet features, per-cell diagonal Gaussian)",
+  "category": "candle",
+  "profile": "evaluation",
+  "model": "showcase.squeezenet_features 1.0.0",
+  "model_sha256": "sha256:018ab93a44ad1f3a70685b1a51ad00e033b623eb3abddfa7e909bffb83059cb3",
+  "references": 100,
+  "tuning_images": 20,
+  "thresholds": {
+    "epsilon": 1,
+    "image": 163.68082427978516,
+    "pixel": 139.1287006378174,
+    "chosen_on": "tuning profile only"
+  },
+  "evaluated": 100,
+  "invalid": 0,
+  "invalid_reasons": [],
+  "image_auroc": 0.8808,
+  "at_threshold": {
+    "tp": 47,
+    "fp": 19,
+    "fn": 3,
+    "tn": 31,
+    "accuracy": 0.78,
+    "precision": 0.7121212121212122,
+    "recall": 0.94,
+    "f1": 0.810344827586207,
+    "false_accept_rate": 0.06,
+    "false_reject_rate": 0.38
+  },
+  "outcomes": {
+    "good → bad": 19,
+    "good → good": 30,
+    "good → manual_review": 1,
+    "defective → bad": 47,
+    "defective → good": 1,
+    "defective → manual_review": 2
+  },
+  "pixel": {
+    "tp": 44022,
+    "pred": 617765,
+    "truth": 158375,
+    "precision": 0.07126010699861599,
+    "recall": 0.2779605367008682,
+    "dice": 0.11343829721442009,
+    "iou": 0.0601296512310857
+  },
+  "timing": {
+    "wall_seconds": 31.9852855,
+    "mean_run_ms": 1882.6236439999996,
+    "note": "per `ov run` process including start-up, model load and statistics load; see benchmarks for warm in-process figures"
+  },
+  "per_sample": [
+    {
+      "id": "candle/normal/0974",
+      "expected": "good",
+      "ok": true,
+      "score": 428.0306701660156,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1974,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0967",
+      "expected": "good",
+      "ok": true,
+      "score": 458.870849609375,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1470,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0739",
+      "expected": "good",
+      "ok": true,
+      "score": 44.053897857666016,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0685",
+      "expected": "good",
+      "ok": true,
+      "score": 152.69212341308594,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 483,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0569",
+      "expected": "good",
+      "ok": true,
+      "score": 507.1221008300781,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 3953,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0964",
+      "expected": "good",
+      "ok": true,
+      "score": 233.7113800048828,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 966,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0871",
+      "expected": "good",
+      "ok": true,
+      "score": 50.246177673339844,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0303",
+      "expected": "good",
+      "ok": true,
+      "score": 14.874619483947754,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0725",
+      "expected": "good",
+      "ok": true,
+      "score": 313.78875732421875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1012,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0479",
+      "expected": "good",
+      "ok": true,
+      "score": 33.829750061035156,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0657",
+      "expected": "good",
+      "ok": true,
+      "score": 32.226192474365234,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0755",
+      "expected": "good",
+      "ok": true,
+      "score": 172.8690948486328,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 989,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0306",
+      "expected": "good",
+      "ok": true,
+      "score": 71.69935607910156,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0286",
+      "expected": "good",
+      "ok": true,
+      "score": 66.501708984375,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0952",
+      "expected": "good",
+      "ok": true,
+      "score": 76.02823638916016,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0402",
+      "expected": "good",
+      "ok": true,
+      "score": 528.06982421875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 3491,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0469",
+      "expected": "good",
+      "ok": true,
+      "score": 43.25506591796875,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0490",
+      "expected": "good",
+      "ok": true,
+      "score": 169.19937133789062,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 528,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0518",
+      "expected": "good",
+      "ok": true,
+      "score": 56.471519470214844,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0994",
+      "expected": "good",
+      "ok": true,
+      "score": 91.78639221191406,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0690",
+      "expected": "good",
+      "ok": true,
+      "score": 35.60265350341797,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0457",
+      "expected": "good",
+      "ok": true,
+      "score": 110.0986328125,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0261",
+      "expected": "good",
+      "ok": true,
+      "score": 31.387624740600586,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0400",
+      "expected": "good",
+      "ok": true,
+      "score": 223.3768310546875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 4046,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0796",
+      "expected": "good",
+      "ok": true,
+      "score": 109.20053100585938,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0654",
+      "expected": "good",
+      "ok": true,
+      "score": 184.87158203125,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 987,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0320",
+      "expected": "good",
+      "ok": true,
+      "score": 45.66579055786133,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0797",
+      "expected": "good",
+      "ok": true,
+      "score": 750.0117797851562,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2415,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0844",
+      "expected": "good",
+      "ok": true,
+      "score": 63.50627899169922,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0423",
+      "expected": "good",
+      "ok": true,
+      "score": 52.991519927978516,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0178",
+      "expected": "good",
+      "ok": true,
+      "score": 34.60740280151367,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0016",
+      "expected": "good",
+      "ok": true,
+      "score": 130.4956817626953,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0892",
+      "expected": "good",
+      "ok": true,
+      "score": 121.5384521484375,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0168",
+      "expected": "good",
+      "ok": true,
+      "score": 61.9646110534668,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0488",
+      "expected": "good",
+      "ok": true,
+      "score": 400.14263916015625,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1493,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0800",
+      "expected": "good",
+      "ok": true,
+      "score": 904.8875732421875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2940,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0208",
+      "expected": "good",
+      "ok": true,
+      "score": 98.53280639648438,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0394",
+      "expected": "good",
+      "ok": true,
+      "score": 86.41949462890625,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0790",
+      "expected": "good",
+      "ok": true,
+      "score": 82.79466247558594,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0363",
+      "expected": "good",
+      "ok": true,
+      "score": 46.29914093017578,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0751",
+      "expected": "good",
+      "ok": true,
+      "score": 587.6685791015625,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 4460,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0215",
+      "expected": "good",
+      "ok": true,
+      "score": 104.61894226074219,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0545",
+      "expected": "good",
+      "ok": true,
+      "score": 202.632080078125,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1470,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0900",
+      "expected": "good",
+      "ok": true,
+      "score": 263.23114013671875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 987,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0615",
+      "expected": "good",
+      "ok": true,
+      "score": 311.8986511230469,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 989,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0483",
+      "expected": "good",
+      "ok": true,
+      "score": 73.15514373779297,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0552",
+      "expected": "good",
+      "ok": true,
+      "score": 451.5321960449219,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1517,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0027",
+      "expected": "good",
+      "ok": true,
+      "score": 24.189531326293945,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0520",
+      "expected": "good",
+      "ok": true,
+      "score": 19.302562713623047,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "candle/normal/0629",
+      "expected": "good",
+      "ok": true,
+      "score": 691.5003662109375,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 5947,
+      "truth": 0
+    },
+    {
+      "id": "candle/anomaly/044",
+      "expected": "defective",
+      "ok": true,
+      "score": 799.6100463867188,
+      "outcome": "bad",
+      "tp": 83,
+      "predicted": 9947,
+      "truth": 140
+    },
+    {
+      "id": "candle/anomaly/010",
+      "expected": "defective",
+      "ok": true,
+      "score": 458.5593566894531,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 989,
+      "truth": 4701
+    },
+    {
+      "id": "candle/anomaly/088",
+      "expected": "defective",
+      "ok": true,
+      "score": 200.89984130859375,
+      "outcome": "bad",
+      "tp": 1503,
+      "predicted": 1515,
+      "truth": 13050
+    },
+    {
+      "id": "candle/anomaly/057",
+      "expected": "defective",
+      "ok": true,
+      "score": 590.53076171875,
+      "outcome": "bad",
+      "tp": 151,
+      "predicted": 6410,
+      "truth": 151
+    },
+    {
+      "id": "candle/anomaly/078",
+      "expected": "defective",
+      "ok": true,
+      "score": 1772.23779296875,
+      "outcome": "bad",
+      "tp": 1112,
+      "predicted": 68849,
+      "truth": 1112
+    },
+    {
+      "id": "candle/anomaly/074",
+      "expected": "defective",
+      "ok": true,
+      "score": 638.1113891601562,
+      "outcome": "bad",
+      "tp": 2300,
+      "predicted": 30807,
+      "truth": 3427
+    },
+    {
+      "id": "candle/anomaly/063",
+      "expected": "defective",
+      "ok": true,
+      "score": 1300.140380859375,
+      "outcome": "bad",
+      "tp": 6507,
+      "predicted": 44108,
+      "truth": 10834
+    },
+    {
+      "id": "candle/anomaly/020",
+      "expected": "defective",
+      "ok": true,
+      "score": 638.3782348632812,
+      "outcome": "bad",
+      "tp": 412,
+      "predicted": 4020,
+      "truth": 415
+    },
+    {
+      "id": "candle/anomaly/052",
+      "expected": "defective",
+      "ok": true,
+      "score": 415.6546936035156,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2000,
+      "truth": 124
+    },
+    {
+      "id": "candle/anomaly/062",
+      "expected": "defective",
+      "ok": true,
+      "score": 103.90463256835938,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 5799
+    },
+    {
+      "id": "candle/anomaly/053",
+      "expected": "defective",
+      "ok": true,
+      "score": 780.6353759765625,
+      "outcome": "bad",
+      "tp": 754,
+      "predicted": 10475,
+      "truth": 1686
+    },
+    {
+      "id": "candle/anomaly/098",
+      "expected": "defective",
+      "ok": true,
+      "score": 424.81304931640625,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1470,
+      "truth": 18387
+    },
+    {
+      "id": "candle/anomaly/072",
+      "expected": "defective",
+      "ok": true,
+      "score": 709.30419921875,
+      "outcome": "bad",
+      "tp": 1073,
+      "predicted": 20331,
+      "truth": 1318
+    },
+    {
+      "id": "candle/anomaly/008",
+      "expected": "defective",
+      "ok": true,
+      "score": 608.2843017578125,
+      "outcome": "bad",
+      "tp": 1362,
+      "predicted": 49579,
+      "truth": 2234
+    },
+    {
+      "id": "candle/anomaly/077",
+      "expected": "defective",
+      "ok": true,
+      "score": 540.9774169921875,
+      "outcome": "bad",
+      "tp": 937,
+      "predicted": 10958,
+      "truth": 1406
+    },
+    {
+      "id": "candle/anomaly/080",
+      "expected": "defective",
+      "ok": true,
+      "score": 977.5366821289062,
+      "outcome": "bad",
+      "tp": 977,
+      "predicted": 11832,
+      "truth": 1280
+    },
+    {
+      "id": "candle/anomaly/013",
+      "expected": "defective",
+      "ok": true,
+      "score": 571.0789184570312,
+      "outcome": "bad",
+      "tp": 163,
+      "predicted": 9947,
+      "truth": 1495
+    },
+    {
+      "id": "candle/anomaly/093",
+      "expected": "defective",
+      "ok": true,
+      "score": 367.8685607910156,
+      "outcome": "bad",
+      "tp": 1891,
+      "predicted": 5446,
+      "truth": 3733
+    },
+    {
+      "id": "candle/anomaly/041",
+      "expected": "defective",
+      "ok": true,
+      "score": 1336.7906494140625,
+      "outcome": "bad",
+      "tp": 422,
+      "predicted": 6979,
+      "truth": 480
+    },
+    {
+      "id": "candle/anomaly/051",
+      "expected": "defective",
+      "ok": true,
+      "score": 467.7625427246094,
+      "outcome": "bad",
+      "tp": 23,
+      "predicted": 3927,
+      "truth": 88
+    },
+    {
+      "id": "candle/anomaly/025",
+      "expected": "defective",
+      "ok": true,
+      "score": 330.42645263671875,
+      "outcome": "bad",
+      "tp": 1139,
+      "predicted": 3514,
+      "truth": 2068
+    },
+    {
+      "id": "candle/anomaly/026",
+      "expected": "defective",
+      "ok": true,
+      "score": 534.3470458984375,
+      "outcome": "bad",
+      "tp": 1276,
+      "predicted": 3427,
+      "truth": 2858
+    },
+    {
+      "id": "candle/anomaly/071",
+      "expected": "defective",
+      "ok": true,
+      "score": 417.1566467285156,
+      "outcome": "bad",
+      "tp": 717,
+      "predicted": 8958,
+      "truth": 913
+    },
+    {
+      "id": "candle/anomaly/015",
+      "expected": "defective",
+      "ok": true,
+      "score": 150.42518615722656,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 504,
+      "truth": 1736
+    },
+    {
+      "id": "candle/anomaly/032",
+      "expected": "defective",
+      "ok": true,
+      "score": 313.12213134765625,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 1997,
+      "truth": 930
+    },
+    {
+      "id": "candle/anomaly/034",
+      "expected": "defective",
+      "ok": true,
+      "score": 428.2724609375,
+      "outcome": "bad",
+      "tp": 194,
+      "predicted": 8386,
+      "truth": 3702
+    },
+    {
+      "id": "candle/anomaly/055",
+      "expected": "defective",
+      "ok": true,
+      "score": 1328.3729248046875,
+      "outcome": "bad",
+      "tp": 141,
+      "predicted": 6410,
+      "truth": 141
+    },
+    {
+      "id": "candle/anomaly/049",
+      "expected": "defective",
+      "ok": true,
+      "score": 311.2576904296875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 966,
+      "truth": 130
+    },
+    {
+      "id": "candle/anomaly/035",
+      "expected": "defective",
+      "ok": true,
+      "score": 477.4708557128906,
+      "outcome": "bad",
+      "tp": 29,
+      "predicted": 9926,
+      "truth": 2230
+    },
+    {
+      "id": "candle/anomaly/043",
+      "expected": "defective",
+      "ok": true,
+      "score": 1177.997802734375,
+      "outcome": "bad",
+      "tp": 111,
+      "predicted": 6386,
+      "truth": 111
+    },
+    {
+      "id": "candle/anomaly/094",
+      "expected": "defective",
+      "ok": true,
+      "score": 787.3285522460938,
+      "outcome": "bad",
+      "tp": 1312,
+      "predicted": 4456,
+      "truth": 20344
+    },
+    {
+      "id": "candle/anomaly/058",
+      "expected": "defective",
+      "ok": true,
+      "score": 580.1680297851562,
+      "outcome": "bad",
+      "tp": 18,
+      "predicted": 1491,
+      "truth": 37
+    },
+    {
+      "id": "candle/anomaly/004",
+      "expected": "defective",
+      "ok": true,
+      "score": 717.762939453125,
+      "outcome": "bad",
+      "tp": 4993,
+      "predicted": 40666,
+      "truth": 4993
+    },
+    {
+      "id": "candle/anomaly/056",
+      "expected": "defective",
+      "ok": true,
+      "score": 681.8579711914062,
+      "outcome": "bad",
+      "tp": 15,
+      "predicted": 4546,
+      "truth": 44
+    },
+    {
+      "id": "candle/anomaly/075",
+      "expected": "defective",
+      "ok": true,
+      "score": 497.0772705078125,
+      "outcome": "bad",
+      "tp": 585,
+      "predicted": 11788,
+      "truth": 736
+    },
+    {
+      "id": "candle/anomaly/036",
+      "expected": "defective",
+      "ok": true,
+      "score": 597.0965576171875,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 29663,
+      "truth": 1865
+    },
+    {
+      "id": "candle/anomaly/016",
+      "expected": "defective",
+      "ok": true,
+      "score": 141.91036987304688,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 504,
+      "truth": 1066
+    },
+    {
+      "id": "candle/anomaly/047",
+      "expected": "defective",
+      "ok": true,
+      "score": 323.37109375,
+      "outcome": "bad",
+      "tp": 52,
+      "predicted": 6846,
+      "truth": 52
+    },
+    {
+      "id": "candle/anomaly/073",
+      "expected": "defective",
+      "ok": true,
+      "score": 480.3427429199219,
+      "outcome": "bad",
+      "tp": 392,
+      "predicted": 8890,
+      "truth": 440
+    },
+    {
+      "id": "candle/anomaly/048",
+      "expected": "defective",
+      "ok": true,
+      "score": 1149.2548828125,
+      "outcome": "bad",
+      "tp": 54,
+      "predicted": 3952,
+      "truth": 54
+    },
+    {
+      "id": "candle/anomaly/050",
+      "expected": "defective",
+      "ok": true,
+      "score": 629.2473754882812,
+      "outcome": "bad",
+      "tp": 63,
+      "predicted": 5028,
+      "truth": 2761
+    },
+    {
+      "id": "candle/anomaly/031",
+      "expected": "defective",
+      "ok": true,
+      "score": 523.2349243164062,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 4018,
+      "truth": 2366
+    },
+    {
+      "id": "candle/anomaly/092",
+      "expected": "defective",
+      "ok": true,
+      "score": 362.4391174316406,
+      "outcome": "bad",
+      "tp": 1257,
+      "predicted": 5421,
+      "truth": 4454
+    },
+    {
+      "id": "candle/anomaly/033",
+      "expected": "defective",
+      "ok": true,
+      "score": 382.3526916503906,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 5486,
+      "truth": 2400
+    },
+    {
+      "id": "candle/anomaly/024",
+      "expected": "defective",
+      "ok": true,
+      "score": 325.30230712890625,
+      "outcome": "bad",
+      "tp": 751,
+      "predicted": 2481,
+      "truth": 1830
+    },
+    {
+      "id": "candle/anomaly/066",
+      "expected": "defective",
+      "ok": true,
+      "score": 796.6768798828125,
+      "outcome": "bad",
+      "tp": 2814,
+      "predicted": 54080,
+      "truth": 13415
+    },
+    {
+      "id": "candle/anomaly/096",
+      "expected": "defective",
+      "ok": true,
+      "score": 812.6907958984375,
+      "outcome": "bad",
+      "tp": 2547,
+      "predicted": 9507,
+      "truth": 3223
+    },
+    {
+      "id": "candle/anomaly/085",
+      "expected": "defective",
+      "ok": true,
+      "score": 898.2586059570312,
+      "outcome": "bad",
+      "tp": 5822,
+      "predicted": 10383,
+      "truth": 7973
+    },
+    {
+      "id": "candle/anomaly/045",
+      "expected": "defective",
+      "ok": true,
+      "score": 1597.0909423828125,
+      "outcome": "bad",
+      "tp": 70,
+      "predicted": 15896,
+      "truth": 70
+    },
+    {
+      "id": "candle/anomaly/095",
+      "expected": "defective",
+      "ok": true,
+      "score": 192.74781799316406,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 483,
+      "truth": 3573
+    }
+  ]
+}

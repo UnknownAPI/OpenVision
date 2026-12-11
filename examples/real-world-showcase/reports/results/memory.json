@@ -1,0 +1,30 @@
+{
+  "what": "Peak working set of one cold `ov run` process per application (polled every 10 ms, so a lower bound), release build, Windows 11",
+  "results": [
+    {
+      "workflow": "pcb classical",
+      "peak_working_set_mib": 42.4,
+      "status": "completed"
+    },
+    {
+      "workflow": "hybrid",
+      "peak_working_set_mib": 171.8,
+      "status": "completed"
+    },
+    {
+      "workflow": "identification",
+      "peak_working_set_mib": 79.4,
+      "status": "completed"
+    },
+    {
+      "workflow": "capsules",
+      "peak_working_set_mib": 47.0,
+      "status": "completed"
+    },
+    {
+      "workflow": "surface",
+      "peak_working_set_mib": 27.5,
+      "status": "completed"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "gray": {
+      "x": 0,
+      "y": 170
+    },
+    "hole": {
+      "x": 0,
+      "y": 340
+    },
+    "inner": {
+      "x": 0,
+      "y": 510
+    }
+  },
+  "subgraphs": {
+    "nested": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "hole": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    }
+  }
+}

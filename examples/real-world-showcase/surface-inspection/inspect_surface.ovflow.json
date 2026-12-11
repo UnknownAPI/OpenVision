@@ -1,0 +1,412 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Classical surface inspection (four parts on a plain background)",
+  "description": "VisA candle or macaroni1 at half resolution (750 × 500): the parts are segmented by Otsu's threshold, their edges are excluded by erosion, and the surface inside is compared with its local background (std.inspect.surface: bright and dark spots, scratches). The part count and each part's area are checked as well. Outcomes good, manual_review, bad and unknown are an illustrative policy.",
+  "inputs": {
+    "background_size": {
+      "type": "core.int",
+      "description": "Local background window (px).",
+      "default": 31
+    },
+    "edge_margin": {
+      "type": "core.int",
+      "description": "Erosion (px) that keeps part edges out of the surface check.",
+      "default": 9
+    },
+    "expected_parts": {
+      "type": "core.int",
+      "description": "Parts per image.",
+      "default": 4
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/visa/extracted/macaroni1/Data/Images/Normal/0000.JPG"
+    },
+    "min_defect_area": {
+      "type": "core.int",
+      "description": "px²",
+      "default": 12
+    },
+    "min_part_area": {
+      "type": "core.float",
+      "description": "px² (half resolution): smaller components are ignored as noise.",
+      "default": 2000
+    },
+    "reject_area": {
+      "type": "core.float",
+      "description": "Defect pixels from which the image is bad.",
+      "default": 120
+    },
+    "review_area": {
+      "type": "core.float",
+      "description": "Defect pixels from which the image is manual_review.",
+      "default": 40
+    },
+    "tolerance": {
+      "type": "core.float",
+      "description": "Contrast against the local background (gray levels).",
+      "default": 25
+    }
+  },
+  "outputs": {
+    "care": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "care",
+        "port": "image"
+      }
+    },
+    "contrast": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "surface",
+        "port": "contrast"
+      }
+    },
+    "defect_mask": {
+      "type": "core.image",
+      "description": "",
+      "source": {
+        "node": "surface",
+        "port": "mask"
+      }
+    },
+    "defect_outlines": {
+      "type": "std.drawing",
+      "description": "",
+      "source": {
+        "node": "defect_outlines",
+        "port": "drawing"
+      }
+    },
+    "defects": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.defect"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "surface",
+        "port": "defects"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "part_blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "",
+      "source": {
+        "node": "parts",
+        "port": "blobs"
+      }
+    },
+    "part_outlines": {
+      "type": "std.drawing",
+      "description": "",
+      "source": {
+        "node": "part_outlines",
+        "port": "drawing"
+      }
+    },
+    "parts": {
+      "type": "core.int",
+      "description": "",
+      "source": {
+        "node": "parts",
+        "port": "count"
+      }
+    },
+    "reason": {
+      "type": "core.string",
+      "description": "",
+      "source": {
+        "node": "reason",
+        "port": "result"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "Defect pixels inside the care region (the image score).",
+      "source": {
+        "node": "defect_area",
+        "port": "result"
+      }
+    },
+    "statistics": {
+      "type": "std.surface_statistics",
+      "description": "",
+      "source": {
+        "node": "surface",
+        "port": "statistics"
+      }
+    }
+  },
+  "nodes": {
+    "care": {
+      "type": "opencv.imgproc.erode",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "part_mask",
+            "port": "mask"
+          }
+        },
+        "kernel_size": {
+          "expression": "@edge_margin * 2 + 1"
+        }
+      }
+    },
+    "defect_area": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$surface.statistics.defect_pixels"
+        }
+      }
+    },
+    "defect_outlines": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "surface",
+            "port": "defects"
+          }
+        },
+        "color": {
+          "const": "#ef4444"
+        },
+        "label": {
+          "const": "surface defect"
+        }
+      }
+    },
+    "filled": {
+      "type": "opencv.imgproc.morphology",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "otsu",
+            "port": "image"
+          }
+        },
+        "operation": {
+          "const": "close"
+        },
+        "kernel_size": {
+          "const": 9
+        },
+        "shape": {
+          "const": "ellipse"
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "filled",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "otsu": {
+      "type": "opencv.imgproc.otsu_threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $parts.count == 0 then \"unknown\" else if $parts.count != @expected_parts then \"bad\" else if $defect_area.result >= @reject_area then \"bad\" else if $defect_area.result >= @review_area then \"manual_review\" else \"good\""
+        }
+      }
+    },
+    "part_mask": {
+      "type": "std.segment.select",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "labels",
+            "port": "labels"
+          }
+        },
+        "blobs": {
+          "connection": {
+            "node": "parts",
+            "port": "blobs"
+          }
+        }
+      }
+    },
+    "part_outlines": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "parts",
+            "port": "blobs"
+          }
+        },
+        "color": {
+          "const": "#22c55e"
+        },
+        "label": {
+          "const": "part"
+        }
+      }
+    },
+    "parts": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "labels",
+            "port": "labels"
+          }
+        },
+        "min_area": {
+          "input": "min_part_area"
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    },
+    "reason": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $parts.count == 0 then \"no part found\" else if $parts.count != @expected_parts then \"part count \" + to_string($parts.count) else if $defect_area.result >= @review_area then \"surface\" else \"ok\""
+        }
+      }
+    },
+    "small": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 750
+        },
+        "height": {
+          "const": 500
+        },
+        "interpolation": {
+          "const": "area"
+        }
+      }
+    },
+    "surface": {
+      "type": "std.inspect.surface",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "care": {
+          "expression": "$care.image"
+        },
+        "background_size": {
+          "input": "background_size"
+        },
+        "tolerance": {
+          "input": "tolerance"
+        },
+        "min_area": {
+          "input": "min_defect_area"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.erode",
+        "opencv.imgproc.morphology",
+        "opencv.imgproc.otsu_threshold"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.draw",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.inspect.surface",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.segment.select",
+        "std.value.identity"
+      ]
+    }
+  }
+}

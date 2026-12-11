@@ -1,0 +1,137 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Macaroni part count (built over MCP)",
+  "inputs": {
+    "expected_parts": {
+      "type": "core.int",
+      "description": "Parts per image.",
+      "default": 4
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "A VisA macaroni1 image."
+    }
+  },
+  "outputs": {
+    "blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "source": {
+        "node": "parts",
+        "port": "blobs"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good when the expected number of parts is found.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "parts": {
+      "type": "core.int",
+      "source": {
+        "node": "parts",
+        "port": "count"
+      }
+    }
+  },
+  "nodes": {
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "otsu",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "otsu": {
+      "type": "opencv.imgproc.otsu_threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $parts.count == @expected_parts then \"good\" else \"bad\""
+        }
+      }
+    },
+    "parts": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "labels",
+            "port": "labels"
+          }
+        },
+        "min_area": {
+          "const": 8000
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.otsu_threshold"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.load",
+        "std.image.to_grayscale",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.value.identity"
+      ]
+    }
+  }
+}

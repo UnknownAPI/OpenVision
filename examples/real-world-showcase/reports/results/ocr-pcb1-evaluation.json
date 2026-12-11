@@ -1,0 +1,1019 @@
+{
+  "name": "ocr",
+  "workflow": "identification/read_board_marking.ovflow.json",
+  "category": "pcb1",
+  "profile": "evaluation",
+  "set": {},
+  "grid": {},
+  "best_params": {},
+  "tried": [
+    {
+      "params": {},
+      "samples": 100,
+      "invalid": 0,
+      "outcomes": {
+        "good→manual_review": 18,
+        "good→unknown": 3,
+        "good→good": 29,
+        "defective→good": 21,
+        "defective→manual_review": 21,
+        "defective→unknown": 8
+      },
+      "flagged": {
+        "tp": 29,
+        "fp": 21,
+        "fn": 21,
+        "tn": 29,
+        "accuracy": 0.58,
+        "precision": 0.58,
+        "recall": 0.58,
+        "f1": 0.58,
+        "false_accept_rate": 0.42,
+        "false_reject_rate": 0.42,
+        "balanced_accuracy": 0.58
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 50,
+        "tn": 50,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 14.434439000000001,
+      "mean_run_ms": 855.8860820000004
+    }
+  ],
+  "best": {
+    "params": {},
+    "samples": 100,
+    "invalid": 0,
+    "outcomes": {
+      "good→manual_review": 18,
+      "good→unknown": 3,
+      "good→good": 29,
+      "defective→good": 21,
+      "defective→manual_review": 21,
+      "defective→unknown": 8
+    },
+    "flagged": {
+      "tp": 29,
+      "fp": 21,
+      "fn": 21,
+      "tn": 29,
+      "accuracy": 0.58,
+      "precision": 0.58,
+      "recall": 0.58,
+      "f1": 0.58,
+      "false_accept_rate": 0.42,
+      "false_reject_rate": 0.42,
+      "balanced_accuracy": 0.58
+    },
+    "rejected": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 50,
+      "tn": 50,
+      "accuracy": 0.5,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0,
+      "false_accept_rate": 1,
+      "false_reject_rate": 0,
+      "balanced_accuracy": 0.5
+    },
+    "wall_seconds": 14.434439000000001,
+    "mean_run_ms": 855.8860820000004,
+    "per_sample": [
+      {
+        "id": "pcb1/normal/0617",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9277012688773019,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0159",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO04",
+        "score": 0.8467315882444382,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0333",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9201552612440926,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0796",
+        "expected": "good",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/normal/0294",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9563864469528198,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0751",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.8980758701051984,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0377",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9256393824304853,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0685",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9282068525041852,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0168",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9746027077947345,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0690",
+        "expected": "good",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/normal/0483",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9289834754807609,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0694",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9580004640987941,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0725",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9399995974131993,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0545",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9408080407551357,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0994",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9349554095949445,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0621",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9582275067056928,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0027",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9699684977531433,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0619",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.939167184489114,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0026",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9446475080081395,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0800",
+        "expected": "good",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/normal/0989",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9381482856614249,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0923",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9198811224528721,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0648",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.926437326839992,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0174",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9062971983637128,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0892",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9312698585646493,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0479",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9352123056139264,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0518",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9270285793713161,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0490",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9556048171860831,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0844",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9456958515303475,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0046",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9369693057877677,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0520",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9324669156755719,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0013",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9204864161355155,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0730",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9414356691496713,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0469",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9476431352751595,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0394",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9355278611183167,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0569",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9365586808749607,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0286",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9458112716674805,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0657",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9418789999825614,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0964",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9283310685838971,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0196",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.896695784160069,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0552",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9084325347627912,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0170",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9330457363809858,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0784",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9620869670595441,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/1000",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9219437922750201,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0208",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9423351628439767,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0957",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9255370242255074,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0214",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9464431405067444,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0297",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9342602917126247,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0261",
+        "expected": "good",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9336707166263035,
+        "localized": true
+      },
+      {
+        "id": "pcb1/normal/0320",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9482110568455288,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/022",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9384839960506984,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/017",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9423195890017918,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/064",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.936292861189161,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/071",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9458222985267639,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/052",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9431536282811847,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/094",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9370048301560538,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/066",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9466812525476728,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/050",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9332377484866551,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/080",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9324401702199664,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/040",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9358864852360317,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/045",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9458730731691632,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/021",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9535451701709202,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/033",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.949869189943586,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/009",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/079",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.925379821232387,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/028",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9593251517840794,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/098",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9495355316570827,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/078",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.931835012776511,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/010",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.931062136377607,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/000",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9648704784257072,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/043",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/038",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9525584493364606,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/004",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9726179838180542,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/083",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/076",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9629125680242266,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/018",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9627134544508797,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/014",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9482340727533612,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/053",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9317100984709603,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/063",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/093",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9592818106923785,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/034",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/027",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9270644187927246,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/099",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9419830696923392,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/059",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9415936980928693,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/003",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9321752956935337,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/074",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9299953239304679,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/086",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.972177267074585,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/054",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9346553087234497,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/037",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/057",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.938824645110539,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/047",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9459501419748578,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/031",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9609258685793195,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/072",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.943861186504364,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/011",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.9597811443465096,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/087",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9420885954584394,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/092",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC-SRO4",
+        "score": 0.945769190788269,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/067",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good",
+        "text": "HC-SR04",
+        "score": 0.9447128602436611,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/085",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review",
+        "text": "HC.-SRO4",
+        "score": 0.8954531401395798,
+        "localized": true
+      },
+      {
+        "id": "pcb1/anomaly/049",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      },
+      {
+        "id": "pcb1/anomaly/024",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown",
+        "text": "",
+        "score": 0,
+        "localized": false
+      }
+    ]
+  },
+  "identification": {
+    "expected": "HC-SR04 on every PCB1 board (the product type printed on the board; not a VisA annotation)",
+    "images": 100,
+    "localized": 89,
+    "exact_reads": 50,
+    "exact_read_rate": 0.5617977528089888,
+    "reads_equal_up_to_O_vs_0": 87,
+    "rate_up_to_O_vs_0": 0.9775280898876404,
+    "readings": {
+      "HC-SRO4": 37,
+      "HC-SRO04": 1,
+      "HC-SR04": 50,
+      "HC.-SRO4": 1
+    },
+    "mean_score": 0.9387332804225995,
+    "note": "The image outcome here is about identification, not defects: flagged/rejected metrics against the anomaly labels are not meaningful for this application.",
+    "by_orientation": {
+      "upright_exact": 26,
+      "upright_other": 11,
+      "rotated_180_exact": 24,
+      "rotated_180_other": 28,
+      "note": "boards photographed upside down are rotated by the alignment (bilinear resampling) before reading; their exact-read rate is lower (46% against 70%)"
+    }
+  }
+}

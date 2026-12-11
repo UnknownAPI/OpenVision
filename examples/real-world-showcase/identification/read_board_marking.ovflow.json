@@ -1,0 +1,1156 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Board identification — read the printed type marking",
+  "description": "VisA PCB1: the board is localised by its shape pattern (±180°) and aligned into its own frame; the printed marking is cropped through a region fixed in that frame, turned upright, and read by the PP-OCRv5 English recogniser (Apache-2.0) with greedy CTC decoding. The image is good when the text equals the expected marking, manual_review when it differs or the reading is weak, unknown when the board is not found. Recognised text is untrusted data.",
+  "inputs": {
+    "expected_marking": {
+      "type": "core.string",
+      "description": "",
+      "default": "HC-SR04"
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/visa/extracted/pcb1/Data/Images/Anomaly/039.JPG"
+    },
+    "marking_region": {
+      "type": "std.rectangle",
+      "description": "Where the marking is, in the board frame (px of the aligned board).",
+      "default": {
+        "center": {
+          "x": -5,
+          "y": 70,
+          "frame": "board"
+        },
+        "width": 236,
+        "height": 56
+      }
+    },
+    "min_score": {
+      "type": "core.float",
+      "description": "Pattern score for a localisation.",
+      "default": 0.3
+    },
+    "min_text_score": {
+      "type": "core.float",
+      "description": "Below: manual_review even when the text matches.",
+      "default": 0.8
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/models/ppocr_rec/5.0.0/ppocr_rec.ovmodel.json"
+    },
+    "model_sha256": {
+      "type": "core.string",
+      "description": "",
+      "default": ""
+    },
+    "pattern_path": {
+      "type": "core.string",
+      "description": "",
+      "default": "../cache/patterns/pcb1_board.ovpattern.json"
+    }
+  },
+  "outputs": {
+    "localized": {
+      "type": "core.bool",
+      "description": "",
+      "source": {
+        "node": "locate",
+        "port": "found"
+      }
+    },
+    "marking": {
+      "type": "core.image",
+      "description": "The upright crop.",
+      "source": {
+        "node": "read",
+        "port": "crop"
+      }
+    },
+    "matches": {
+      "type": "core.bool",
+      "description": "",
+      "source": {
+        "node": "matches",
+        "port": "result"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good (expected marking read), manual_review (different or weak reading), unknown (no board).",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "",
+      "source": {
+        "node": "read",
+        "port": "score"
+      }
+    },
+    "text": {
+      "type": "core.string",
+      "description": "Recognised text (untrusted).",
+      "source": {
+        "node": "read",
+        "port": "text"
+      }
+    }
+  },
+  "subgraphs": {
+    "align_board": {
+      "name": "Align board",
+      "description": "Resamples an image into the board frame through the inverse of the board's pose: every board looks the same way up.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": "Board → image."
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "The board in its own frame.",
+          "source": {
+            "node": "warp",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "affine": {
+          "type": "std.affine2d.from_transform",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "connection": {
+                "node": "inverse",
+                "port": "inverse"
+              }
+            }
+          }
+        },
+        "inverse": {
+          "type": "std.transform.invert",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "input": "pose"
+            }
+          }
+        },
+        "warp": {
+          "type": "opencv.imgproc.warp_affine",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "transform": {
+              "connection": {
+                "node": "affine",
+                "port": "affine"
+              }
+            },
+            "width": {
+              "const": 1000
+            },
+            "height": {
+              "const": 640
+            },
+            "origin_x": {
+              "const": -500
+            },
+            "origin_y": {
+              "const": -380
+            },
+            "pixel_size": {
+              "const": 1
+            },
+            "interpolation": {
+              "const": "linear"
+            }
+          }
+        }
+      }
+    },
+    "locate_board": {
+      "name": "Locate board",
+      "description": "Finds the board pattern at half resolution over ±180°; a pose only for one clear match.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "Gray image."
+        },
+        "min_score": {
+          "type": "core.float",
+          "description": ""
+        },
+        "model": {
+          "type": "std.pattern_model",
+          "description": "The board pattern."
+        }
+      },
+      "outputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "best"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "found"
+          }
+        },
+        "outcome": {
+          "type": "std.match_outcome",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "outcome"
+          }
+        },
+        "pose": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.transform2d"
+            ]
+          },
+          "description": "Board frame → image frame.",
+          "source": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.pattern.find_shape",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "small",
+                "port": "image"
+              }
+            },
+            "model": {
+              "input": "model"
+            },
+            "min_angle": {
+              "const": -180
+            },
+            "max_angle": {
+              "const": 180
+            },
+            "min_score": {
+              "input": "min_score"
+            },
+            "max_features": {
+              "const": 256
+            }
+          }
+        },
+        "small": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "width": {
+              "const": 702
+            },
+            "height": {
+              "const": 535
+            },
+            "interpolation": {
+              "const": "area"
+            }
+          }
+        }
+      }
+    },
+    "no_board": {
+      "name": "No board",
+      "description": "Nothing to read.",
+      "inputs": {
+        "color": {
+          "type": "core.image",
+          "description": ""
+        },
+        "marking_region": {
+          "type": "std.rectangle",
+          "description": ""
+        },
+        "model": {
+          "type": "ai.model",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "crop": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "crop",
+            "port": "result"
+          }
+        },
+        "score": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "score",
+            "port": "result"
+          }
+        },
+        "text": {
+          "type": "core.string",
+          "description": "",
+          "source": {
+            "node": "text",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "crop": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "input": "color"
+            }
+          }
+        },
+        "score": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": 0
+            }
+          }
+        },
+        "text": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": ""
+            }
+          }
+        }
+      }
+    },
+    "read_marking": {
+      "name": "Read marking",
+      "description": "Crop the marking region of the aligned board, turn it upright, recognise.",
+      "inputs": {
+        "color": {
+          "type": "core.image",
+          "description": ""
+        },
+        "marking_region": {
+          "type": "std.rectangle",
+          "description": "In the board frame."
+        },
+        "model": {
+          "type": "ai.model",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "crop": {
+          "type": "core.image",
+          "description": "What the recogniser sees (before its resize).",
+          "source": {
+            "node": "upright",
+            "port": "image"
+          }
+        },
+        "score": {
+          "type": "core.float",
+          "description": "Mean of the chosen classes' softmax values.",
+          "source": {
+            "node": "decode",
+            "port": "score"
+          }
+        },
+        "text": {
+          "type": "core.string",
+          "description": "Untrusted.",
+          "source": {
+            "node": "decode",
+            "port": "text"
+          }
+        }
+      },
+      "nodes": {
+        "aligned": {
+          "call": "align_board",
+          "inputs": {
+            "image": {
+              "input": "color"
+            },
+            "pose": {
+              "input": "pose"
+            }
+          }
+        },
+        "crop": {
+          "type": "std.image.crop",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "aligned",
+                "port": "aligned"
+              }
+            },
+            "rectangle": {
+              "input": "marking_region"
+            }
+          }
+        },
+        "decode": {
+          "type": "ai.ocr.ctc_decode",
+          "type_version": 1,
+          "inputs": {
+            "scores": {
+              "connection": {
+                "node": "scores",
+                "port": "tensor"
+              }
+            },
+            "characters": {
+              "const": [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "A",
+                "B",
+                "C",
+                "D",
+                "E",
+                "F",
+                "G",
+                "H",
+                "I",
+                "J",
+                "K",
+                "L",
+                "M",
+                "N",
+                "O",
+                "P",
+                "Q",
+                "R",
+                "S",
+                "T",
+                "U",
+                "V",
+                "W",
+                "X",
+                "Y",
+                "Z",
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g",
+                "h",
+                "i",
+                "j",
+                "k",
+                "l",
+                "m",
+                "n",
+                "o",
+                "p",
+                "q",
+                "r",
+                "s",
+                "t",
+                "u",
+                "v",
+                "w",
+                "x",
+                "y",
+                "z",
+                "!",
+                "\"",
+                "#",
+                "$",
+                "%",
+                "&",
+                "'",
+                "(",
+                ")",
+                "*",
+                "+",
+                ",",
+                "-",
+                ".",
+                "/",
+                ":",
+                ";",
+                "<",
+                "=",
+                ">",
+                "?",
+                "@",
+                "[",
+                "\\",
+                "]",
+                "_",
+                "`",
+                "{",
+                "|",
+                "}",
+                "^",
+                "~",
+                "©",
+                "®",
+                "℉",
+                "№",
+                "Ω",
+                "℮",
+                "™",
+                "∆",
+                "✓",
+                "✔",
+                "✗",
+                "✘",
+                "✕",
+                "☑",
+                "☒",
+                "●",
+                "▪",
+                "▫",
+                "◼",
+                "▶",
+                "◀",
+                "⬆",
+                "¤",
+                "¦",
+                "§",
+                "¨",
+                "ª",
+                "«",
+                "¬",
+                "¯",
+                "°",
+                "²",
+                "³",
+                "´",
+                "µ",
+                "¶",
+                "¸",
+                "¹",
+                "º",
+                "»",
+                "¼",
+                "½",
+                "¾",
+                "¿",
+                "×",
+                "‐",
+                "‑",
+                "‒",
+                "—",
+                "―",
+                "‖",
+                "‗",
+                "‘",
+                "’",
+                "‚",
+                "‛",
+                "“",
+                "”",
+                "„",
+                "‟",
+                "†",
+                "‡",
+                "‣",
+                "․",
+                "…",
+                "‧",
+                "‰",
+                "‴",
+                "‵",
+                "‶",
+                "‷",
+                "‸",
+                "‹",
+                "›",
+                "※",
+                "‼",
+                "‽",
+                "‾",
+                "−",
+                "₤",
+                "₡",
+                "₹",
+                "₽",
+                "₴",
+                "₿",
+                "¢",
+                "€",
+                "£",
+                "¥",
+                "Ⅰ",
+                "Ⅱ",
+                "Ⅲ",
+                "Ⅳ",
+                "Ⅴ",
+                "Ⅵ",
+                "Ⅶ",
+                "Ⅷ",
+                "Ⅸ",
+                "Ⅹ",
+                "Ⅺ",
+                "Ⅻ",
+                "ⅰ",
+                "ⅱ",
+                "ⅲ",
+                "ⅳ",
+                "ⅴ",
+                "ⅵ",
+                "ⅶ",
+                "ⅷ",
+                "ⅸ",
+                "ⅹ",
+                "ⅺ",
+                "ⅻ",
+                "➀",
+                "➁",
+                "➂",
+                "➃",
+                "➄",
+                "➅",
+                "➆",
+                "➇",
+                "➈",
+                "➉",
+                "➊",
+                "➋",
+                "➌",
+                "➍",
+                "➎",
+                "➏",
+                "➐",
+                "➑",
+                "➒",
+                "➓",
+                "❶",
+                "❷",
+                "❸",
+                "❹",
+                "❺",
+                "❻",
+                "❼",
+                "❽",
+                "❾",
+                "❿",
+                "①",
+                "②",
+                "③",
+                "④",
+                "⑤",
+                "⑥",
+                "⑦",
+                "⑧",
+                "⑨",
+                "⑩",
+                "↑",
+                "→",
+                "↓",
+                "↕",
+                "←",
+                "↔",
+                "⇒",
+                "⇐",
+                "⇔",
+                "∀",
+                "∃",
+                "∄",
+                "∴",
+                "∵",
+                "∝",
+                "∞",
+                "∩",
+                "∪",
+                "∂",
+                "∫",
+                "∬",
+                "∭",
+                "∮",
+                "∯",
+                "∰",
+                "∑",
+                "∏",
+                "√",
+                "∛",
+                "∜",
+                "∱",
+                "∲",
+                "∳",
+                "∶",
+                "∷",
+                "∼",
+                "∖",
+                "∗",
+                "≈",
+                "≠",
+                "≡",
+                "≤",
+                "≥",
+                "⊂",
+                "⊃",
+                "⊥",
+                "⊾",
+                "⊿",
+                "□",
+                "∥",
+                "∋",
+                "ƒ",
+                "′",
+                "″",
+                "À",
+                "Á",
+                "Â",
+                "Ã",
+                "Ä",
+                "Å",
+                "Æ",
+                "Ç",
+                "È",
+                "É",
+                "Ê",
+                "Ë",
+                "Ì",
+                "Í",
+                "Î",
+                "Ï",
+                "Ð",
+                "Ñ",
+                "Ò",
+                "Ó",
+                "Ô",
+                "Õ",
+                "Ö",
+                "Ø",
+                "Ù",
+                "Ú",
+                "Û",
+                "Ü",
+                "Ý",
+                "Þ",
+                "à",
+                "á",
+                "â",
+                "ã",
+                "ä",
+                "å",
+                "æ",
+                "ç",
+                "è",
+                "é",
+                "ê",
+                "ë",
+                "ì",
+                "í",
+                "î",
+                "ï",
+                "ð",
+                "ñ",
+                "ò",
+                "ó",
+                "ô",
+                "õ",
+                "ö",
+                "ø",
+                "ù",
+                "ú",
+                "û",
+                "ü",
+                "ý",
+                "þ",
+                "ÿ",
+                "Α",
+                "Β",
+                "Γ",
+                "Δ",
+                "Ε",
+                "Ζ",
+                "Η",
+                "Θ",
+                "Ι",
+                "Κ",
+                "Λ",
+                "Μ",
+                "Ν",
+                "Ξ",
+                "Ο",
+                "Π",
+                "Ρ",
+                "Σ",
+                "Τ",
+                "Υ",
+                "Φ",
+                "Χ",
+                "Ψ",
+                "Ω",
+                "α",
+                "β",
+                "γ",
+                "δ",
+                "ε",
+                "ζ",
+                "η",
+                "θ",
+                "ι",
+                "κ",
+                "λ",
+                "μ",
+                "ν",
+                "ξ",
+                "ο",
+                "π",
+                "ρ",
+                "σ",
+                "ς",
+                "τ",
+                "υ",
+                "φ",
+                "χ",
+                "ψ",
+                "ω",
+                "Å",
+                "ℏ",
+                "⌀",
+                "⍺",
+                "⍵",
+                "𝑢",
+                "𝜓",
+                "०",
+                "‥",
+                "︽",
+                "﹥",
+                "•",
+                "÷",
+                "∕",
+                "∙",
+                "⋅",
+                "·",
+                "±",
+                "∓",
+                "∟",
+                "∠",
+                "∡",
+                "∢",
+                "℧",
+                "☺"
+              ]
+            },
+            "trailing": {
+              "const": " "
+            },
+            "blank": {
+              "const": 0
+            },
+            "softmax": {
+              "const": false
+            }
+          }
+        },
+        "infer": {
+          "type": "ai.infer",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "inputs": {
+              "connection": {
+                "node": "prepare",
+                "port": "inputs"
+              }
+            },
+            "backend": {
+              "const": "openvision.onnx"
+            }
+          }
+        },
+        "prepare": {
+          "type": "ai.preprocess",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "connection": {
+                "node": "upright",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "scores": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fetch_name_0"
+            }
+          }
+        },
+        "upright": {
+          "type": "std.image.rotate",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "crop",
+                "port": "image"
+              }
+            },
+            "angle": {
+              "const": {
+                "unit": "deg",
+                "value": 180
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "locate": {
+      "call": "locate_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "pattern",
+            "port": "model"
+          }
+        },
+        "min_score": {
+          "input": "min_score"
+        }
+      }
+    },
+    "matches": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$read.text == @expected_marking"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "5.0.0"
+        },
+        "sha256": {
+          "input": "model_sha256"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $locate.found then \"unknown\" else if $matches.result and $read.score >= @min_text_score then \"good\" else \"manual_review\""
+        }
+      }
+    },
+    "pattern": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "pattern_path"
+        }
+      }
+    },
+    "pose": {
+      "type": "std.optional.unwrap_or",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "locate",
+            "port": "pose"
+          }
+        },
+        "fallback": {
+          "const": {
+            "from": "board",
+            "to": "image",
+            "x": 0,
+            "y": 0,
+            "angle": {
+              "unit": "deg",
+              "value": 0
+            },
+            "scale": 1
+          }
+        }
+      }
+    },
+    "read": {
+      "if": {
+        "then": "read_marking",
+        "else": "no_board"
+      },
+      "inputs": {
+        "condition": {
+          "connection": {
+            "node": "locate",
+            "port": "found"
+          }
+        },
+        "color": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "pose",
+            "port": "value"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "marking_region": {
+          "input": "marking_region"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.infer",
+        "ai.model.open",
+        "ai.ocr.ctc_decode",
+        "ai.preprocess",
+        "ai.tensor_map.get"
+      ]
+    },
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.warp_affine"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.affine2d.from_transform",
+        "std.image.crop",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.rotate",
+        "std.image.to_grayscale",
+        "std.optional.unwrap_or",
+        "std.pattern.find_shape",
+        "std.pattern.load",
+        "std.transform.invert",
+        "std.value.identity"
+      ]
+    }
+  }
+}

@@ -1,0 +1,3220 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Probe: transducer circle fits of the PCB inspection",
+  "description": "inspect_pcb with the two transducer circle fits published (centre, radius, inliers, RMS, valid), for checking D4.",
+  "inputs": {
+    "golden_tolerance": {
+      "type": "core.float",
+      "description": "Gray-level deviation from the aligned reference that counts as a difference (chosen on the tuning profile).",
+      "default": 90
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to inspect.",
+      "default": "../../../cache/visa/extracted/pcb1/Data/Images/Normal/0000.JPG"
+    },
+    "min_defect_area": {
+      "type": "core.int",
+      "description": "Smallest difference region, in pixels, that is a finding (chosen on the tuning profile).",
+      "default": 1200
+    },
+    "min_score": {
+      "type": "core.float",
+      "description": "Minimum pattern score for a localisation.",
+      "default": 0.3
+    },
+    "pattern_path": {
+      "type": "core.string",
+      "description": "The board pattern resource (train_board_pattern + ov pattern save).",
+      "default": "../../../cache/patterns/pcb1_board.ovpattern.json"
+    },
+    "pin_min_intensity": {
+      "type": "core.float",
+      "description": "Mean gray level from which a header pin's region counts as occupied.",
+      "default": 105
+    },
+    "reference_path": {
+      "type": "core.string",
+      "description": "A known-good image (references profile).",
+      "default": "../../../cache/visa/extracted/pcb1/Data/Images/Normal/0083.JPG"
+    },
+    "review_area": {
+      "type": "core.float",
+      "description": "Difference regions below this area (px²) are sent to manual review rather than rejected (illustrative policy).",
+      "default": 2500
+    }
+  },
+  "outputs": {
+    "aligned_board": {
+      "type": "core.image",
+      "description": "The board in its own frame.",
+      "source": {
+        "node": "inspect",
+        "port": "aligned"
+      }
+    },
+    "board_axes": {
+      "type": "std.drawing",
+      "description": "The fixture.",
+      "source": {
+        "node": "board_axes",
+        "port": "drawing"
+      }
+    },
+    "board_height": {
+      "type": "core.float",
+      "description": "px (−1: not measured).",
+      "source": {
+        "node": "inspect",
+        "port": "board_height"
+      }
+    },
+    "board_width": {
+      "type": "core.float",
+      "description": "px (−1: not measured).",
+      "source": {
+        "node": "inspect",
+        "port": "board_width"
+      }
+    },
+    "difference": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "core.image"
+        ]
+      },
+      "description": "|aligned − reference| (board frame).",
+      "source": {
+        "node": "inspect",
+        "port": "difference"
+      }
+    },
+    "difference_outlines": {
+      "type": "std.drawing",
+      "description": "Difference regions.",
+      "source": {
+        "node": "regions_drawn",
+        "port": "drawing"
+      }
+    },
+    "difference_regions": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "Differences from the reference, board frame.",
+      "source": {
+        "node": "inspect",
+        "port": "difference_regions"
+      }
+    },
+    "findings": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "Why.",
+      "source": {
+        "node": "inspect",
+        "port": "findings"
+      }
+    },
+    "hole_diameters": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "px; −1 when not fitted.",
+      "source": {
+        "node": "inspect",
+        "port": "hole_diameters"
+      }
+    },
+    "holes_found": {
+      "type": "core.int",
+      "description": "Mounting holes fitted (of 4).",
+      "source": {
+        "node": "inspect",
+        "port": "holes_found"
+      }
+    },
+    "localized": {
+      "type": "core.bool",
+      "description": "Whether the board was localised.",
+      "source": {
+        "node": "locate",
+        "port": "found"
+      }
+    },
+    "match": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.pattern_match"
+        ]
+      },
+      "description": "The board match: position, angle, score.",
+      "source": {
+        "node": "locate",
+        "port": "best"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, manual_review, bad or unknown (illustrative policy; VisA labels only normal/anomaly).",
+      "source": {
+        "node": "inspect",
+        "port": "outcome"
+      }
+    },
+    "pins_present": {
+      "type": "core.int",
+      "description": "Header pins found (of 4; −1 not inspected).",
+      "source": {
+        "node": "inspect",
+        "port": "pins_present"
+      }
+    },
+    "registration_rms": {
+      "type": "core.float",
+      "description": "ORB residual registration RMS in px (−1: none).",
+      "source": {
+        "node": "inspect",
+        "port": "registration_rms"
+      }
+    },
+    "transducer_spacing": {
+      "type": "core.float",
+      "description": "Centre distance in px (−1: not measured).",
+      "source": {
+        "node": "inspect",
+        "port": "transducer_spacing"
+      }
+    },
+    "probe_left_status": {
+      "type": "std.fit_status",
+      "description": "left transducer fit: status",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_status"
+      }
+    },
+    "probe_right_status": {
+      "type": "std.fit_status",
+      "description": "right transducer fit: status",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_status"
+      }
+    },
+    "probe_left_cx": {
+      "type": "core.float",
+      "description": "left transducer fit: cx",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_cx"
+      }
+    },
+    "probe_left_cy": {
+      "type": "core.float",
+      "description": "left transducer fit: cy",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_cy"
+      }
+    },
+    "probe_left_r": {
+      "type": "core.float",
+      "description": "left transducer fit: r",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_r"
+      }
+    },
+    "probe_left_inliers": {
+      "type": "core.int",
+      "description": "left transducer fit: inliers",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_inliers"
+      }
+    },
+    "probe_left_rms": {
+      "type": "core.float",
+      "description": "left transducer fit: rms",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_rms"
+      }
+    },
+    "probe_left_valid": {
+      "type": "core.bool",
+      "description": "left transducer fit: valid",
+      "source": {
+        "node": "inspect",
+        "port": "probe_left_valid"
+      }
+    },
+    "probe_right_cx": {
+      "type": "core.float",
+      "description": "right transducer fit: cx",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_cx"
+      }
+    },
+    "probe_right_cy": {
+      "type": "core.float",
+      "description": "right transducer fit: cy",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_cy"
+      }
+    },
+    "probe_right_r": {
+      "type": "core.float",
+      "description": "right transducer fit: r",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_r"
+      }
+    },
+    "probe_right_inliers": {
+      "type": "core.int",
+      "description": "right transducer fit: inliers",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_inliers"
+      }
+    },
+    "probe_right_rms": {
+      "type": "core.float",
+      "description": "right transducer fit: rms",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_rms"
+      }
+    },
+    "probe_right_valid": {
+      "type": "core.bool",
+      "description": "right transducer fit: valid",
+      "source": {
+        "node": "inspect",
+        "port": "probe_right_valid"
+      }
+    }
+  },
+  "variables": {
+    "board_outline": {
+      "name": "Board outline",
+      "type": "std.rotated_rectangle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "x": 0,
+          "y": 0,
+          "frame": "board"
+        },
+        "width": 957,
+        "height": 424,
+        "angle": {
+          "unit": "deg",
+          "value": 0
+        }
+      },
+      "description": "The expected board, in the board frame."
+    },
+    "care_region": {
+      "name": "Compared area",
+      "type": "std.region",
+      "scope": "configuration",
+      "value": {
+        "frame": "board",
+        "contours": [
+          {
+            "vertices": [
+              {
+                "x": -470,
+                "y": -203,
+                "frame": "board"
+              },
+              {
+                "x": 470,
+                "y": -203,
+                "frame": "board"
+              },
+              {
+                "x": 470,
+                "y": 203,
+                "frame": "board"
+              },
+              {
+                "x": -470,
+                "y": 203,
+                "frame": "board"
+              }
+            ]
+          },
+          {
+            "vertices": [
+              {
+                "x": -81,
+                "y": 40,
+                "frame": "board"
+              },
+              {
+                "x": -82.7,
+                "y": 65.5,
+                "frame": "board"
+              },
+              {
+                "x": -87.6,
+                "y": 90.5,
+                "frame": "board"
+              },
+              {
+                "x": -95.8,
+                "y": 114.6,
+                "frame": "board"
+              },
+              {
+                "x": -107.1,
+                "y": 137.5,
+                "frame": "board"
+              },
+              {
+                "x": -121.3,
+                "y": 158.7,
+                "frame": "board"
+              },
+              {
+                "x": -138.1,
+                "y": 177.9,
+                "frame": "board"
+              },
+              {
+                "x": -157.3,
+                "y": 194.7,
+                "frame": "board"
+              },
+              {
+                "x": -178.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -201.4,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -225.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -250.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -276,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -301.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -326.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -350.6,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -373.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": -394.7,
+                "y": 194.7,
+                "frame": "board"
+              },
+              {
+                "x": -413.9,
+                "y": 177.9,
+                "frame": "board"
+              },
+              {
+                "x": -430.7,
+                "y": 158.7,
+                "frame": "board"
+              },
+              {
+                "x": -444.9,
+                "y": 137.5,
+                "frame": "board"
+              },
+              {
+                "x": -456.2,
+                "y": 114.6,
+                "frame": "board"
+              },
+              {
+                "x": -464.4,
+                "y": 90.5,
+                "frame": "board"
+              },
+              {
+                "x": -469.3,
+                "y": 65.5,
+                "frame": "board"
+              },
+              {
+                "x": -471,
+                "y": 40,
+                "frame": "board"
+              },
+              {
+                "x": -469.3,
+                "y": 14.5,
+                "frame": "board"
+              },
+              {
+                "x": -464.4,
+                "y": -10.5,
+                "frame": "board"
+              },
+              {
+                "x": -456.2,
+                "y": -34.6,
+                "frame": "board"
+              },
+              {
+                "x": -444.9,
+                "y": -57.5,
+                "frame": "board"
+              },
+              {
+                "x": -430.7,
+                "y": -78.7,
+                "frame": "board"
+              },
+              {
+                "x": -413.9,
+                "y": -97.9,
+                "frame": "board"
+              },
+              {
+                "x": -394.7,
+                "y": -114.7,
+                "frame": "board"
+              },
+              {
+                "x": -373.5,
+                "y": -128.9,
+                "frame": "board"
+              },
+              {
+                "x": -350.6,
+                "y": -140.2,
+                "frame": "board"
+              },
+              {
+                "x": -326.5,
+                "y": -148.4,
+                "frame": "board"
+              },
+              {
+                "x": -301.5,
+                "y": -153.3,
+                "frame": "board"
+              },
+              {
+                "x": -276,
+                "y": -155,
+                "frame": "board"
+              },
+              {
+                "x": -250.5,
+                "y": -153.3,
+                "frame": "board"
+              },
+              {
+                "x": -225.5,
+                "y": -148.4,
+                "frame": "board"
+              },
+              {
+                "x": -201.4,
+                "y": -140.2,
+                "frame": "board"
+              },
+              {
+                "x": -178.5,
+                "y": -128.9,
+                "frame": "board"
+              },
+              {
+                "x": -157.3,
+                "y": -114.7,
+                "frame": "board"
+              },
+              {
+                "x": -138.1,
+                "y": -97.9,
+                "frame": "board"
+              },
+              {
+                "x": -121.3,
+                "y": -78.7,
+                "frame": "board"
+              },
+              {
+                "x": -107.1,
+                "y": -57.5,
+                "frame": "board"
+              },
+              {
+                "x": -95.8,
+                "y": -34.6,
+                "frame": "board"
+              },
+              {
+                "x": -87.6,
+                "y": -10.5,
+                "frame": "board"
+              },
+              {
+                "x": -82.7,
+                "y": 14.5,
+                "frame": "board"
+              }
+            ]
+          },
+          {
+            "vertices": [
+              {
+                "x": 480,
+                "y": 35,
+                "frame": "board"
+              },
+              {
+                "x": 478.3,
+                "y": 60.5,
+                "frame": "board"
+              },
+              {
+                "x": 473.4,
+                "y": 85.5,
+                "frame": "board"
+              },
+              {
+                "x": 465.2,
+                "y": 109.6,
+                "frame": "board"
+              },
+              {
+                "x": 453.9,
+                "y": 132.5,
+                "frame": "board"
+              },
+              {
+                "x": 439.7,
+                "y": 153.7,
+                "frame": "board"
+              },
+              {
+                "x": 422.9,
+                "y": 172.9,
+                "frame": "board"
+              },
+              {
+                "x": 403.7,
+                "y": 189.7,
+                "frame": "board"
+              },
+              {
+                "x": 382.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 359.6,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 335.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 310.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 285,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 259.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 234.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 210.4,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 187.5,
+                "y": 202,
+                "frame": "board"
+              },
+              {
+                "x": 166.3,
+                "y": 189.7,
+                "frame": "board"
+              },
+              {
+                "x": 147.1,
+                "y": 172.9,
+                "frame": "board"
+              },
+              {
+                "x": 130.3,
+                "y": 153.7,
+                "frame": "board"
+              },
+              {
+                "x": 116.1,
+                "y": 132.5,
+                "frame": "board"
+              },
+              {
+                "x": 104.8,
+                "y": 109.6,
+                "frame": "board"
+              },
+              {
+                "x": 96.6,
+                "y": 85.5,
+                "frame": "board"
+              },
+              {
+                "x": 91.7,
+                "y": 60.5,
+                "frame": "board"
+              },
+              {
+                "x": 90,
+                "y": 35,
+                "frame": "board"
+              },
+              {
+                "x": 91.7,
+                "y": 9.5,
+                "frame": "board"
+              },
+              {
+                "x": 96.6,
+                "y": -15.5,
+                "frame": "board"
+              },
+              {
+                "x": 104.8,
+                "y": -39.6,
+                "frame": "board"
+              },
+              {
+                "x": 116.1,
+                "y": -62.5,
+                "frame": "board"
+              },
+              {
+                "x": 130.3,
+                "y": -83.7,
+                "frame": "board"
+              },
+              {
+                "x": 147.1,
+                "y": -102.9,
+                "frame": "board"
+              },
+              {
+                "x": 166.3,
+                "y": -119.7,
+                "frame": "board"
+              },
+              {
+                "x": 187.5,
+                "y": -133.9,
+                "frame": "board"
+              },
+              {
+                "x": 210.4,
+                "y": -145.2,
+                "frame": "board"
+              },
+              {
+                "x": 234.5,
+                "y": -153.4,
+                "frame": "board"
+              },
+              {
+                "x": 259.5,
+                "y": -158.3,
+                "frame": "board"
+              },
+              {
+                "x": 285,
+                "y": -160,
+                "frame": "board"
+              },
+              {
+                "x": 310.5,
+                "y": -158.3,
+                "frame": "board"
+              },
+              {
+                "x": 335.5,
+                "y": -153.4,
+                "frame": "board"
+              },
+              {
+                "x": 359.6,
+                "y": -145.2,
+                "frame": "board"
+              },
+              {
+                "x": 382.5,
+                "y": -133.9,
+                "frame": "board"
+              },
+              {
+                "x": 403.7,
+                "y": -119.7,
+                "frame": "board"
+              },
+              {
+                "x": 422.9,
+                "y": -102.9,
+                "frame": "board"
+              },
+              {
+                "x": 439.7,
+                "y": -83.7,
+                "frame": "board"
+              },
+              {
+                "x": 453.9,
+                "y": -62.5,
+                "frame": "board"
+              },
+              {
+                "x": 465.2,
+                "y": -39.6,
+                "frame": "board"
+              },
+              {
+                "x": 473.4,
+                "y": -15.5,
+                "frame": "board"
+              },
+              {
+                "x": 478.3,
+                "y": 9.5,
+                "frame": "board"
+              }
+            ]
+          },
+          {
+            "vertices": [
+              {
+                "x": -105,
+                "y": -370,
+                "frame": "board"
+              },
+              {
+                "x": 100,
+                "y": -370,
+                "frame": "board"
+              },
+              {
+                "x": 100,
+                "y": -218,
+                "frame": "board"
+              },
+              {
+                "x": -105,
+                "y": -218,
+                "frame": "board"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "What the golden comparison looks at, in the aligned board frame: the board without the two transducers (their 3-D rings and meshes change with the viewpoint), plus the header pins. Even-odd rule."
+    },
+    "crystal_region": {
+      "name": "Crystal region",
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "scope": "configuration",
+      "value": [
+        {
+          "center": {
+            "x": -6,
+            "y": 158,
+            "frame": "board"
+          },
+          "width": 180,
+          "height": 56,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        }
+      ],
+      "description": "The crystal can, in the board frame."
+    },
+    "hole_circles": {
+      "name": "Mounting holes",
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.circle"
+        ]
+      },
+      "scope": "configuration",
+      "value": [
+        {
+          "center": {
+            "x": -443,
+            "y": -178,
+            "frame": "board"
+          },
+          "radius": 12
+        },
+        {
+          "center": {
+            "x": 446,
+            "y": -181,
+            "frame": "board"
+          },
+          "radius": 12
+        },
+        {
+          "center": {
+            "x": -443,
+            "y": 180,
+            "frame": "board"
+          },
+          "radius": 12
+        },
+        {
+          "center": {
+            "x": 447,
+            "y": 178,
+            "frame": "board"
+          },
+          "radius": 12
+        }
+      ],
+      "description": "Expected mounting holes, in the board frame."
+    },
+    "pin_regions": {
+      "name": "Header pin regions",
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "scope": "configuration",
+      "value": [
+        {
+          "center": {
+            "x": -81,
+            "y": -292,
+            "frame": "board"
+          },
+          "width": 22,
+          "height": 96,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": -31,
+            "y": -292,
+            "frame": "board"
+          },
+          "width": 22,
+          "height": 96,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": 21,
+            "y": -292,
+            "frame": "board"
+          },
+          "width": 22,
+          "height": 96,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": 73,
+            "y": -292,
+            "frame": "board"
+          },
+          "width": 22,
+          "height": 96,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        }
+      ],
+      "description": "The four pins above the board, in the board frame."
+    },
+    "transducer_left": {
+      "name": "Left transducer",
+      "type": "std.circle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "x": -276,
+          "y": 60,
+          "frame": "board"
+        },
+        "radius": 172
+      },
+      "description": "Expected outer ring of the left transducer."
+    },
+    "transducer_right": {
+      "name": "Right transducer",
+      "type": "std.circle",
+      "scope": "configuration",
+      "value": {
+        "center": {
+          "x": 285,
+          "y": 55,
+          "frame": "board"
+        },
+        "radius": 172
+      },
+      "description": "Expected outer ring of the right transducer."
+    }
+  },
+  "subgraphs": {
+    "align_board": {
+      "name": "Align board",
+      "description": "Resamples an image into the board frame through the inverse of the board's pose: every board looks the same way up.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": "Board → image."
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "The board in its own frame.",
+          "source": {
+            "node": "warp",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "affine": {
+          "type": "std.affine2d.from_transform",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "connection": {
+                "node": "inverse",
+                "port": "inverse"
+              }
+            }
+          }
+        },
+        "inverse": {
+          "type": "std.transform.invert",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "input": "pose"
+            }
+          }
+        },
+        "warp": {
+          "type": "opencv.imgproc.warp_affine",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "transform": {
+              "connection": {
+                "node": "affine",
+                "port": "affine"
+              }
+            },
+            "width": {
+              "const": 1000
+            },
+            "height": {
+              "const": 640
+            },
+            "origin_x": {
+              "const": -500
+            },
+            "origin_y": {
+              "const": -380
+            },
+            "pixel_size": {
+              "const": 1
+            },
+            "interpolation": {
+              "const": "linear"
+            }
+          }
+        }
+      }
+    },
+    "inspect_board": {
+      "name": "Inspect board",
+      "description": "Everything that needs a localised board.",
+      "inputs": {
+        "board_outline": {
+          "type": "std.rotated_rectangle",
+          "description": ""
+        },
+        "care_region": {
+          "type": "std.region",
+          "description": ""
+        },
+        "color": {
+          "type": "core.image",
+          "description": ""
+        },
+        "crystal_region": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        },
+        "golden_tolerance": {
+          "type": "core.float",
+          "description": ""
+        },
+        "gray": {
+          "type": "core.image",
+          "description": ""
+        },
+        "hole_circles": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.circle"
+            ]
+          },
+          "description": ""
+        },
+        "min_defect_area": {
+          "type": "core.int",
+          "description": ""
+        },
+        "pin_min_intensity": {
+          "type": "core.float",
+          "description": ""
+        },
+        "pin_regions": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": ""
+        },
+        "reference_gray": {
+          "type": "core.image",
+          "description": ""
+        },
+        "review_area": {
+          "type": "core.float",
+          "description": ""
+        },
+        "transducer_left": {
+          "type": "std.circle",
+          "description": ""
+        },
+        "transducer_right": {
+          "type": "std.circle",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "The board in its own frame.",
+          "source": {
+            "node": "aligned",
+            "port": "aligned"
+          }
+        },
+        "board_height": {
+          "type": "core.float",
+          "description": "Board height in pixels (−1: not measured).",
+          "source": {
+            "node": "board_height",
+            "port": "result"
+          }
+        },
+        "board_width": {
+          "type": "core.float",
+          "description": "Board width in pixels (−1: not measured).",
+          "source": {
+            "node": "board_width",
+            "port": "result"
+          }
+        },
+        "difference": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "core.image"
+            ]
+          },
+          "description": "|aligned − reference|.",
+          "source": {
+            "node": "golden",
+            "port": "difference"
+          }
+        },
+        "difference_regions": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.blob"
+            ]
+          },
+          "description": "Differences from the reference (board frame).",
+          "source": {
+            "node": "golden",
+            "port": "regions"
+          }
+        },
+        "findings": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "core.string"
+            ]
+          },
+          "description": "Why.",
+          "source": {
+            "node": "findings",
+            "port": "result"
+          }
+        },
+        "hole_diameters": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "core.float"
+            ]
+          },
+          "description": "Per hole; −1 when not fitted.",
+          "source": {
+            "node": "holes",
+            "port": "diameter"
+          }
+        },
+        "holes_found": {
+          "type": "core.int",
+          "description": "Mounting holes fitted (of 4).",
+          "source": {
+            "node": "holes_found",
+            "port": "result"
+          }
+        },
+        "outcome": {
+          "type": "core.string",
+          "description": "good, manual_review, bad (illustrative).",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "pins_present": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "pins",
+            "port": "present"
+          }
+        },
+        "registration_rms": {
+          "type": "core.float",
+          "description": "RMS residual of the ORB registration of the aligned board onto the aligned reference (px; −1: no registration).",
+          "source": {
+            "node": "orb_rms",
+            "port": "result"
+          }
+        },
+        "transducer_spacing": {
+          "type": "core.float",
+          "description": "Distance between the transducer centres in pixels (−1: not measured).",
+          "source": {
+            "node": "spacing",
+            "port": "result"
+          }
+        },
+        "probe_left_status": {
+          "type": "std.fit_status",
+          "description": "",
+          "source": {
+            "node": "left",
+            "port": "status"
+          }
+        },
+        "probe_right_status": {
+          "type": "std.fit_status",
+          "description": "",
+          "source": {
+            "node": "right",
+            "port": "status"
+          }
+        },
+        "probe_left_cx": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_cx",
+            "port": "result"
+          }
+        },
+        "probe_left_cy": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_cy",
+            "port": "result"
+          }
+        },
+        "probe_left_r": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_r",
+            "port": "result"
+          }
+        },
+        "probe_left_inliers": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "probe_left_inliers",
+            "port": "result"
+          }
+        },
+        "probe_left_rms": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_rms",
+            "port": "result"
+          }
+        },
+        "probe_left_valid": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "probe_left_valid",
+            "port": "result"
+          }
+        },
+        "probe_right_cx": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_cx",
+            "port": "result"
+          }
+        },
+        "probe_right_cy": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_cy",
+            "port": "result"
+          }
+        },
+        "probe_right_r": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_r",
+            "port": "result"
+          }
+        },
+        "probe_right_inliers": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "probe_right_inliers",
+            "port": "result"
+          }
+        },
+        "probe_right_rms": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_rms",
+            "port": "result"
+          }
+        },
+        "probe_right_valid": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "probe_right_valid",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "aligned": {
+          "call": "align_board",
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "pose": {
+              "input": "pose"
+            }
+          }
+        },
+        "aligned_reference": {
+          "call": "align_board",
+          "inputs": {
+            "image": {
+              "input": "reference_gray"
+            },
+            "pose": {
+              "connection": {
+                "node": "reference_pose",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "board": {
+          "type": "std.find.rectangle",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "region": {
+              "input": "board_outline"
+            },
+            "fixture": {
+              "expression": "$fixture.fixture"
+            },
+            "calipers": {
+              "const": 12
+            },
+            "search_length": {
+              "const": 40
+            },
+            "transition": {
+              "const": "either"
+            },
+            "inlier_distance": {
+              "const": 2
+            },
+            "min_contrast": {
+              "const": 15
+            }
+          }
+        },
+        "board_fields": {
+          "type": "std.rotated_rectangle.fields",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "connection": {
+                "node": "board_value",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "board_height": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $board.valid then $board_fields.height else -1.0"
+            }
+          }
+        },
+        "board_value": {
+          "type": "std.optional.unwrap_or",
+          "type_version": 1,
+          "inputs": {
+            "optional": {
+              "connection": {
+                "node": "board",
+                "port": "rectangle"
+              }
+            },
+            "fallback": {
+              "const": {
+                "center": {
+                  "x": 0,
+                  "y": 0,
+                  "frame": "image"
+                },
+                "width": 0,
+                "height": 0,
+                "angle": {
+                  "unit": "deg",
+                  "value": 0
+                }
+              }
+            }
+          }
+        },
+        "board_width": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $board.valid then $board_fields.width else -1.0"
+            }
+          }
+        },
+        "care": {
+          "type": "std.roi.mask",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "aligned_reference",
+                "port": "aligned"
+              }
+            },
+            "roi": {
+              "input": "care_region"
+            }
+          }
+        },
+        "crystal": {
+          "type": "std.inspect.presence",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "regions": {
+              "input": "crystal_region"
+            },
+            "fixture": {
+              "expression": "$fixture.fixture"
+            },
+            "measure": {
+              "const": "mean_intensity"
+            },
+            "present_min": {
+              "const": 120
+            },
+            "present_max": {
+              "const": 255
+            }
+          }
+        },
+        "f_1": {
+          "type": "std.list.concat",
+          "type_version": 1,
+          "inputs": {
+            "a": {
+              "connection": {
+                "node": "f_pins",
+                "port": "result"
+              }
+            },
+            "b": {
+              "connection": {
+                "node": "f_crystal",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "f_2": {
+          "type": "std.list.concat",
+          "type_version": 1,
+          "inputs": {
+            "a": {
+              "connection": {
+                "node": "f_1",
+                "port": "result"
+              }
+            },
+            "b": {
+              "connection": {
+                "node": "f_holes",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "f_3": {
+          "type": "std.list.concat",
+          "type_version": 1,
+          "inputs": {
+            "a": {
+              "connection": {
+                "node": "f_2",
+                "port": "result"
+              }
+            },
+            "b": {
+              "connection": {
+                "node": "f_rings",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "f_crystal": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $crystal.absent > 0 then [\"crystal missing\"] else []"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "core.string"
+              ]
+            }
+          }
+        },
+        "f_golden": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if length($golden.regions) > 0 then [\"difference from the reference: \" + to_string(length($golden.regions)) + \" region(s), largest \" + to_string($golden_area.result) + \" px\"] else []"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "core.string"
+              ]
+            }
+          }
+        },
+        "f_holes": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $holes_found.result < 4 then [\"mounting hole not fitted (\" + to_string(4 - $holes_found.result) + \")\"] else []"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "core.string"
+              ]
+            }
+          }
+        },
+        "f_pins": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $pins.absent > 0 then [\"pin missing or displaced (\" + to_string($pins.absent) + \" of 4)\"] else []"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "core.string"
+              ]
+            }
+          }
+        },
+        "f_rings": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if not ($left.valid and $right.valid) then [\"transducer ring not found\"] else []"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "core.string"
+              ]
+            }
+          }
+        },
+        "findings": {
+          "type": "std.list.concat",
+          "type_version": 1,
+          "inputs": {
+            "a": {
+              "connection": {
+                "node": "f_3",
+                "port": "result"
+              }
+            },
+            "b": {
+              "connection": {
+                "node": "f_golden",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "fixture": {
+          "type": "std.fixture.found_in",
+          "type_version": 1,
+          "inputs": {
+            "pose": {
+              "input": "pose"
+            },
+            "image": {
+              "input": "gray"
+            }
+          }
+        },
+        "golden": {
+          "type": "std.inspect.golden",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "aligned",
+                "port": "aligned"
+              }
+            },
+            "reference": {
+              "connection": {
+                "node": "aligned_reference",
+                "port": "aligned"
+              }
+            },
+            "registration": {
+              "const": "same_frame"
+            },
+            "care": {
+              "expression": "$care.mask"
+            },
+            "tolerance": {
+              "input": "golden_tolerance"
+            },
+            "polarity": {
+              "const": "either"
+            },
+            "min_area": {
+              "input": "min_defect_area"
+            },
+            "brightness": {
+              "const": "match_mean"
+            }
+          }
+        },
+        "golden_area": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if length($golden.regions) > 0 then $golden.regions[0].pixel_count else 0.0"
+            }
+          }
+        },
+        "holes": {
+          "for_each": {
+            "body": "inspect_hole",
+            "item": "hole",
+            "max_iterations": 8,
+            "keep": "found"
+          },
+          "inputs": {
+            "items": {
+              "input": "hole_circles"
+            },
+            "image": {
+              "input": "gray"
+            },
+            "fixture": {
+              "connection": {
+                "node": "fixture",
+                "port": "fixture"
+              }
+            }
+          }
+        },
+        "holes_found": {
+          "type": "std.list.length",
+          "type_version": 1,
+          "inputs": {
+            "list": {
+              "connection": {
+                "node": "holes",
+                "port": "kept"
+              }
+            }
+          }
+        },
+        "left": {
+          "type": "std.find.circle",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "region": {
+              "input": "transducer_left"
+            },
+            "fixture": {
+              "expression": "$fixture.fixture"
+            },
+            "calipers": {
+              "const": 36
+            },
+            "search_length": {
+              "const": 40
+            },
+            "direction": {
+              "const": "outward"
+            },
+            "transition": {
+              "const": "light_to_dark"
+            },
+            "min_contrast": {
+              "const": 15
+            },
+            "inlier_distance": {
+              "const": 2
+            }
+          }
+        },
+        "left_value": {
+          "type": "std.optional.unwrap_or",
+          "type_version": 1,
+          "inputs": {
+            "optional": {
+              "connection": {
+                "node": "left",
+                "port": "circle"
+              }
+            },
+            "fallback": {
+              "const": {
+                "center": {
+                  "x": 0,
+                  "y": 0,
+                  "frame": "image"
+                },
+                "radius": 0
+              }
+            }
+          }
+        },
+        "matches": {
+          "type": "std.features.match",
+          "type_version": 1,
+          "inputs": {
+            "query": {
+              "connection": {
+                "node": "orb_reference",
+                "port": "descriptors"
+              }
+            },
+            "train": {
+              "connection": {
+                "node": "orb_image",
+                "port": "descriptors"
+              }
+            },
+            "k": {
+              "const": 2
+            },
+            "ratio": {
+              "const": 0.8
+            }
+          }
+        },
+        "orb_image": {
+          "type": "opencv.features2d.orb",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "aligned",
+                "port": "aligned"
+              }
+            },
+            "max_features": {
+              "const": 800
+            }
+          }
+        },
+        "orb_reference": {
+          "type": "opencv.features2d.orb",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "aligned_reference",
+                "port": "aligned"
+              }
+            },
+            "max_features": {
+              "const": 800
+            }
+          }
+        },
+        "orb_rms": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $register.valid then $orb_rms_px.number else -1.0"
+            }
+          }
+        },
+        "orb_rms_px": {
+          "type": "std.pixel_length.to_number",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$register.registration.rms_residual"
+            },
+            "unit": {
+              "const": "px"
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $pins.absent > 0 or $crystal.absent > 0 or not ($left.valid and $right.valid) then \"bad\" else if length($golden.regions) == 0 then \"good\" else if $golden_area.result < @review_area then \"manual_review\" else \"bad\""
+            }
+          }
+        },
+        "pairs": {
+          "type": "std.features.matched_points",
+          "type_version": 1,
+          "inputs": {
+            "matches": {
+              "connection": {
+                "node": "matches",
+                "port": "matches"
+              }
+            },
+            "query_keypoints": {
+              "connection": {
+                "node": "orb_reference",
+                "port": "keypoints"
+              }
+            },
+            "train_keypoints": {
+              "connection": {
+                "node": "orb_image",
+                "port": "keypoints"
+              }
+            }
+          }
+        },
+        "pins": {
+          "type": "std.inspect.presence",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "regions": {
+              "input": "pin_regions"
+            },
+            "fixture": {
+              "expression": "$fixture.fixture"
+            },
+            "measure": {
+              "const": "mean_intensity"
+            },
+            "present_min": {
+              "input": "pin_min_intensity"
+            },
+            "present_max": {
+              "const": 255
+            },
+            "min_coverage": {
+              "const": 0.9
+            }
+          }
+        },
+        "reference_pose": {
+          "type": "std.transform2d.make",
+          "type_version": 1,
+          "inputs": {
+            "from": {
+              "const": "board"
+            },
+            "to": {
+              "const": "reference"
+            },
+            "x": {
+              "const": 656.5
+            },
+            "y": {
+              "const": 530
+            },
+            "angle": {
+              "const": {
+                "unit": "deg",
+                "value": 0
+              }
+            },
+            "scale": {
+              "const": 1
+            }
+          }
+        },
+        "register": {
+          "type": "std.features.estimate_transform",
+          "type_version": 1,
+          "inputs": {
+            "from_points": {
+              "connection": {
+                "node": "pairs",
+                "port": "query_points"
+              }
+            },
+            "to_points": {
+              "connection": {
+                "node": "pairs",
+                "port": "train_points"
+              }
+            },
+            "model": {
+              "const": "similarity"
+            },
+            "threshold": {
+              "const": 3
+            },
+            "min_inliers": {
+              "const": 12
+            }
+          }
+        },
+        "right": {
+          "type": "std.find.circle",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "gray"
+            },
+            "region": {
+              "input": "transducer_right"
+            },
+            "fixture": {
+              "expression": "$fixture.fixture"
+            },
+            "calipers": {
+              "const": 36
+            },
+            "search_length": {
+              "const": 40
+            },
+            "direction": {
+              "const": "outward"
+            },
+            "transition": {
+              "const": "light_to_dark"
+            },
+            "min_contrast": {
+              "const": 15
+            },
+            "inlier_distance": {
+              "const": 2
+            }
+          }
+        },
+        "right_value": {
+          "type": "std.optional.unwrap_or",
+          "type_version": 1,
+          "inputs": {
+            "optional": {
+              "connection": {
+                "node": "right",
+                "port": "circle"
+              }
+            },
+            "fallback": {
+              "const": {
+                "center": {
+                  "x": 0,
+                  "y": 0,
+                  "frame": "image"
+                },
+                "radius": 0
+              }
+            }
+          }
+        },
+        "spacing": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $left.valid and $right.valid then $spacing_measure.distance else -1.0"
+            }
+          }
+        },
+        "spacing_measure": {
+          "type": "std.geometry.distance",
+          "type_version": 1,
+          "inputs": {
+            "a": {
+              "expression": "$left_value.value.center"
+            },
+            "b": {
+              "expression": "$right_value.value.center"
+            }
+          }
+        },
+        "probe_left_cx": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$left_value.value.center.x"
+            }
+          }
+        },
+        "probe_left_cy": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$left_value.value.center.y"
+            }
+          }
+        },
+        "probe_left_r": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$left_value.value.radius"
+            }
+          }
+        },
+        "probe_left_inliers": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$left.inlier_count"
+            }
+          }
+        },
+        "probe_left_rms": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$left.rms ?? -1.0"
+            }
+          }
+        },
+        "probe_left_valid": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$left.valid"
+            }
+          }
+        },
+        "probe_right_cx": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$right_value.value.center.x"
+            }
+          }
+        },
+        "probe_right_cy": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$right_value.value.center.y"
+            }
+          }
+        },
+        "probe_right_r": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$right_value.value.radius"
+            }
+          }
+        },
+        "probe_right_inliers": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$right.inlier_count"
+            }
+          }
+        },
+        "probe_right_rms": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$right.rms ?? -1.0"
+            }
+          }
+        },
+        "probe_right_valid": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "$right.valid"
+            }
+          }
+        }
+      }
+    },
+    "inspect_hole": {
+      "name": "Inspect hole",
+      "description": "Fits one mounting hole through the fixture and measures its diameter.",
+      "inputs": {
+        "fixture": {
+          "type": "std.fixture",
+          "description": ""
+        },
+        "hole": {
+          "type": "std.circle",
+          "description": "Expected hole (board frame)."
+        },
+        "image": {
+          "type": "core.image",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "circle": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.circle"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "circle"
+          }
+        },
+        "diameter": {
+          "type": "core.float",
+          "description": "Diameter in pixels; −1 when not fitted (never a plausible 0).",
+          "source": {
+            "node": "diameter",
+            "port": "result"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "valid"
+          }
+        },
+        "points": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.point2d"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "inliers"
+          }
+        }
+      },
+      "nodes": {
+        "circle_fields": {
+          "type": "std.circle.fields",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "connection": {
+                "node": "circle_value",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "circle_value": {
+          "type": "std.optional.unwrap_or",
+          "type_version": 1,
+          "inputs": {
+            "optional": {
+              "connection": {
+                "node": "find",
+                "port": "circle"
+              }
+            },
+            "fallback": {
+              "const": {
+                "center": {
+                  "x": 0,
+                  "y": 0,
+                  "frame": "image"
+                },
+                "radius": 0
+              }
+            }
+          }
+        },
+        "diameter": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $find.valid then $circle_fields.radius * 2.0 else -1.0"
+            }
+          }
+        },
+        "find": {
+          "type": "std.find.circle",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "region": {
+              "input": "hole"
+            },
+            "fixture": {
+              "expression": "$fixture_value.result"
+            },
+            "calipers": {
+              "const": 16
+            },
+            "search_length": {
+              "const": 14
+            },
+            "transition": {
+              "const": "dark_to_light"
+            },
+            "direction": {
+              "const": "outward"
+            },
+            "min_contrast": {
+              "const": 12
+            },
+            "inlier_distance": {
+              "const": 1.5
+            }
+          }
+        },
+        "fixture_value": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "input": "fixture"
+            }
+          }
+        }
+      }
+    },
+    "locate_board": {
+      "name": "Locate board",
+      "description": "Finds the board pattern at half resolution over ±180°; a pose only for one clear match.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "Gray image."
+        },
+        "min_score": {
+          "type": "core.float",
+          "description": ""
+        },
+        "model": {
+          "type": "std.pattern_model",
+          "description": "The board pattern."
+        }
+      },
+      "outputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "best"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "found"
+          }
+        },
+        "outcome": {
+          "type": "std.match_outcome",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "outcome"
+          }
+        },
+        "pose": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.transform2d"
+            ]
+          },
+          "description": "Board frame → image frame.",
+          "source": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.pattern.find_shape",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "small",
+                "port": "image"
+              }
+            },
+            "model": {
+              "input": "model"
+            },
+            "min_angle": {
+              "const": -180
+            },
+            "max_angle": {
+              "const": 180
+            },
+            "min_score": {
+              "input": "min_score"
+            },
+            "max_features": {
+              "const": 256
+            }
+          }
+        },
+        "small": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "width": {
+              "const": 702
+            },
+            "height": {
+              "const": 535
+            },
+            "interpolation": {
+              "const": "area"
+            }
+          }
+        }
+      }
+    },
+    "not_localized": {
+      "name": "Board not localised",
+      "description": "No clear board pose: nothing can be judged. The outcome is unknown, a valid answer; measurements are −1, never plausible zeros.",
+      "inputs": {
+        "gray": {
+          "type": "core.image",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "gray_out",
+            "port": "result"
+          }
+        },
+        "board_height": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "minus_one",
+            "port": "result"
+          }
+        },
+        "board_width": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "minus_one",
+            "port": "result"
+          }
+        },
+        "difference": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "core.image"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "none_image",
+            "port": "optional"
+          }
+        },
+        "difference_regions": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.blob"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "regions",
+            "port": "list"
+          }
+        },
+        "findings": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "core.string"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "findings",
+            "port": "result"
+          }
+        },
+        "hole_diameters": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "core.float"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "holes",
+            "port": "list"
+          }
+        },
+        "holes_found": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "pins",
+            "port": "result"
+          }
+        },
+        "outcome": {
+          "type": "core.string",
+          "description": "",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "pins_present": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "pins",
+            "port": "result"
+          }
+        },
+        "registration_rms": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "minus_one",
+            "port": "result"
+          }
+        },
+        "transducer_spacing": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "minus_one",
+            "port": "result"
+          }
+        },
+        "probe_left_status": {
+          "type": "std.fit_status",
+          "description": "",
+          "source": {
+            "node": "probe_left_status",
+            "port": "result"
+          }
+        },
+        "probe_right_status": {
+          "type": "std.fit_status",
+          "description": "",
+          "source": {
+            "node": "probe_right_status",
+            "port": "result"
+          }
+        },
+        "probe_left_cx": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_cx",
+            "port": "result"
+          }
+        },
+        "probe_left_cy": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_cy",
+            "port": "result"
+          }
+        },
+        "probe_left_r": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_r",
+            "port": "result"
+          }
+        },
+        "probe_left_inliers": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "probe_left_inliers",
+            "port": "result"
+          }
+        },
+        "probe_left_rms": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_left_rms",
+            "port": "result"
+          }
+        },
+        "probe_left_valid": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "probe_left_valid",
+            "port": "result"
+          }
+        },
+        "probe_right_cx": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_cx",
+            "port": "result"
+          }
+        },
+        "probe_right_cy": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_cy",
+            "port": "result"
+          }
+        },
+        "probe_right_r": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_r",
+            "port": "result"
+          }
+        },
+        "probe_right_inliers": {
+          "type": "core.int",
+          "description": "",
+          "source": {
+            "node": "probe_right_inliers",
+            "port": "result"
+          }
+        },
+        "probe_right_rms": {
+          "type": "core.float",
+          "description": "",
+          "source": {
+            "node": "probe_right_rms",
+            "port": "result"
+          }
+        },
+        "probe_right_valid": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "probe_right_valid",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "findings": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "[\"board not localised\"]"
+            }
+          }
+        },
+        "gray_out": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "input": "gray"
+            }
+          }
+        },
+        "holes": {
+          "type": "std.list.empty",
+          "type_version": 1,
+          "inputs": {},
+          "type_args": {
+            "t": "core.float"
+          }
+        },
+        "minus_one": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": -1
+            }
+          }
+        },
+        "none_image": {
+          "type": "std.optional.none",
+          "type_version": 1,
+          "inputs": {},
+          "type_args": {
+            "t": "core.image"
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": "unknown"
+            }
+          }
+        },
+        "pins": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "const": -1
+            }
+          }
+        },
+        "regions": {
+          "type": "std.list.empty",
+          "type_version": 1,
+          "inputs": {},
+          "type_args": {
+            "t": "std.blob"
+          }
+        },
+        "probe_left_status": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "type_args": {
+            "t": "std.fit_status"
+          },
+          "inputs": {
+            "value": {
+              "const": "too_few_points"
+            }
+          }
+        },
+        "probe_right_status": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "type_args": {
+            "t": "std.fit_status"
+          },
+          "inputs": {
+            "value": {
+              "const": "too_few_points"
+            }
+          }
+        },
+        "probe_left_cx": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_left_cy": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_left_r": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_left_inliers": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1"
+            }
+          }
+        },
+        "probe_left_rms": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_left_valid": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "false"
+            }
+          }
+        },
+        "probe_right_cx": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_right_cy": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_right_r": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_right_inliers": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1"
+            }
+          }
+        },
+        "probe_right_rms": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        },
+        "probe_right_valid": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "false"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "board_axes": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "locate",
+            "port": "pose"
+          }
+        },
+        "color": {
+          "const": "#22d3ee"
+        },
+        "label": {
+          "const": "board fixture"
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "inspect": {
+      "if": {
+        "then": "inspect_board",
+        "else": "not_localized"
+      },
+      "inputs": {
+        "condition": {
+          "connection": {
+            "node": "locate",
+            "port": "found"
+          }
+        },
+        "color": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "gray": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "reference_gray": {
+          "connection": {
+            "node": "reference_gray",
+            "port": "image"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "pose",
+            "port": "value"
+          }
+        },
+        "golden_tolerance": {
+          "input": "golden_tolerance"
+        },
+        "min_defect_area": {
+          "input": "min_defect_area"
+        },
+        "review_area": {
+          "input": "review_area"
+        },
+        "pin_min_intensity": {
+          "input": "pin_min_intensity"
+        },
+        "pin_regions": {
+          "variable": "pin_regions"
+        },
+        "crystal_region": {
+          "variable": "crystal_region"
+        },
+        "hole_circles": {
+          "variable": "hole_circles"
+        },
+        "transducer_left": {
+          "variable": "transducer_left"
+        },
+        "transducer_right": {
+          "variable": "transducer_right"
+        },
+        "board_outline": {
+          "variable": "board_outline"
+        },
+        "care_region": {
+          "variable": "care_region"
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "locate": {
+      "call": "locate_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "pattern",
+            "port": "model"
+          }
+        },
+        "min_score": {
+          "input": "min_score"
+        }
+      }
+    },
+    "pattern": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "pattern_path"
+        }
+      }
+    },
+    "pose": {
+      "type": "std.optional.unwrap_or",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "locate",
+            "port": "pose"
+          }
+        },
+        "fallback": {
+          "const": {
+            "from": "board",
+            "to": "image",
+            "x": 0,
+            "y": 0,
+            "angle": {
+              "unit": "deg",
+              "value": 0
+            },
+            "scale": 1
+          }
+        }
+      }
+    },
+    "reference": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "reference_path"
+        },
+        "frame": {
+          "const": "reference"
+        }
+      }
+    },
+    "reference_gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "reference",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "regions_drawn": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "inspect",
+            "port": "difference_regions"
+          }
+        },
+        "color": {
+          "const": "#ef4444"
+        },
+        "label": {
+          "const": "difference"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.features2d.orb",
+        "opencv.imgproc.warp_affine"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.affine2d.from_transform",
+        "std.circle.fields",
+        "std.draw",
+        "std.features.estimate_transform",
+        "std.features.match",
+        "std.features.matched_points",
+        "std.find.circle",
+        "std.find.rectangle",
+        "std.fixture.found_in",
+        "std.geometry.distance",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.inspect.golden",
+        "std.inspect.presence",
+        "std.list.concat",
+        "std.list.empty",
+        "std.list.length",
+        "std.optional.none",
+        "std.optional.unwrap_or",
+        "std.pattern.find_shape",
+        "std.pattern.load",
+        "std.pixel_length.to_number",
+        "std.roi.mask",
+        "std.rotated_rectangle.fields",
+        "std.transform.invert",
+        "std.transform2d.make",
+        "std.value.identity"
+      ]
+    }
+  }
+}

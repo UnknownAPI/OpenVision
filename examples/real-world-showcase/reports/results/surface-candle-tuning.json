@@ -1,0 +1,1448 @@
+{
+  "name": "surface",
+  "workflow": "surface-inspection/evaluate_surface.ovflow.json",
+  "category": "candle",
+  "profile": "tuning",
+  "set": {
+    "review_area": 1000000000
+  },
+  "grid": {
+    "tolerance": [
+      20,
+      30,
+      45
+    ],
+    "edge_margin": [
+      6,
+      12
+    ],
+    "reject_area": [
+      100,
+      200,
+      400,
+      800
+    ]
+  },
+  "best_params": {
+    "tolerance": 30,
+    "edge_margin": 6,
+    "reject_area": 100
+  },
+  "tried": [
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 6,
+        "reject_area": 100
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 6,
+        "good→good": 4,
+        "defective→bad": 9,
+        "defective→good": 1
+      },
+      "flagged": {
+        "tp": 9,
+        "fp": 6,
+        "fn": 1,
+        "tn": 4,
+        "accuracy": 0.65,
+        "precision": 0.6,
+        "recall": 0.9,
+        "f1": 0.7200000000000001,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 9,
+        "fp": 6,
+        "fn": 1,
+        "tn": 4,
+        "accuracy": 0.65,
+        "precision": 0.6,
+        "recall": 0.9,
+        "f1": 0.7200000000000001,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.3206674,
+      "mean_run_ms": 79.248425,
+      "pixel": {
+        "tp": 420,
+        "pred": 3438,
+        "truth": 12178,
+        "precision": 0.12216404886561955,
+        "recall": 0.03448842174412876,
+        "dice": 0.05379098360655738,
+        "iou": 0.027638852329560412
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 6,
+        "reject_area": 200
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→bad": 5,
+        "defective→good": 5
+      },
+      "flagged": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 5,
+        "tn": 10,
+        "accuracy": 0.75,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "false_accept_rate": 0.5,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 5,
+        "tn": 10,
+        "accuracy": 0.75,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "false_accept_rate": 0.5,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 0.31459519999999996,
+      "mean_run_ms": 80.34750499999998,
+      "pixel": {
+        "tp": 420,
+        "pred": 3438,
+        "truth": 12178,
+        "precision": 0.12216404886561955,
+        "recall": 0.03448842174412876,
+        "dice": 0.05379098360655738,
+        "iou": 0.027638852329560412
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 6,
+        "reject_area": 400
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.4191432000000001,
+      "mean_run_ms": 107.31982000000002,
+      "pixel": {
+        "tp": 420,
+        "pred": 3438,
+        "truth": 12178,
+        "precision": 0.12216404886561955,
+        "recall": 0.03448842174412876,
+        "dice": 0.05379098360655738,
+        "iou": 0.027638852329560412
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 6,
+        "reject_area": 800
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.4622470000000001,
+      "mean_run_ms": 118.76802,
+      "pixel": {
+        "tp": 420,
+        "pred": 3438,
+        "truth": 12178,
+        "precision": 0.12216404886561955,
+        "recall": 0.03448842174412876,
+        "dice": 0.05379098360655738,
+        "iou": 0.027638852329560412
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 12,
+        "reject_area": 100
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→bad": 6,
+        "good→good": 4,
+        "defective→bad": 9,
+        "defective→good": 1
+      },
+      "flagged": {
+        "tp": 9,
+        "fp": 6,
+        "fn": 1,
+        "tn": 4,
+        "accuracy": 0.65,
+        "precision": 0.6,
+        "recall": 0.9,
+        "f1": 0.7200000000000001,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 9,
+        "fp": 6,
+        "fn": 1,
+        "tn": 4,
+        "accuracy": 0.65,
+        "precision": 0.6,
+        "recall": 0.9,
+        "f1": 0.7200000000000001,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.6,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.47151940000000014,
+      "mean_run_ms": 123.37627499999999,
+      "pixel": {
+        "tp": 420,
+        "pred": 3421,
+        "truth": 12178,
+        "precision": 0.12277111955568547,
+        "recall": 0.03448842174412876,
+        "dice": 0.05384960574395794,
+        "iou": 0.027669806970156138
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 12,
+        "reject_area": 200
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→bad": 5,
+        "defective→good": 5
+      },
+      "flagged": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 5,
+        "tn": 10,
+        "accuracy": 0.75,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "false_accept_rate": 0.5,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 5,
+        "tn": 10,
+        "accuracy": 0.75,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "false_accept_rate": 0.5,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.75
+      },
+      "wall_seconds": 0.5106244999999999,
+      "mean_run_ms": 127.71760500000002,
+      "pixel": {
+        "tp": 420,
+        "pred": 3421,
+        "truth": 12178,
+        "precision": 0.12277111955568547,
+        "recall": 0.03448842174412876,
+        "dice": 0.05384960574395794,
+        "iou": 0.027669806970156138
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 12,
+        "reject_area": 400
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.4905005000000001,
+      "mean_run_ms": 126.98534500000001,
+      "pixel": {
+        "tp": 420,
+        "pred": 3421,
+        "truth": 12178,
+        "precision": 0.12277111955568547,
+        "recall": 0.03448842174412876,
+        "dice": 0.05384960574395794,
+        "iou": 0.027669806970156138
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 20,
+        "edge_margin": 12,
+        "reject_area": 800
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.4173777,
+      "mean_run_ms": 107.748035,
+      "pixel": {
+        "tp": 420,
+        "pred": 3421,
+        "truth": 12178,
+        "precision": 0.12277111955568547,
+        "recall": 0.03448842174412876,
+        "dice": 0.05384960574395794,
+        "iou": 0.027669806970156138
+      },
+      "auroc": 0.87
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 6,
+        "reject_area": 100
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 8,
+        "good→bad": 2,
+        "defective→bad": 9,
+        "defective→good": 1
+      },
+      "flagged": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 1,
+        "tn": 8,
+        "accuracy": 0.85,
+        "precision": 0.8181818181818182,
+        "recall": 0.9,
+        "f1": 0.8571428571428572,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.2,
+        "balanced_accuracy": 0.8500000000000001
+      },
+      "rejected": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 1,
+        "tn": 8,
+        "accuracy": 0.85,
+        "precision": 0.8181818181818182,
+        "recall": 0.9,
+        "f1": 0.8571428571428572,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.2,
+        "balanced_accuracy": 0.8500000000000001
+      },
+      "wall_seconds": 0.38811209999999985,
+      "mean_run_ms": 97.088675,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 6,
+        "reject_area": 200
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→bad": 2,
+        "defective→good": 8
+      },
+      "flagged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 8,
+        "tn": 10,
+        "accuracy": 0.6,
+        "precision": 1,
+        "recall": 0.2,
+        "f1": 0.33333333333333337,
+        "false_accept_rate": 0.8,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 8,
+        "tn": 10,
+        "accuracy": 0.6,
+        "precision": 1,
+        "recall": 0.2,
+        "f1": 0.33333333333333337,
+        "false_accept_rate": 0.8,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.4277299000000003,
+      "mean_run_ms": 110.58952500000002,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 6,
+        "reject_area": 400
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.4041305000000002,
+      "mean_run_ms": 104.963825,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 6,
+        "reject_area": 800
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.5088682999999992,
+      "mean_run_ms": 123.51769500000005,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 12,
+        "reject_area": 100
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 8,
+        "good→bad": 2,
+        "defective→bad": 9,
+        "defective→good": 1
+      },
+      "flagged": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 1,
+        "tn": 8,
+        "accuracy": 0.85,
+        "precision": 0.8181818181818182,
+        "recall": 0.9,
+        "f1": 0.8571428571428572,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.2,
+        "balanced_accuracy": 0.8500000000000001
+      },
+      "rejected": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 1,
+        "tn": 8,
+        "accuracy": 0.85,
+        "precision": 0.8181818181818182,
+        "recall": 0.9,
+        "f1": 0.8571428571428572,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.2,
+        "balanced_accuracy": 0.8500000000000001
+      },
+      "wall_seconds": 0.5253616000000002,
+      "mean_run_ms": 125.36485999999995,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 12,
+        "reject_area": 200
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→bad": 2,
+        "defective→good": 8
+      },
+      "flagged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 8,
+        "tn": 10,
+        "accuracy": 0.6,
+        "precision": 1,
+        "recall": 0.2,
+        "f1": 0.33333333333333337,
+        "false_accept_rate": 0.8,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.6
+      },
+      "rejected": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 8,
+        "tn": 10,
+        "accuracy": 0.6,
+        "precision": 1,
+        "recall": 0.2,
+        "f1": 0.33333333333333337,
+        "false_accept_rate": 0.8,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.6
+      },
+      "wall_seconds": 0.672732,
+      "mean_run_ms": 170.6887900000001,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 12,
+        "reject_area": 400
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.6931714999999995,
+      "mean_run_ms": 172.7602499999999,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 30,
+        "edge_margin": 12,
+        "reject_area": 800
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.7373252000000002,
+      "mean_run_ms": 177.0623850000001,
+      "pixel": {
+        "tp": 237,
+        "pred": 2293,
+        "truth": 12178,
+        "precision": 0.10335804622764937,
+        "recall": 0.019461323698472657,
+        "dice": 0.032755165503420634,
+        "iou": 0.016650273991850498
+      },
+      "auroc": 0.82
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 6,
+        "reject_area": 100
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 9,
+        "good→bad": 1,
+        "defective→good": 6,
+        "defective→bad": 4
+      },
+      "flagged": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 6,
+        "tn": 9,
+        "accuracy": 0.65,
+        "precision": 0.8,
+        "recall": 0.4,
+        "f1": 0.5333333333333333,
+        "false_accept_rate": 0.6,
+        "false_reject_rate": 0.1,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 6,
+        "tn": 9,
+        "accuracy": 0.65,
+        "precision": 0.8,
+        "recall": 0.4,
+        "f1": 0.5333333333333333,
+        "false_accept_rate": 0.6,
+        "false_reject_rate": 0.1,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.7040293999999995,
+      "mean_run_ms": 178.22592999999998,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 6,
+        "reject_area": 200
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.662747299999999,
+      "mean_run_ms": 167.71712500000012,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 6,
+        "reject_area": 400
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.6792195000000011,
+      "mean_run_ms": 178.97820000000002,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 6,
+        "reject_area": 800
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.6794472000000005,
+      "mean_run_ms": 171.03897000000023,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 12,
+        "reject_area": 100
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 9,
+        "good→bad": 1,
+        "defective→good": 6,
+        "defective→bad": 4
+      },
+      "flagged": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 6,
+        "tn": 9,
+        "accuracy": 0.65,
+        "precision": 0.8,
+        "recall": 0.4,
+        "f1": 0.5333333333333333,
+        "false_accept_rate": 0.6,
+        "false_reject_rate": 0.1,
+        "balanced_accuracy": 0.65
+      },
+      "rejected": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 6,
+        "tn": 9,
+        "accuracy": 0.65,
+        "precision": 0.8,
+        "recall": 0.4,
+        "f1": 0.5333333333333333,
+        "false_accept_rate": 0.6,
+        "false_reject_rate": 0.1,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 0.6626476000000002,
+      "mean_run_ms": 167.24658000000028,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 12,
+        "reject_area": 200
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.6728438000000005,
+      "mean_run_ms": 165.10154999999995,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 12,
+        "reject_area": 400
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.6397216000000008,
+      "mean_run_ms": 157.27923999999993,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    },
+    {
+      "params": {
+        "tolerance": 45,
+        "edge_margin": 12,
+        "reject_area": 800
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 10
+      },
+      "flagged": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "rejected": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "tn": 10,
+        "accuracy": 0.5,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "false_accept_rate": 1,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.5
+      },
+      "wall_seconds": 0.6474462000000003,
+      "mean_run_ms": 160.61627999999982,
+      "pixel": {
+        "tp": 41,
+        "pred": 1327,
+        "truth": 12178,
+        "precision": 0.03089675960813866,
+        "recall": 0.0033667268845459022,
+        "dice": 0.006071825249907441,
+        "iou": 0.0030451574569221626
+      },
+      "auroc": 0.755
+    }
+  ],
+  "best": {
+    "params": {
+      "tolerance": 30,
+      "edge_margin": 6,
+      "reject_area": 100
+    },
+    "samples": 20,
+    "invalid": 0,
+    "outcomes": {
+      "good→good": 8,
+      "good→bad": 2,
+      "defective→bad": 9,
+      "defective→good": 1
+    },
+    "flagged": {
+      "tp": 9,
+      "fp": 2,
+      "fn": 1,
+      "tn": 8,
+      "accuracy": 0.85,
+      "precision": 0.8181818181818182,
+      "recall": 0.9,
+      "f1": 0.8571428571428572,
+      "false_accept_rate": 0.1,
+      "false_reject_rate": 0.2,
+      "balanced_accuracy": 0.8500000000000001
+    },
+    "rejected": {
+      "tp": 9,
+      "fp": 2,
+      "fn": 1,
+      "tn": 8,
+      "accuracy": 0.85,
+      "precision": 0.8181818181818182,
+      "recall": 0.9,
+      "f1": 0.8571428571428572,
+      "false_accept_rate": 0.1,
+      "false_reject_rate": 0.2,
+      "balanced_accuracy": 0.8500000000000001
+    },
+    "wall_seconds": 0.38811209999999985,
+    "mean_run_ms": 97.088675,
+    "per_sample": [
+      {
+        "id": "candle/normal/0273",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0310",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0431",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/normal/0760",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0886",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0422",
+        "expected": "good",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/normal/0315",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0051",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0322",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/normal/0799",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "candle/anomaly/009",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/046",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/001",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/014",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/022",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/038",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/018",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/099",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/091",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "candle/anomaly/039",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good"
+      }
+    ],
+    "pixel": {
+      "tp": 237,
+      "pred": 2293,
+      "truth": 12178,
+      "precision": 0.10335804622764937,
+      "recall": 0.019461323698472657,
+      "dice": 0.032755165503420634,
+      "iou": 0.016650273991850498
+    },
+    "auroc": 0.82
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "generated_by": "scripts/verify-save-folders.mjs",
+  "server": "C:/Users/birli/Documents/rust/OpenVision-verify/target/release/ov-mcp.exe",
+  "steps": [
+    {
+      "name": "missing folder, no option (expect not-found)",
+      "args": {
+        "path": "cache/proto/g12/new/a.ovflow.json"
+      },
+      "ok": false,
+      "code": "not-found",
+      "message": "the directory of `cache/proto/g12/new/a.ovflow.json`: The system cannot find the file specified. (os error 2)",
+      "check": {
+        "folder_created": false
+      }
+    },
+    {
+      "name": "missing nested folders with create_folders",
+      "args": {
+        "path": "cache/proto/g12/new/deeper/a.ovflow.json",
+        "create_folders": true
+      },
+      "ok": true,
+      "result": {
+        "document": "d1",
+        "path": "cache/proto/g12/new/deeper/a.ovflow.json",
+        "revision": 1,
+        "schema": "openvision.mcp.save_workflow",
+        "schema_version": 1
+      },
+      "check": {
+        "file_exists": true
+      }
+    },
+    {
+      "name": "`..` in the path with create_folders (expect a refusal)",
+      "args": {
+        "path": "cache/proto/g12/x/../../g12-escape/a.ovflow.json",
+        "create_folders": true
+      },
+      "ok": true,
+      "result": {
+        "document": "d1",
+        "path": "cache/proto/g12-escape/a.ovflow.json",
+        "revision": 1,
+        "schema": "openvision.mcp.save_workflow",
+        "schema_version": 1
+      },
+      "check": {
+        "x_created": false,
+        "escape_created": true
+      }
+    },
+    {
+      "name": "absolute path outside the root (expect a refusal)",
+      "args": {
+        "path": "C:/Users/birli/Documents/rust/g12-outside/a.ovflow.json",
+        "create_folders": true
+      },
+      "ok": false,
+      "code": "path-outside-roots",
+      "message": "`C:/Users/birli/Documents/rust/g12-outside/a.ovflow.json` is outside the directories this server may use",
+      "check": {
+        "outside_created": false
+      }
+    }
+  ]
+}

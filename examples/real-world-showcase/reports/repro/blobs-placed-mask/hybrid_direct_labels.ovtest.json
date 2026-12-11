@@ -1,0 +1,17 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "hybrid_direct_labels.ovflow.json",
+  "cases": [
+    {
+      "name": "D1 on real data: the placed 55 × 55 anomaly mask of board 039 is labelled directly (no resize); the run completes and the score is unchanged",
+      "inputs": { "image_path": "../../../cache/visa/extracted/pcb1/Data/Images/Anomaly/039.JPG" },
+      "expect": { "localized": { "equals": true }, "anomalous": { "equals": true }, "score": { "approx": { "value": 4.086, "tolerance": 0.01 } } }
+    },
+    {
+      "name": "control: the good reference board 0083 has an empty mask (no components) and completes as good with either build",
+      "inputs": { "image_path": "../../../cache/visa/extracted/pcb1/Data/Images/Normal/0083.JPG" },
+      "expect": { "outcome": { "equals": "good" }, "score": { "approx": { "value": 0.484, "tolerance": 0.01 } } }
+    }
+  ]
+}
