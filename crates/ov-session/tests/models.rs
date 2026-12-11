@@ -182,3 +182,85 @@ fn a_model_is_created_referenced_at_its_version_and_replaced_explicitly() {
     assert!(!version.matches, "{version:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_starter_workflow_tries_a_resource_on_its_own() {
+    let dir = project("starter");
+    let mut s = session();
+    s.new_document();
+    s.save(Some(&dir.join("inspect.ovflow.json"))).unwrap();
+    std::fs::write(dir.join("note.txt"), "Bore diameter\n12.5 ± 0.1\n").unwrap();
+    // The example's preset (line 2) is an ordinary option set.
+    let presets = &s
+        .catalog()
+        .resource_formats
+        .iter()
+        .find(|f| f.format.format == "example.tolerance")
+        .unwrap()
+        .format
+        .source
+        .clone()
+        .unwrap()
+        .presets;
+    assert_eq!(presets[0].options, json!({"line": 2}));
+    s.create_resource(
+        Path::new("note.txt"),
+        &presets[0].options,
+        Path::new("models/bore.ovtolerance.json"),
+        Overwrite::Refuse,
+    )
+    .unwrap();
+    let starter = s
+        .create_starter(
+            Path::new("models/bore.ovtolerance.json"),
+            Path::new("try_bore.ovflow.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap();
+    let text = std::fs::read_to_string(&starter).unwrap();
+    // Relative to the workflow; output types completed by the host.
+    assert!(text.contains("\"models/bore.ovtolerance.json\""), "{text}");
+    assert!(text.contains("\"core.bool\""), "{text}");
+    let again = s
+        .create_starter(
+            Path::new("models/bore.ovtolerance.json"),
+            Path::new("try_bore.ovflow.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+    assert_eq!(code(&again), "workflow-exists");
+    s.open(&starter).unwrap();
+    let run = s.run().unwrap();
+    let report = &run.report;
+    let value = |id: &str| {
+        format!(
+            "{:?}",
+            report.outputs[&ov_core::InterfaceId::new(id).unwrap()].value
+        )
+    };
+    // measured defaults to 0: far below 12.5 ± 0.1.
+    assert!(value("within").contains("false"), "{}", value("within"));
+    assert!(
+        value("deviation").contains("-12.5"),
+        "{}",
+        value("deviation")
+    );
+
+    // A model resource without postprocessing names no decoder to test.
+    s.create_resource(
+        Path::new("affine.exmodel.json"),
+        &options("1.0.0"),
+        Path::new("models/1.0.0/affine.ovmodel.json"),
+        Overwrite::Refuse,
+    )
+    .unwrap();
+    let none = s
+        .create_starter(
+            Path::new("models/1.0.0/affine.ovmodel.json"),
+            Path::new("try_affine.ovflow.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+    assert_eq!(code(&none), "no-postprocessing");
+    assert!(!dir.join("try_affine.ovflow.json").exists());
+}

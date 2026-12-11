@@ -184,7 +184,12 @@ fn detect(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let scores: Tensor = ctx.input("scores")?;
     let reference: Image = ctx.input("reference")?;
     let boxes = rows(&boxes, 4, "boxes")?;
-    let (sx, sy): (f64, f64) = (ctx.input("scale_x")?, ctx.input("scale_y")?);
+    let (mut sx, mut sy): (f64, f64) = (ctx.input("scale_x")?, ctx.input("scale_y")?);
+    // Fractions of the reference image become its pixels.
+    if ctx.input::<bool>("normalized")? {
+        sx *= f64::from(reference.width());
+        sy *= f64::from(reference.height());
+    }
     let (ox, oy): (f64, f64) = (ctx.input("offset_x")?, ctx.input("offset_y")?);
     let format = ctx.input_variant("format")?.to_string();
     let boxes: Vec<Vec<f64>> = boxes
@@ -192,6 +197,7 @@ fn detect(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         .map(|r| {
             let (x0, y0, x1, y1) = match format.as_str() {
                 "xywh" => (r[0], r[1], r[0] + r[2], r[1] + r[3]),
+                "yxyx" => (r[1], r[0], r[3], r[2]),
                 "cxcywh" => (
                     r[0] - r[2] / 2.0,
                     r[1] - r[3] / 2.0,
@@ -700,6 +706,16 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
                 1.0,
                 "Multiplies y coordinates and heights.",
             ))
+            .with_input(
+                input(
+                    "normalized",
+                    "Normalised",
+                    core_types::BOOL.into(),
+                    "Coordinates are fractions (0–1) of the reference image: multiplied by its width \
+                     and height before Scale.",
+                )
+                .with_default(Literal::Bool(false)),
+            )
             .with_input(float(
                 "offset_x",
                 "Offset X",

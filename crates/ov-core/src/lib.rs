@@ -13,6 +13,7 @@ pub mod diagnostics;
 pub mod function;
 pub mod id;
 pub mod image;
+pub mod imaging;
 pub mod inference;
 pub mod node;
 pub mod overlay;
@@ -60,7 +61,8 @@ pub use overlay::{
 pub use persistence::{
     CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceError, ResourceFile,
     ResourceFormat, ResourceFormatDefinition, ResourceLoader, ResourcePin, ResourceSource,
-    ResourceSourceDescription, ResourceSummary, SourceRequest, SummaryTable, read_resource,
+    ResourceSourceDescription, ResourceSummary, SourcePreset, SourceRequest, StarterRequest,
+    SummaryTable, read_resource,
 };
 pub use plot::{
     MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,

@@ -456,7 +456,7 @@ fn a_described_model_is_saved_reopened_pinned_and_verified() {
                 ("labels", list(&["low", "high"])),
                 ("licence", Value::from("Apache-2.0")),
                 ("source", Value::from("examples/inference")),
-                ("preprocessing", Value::from(r#"{"scale": 1}"#)),
+                ("preprocessing", Value::from("{}")),
             ],
         )
         .unwrap()["model"]
@@ -619,6 +619,23 @@ fn describing_needs_a_valid_identity_and_configuration() {
         ]),
         "invalid-configuration"
     );
+    // A recorded preprocessing is a checked specification (ADR 0058), not
+    // free JSON: it names a model input, and the layout fits its rank.
+    for spec in [
+        r#"{"scale": 1}"#,
+        r#"{"input": "nope", "element": "f32", "layout": "nchw", "channels": "rgb"}"#,
+        r#"{"input": "x", "element": "f32", "layout": "nchw", "channels": "rgb"}"#,
+    ] {
+        assert_eq!(
+            code(&[
+                ("id", Value::from("a.b")),
+                ("version", Value::from("1")),
+                ("preprocessing", Value::from(spec))
+            ]),
+            "invalid-preprocessing",
+            "{spec}"
+        );
+    }
 }
 
 #[test]

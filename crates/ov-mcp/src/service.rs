@@ -294,6 +294,7 @@ impl AgentService {
             "inspect_resource" => json(self.inspect_resource(&args)?),
             "preview_resource" => json(self.preview_resource(&args)?),
             "create_resource" => json(self.create_resource(&args)?),
+            "create_starter_workflow" => json(self.create_starter_workflow(&args)?),
             "list_resource_formats" => json(self.list_resource_formats()),
             "reference_resource" => json(self.reference_resource(&args)?),
             "run_workflow" => json(self.run_workflow(&args, cancel)?),
@@ -1127,6 +1128,28 @@ impl AgentService {
             ov_engine::create_resource(&self.registry, &source, &options, &target, overwrite)
                 .map_err(|e| ToolError::new(e.code, e.message))?;
         Ok(result("create_resource", self.resource_json(&info)))
+    }
+
+    fn create_starter_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let resource = self.config.existing(string(args, "resource")?)?;
+        let path = string(args, "path")?;
+        if !path.ends_with(".ovflow.json") {
+            return Err(ToolError::invalid_arguments(
+                "a workflow file name ends in `.ovflow.json`",
+            ));
+        }
+        let target = self.config.writable(path)?;
+        let overwrite = if optional_bool(args, "overwrite")? {
+            ov_engine::Overwrite::Replace
+        } else {
+            ov_engine::Overwrite::Refuse
+        };
+        let written = ov_engine::create_starter(&self.registry, &resource, &target, overwrite)
+            .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result(
+            "create_starter_workflow",
+            json!({"path": written.display().to_string()}),
+        ))
     }
 
     fn inspect_resource(&mut self, args: &Args) -> Result<Value, ToolError> {

@@ -316,7 +316,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 10,
+        "minor": 11,
         "patch": 0
       },
       "version": {
@@ -332,7 +332,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 10,
+        "minor": 11,
         "patch": 0
       },
       "version": {
@@ -348,12 +348,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 10,
+        "minor": 11,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 10,
+        "minor": 11,
         "patch": 0
       }
     },
@@ -364,7 +364,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 10,
+        "minor": 11,
         "patch": 0
       },
       "version": {
@@ -18833,6 +18833,16 @@
           },
           "type": "object"
         },
+        "presets": [
+          {
+            "description": "A drawing note whose first line is a title and whose second holds the callout.",
+            "id": "second_line",
+            "name": "Callout under a title",
+            "options": {
+              "line": 2
+            }
+          }
+        ],
         "suffixes": [
           ".txt"
         ]
@@ -19462,6 +19472,16 @@
             },
             "type": "object"
           },
+          "presets": [
+            {
+              "description": "A drawing note whose first line is a title and whose second holds the callout.",
+              "id": "second_line",
+              "name": "Callout under a title",
+              "options": {
+                "line": 2
+              }
+            }
+          ],
           "suffixes": [
             ".txt"
           ]

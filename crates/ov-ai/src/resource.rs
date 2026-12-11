@@ -281,6 +281,8 @@ pub fn describe_artifact(
     let backend = chosen.backend.clone();
     let schema: ModelSchema =
         contained("inspect", || backend.inspect(&artifact)).and_then(|r| r)?;
+    check_preprocessing(&d.preprocessing, &schema)?;
+    check_postprocessing(&d.postprocessing, &schema)?;
     let mut external = Vec::new();
     for file in &schema.external_files {
         let bytes = artifact.companion(file)?;
@@ -395,14 +397,31 @@ pub fn source_options() -> Json {
             "training_data": text("What it was trained on."),
             "evaluation": text("How it was evaluated."),
             "notes": text("Anything else (restrictions, attribution)."),
-            "preprocessing": {"type": "object", "description": "Pre-processing configuration (docs/inference.md, model configuration)."},
-            "postprocessing": {"type": "object", "description": "Post-processing configuration (docs/inference.md, model configuration)."},
+            "preprocessing": crate::preprocess::Preprocessing::schema(),
+            "postprocessing": crate::presets::Postprocessing::schema(),
             "backend": text("A backend id; empty: the first available one that reads the format.")
         }
     })
 }
 
 impl ov_core::ResourceSource for ModelSource {
+    fn starter(
+        &self,
+        request: &ov_core::StarterRequest<'_>,
+    ) -> Option<Result<Json, ResourceError>> {
+        let record = request
+            .value
+            .downcast_ref::<ModelValue>()
+            .and_then(|m| m.record.clone());
+        Some(match record {
+            Some(r) => crate::presets::starter(&r, request.path),
+            None => Err(ResourceError::new(
+                "model-not-described",
+                "the model has no description to test",
+            )),
+        })
+    }
+
     fn create(&self, request: &mut ov_core::SourceRequest<'_>) -> Result<Value, ResourceError> {
         let options = request.options;
         let bad = |m: String| ResourceError::new("invalid-resource-options", m);
@@ -490,6 +509,56 @@ impl ov_core::ResourceSource for ModelSource {
     }
 }
 
+/// A recorded preprocessing must be valid and name an input of the model
+/// with the rank its layout makes (ADR 0058).
+fn check_preprocessing(spec: &Json, schema: &ModelSchema) -> Result<(), InferenceError> {
+    let invalid = |m: String| InferenceError::new("invalid-preprocessing", m);
+    let Some(p) = crate::preprocess::Preprocessing::parse(spec).map_err(|e| invalid(e.message))?
+    else {
+        return Ok(());
+    };
+    let Some(input) = schema.inputs.iter().find(|i| i.name == p.input) else {
+        let names: Vec<&str> = schema.inputs.iter().map(|i| i.name.as_str()).collect();
+        return Err(invalid(format!(
+            "`input` is `{}`; the model's inputs are {}",
+            p.input,
+            names.join(", ")
+        )));
+    };
+    let rank = if p.layout.starts_with('n') { 4 } else { 3 };
+    if let Some(shape) = input.shape.as_ref().filter(|s| s.len() != rank) {
+        return Err(invalid(format!(
+            "layout {} makes a rank-{rank} tensor; input `{}` has rank {}",
+            p.layout,
+            p.input,
+            shape.len()
+        )));
+    }
+    Ok(())
+}
+
+/// A recorded postprocessing must be valid and name outputs of the model.
+fn check_postprocessing(spec: &Json, schema: &ModelSchema) -> Result<(), InferenceError> {
+    let Some(p) = crate::presets::Postprocessing::parse(spec)
+        .map_err(|e| InferenceError::new(e.code, e.message))?
+    else {
+        return Ok(());
+    };
+    for name in p.outputs.values() {
+        if !schema.outputs.iter().any(|o| &o.name == name) {
+            let names: Vec<&str> = schema.outputs.iter().map(|o| o.name.as_str()).collect();
+            return Err(InferenceError::new(
+                "invalid-postprocessing",
+                format!(
+                    "`{name}` is not an output of the model ({})",
+                    names.join(", ")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
     let version = input_text(ctx, "version")?;
@@ -524,6 +593,34 @@ fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         .with_code("model-version-mismatch"));
     }
     ctx.set_output("model", value)
+}
+
+fn preprocess(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let model = model_value(ctx)?;
+    let image: ov_core::Image = ctx.input("image")?;
+    let record = model.record.as_deref().ok_or_else(|| {
+        NodeError::invalid_input(
+            "the model was not opened from a model resource: it records no preprocessing",
+        )
+        .with_code("no-preprocessing")
+    })?;
+    let spec =
+        crate::preprocess::Preprocessing::parse(&record.preprocessing)?.ok_or_else(|| {
+            NodeError::invalid_input(format!(
+            "model {} {} records no preprocessing; describe it in its resource (the Model Manager, \
+             `ov resource create --options`)",
+            record.id, record.version
+        ))
+        .with_code("no-preprocessing")
+        })?;
+    let seen = spec.image(&image, ctx.cancellation())?;
+    let tensor = spec.tensor(&seen)?;
+    let mut map = std::collections::BTreeMap::new();
+    map.insert(spec.input.clone(), tensor.clone());
+    ctx.set_output("inputs", Value::Custom(Arc::new(crate::TensorMap(map))))?;
+    ctx.set_output("tensor", Value::Tensor(tensor))?;
+    ctx.set_output("image", Value::Image(seen))?;
+    ctx.set_output("input", Value::from(spec.input))
 }
 
 fn info(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -821,6 +918,7 @@ pub fn format() -> ResourceFormatDefinition {
                           with its external data beside it; a backend reads its schema."
                 .into(),
             options: source_options(),
+            presets: crate::presets::presets(),
         },
         Arc::new(ModelSource),
     )
@@ -1162,6 +1260,20 @@ pub(crate) fn register(r: &mut Registrar) {
             .with_output(output("sha256", "SHA-256", text(), "The model file's checksum."))
             .with_output(output("labels", "Labels", Type::list(text()), "Class names.")),
         stateless(info),
+    );
+    r.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("ai.preprocess"), "Preprocess for Model")
+            .with_description(
+                "The model's input tensor made from an image exactly as the model resource's `preprocessing` says                  (ADR 0058): crop, resize (area, bilinear or nearest; stretch, letterbox or to a height), channel                  order, scale, mean, standard deviation, padding, layout, element type and quantisation. Nothing is                  assumed: a model whose resource records no preprocessing is refused (`no-preprocessing`). The                  image output is what the model sees, placed in the source's frame, for decoders' `reference`.",
+            )
+            .with_category("AI")
+            .with_input(input("model", "Model", MODEL.into(), "The model, with its recorded preprocessing."))
+            .with_input(input("image", "Image", core_types::IMAGE.into(), "The source image."))
+            .with_output(output("inputs", "Inputs", crate::TENSOR_MAP.into(), "The model's inputs: the tensor under the recorded input name."))
+            .with_output(output("tensor", "Tensor", core_types::TENSOR.into(), "The input tensor, placed in the image's frame."))
+            .with_output(output("image", "Model Image", core_types::IMAGE.into(), "The cropped and resized image the tensor was made from, in the source's frame."))
+            .with_output(output("input", "Input Name", text(), "The model input the tensor is for.")),
+        stateless(preprocess),
     );
     r.register_agent_tool(AgentToolDefinition::new(
         "openvision.ai.model_function",

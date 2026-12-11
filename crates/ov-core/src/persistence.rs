@@ -132,10 +132,52 @@ pub struct ResourceSourceDescription {
     /// their form from it.
     #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub options: serde_json::Value,
+    /// Named sets of options an extension offers (SDK 0.11): a starting
+    /// point a person sees in full and edits, never a hidden default.
+    pub presets: Vec<SourcePreset>,
 }
 
 // JSON from serde_json holds no NaN: equality is total.
 impl Eq for ResourceSourceDescription {}
+
+/// A named set of options for a [`ResourceSource`] (SDK 0.11): for example
+/// the verified preprocessing of a model family. Applying one fills the
+/// options; what is created records the options, not the preset.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct SourcePreset {
+    /// Stable within the format (`squeezenet_caffe`).
+    pub id: String,
+    pub name: String,
+    /// What it is for and where its values come from.
+    pub description: String,
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+    pub options: serde_json::Value,
+}
+
+impl SourcePreset {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        options: serde_json::Value,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            description: description.into(),
+            options,
+        }
+    }
+}
+
+/// What [`ResourceSource::starter`] is handed: the resource as the
+/// workflow will name it, and its value.
+pub struct StarterRequest<'a> {
+    /// The resource file's path relative to the workflow (`models/x.ovmodel.json`).
+    pub path: &'a str,
+    pub value: &'a Value,
+}
 
 /// What a [`ResourceSource`] is handed: the source file's name and bytes,
 /// the options, a bounded reader of plain-named files beside the source,
@@ -160,6 +202,19 @@ pub type CompanionFiles = Arc<dyn Fn(&str) -> Result<Vec<u8>, ResourceError> + S
 /// the format's codec. Must refuse what it cannot use rather than guess.
 pub trait ResourceSource: Send + Sync {
     fn create(&self, request: &mut SourceRequest<'_>) -> Result<Value, ResourceError>;
+
+    /// A workflow (canonical JSON) that uses a resource of this format on
+    /// its own, to test it: for a model, preprocessing, inference and the
+    /// decoder its resource records (SDK 0.11). `None`: the format offers
+    /// none. It is an ordinary workflow the host validates and the person
+    /// saves and edits; it carries no permission.
+    fn starter(
+        &self,
+        request: &StarterRequest<'_>,
+    ) -> Option<Result<serde_json::Value, ResourceError>> {
+        let _ = request;
+        None
+    }
 }
 
 /// Turns values of one type into files and back. Implementations must be

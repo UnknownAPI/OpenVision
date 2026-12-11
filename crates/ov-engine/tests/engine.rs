@@ -1233,6 +1233,29 @@ mod resource_files {
             }
             Ok(Value::custom(Note(text)))
         }
+
+        /// Adds the note's length to an input; a note reading `panic`
+        /// panics.
+        fn starter(
+            &self,
+            request: &ov_core::StarterRequest<'_>,
+        ) -> Option<Result<serde_json::Value, ResourceError>> {
+            let note = request.value.downcast_ref::<Note>()?;
+            if note.0 == "panic" {
+                panic!("a starter with a bug");
+            }
+            Some(Ok(serde_json::json!({
+                "format": "openvision.workflow",
+                "format_version": 5,
+                "name": "Try a note",
+                "description": format!("Uses {}.", request.path),
+                "inputs": {"n": {"type": "core.int", "default": 1}},
+                "outputs": {"sum": {"source": {"node": "add", "port": "sum"}}},
+                "nodes": {"add": {"type": "test.add", "type_version": 1, "inputs": {
+                    "a": {"input": "n"}, "b": {"const": note.0.len() as i64}
+                }}}
+            })))
+        }
     }
 
     struct Notes {
@@ -1279,6 +1302,12 @@ mod resource_files {
                         suffixes: vec![".txt".into()],
                         description: "A text file.".into(),
                         options: serde_json::json!({"type": "object"}),
+                        presets: vec![ov_core::SourcePreset::new(
+                            "appended",
+                            "Appended",
+                            "Appends more.dat.",
+                            serde_json::json!({"append": "more.dat"}),
+                        )],
                     },
                     Arc::new(NoteSource),
                 ),
@@ -1319,6 +1348,67 @@ mod resource_files {
     /// by the format's source; the host reads the source and what it names
     /// within the size bound and beside it, contains a panic, and saves the
     /// value like an export. A preview writes nothing.
+    #[test]
+    fn a_starter_workflow_is_written_typed_and_contained() {
+        use ov_engine::{create_resource, create_starter};
+        let mut with_nodes = registry(Flaw::None, 1 << 20);
+        with_nodes.load(&super::TestExtension).unwrap();
+        let dir = folder("resource-starter");
+        std::fs::create_dir_all(dir.join("notes")).unwrap();
+        std::fs::write(dir.join("hello.txt"), "hello").unwrap();
+        let note = dir.join("notes").join("hello.note.json");
+        create_resource(
+            &with_nodes,
+            &dir.join("hello.txt"),
+            &serde_json::json!({}),
+            &note,
+            Overwrite::Refuse,
+        )
+        .unwrap();
+        let to = dir.join("try.ovflow.json");
+        create_starter(&with_nodes, &note, &to, Overwrite::Refuse).unwrap();
+        let written: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&to).unwrap()).unwrap();
+        // The host typed the output from the node and named the resource
+        // relative to the workflow.
+        assert_eq!(written["outputs"]["sum"]["type"], "core.int");
+        assert_eq!(written["description"], "Uses notes/hello.note.json.");
+        assert_eq!(written["nodes"]["add"]["inputs"]["b"]["const"], 5);
+        let again = create_starter(&with_nodes, &note, &to, Overwrite::Refuse).unwrap_err();
+        assert_eq!(again.code, "workflow-exists");
+        create_starter(&with_nodes, &note, &to, Overwrite::Replace).unwrap();
+        // Without the node the starter uses, it does not compile.
+        let bare = registry(Flaw::None, 1 << 20);
+        let e = create_starter(
+            &bare,
+            &note,
+            &dir.join("bare.ovflow.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+        assert!(e.code == "invalid-starter", "{e:?}");
+        // A panicking starter is contained.
+        std::fs::write(dir.join("panic.txt"), "panic").unwrap();
+        let bad = dir.join("notes").join("panic.note.json");
+        create_resource(
+            &with_nodes,
+            &dir.join("panic.txt"),
+            &serde_json::json!({}),
+            &bad,
+            Overwrite::Refuse,
+        )
+        .unwrap();
+        let e = create_starter(
+            &with_nodes,
+            &bad,
+            &dir.join("panic.ovflow.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+        assert_eq!(e.code, "extension-panicked");
+        assert!(!dir.join("panic.ovflow.json").exists());
+    }
+
     #[test]
     fn a_resource_is_created_from_a_source_file() {
         use ov_engine::{create_resource, preview_resource};

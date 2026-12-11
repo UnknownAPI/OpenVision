@@ -2453,6 +2453,24 @@ fn an_agent_creates_a_model_resource_from_a_model_file() {
         json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": {"id": "Not An Id", "version": "1"}}),
     );
     assert_eq!(bad.code, "invalid-model-id");
+    // Presets are listed with the source (SDK 0.11); a model resource with
+    // no postprocessing has no decoder for a starter workflow.
+    let presets: Vec<&str> = model["format"]["source"]["presets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        presets.contains(&"imagenet_caffe") && presets.contains(&"ppocr_recognition"),
+        "{presets:?}"
+    );
+    let starter = fail(
+        &mut s,
+        "create_starter_workflow",
+        json!({"resource": "inference/store/affine.ovmodel.json", "path": "inference/store/try.ovflow.json"}),
+    );
+    assert_eq!(starter.code, "no-postprocessing");
     let mut reader = service(&root, Permission::Read);
     call(
         &mut reader,

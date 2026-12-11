@@ -177,6 +177,31 @@ pub fn parse_callout(text: &str) -> Result<Value, ResourceError> {
 }
 
 impl ResourceSource for CalloutSource {
+    /// SDK 0.11: a workflow that checks a measured value against the
+    /// tolerance, to try a tolerance file on its own. Output types are left
+    /// to the host, which reads them from the nodes' definitions.
+    fn starter(
+        &self,
+        request: &ov_core::StarterRequest<'_>,
+    ) -> Option<Result<serde_json::Value, ResourceError>> {
+        Some(Ok(json!({
+            "format": "openvision.workflow",
+            "format_version": 5,
+            "name": "Check a value against a tolerance",
+            "description": "Whether a measured value lies within the tolerance file's limits.",
+            "inputs": {"measured": {"type": "core.float", "description": "The measured value.", "default": 0.0}},
+            "outputs": {
+                "within": {"description": "The value lies within the limits.", "source": {"node": "check", "port": "result"}},
+                "deviation": {"description": "Signed deviation from the nominal.", "source": {"node": "deviation", "port": "result"}}
+            },
+            "nodes": {
+                "load": {"type": "example.tolerance.load", "type_version": 1, "inputs": {"path": {"const": request.path}}},
+                "check": {"type": "std.value.identity", "type_version": 1, "inputs": {"value": {"expression": "example.within(@measured, example.limits($load.tolerance, 0.0))"}}},
+                "deviation": {"type": "std.value.identity", "type_version": 1, "inputs": {"value": {"expression": "example.deviation(@measured, $load.tolerance)"}}}
+            }
+        })))
+    }
+
     fn create(&self, request: &mut SourceRequest<'_>) -> Result<Value, ResourceError> {
         let line = match request.options.get("line") {
             None | Some(serde_json::Value::Null) => 1,
@@ -225,6 +250,14 @@ fn format() -> ResourceFormatDefinition {
                              "description": "The line of the file holding the callout."}
                 }
             }),
+            // SDK 0.11: named option sets, shown in full where a resource
+            // is created.
+            presets: vec![ov_core::SourcePreset::new(
+                "second_line",
+                "Callout under a title",
+                "A drawing note whose first line is a title and whose second holds the callout.",
+                json!({"line": 2}),
+            )],
         },
         Arc::new(CalloutSource),
     )

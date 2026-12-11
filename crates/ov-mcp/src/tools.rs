@@ -372,6 +372,24 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 ),
             )
         },
+        ToolSpec {
+            destructive: true,
+            ..spec(
+                "create_starter_workflow",
+                "Write the starter workflow of a resource",
+                Permission::Write,
+                false,
+                "Writes the starter workflow of a resource file under a root to `path` (`*.ovflow.json`, under a root): an ordinary workflow its format offers to try the resource on its own (SDK 0.11, ADR 0058). For a model resource: `ai.model.open` pinned to its version and checksum, `ai.preprocess` with the preprocessing the resource records, `ai.infer`, and the decoder its postprocessing names; input `image_path`. It is checked against the registry first; an existing workflow is refused (`workflow-exists`) unless `overwrite` is true. Codes: `no-starter`, `no-preprocessing`, `no-postprocessing`, `invalid-starter`. Same operation as `ov resource starter` and the Model Manager's Test. Open it with `open_workflow` and run it with `run_workflow`.",
+                object(
+                    json!({
+                        "resource": {"type": "string"},
+                        "path": {"type": "string"},
+                        "overwrite": {"type": "boolean"}
+                    }),
+                    &["resource", "path"],
+                ),
+            )
+        },
         spec(
             "inspect_resource",
             "Inspect a resource file",

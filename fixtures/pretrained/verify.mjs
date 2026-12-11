@@ -647,7 +647,81 @@ function ocr() {
   report.ocr = rows;
 }
 
-const tasks = { classification, detection, segmentation, ocr };
+// ---------------------------------------------------------------- presets
+
+/** Creates a model resource from a preset (`ov resource create --preset`) and writes its starter. */
+function presetStarter(name, source, preset, options) {
+  const dir = join(work, 'presets', name);
+  mkdirSync(join(dir, 'models'), { recursive: true });
+  const resource = join(dir, 'models', `${name}.ovmodel.json`);
+  run(ov, ['resource', 'create', source, '--to', resource, '--preset', preset, '--overwrite', '--json', '--options', JSON.stringify(options)]);
+  const workflow = join(dir, `try_${name}.ovflow.json`);
+  run(ov, ['resource', 'starter', resource, '--to', workflow, '--overwrite', '--json']);
+  return workflow;
+}
+
+// The presets of openvision.model (ADR 0058) hold the conventions verified
+// above; their starter workflows must give the verified results.
+function presets() {
+  const task = 'presets';
+  const photo = (file) => join(cache, 'images-cc0', file);
+  const squeeze = presetStarter('squeezenet', join(cache, 'squeezenet1.0-12', 'data', 'squeezenet1.0-12', 'squeezenet1.0-12.onnx'), 'imagenet_caffe', {
+    id: 'onnx_model_zoo.squeezenet1_0', version: '1.0.0', labels_file: 'synset.txt',
+  });
+  const verifiedClassify = join(here, 'workflows', 'classify_squeezenet.ovflow.json');
+  const f32 = join(cache, 'resources', 'squeezenet', '1.0.0', 'squeezenet.ovmodel.json');
+  for (const image of IMAGES) {
+    const ours = runWorkflow(squeeze, { image_path: photo(image.file) }).outputs;
+    const verified = runWorkflow(verifiedClassify, { image_path: photo(image.file), crop: Math.min(image.width, image.height), model_path: f32 }).outputs;
+    const a = ours.classes.value.items.map(fields).map((c) => `${c.class_id}:${c.score.toFixed(6)}`);
+    const b = verified.top5.value.items.map(fields).map((c) => `${c.class_id}:${c.score.toFixed(6)}`);
+    check(task, `imagenet_caffe starter equals the verified classification on ${image.file}`, a.join() === b.join(), { preset: a, verified: b });
+  }
+  const ssdDir = join(cache, 'ssd_mobilenet_v1_12', 'data', 'ssd_mobilenet_v1_12');
+  const ssd = presetStarter('ssd', join(ssdDir, 'ssd_mobilenet_v1_12.onnx'), 'ssd_tensorflow', {
+    id: 'onnx_model_zoo.ssd_mobilenet_v1', version: '1.0.0', labels_file: 'coco_labels.txt',
+  });
+  const verifiedDetect = join(here, 'workflows', 'detect_ssd.ovflow.json');
+  const ssdResource = join(cache, 'resources', 'ssd_mobilenet-f32', '1.0.0', 'ssd_mobilenet.ovmodel.json');
+  for (const image of IMAGES) {
+    const key = (d) => `${d.label} ${d.score.toFixed(5)} [${boxOf(d).map((v) => v.toFixed(2)).join(',')}]`;
+    const a = runWorkflow(ssd, { image_path: photo(image.file) }).outputs.detections.value.items.map(fields).map(key);
+    const b = runWorkflow(verifiedDetect, { image_path: photo(image.file), model_path: ssdResource, min_score: 0.5 }).outputs.detections.value.items.map(fields).map(key);
+    check(task, `ssd_tensorflow starter (yxyx, normalised, no second NMS) equals the verified detection on ${image.file}`, a.join() === b.join(), { preset: a, verified: b });
+  }
+  const fcnDir = join(cache, 'fcn-resnet50-12', 'data', 'fcn-resnet50-12');
+  const fcn = presetStarter('fcn', join(fcnDir, 'fcn-resnet50-12.onnx'), 'fcn_torchvision', {
+    id: 'onnx_model_zoo.fcn_resnet50', version: '1.0.0', labels_file: 'voc_classes.txt',
+  });
+  const verifiedSegment = join(here, 'workflows', 'segment_fcn.ovflow.json');
+  for (const image of IMAGES.filter((i) => SEGMENT[i.file].height === 360)) {
+    const a = runWorkflow(fcn, { image_path: photo(image.file) }).outputs.cells.value.items;
+    const b = runWorkflow(verifiedSegment, { image_path: photo(image.file), width: 480, height: 360, class: SEGMENT[image.file].class, model_path: join(cache, 'resources', 'fcn-f32', '1.0.0', 'fcn.ovmodel.json') }).outputs.cells.value.items;
+    check(task, `fcn_torchvision starter equals the verified class areas on ${image.file}`, a.join() === b.join(), { preset: a, verified: b });
+  }
+  const ocrDir = join(cache, 'en_PP-OCRv5_mobile_rec');
+  const ocrSource = join(work, 'presets', 'ppocr-source');
+  mkdirSync(ocrSource, { recursive: true });
+  copyFileSync(join(ocrDir, 'inference.onnx'), join(ocrSource, 'inference.onnx'));
+  writeFileSync(join(ocrSource, 'dict.txt'), ppocrDictionary(join(ocrDir, 'inference.yml')).join('\n') + '\n');
+  const ocrStarter = presetStarter('ppocr', join(ocrSource, 'inference.onnx'), 'ppocr_recognition', {
+    id: 'paddleocr.en_ppocrv5_mobile_rec', version: '5.0.0', labels_file: 'dict.txt',
+  });
+  const lines = JSON.parse(readFileSync(join(cache, 'text-lines', 'truth.json'), 'utf8').replace(/^\uFEFF/, ''));
+  const verifiedRead = join(here, 'workflows', 'read_ppocr.ovflow.json');
+  const ppocrResource = join(cache, 'resources', 'ppocr', '5.0.0', 'ppocr_rec.ovmodel.json');
+  let same = 0;
+  const differing = [];
+  for (const line of lines) {
+    const a = runWorkflow(ocrStarter, { image_path: join(cache, 'text-lines', line.file) }).outputs.text.value;
+    const b = runWorkflow(verifiedRead, { image_path: join(cache, 'text-lines', line.file), model_path: ppocrResource }).outputs.text.value;
+    if (a === b) same++;
+    else differing.push(`${line.file}: "${a}" vs "${b}"`);
+  }
+  check(task, 'ppocr_recognition starter reads every line as the verified workflow', same === lines.length, { same, of: lines.length, differing });
+}
+
+const tasks = { classification, detection, segmentation, ocr, presets };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {

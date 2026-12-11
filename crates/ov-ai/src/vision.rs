@@ -316,7 +316,14 @@ fn ctc(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         }
     };
     let alphabet: std::sync::Arc<str> = ctx.input("alphabet")?;
-    let chars: Vec<char> = alphabet.chars().collect();
+    // One token per class after the blank: the alphabet's characters, or
+    // else the listed characters (a model's labels) and the trailing ones.
+    let mut chars: Vec<String> = alphabet.chars().map(String::from).collect();
+    if chars.is_empty() {
+        chars = crate::strings(ctx, "characters")?;
+        let trailing: std::sync::Arc<str> = ctx.input("trailing")?;
+        chars.extend(trailing.chars().map(String::from));
+    }
     let blank: i64 = ctx.input("blank")?;
     let blank = usize::try_from(blank)
         .ok()
@@ -360,7 +367,7 @@ fn ctc(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         if best != blank && previous != Some(best) {
             // Classes after the blank are shifted by one.
             let index = if best > blank { best - 1 } else { best };
-            text.push(chars[index]);
+            text.push_str(&chars[index]);
             positions.push(Value::Int(step as i64));
             sum += row[best];
         }
@@ -676,12 +683,36 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             )
             .with_category("AI/Results")
             .with_input(input("scores", "Scores", tensor(), "[T, C]."))
-            .with_input(input(
-                "alphabet",
-                "Alphabet",
-                core_types::STRING.into(),
-                "The characters of classes other than the blank, in order.",
-            ))
+            .with_input(
+                input(
+                    "alphabet",
+                    "Alphabet",
+                    core_types::STRING.into(),
+                    "The characters of classes other than the blank, in order. Empty: Characters \
+                     and Trailing.",
+                )
+                .with_default(Literal::String(String::new())),
+            )
+            .with_input(
+                input(
+                    "characters",
+                    "Characters",
+                    Type::list(core_types::STRING.into()),
+                    "Used when Alphabet is empty: the text of each class after the blank, in order \
+                     (a model's labels, as its resource records them).",
+                )
+                .with_default(Literal::List(Vec::new())),
+            )
+            .with_input(
+                input(
+                    "trailing",
+                    "Trailing",
+                    core_types::STRING.into(),
+                    "Used with Characters: characters of the classes after the listed ones, one \
+                     each (PaddleOCR adds a space after its dictionary).",
+                )
+                .with_default(Literal::String(String::new())),
+            )
             .with_input(
                 input(
                     "blank",

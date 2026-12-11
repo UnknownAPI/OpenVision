@@ -87,6 +87,7 @@ fn convert(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         .map(|r| {
             let (x0, y0, x1, y1) = match format.as_str() {
                 "xywh" => (r[0], r[1], r[0] + r[2], r[1] + r[3]),
+                "yxyx" => (r[1], r[0], r[3], r[2]),
                 "cxcywh" => (
                     r[0] - r[2] / 2.0,
                     r[1] - r[3] / 2.0,
@@ -353,6 +354,10 @@ pub(crate) fn register(r: &mut Registrar) {
             variant("xyxy", "Left, top, right, bottom."),
             variant("xywh", "Left, top, width, height."),
             variant("cxcywh", "Centre x, centre y, width, height."),
+            variant(
+                "yxyx",
+                "Top, left, bottom, right (TensorFlow's object detection models).",
+            ),
         ],
     ));
     let input = |id: &'static str, name: &str, ty: Type, d: &str| {

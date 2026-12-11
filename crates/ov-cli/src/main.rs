@@ -278,7 +278,26 @@ enum ResourceAction {
         /// The format to preview with --dry-run when there is no --to.
         #[arg(long)]
         format: Option<String>,
+        /// Start from a preset of the format's source (`ov resource formats
+        /// --json` lists them); --options values replace the preset's.
+        #[arg(long)]
+        preset: Option<String>,
         /// Replace files that exist.
+        #[arg(long)]
+        overwrite: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Write the starter workflow of a resource: an ordinary workflow that
+    /// tries it on its own (for a model: its preprocessing, inference and
+    /// decoder, ADR 0058). Run it with `ov run`.
+    Starter {
+        /// The resource file (`part.ovmodel.json`).
+        resource: PathBuf,
+        /// The workflow to write (`try_part.ovflow.json`).
+        #[arg(long)]
+        to: PathBuf,
+        /// Replace the workflow if it exists.
         #[arg(long)]
         overwrite: bool,
         #[arg(long)]
@@ -401,6 +420,7 @@ impl Command {
                     ResourceAction::Export { json, .. }
                     | ResourceAction::Inspect { json, .. }
                     | ResourceAction::Create { json, .. }
+                    | ResourceAction::Starter { json, .. }
                     | ResourceAction::Formats { json },
             } => *json,
             Command::Migrate { .. } => false,
@@ -625,6 +645,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
                 options_file,
                 dry_run,
                 format,
+                preset,
                 overwrite,
                 json,
             } => {
@@ -638,12 +659,43 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
                     })?,
                     (None, None) => "{}".into(),
                 };
-                let options: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
+                let mut options: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
                     Failure::new(
                         "invalid-resource-options",
                         format!("the options are not JSON: {e}"),
                     )
                 })?;
+                if let Some(id) = preset {
+                    let definition = match &format {
+                        Some(f) => ov_engine::format_by_id(&registry, f),
+                        None => ov_engine::format_for_path(&registry, &to),
+                    }
+                    .map_err(|e| Failure::new(e.code, e.message))?;
+                    let presets = definition
+                        .format
+                        .source
+                        .as_ref()
+                        .map(|s| s.presets.clone())
+                        .unwrap_or_default();
+                    let chosen = presets.iter().find(|p| p.id == id).ok_or_else(|| {
+                        let ids: Vec<&str> = presets.iter().map(|p| p.id.as_str()).collect();
+                        Failure::new(
+                            "unknown-preset",
+                            format!(
+                                "{} has no preset `{id}` (presets: {})",
+                                definition.format.format,
+                                ids.join(", ")
+                            ),
+                        )
+                    })?;
+                    let mut merged = chosen.options.clone();
+                    if let (Some(m), Some(o)) = (merged.as_object_mut(), options.as_object()) {
+                        for (k, v) in o {
+                            m.insert(k.clone(), v.clone());
+                        }
+                    }
+                    options = merged;
+                }
                 if dry_run {
                     let format = match format {
                         Some(f) => f,
@@ -678,6 +730,29 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
                     print_json("openvision.resource-create", &info)?;
                 } else {
                     describe_resource("created", &info);
+                }
+                Ok(ExitCode::SUCCESS)
+            }
+            ResourceAction::Starter {
+                resource,
+                to,
+                overwrite,
+                json,
+            } => {
+                let overwrite = if overwrite {
+                    ov_engine::Overwrite::Replace
+                } else {
+                    ov_engine::Overwrite::Refuse
+                };
+                let written = ov_engine::create_starter(&registry, &resource, &to, overwrite)
+                    .map_err(|e| Failure::new(e.code, e.message))?;
+                if json {
+                    print_json(
+                        "openvision.resource-starter",
+                        &serde_json::json!({ "workflow": written }),
+                    )?;
+                } else {
+                    eprintln!("wrote {}", written.display());
                 }
                 Ok(ExitCode::SUCCESS)
             }

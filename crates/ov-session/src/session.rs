@@ -2483,6 +2483,30 @@ impl Session {
         .map_err(SessionError::Resource)
     }
 
+    /// Writes the starter workflow of the resource at `resource` to `to`
+    /// (SDK 0.11, ADR 0058): an ordinary workflow that tries the resource
+    /// on its own (for a model: preprocessing, inference and its decoder),
+    /// naming the resource relative to `to`. It is checked against the
+    /// registry first; an existing `to` is replaced only with
+    /// [`ov_engine::Overwrite::Replace`]. The document is not changed.
+    ///
+    /// Codes: `workflow-exists`, `invalid-starter` and those of
+    /// [`ov_engine::starter_workflow`].
+    pub fn create_starter(
+        &self,
+        resource: &Path,
+        to: &Path,
+        overwrite: ov_engine::Overwrite,
+    ) -> Result<PathBuf, SessionError> {
+        ov_engine::create_starter(
+            &self.registry,
+            &self.document_path(resource),
+            &self.document_path(to),
+            overwrite,
+        )
+        .map_err(SessionError::Resource)
+    }
+
     /// Reads and checks a resource file completely and describes it.
     pub fn inspect_resource(&self, path: &Path) -> Result<ov_engine::ResourceInfo, SessionError> {
         ov_engine::inspect_resource(&self.registry, &self.document_path(path))

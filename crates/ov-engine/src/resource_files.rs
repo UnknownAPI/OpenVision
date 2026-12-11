@@ -464,3 +464,180 @@ pub fn create_resource(
     let value = create_value(registry, definition, source, options)?;
     export_resource(registry, &value, path, overwrite)
 }
+
+/// The starter workflow of the resource at `resource` (SDK 0.11, ADR
+/// 0058): an ordinary workflow the format's source offers to try the
+/// resource on its own, naming it `relative` (its path as the workflow
+/// will refer to it). Outputs the source left untyped get the type of the
+/// node output they publish, from the registry. Nothing is written.
+///
+/// Codes: `no-starter`, `extension-panicked`, the format's and the
+/// source's own, and those of reading the resource.
+pub fn starter_workflow(
+    registry: &Registry,
+    resource: &Path,
+    relative: &str,
+) -> Result<serde_json::Value, ResourceError> {
+    let definition = format_for_path(registry, resource)?;
+    let read = ov_core::read_resource(definition, resource)?;
+    let no_starter = || {
+        ResourceError::new(
+            "no-starter",
+            format!(
+                "{} resources offer no starter workflow",
+                definition.format.format
+            ),
+        )
+    };
+    let source = definition.source.as_ref().ok_or_else(no_starter)?;
+    let request = ov_core::StarterRequest {
+        path: relative,
+        value: &read.value,
+    };
+    let mut workflow =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source.starter(&request)))
+            .map_err(|_| {
+                ResourceError::new(
+                    "extension-panicked",
+                    format!(
+                        "the starter of {} panicked; the extension has a bug",
+                        definition.format.format
+                    ),
+                )
+            })?
+            .ok_or_else(no_starter)??;
+    complete_output_types(registry, &mut workflow)?;
+    Ok(workflow)
+}
+
+/// Gives every output without a `type` the type of the node output it
+/// publishes, as the compiler resolves it (generic nodes included).
+fn complete_output_types(
+    registry: &Registry,
+    workflow: &mut serde_json::Value,
+) -> Result<(), ResourceError> {
+    let invalid = |m: String| ResourceError::new("invalid-starter", m);
+    let Some(outputs) = workflow
+        .get("outputs")
+        .and_then(serde_json::Value::as_object)
+    else {
+        return Ok(());
+    };
+    let untyped: Vec<(String, String, String)> = outputs
+        .iter()
+        .filter(|(_, o)| o.get("type").is_none())
+        .map(|(name, o)| {
+            let field = |k: &str| {
+                o.get("source")
+                    .and_then(|s| s.get(k))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            (name.clone(), field("node"), field("port"))
+        })
+        .collect();
+    if untyped.is_empty() {
+        return Ok(());
+    }
+    // Compile the workflow without the untyped outputs to resolve types.
+    let mut probe = workflow.clone();
+    if let Some(o) = probe
+        .get_mut("outputs")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        o.retain(|_, v| v.get("type").is_some());
+    }
+    let parsed = crate::Workflow::from_json(&probe.to_string())
+        .map_err(|e| invalid(format!("the starter is not a workflow: {e}")))?;
+    let compiled = crate::compile(&parsed, registry);
+    for (name, node, port) in untyped {
+        let ty = ov_core::NodeId::new(&node)
+            .ok()
+            .and_then(|id| compiled.node_types.get(&id))
+            .and_then(|t| {
+                t.outputs
+                    .iter()
+                    .find(|(p, _)| p.as_str() == port)
+                    .map(|(_, ty)| ty.clone())
+            })
+            .ok_or_else(|| {
+                invalid(format!(
+                    "output `{name}` publishes `{node}.{port}`, whose type is not known"
+                ))
+            })?;
+        let ty = serde_json::to_value(&ty).map_err(|e| invalid(e.to_string()))?;
+        if let Some(o) = workflow
+            .get_mut("outputs")
+            .and_then(|o| o.get_mut(&name))
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            o.insert("type".into(), ty);
+        }
+    }
+    Ok(())
+}
+
+/// Writes the starter workflow of `resource` to `to` ([`starter_workflow`]),
+/// naming the resource relative to `to`'s folder. It must compile against
+/// the registry; an existing `to` is replaced only with
+/// [`Overwrite::Replace`]. Written with [`crate::write_replacing`].
+///
+/// Codes: `workflow-exists`, `invalid-starter`, `resource-unwritable`
+/// and those of [`starter_workflow`].
+pub fn create_starter(
+    registry: &Registry,
+    resource: &Path,
+    to: &Path,
+    overwrite: Overwrite,
+) -> Result<std::path::PathBuf, ResourceError> {
+    let fail = |code: &'static str, m: String| ResourceError::new(code, m);
+    let relative = relative_path(to.parent().unwrap_or(Path::new("")), resource);
+    let workflow = starter_workflow(registry, resource, &relative)?;
+    let text = serde_json::to_string_pretty(&workflow)
+        .map_err(|e| fail("invalid-starter", e.to_string()))?;
+    let parsed = crate::Workflow::from_json(&text).map_err(|e| {
+        fail(
+            "invalid-starter",
+            format!("the starter is not a workflow: {e}"),
+        )
+    })?;
+    let compiled = crate::compile(&parsed, registry);
+    if let Some(d) = compiled.diagnostics.iter().find(|d| d.is_error()) {
+        return Err(fail(
+            "invalid-starter",
+            format!("the starter does not compile: {}: {}", d.code, d.message),
+        ));
+    }
+    if overwrite == Overwrite::Refuse && to.exists() {
+        return Err(fail(
+            "workflow-exists",
+            format!("`{}` exists; replace it explicitly", to.display()),
+        ));
+    }
+    crate::write_replacing(to, &(text + "\n")).map_err(|e| {
+        fail(
+            "resource-unwritable",
+            format!("cannot write `{}`: {e}", to.display()),
+        )
+    })?;
+    Ok(to.to_path_buf())
+}
+
+/// `target` relative to the folder `base`, with `/`; absolute when they
+/// share no prefix (another drive).
+fn relative_path(base: &Path, target: &Path) -> String {
+    let base: Vec<_> = base.components().collect();
+    let parts: Vec<_> = target.components().collect();
+    let common = base.iter().zip(&parts).take_while(|(a, b)| a == b).count();
+    if common == 0 {
+        return target.to_string_lossy().replace('\\', "/");
+    }
+    let mut out: Vec<String> = vec!["..".to_string(); base.len() - common];
+    out.extend(
+        parts[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().to_string()),
+    );
+    out.join("/")
+}

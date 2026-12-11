@@ -247,6 +247,12 @@ Resource files (ADR 0042, ADR 0057; `ov resource …`, MCP `export_resource`, `i
 | `wrong-resource-format` | replace | the new file is of a format the node does not load |
 | `invalid-model-id`, `invalid-model-version`, `invalid-model-task`, `invalid-configuration` | create (`openvision.model`), `ai.model.describe` | the model's id, version, task or pre/postprocessing configuration is not valid |
 | `invalid-callout` | create (`example.tolerance`) | the example extension's source line is not a callout like `12.5 +0.1 -0.05` |
+| `invalid-preprocessing`, `invalid-postprocessing` | create (`openvision.model`), `ai.model.describe` | the recorded preprocessing or postprocessing has an unknown field, a value out of range, or names an input or output the model does not have (ADR 0058) |
+| `no-starter` | starter | the resource's format offers no starter workflow |
+| `no-preprocessing`, `no-postprocessing` | starter (`openvision.model`), `ai.preprocess` | the model resource records no preprocessing, or no decoder to try it with |
+| `invalid-starter` | starter | the starter workflow does not parse or compile against the registry (nothing is written) |
+| `workflow-exists` | starter | the workflow file exists and replacing it was not asked for |
+| `unknown-preset` | `ov resource create --preset` | the format's source has no preset of that id |
 
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |

@@ -37,6 +37,8 @@ pub const DEVICE_POLICY: TypeId = TypeId::from_static("ai.device_policy");
 pub mod anomaly;
 pub mod overlay;
 pub mod post;
+pub mod preprocess;
+pub mod presets;
 pub mod resource;
 pub mod segment;
 pub mod tasks;
