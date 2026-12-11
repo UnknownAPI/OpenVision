@@ -21400,6 +21400,11 @@
           "description": "Weighted between the four nearest pixels. For images and continuous fields.",
           "display_name": "Bilinear",
           "id": "bilinear"
+        },
+        {
+          "description": "The mean of the source pixels a result pixel covers, weighted by coverage: no aliasing when an image is made smaller (as models are trained with). Bilinear along an axis that grows. Resizing and letterboxing only.",
+          "display_name": "Area",
+          "id": "area"
         }
       ]
     },

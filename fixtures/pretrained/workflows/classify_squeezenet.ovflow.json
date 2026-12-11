@@ -1,0 +1,405 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Classify with SqueezeNet",
+  "description": "ImageNet classification with a pretrained SqueezeNet 1.0 model resource (fixtures/pretrained): a centred square crop, an antialiased (area) resize to 224×224, CHW with the channel order, scale, mean and standard deviation as inputs (by default the Caffe convention the model was trained with: BGR, 0–255, mean [104, 117, 123]), inference, and the top five classes with the model's own labels. The model ends with Softmax: its scores are the model's probabilities, not calibrated ones.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The photograph.",
+      "default": "../cache/images-cc0/golden_retrievers.jpg"
+    },
+    "crop": {
+      "type": "core.int",
+      "description": "Side of the centred square crop, in pixels (the image's shorter side).",
+      "default": 3036
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The model resource.",
+      "default": "../cache/resources/squeezenet/1.0.0/squeezenet.ovmodel.json"
+    },
+    "channels": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.int"
+        ]
+      },
+      "description": "Input channel order as indices of R, G, B ([2, 1, 0]: BGR, the Caffe convention).",
+      "default": [
+        2,
+        1,
+        0
+      ]
+    },
+    "scale": {
+      "type": "core.float",
+      "description": "Factor applied to 0–255 values before the mean is subtracted.",
+      "default": 1
+    },
+    "mean": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Mean per input channel, after scaling.",
+      "default": [
+        104,
+        117,
+        123
+      ]
+    },
+    "std": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Standard deviation per input channel, after scaling.",
+      "default": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "outputs": {
+    "top5": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.class_score"
+        ]
+      },
+      "description": "The five best classes.",
+      "source": {
+        "node": "classify",
+        "port": "classes"
+      }
+    },
+    "label": {
+      "type": "core.string",
+      "description": "The best class.",
+      "source": {
+        "node": "classify",
+        "port": "label"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "Its probability under the model.",
+      "source": {
+        "node": "classify",
+        "port": "score"
+      }
+    },
+    "model_version": {
+      "type": "core.string",
+      "description": "The model version that ran.",
+      "source": {
+        "node": "info",
+        "port": "version"
+      }
+    },
+    "decoded": {
+      "type": "core.tensor",
+      "description": "The decoded image, u8 [H, W, 3] (for an independent preprocessing reference).",
+      "source": {
+        "node": "decoded",
+        "port": "tensor"
+      }
+    },
+    "pixels": {
+      "type": "core.tensor",
+      "description": "The model input, f32 [1, 3, 224, 224].",
+      "source": {
+        "node": "normalized",
+        "port": "tensor"
+      }
+    },
+    "probabilities": {
+      "type": "core.tensor",
+      "description": "The model output, f32 [1, 1000, 1, 1].",
+      "source": {
+        "node": "probs",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "decoded": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        }
+      }
+    },
+    "square": {
+      "type": "std.image.center_crop",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "input": "crop"
+        },
+        "height": {
+          "input": "crop"
+        }
+      }
+    },
+    "small": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "square",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 224
+        },
+        "height": {
+          "const": 224
+        },
+        "interpolation": {
+          "const": "area"
+        }
+      }
+    },
+    "chw": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "ordered",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "input": "scale"
+        }
+      }
+    },
+    "normalized": {
+      "type": "std.tensor.normalize",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        },
+        "mean": {
+          "input": "mean"
+        },
+        "std": {
+          "input": "std"
+        },
+        "axis": {
+          "const": 1
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "data_0"
+        },
+        "tensor": {
+          "connection": {
+            "node": "normalized",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "probs": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "softmaxout_1"
+        }
+      }
+    },
+    "flat": {
+      "type": "std.tensor.reshape",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "probs",
+            "port": "tensor"
+          }
+        },
+        "shape": {
+          "const": [
+            1,
+            1000
+          ]
+        }
+      }
+    },
+    "classify": {
+      "type": "ai.classify",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "flat",
+            "port": "tensor"
+          }
+        },
+        "labels": {
+          "connection": {
+            "node": "info",
+            "port": "labels"
+          }
+        },
+        "activation": {
+          "const": "none"
+        },
+        "score_kind": {
+          "const": "probability"
+        },
+        "top_k": {
+          "const": 5
+        }
+      }
+    },
+    "ordered": {
+      "type": "std.tensor.gather",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "chw",
+            "port": "tensor"
+          }
+        },
+        "axis": {
+          "const": 1
+        },
+        "indices": {
+          "input": "channels"
+        }
+      }
+    }
+  }
+}

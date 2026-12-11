@@ -112,6 +112,21 @@ Unlicense, BSD-3-Clause (encoding_rs data), Unicode-3.0 (unicode-ident) and
 BSL-1.0 (ryu, alternatively Apache-2.0) — all compatible with Apache-2.0
 (checked with `cargo metadata` on 2026-12-10).
 
+Development tools outside the workspace (never a dependency of OpenVision,
+never in a distributed binary):
+
+| Tool | Used by | Why | Licence |
+| --- | --- | --- | --- |
+| tract-onnx =0.23.11, anyhow 1 (`tools/tract-reference`, its own workspace and `Cargo.lock`) | `fixtures/pretrained/verify.mjs` | an ONNX implementation independent of ONNX Runtime, the reference for the pretrained verification (M6.5) | MIT OR Apache-2.0 |
+
+`tools/tract-reference` brings 122 crates, all under MIT, Apache-2.0, their
+alternatives, `Unlicense OR MIT`, `Zlib`, `BlueOak-1.0.0 OR MIT OR
+Apache-2.0`, `MIT OR Apache-2.0 OR LGPL-2.1-or-later` (used under MIT or
+Apache-2.0) or `(MIT OR Apache-2.0) AND Unicode-3.0` (`cargo metadata`,
+2026-12-11). The pretrained models and photographs it is run on are fetched
+on purpose by `fixtures/pretrained/fetch.mjs` and never committed; their
+licences are in `fixtures/pretrained/manifest.json`.
+
 Native libraries of a build with OpenCV (`native/opencv/vcpkg.json`, linked
 statically; a distributed binary carries their notices, docs/opencv.md):
 

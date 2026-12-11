@@ -1,0 +1,16 @@
+# Development tool, not part of OpenVision: runs an ONNX model with tract,
+# an ONNX implementation independent of ONNX Runtime, to obtain reference
+# outputs for the pretrained-model verification (fixtures/pretrained). Its
+# own workspace, so that nothing in the product depends on it.
+[package]
+name = "tract-reference"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+tract-onnx = "=0.23.11"
