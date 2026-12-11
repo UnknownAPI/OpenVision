@@ -264,3 +264,53 @@ fn a_starter_workflow_tries_a_resource_on_its_own() {
     assert_eq!(code(&none), "no-postprocessing");
     assert!(!dir.join("try_affine.ovflow.json").exists());
 }
+
+#[test]
+fn a_model_file_in_the_resource_folder_becomes_its_companion_unchanged() {
+    let dir = project("in-place");
+    let s = session();
+    let folder = dir.join("models").join("1.0.0");
+    for file in ["affine.exmodel.json", "bias.npy"] {
+        std::fs::copy(dir.join(file), folder.join(file)).unwrap();
+    }
+    // The source is the companion itself: identical, so no conflict.
+    let info = s
+        .create_resource(
+            &folder.join("affine.exmodel.json"),
+            &options("1.0.0"),
+            &folder.join("affine.ovmodel.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap();
+    assert_eq!(info.files.len(), 3, "{info:?}");
+    assert_eq!(
+        std::fs::read(folder.join("bias.npy")).unwrap(),
+        std::fs::read(dir.join("bias.npy")).unwrap()
+    );
+    // A file of the same name with other content is still a conflict, and
+    // so is the main file.
+    let other = dir.join("models").join("2.0.0");
+    std::fs::write(other.join("bias.npy"), b"not the bias").unwrap();
+    let refused = s
+        .create_resource(
+            &dir.join("affine.exmodel.json"),
+            &options("2.0.0"),
+            &other.join("affine.ovmodel.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+    assert_eq!(code(&refused), "resource-exists");
+    assert_eq!(
+        std::fs::read(other.join("bias.npy")).unwrap(),
+        b"not the bias"
+    );
+    let again = s
+        .create_resource(
+            &folder.join("affine.exmodel.json"),
+            &options("1.0.0"),
+            &folder.join("affine.ovmodel.json"),
+            Overwrite::Refuse,
+        )
+        .unwrap_err();
+    assert_eq!(code(&again), "resource-exists");
+}

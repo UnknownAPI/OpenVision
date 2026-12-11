@@ -233,6 +233,12 @@ export interface Backend {
   previewResource(format: string, source: string, options: Record<string, unknown>): Promise<ResourceSummary>;
   /** Creates a resource from a source file and saves it; existing files are refused (`resource-exists`) unless `overwrite`. */
   createResource(source: string, options: Record<string, unknown>, path: string, overwrite: boolean): Promise<ResourceInfo>;
+  /**
+   * Writes the starter workflow of a resource file to `to` (ADR 0058) and
+   * returns its path; an existing workflow is refused (`workflow-exists`)
+   * unless `overwrite`.
+   */
+  createStarter(resource: string, to: string, overwrite: boolean): Promise<string>;
   /** The resource files the document's loader nodes read, checked now. */
   resourceUses(): Promise<ResourceUse[]>;
   /** The commands that make a loader node read another resource file (not applied). */

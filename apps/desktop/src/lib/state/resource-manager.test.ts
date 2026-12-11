@@ -39,10 +39,28 @@ const MODEL: CatalogResourceFormat = {
         version: { type: 'string' },
         task: { type: 'string', enum: ['classification', 'detection', 'custom'] },
         labels: { type: 'array', items: { type: 'string' } },
-        preprocessing: { type: 'object' },
-        threads: { type: 'integer' },
+        preprocessing: {
+          type: 'object',
+          description: 'How an image becomes the input.',
+          required: ['input'],
+          properties: {
+            input: { type: 'string' },
+            mean: { type: 'array', items: { type: 'number' } },
+            resize: { type: 'object', properties: { mode: { type: 'string', enum: ['none', 'stretch'] }, width: { type: 'integer' } } },
+          },
+        },
+        postprocessing: { type: 'object' },
+        threads: { type: 'integer', default: 1 },
       },
     },
+    presets: [
+      {
+        id: 'caffe',
+        name: 'Caffe ImageNet',
+        description: 'BGR, mean subtracted.',
+        options: { task: 'classification', preprocessing: { input: 'data_0', mean: [104, 117, 123], resize: { mode: 'stretch', width: 224 } } },
+      },
+    ],
   },
 };
 
@@ -69,26 +87,44 @@ function use(overrides: Partial<ResourceUse> = {}): ResourceUse {
 describe('option forms from a JSON Schema', () => {
   it('chooses a control per field and builds the options from text', () => {
     const fields = optionFields(MODEL.source!.options);
+    // Objects with declared properties become their own fields (ADR 0058);
+    // a free map stays JSON.
     expect(fields.map((f) => [f.key, f.kind, f.required])).toEqual([
       ['id', 'text', true],
       ['version', 'text', true],
       ['task', 'choice', false],
       ['labels', 'lines', false],
-      ['preprocessing', 'json', false],
+      ['preprocessing.input', 'text', true],
+      ['preprocessing.mean', 'numbers', false],
+      ['preprocessing.resize.mode', 'choice', false],
+      ['preprocessing.resize.width', 'number', false],
+      ['postprocessing', 'json', false],
       ['threads', 'number', false],
     ]);
+    expect(fields.find((f) => f.key === 'threads')?.placeholder).toBe('1');
     const options = optionsFrom(fields, {
       id: ' acme.part ',
       version: '1.0.0',
       task: '',
       labels: 'good\r\nscratch\n\n',
-      preprocessing: '{"mean": [0.5]}',
+      'preprocessing.input': 'data_0',
+      'preprocessing.mean': '104, 117 123',
+      'preprocessing.resize.width': '224',
+      postprocessing: '{"decoder": "ai.classify"}',
       threads: '2',
     });
-    expect(options).toEqual({ id: 'acme.part', version: '1.0.0', labels: ['good', 'scratch'], preprocessing: { mean: [0.5] }, threads: 2 });
-    expect(textFrom(fields, options)).toMatchObject({ labels: 'good\nscratch', threads: '2' });
-    expect(() => optionsFrom(fields, { preprocessing: '[1]' })).toThrow(/preprocessing: must be a JSON object/);
+    expect(options).toEqual({
+      id: 'acme.part',
+      version: '1.0.0',
+      labels: ['good', 'scratch'],
+      preprocessing: { input: 'data_0', mean: [104, 117, 123], resize: { width: 224 } },
+      postprocessing: { decoder: 'ai.classify' },
+      threads: 2,
+    });
+    expect(textFrom(fields, options)).toMatchObject({ labels: 'good\nscratch', threads: '2', 'preprocessing.mean': '104, 117, 123', 'preprocessing.resize.width': '224' });
+    expect(() => optionsFrom(fields, { postprocessing: '[1]' })).toThrow(/postprocessing: must be a JSON object/);
     expect(() => optionsFrom(fields, { threads: 'two' })).toThrow(/threads: not a number/);
+    expect(() => optionsFrom(fields, { 'preprocessing.mean': '1, x' })).toThrow(/preprocessing.mean: not a list of numbers/);
   });
 });
 
@@ -155,6 +191,46 @@ describe('the resource manager', () => {
     r.setRaw(false);
     expect(r.raw).toBe(true);
     expect(r.optionsError).toMatch(/the JSON text/);
+  });
+
+  it('fills the form from a preset, keeping what the person typed, every value editable', async () => {
+    const { backend, model } = await setUp();
+    const r = model.resources;
+    r.choose('openvision.model');
+    await r.pickSource();
+    r.setField('id', 'acme.part');
+    r.setField('version', '1.0.0');
+    expect(r.presets.map((p) => p.id)).toEqual(['caffe']);
+    expect(r.applyPreset('caffe')).toBe(true);
+    expect(r.text).toMatchObject({ id: 'acme.part', task: 'classification', 'preprocessing.input': 'data_0', 'preprocessing.mean': '104, 117, 123', 'preprocessing.resize.mode': 'stretch' });
+    r.setField('preprocessing.mean', '103.9, 116.8, 123.7');
+    expect(await r.runPreview()).toBe(true);
+    expect(backend.callsTo('previewResource')[0]![2]).toEqual({
+      id: 'acme.part',
+      version: '1.0.0',
+      task: 'classification',
+      preprocessing: { input: 'data_0', mean: [103.9, 116.8, 123.7], resize: { mode: 'stretch', width: 224 } },
+    });
+    expect(r.applyPreset('unknown')).toBe(false);
+  });
+
+  it('writes the starter workflow of the created resource and opens it, asking before replacing one', async () => {
+    const { backend, model } = await setUp();
+    const r = model.resources;
+    r.choose('openvision.model');
+    await r.pickSource();
+    r.setField('id', 'acme.part');
+    r.setField('version', '1.0.0');
+    backend.resourceSavePath = 'C:/work/models/1.0.0/part.ovmodel.json';
+    await r.create();
+    backend.savePath = 'C:/work/try_part.ovflow.json';
+    expect(await r.createStarter()).toBe('C:/work/try_part.ovflow.json');
+    expect(backend.callsTo('pickSavePath').at(-1)).toEqual(['try_part.ovflow.json']);
+    expect(backend.callsTo('createStarter')).toEqual([['C:/work/models/1.0.0/part.ovmodel.json', 'C:/work/try_part.ovflow.json', false]]);
+    expect(backend.callsTo('openDocument').at(-1)).toEqual(['C:/work/try_part.ovflow.json']);
+    backend.confirmAnswer = false;
+    expect(await r.createStarter()).toBeNull();
+    expect(backend.callsTo('createStarter').map((c) => c[2])).toEqual([false, false]);
   });
 
   it('asks before replacing existing files', async () => {

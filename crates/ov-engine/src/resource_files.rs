@@ -141,7 +141,22 @@ pub fn export_resource(
         })
         .collect();
     if overwrite == Overwrite::Refuse {
-        if let Some(existing) = targets.iter().find(|t| t.exists()) {
+        // A companion file that holds exactly what would be written is no
+        // conflict: a model file chosen as the source in the resource's own
+        // folder becomes its companion unchanged (ADR 0057). The main file
+        // always is.
+        let identical = |file: &ResourceFile, target: &Path| {
+            std::fs::metadata(target).is_ok_and(|m| m.len() == file.bytes.len() as u64)
+                && std::fs::read(target).is_ok_and(|bytes| bytes == file.bytes)
+        };
+        if let Some(existing) = files
+            .iter()
+            .zip(&targets)
+            .enumerate()
+            .find(|(i, (file, t))| t.exists() && (*i == 0 || !identical(file, t)))
+            .map(|(_, pair)| pair)
+            .map(|(_, t)| t)
+        {
             return Err(ResourceError::new(
                 "resource-exists",
                 format!(

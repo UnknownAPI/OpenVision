@@ -10,18 +10,37 @@ import type { CatalogResourceFormat } from '$lib/bindings/CatalogResourceFormat'
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
 import type { ResourceUse } from '$lib/bindings/ResourceUse';
+import type { SourcePreset } from '$lib/bindings/SourcePreset';
 import { toBackendError } from '$lib/backend/api';
 import type { AppModel } from './app.svelte';
 
 /** How a field of the options is edited, from its JSON Schema. */
-export type FieldKind = 'text' | 'choice' | 'lines' | 'json' | 'number' | 'flag';
+export type FieldKind = 'text' | 'choice' | 'lines' | 'numbers' | 'json' | 'number' | 'flag';
 
 export interface OptionField {
+  /** The dotted path of the field (`preprocessing.resize.mode`). */
   key: string;
+  /** The same as a list of property names. */
+  path: string[];
+  /** The last property name. */
+  label: string;
   kind: FieldKind;
   description: string;
+  /**
+   * Required by the schema. A nested field is required only when its
+   * object is given at all; the backend checks that.
+   */
   required: boolean;
   choices: string[];
+  /** The schema's default, shown as a hint and never sent. */
+  placeholder: string;
+}
+
+/** A heading in the form: an object whose fields follow it. */
+export interface OptionGroup {
+  key: string;
+  depth: number;
+  description: string;
 }
 
 interface JsonSchema {
@@ -34,29 +53,90 @@ interface JsonSchema {
   required?: string[];
 }
 
-/** The fields of an options schema, in its order. */
+/**
+ * The fields of an options schema, in its order. An object with declared
+ * properties is expanded into its own fields (metadata-driven forms, ADR
+ * 0058); an object without them (a free map) is edited as JSON.
+ */
 export function optionFields(schema: unknown): OptionField[] {
-  const s = (schema ?? {}) as JsonSchema;
-  const required = new Set(s.required ?? []);
-  return Object.entries(s.properties ?? {}).map(([key, p]) => {
-    const kind: FieldKind = p.enum
-      ? 'choice'
-      : p.type === 'array'
-        ? 'lines'
-        : p.type === 'object'
-          ? 'json'
-          : p.type === 'integer' || p.type === 'number'
-            ? 'number'
-            : p.type === 'boolean'
-              ? 'flag'
-              : 'text';
-    return { key, kind, description: p.description ?? '', required: required.has(key), choices: (p.enum ?? []).map(String) };
-  });
+  const out: OptionField[] = [];
+  const walk = (s: JsonSchema, prefix: string[]) => {
+    const required = new Set(s.required ?? []);
+    for (const [name, p] of Object.entries(s.properties ?? {})) {
+      const path = [...prefix, name];
+      if (p.type === 'object' && p.properties && Object.keys(p.properties).length > 0) {
+        walk(p, path);
+        continue;
+      }
+      const numeric = (t?: string) => t === 'number' || t === 'integer';
+      const kind: FieldKind = p.enum
+        ? 'choice'
+        : p.type === 'array'
+          ? numeric(p.items?.type)
+            ? 'numbers'
+            : 'lines'
+          : p.type === 'object'
+            ? 'json'
+            : numeric(p.type)
+              ? 'number'
+              : p.type === 'boolean'
+                ? 'flag'
+                : 'text';
+      out.push({
+        key: path.join('.'),
+        path,
+        label: name,
+        kind,
+        description: p.description ?? '',
+        required: required.has(name),
+        choices: (p.enum ?? []).map(String),
+        placeholder: p.default === undefined ? '' : typeof p.default === 'string' ? p.default : JSON.stringify(p.default),
+      });
+    }
+  };
+  walk((schema ?? {}) as JsonSchema, []);
+  return out;
+}
+
+/** The object headings of an options schema, by the dotted key of the object. */
+export function optionGroups(schema: unknown): Map<string, OptionGroup> {
+  const groups = new Map<string, OptionGroup>();
+  const walk = (s: JsonSchema, prefix: string[]) => {
+    for (const [name, p] of Object.entries(s.properties ?? {})) {
+      if (p.type === 'object' && p.properties && Object.keys(p.properties).length > 0) {
+        const path = [...prefix, name];
+        groups.set(path.join('.'), { key: path.join('.'), depth: path.length, description: p.description ?? '' });
+        walk(p, path);
+      }
+    }
+  };
+  walk((schema ?? {}) as JsonSchema, []);
+  return groups;
+}
+
+function setPath(target: Record<string, unknown>, path: string[], value: unknown): void {
+  let node = target;
+  for (const name of path.slice(0, -1)) {
+    const next = node[name];
+    if (next === undefined || next === null || typeof next !== 'object' || Array.isArray(next)) node[name] = {};
+    node = node[name] as Record<string, unknown>;
+  }
+  node[path[path.length - 1]!] = value;
+}
+
+function getPath(source: Record<string, unknown>, path: string[]): unknown {
+  let node: unknown = source;
+  for (const name of path) {
+    if (node === null || typeof node !== 'object' || Array.isArray(node)) return undefined;
+    node = (node as Record<string, unknown>)[name];
+  }
+  return node;
 }
 
 /**
  * The options object from the fields' text: empty fields are left out, a
- * list is one item per line, an object is JSON. Throws with the field's
+ * list is one item per line, numbers are separated by commas or spaces, an
+ * object is JSON, a dotted key is a nested field. Throws with the field's
  * name when a value is not what its schema says.
  */
 export function optionsFrom(fields: OptionField[], text: Record<string, string>): Record<string, unknown> {
@@ -64,36 +144,42 @@ export function optionsFrom(fields: OptionField[], text: Record<string, string>)
   for (const field of fields) {
     const value = (text[field.key] ?? '').trim();
     if (value === '') continue;
+    let parsed: unknown;
     switch (field.kind) {
       case 'lines': {
         const lines = (text[field.key] ?? '').split(/\r?\n/).map((l) => l.trim());
         while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-        options[field.key] = lines;
+        parsed = lines;
+        break;
+      }
+      case 'numbers': {
+        const numbers = value.split(/[\s,]+/).filter(Boolean).map(Number);
+        if (numbers.some((n) => !Number.isFinite(n))) throw new Error(`${field.key}: not a list of numbers`);
+        parsed = numbers;
         break;
       }
       case 'json': {
-        let parsed: unknown;
         try {
           parsed = JSON.parse(value);
         } catch (error) {
           throw new Error(`${field.key}: not JSON (${(error as Error).message})`);
         }
         if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${field.key}: must be a JSON object`);
-        options[field.key] = parsed;
         break;
       }
       case 'number': {
         const n = Number(value);
         if (!Number.isFinite(n)) throw new Error(`${field.key}: not a number`);
-        options[field.key] = n;
+        parsed = n;
         break;
       }
       case 'flag':
-        options[field.key] = value === 'true';
+        parsed = value === 'true';
         break;
       default:
-        options[field.key] = value;
+        parsed = value;
     }
+    setPath(options, field.path, parsed);
   }
   return options;
 }
@@ -102,16 +188,37 @@ export function optionsFrom(fields: OptionField[], text: Record<string, string>)
 export function textFrom(fields: OptionField[], options: Record<string, unknown>): Record<string, string> {
   const text: Record<string, string> = {};
   for (const field of fields) {
-    const value = options[field.key];
+    const value = getPath(options, field.path);
     if (value === undefined || value === null) continue;
     text[field.key] =
       field.kind === 'lines' && Array.isArray(value)
         ? value.map(String).join('\n')
-        : field.kind === 'json'
-          ? JSON.stringify(value, null, 2)
-          : String(value);
+        : field.kind === 'numbers' && Array.isArray(value)
+          ? value.map(String).join(', ')
+          : field.kind === 'json'
+            ? JSON.stringify(value, null, 2)
+            : String(value);
   }
   return text;
+}
+
+/**
+ * The fields the form cannot show: keys of `options` that no field covers
+ * (they would be lost by switching to the form).
+ */
+export function uncovered(fields: OptionField[], options: Record<string, unknown>): string[] {
+  const keys = new Set(fields.map((f) => f.key));
+  const out: string[] = [];
+  const walk = (o: Record<string, unknown>, prefix: string[]) => {
+    for (const [k, v] of Object.entries(o)) {
+      const path = [...prefix, k];
+      if (keys.has(path.join('.'))) continue;
+      if (v !== null && typeof v === 'object' && !Array.isArray(v)) walk(v as Record<string, unknown>, path);
+      else out.push(path.join('.'));
+    }
+  };
+  walk(options, []);
+  return out;
 }
 
 function fileName(path: string): string {
@@ -126,6 +233,13 @@ export class ResourceModel {
   format = $state<string | null>(null);
   chosen = $derived<CatalogResourceFormat | null>(this.creatable.find((f) => f.format === this.format) ?? this.creatable[0] ?? null);
   fields = $derived<OptionField[]>(optionFields(this.chosen?.source?.options));
+  groups = $derived<Map<string, OptionGroup>>(optionGroups(this.chosen?.source?.options));
+  /** The chosen format's presets: option sets that fill the form (ADR 0058). */
+  presets = $derived<SourcePreset[]>(this.chosen?.source?.presets ?? []);
+  /** The preset applied last (the form may have been edited since). */
+  preset = $state<string | null>(null);
+  /** The test workflow written last (ADR 0058). */
+  starter = $state<string | null>(null);
   /** The source file chosen. */
   source = $state<string | null>(null);
   /** The options as the person typed them, by field. */
@@ -165,7 +279,7 @@ export class ResourceModel {
       } else {
         options = optionsFrom(this.fields, this.text);
       }
-      const missing = this.fields.filter((f) => f.required && (options[f.key] === undefined || options[f.key] === ''));
+      const missing = this.fields.filter((f) => f.required && f.path.length === 1 && (options[f.key] === undefined || options[f.key] === ''));
       if (missing.length > 0) throw new Error(`required: ${missing.map((f) => f.key).join(', ')}`);
       this.optionsError = null;
       return options;
@@ -198,8 +312,61 @@ export class ResourceModel {
     this.raw = raw;
   }
 
+  /**
+   * Fills the form with a preset's options. What the person typed for
+   * fields the preset does not set (identity, version, labels) is kept;
+   * every value stays visible and editable.
+   */
+  applyPreset(id: string): boolean {
+    const preset = this.presets.find((p) => p.id === id);
+    if (!preset) return false;
+    let current: Record<string, unknown> = {};
+    try {
+      current = this.raw ? (JSON.parse(this.rawText) as Record<string, unknown>) : optionsFrom(this.fields, this.text);
+    } catch {
+      current = {};
+    }
+    const merged = { ...current, ...(preset.options as Record<string, unknown>) };
+    this.text = textFrom(this.fields, merged);
+    this.rawText = JSON.stringify(merged, null, 2);
+    this.preset = id;
+    this.preview = null;
+    this.optionsError = null;
+    return true;
+  }
+
+  /**
+   * Writes the starter workflow of a resource file (by default the one
+   * created last) where the person chooses and opens it: testing a model
+   * is running an ordinary workflow (ADR 0058).
+   */
+  async createStarter(resource?: string): Promise<string | null> {
+    const main = resource ?? this.created?.files[0] ?? this.shown?.files[0];
+    if (main === undefined) return null;
+    const backend = this.#app.backend;
+    const stem = fileName(main).split('.')[0] ?? 'model';
+    const path = await backend.pickSavePath(`try_${stem}.ovflow.json`);
+    if (path === null) return null;
+    let written: string | null = null;
+    await this.#app.attempt(async () => {
+      try {
+        written = await backend.createStarter(main, path, false);
+      } catch (error) {
+        const failure = toBackendError(error);
+        if (failure.diagnostics[0]?.code !== 'workflow-exists') throw failure;
+        if (!(await backend.confirm(`${failure.message}\n\nReplace the workflow?`))) return;
+        written = await backend.createStarter(main, path, true);
+      }
+    });
+    if (written === null) return null;
+    this.starter = written;
+    await this.#app.open(written);
+    return written;
+  }
+
   choose(format: string): void {
     this.format = format;
+    this.preset = null;
     this.source = null;
     this.text = {};
     this.rawText = '{}';

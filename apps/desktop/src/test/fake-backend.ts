@@ -842,6 +842,18 @@ export class FakeBackend implements Backend {
       this.existingFiles.add(path);
       return { ...this.resourceInfo(path), summary: this.previewSummary(options) };
     });
+  createStarter = (resource: string, to: string, overwrite: boolean) =>
+    this.#answer('createStarter', [resource, to, overwrite], () => {
+      if (this.existingFiles.has(to) && !overwrite) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `${to} exists already`,
+          diagnostics: [{ severity: 'error', code: 'workflow-exists', message: 'exists', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      this.existingFiles.add(to);
+      return to;
+    });
   /** What `resourceUses` answers. */
   uses: ResourceUse[] = [];
   resourceUses = () => this.#answer('resourceUses', [], () => this.uses);

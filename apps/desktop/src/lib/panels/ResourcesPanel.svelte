@@ -86,6 +86,7 @@
           <div class="mb-1 flex items-center gap-2">
             <span class="font-semibold">{r.shown.format.format} v{r.shown.version}</span>
             <span class="text-muted-foreground">{r.shown.ty}, {r.shown.bytes} bytes, {r.shown.files.length} files</span>
+            <Button variant="ghost" size="xs" onclick={() => r.createStarter(r.shown?.files[0])} data-testid="resource-shown-starter">Test in a new workflow…</Button>
             <Button variant="ghost" size="xs" onclick={() => (r.shown = null)}>Close</Button>
           </div>
           <ResourceSummaryView summary={r.shown.summary} testid="resource-shown-summary" />
@@ -116,6 +117,26 @@
     {#if r.chosen?.source}
       <div class="min-h-0 flex-1 overflow-auto p-2">
         <p class="mb-2 text-muted-foreground">{r.chosen.source.description}</p>
+        {#if r.presets.length > 0}
+          <div class="mb-2 flex flex-wrap items-center gap-1">
+            <label for="resource-create-preset">Preset</label>
+            <select
+              id="resource-create-preset"
+              class="rounded border bg-background px-1"
+              value={r.preset ?? ''}
+              onchange={(e) => r.applyPreset(e.currentTarget.value)}
+              data-testid="resource-create-preset"
+            >
+              <option value="" disabled>choose to fill the form…</option>
+              {#each r.presets as p (p.id)}<option value={p.id} title={p.description}>{p.name}</option>{/each}
+            </select>
+            {#if r.preset}
+              <span class="text-muted-foreground" data-testid="resource-create-preset-note">
+                {r.presets.find((p) => p.id === r.preset)?.description} Every value below stays editable and is saved in full.
+              </span>
+            {/if}
+          </div>
+        {/if}
         <label class="mb-2 flex items-center gap-1">
           <input type="checkbox" checked={r.raw} onchange={(e) => r.setRaw(e.currentTarget.checked)} data-testid="resource-create-raw" />
           Edit the options as JSON
@@ -130,9 +151,22 @@
           ></textarea>
         {:else}
           <div class="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1">
-            {#each r.fields as field (field.key)}
-              <label for="resource-option-{field.key}" class="pt-0.5 whitespace-nowrap" title={field.description}>
-                {field.key}{#if field.required}<span class="text-destructive">*</span>{/if}
+            {#each r.fields as field, i (field.key)}
+              {@const parent = field.path.slice(0, -1).join('.')}
+              {#if parent !== '' && (i === 0 || r.fields[i - 1]!.path.slice(0, -1).join('.') !== parent)}
+                {@const group = r.groups.get(parent)}
+                <div class="col-span-2 mt-1 border-b font-semibold" style="padding-left: {(field.path.length - 2) * 0.75}rem" title={group?.description} data-testid="resource-group-{parent}">
+                  {parent}
+                  {#if group?.description}<span class="font-normal text-muted-foreground"> — {group.description}</span>{/if}
+                </div>
+              {/if}
+              <label
+                for="resource-option-{field.key}"
+                class="pt-0.5 whitespace-nowrap"
+                style="padding-left: {(field.path.length - 1) * 0.75}rem"
+                title={field.description}
+              >
+                {field.label}{#if field.required}<span class={field.path.length === 1 ? 'text-destructive' : 'text-muted-foreground'} title={field.path.length === 1 ? 'required' : 'required when this object is given'}>*</span>{/if}
               </label>
               {#if field.kind === 'choice'}
                 <select
@@ -168,6 +202,8 @@
                   id="resource-option-{field.key}"
                   class="rounded border bg-background px-1"
                   type={field.kind === 'number' ? 'number' : 'text'}
+                  step={field.kind === 'number' ? 'any' : undefined}
+                  placeholder={field.kind === 'numbers' ? 'numbers, separated by commas' : field.placeholder}
                   title={field.description}
                   value={r.text[field.key] ?? ''}
                   oninput={(e) => r.setField(field.key, e.currentTarget.value)}
@@ -184,6 +220,13 @@
           {#if r.created}
             <span class="text-success" data-testid="resource-created">created {r.created.files[0]}</span>
             <Button variant="ghost" size="xs" onclick={() => r.useCreated()} data-testid="resource-created-use">Use in workflow</Button>
+            <Button
+              variant="ghost"
+              size="xs"
+              onclick={() => r.createStarter()}
+              title="Writes and opens a workflow that tries this resource on its own: for a model, its preprocessing, inference and decoder. Run it, look at its outputs and tensors, try it on a dataset."
+              data-testid="resource-created-starter">Test in a new workflow…</Button
+            >
           {/if}
         </div>
         {#if r.preview}

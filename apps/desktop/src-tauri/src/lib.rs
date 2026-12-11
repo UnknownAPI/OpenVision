@@ -453,6 +453,31 @@ fn create_resource(
         .map_err(view)
 }
 
+/// Writes the starter workflow of a resource file (ADR 0058) and returns
+/// its path; an existing workflow is replaced only with `overwrite`.
+#[tauri::command(async)]
+fn create_starter(
+    state: State<'_, AppState>,
+    resource: String,
+    to: String,
+    overwrite: bool,
+) -> CommandResult<String> {
+    let policy = if overwrite {
+        ov_session::Overwrite::Replace
+    } else {
+        ov_session::Overwrite::Refuse
+    };
+    state
+        .session()
+        .create_starter(
+            std::path::Path::new(&resource),
+            std::path::Path::new(&to),
+            policy,
+        )
+        .map(|p| p.display().to_string())
+        .map_err(view)
+}
+
 /// The resource files the document's loader nodes read, checked now.
 #[tauri::command(async)]
 fn resource_uses(state: State<'_, AppState>) -> CommandResult<Vec<ov_session::ResourceUse>> {
@@ -951,6 +976,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             reference_resource,
             preview_resource,
             create_resource,
+            create_starter,
             resource_uses,
             replace_resource,
             get_catalog,

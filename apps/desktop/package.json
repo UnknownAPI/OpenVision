@@ -12,7 +12,8 @@
     "tauri": "tauri",
     "e2e": "node e2e/foreground-ratio.mjs && node e2e/dimensional-inspection.mjs && node e2e/subgraphs.mjs && node e2e/branches.mjs && node e2e/loops.mjs && node e2e/effects.mjs && node e2e/components.mjs && node e2e/cancel-and-conflict.mjs && node e2e/spatial.mjs && node e2e/roi-editing.mjs && node e2e/large-image.mjs && node e2e/debugging.mjs && node e2e/vision-studio.mjs && node e2e/hidpi.mjs && node e2e/datasets.mjs && node e2e/graph-editing.mjs && node e2e/compare.mjs && node e2e/rasters.mjs && node e2e/segmentation.mjs && node e2e/measurement.mjs && node e2e/inspection.mjs && node e2e/inference.mjs",
     "e2e:spatial": "node e2e/spatial.mjs",
-    "e2e:opencv": "node e2e/opencv.mjs && node e2e/localization.mjs"
+    "e2e:opencv": "node e2e/opencv.mjs && node e2e/localization.mjs",
+    "e2e:onnx": "node e2e/onnx.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

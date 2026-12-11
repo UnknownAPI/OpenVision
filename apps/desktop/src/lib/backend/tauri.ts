@@ -188,6 +188,7 @@ export const tauriBackend: Backend = {
   referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
   previewResource: (format, source, options) => call<ResourceSummary>('preview_resource', { format, source, options }),
   createResource: (source, options, path, overwrite) => call<ResourceInfo>('create_resource', { source, options, path, overwrite }),
+  createStarter: (resource, to, overwrite) => call<string>('create_starter', { resource, to, overwrite }),
   resourceUses: () => call<ResourceUse[]>('resource_uses'),
   replaceResource: (subgraph, node, path) => call<ResourceReference>('replace_resource', { subgraph, node, path }),
   async pickSourcePath(suffixes) {
