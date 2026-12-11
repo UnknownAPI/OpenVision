@@ -17,6 +17,18 @@ describe('overlays of a run', () => {
     expect(keys.indexOf('call/0/spot:value')).toBeGreaterThan(keys.indexOf('call/0/load:image'));
   });
 
+  it('lists images inside values after their port, with their path (D3)', () => {
+    const run = structuredClone(fixtures.spatialRun());
+    const image = run.node_outputs['load']![0]!.image!;
+    run.node_outputs['load']!.push({ port: 'difference', value: run.node_outputs['load']![0]!.value, image: null, images: [{ path: '?', image }, { path: '[1].mask', image }] });
+    const nested = runImages(run).filter((entry) => entry.path === 'load' && entry.port !== 'image');
+    expect(nested.map((entry) => [entry.key, entry.port])).toEqual([
+      ['load:difference?', 'difference?'],
+      ['load:difference[1].mask', 'difference[1].mask'],
+    ]);
+    expect(nested[0]!.info).toBe(image);
+  });
+
   it('draws only overlays in the frame of the image and names the others', () => {
     const run = fixtures.spatialRun();
     const overlays = runValues(run).flatMap((value) => value.output.overlays ?? []);

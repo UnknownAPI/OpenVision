@@ -67,6 +67,10 @@ a tensor eagerly, in the desktop, the CLI and MCP alike.
 
 ## Open questions
 
+Resolved by ADR 0059: histograms, feature maps, result inspectors and
+linked selection. Still open below where ADR 0059 says so.
+
+
 - Histograms and feature-map images of a selection (specified) are not
   provided yet.
 - Classification and anomaly results have no dedicated inspector beyond

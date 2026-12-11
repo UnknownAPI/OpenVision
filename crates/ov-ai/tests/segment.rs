@@ -92,6 +92,27 @@ fn reference() -> Value {
 /// (0,0) [5, 1, 0] → 0; (1,0) [0, 4, 1] → 1; (2,0) [0, 1, 6] → 2;
 /// (0,1) [1, 1, 0] → 0 (tie, lower index); (1,1) [0, 0, 2] → 2;
 /// (2,1) [0.2, 0.3, 0.1] → 1, below a minimum score of 0.5 → unassigned.
+/// (class, cells, pixels, mean score rounded to 1e-6: the scores are f32) of a `classes` list.
+fn class_areas(v: &Value) -> Vec<(i64, i64, f64, f64)> {
+    let Value::List(l) = v else { panic!("{v:?}") };
+    let num = |c: &Value, n: &str| match c.as_struct().unwrap().field(n).unwrap() {
+        Value::Float(x) => *x,
+        Value::Int(i) => *i as f64,
+        o => panic!("{o:?}"),
+    };
+    l.items()
+        .iter()
+        .map(|c| {
+            (
+                num(c, "class_id") as i64,
+                num(c, "cells") as i64,
+                num(c, "pixels"),
+                (num(c, "mean_score") * 1e6).round() / 1e6,
+            )
+        })
+        .collect()
+}
+
 fn three_classes() -> Value {
     let c0 = [5.0, 0.0, 0.0, 1.0, 0.0, 0.2];
     let c1 = [1.0, 4.0, 1.0, 1.0, 0.0, 0.3];
@@ -115,6 +136,14 @@ fn class_scores_become_a_label_image_a_mask_and_counts() {
     assert_eq!(labels.format(), PixelFormat::Gray32S);
     assert_eq!(labels_of(&labels), [0, 1, 2, 0, 2, 1]);
     assert_eq!(ints(&out["cells"]), [2, 2, 2]);
+    // The classes present with area and mean winning score: class 0 won
+    // with 5 and 1, class 1 with 4 and 0.3, class 2 with 6 and 2; a cell
+    // is 2 × 2 reference pixels.
+    let areas = class_areas(&out["classes"]);
+    assert_eq!(
+        areas,
+        [(0, 2, 8.0, 3.0), (1, 2, 8.0, 2.15), (2, 2, 8.0, 4.0)]
+    );
     // Mask of everything but the background (class 0).
     assert_eq!(bytes(&img(&out["mask"])), [0, 255, 255, 0, 255, 255]);
     // The 3 × 2 grid is placed over the 6 × 4 reference: cell (1, 1) starts
@@ -136,6 +165,43 @@ fn class_scores_become_a_label_image_a_mask_and_counts() {
     assert_eq!(labels_of(&img(&out["labels"])), [0, 1, 2, 0, 2, -1]);
     assert_eq!(bytes(&img(&out["mask"])), [0, 0, 255, 0, 255, 0]);
     assert_eq!(ints(&out["cells"]), [2, 1, 2]);
+    // Largest first, ties by index; the unassigned cell is in no class.
+    let order: Vec<i64> = class_areas(&out["classes"]).iter().map(|a| a.0).collect();
+    assert_eq!(order, [0, 2, 1]);
+    // Names from the labels.
+    let out = run(
+        &r,
+        "ai.segment.semantic",
+        &[
+            ("scores", three_classes()),
+            ("reference", reference()),
+            (
+                "labels",
+                Value::list(
+                    ov_core::core_types::STRING.into(),
+                    vec![
+                        Value::from("ground"),
+                        Value::from("part"),
+                        Value::from("hole"),
+                    ],
+                )
+                .unwrap(),
+            ),
+        ],
+    )
+    .unwrap();
+    let Value::List(l) = &out["classes"] else {
+        panic!()
+    };
+    let names: Vec<String> = l
+        .items()
+        .iter()
+        .map(|c| match c.as_struct().unwrap().field("label").unwrap() {
+            Value::String(s) => s.to_string(),
+            o => panic!("{o:?}"),
+        })
+        .collect();
+    assert_eq!(names, ["ground", "part", "hole"]);
     let err = run(
         &r,
         "ai.segment.semantic",
@@ -305,4 +371,94 @@ fn the_classical_blob_tools_measure_an_ai_mask_in_the_frame() {
     );
     let area = blob.field("area").unwrap().to_string();
     assert!(area.starts_with("8 "), "2 cells of 4 frame px²: {area}");
+}
+
+/// Mask R-CNN-style box masks, pasted as its model card does with OpenCV.
+#[test]
+fn box_masks_are_resized_into_their_boxes_and_pasted() {
+    let r = registry();
+    let floats = |v: &Value| -> Vec<f64> {
+        let Value::Tensor(t) = v else { panic!("{v:?}") };
+        t.head(t.len())
+            .unwrap()
+            .into_iter()
+            .map(|e| e.as_f64())
+            .collect()
+    };
+    // A 2 × 2 mask [[0, 1], [0, 1]] resized to 4 × 1 with INTER_LINEAR is
+    // [0, 0.25, 0.75, 1] (cv2.resize, worked out by hand).
+    assert_eq!(
+        ov_ai::segment::resize_box_mask(&[0.0, 1.0, 0.0, 1.0], 2, 4, 1),
+        [0.0, 0.25, 0.75, 1.0]
+    );
+    // On the 6 × 4 reference: detection 0 (score 0.9) box (1.7, 0.2, 3.9,
+    // 1.0) → whole pixels (1, 0)–(3, 1), a 3 × 2 box of an all-ones mask;
+    // detection 1 (0.3) is below the threshold; detection 2 (0.8) box
+    // (4, 2, 7, 5) is clipped at the image's edge.
+    let out = run(
+        &r,
+        "ai.segment.box_masks",
+        &[
+            (
+                "boxes",
+                t(
+                    &[3, 4],
+                    vec![1.7, 0.2, 3.9, 1.0, 0.0, 0.0, 2.0, 2.0, 4.0, 2.0, 7.0, 5.0],
+                ),
+            ),
+            ("masks", t(&[3, 1, 2, 2], vec![1.0; 12])),
+            ("scores", t(&[3], vec![0.9, 0.3, 0.8])),
+            ("classes", Value::some(t(&[3], vec![17.0, 1.0, 3.0]))),
+            ("reference", reference()),
+        ],
+    )
+    .unwrap();
+    let masks = floats(&out["masks"]);
+    let Value::Tensor(m) = &out["masks"] else {
+        panic!()
+    };
+    assert_eq!(m.shape(), &[2, 4, 6]);
+    let first: Vec<u8> = masks[..24].iter().map(|&v| v as u8).collect();
+    #[rustfmt::skip]
+    assert_eq!(first, [
+        0, 1, 1, 1, 0, 0,
+        0, 1, 1, 1, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+    ]);
+    let second: Vec<u8> = masks[24..].iter().map(|&v| v as u8).collect();
+    #[rustfmt::skip]
+    assert_eq!(second, [
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 1, 1,
+        0, 0, 0, 0, 1, 1,
+    ]);
+    assert_eq!(floats(&out["classes"]), [17.0, 3.0]);
+    assert_eq!(floats(&out["scores"])[0] as f32, 0.9);
+    // The pasted masks feed the instance decoder like any others.
+    let instances = run(
+        &r,
+        "ai.segment.instances",
+        &[
+            ("masks", out["masks"].clone()),
+            ("scores", out["scores"].clone()),
+            ("reference", reference()),
+        ],
+    )
+    .unwrap();
+    assert!(matches!(instances["count"], Value::Int(2)));
+    // Mismatched inputs are refused with a code.
+    let wrong = run(
+        &r,
+        "ai.segment.box_masks",
+        &[
+            ("boxes", t(&[1, 4], vec![0.0, 0.0, 1.0, 1.0])),
+            ("masks", t(&[2, 1, 2, 2], vec![1.0; 8])),
+            ("scores", t(&[1], vec![0.9])),
+            ("reference", reference()),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(wrong.code.as_deref(), Some("shape-mismatch"));
 }

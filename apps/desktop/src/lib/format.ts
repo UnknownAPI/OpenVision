@@ -151,3 +151,12 @@ export function parseLiteral(text: string, type: Type): Literal | undefined {
 export function isLiteralType(type: Type): boolean {
   return type === 'core.string' || type === 'core.bool' || type === 'core.int' || type === 'core.float';
 }
+
+/**
+ * The status bar's frame of an image: `frame board`, and with an origin
+ * `frame board at (−500, −380)` (showcase D5: the space before `at` was lost).
+ */
+export function frameText(info: { frame: string; origin_x: number; origin_y: number }): string {
+  const origin = info.origin_x !== 0 || info.origin_y !== 0 ? ` at (${formatNumber(info.origin_x)}, ${formatNumber(info.origin_y)})` : '';
+  return `frame ${info.frame}${origin}`;
+}

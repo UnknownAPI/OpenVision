@@ -62,6 +62,7 @@ mkdirSync(output, { recursive: true });
 const examples = join(work, 'examples');
 cpSync(join(root, 'examples', 'onnx-inference'), join(examples, 'onnx-inference'), { recursive: true });
 cpSync(join(root, 'examples', 'hybrid-ai'), join(examples, 'hybrid-ai'), { recursive: true });
+cpSync(join(root, 'examples', 'extension-decoder'), join(examples, 'extension-decoder'), { recursive: true });
 // A save dialog chooses a folder that exists.
 for (const version of ['1.0.0', '2.0.0']) mkdirSync(join(work, 'models', version), { recursive: true });
 
@@ -159,6 +160,11 @@ const field = (page, key, value) =>
     el.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
 
+async function selectNode(page, node) {
+  await page.click(`${tid(`node-${node}`)} .truncate`);
+  await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+}
+
 async function openResources(page) {
   await page.click(tid('tab-resources'));
   await page.waitFor(`${q(tid('resources-panel'))} !== null`, 'the Resources tab');
@@ -229,6 +235,20 @@ async function manage() {
     }
     check(plain(outputs.label) === 'dark' && Math.abs(plain(outputs.score) - 0.9670524) < 1e-5, 'and it is the hand-computed answer (dark, 0.96705)');
 
+    console.log('   the tensor inspector on the preprocessed input');
+    await selectNode(page, 'preprocess');
+    await page.waitFor(`${q(tid('tensor-toggle-tensor'))} !== null`, 'the elements button of the input tensor');
+    await page.click(tid('tensor-toggle-tensor'));
+    await page.waitFor(`${q(tid('tensor-histogram'))} !== null`, 'the histogram', 30_000);
+    const layout = await page.evaluate(text(tid('tensor-layout')));
+    check(layout.includes('f32') && layout.includes('host') && /strides \[\d+, \d+, \d+, 1\]/.test(layout), `element type, storage and strides (${layout.trim()})`);
+    const stats = await page.evaluate(text(tid('tensor-stats')));
+    const mean = Number(/mean ([\d.]+)/.exec(stats)?.[1]);
+    check(Math.abs(mean - 55 / 255) < 1e-3, `the statistics of the selection: mean ${mean} = 55/255, the image mean the classifier sees`);
+    await page.click(tid('tensor-map-toggle'));
+    await page.waitFor(`${q(tid('tensor-map-info'))} !== null`, 'the feature map', 30_000);
+    check((await page.evaluate(text(tid('tensor-map-info')))).includes('cells'), `a feature map of the selection (${(await page.evaluate(text(tid('tensor-map-info')))).trim()})`);
+
     await openResources(page);
     await page.waitFor(`${text(tid('resource-use-model-status'))} === 'verified'`, 'the reference to be checked', 30_000);
     check((await page.evaluate(text(tid('resource-use-model-version')))) === '1.0.0', 'the workflow reads version 1.0.0, verified');
@@ -286,6 +306,28 @@ function sameValue(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The detection inspector: a table of detections linked to their boxes in the viewer. */
+async function detectionInspector(page) {
+  await selectNode(page, 'detect');
+  await page.waitFor(`${q(tid('ai-results-detections'))} !== null`, 'the detection inspector');
+  check((await page.evaluate(text(tid('ai-results-detections')))).includes('2 detections'), 'the detections are a table, not a tree');
+  const layers = () => page.evaluate('JSON.stringify(window.__openvisionTest.viewers().find((v) => v.pane === "primary")?.layers ?? [])').then(JSON.parse);
+  await page.click(tid('ai-row-detections-1'));
+  await page.waitFor(`window.__openvisionTest.viewers().some((v) => v.layers.some((l) => l.style.color === '#facc15'))`, 'the emphasised box', 30_000);
+  const emphasised = (await layers()).find((l) => l.style.color === '#facc15');
+  check(emphasised?.overlays === 1, 'a row emphasises its own box in the image viewer, on top');
+  // Clicking the other box in the viewer emphasises its row.
+  const other = (await layers()).find((l) => l.key.endsWith(':detections') && l.style.color !== '#facc15');
+  check(other?.at !== null && other?.at !== undefined, 'the boxes are drawn over the image');
+  await page.click(tid('ai-row-detections-1'));
+  await page.waitFor(`!window.__openvisionTest.viewers().some((v) => v.layers.some((l) => l.style.color === '#facc15'))`, 'the emphasis to go');
+  await page.mouse('mousePressed', other.at.x, other.at.y);
+  await page.mouse('mouseReleased', other.at.x, other.at.y);
+  await page.waitFor(`${q(tid('ai-row-detections-0'))}?.getAttribute('aria-selected') === 'true'`, 'the row of the clicked box', 30_000);
+  check(true, 'a click on a box in the viewer emphasises its row');
+  writeFileSync(join(output, '98-onnx-detections-linked.png'), await page.screenshot());
+}
+
 async function examplesAgainstCli() {
   console.log('3. classification, detection, segmentation and anomaly examples, against the CLI');
   for (const [name, file] of [
@@ -314,6 +356,22 @@ async function examplesAgainstCli() {
       await page.click(tid('tab-results'));
       await page.waitFor(`document.querySelectorAll('[data-testid^="result-"]').length >= ${ids.length}`, 'the results table');
       check(true, `${name}: every output is listed in the Results tab`);
+      if (name === 'detection') await detectionInspector(page);
+      if (name === 'segmentation') {
+        // The classes present: a table, with their share of the label image.
+        await selectNode(page, 'segment');
+        await page.waitFor(`${q(tid('ai-results-classes present'))} !== null`, 'the class-area inspector');
+        check(/classes present/.test(await page.evaluate(text(tid('ai-results-classes present')))) && (await page.evaluate(text(tid('ai-row-classes present-0')))).includes('%'), 'segmentation: the classes present are a table with their share');
+      }
+      if (name === 'anomaly') {
+        // The regions: a table linked to their boxes in the viewer.
+        await selectNode(page, 'decode');
+        await page.waitFor(`${q(tid('ai-results-regions'))} !== null`, 'the anomaly-region inspector');
+        await page.click(tid('ai-row-regions-0'));
+        await page.waitFor(`window.__openvisionTest.viewers().some((v) => v.layers.some((l) => l.key.endsWith(':regions') && l.style.color === '#facc15'))`, 'the emphasised region', 30_000);
+        check(true, 'anomaly: a region row emphasises its box in the image viewer');
+        writeFileSync(join(output, '98-onnx-anomaly-regions.png'), await page.screenshot());
+      }
     });
   }
 }
@@ -385,6 +443,53 @@ async function pretrainedPreset() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// 6. A decoder an extension registers, named by a model resource.
+
+async function extensionDecoder() {
+  console.log("6. a model decoded by the example extension's decoder, tested from its resource");
+  const folder = join(examples, 'extension-decoder');
+  const workflow = join(folder, 'decide_by_margin.ovflow.json');
+  const tried = join(work, 'try_margin.ovflow.json');
+  await session('decoder', [workflow], [tried], async (page) => {
+    await page.waitFor(`${q('[title="Run the workflow (F5)"]')} !== null`, 'the editor', 30_000);
+    await openResources(page);
+    await page.waitFor(`${text(tid('resource-use-model-status'))} === 'verified'`, 'the model reference to be checked', 30_000);
+    await page.click(tid('resource-use-model-details'));
+    await page.waitFor(`${q(tid('resource-shown-starter'))} !== null`, 'the resource details');
+    check((await page.evaluate(text(tid('resource-shown')))).includes('example.decode.margin'), 'the resource names the extension decoder, shown in the Model Manager');
+    await page.click(tid('resource-shown-starter'));
+    await page.waitFor(`${text(tid('status-bar'))}.includes('try_margin.ovflow.json')`, 'the starter workflow to open', 30_000);
+    await page.waitFor(`${q('[aria-label="Run value of image_path"]')} !== null`, 'its inputs');
+    check(existsSync(tried), 'the starter workflow is written');
+    await page.fill('[aria-label="Run value of image_path"]', join(folder, 'parts.pgm'));
+    await run(page);
+    const outputs = await appOutputs(page);
+    const cli = ov(['run', tried, '-i', `image_path=${join(folder, 'parts.pgm')}`]);
+    check(cli.status === 0, '`ov run` runs the same workflow');
+    for (const id of ['label', 'best', 'margin', 'ambiguous']) {
+      check(JSON.stringify(plain(outputs[id])) === JSON.stringify(plain(cli.json.outputs[id])), `${id}: the application gives what the CLI gives (${JSON.stringify(plain(outputs[id]))})`);
+    }
+    check(plain(outputs.label) === 'dark' && Math.abs(plain(outputs.margin) - 12 * (0.5 - 55 / 255)) < 1e-4, 'and it is the hand-computed answer (dark by 3.41176)');
+
+    // The original workflow publishes the decoder's structured decision,
+    // and the extension's plot of it is shown.
+  });
+  await session('decoder-plot', [workflow], [], async (page) => {
+    await page.waitFor(`${q('[aria-label="Run value of image_path"]')} !== null`, 'the editor', 30_000);
+    await page.fill('[aria-label="Run value of image_path"]', join(folder, 'parts.pgm'));
+    await run(page);
+    await selectNode(page, 'decode');
+    await page.waitFor(`${q(tid('plot-toggle-decision'))} !== null`, "the plot button of the decoder's decision");
+    await page.click(tid('plot-toggle-decision'));
+    await page.waitFor(`${q(`${tid('plot-panel-decision')} [data-testid="plot"]`)} !== null`, 'the decision plot');
+    const plot = await page.evaluate(text(tid('plot-panel-decision')));
+    check(plot.includes('Margin decision') && (await page.evaluate(`${q(`${tid('plot-panel-decision')} [data-testid="plot-series-scores"]`)} !== null`)), "the extension's plot of the decision: the scores as a series");
+    check(await page.evaluate(`${q(`${tid('plot-panel-decision')} [data-testid="plot-level-1"]`)} !== null`), 'both levels are drawn');
+    writeFileSync(join(output, '99-onnx-extension-decoder-plot.png'), await page.screenshot());
+  });
+}
+
 let failure = null;
 try {
   // OV_E2E_ONLY=manage,pretrained runs some of them (reopen needs manage).
@@ -395,6 +500,7 @@ try {
   if (wanted('examples')) await examplesAgainstCli();
   if (wanted('dataset')) await dataset();
   if (wanted('pretrained')) await pretrainedPreset();
+  if (wanted('decoder')) await extensionDecoder();
 } catch (error) {
   failure = error;
 }

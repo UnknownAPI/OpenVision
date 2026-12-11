@@ -2,7 +2,10 @@
 
 /**
  * Verdicts against expected classifications; samples without one, and
- * invalid or cancelled ones, are not counted here.
+ * invalid or cancelled ones, are not counted here. In a batch by outcome,
+ * an outcome counts as accepted or rejected by its `acceptance`; rework,
+ * review and undecided outcomes are not counted here (see
+ * `BatchReport::by_expected`).
  */
 export type Agreement = { good_accepted: number, 
 /**

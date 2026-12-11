@@ -1135,6 +1135,38 @@ impl OverlayResolver {
         Ok(found)
     }
 
+    /// [`overlays_of`](Self::overlays_of) with, for each overlay, the
+    /// index of the item of `value` it was drawn from when `value` is a
+    /// list whose type draws nothing itself (a list of detections: one
+    /// overlay per detection); `None` otherwise. Frontends link a result
+    /// row to its overlay with it (ADR 0059).
+    pub fn overlay_items(&self, value: &Value) -> Result<Vec<(Option<usize>, Overlay)>, String> {
+        let own = value
+            .value_type()
+            .id()
+            .is_some_and(|id| self.definitions.contains_key(id));
+        let Some(list) = value.as_list().filter(|_| !own) else {
+            return Ok(self
+                .overlays_of(value)?
+                .into_iter()
+                .map(|o| (None, o))
+                .collect());
+        };
+        let max = crate::registry::MAX_OVERLAYS;
+        let mut out = Vec::new();
+        for (index, item) in list.items().iter().enumerate() {
+            let mut found = Vec::new();
+            self.collect(item, &mut found, 1)?;
+            for overlay in found {
+                if out.len() >= max {
+                    return Ok(out);
+                }
+                out.push((Some(index), overlay));
+            }
+        }
+        Ok(out)
+    }
+
     fn collect(&self, value: &Value, found: &mut Vec<Overlay>, depth: usize) -> Result<(), String> {
         let max = crate::registry::MAX_OVERLAYS;
         if found.len() >= max || depth > crate::types::MAX_TYPE_DEPTH {

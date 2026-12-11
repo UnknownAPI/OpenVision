@@ -15,6 +15,8 @@ use crate::tasks::ACTIVATION;
 pub const INSTANCE: TypeId = TypeId::from_static("ai.instance");
 pub const OVERLAP: TypeId = TypeId::from_static("ai.overlap_policy");
 const RECTANGLE: TypeId = TypeId::from_static("std.rectangle");
+/// The cells one class got in a semantic segmentation (ADR 0059).
+pub const CLASS_AREA: TypeId = TypeId::from_static("ai.class_area");
 
 /// A tensor's elements as `f64` and its shape with leading axes of length
 /// 1 (a batch of one) dropped down to `rank`; inner axes of length 1 stay.
@@ -97,6 +99,8 @@ fn semantic(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let mut labels = vec![unassigned; n];
     let mut confidence = vec![0f32; n];
     let mut cells = vec![0i64; c.max(2)];
+    let mut score_sums = vec![0f64; c.max(2)];
+    let names = crate::strings(ctx, "labels")?;
     // One row of class scores, reused for every cell.
     let mut row: Vec<f64> = Vec::with_capacity(c);
     for p in 0..n {
@@ -147,6 +151,7 @@ fn semantic(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             && let Some(count) = cells.get_mut(label as usize)
         {
             *count += 1;
+            score_sums[label as usize] += score;
         }
     }
     let mask: Vec<u8> = labels
@@ -187,7 +192,45 @@ fn semantic(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         "mask",
         placed(wu, hu, PixelFormat::Gray8, mask, &reference)?,
     )?;
-    ctx.set_output("cells", cells_list)
+    // The classes present, largest first (ties: lower index).
+    let mut present: Vec<usize> = (0..if binary { 2 } else { c })
+        .filter(|&k| cells[k] > 0)
+        .collect();
+    present.sort_by(|&a, &b| cells[b].cmp(&cells[a]).then(a.cmp(&b)));
+    let (sx, sy) = (
+        f64::from(reference.width()) / w as f64,
+        f64::from(reference.height()) / h as f64,
+    );
+    let classes: Vec<Value> = present
+        .iter()
+        .map(|&k| {
+            Value::structure(
+                CLASS_AREA,
+                vec![
+                    (FieldId::from_static("class_id"), Value::Int(k as i64)),
+                    (
+                        FieldId::from_static("label"),
+                        Value::from(names.get(k).cloned().unwrap_or_default()),
+                    ),
+                    (FieldId::from_static("cells"), Value::Int(cells[k])),
+                    (
+                        FieldId::from_static("fraction"),
+                        Value::Float(cells[k] as f64 / n as f64),
+                    ),
+                    (
+                        FieldId::from_static("pixels"),
+                        Value::Float(cells[k] as f64 * sx * sy),
+                    ),
+                    (
+                        FieldId::from_static("mean_score"),
+                        Value::Float(score_sums[k] / cells[k] as f64),
+                    ),
+                ],
+            )
+        })
+        .collect();
+    ctx.set_output("cells", cells_list)?;
+    ctx.set_output("classes", list(CLASS_AREA, classes)?)
 }
 
 fn prototypes(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -218,6 +261,144 @@ fn prototypes(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let t = Tensor::from_host(&[n, h, w], HostData::from(out))
         .map_err(|e| invalid(e.code(), e.to_string()))?;
     ctx.set_output("masks", t)
+}
+
+/// Bilinear sampling of an `m` × `m` mask at the size `w` × `h`, with
+/// OpenCV's `INTER_LINEAR` convention (pixel centres: `(d + 0.5) · s − 0.5`,
+/// clamped to the edges), as the Mask R-CNN model card's `cv2.resize` does.
+pub fn resize_box_mask(mask: &[f64], m: usize, w: usize, h: usize) -> Vec<f64> {
+    let coordinates = |out: usize| -> Vec<(usize, usize, f64)> {
+        let scale = m as f64 / out as f64;
+        (0..out)
+            .map(|d| {
+                let src = ((d as f64 + 0.5) * scale - 0.5).max(0.0);
+                let i0 = (src.floor() as usize).min(m - 1);
+                let i1 = (i0 + 1).min(m - 1);
+                (i0, i1, src - i0 as f64)
+            })
+            .collect()
+    };
+    let (xs, ys) = (coordinates(w), coordinates(h));
+    let mut out = Vec::with_capacity(w * h);
+    for &(y0, y1, fy) in &ys {
+        for &(x0, x1, fx) in &xs {
+            let top = mask[y0 * m + x0] * (1.0 - fx) + mask[y0 * m + x1] * fx;
+            let bottom = mask[y1 * m + x0] * (1.0 - fx) + mask[y1 * m + x1] * fx;
+            out.push(top * (1.0 - fy) + bottom * fy);
+        }
+    }
+    out
+}
+
+fn box_masks(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let boxes: Tensor = ctx.input("boxes")?;
+    let masks: Tensor = ctx.input("masks")?;
+    let scores: Tensor = ctx.input("scores")?;
+    let reference: Image = ctx.input("reference")?;
+    let score_threshold: f64 = ctx.input("score_threshold")?;
+    let max_instances: i64 = ctx.input("max_instances")?;
+    let boxes = crate::post::rows(&boxes, 4, "boxes")?;
+    let scores = vector(&scores, "scores")?;
+    let n = boxes.len();
+    let (n_masks, m) = match masks.shape() {
+        [k, 1, a, b] | [k, a, b] if a == b => (*k, *a),
+        other => {
+            return Err(invalid(
+                "invalid-shape",
+                format!("box masks must be [N, 1, M, M] or [N, M, M], not {other:?}"),
+            ));
+        }
+    };
+    if n_masks != n || scores.len() != n {
+        return Err(invalid(
+            "shape-mismatch",
+            format!("{n} boxes, {n_masks} masks and {} scores", scores.len()),
+        ));
+    }
+    let classes: Option<Vec<f64>> = match ctx.input_value("classes")? {
+        Value::Optional(o) => match o.value() {
+            Some(Value::Tensor(t)) => Some(vector(t, "classes")?),
+            _ => None,
+        },
+        _ => None,
+    };
+    if classes.as_ref().is_some_and(|c| c.len() != n) {
+        return Err(invalid(
+            "shape-mismatch",
+            format!("classes for {n} boxes differ in number"),
+        ));
+    }
+    let (w, h) = (reference.width() as usize, reference.height() as usize);
+    let mut keep: Vec<usize> = (0..n).filter(|&i| scores[i] >= score_threshold).collect();
+    keep.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
+    if max_instances > 0 {
+        keep.truncate(max_instances as usize);
+    }
+    let (_, values) = leading(&masks, 3)?;
+    let mut out = vec![0f32; keep.len() * w * h];
+    for (k, &i) in keep.iter().enumerate() {
+        if ctx.is_cancelled() {
+            return Err(NodeError::cancelled());
+        }
+        let b = &boxes[i];
+        if b.iter().any(|v| !v.is_finite()) {
+            return Err(invalid("invalid-box", format!("box {i} is not finite")));
+        }
+        // As the model card: int() of the corners, the mask resized to
+        // (x1 − x0 + 1) × (y1 − y0 + 1), pasted and clipped to the image.
+        let (bx0, by0, bx1, by1) = (
+            b[0].trunc() as i64,
+            b[1].trunc() as i64,
+            b[2].trunc() as i64,
+            b[3].trunc() as i64,
+        );
+        let (bw, bh) = (
+            (bx1 - bx0 + 1).max(1) as usize,
+            (by1 - by0 + 1).max(1) as usize,
+        );
+        let resized = resize_box_mask(&values[i * m * m..(i + 1) * m * m], m, bw, bh);
+        let plane = &mut out[k * w * h..(k + 1) * w * h];
+        for y in 0..bh {
+            let py = by0 + y as i64;
+            if py < 0 || py >= h as i64 {
+                continue;
+            }
+            for x in 0..bw {
+                let px = bx0 + x as i64;
+                if px < 0 || px >= w as i64 {
+                    continue;
+                }
+                plane[py as usize * w + px as usize] = resized[y * bw + x] as f32;
+            }
+        }
+    }
+    let k = keep.len();
+    let tensor = |shape: &[usize], data: Vec<f32>| {
+        Tensor::from_host(shape, HostData::from(data)).map_err(|e| invalid(e.code(), e.to_string()))
+    };
+    ctx.set_output("masks", tensor(&[k, h, w], out)?)?;
+    ctx.set_output(
+        "scores",
+        tensor(&[k], keep.iter().map(|&i| scores[i] as f32).collect())?,
+    )?;
+    ctx.set_output(
+        "classes",
+        tensor(
+            &[k],
+            keep.iter()
+                .map(|&i| classes.as_ref().map_or(0.0, |c| c[i]) as f32)
+                .collect(),
+        )?,
+    )?;
+    ctx.set_output(
+        "boxes",
+        tensor(
+            &[k, 4],
+            keep.iter()
+                .flat_map(|&i| boxes[i].iter().map(|&v| v as f32))
+                .collect(),
+        )?,
+    )
 }
 
 fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -458,6 +639,53 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     let field = |id: &'static str, name: &str, ty: Type, d: &str| {
         FieldDefinition::new(FieldId::from_static(id), name, ty).with_description(d)
     };
+    let class_area = TypeDefinition::structure(
+        CLASS_AREA,
+        "Class Area",
+        "The cells one class got in a semantic segmentation. Pixels are the cells times the \
+         area of one cell in the reference image: an area at the model's resolution expressed \
+         in source pixels, not a segmentation at source resolution.",
+        vec![
+            field(
+                "class_id",
+                "Class Id",
+                core_types::INT.into(),
+                "The class index.",
+            ),
+            field(
+                "label",
+                "Label",
+                core_types::STRING.into(),
+                "Its name, if labels were given.",
+            ),
+            field(
+                "cells",
+                "Cells",
+                core_types::INT.into(),
+                "Cells of the label image.",
+            ),
+            field(
+                "fraction",
+                "Fraction",
+                core_types::FLOAT.into(),
+                "Of all cells, unassigned included.",
+            ),
+            field(
+                "pixels",
+                "Pixels",
+                core_types::FLOAT.into(),
+                "Cells × one cell's area in reference pixels.",
+            ),
+            field(
+                "mean_score",
+                "Mean Score",
+                core_types::FLOAT.into(),
+                "Mean winning score of its cells (after the activation).",
+            ),
+        ],
+    );
+    r.register_struct_nodes(&class_area, "AI/Results")?;
+    r.register_type(class_area);
     let instance = TypeDefinition::structure(
         INSTANCE,
         "Instance",
@@ -548,12 +776,39 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             .with_input(int("unassigned", "Unassigned", -1, "The label of unassigned pixels."))
             .with_input(int("background", "Background", 0, "The background class (excluded from the mask)."))
             .with_input(int("class", "Mask Class", -1, "The class of the mask; −1: every assigned class but the background."))
+            .with_input(input("labels", "Labels", Type::list(core_types::STRING.into()), "Class names, by index (a model's labels); empty: none.").with_default(Literal::List(Vec::new())))
             .with_input(reference())
             .with_output(output("labels", "Labels", image(), "gray32s class index per cell."))
             .with_output(output("confidence", "Confidence", image(), "gray32f winning score per cell."))
             .with_output(output("mask", "Mask", image(), "gray8 0/255."))
-            .with_output(output("cells", "Cells per Class", Type::list(core_types::INT.into()), "How many cells each class got.")),
+            .with_output(output("cells", "Cells per Class", Type::list(core_types::INT.into()), "How many cells each class got."))
+            .with_output(output("classes", "Classes Present", Type::list(CLASS_AREA.into()), "The classes that got cells, largest first, with their area and mean score.")),
         stateless(semantic),
+    );
+    r.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("ai.segment.box_masks"), "Paste Box Masks")
+            .with_description(
+                "Instance masks from box-relative masks (Mask R-CNN family): each detection's M × M mask is resized bilinearly (OpenCV's INTER_LINEAR convention) to its box, corners truncated to whole pixels and the box taken inclusively, and pasted on the reference image's grid, clipped. Detections below the score threshold are dropped first, best score first, at most max_instances (0: all), which bounds the output to that many masks of the reference's size. Feed the outputs to ai.segment.instances.",
+            )
+            .with_category("AI/Results")
+            .with_input(input("boxes", "Boxes", tensor(), "[N, 4] x_min, y_min, x_max, y_max in the reference's pixels."))
+            .with_input(input("masks", "Box Masks", tensor(), "[N, 1, M, M] or [N, M, M] mask probabilities, relative to each box."))
+            .with_input(input("scores", "Scores", tensor(), "[N] detection scores."))
+            .with_input(
+                input("classes", "Classes", Type::optional(tensor()), "[N] class indices, passed through.")
+                    .with_default(Literal::Null),
+            )
+            .with_input(
+                input("score_threshold", "Score Threshold", core_types::FLOAT.into(), "Detections below are dropped before pasting.")
+                    .with_default(Literal::Float(0.5)),
+            )
+            .with_input(int("max_instances", "Max Instances", 100, "Most masks pasted, best first; 0: all."))
+            .with_input(reference())
+            .with_output(output("masks", "Masks", tensor(), "f32 [K, H, W] on the reference's grid."))
+            .with_output(output("scores", "Scores", tensor(), "f32 [K], best first."))
+            .with_output(output("classes", "Classes", tensor(), "f32 [K] (0 when none were given)."))
+            .with_output(output("boxes", "Boxes", tensor(), "f32 [K, 4], as given.")),
+        stateless(box_masks),
     );
     r.register_node(
         NodeDefinition::new(

@@ -9,6 +9,8 @@ Linux x64 and macOS arm64 run in the CI job `ONNX Runtime`.
 
 `native/onnxruntime/manifest.json`:
 - the version: 1.32.0, Microsoft's official release of 2026-11-13, MIT;
+  macOS arm64 is pinned to 1.30.1 instead (Known issues: 1.31.1 and
+  1.32.0 give wrong pooling results there);
 - the CPU archive per platform, with its size and SHA-256.
 
 The digests are the ones GitHub records for the release assets (REST API,
@@ -21,7 +23,7 @@ The digests are the ones GitHub records for the release assets (REST API,
 | windows-arm64 | `onnxruntime-win-arm64-1.32.0.zip` | `lib/onnxruntime.dll` |
 | linux-x64 | `onnxruntime-linux-x64-1.32.0.tgz` | `lib/libonnxruntime.so` |
 | linux-aarch64 | `onnxruntime-linux-aarch64-1.32.0.tgz` | `lib/libonnxruntime.so` |
-| macos-arm64 | `onnxruntime-osx-arm64-1.32.0.tgz` | `lib/libonnxruntime.dylib` |
+| macos-arm64 | `onnxruntime-osx-arm64-1.30.1.tgz` (1.30.1, see Known issues) | `lib/libonnxruntime.dylib` |
 
 The 1.32.0 release has no macOS x86_64 archive. Intel Macs are not
 covered by this manifest.
@@ -84,6 +86,114 @@ cargo test -p ov-onnx --features runtime
   the build's commit (`fab30a4` for the pinned 1.32.0 archive).
 - **Without `--features onnx`.** The capability `onnxruntime` is declared
   unavailable and an `.onnx` model gives `no-backend-for-format`.
+
+## A portable package (Windows x64)
+
+```sh
+native/onnxruntime/fetch.sh
+(cd apps/desktop && pnpm tauri build --no-bundle --features onnx)
+cargo build --release -p ov-cli --features onnx
+node native/onnxruntime/package.mjs      # target/package/openvision-windows-x64-onnx
+node native/onnxruntime/smoke.mjs        # the package, outside the developer environment
+```
+
+- **Contents (60 MiB).** `openvision-studio.exe`, `ov.exe`,
+  `onnxruntime.dll` and `onnxruntime_providers_shared.dll` side by
+  side; the Visual C++ runtime DLLs that ONNX Runtime and the programs
+  need, copied app-local from Visual Studio's redistributable folder
+  (`--crt` names another; without one the package says the
+  redistributable must be installed); `licences/` with ONNX Runtime's
+  MIT licence and `ThirdPartyNotices.txt` and OpenVision's licence;
+  `openvision-package.json`: platform, architecture, the ONNX Runtime
+  version, source archive and its SHA-256, and every file with its size
+  and SHA-256. No `.pdb`, import libraries or headers.
+- **Discovery.** The library beside the executable is found without any
+  environment variable. Nothing is downloaded at build or run time.
+- **Integrity.** Each packaged library has `<library>.sha256`; `ov-onnx`
+  hashes the library before loading it and refuses one that no longer
+  matches (`check_packaged_digest`). A library named by
+  `OV_ONNXRUNTIME` or `ORT_DYLIB_PATH` is the user's choice and is not
+  checked. The digest detects a damaged or replaced file; it is not a
+  signature and does not protect against someone who can write the
+  folder (they can rewrite the record too).
+- **Verified on Windows x64 (2026-12-11), `smoke.mjs`, 8 checks.** The
+  package copied to a temporary folder, run with an environment holding
+  only Windows' own variables (`PATH` = System32; no
+  `OV_ONNXRUNTIME`/`ORT_DYLIB_PATH`, no Rust, Node or repository on the
+  path), from outside the repository:
+  - `ov backends` loads ONNX Runtime from the package folder and its
+    self-check passes;
+  - `ov test` passes `onnx_inference`, `classify_brightness` and
+    `detect_parts`;
+  - a copy whose library has one byte changed is refused, with the digest
+    mismatch as the reason;
+  - the packaged **release** application (no test build; driven through
+    WebView2's remote debugging) opens `classify_brightness` and runs it
+    on ONNX Runtime: `dark`, 0.96705 as computed by hand.
+- **Not verified.** A machine without the Visual C++ runtime installed
+  (this one has it in System32, so the app-local copies were not what
+  made it work); an installer (`pnpm tauri build` with bundling) and
+  code signing; Windows arm64 and Linux packages (the script supports
+  Linux x64/aarch64 but it has not been run there).
+- **macOS is refused** by the script. Inference on macOS arm64 with the
+  pinned 1.30.1 is verified headless in CI: the pooling self-check passes
+  and the ONNX tests and suites pass (ONNX Runtime job, run 48874021806).
+  A macOS package is neither implemented nor verified: bundle layout,
+  library search paths, signing and notarisation. There is no macOS
+  inference distribution. Intel Macs have no official archive.
+
+## Execution providers (ADR 0060)
+
+```sh
+node native/onnxruntime/fetch-ep.mjs webgpu   # pinned nuget package, SHA-512 verified
+. native/onnxruntime/env.sh                    # also sets OV_ONNXRUNTIME_EP_WEBGPU
+cargo run -p ov-cli --features onnx -- backends   # lists webgpu:0
+OV=target/debug/ov node fixtures/pretrained/verify.mjs devices
+cargo test -p ov-onnx --features runtime --test runtime a_gpu_session
+```
+
+- **What.** ONNX Runtime's WebGPU plugin execution provider 0.6.0 (MIT,
+  matched to 1.32.0), registered at run time; it reaches the GPU through
+  Direct3D 12 on Windows, Vulkan on Linux, Metal on macOS. The official
+  runtime package stays the CPU one.
+- **Device ids.** `webgpu:0`, … (provider short name, index); `cpu`.
+  `ai.infer` chooses with its policy (ADR 0055).
+- **All nodes or none.** A non-CPU session is created with CPU fallback
+  disabled: a model with a node WebGPU cannot run is refused
+  (`device-unsupported-model`); `exact` and `provider` fail, `prefer`
+  and `automatic` run it on the CPU and record why.
+- **Standard output.** The plugin prints an Agility SDK note when Windows
+  Developer Mode is off (the preview Agility SDK is then not used; the
+  system's Direct3D 12 is). `ov --json` isolates runs so that stdout
+  stays one document; `ov-mcp` registers no plugin.
+
+### Verified on Windows x64, Intel integrated GPU (2026-12-11)
+
+Intel Core Ultra 7 356H, "Intel(R) Graphics", driver 32.0.101.8356,
+Developer Mode off. `verify.mjs devices` (36 checks passed)
+and `a_gpu_session_runs_every_node_on_the_gpu_or_is_refused`:
+
+- `webgpu:0` is discovered (vendor Intel Corporation) and available.
+- **Runs entirely on the GPU, outputs equal to the CPU's:**
+  - SqueezeNet 1.0 f32 on three photographs: probabilities within
+    7.7e-7 of the CPU's (relative 1.3e-6), identical top-5;
+  - the constructed classifier, its QDQ form and `affine_sum`, within
+    1e-4 of the CPU's.
+- **Refused under `exact`, recorded fallback under `prefer`:** int8
+  SqueezeNet, FCN ResNet-50, SSD-MobileNetV1, Mask R-CNN and PP-OCRv5.
+  ONNX Runtime assigns some of their nodes to the CPU (it does not say
+  which), so with the fallback disabled the session is refused. These
+  models do **not** run on this GPU through OpenVision.
+- An unknown device (`webgpu:9`) is `device-unavailable`.
+- Before building a workflow for a device, ask whether a model runs
+  there without running it: `ov backends --check <model> --device webgpu:0`
+  prepares a session on exactly that device (exit 0 yes with the
+  provider, 1 no with the code, 2 not answerable). On this machine it
+  answers yes for SqueezeNet f32 and its feature extractor and
+  `device-unsupported-model` for the seven other pretrained resources,
+  as above.
+- **Not verified:** other GPUs and drivers, Linux (Vulkan) and macOS,
+  the CUDA plugin (no NVIDIA hardware), packaging the plugin.
 
 ## Alternatives kept open
 

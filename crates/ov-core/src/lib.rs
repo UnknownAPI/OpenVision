@@ -87,9 +87,10 @@ pub use resources::Resources;
 pub use serde_json;
 pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
 pub use tensor::{
-    DeviceTensor, Element, ElementType, HostData, HostSlice, MAX_WINDOW, Quantization, Storage,
-    Tensor, TensorError, TensorPlacement, TensorStatistics, TensorSummary, TensorWindow,
-    broadcast_shapes, contiguous_strides, resolve_axis, strided_indices,
+    DeviceTensor, Element, ElementType, FeatureMap, HISTOGRAM_BINS, HostData, HostSlice,
+    MAX_FEATURE_MAP_SIDE, MAX_WINDOW, Quantization, Storage, Tensor, TensorError, TensorHistogram,
+    TensorPlacement, TensorStatistics, TensorSummary, TensorWindow, broadcast_shapes,
+    contiguous_strides, resolve_axis, strided_indices,
 };
 pub use types::{
     BaseDimension, Capability, Dimension, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr,

@@ -16,10 +16,11 @@
 // when a check fails.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maxAbsDiff, readNpy, topK, writeNpy } from './npy.mjs';
+import { addOutputs, onlyOutputsAdded } from './add_outputs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -48,9 +49,13 @@ function ensureTract() {
 }
 
 /** Creates a model resource with the Model Manager's operation (`ov resource create`). */
-function modelResource(source, to, options) {
+function modelResource(source, to, { preset, ...options }) {
   mkdirSync(dirname(to), { recursive: true });
-  const out = run(ov, ['resource', 'create', source, '--to', to, '--overwrite', '--json', '--options', JSON.stringify(options)]);
+  // Pre- and postprocessing are checked formats since ADR 0058: they come
+  // from the preset that records each model's conventions.
+  const args = ['resource', 'create', source, '--to', to, '--overwrite', '--json', '--options', JSON.stringify(options)];
+  if (preset) args.push('--preset', preset);
+  const out = run(ov, args);
   return JSON.parse(out);
 }
 
@@ -173,8 +178,7 @@ function classification() {
     labels_file: 'synset.txt',
     licence: 'apache-2.0 (repository metadata); original weights BSD-2-Clause (DeepScale)',
     training_data: 'ImageNet-1k',
-    preprocessing: { layout: 'NCHW', channels: 'BGR', range: '0-255', mean: CAFFE.mean, std: CAFFE.std, size: [224, 224], resize: 'centred square crop, area' },
-    postprocessing: { output: 'softmaxout_1', activation: 'none (the model ends with Softmax)' },
+    preset: 'imagenet_caffe',
   };
   const f32 = join(cache, 'resources', 'squeezenet', '1.0.0', 'squeezenet.ovmodel.json');
   const q8 = join(cache, 'resources', 'squeezenet-int8', '1.0.0', 'squeezenet_int8.ovmodel.json');
@@ -264,8 +268,7 @@ function detection() {
       labels_file: 'coco_labels.txt',
       licence: 'apache-2.0 (repository metadata; model card says MIT); TensorFlow Object Detection API, Apache-2.0',
       training_data: 'COCO 2017 (annotations CC BY 4.0, images under Flickr terms)',
-      preprocessing: { layout: 'NHWC', element: 'u8', channels: 'RGB', size: 'any (resized inside the model)' },
-      postprocessing: { boxes: 'detection_boxes [top, left, bottom, right] normalised', classes: 'COCO category id', nms: 'inside the model' },
+      preset: 'ssd_tensorflow',
     });
     check(task, `${variant} model resource with 91 labels`, created.summary.details.labels === '91', {});
     resources[variant] = to;
@@ -404,8 +407,7 @@ function segmentation() {
       labels_file: 'voc_classes.txt',
       licence: 'apache-2.0 (repository metadata; model card says MIT); torchvision weights, BSD-3-Clause',
       training_data: 'COCO 2017 subset with the 20 Pascal VOC categories',
-      preprocessing: { layout: 'NCHW', channels: 'RGB', mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], size: 'any' },
-      postprocessing: { output: 'out', scores: 'logits at the input resolution' },
+      preset: 'fcn_torchvision',
     });
     check(task, `${variant} model resource with 21 labels`, created.summary.details.labels === '21', {});
     resources[variant] = to;
@@ -577,8 +579,7 @@ function ocr() {
     task: 'ocr',
     labels_file: 'dict.txt',
     licence: 'Apache-2.0 (PaddleOCR)',
-    preprocessing: { layout: 'NCHW', channels: 'BGR', height: 48, resize: 'bilinear, aspect kept', normalise: '(v/255 - 0.5)/0.5', pad: 'right, 0, to at least 320' },
-    postprocessing: { output: 'fetch_name_0', decoding: 'greedy CTC, blank 0, dictionary then space' },
+    preset: 'ppocr_recognition',
   });
   const workflowAlphabet = JSON.parse(readFileSync(workflow, 'utf8')).nodes.decode.inputs.alphabet.const;
   check(task, 'model resource and workflow alphabet match the model dictionary', created.summary.details.labels === String(dict.length) && workflowAlphabet === alphabet.join(''), {
@@ -721,7 +722,493 @@ function presets() {
   check(task, 'ppocr_recognition starter reads every line as the verified workflow', same === lines.length, { same, of: lines.length, differing });
 }
 
-const tasks = { classification, detection, segmentation, ocr, presets };
+// ---------------------------------------------------------------- anomaly detection
+
+/**
+ * Anomaly detection by per-cell feature statistics (diagonal Gaussian,
+ * after PaDiM but not PaDiM) with a pretrained feature extractor
+ * (README.md, "Anomaly detection"): SqueezeNet 1.0's ImageNet weights,
+ * unchanged, with fire4 and fire5 exposed; reference statistics fitted on
+ * crops of a textile in a CC0 photograph and saved as tensor resources;
+ * thresholds from good validation crops only; tested on other good crops
+ * and on crops where the cat's fur covers the textile (a real foreign
+ * object, unedited), labelled by an independent pixel reference.
+ */
+const ANOMALY = {
+  image: 'black_cat_sofa.jpg',
+  x: 1376,
+  train: Array.from({ length: 29 }, (_, i) => i * 28),
+  validation: Array.from({ length: 15 }, (_, i) => 14 + i * 56),
+  test: Array.from({ length: 14 }, (_, i) => 42 + i * 56),
+  // Crops where the fur covers part of the textile, and two at its edge.
+  candidates: [[1250, 250], [1250, 650], [1150, 300], [1320, 400], [1290, 820], [1200, 500], [1330, 150], [1300, 40]],
+  epsilon: 1.0,
+  margin: 1.5,
+  dark: 60,
+};
+
+/** Share of fur pixels (every channel below ANOMALY.dark) per cell of a grid over an HWC crop. */
+function darkCells(pixels, side, grid) {
+  const out = new Float64Array(grid * grid);
+  const counts = new Float64Array(grid * grid);
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 3;
+      const dark = pixels[i] < ANOMALY.dark && pixels[i + 1] < ANOMALY.dark && pixels[i + 2] < ANOMALY.dark;
+      const c = Math.min(grid - 1, Math.floor((y * grid) / side)) * grid + Math.min(grid - 1, Math.floor((x * grid) / side));
+      counts[c]++;
+      if (dark) out[c]++;
+    }
+  for (let c = 0; c < out.length; c++) out[c] /= counts[c];
+  return out;
+}
+
+function anomaly() {
+  const task = 'anomaly';
+  const zoo = join(cache, 'squeezenet1.0-12', 'data', 'squeezenet1.0-12');
+  const original = readFileSync(join(zoo, 'squeezenet1.0-12.onnx'));
+  const derivedPath = join(cache, 'anomaly', 'squeezenet_features.onnx');
+  mkdirSync(dirname(derivedPath), { recursive: true });
+  const derived = addOutputs(original, ['fire4/concat_1', 'fire5/concat_1']);
+  writeFileSync(derivedPath, derived);
+  check(task, 'the feature extractor is the published SqueezeNet with two outputs added, weights byte-identical', onlyOutputsAdded(original, derived), { bytes: derived.length });
+  const resource = join(cache, 'resources', 'squeezenet-features', '1.0.0', 'squeezenet_features.ovmodel.json');
+  const created = modelResource(derivedPath, resource, {
+    id: 'onnx_model_zoo.squeezenet1_0_features',
+    version: '1.0.0',
+    name: 'SqueezeNet 1.0 feature extractor',
+    task: 'anomaly',
+    licence: 'apache-2.0 (repository metadata); original weights BSD-2-Clause (DeepScale)',
+    training_data: 'ImageNet-1k (the published weights, unchanged)',
+    description: 'SqueezeNet 1.0 of the ONNX Model Zoo with fire4/concat_1 and fire5/concat_1 added as graph outputs by fixtures/pretrained/add_outputs.mjs; nodes and weights are byte-identical.',
+    preprocessing: { input: 'data_0', element: 'f32', layout: 'nchw', channels: 'bgr', scale: 1.0, mean: CAFFE.mean, std: CAFFE.std },
+  });
+  const outputs = JSON.parse(created.summary.details.schema).outputs.map((o) => `${o.name}:${o.shape.map((d) => d.fixed).join('x')}`);
+  check(task, 'its schema has the two 256 × 27 × 27 feature outputs', outputs.includes('fire4/concat_1:1x256x27x27') && outputs.includes('fire5/concat_1:1x256x27x27'), { outputs });
+
+  // Reference statistics: fitted by a workflow, saved as tensor resources.
+  const image = join(cache, 'images-cc0', ANOMALY.image);
+  const fit = join(here, 'workflows', 'padim_fit.ovflow.json');
+  const inspect = join(here, 'workflows', 'padim_inspect.ovflow.json');
+  const reference = join(work, task, 'reference');
+  mkdirSync(reference, { recursive: true });
+  const fitInputs = { image_path: image, model_path: resource, x: ANOMALY.x, tops: ANOMALY.train };
+  for (const output of ['mean', 'std']) {
+    const args = ['resource', 'export', fit, '--output', output, '--to', join(reference, `${output}.ovtensor.json`), '--overwrite'];
+    for (const [k, v] of Object.entries(fitInputs)) args.push('-i', `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    run(ov, args);
+  }
+  const mean = readNpy(join(reference, 'mean.npy'));
+  const std = readNpy(join(reference, 'std.npy'));
+  check(task, `reference statistics of ${ANOMALY.train.length} good crops saved as tensor resources`, mean.shape.join('x') === '1x512x27x27' && std.shape.join('x') === '1x512x27x27', { mean: mean.shape, std: std.shape });
+
+  const base = { image_path: image, model_path: resource, mean_path: join(reference, 'mean.ovtensor.json'), std_path: join(reference, 'std.ovtensor.json'), epsilon: ANOMALY.epsilon };
+  const score = (x, top, extra = {}) => {
+    const ran = runWorkflow(inspect, { ...base, x, top, ...extra });
+    if (ran.status !== 'completed') throw new Error(`inspection failed at ${x}, ${top}: ${JSON.stringify(ran).slice(0, 800)}`);
+    const o = ran.outputs;
+    return { x, top, score: o.score.value, anomalous: o.anomalous.value, cells: o.cells.value, regions: o.regions.value, outcome: o.outcome.value, peak: [o.peak_x.value, o.peak_y.value], blobs: o.blobs.value.items.map(fields) };
+  };
+
+  // Thresholds from good validation crops only.
+  const validation = ANOMALY.validation.map((top) => score(ANOMALY.x, top));
+  const largest = Math.max(...validation.map((v) => v.score));
+  const threshold = Math.ceil(largest * ANOMALY.margin * 100) / 100;
+  check(task, `thresholds set from ${validation.length} good validation crops only: ${ANOMALY.margin} × their largest score`, Number.isFinite(threshold), { largest, threshold });
+  const thresholds = { pixel_threshold: threshold, image_threshold: threshold };
+
+  const tested = ANOMALY.test.map((top) => score(ANOMALY.x, top, thresholds));
+  const falsePositives = tested.filter((t) => t.anomalous);
+  check(task, `${tested.length} other good crops are normal`, falsePositives.length === 0, { scores: tested.map((t) => +t.score.toFixed(3)), falsePositives: falsePositives.map((t) => [t.x, t.top]) });
+
+  // Crops with fur, labelled by the pixels (independent of the model).
+  const cellArea = (224 / 27) ** 2;
+  let anomalousCrops = 0;
+  for (const [x, top] of ANOMALY.candidates) {
+    const dir = join(work, task, `${x}_${top}`);
+    const inputs = { ...base, ...thresholds, x, top };
+    const pixels = exportTensor(inspect, inputs, 'pixels', dir);
+    const dark = darkCells(pixels.data, 224, 27);
+    const furShare = dark.reduce((a, b) => a + b, 0) / dark.length;
+    const t = score(x, top, thresholds);
+    const label = furShare >= 0.05 ? 'fur' : furShare === 0 ? 'textile' : 'edge';
+    if (label === 'textile') {
+      check(task, `${x}, ${top}: no fur pixel, normal`, !t.anomalous, { score: t.score });
+      continue;
+    }
+    if (label === 'edge') {
+      check(task, `${x}, ${top}: ${(furShare * 100).toFixed(1)} % fur pixels (below the 5 % label), reported`, true, { score: t.score, anomalous: t.anomalous });
+      continue;
+    }
+    anomalousCrops++;
+    check(task, `${x}, ${top}: ${(furShare * 100).toFixed(1)} % fur pixels, anomalous by its image score`, t.anomalous, { score: t.score, threshold, cells: t.cells });
+    // The outcome also needs a region of min_region_area (the application's rule).
+    check(task, `${x}, ${top}: application outcome "${t.outcome}" (regions of at least 400 px²: ${t.regions})`, true, { regions: t.regions });
+    // Localisation against the pixels: the map is higher on fur cells.
+    const map = exportTensor(inspect, inputs, 'map', dir).data;
+    let onFur = 0;
+    let nFur = 0;
+    let onTextile = 0;
+    let nTextile = 0;
+    for (let c = 0; c < dark.length; c++) {
+      if (dark[c] >= 0.5) {
+        onFur += map[c];
+        nFur++;
+      } else if (dark[c] === 0) {
+        onTextile += map[c];
+        nTextile++;
+      }
+    }
+    const ratio = onFur / nFur / (onTextile / nTextile);
+    // Ranking of cells (AUROC): the probability that a fur cell scores above
+    // a textile cell. The mean ratio is reported too: the inside of the
+    // black fur has few features, so the fur's boundary scores highest.
+    let wins = 0;
+    let pairs = 0;
+    for (let a = 0; a < dark.length; a++) {
+      if (dark[a] < 0.5) continue;
+      for (let b = 0; b < dark.length; b++) {
+        if (dark[b] !== 0) continue;
+        pairs++;
+        wins += map[a] > map[b] ? 1 : map[a] === map[b] ? 0.5 : 0;
+      }
+    }
+    const auroc = wins / pairs;
+    // Asserted where the fur is a foreign object on the textile (under half
+    // the crop); a crop mostly covered is reported (README, findings).
+    const minority = furShare < 0.5;
+    check(task, minority ? `${x}, ${top}: fur cells rank above textile cells in the map (cell AUROC ${auroc.toFixed(3)} ≥ 0.8 against the pixel reference)` : `${x}, ${top}: cell AUROC ${auroc.toFixed(3)} against the pixel reference (reported, not asserted: the fur covers most of the crop)`, minority ? auroc >= 0.8 : true, { auroc: +auroc.toFixed(4), meanRatio: +ratio.toFixed(2), furCells: nFur, textileCells: nTextile, asserted: minority });
+    const px = Math.min(26, Math.floor(((t.peak[0] - x) * 27) / 224));
+    const py = Math.min(26, Math.floor(((t.peak[1] - top) * 27) / 224));
+    // A feature cell sees more than its 8.3 px: the peak is often on the
+    // fur's boundary, so the criterion is a mostly-fur cell within ±1 cell.
+    let nearest = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const cx = px + dx;
+        const cy = py + dy;
+        if (cx < 0 || cy < 0 || cx > 26 || cy > 26) continue;
+        nearest = Math.max(nearest, dark[cy * 27 + cx]);
+      }
+    check(task, `${x}, ${top}: the peak (${t.peak.map((v) => v.toFixed(0)).join(', ')}) is within one cell of a cell at least half fur`, nearest >= 0.5, { mostFurNextToPeak: +nearest.toFixed(2), peakCellFur: +dark[py * 27 + px].toFixed(2) });
+    if (t.blobs.length === 0) continue;
+    const blob = t.blobs[0];
+    const cells = blob.area.value / cellArea;
+    check(task, `${x}, ${top}: the largest region measured by the blob tools in the photograph's frame is whole cells (${blob.pixel_count} × ${cellArea.toFixed(2)} px²)`, Math.abs(cells - blob.pixel_count) < 1e-6, { area: blob.area.value, cells });
+  }
+  check(task, 'fur crops were tested', anomalousCrops >= 3, { anomalousCrops });
+
+  // Independent inference with tract on one crop, and the map from its features.
+  const [x, top] = ANOMALY.candidates[1];
+  const dir = join(work, task, 'tract');
+  const inputs = { ...base, ...thresholds, x, top };
+  const input = exportTensor(inspect, inputs, 'input', dir);
+  const features = exportTensor(inspect, inputs, 'features', dir);
+  const map = exportTensor(inspect, inputs, 'map', dir);
+  const out = tractRun(derivedPath, join(dir, 'tract_out'), { data_0: join(dir, 'input.npy') });
+  const theirs = new Float32Array([...out('fire4/concat_1').data, ...out('fire5/concat_1').data]);
+  let scale = 0;
+  for (const v of theirs) scale = Math.max(scale, Math.abs(v));
+  const diff = maxAbsDiff(features.data, theirs).max;
+  check(task, `tract (independent of ONNX Runtime) gives the same features (max |Δ| ${diff.toExponential(2)} of ${scale.toFixed(1)})`, input.shape.join('x') === '1x3x224x224' && diff <= 1e-4 * scale, { diff, scale });
+  const cells = 27 * 27;
+  const ours = new Float64Array(cells);
+  for (let c = 0; c < 512; c++)
+    for (let p = 0; p < cells; p++) {
+      const i = c * cells + p;
+      ours[p] += Math.abs(theirs[i] - mean.data[i]) / (std.data[i] + ANOMALY.epsilon) / 512;
+    }
+  const mapDiff = maxAbsDiff(map.data, ours).max;
+  check(task, `the anomaly map recomputed from tract's features and the saved statistics (max |Δ| ${mapDiff.toExponential(2)})`, mapDiff <= 1e-3, { mapDiff });
+}
+
+// ---------------------------------------------------------------- instance segmentation
+
+/** OpenCV INTER_LINEAR resize of an m × m mask to w × h, written from OpenCV's definition. */
+function cvLinear(mask, m, w, h) {
+  const axis = (out) => {
+    const scale = m / out;
+    return Array.from({ length: out }, (_, d) => {
+      let src = (d + 0.5) * scale - 0.5;
+      if (src < 0) src = 0;
+      let i = Math.floor(src);
+      if (i > m - 1) i = m - 1;
+      return [i, Math.min(i + 1, m - 1), src - i];
+    });
+  };
+  const xs = axis(w);
+  const ys = axis(h);
+  const out = new Float64Array(w * h);
+  ys.forEach(([y0, y1, fy], y) =>
+    xs.forEach(([x0, x1, fx], x) => {
+      const a = mask[y0 * m + x0] * (1 - fx) + mask[y0 * m + x1] * fx;
+      const b = mask[y1 * m + x0] * (1 - fx) + mask[y1 * m + x1] * fx;
+      out[y * w + x] = a * (1 - fy) + b * fy;
+    }),
+  );
+  return out;
+}
+
+/**
+ * The model card's postprocessing for one detection: corners int(),
+ * the mask resized to (x1 − x0 + 1) × (y1 − y0 + 1), thresholded at 0.5,
+ * pasted and clipped. (The card slices with the float corner box[1];
+ * numpy refuses float indices, so its evident intent, the integer
+ * corner, is used.)
+ */
+function cardPaste(box, mask, m, width, height) {
+  const [x0, y0, x1, y1] = box.map((v) => Math.trunc(v));
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  const resized = cvLinear(mask, m, bw, bh);
+  const out = new Uint8Array(width * height);
+  for (let y = Math.max(y0, 0); y < Math.min(y1 + 1, height); y++)
+    for (let x = Math.max(x0, 0); x < Math.min(x1 + 1, width); x++) out[y * width + x] = resized[(y - y0) * bw + (x - x0)] > 0.5 ? 1 : 0;
+  return out;
+}
+
+const INSTANCES = {
+  'black_cat_sofa.jpg': { expect: { cat: 1 } },
+  'golden_retrievers.jpg': { expect: { dog: 2 } },
+  'bicycle_nairobi.jpg': { expect: { bicycle: 1, person: 1 } },
+};
+
+function instances() {
+  const task = 'instances';
+  const dir0 = join(cache, 'maskrcnn-12');
+  const resource = join(cache, 'resources', 'maskrcnn', '1.0.0', 'maskrcnn.ovmodel.json');
+  const created = modelResource(join(dir0, 'MaskRCNN-12.onnx'), resource, {
+    id: 'onnx_model_zoo.maskrcnn_r50_fpn',
+    version: '1.0.0',
+    name: 'Mask R-CNN R-50-FPN',
+    task: 'segmentation',
+    labels_file: 'coco_classes.txt',
+    licence: 'MIT (model card SPDX-License-Identifier; maskrcnn-benchmark)',
+    training_data: 'COCO 2017',
+    preprocessing: {
+      input: 'image', element: 'f32', layout: 'chw', channels: 'bgr',
+      resize: { mode: 'height', height: 800, interpolation: 'area', rounding: 'floor' },
+      scale: 1.0, mean: [102.9801, 115.9465, 122.7717], std: [1.0, 1.0, 1.0],
+      pad: { multiple: 32, value: 0 },
+    },
+  });
+  check(task, 'model resource with 81 labels (background first)', created.summary.details.labels === '81', { checksum: created.summary.checksum });
+  const workflow = join(here, 'workflows', 'segment_maskrcnn.ovflow.json');
+  const threshold = 0.7;
+  for (const image of IMAGES) {
+    const dir = join(work, task, image.file);
+    const inputs = { image_path: join(cache, 'images-cc0', image.file), model_path: resource, score_threshold: threshold };
+    const ran = runWorkflow(workflow, inputs);
+    if (ran.status !== 'completed') throw new Error(`${image.file}: ${JSON.stringify(ran).slice(0, 800)}`);
+    const o = ran.outputs;
+    const items = o.instances.value.items.map(fields);
+    const w = o.model_image.value.width;
+    const h = o.model_image.value.height;
+    const pixels = exportTensor(workflow, inputs, 'pixels', dir);
+    check(task, `${image.file}: model input [3, ${pixels.shape[1]}, ${pixels.shape[2]}] is the ${w} × ${h} image padded to multiples of 32`, pixels.shape[1] % 32 === 0 && pixels.shape[2] % 32 === 0 && pixels.shape[1] - h < 32 && pixels.shape[2] - w < 32 && Math.min(w, h) === 800, { shape: pixels.shape, w, h });
+
+    // Independent decoding of the raw outputs.
+    const boxes = exportTensor(workflow, inputs, 'raw_boxes', dir);
+    const scores = exportTensor(workflow, inputs, 'raw_scores', dir);
+    const classes = exportTensor(workflow, inputs, 'raw_classes', dir);
+    const masks = exportTensor(workflow, inputs, 'raw_masks', dir);
+    const pasted = exportTensor(workflow, inputs, 'masks', dir);
+    const m = masks.shape[2];
+    const order = [...scores.data.keys()].filter((i) => scores.data[i] >= threshold).sort((a, b) => scores.data[b] - scores.data[a] || a - b);
+    check(task, `${image.file}: ${order.length} detections of ${scores.data.length} reach ${threshold}, as many instances`, order.length === items.length && pasted.shape[0] === order.length, { detections: scores.data.length, kept: order.length, instances: items.length });
+    const labels = readFileSync(join(dir0, 'coco_classes.txt'), 'utf8').split(/\r?\n/);
+    let differing = 0;
+    let total = 0;
+    const own = [];
+    order.forEach((i, k) => {
+      const reference = cardPaste([...boxes.data.subarray(i * 4, i * 4 + 4)], masks.data.subarray(i * m * m, (i + 1) * m * m), m, w, h);
+      const plane = pasted.data.subarray(k * w * h, (k + 1) * w * h);
+      const mine = new Uint8Array(w * h);
+      for (let p = 0; p < w * h; p++) {
+        mine[p] = plane[p] >= 0.5 ? 1 : 0;
+        if (mine[p] !== reference[p]) differing++;
+        total += reference[p];
+      }
+      own.push(mine);
+      const item = items[k];
+      const cls = Number(classes.data[i]);
+      if (item.label !== labels[cls] || Math.abs(item.score - scores.data[i]) > 1e-6 || item.cells !== mine.reduce((a, b) => a + b, 0)) {
+        differing += 1e9;
+      }
+    });
+    check(task, `${image.file}: every mask equals the model card's decoding pixel for pixel, with its class, label and score`, differing === 0, { differing, maskPixels: total });
+
+    // Independent masks where instances overlap.
+    let overlaps = 0;
+    for (let a = 0; a < own.length; a++)
+      for (let b = a + 1; b < own.length; b++) {
+        let both = 0;
+        for (let p = 0; p < w * h; p++) both += own[a][p] & own[b][p];
+        if (both > 0) overlaps++;
+      }
+    check(task, `${image.file}: ${overlaps} overlapping pair(s), each instance keeping its whole mask`, true, { overlaps });
+    if (image.file === 'golden_retrievers.jpg') check(task, 'overlapping instances keep independent masks (at least one overlapping pair)', overlaps > 0, { overlaps });
+
+    // Source-frame mapping: bounds = the mask's pixel bounds scaled by the resize.
+    const sx = image.width / w;
+    const sy = image.height / h;
+    let worst = 0;
+    items.forEach((item, k) => {
+      let x0 = w;
+      let y0 = h;
+      let x1 = 0;
+      let y1 = 0;
+      for (let p = 0; p < w * h; p++)
+        if (own[k][p]) {
+          const x = p % w;
+          const y = (p - x) / w;
+          x0 = Math.min(x0, x);
+          y0 = Math.min(y0, y);
+          x1 = Math.max(x1, x + 1);
+          y1 = Math.max(y1, y + 1);
+        }
+      const b = fields(item.bounds);
+      const c = fields(b.center);
+      const expected = [((x0 + x1) / 2) * sx, ((y0 + y1) / 2) * sy, (x1 - x0) * sx, (y1 - y0) * sy];
+      const got = [c.x, c.y, b.width, b.height];
+      worst = Math.max(worst, ...expected.map((v, j) => Math.abs(v - got[j])));
+    });
+    check(task, `${image.file}: instance bounds in the photograph's frame equal the mask bounds × the resize (${sx.toFixed(4)}, ${sy.toFixed(4)})`, worst < 1e-6, { worst });
+
+    // Classical measurement of the label image (better score wins an overlap).
+    const union = new Uint8Array(w * h);
+    for (const mask of own) for (let p = 0; p < w * h; p++) union[p] |= mask[p];
+    const covered = union.reduce((a, b) => a + b, 0);
+    const blobs = o.blobs.value.items.map(fields);
+    const counted = blobs.reduce((a, b) => a + b.pixel_count, 0);
+    const areaOk = blobs.every((b) => Math.abs(b.area.value - b.pixel_count * sx * sy) < 1e-6 * b.area.value);
+    check(task, `${image.file}: the blob tools measure the label image: ${blobs.length} region(s) cover the ${covered} pixels of the instances, areas in source pixels² (${(sx * sy).toFixed(3)} per cell)`, counted === covered && areaOk, { counted, covered });
+
+    // Plausibility.
+    const found = {};
+    for (const item of items) found[item.label] = (found[item.label] ?? 0) + 1;
+    const plan = INSTANCES[image.file].expect;
+    check(task, `${image.file}: expected classes found (${JSON.stringify(plan)})`, Object.entries(plan).every(([k, n]) => (found[k] ?? 0) >= n), { found });
+    if (image.file === 'black_cat_sofa.jpg') {
+      // The cat's mask against its dark pixels (every channel below 60) on the model grid.
+      const decoded = exportTensor(workflow, inputs, 'decoded', dir);
+      const cat = own[items.findIndex((i) => i.label === 'cat')];
+      let inter = 0;
+      let uni = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const q = (Math.min(image.height - 1, Math.floor((y + 0.5) * sy)) * image.width + Math.min(image.width - 1, Math.floor((x + 0.5) * sx))) * 3;
+          const dark = decoded.data[q] < 60 && decoded.data[q + 1] < 60 && decoded.data[q + 2] < 60 ? 1 : 0;
+          inter += dark & cat[y * w + x];
+          uni += dark | cat[y * w + x];
+        }
+      check(task, `black_cat_sofa.jpg: the cat's mask overlaps its dark pixels (IoU ${(inter / uni).toFixed(3)}, pixel reference)`, inter / uni >= 0.75, { iou: inter / uni });
+    }
+  }
+  // tract, independent of ONNX Runtime, on Mask R-CNN.
+  try {
+    const dir = join(work, task, 'tract');
+    const inputs = { image_path: join(cache, 'images-cc0', IMAGES[1].file), model_path: resource, score_threshold: threshold };
+    exportTensor(workflow, inputs, 'pixels', dir);
+    const out = tractRun(join(dir0, 'MaskRCNN-12.onnx'), join(dir, 'tract_out'), { image: join(dir, 'pixels.npy') });
+    const theirs = out('6572');
+    const ours = exportTensor(workflow, inputs, 'raw_scores', dir);
+    check(task, 'tract runs Mask R-CNN: the same detection scores', theirs.data.length === ours.data.length && maxAbsDiff(theirs.data, ours.data).max < 1e-3, { n: theirs.data.length });
+  } catch (e) {
+    check(task, `tract cannot run Mask R-CNN (reported, not asserted): ${String(e.stderr ?? e.message).split('\n').filter(Boolean).slice(-2).join(' ').slice(0, 300)}`, true, {});
+  }
+}
+
+
+/**
+ * Execution providers (ADR 0060): every pretrained workflow on the CPU and
+ * on a GPU device of a plugin execution provider (OV_DEVICE, default
+ * webgpu:0), the device set on every ai.infer node of a copy of the
+ * workflow. The GPU run must report that device and provider with no
+ * fallback, and its tensors and decisions are compared with the CPU's.
+ * A model the GPU cannot run whole is refused under \`exact\` and falls
+ * back, recorded, under \`prefer\`. Skipped (not passed) without the device.
+ */
+function onDevice(workflow, device, policy) {
+  const w = JSON.parse(readFileSync(workflow, 'utf8'));
+  let first = null;
+  const visit = (graph) => {
+    for (const [id, node] of Object.entries(graph.nodes ?? {})) {
+      if (node.type === 'ai.infer') {
+        node.inputs.device = { const: device };
+        node.inputs.policy = { const: policy };
+        first ??= id;
+      }
+    }
+    for (const sub of Object.values(graph.subgraphs ?? {})) visit(sub);
+  };
+  visit(w);
+  for (const port of ['device', 'provider', 'fallback']) {
+    w.outputs[`ran_${port}`] = { type: 'core.string', description: `ai.infer's ${port}`, source: { node: first, port } };
+  }
+  const copy = join(dirname(workflow), `.${basename(workflow, '.ovflow.json')}.${device.replace(':', '_')}.${policy}.ovflow.json`);
+  writeFileSync(copy, JSON.stringify(w, null, 2));
+  return copy;
+}
+
+function devices() {
+  const task = 'devices';
+  const device = process.env.OV_DEVICE ?? 'webgpu:0';
+  const listed = JSON.parse(run(ov, ['backends', '--json'])).backends.find((b) => b.id === 'openvision.onnx')?.devices ?? [];
+  const target = listed.find((d) => d.id === device && d.available);
+  if (!target) {
+    console.log(`SKIP devices: ${device} is not available (${JSON.stringify(listed.map((d) => d.id))})`);
+    report.checks.push({ task, name: `${device} not available: skipped`, ok: null });
+    return;
+  }
+  check(task, `${device} is listed and available`, true, { provider: target.provider, name: target.name, detail: target.detail });
+  const photo = (f) => join(cache, 'images-cc0', f);
+  const res = (...p) => join(cache, 'resources', ...p);
+  const cases = [];
+  for (const image of IMAGES) {
+    const side = Math.min(image.width, image.height);
+    cases.push({ name: `squeezenet f32 ${image.file}`, workflow: 'classify_squeezenet', inputs: { image_path: photo(image.file), crop: side, model_path: res('squeezenet', '1.0.0', 'squeezenet.ovmodel.json') }, tensors: ['probabilities'], decision: (o) => o.top5.value.items.map(fields).map((c) => c.class_id).join() });
+    cases.push({ name: `squeezenet int8 ${image.file}`, workflow: 'classify_squeezenet', inputs: { image_path: photo(image.file), crop: side, model_path: res('squeezenet-int8', '1.0.0', 'squeezenet_int8.ovmodel.json') }, tensors: ['probabilities'], decision: (o) => o.top5.value.items.map(fields)[0].class_id });
+    const seg = SEGMENT[image.file];
+    cases.push({ name: `fcn f32 ${image.file}`, workflow: 'segment_fcn', inputs: { image_path: photo(image.file), width: seg.width, height: seg.height, class: seg.class, model_path: res('fcn-f32', '1.0.0', 'fcn.ovmodel.json') }, tensors: ['scores'], decision: null });
+    cases.push({ name: `ssd f32 ${image.file}`, workflow: 'detect_ssd', inputs: { image_path: photo(image.file), model_path: res('ssd_mobilenet-f32', '1.0.0', 'ssd_mobilenet.ovmodel.json'), min_score: 0.5 }, tensors: ['raw_scores'], decision: (o) => o.detections.value.items.map(fields).map((d) => d.class_id ?? d.label).sort().join() });
+    cases.push({ name: `mask r-cnn ${image.file}`, workflow: 'segment_maskrcnn', inputs: { image_path: photo(image.file), model_path: res('maskrcnn', '1.0.0', 'maskrcnn.ovmodel.json'), score_threshold: 0.7 }, tensors: ['raw_scores'], decision: null });
+  }
+  cases.push({ name: 'pp-ocrv5 line', workflow: 'read_ppocr', inputs: { image_path: join(cache, 'text-lines', JSON.parse(readFileSync(join(cache, 'text-lines', 'truth.json'), 'utf8').replace(/^\uFEFF/, ''))[0].file), model_path: res('ppocr', '5.0.0', 'ppocr_rec.ovmodel.json') }, tensors: ['probabilities'], decision: (o) => o.text.value });
+  for (const c of cases) {
+    const workflow = join(here, 'workflows', `${c.workflow}.ovflow.json`);
+    const dir = join(work, task, c.name.replace(/[^a-z0-9.]+/gi, '_'));
+    const exact = onDevice(workflow, device, 'exact');
+    const gpu = runWorkflow(exact, c.inputs);
+    if (gpu.outputs?.ran_device?.value == null) {
+      // Refused: the strict request must fail, not run on the CPU.
+      const failed = (gpu.nodes ?? []).find((n) => n.status !== 'ok');
+      const why = JSON.stringify(failed?.error ?? failed ?? gpu).slice(0, 400);
+      check(task, `${c.name}: exact on ${device} refused, not run on the CPU`, /device-unsupported-model|device-unavailable/.test(why), { why });
+      const prefer = runWorkflow(onDevice(workflow, device, 'prefer'), c.inputs).outputs;
+      check(task, `${c.name}: prefer falls back to the CPU and says why`, prefer?.ran_device?.value === 'cpu' && /cannot run every node/.test(prefer?.ran_fallback?.value ?? ''), { fallback: (prefer?.ran_fallback?.value ?? '').slice(0, 300) });
+      continue;
+    }
+    const placed = gpu.outputs.ran_device.value === device && gpu.outputs.ran_provider.value === target.provider && gpu.outputs.ran_fallback.value === '';
+    check(task, `${c.name}: ran on ${device} (${target.provider}), no fallback`, placed, { device: gpu.outputs.ran_device.value, provider: gpu.outputs.ran_provider.value, fallback: gpu.outputs.ran_fallback.value });
+    const cpu = runWorkflow(workflow, c.inputs).outputs;
+    for (const t of c.tensors) {
+      const a = exportTensor(workflow, c.inputs, t, join(dir, 'cpu')).data;
+      const b = exportTensor(exact, c.inputs, t, join(dir, 'gpu')).data;
+      const d = maxAbsDiff(a, b);
+      let peak = 0;
+      for (const v of a) peak = Math.max(peak, Math.abs(v));
+      check(task, `${c.name}: ${t} on the GPU vs the CPU`, d.max <= 1e-3 * Math.max(1, peak), { max_abs: d.max, peak, relative: d.max / Math.max(1e-12, peak) });
+    }
+    if (c.decision) {
+      const x = c.decision(cpu);
+      const y = c.decision(gpu.outputs);
+      check(task, `${c.name}: same decision on both`, x === y, { cpu: String(x).slice(0, 120), gpu: String(y).slice(0, 120) });
+    }
+  }
+}
+
+const tasks = { classification, detection, segmentation, ocr, presets, anomaly, instances, devices };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {

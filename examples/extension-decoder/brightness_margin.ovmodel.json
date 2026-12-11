@@ -1,0 +1,91 @@
+{
+  "artifact": {
+    "bytes": 428,
+    "file": "brightness_margin.onnx",
+    "sha256": "sha256:7ed109ff45d03bcb7fe5ba0573d3ef118887661a0c39a4e3bcb9405fdfcc6974",
+    "suffix": ".onnx"
+  },
+  "description": "The constructed brightness classifier (logits of the image mean), decoded by the example extension's margin decoder.",
+  "external_data": [],
+  "format": "openvision.model",
+  "format_version": 1,
+  "id": "example.brightness_margin",
+  "labels": [
+    "dark",
+    "medium",
+    "bright"
+  ],
+  "model_format": "onnx",
+  "name": "",
+  "postprocessing": {
+    "decoder": "example.decode.margin",
+    "outputs": {
+      "scores": "logits"
+    },
+    "parameters": {
+      "labels": {
+        "model": "labels"
+      },
+      "min_margin": 2.0
+    },
+    "publish": [
+      "label",
+      "best",
+      "margin",
+      "ambiguous"
+    ]
+  },
+  "preprocessing": {
+    "channels": "gray",
+    "element": "f32",
+    "input": "image",
+    "layout": "nchw",
+    "scale": 0.00392156862745098
+  },
+  "provenance": {
+    "imported_from": "brightness_classifier.onnx"
+  },
+  "schema": {
+    "inputs": [
+      {
+        "element": "f32",
+        "name": "image",
+        "shape": [
+          {
+            "fixed": 1
+          },
+          {
+            "fixed": 1
+          },
+          {
+            "symbolic": "height"
+          },
+          {
+            "symbolic": "width"
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "ir_version": "8",
+      "opset:ai.onnx": "17",
+      "producer": "openvision ov-onnx fixtures 1"
+    },
+    "outputs": [
+      {
+        "element": "f32",
+        "name": "logits",
+        "shape": [
+          {
+            "fixed": 1
+          },
+          {
+            "fixed": 3
+          }
+        ]
+      }
+    ]
+  },
+  "task": "classification",
+  "version": "1.0.0"
+}

@@ -860,3 +860,123 @@ are invented), batch sizes above 1, threads other than ONNX Runtime's
 default, model and session memory separately from the process working
 set, macOS and Linux timings (CI runs the suites there, not this script),
 ROI-crop against full-frame inference trade-offs, and trained networks.
+
+## Pretrained models (M6.5 completion)
+
+`node fixtures/pretrained/bench.mjs --iterations 20 --warmup 3` (release
+`ov-cli --features onnx`, ONNX Runtime 1.32.0) on Windows 11, Intel Core
+Ultra 7 356H, 31 GiB, 2026-12-11, laptop on mains. The workflows and model
+resources verified by `fixtures/pretrained/verify.mjs`, on the CC0
+photograph `black_cat_sofa.jpg` (1600 × 1200; PP-OCRv5 on a text line;
+the anomaly workflow on its 224 × 224 crop). Cold run: a new `ov run`
+process, wall time (process start, model load, session preparation, and
+for the GPU shader compilation). Warm: `ov bench` median and p95,
+diagnostics off; preprocessing is every node before `ai.infer` (image
+decoding and the model resource's opening included), inference the
+`ai.infer` node, decoding and measurement every node after it.
+
+**What changed because of these measurements.** The first run showed
+`ai.model.open` reading and hashing the whole model on every run: 1.1 s
+of FCN's 1.8 s (141 MB), 1.5 s of Mask R-CNN's 2.9 s. An opened model is now
+kept, bounded, while the identity (size, times) of every file of its
+resource is unchanged (`ov-ai/src/resource.rs`; the limit of that check is
+in docs/security-review.md). Before:
+
+| Task | Model | Device | Cold run (ms) | Warm median (ms) | Warm p95 (ms) | Preprocessing (ms) | Inference median / p95 (ms) | Decoding and measurement (ms) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| classification | SqueezeNet 1.0 f32 | cpu | 357.4 | 124.1 | 130.1 | 110.9 | 12.4 / 18.3 | 0.33 |
+| classification | SqueezeNet 1.0 int8 | cpu | 317.5 | 105.9 | 136.7 | 95.3 | 6.95 / 12.7 | 0.30 |
+| classification | SqueezeNet 1.0 f32 | webgpu:0 | 1543.4 | 116.6 | 123.7 | 102.5 | 16.5 / 17.4 | 0.35 |
+| detection | SSD-MobileNetV1 f32 | cpu | 2902.3 | 309.3 | 407.6 | 254.7 | 51.1 / 111.9 | 0.15 |
+| detection | SSD-MobileNetV1 int8 | cpu | 2085.1 | 156.7 | 218.3 | 110.0 | 41.5 / 63.3 | 0.16 |
+| semantic segmentation | FCN ResNet-50 f32 | cpu | 3082.5 | 1782.0 | 2264.9 | 1134.1 | 584.3 / 1050.4 | 29.8 |
+| semantic segmentation | FCN ResNet-50 QDQ | cpu | 1601.9 | 931.7 | 1252.5 | 359.0 | 497.3 / 527.5 | 39.0 |
+| instance segmentation | Mask R-CNN R-50-FPN f32 | cpu | 4784.4 | 2900.4 | 3076.5 | 1544.4 | 1269.0 / 1394.6 | 65.7 |
+| text recognition | PP-OCRv5 mobile rec | cpu | 485.1 | 102.5 | 161.6 | 61.1 | 38.6 / 54.0 | 0.51 |
+| anomaly (feature statistics) | SqueezeNet features + diagonal Gaussian score | cpu | 527.6 | 193.2 | 222.0 | 94.8 | 16.4 / 21.9 | 76.2 |
+
+After (the figures to use):
+
+| Task | Model | Device | Cold run (ms) | Warm median (ms) | Warm p95 (ms) | Preprocessing (ms) | Inference median / p95 (ms) | Decoding and measurement (ms) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| classification | SqueezeNet 1.0 f32 | cpu | 355.6 | 81.8 | 89.8 | 68.8 | 12.4 / 18.1 | 0.29 |
+| classification | SqueezeNet 1.0 int8 | cpu | 302.5 | 77.6 | 83.3 | 70.1 | 6.81 / 11.7 | 0.29 |
+| classification | SqueezeNet 1.0 f32 | webgpu:0 | 1308.9 | 77.5 | 81.8 | 65.3 | 11.5 / 16.7 | 0.30 |
+| detection | SSD-MobileNetV1 f32 | cpu | 2584.5 | 89.2 | 94.2 | 39.2 | 49.1 / 54.7 | 0.13 |
+| detection | SSD-MobileNetV1 int8 | cpu | 2006.0 | 70.5 | 82.6 | 37.6 | 32.6 / 39.3 | 0.13 |
+| semantic segmentation | FCN ResNet-50 f32 | cpu | 2591.3 | 680.7 | 698.4 | 72.9 | 572.7 / 587.0 | 34.7 |
+| semantic segmentation | FCN ResNet-50 QDQ | cpu | 1047.0 | 369.4 | 388.1 | 71.3 | 255.7 / 280.9 | 31.7 |
+| instance segmentation | Mask R-CNN R-50-FPN f32 | cpu | 4849.3 | 1395.9 | 1423.3 | 113.9 | 1218.8 / 1240.2 | 58.9 |
+| text recognition | PP-OCRv5 mobile rec | cpu | 453.3 | 43.6 | 50.7 | 4.92 | 37.9 / 44.5 | 0.51 |
+| anomaly (feature statistics) | SqueezeNet features + diagonal Gaussian score | cpu | 386.7 | 124.4 | 132.6 | 44.2 | 12.3 / 17.3 | 66.5 |
+
+- **Quantised models were measured, not assumed faster.** Here they are:
+  SqueezeNet int8 inference 6.8 ms against 12.4 ms, SSD int8 32.6 against
+  49.1 ms, FCN QDQ 256 against 573 ms. Their accuracy differences are in
+  `fixtures/pretrained/README.md`.
+- **GPU (WebGPU on the integrated Intel GPU, ADR 0060).** Only SqueezeNet
+  f32 runs entirely there; its inference is 11.5 ms against 12.4 ms on the
+  CPU, within run-to-run variation, and the cold run is 1.3 s against
+  0.36 s (shader compilation). No speed-up is claimed for this GPU. The
+  other models are refused on it (docs/onnxruntime.md).
+- Cold runs of the larger models are dominated by reading and verifying
+  the model and preparing the session.
+- **The 4K segmentation optimisation (M6.5-M) is preserved:**
+  `examples/onnx-inference/benchmark.mjs` gives 148–168 ms warm median for
+  segmentation at 4096 × 3000 (decoding 79–84 ms) in three runs, against
+  134 ms recorded then and 403 ms before the optimisation. A first run in a
+  throttled state measured 375 ms; rerun before comparing. With a plugin
+  execution provider configured, `ov --json` runs isolated (ADR 0060) and
+  that script's peak working set measures the parent process: measure
+  memory without the plugin.
+- **Not measured.** Other GPUs, batch sizes above 1, thread counts, memory
+  per model, Linux and macOS.
+
+
+### Inspecting large model resources (row 91)
+
+`ov resource inspect --json` (release) on the pretrained resources, same
+machine: FCN ResNet-50 (141 MB) 480 ms, peak working set ≥ 144 MiB, 23 KB
+of JSON; Mask R-CNN (170 MB) 624 ms, ≥ 179 MiB, 28 KB. The JSON is bounded
+(schema, labels, files and checksums; never weights). The whole file is
+read once because inspection verifies the recorded SHA-256; memory is
+therefore about the model's size. Tensor windows stay bounded at 4096
+elements whatever the tensor (ADR 0056).
+
+## Corrective work of the real-world showcase: before and after (M6.5)
+
+The corrections D1 (cell outlines of thin components) and D4 (find-tool
+plausibility checks) are in the inner loop of segmentation and
+measurement. To measure what they cost, `ov bench --iterations 300 --json`
+(release, default features, diagnostics as in the workflow) was run at
+4e099e2 (before the corrective work) and at 94abdf4 (after D1–D6, G1, G2,
+G6, G8, G12). The binaries were built side by side and run in alternation,
+two rounds each; the table keeps the lower median of the two rounds.
+Machine: Windows 11, Intel Core Ultra 7 356H, 31 GiB, 2026-12-11.
+
+| Workflow | Node | Before (ms) | After (ms) | Change |
+| --- | --- | --- | --- | --- |
+| edge_localization | total | 27.833 | 27.563 | −1.0 % |
+| | `std.pattern.find_shape` | 27.117 | 26.895 | |
+| industrial_inspection | total | 21.375 | 21.410 | +0.2 % |
+| | `std.find.line` (top / bottom) | 0.326 / 0.340 | 0.331 / 0.342 | |
+| | `std.find.circle` | 0.160 | 0.163 | |
+| multi_component | total | 1.417 | 1.405 | −0.8 % |
+| | `std.segment.blobs` | 0.446 | 0.451 | |
+| precision_measurement | total | 1.188 | 1.181 | −0.6 % |
+| | `std.find.circle` | 0.216 | 0.231 | |
+| | `std.find.rectangle` | 0.654 | 0.647 | |
+
+Every difference is within the spread between rounds (about ±2 %): the
+corrections cost nothing measurable on these workflows. Their images have
+no one-pixel structures, so the cell-outline tracer of D1 rarely runs.
+On masks that consist mostly of thin lines it does more work than the old
+walk; that case is not benchmarked here. `component_inspection` is left
+out: without inputs it stops at its first node (0.02 ms), and that
+measures nothing.
+
+G11 (an opened model resource kept across runs of one process) was
+measured by the showcase on its hybrid workflow, not here.
+`ai.model.open` takes 0.55–1.8 ms warm, against 21–23 ms when it was
+reopened on every run (showcase `reports/verification`, commit 27cb92d of
+the showcase branch).

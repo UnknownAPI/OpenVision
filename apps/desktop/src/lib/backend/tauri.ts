@@ -30,6 +30,7 @@ import type { ResourceReference } from '$lib/bindings/ResourceReference';
 import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
 import type { ResourceUse } from '$lib/bindings/ResourceUse';
 import type { Plot } from '$lib/bindings/Plot';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import { toBackendError, type Backend } from './api';
 import { decodePreview, decodeRegion } from './preview';
@@ -184,6 +185,7 @@ export const tauriBackend: Backend = {
   exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
   outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
   tensorWindow: (node, port, index, offset, limit) => call<TensorWindow>('tensor_window', { node, port, index, offset, limit }),
+  tensorFeatureMap: (node, port, index, maxSide) => call<FeatureMap>('tensor_feature_map', { node, port, index, maxSide }),
   inspectResource: (path) => call<ResourceInfo>('inspect_resource', { path }),
   referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
   previewResource: (format, source, options) => call<ResourceSummary>('preview_resource', { format, source, options }),

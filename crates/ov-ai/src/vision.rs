@@ -8,6 +8,9 @@ use ov_core::{
 
 use crate::post::{POINT, invalid, list, placement, point};
 
+/// One character a CTC decoder emitted (ADR 0059).
+pub const OCR_CHARACTER: TypeId = TypeId::from_static("ai.ocr_character");
+
 pub const KEYPOINT: TypeId = TypeId::from_static("ai.keypoint");
 pub const EMBEDDING: TypeId = TypeId::from_static("ai.embedding");
 pub const METRIC: TypeId = TypeId::from_static("ai.metric");
@@ -348,6 +351,7 @@ fn ctc(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let v = values(&t)?;
     let mut text = String::new();
     let mut positions = Vec::new();
+    let mut characters = Vec::new();
     let mut sum = 0.0;
     let mut previous = None;
     for step in 0..steps {
@@ -369,6 +373,26 @@ fn ctc(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             let index = if best > blank { best - 1 } else { best };
             text.push_str(&chars[index]);
             positions.push(Value::Int(step as i64));
+            characters.push(Value::structure(
+                OCR_CHARACTER,
+                vec![
+                    (
+                        FieldId::from_static("index"),
+                        Value::Int(characters.len() as i64),
+                    ),
+                    (
+                        FieldId::from_static("text"),
+                        Value::from(chars[index].clone()),
+                    ),
+                    (FieldId::from_static("class_id"), Value::Int(best as i64)),
+                    (FieldId::from_static("step"), Value::Int(step as i64)),
+                    (
+                        FieldId::from_static("position"),
+                        Value::Float((step as f64 + 0.5) / steps as f64),
+                    ),
+                    (FieldId::from_static("score"), Value::Float(row[best])),
+                ],
+            ));
             sum += row[best];
         }
         previous = Some(best);
@@ -379,7 +403,8 @@ fn ctc(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         "score",
         Value::Float(if n == 0 { 0.0 } else { sum / n as f64 }),
     )?;
-    ctx.set_output("steps", list(core_types::INT, positions)?)
+    ctx.set_output("steps", list(core_types::INT, positions)?)?;
+    ctx.set_output("characters", list(OCR_CHARACTER, characters)?)
 }
 
 pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
@@ -452,6 +477,48 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     );
     r.register_struct_nodes(&keypoint, "AI/Results")?;
     r.register_type(keypoint);
+    let character = TypeDefinition::structure(
+        OCR_CHARACTER,
+        "OCR Character",
+        "One character a CTC decoder emitted: where it is along the line (the model's time \
+         steps, not pixels) and the score of its step.",
+        vec![
+            field(
+                "index",
+                "Index",
+                core_types::INT.into(),
+                "0, 1, … in reading order.",
+            ),
+            field("text", "Text", core_types::STRING.into(), "The character."),
+            field(
+                "class_id",
+                "Class Id",
+                core_types::INT.into(),
+                "The model's class.",
+            ),
+            field(
+                "step",
+                "Step",
+                core_types::INT.into(),
+                "The time step it was emitted at.",
+            ),
+            field(
+                "position",
+                "Position",
+                core_types::FLOAT.into(),
+                "(step + ½) / steps: 0 at the line's start, 1 at its end, in the model input's \
+                 width (padding included).",
+            ),
+            field(
+                "score",
+                "Score",
+                core_types::FLOAT.into(),
+                "The step's winning value (a probability after Softmax).",
+            ),
+        ],
+    );
+    r.register_struct_nodes(&character, "AI/Results")?;
+    r.register_type(character);
     let embedding = TypeDefinition::structure(
         EMBEDDING,
         "Embedding",
@@ -748,6 +815,13 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
                 "Steps",
                 Type::list(core_types::INT.into()),
                 "The time step of each character.",
+            ))
+            .with_output(output(
+                "characters",
+                "Characters",
+                Type::list(OCR_CHARACTER.into()),
+                "Each emitted character with its class, time step, position along the line \
+                 and score.",
             )),
         stateless(ctc),
     );

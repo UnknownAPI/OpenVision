@@ -18,6 +18,30 @@ pub const CAPABILITY: &str = "onnxruntime";
 
 pub struct OnnxExtension;
 
+/// Whether a plugin execution provider (ADR 0060) will be registered when
+/// ONNX Runtime is loaded: one is named by its variable or lies beside the
+/// executable, and plugins are not disabled. A plugin is native code that
+/// may write to the process's standard output: a host whose standard
+/// output carries a protocol isolates it (`ov --json`) or disables plugins
+/// (`ov-mcp`). Loads nothing.
+pub fn plugins_configured() -> bool {
+    #[cfg(feature = "runtime")]
+    {
+        backend::plugins_configured()
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        false
+    }
+}
+
+/// Registers no plugin execution provider in this process; called before
+/// ONNX Runtime is loaded. CPU inference is unaffected.
+pub fn disable_plugins() {
+    #[cfg(feature = "runtime")]
+    backend::disable_plugins();
+}
+
 impl Extension for OnnxExtension {
     fn manifest(&self) -> ExtensionManifest {
         ExtensionManifest {

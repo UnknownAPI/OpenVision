@@ -500,6 +500,7 @@ engine, the session or the frontend names them.
 | Resource sources (ADR 0057, SDK 0.10) | — | `example.tolerance` is created from a drawing callout in a text file (`12.5 +0.1 -0.05`), with a `line` option and a summary table |
 | Presets and starter workflows (ADR 0058, SDK 0.11) | — | the tolerance source offers the preset `second_line` and a starter workflow that checks a measured value against the callout |
 | Inference backends (ADR 0047, SDK 0.7) | — | `example.reference`: a deterministic interpreter of `example.program` files (not a neural network), with an unavailable device and external data |
+| Inference decoders (ADR 0058) | — | `example.decode.margin` decides a class by the margin between the two best scores; the model resource `examples/extension-decoder/brightness_margin.ovmodel.json` names it as its decoder, and its starter workflow runs from the CLI, the desktop (`e2e/onnx.mjs`) and MCP. A decoder is an ordinary node: nothing in the engine or in `openvision.ai` names it |
 | Tensors (ADR 0046, SDK 0.6) | — | `example.tensor.histogram` makes a `u32` tensor, `example.tensor.dominant_level` reads one in place (`as_host_slice`) |
 | Expression functions, agent tools | `codes.gs1_check` | five functions, one agent tool |
 | CLI, MCP, desktop | suite, batch, MCP test, `e2e/inspection.mjs` | CLI and MCP tests, `e2e/dimensional-inspection.mjs` |

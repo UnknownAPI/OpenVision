@@ -294,7 +294,8 @@ fn image_profile(
 #[tauri::command(async)]
 fn output_plot(
     state: State<'_, AppState>,
-    node: NodeId,
+    // The node's path: its id, or `call/0/node` inside subgraph runs.
+    node: String,
     port: PortId,
     index: u32,
 ) -> CommandResult<ov_core::Plot> {
@@ -308,7 +309,8 @@ fn output_plot(
 #[tauri::command(async)]
 fn tensor_window(
     state: State<'_, AppState>,
-    node: NodeId,
+    // The node's path: its id, or `call/0/node` inside subgraph runs.
+    node: String,
     port: PortId,
     index: Vec<usize>,
     offset: usize,
@@ -317,6 +319,22 @@ fn tensor_window(
     state
         .session()
         .tensor_window(&node, &port, &index, offset, limit)
+        .map_err(view)
+}
+
+/// A two-axis selection of a tensor output as a picture (ADR 0059).
+#[tauri::command(async)]
+fn tensor_feature_map(
+    state: State<'_, AppState>,
+    // The node's path: its id, or `call/0/node` inside subgraph runs.
+    node: String,
+    port: PortId,
+    index: Vec<usize>,
+    max_side: usize,
+) -> CommandResult<ov_core::FeatureMap> {
+    state
+        .session()
+        .tensor_feature_map(&node, &port, &index, max_side)
         .map_err(view)
 }
 
@@ -382,7 +400,8 @@ fn pin_image(
 #[tauri::command(async)]
 fn export_output(
     state: State<'_, AppState>,
-    node: NodeId,
+    // The node's path: its id, or `call/0/node` inside subgraph runs.
+    node: String,
     port: PortId,
     path: String,
     overwrite: bool,
@@ -998,6 +1017,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             image_profile,
             output_plot,
             tensor_window,
+            tensor_feature_map,
             relate_images,
             image_calibration,
             sample_values,

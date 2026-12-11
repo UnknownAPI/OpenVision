@@ -10,7 +10,16 @@
 <footer class="flex h-6 shrink-0 items-center gap-3 border-t bg-panel px-2 text-[11px] text-muted-foreground" data-testid="status-bar">
   <span class="max-w-[40%] truncate" title={doc?.path ?? ''}>{doc?.path ?? 'Untitled (not saved)'}</span>
   {#if doc}
-    <span>{doc.dirty ? 'Modified' : 'Saved'}{doc.layout_dirty && !doc.dirty ? ' (layout changed)' : ''}</span>
+    <!-- Showcase: "Saved (layout changed)" read as "the layout was saved". The
+         workflow and the editor layout (positions, view, run values) are
+         saved together; say which one has changes. -->
+    <span
+      data-testid="save-state"
+      title={doc.layout_dirty
+        ? 'The editor layout (node positions, groups, the view, or the run values of inputs and variables) has changes that are not saved yet; saving writes it next to the workflow.'
+        : ''}
+      >{doc.dirty ? 'Modified' : doc.layout_dirty ? 'Saved · layout changes not saved' : 'Saved'}</span
+    >
     <span>Revision {doc.revision}</span>
     <span>{Object.keys(doc.workflow.nodes).length} nodes</span>
     <button class="hover:text-foreground" onclick={() => (model.bottomTab = 'problems')}>

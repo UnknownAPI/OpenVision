@@ -3,12 +3,79 @@
 //! normalised map, a mask, scores, a decision and a peak — kept apart.
 
 use ov_core::{
-    EnumVariant, ExecContext, HostData, Image, InputDefinition, Literal, NodeDefinition, NodeError,
-    NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar, Tensor, Type, TypeDefinition,
-    TypeId, Value, VariantId, broadcast_shapes, core_types, stateless,
+    EnumVariant, ExecContext, FieldDefinition, FieldId, HostData, Image, InputDefinition, Literal,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar,
+    RegistryError, Tensor, Type, TypeDefinition, TypeId, Value, VariantId, broadcast_shapes,
+    core_types, stateless,
 };
 
-use crate::post::{invalid, placed, placement, point};
+use crate::post::{POINT, POLYGON, invalid, list, placed, placement, point};
+
+/// A connected region of anomalous cells (ADR 0059).
+pub const ANOMALY_REGION: TypeId = TypeId::from_static("ai.anomaly_region");
+const RECTANGLE: TypeId = TypeId::from_static("std.rectangle");
+/// At most this many regions are listed, highest peak first.
+pub const MAX_REGIONS: usize = 1000;
+
+/// One 8-connected region of the cells marked in `mask`: its cells, the
+/// inclusive cell bounds, and the largest and summed values of `values`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CellRegion {
+    pub cells: usize,
+    pub bounds: [usize; 4],
+    pub peak: f64,
+    pub sum: f64,
+}
+
+/// The 8-connected regions of the nonzero cells of a `w` × `h` mask,
+/// highest peak first (ties: first found in row order).
+pub fn cell_regions(mask: &[u8], values: &[f64], w: usize, h: usize) -> Vec<CellRegion> {
+    let mut seen = vec![false; w * h];
+    let mut regions = Vec::new();
+    let mut stack = Vec::new();
+    for start in 0..w * h {
+        if mask[start] == 0 || seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        stack.push(start);
+        let mut r = CellRegion {
+            cells: 0,
+            bounds: [start % w, start / w, start % w, start / w],
+            peak: f64::NEG_INFINITY,
+            sum: 0.0,
+        };
+        while let Some(q) = stack.pop() {
+            let (x, y) = (q % w, q / w);
+            let v = values[q];
+            r.cells += 1;
+            r.sum += v;
+            r.peak = r.peak.max(v);
+            r.bounds = [
+                r.bounds[0].min(x),
+                r.bounds[1].min(y),
+                r.bounds[2].max(x),
+                r.bounds[3].max(y),
+            ];
+            for dy in -1i64..=1 {
+                for dx in -1i64..=1 {
+                    let (nx, ny) = (x as i64 + dx, y as i64 + dy);
+                    if nx < 0 || ny < 0 || nx >= w as i64 || ny >= h as i64 {
+                        continue;
+                    }
+                    let p = ny as usize * w + nx as usize;
+                    if mask[p] != 0 && !seen[p] {
+                        seen[p] = true;
+                        stack.push(p);
+                    }
+                }
+            }
+        }
+        regions.push(r);
+    }
+    regions.sort_by(|a, b| b.peak.total_cmp(&a.peak));
+    regions
+}
 
 pub const NORMALIZATION: TypeId = TypeId::from_static("ai.anomaly_normalization");
 pub const IMAGE_SCORE: TypeId = TypeId::from_static("ai.anomaly_image_score");
@@ -185,16 +252,142 @@ fn decode(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     )?;
     ctx.set_output(
         "mask",
-        placed(wu, hu, PixelFormat::Gray8, mask, &reference)?,
+        placed(wu, hu, PixelFormat::Gray8, mask.clone(), &reference)?,
     )?;
     ctx.set_output("raw_score", Value::Float(raw_score))?;
     ctx.set_output("score", Value::Float(score))?;
     ctx.set_output("anomalous", Value::Bool(score >= image_threshold))?;
     ctx.set_output("peak", point(px, py, &spatial.frame))?;
-    ctx.set_output("cells", Value::Int(cells))
+    ctx.set_output("cells", Value::Int(cells))?;
+    let frame = spatial.frame.clone();
+    let exact: Vec<f64> = raw.iter().map(|&v| norm(v)).collect();
+    let regions = cell_regions(&mask, &exact, w, h)
+        .into_iter()
+        .take(MAX_REGIONS)
+        .enumerate()
+        .map(|(i, r)| {
+            let [x0, y0, x1, y1] = r.bounds;
+            let (l, t, rr, b) = (
+                x0 as f64 * sx,
+                y0 as f64 * sy,
+                (x1 + 1) as f64 * sx,
+                (y1 + 1) as f64 * sy,
+            );
+            let corners: Vec<(f64, f64)> = [(l, t), (rr, t), (rr, b), (l, b)]
+                .iter()
+                .map(|&(x, y)| spatial.pixel_to_frame(x, y))
+                .collect();
+            let (minx, maxx, miny, maxy) = corners.iter().fold(
+                (
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                ),
+                |(a, z, c, d), p| (a.min(p.0), z.max(p.0), c.min(p.1), d.max(p.1)),
+            );
+            let vertices = corners.iter().map(|&(x, y)| point(x, y, &frame)).collect();
+            Ok(Value::structure(
+                ANOMALY_REGION,
+                vec![
+                    (FieldId::from_static("index"), Value::Int(i as i64)),
+                    (FieldId::from_static("label"), Value::from("anomaly")),
+                    (FieldId::from_static("score"), Value::Float(r.peak)),
+                    (
+                        FieldId::from_static("mean_score"),
+                        Value::Float(r.sum / r.cells as f64),
+                    ),
+                    (FieldId::from_static("cells"), Value::Int(r.cells as i64)),
+                    (
+                        FieldId::from_static("pixels"),
+                        Value::Float(r.cells as f64 * sx * sy),
+                    ),
+                    (
+                        FieldId::from_static("polygon"),
+                        Value::structure(
+                            POLYGON,
+                            vec![(FieldId::from_static("vertices"), list(POINT, vertices)?)],
+                        ),
+                    ),
+                    (
+                        FieldId::from_static("bounds"),
+                        Value::structure(
+                            RECTANGLE,
+                            vec![
+                                (
+                                    FieldId::from_static("center"),
+                                    point((minx + maxx) / 2.0, (miny + maxy) / 2.0, &frame),
+                                ),
+                                (FieldId::from_static("width"), Value::Float(maxx - minx)),
+                                (FieldId::from_static("height"), Value::Float(maxy - miny)),
+                            ],
+                        ),
+                    ),
+                ],
+            ))
+        })
+        .collect::<Result<Vec<_>, NodeError>>()?;
+    ctx.set_output("regions", list(ANOMALY_REGION, regions)?)
 }
 
-pub(crate) fn register(r: &mut Registrar) {
+pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
+    let field = |id: &'static str, name: &str, ty: Type, d: &str| {
+        FieldDefinition::new(FieldId::from_static(id), name, ty).with_description(d)
+    };
+    let region = TypeDefinition::structure(
+        ANOMALY_REGION,
+        "Anomaly Region",
+        "An 8-connected region of the cells at or above the pixel threshold, in the frame of \
+         the reference image. Its geometry is the cell grid's (one cell is the map's \
+         resolution), not a contour at source resolution.",
+        vec![
+            field(
+                "index",
+                "Index",
+                core_types::INT.into(),
+                "0, 1, … by peak score, highest first.",
+            ),
+            field("label", "Label", core_types::STRING.into(), "`anomaly`."),
+            field(
+                "score",
+                "Peak Score",
+                core_types::FLOAT.into(),
+                "The highest normalised value of its cells.",
+            ),
+            field(
+                "mean_score",
+                "Mean Score",
+                core_types::FLOAT.into(),
+                "The mean normalised value of its cells.",
+            ),
+            field(
+                "cells",
+                "Cells",
+                core_types::INT.into(),
+                "Cells of the map.",
+            ),
+            field(
+                "pixels",
+                "Pixels",
+                core_types::FLOAT.into(),
+                "Cells × one cell's area in reference pixels.",
+            ),
+            field(
+                "polygon",
+                "Polygon",
+                POLYGON.into(),
+                "The bounding box of its cells, four corners in the frame.",
+            ),
+            field(
+                "bounds",
+                "Bounds",
+                RECTANGLE.into(),
+                "Axis-aligned bounds in the frame.",
+            ),
+        ],
+    );
+    r.register_struct_nodes(&region, "AI/Results")?;
+    r.register_type(region);
     let variant = |id: &'static str, d: &str| {
         EnumVariant::new(VariantId::from_static(id), id).with_description(d)
     };
@@ -294,7 +487,9 @@ pub(crate) fn register(r: &mut Registrar) {
             .with_output(output("score", "Score", core_types::FLOAT.into(), "The normalised image score (not a probability)."))
             .with_output(output("anomalous", "Anomalous", core_types::BOOL.into(), "Score at or above Image Threshold: a decision, not an application outcome."))
             .with_output(output("peak", "Peak", TypeId::from_static("std.point2d").into(), "The centre of the highest inspected cell, in the frame."))
-            .with_output(output("cells", "Cells", core_types::INT.into(), "Cells in the mask.")),
+            .with_output(output("cells", "Cells", core_types::INT.into(), "Cells in the mask."))
+            .with_output(output("regions", "Regions", Type::list(ANOMALY_REGION.into()), "The mask's 8-connected regions, highest peak first, at most 1000, with their scores, area and bounds in the frame.")),
         stateless(decode),
     );
+    Ok(())
 }

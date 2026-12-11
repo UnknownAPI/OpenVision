@@ -63,9 +63,9 @@ pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation,
     CatalogResourceFormat, DiskStatus, DocumentState, ErrorView, ExpressionCheck,
-    ExpressionProblem, ExpressionTarget, ItemPlacement, LayoutUpdate, OutputView, PauseView,
-    PausedGraph, PausedVariable, PlacementCandidate, PlacementRef, PortDirection, PortRef,
-    ResourcePinState, ResourceReference, ResourceUse, RunJob, RunOutcome, RunProgressView,
+    ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LayoutUpdate, OutputView,
+    PauseView, PausedGraph, PausedVariable, PlacementCandidate, PlacementRef, PortDirection,
+    PortRef, ResourcePinState, ResourceReference, ResourceUse, RunJob, RunOutcome, RunProgressView,
     RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
 };
 pub use spatial::{
@@ -89,5 +89,6 @@ mod bindings {
         ov_core::Plot::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         // Tensor windows too (`Session::tensor_window`, ADR 0056).
         ov_core::TensorWindow::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        ov_core::FeatureMap::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
     }
 }

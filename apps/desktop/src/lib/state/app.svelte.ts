@@ -26,6 +26,7 @@ import type { OutputView } from '$lib/bindings/OutputView';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
+import { clearEmphasis } from './emphasis.svelte';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
@@ -60,6 +61,7 @@ export type BottomTab = string;
 export interface ImageSelection {
   /** The node, or its path inside subgraph runs (`call/0/load`). */
   node: string;
+  /** The port, followed for an image inside a value by its path (`difference?`). */
   port: PortId;
 }
 
@@ -160,6 +162,8 @@ export class AppModel {
   shownOverlays = $derived(this.layers.map((layer) => layer.key));
   /** Hides every overlay at once; the layers keep their own visibility. */
   overlaysHidden = $state(false);
+  /** Overlay text (labels) is not drawn on any layer (showcase: labels repeated on every item cover the image). */
+  overlayLabelsHidden = $state(false);
   /** Layer groups that are not drawn (`Layer.group`). */
   hiddenGroups = $state.raw<string[]>([]);
   /** Multiplies the opacity of every layer. */
@@ -300,6 +304,7 @@ export class AppModel {
       this.catalog = await this.#backend.getCatalog();
       this.doc = await this.#backend.getDocument();
       this.run = await this.#backend.getLastRun();
+      clearEmphasis();
       this.documentEpoch += 1;
     });
     await this.datasets.load().catch(() => undefined);
@@ -329,6 +334,7 @@ export class AppModel {
     this.doc = doc;
     this.scopePath = [];
     this.run = null;
+    clearEmphasis();
     this.selection = [];
     this.imageSelection = null;
     this.pins = [];
@@ -874,8 +880,10 @@ export class AppModel {
    * person picks where; when files exist already, they are asked before
    * they are replaced. Generic: any type with a resource format.
    */
-  async exportOutput(node: NodeId, port: PortId, suffix: string): Promise<ResourceInfo | null> {
-    const path = await this.#backend.pickResourceSavePath(`${node}${suffix}`, suffix);
+  async exportOutput(node: string, port: PortId, suffix: string): Promise<ResourceInfo | null> {
+    // `node` is the node's path (`call/0/node` inside subgraph runs); the
+    // file is named after the node itself.
+    const path = await this.#backend.pickResourceSavePath(`${node.split('/').at(-1) ?? node}${suffix}`, suffix);
     if (path === null) return null;
     let info: ResourceInfo | null = null;
     await this.#guard(async () => {
@@ -937,7 +945,8 @@ export class AppModel {
   /** Image handles change with every run; re-resolve the selection by name. */
   #keepImageSelection(): void {
     const selected = this.imageSelection;
-    if (selected && outputsAt(this.run, selected.node).some((o) => o.port === selected.port && o.image)) return;
+    const shown = (o: OutputView) => (o.port === selected?.port && o.image) || (o.images ?? []).some((i) => `${o.port}${i.path}` === selected?.port);
+    if (selected && outputsAt(this.run, selected.node).some(shown)) return;
     this.imageSelection = null;
   }
 

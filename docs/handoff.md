@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-11 (M6.5-M: benchmarks and acceptance review).
+Last updated: 2026-12-11 (M6.5 final regression and CI recorded, rows 98 and 99; the milestone awaits the owner's decisions).
 
 ## Branches
 
@@ -158,7 +158,51 @@ Last updated: 2026-12-11 (M6.5-M: benchmarks and acceptance review).
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (all increments A–M done; 18 partial criteria with proposed deferrals awaiting the owner, docs/m6.5-acceptance-review.md).
+6.5 (all increments A–M done, then the completion work and the showcase
+corrections; 3 partial criteria (67, 92, 95) with proposed deferrals
+awaiting the owner, docs/m6.5-acceptance-review.md).
+
+**State at the latest push (2026-12-11).**
+
+- The real-world showcase's corrective directive is carried out:
+  - D1–D6 are done;
+  - G1, G2, G6, G8, G11 and G12 are done;
+  - G3, G4, G5 and G9 are investigated
+    (docs/m6.5-type-system-investigation.md);
+  - G7 belongs to M11, G10 is an external limitation, and G13 is planned
+    (docs/desktop.md).
+- The tracking table is in docs/m6.5-acceptance-review.md, "Real-world
+  showcase corrections".
+- Each correction was verified independently by the showcase session (its
+  `reports/verification/<commit>/`), D5 and the G12 fix in a2e0bfc.
+- The roadmap's M6.5 rows were reconciled with the 25 commits after the
+  M6.5-M review: those commits had not updated it.
+- Final regression (row 98, at 2d3e143, Windows 11 x64):
+  - every CLAUDE.md command;
+  - the ONNX, OpenCV and combined builds;
+  - `verify.mjs` 170/170;
+  - frontend checks;
+  - `pnpm e2e` (22 scenarios), `e2e:onnx` and `e2e:opencv`.
+
+  It found three defects, all fixed:
+  - the hybrid example's reading of a rejected fit (2d3e143);
+  - `verify.mjs` resources after the checked preprocessing format
+    (b760115);
+  - the `inspection.mjs` click at 1/8 scale that had failed CI's
+    `Desktop (windows-latest)` since a5c9c7e (91b66c4).
+- CI (row 99): run 48874021806 on 91b66c4, all 14 jobs green. The Windows
+  desktop job needed a second attempt: a one-off `hidpi.mjs` startup
+  timeout. Watch for it to recur.
+- The showcase session cross-checked 2d3e143 and the final head a43f8e1
+  independently. Both were all green and identical
+  (`reports/verification/a43f8e1/` on the showcase branch, c95916d).
+- PR #6's description is current.
+- The owner approved the deferrals of rows 67, 92 and 95 (to M8.5, M11
+  and M8) and authorised merging PR #6 and PR #7 on 2026-12-11.
+- CI run 48883841042 on 9a01d28: all 14 jobs green.
+- Next: merge PR #6 (with a merge commit, keeping the history), then
+  integrate PR #7, then prepare the M7 baseline. M7 implementation waits
+  for its specification.
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -489,6 +533,21 @@ Windows 11 development machine (2026-12-09): everything, including
 locally at each pushed commit of 2026-12-09.
 
 ## Unresolved issues
+
+- **macOS:** resolved 2026-12-11. CI run 48874021806 runs ONNX Runtime
+  1.30.1 on macOS arm64; the pooling self-check passes, and the tests and
+  suites pass. docs/onnxruntime.md and `package.mjs` said otherwise and
+  were corrected. No macOS package exists (it is neither implemented nor
+  verified), and Intel Macs are not covered.
+- Counts in outcome batches: `counts.accepted`/`rejected` are verdict
+  counts and stay 0 by outcome (documented, showcase D6 follow-up).
+- Area semantics (ADR 0061), resolved at the M6.5 acceptance:
+  - `contour_area`, `perimeter` and `circularity` are defined on the walk
+    through boundary pixel centres, and are correct in every case tested;
+  - their descriptions now say so;
+  - docs/segmentation.md, "Area quantities", separates the six areas.
+
+  A cell-boundary area and calibrated areas are planned for M7.
 
 - No person has reviewed the screenshots of the e2e scenarios (CI artifact
   `e2e-screenshots`): artifact downloads are blocked by the container's

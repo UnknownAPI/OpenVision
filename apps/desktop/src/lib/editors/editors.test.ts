@@ -35,6 +35,7 @@ const derived = {
   hashable: true,
   serializable: true,
   quantity: false,
+  enumeration: false,
 };
 
 /** Definitions a hypothetical third-party extension registers. */

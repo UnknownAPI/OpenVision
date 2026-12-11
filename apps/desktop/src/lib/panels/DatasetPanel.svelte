@@ -42,6 +42,17 @@
     return { name: definition?.name ?? id, color: definition?.color ?? null, description: definition?.description ?? '' };
   };
   const disagreements = $derived([...data.results.values()].filter((r) => r.agrees === false).length);
+  /**
+   * The finished batch against the expected good/defective labels, every
+   * result kept apart (unknown, manual review and invalid included): the
+   * backend's `by_expected`, the same as `ov batch` and MCP report.
+   */
+  const byExpected = $derived(
+    Object.entries(data.report?.by_expected ?? {}).map(([expected, found]) => ({
+      expected,
+      cells: Object.entries(found ?? {}).map(([id, n]) => ({ id, n: n ?? 0, ...(id === 'accepted' || id === 'rejected' || id === 'invalid' ? { name: id, color: null, description: '' } : outcomeOf(id)) })),
+    })),
+  );
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
@@ -136,6 +147,12 @@
           {#if counts.cancelled > 0}· <span class={OUTCOME_CLASS.cancelled}>{counts.cancelled} cancelled</span>{/if}
           {#if disagreements > 0}· <span class="text-destructive">{disagreements} disagree with expected</span>{/if}
         </span>
+        {#each byExpected as row (row.expected)}
+          <span class="text-muted-foreground" data-testid="batch-expected-{row.expected}"
+            >expected {row.expected}:
+            {#each row.cells as cell, i (cell.id)}{i > 0 ? ', ' : ''}<span style:color={cell.color} title={cell.description}>{cell.n} {cell.name}</span>{/each}</span
+          >
+        {/each}
       {/if}
     {/if}
   </div>

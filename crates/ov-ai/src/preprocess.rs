@@ -50,7 +50,24 @@ pub struct Resize {
 pub struct Pad {
     pub min_width: u32,
     pub min_height: u32,
+    /// Width and height are rounded up to a multiple of it (0 or 1: none),
+    /// for models whose strides need it (Mask R-CNN's FPN: 32).
+    pub multiple: u32,
     pub value: f64,
+}
+
+impl Pad {
+    /// The padded size of a `w` × `h` image.
+    pub fn padded(&self, w: usize, h: usize) -> (usize, usize) {
+        let up = |n: usize| match self.multiple as usize {
+            0 | 1 => n,
+            m => n.div_ceil(m) * m,
+        };
+        (
+            up(w.max(self.min_width as usize)),
+            up(h.max(self.min_height as usize)),
+        )
+    }
 }
 
 /// What a model resource records under `preprocessing`.
@@ -216,6 +233,7 @@ impl Preprocessing {
             Some(p) if p.is_object() => Some(Pad {
                 min_width: size(p.get("min_width"), "pad.min_width")?,
                 min_height: size(p.get("min_height"), "pad.min_height")?,
+                multiple: size(p.get("multiple"), "pad.multiple")?,
                 value: number(p.get("value"), "pad.value", 0.0)?,
             }),
             Some(_) => return Err(bad("`pad` is not an object".into())),
@@ -297,10 +315,11 @@ impl Preprocessing {
                 "std": {"type": "array", "items": {"type": "number"}, "description": "Divided per channel after the mean."},
                 "pad": {
                     "type": "object",
-                    "description": "Padding on the right and bottom after normalisation, to a minimum size.",
+                    "description": "Padding on the right and bottom after normalisation, to a minimum size and then to a multiple.",
                     "properties": {
                         "min_width": {"type": "integer", "minimum": 0},
                         "min_height": {"type": "integer", "minimum": 0},
+                        "multiple": {"type": "integer", "minimum": 0, "description": "Width and height rounded up to a multiple of it (Mask R-CNN: 32); 0: none."},
                         "value": {"type": "number", "description": "Value of the padding (after normalisation)."}
                     }
                 },
@@ -397,11 +416,8 @@ impl Preprocessing {
             }
         }
         let (pw, ph, value) = self.pad.as_ref().map_or((w, h, 0.0), |p| {
-            (
-                w.max(p.min_width as usize),
-                h.max(p.min_height as usize),
-                p.value,
-            )
+            let (pw, ph) = p.padded(w, h);
+            (pw, ph, p.value)
         });
         let channel_last = matches!(self.layout.as_str(), "nhwc" | "hwc");
         let mut values = vec![value; c * pw * ph];
@@ -625,6 +641,41 @@ mod tests {
             (t.element(), t.shape()),
             (ElementType::U8, &[1usize, 4, 4, 3][..])
         );
+    }
+
+    #[test]
+    fn padding_to_a_multiple_keeps_pixels_where_they_are() {
+        let cancel = CancellationToken::new();
+        // Mask R-CNN's convention: short side to a height, width floored,
+        // BGR minus the mean, [3, H, W] without a batch, padded with 0 to
+        // a multiple of the stride (here 4 instead of 32).
+        let p = Preprocessing::parse(&json!({
+            "input": "image", "element": "f32", "layout": "chw", "channels": "bgr",
+            "resize": {"mode": "height", "height": 3, "interpolation": "nearest", "rounding": "floor"},
+            "scale": 1.0, "mean": [10.0, 20.0, 30.0], "std": [1.0, 1.0, 1.0],
+            "pad": {"multiple": 4, "value": 0}
+        }))
+        .unwrap()
+        .unwrap();
+        assert_eq!(p.pad.as_ref().unwrap().padded(5, 3), (8, 4));
+        assert_eq!(p.pad.as_ref().unwrap().padded(8, 4), (8, 4));
+        // 10 × 6 → 3 · 10/6 = 5 wide, 3 high.
+        let image = Image::from_vec(10, 6, PixelFormat::Rgb8, vec![100; 10 * 6 * 3]).unwrap();
+        let out = p.image(&image, &cancel).unwrap();
+        assert_eq!((out.width(), out.height()), (5, 3));
+        let t = p.tensor(&out).unwrap();
+        assert_eq!(t.shape(), &[3usize, 4, 8][..]);
+        let v: Vec<f64> = t
+            .head(t.len())
+            .unwrap()
+            .into_iter()
+            .map(ov_core::Element::as_f64)
+            .collect();
+        // Channel 0 is blue: 100 − 10; the pixel (4, 2) is kept, (5, 2) and row 3 are padding.
+        assert_eq!(v[2 * 8 + 4], 90.0);
+        assert_eq!(v[2 * 8 + 5], 0.0);
+        assert_eq!(v[3 * 8], 0.0);
+        assert_eq!(v[4 * 8 * 2 + 2 * 8 + 4], 70.0);
     }
 
     #[test]

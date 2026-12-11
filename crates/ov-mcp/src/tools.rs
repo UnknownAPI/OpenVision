@@ -283,12 +283,13 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 "Save a workflow",
                 Permission::Write,
                 false,
-                "Writes a document to its file, or to `path` under a root. A file another program changed since it was read is not replaced unless `overwrite_external_changes` is true.",
+                "Writes a document to its file, or to `path` under a root. A file another program changed since it was read is not replaced unless `overwrite_external_changes` is true. A folder of `path` that does not exist is refused (`not-found`) unless `create_folders` is true; then the missing folders are created, only below an existing folder inside a root.",
                 object(
                     json!({
                         "document": document(),
                         "path": {"type": "string"},
-                        "overwrite_external_changes": {"type": "boolean"}
+                        "overwrite_external_changes": {"type": "boolean"},
+                        "create_folders": {"type": "boolean", "description": "Create the missing folders of `path` (plain names below a root)."}
                     }),
                     &["document"],
                 ),
@@ -305,7 +306,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 object(
                     json!({
                         "document": document(),
-                        "node": {"type": "string"},
+                        "node": {"type": "string", "description": "The node's path in the last run: its id, or inside subgraph runs `call/0/node` (node, run index, …, node), as `run_workflow` lists it."},
                         "port": {"type": "string"},
                         "path": {"type": "string"},
                         "overwrite": {"type": "boolean"}
@@ -319,11 +320,11 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Plot an output of the last run",
             Permission::Read,
             true,
-            "Returns diagnostic plot `index` (default 0) of output `port` of node `node` from the document's last run (ADR 0043): axes with labels and units, series of the value's own numbers (long series decimated for display, `decimated_from` gives their length), markers with a state (candidate, accepted, rejected with `detail`, expected), threshold levels, and `along`: where the x axis lies in an image. `run_workflow` lists the outputs that have plots under `spatial.plots` (a caliper profile, one per caliper of a find tool). Changes nothing.",
+            "Returns diagnostic plot `index` (default 0) of output `port` of node `node` from the document's last run (ADR 0043): axes with labels and units, series of the value's own numbers (long series decimated for display, `decimated_from` gives their length), markers with a state (candidate, accepted, rejected with `detail`, expected), threshold levels, and `along`: where the x axis lies in an image. `run_workflow` lists the outputs that have plots under `spatial.plots` (a caliper profile, one per caliper of a find tool), inside subgraph runs too: `node` is then the path listed there (`call/0/hole`). Changes nothing.",
             object(
                 json!({
                     "document": document(),
-                    "node": {"type": "string"},
+                    "node": {"type": "string", "description": "The node's path in the last run: its id, or inside subgraph runs `call/0/node` (node, run index, …, node), as `run_workflow` lists it."},
                     "port": {"type": "string"},
                     "index": {"type": "integer", "minimum": 0}
                 }),
@@ -418,7 +419,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Run a workflow",
             Permission::Run,
             false,
-            "Executes a document with the engine, within a budget, and keeps its values for `get_output`, `get_image` and the spatial tools. Returns the status (an inspection that could not be carried out is `failed`, never a rejected part), published outputs, failed nodes with error codes, image handles and spatial values. Changes no file.",
+            "Executes a document with the engine, within a budget, and keeps its values for `get_output`, `get_image` and the spatial tools. Returns the status (an inspection that could not be carried out is `failed`, never a rejected part), published outputs, failed nodes with error codes, image handles (images inside optional, list and struct values too, each with its `path` in the value: `?` an optional's content, `[i]` an item, `.name` a field) and spatial values. Nodes inside subgraph runs are named by their path (`call/0/node`). Changes no file.",
             object(
                 json!({
                     "document": document(),
@@ -488,15 +489,16 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Inspect a tensor output",
             Permission::Read,
             true,
-            "A bounded look into a tensor output of one node of the last run: its summary, the leading axes fixed at `index` (a batch, a channel), statistics of what remains (min, max, mean, standard deviation, NaN and infinity counts) and at most `limit` elements (≤ 4096, default 16) from `offset` in C order. Never the whole tensor; a device tensor reports the bytes copied to read it.",
+            "A bounded look into a tensor output of one node of the last run: its summary, the leading axes fixed at `index` (a batch, a channel), statistics of what remains (min, max, mean, standard deviation, NaN and infinity counts), a 32-bin histogram of its finite elements, the strides and storage, and at most `limit` elements (≤ 4096, default 16) from `offset` in C order. With `map` (a side of at most 256 cells) and two axes left, also `feature_map`: the selection as block means for a picture (ADR 0059). Never the whole tensor; a device tensor reports the bytes copied to read it.",
             object(
                 json!({
                     "document": document(),
-                    "node": {"type": "string"},
+                    "node": {"type": "string", "description": "The node's path in the last run: its id, or inside subgraph runs `call/0/node` (node, run index, …, node), as `run_workflow` lists it."},
                     "port": {"type": "string"},
                     "index": {"type": "array", "items": {"type": "integer", "minimum": 0}},
                     "offset": {"type": "integer", "minimum": 0},
-                    "limit": {"type": "integer", "minimum": 0, "maximum": 4096}
+                    "limit": {"type": "integer", "minimum": 0, "maximum": 4096},
+                    "map": {"type": "integer", "minimum": 1, "maximum": 256}
                 }),
                 &["document", "node", "port"],
             ),
@@ -711,7 +713,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Run a batch",
             Permission::Run,
             false,
-            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false) or, with `outcome`, classified into one of the dataset's outcome definitions (the `core.string` output `outcome` names its id: good, to_clean, unknown … — unknown is a valid outcome, not a failure; counts per outcome and expected-against-found in `confusion`), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications. Changes no file and not the document's last run.",
+            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false) or, with `outcome`, classified into one of the dataset's outcome definitions (the `core.string` output `outcome` names its id: good, to_clean, unknown … — unknown is a valid outcome, not a failure; counts per outcome and expected-against-found in `confusion`), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications: an outcome agrees by its definition's `acceptance` (accept or reject; rework, review and undecided decide nothing), and `by_expected` keeps every result apart against the expected good/defective class (unknown, manual review and invalid included). `inputs` and `variables` apply to every sample, over the session's run inputs and the workflow's defaults; the sample input cannot be overridden. Changes no file and not the document's last run.",
             object(
                 json!({
                     "document": document(),
@@ -720,6 +722,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "verdict": {"type": "string", "description": "Default: the workflow's only `core.bool` output. Not with `outcome`."},
                     "outcome": {"type": "string", "description": "A `core.string` output naming each part's outcome id; classifies by outcome instead of a verdict."},
                     "samples": {"type": "array", "items": {"type": "string"}, "description": "Sample ids, in run order; default: all."},
+                    "inputs": literals("Workflow inputs for every sample (not the sample input)"),
+                    "variables": literals("Configuration variables for every sample"),
                     "budget": budget.clone()
                 }),
                 &["document", "dataset", "input"],

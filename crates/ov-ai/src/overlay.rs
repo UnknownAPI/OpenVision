@@ -6,6 +6,7 @@
 use ov_core::raster::{ColorMap, RasterKind, RasterOverlay};
 use ov_core::{Image, Overlay, OverlayDefinition, Registrar, Shape, Value};
 
+use crate::anomaly::ANOMALY_REGION;
 use crate::segment::INSTANCE;
 use crate::tasks::DETECTION;
 use crate::vision::KEYPOINT;
@@ -159,6 +160,8 @@ fn keypoint_overlay(value: &Value) -> Result<Overlay, String> {
 
 pub(crate) fn register(r: &mut Registrar) {
     r.register_overlay(OverlayDefinition::new(DETECTION, detection_overlay));
+    // A region is drawn like a detection: its cell bounds, "anomaly 0.93".
+    r.register_overlay(OverlayDefinition::new(ANOMALY_REGION, detection_overlay));
     r.register_overlay(OverlayDefinition::new(INSTANCE, instance_overlay));
     r.register_overlay(OverlayDefinition::new(KEYPOINT, keypoint_overlay));
 }

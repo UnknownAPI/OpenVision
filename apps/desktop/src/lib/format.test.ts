@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileName, formatDuration, formatLiteral, formatValue, isLiteralType, parseLiteral, shortType, typeColor } from './format';
+import { fileName, formatDuration, frameText, formatLiteral, formatValue, isLiteralType, parseLiteral, shortType, typeColor } from './format';
 import { centered, fit, samplePixel, toImage, zoomAt, MAX_SCALE } from './viewer/transform';
 
 describe('parseLiteral', () => {
@@ -131,5 +131,12 @@ describe('image viewer geometry', () => {
     };
     expect(samplePixel(preview, 1, 0)).toEqual({ x: 4, y: 0, rgba: [9, 8, 7, 255] });
     expect(samplePixel(preview, 2, 0)).toBeNull();
+  });
+});
+
+describe('frameText', () => {
+  it('separates the frame from its origin (showcase D5)', () => {
+    expect(frameText({ frame: 'board', origin_x: 0, origin_y: 0 })).toBe('frame board');
+    expect(frameText({ frame: 'board', origin_x: -500, origin_y: -380 })).toBe('frame board at (-500, -380)');
   });
 });

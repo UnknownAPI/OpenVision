@@ -2,8 +2,10 @@
 import type { Agreement } from "./Agreement";
 import type { BatchCounts } from "./BatchCounts";
 import type { InterfaceId } from "./InterfaceId";
+import type { Literal } from "./Literal";
 import type { OutcomeDefinition } from "./OutcomeDefinition";
 import type { SampleResult } from "./SampleResult";
+import type { VariableId } from "./VariableId";
 
 /**
  * The machine-readable summary of a batch.
@@ -17,4 +19,14 @@ outcomes: Array<OutcomeDefinition>, results: Array<SampleResult>, counts: BatchC
  * Classified samples with an expected outcome: expected id, then the
  * id found, then how many.
  */
-confusion: { [key in string]: { [key in string]: number } }, duration_ms: number, };
+confusion: { [key in string]: { [key in string]: number } }, 
+/**
+ * Samples with an expected classification: `good` or `defective`,
+ * then what the batch found (`accepted`, `rejected`, an outcome id,
+ * or `invalid`), then how many. Cancelled samples are left out.
+ */
+by_expected: { [key in string]: { [key in string]: number } }, 
+/**
+ * The input overrides the batch ran with.
+ */
+inputs?: { [key in InterfaceId]: Literal }, variables?: { [key in VariableId]: Literal }, duration_ms: number, };

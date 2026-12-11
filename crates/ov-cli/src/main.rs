@@ -42,11 +42,23 @@ enum Command {
         json: bool,
     },
     /// List the inference backends with their availability, formats and
-    /// devices (ADR 0047). Runs nothing.
+    /// devices (ADR 0047). Runs nothing. With `--check`: whether a model
+    /// (a model file or `*.ovmodel.json`) can run on a device, without
+    /// running it — read and verified, a session prepared on exactly that
+    /// device (exit 0 yes, 1 no with its code, 2 not answerable).
     Backends {
         /// Print machine-readable JSON.
         #[arg(long)]
         json: bool,
+        /// A model file or model resource to check.
+        #[arg(long, value_name = "MODEL")]
+        check: Option<PathBuf>,
+        /// The device to check it on (`ov backends` lists them).
+        #[arg(long, default_value = "cpu", requires = "check")]
+        device: String,
+        /// The backend; empty: the first available one that reads the model.
+        #[arg(long, default_value = "", requires = "check")]
+        backend: String,
     },
     /// Call an agent tool of an extension (`ov nodes --json` lists them):
     /// a pure operation from JSON arguments to a JSON result, the same as
@@ -170,6 +182,14 @@ enum Command {
         /// Fail a sample's run when it has taken longer than this.
         #[arg(long, value_name = "MS")]
         max_duration_ms: Option<u64>,
+        /// Workflow input for every sample (not the sample input), parsed
+        /// according to its declared type; over the workflow's defaults.
+        /// Repeatable.
+        #[arg(long = "input-value", short = 'i', value_name = "ID=VALUE")]
+        inputs: Vec<String>,
+        /// Configuration variable for every sample. Repeatable.
+        #[arg(long = "set", short = 's', value_name = "ID=VALUE")]
+        variables: Vec<String>,
         #[arg(long)]
         json: bool,
     },
@@ -400,7 +420,7 @@ impl Command {
     fn json(&self) -> bool {
         match self {
             Command::Nodes { json }
-            | Command::Backends { json }
+            | Command::Backends { json, .. }
             | Command::Tensor { json, .. }
             | Command::Types { json }
             | Command::Functions { json }
@@ -465,23 +485,91 @@ const SCHEMA_VERSION: u32 = 1;
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.command.json();
+    if json && std::env::var_os(JSON_TO).is_none() && ov_onnx::plugins_configured() {
+        return isolated();
+    }
     match dispatch(cli.command) {
         Ok(code) => code,
         Err(failure) => {
             eprintln!("error: {}", failure.message);
             if json {
-                println!(
-                    "{}",
-                    serde_json::json!({
+                emit_json(
+                    &serde_json::json!({
                         "schema": "openvision.error",
                         "schema_version": SCHEMA_VERSION,
                         "error": { "code": failure.code, "message": failure.message },
                     })
+                    .to_string(),
                 );
             }
             ExitCode::from(2)
         }
     }
+}
+
+/// Where a child started by [`isolated`] writes its JSON document.
+const JSON_TO: &str = "OV_JSON_TO";
+
+/// Writes the command's one JSON document: to standard output, or to the
+/// file the parent named when this process runs isolated.
+fn emit_json(text: &str) {
+    match std::env::var_os(JSON_TO) {
+        Some(path) => {
+            if let Err(e) = std::fs::write(&path, format!("{text}\n")) {
+                eprintln!("error: cannot write the JSON document: {e}");
+            }
+        }
+        None => println!("{text}"),
+    }
+}
+
+/// Runs this command again as a child whose standard output goes to
+/// standard error, its JSON document coming back through a file: a plugin
+/// execution provider is native code that may print to standard output
+/// (ADR 0060), and `--json` promises exactly one JSON document there.
+fn isolated() -> ExitCode {
+    let fail = |code: &str, message: String| {
+        eprintln!("error: {message}");
+        println!(
+            "{}",
+            serde_json::json!({
+                "schema": "openvision.error",
+                "schema_version": SCHEMA_VERSION,
+                "error": { "code": code, "message": message },
+            })
+        );
+        ExitCode::from(2)
+    };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let document =
+        std::env::temp_dir().join(format!("ov-json-{}-{stamp}.json", std::process::id()));
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return fail("isolation-failed", format!("cannot find this program: {e}")),
+    };
+    let status = std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .env(JSON_TO, &document)
+        .stdout(std::process::Stdio::from(std::io::stderr()))
+        .status();
+    let status = match status {
+        Ok(status) => status,
+        Err(e) => return fail("isolation-failed", format!("cannot run the command: {e}")),
+    };
+    let text = std::fs::read_to_string(&document);
+    let _ = std::fs::remove_file(&document);
+    match text {
+        Ok(text) => print!("{text}"),
+        Err(_) => {
+            return fail(
+                "isolation-failed",
+                format!("the command ended ({status}) without its JSON document"),
+            );
+        }
+    }
+    ExitCode::from(status.code().map_or(2, |c| u8::try_from(c).unwrap_or(2)))
 }
 
 /// Reads a workflow file, telling an unreadable file from an invalid one.
@@ -523,7 +611,13 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
     match command {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Types { json } => types(&registry, json),
-        Command::Backends { json } => backends(&registry, json),
+        Command::Backends {
+            json,
+            check: Some(model),
+            device,
+            backend,
+        } => check_model(&registry, &model, &backend, &device, json),
+        Command::Backends { json, .. } => backends(&registry, json),
         Command::Tensor {
             file,
             index,
@@ -578,6 +672,8 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             outcome,
             samples,
             max_duration_ms,
+            inputs,
+            variables,
             json,
         } => batch(
             registry,
@@ -589,6 +685,8 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
                 outcome,
                 samples,
                 max_duration_ms,
+                inputs,
+                variables,
             },
             json,
         ),
@@ -983,6 +1081,8 @@ struct BatchArgs {
     outcome: Option<String>,
     samples: Vec<String>,
     max_duration_ms: Option<u64>,
+    inputs: Vec<String>,
+    variables: Vec<String>,
 }
 
 fn dataset_failure(error: ov_session::DatasetError) -> Failure {
@@ -1042,6 +1142,16 @@ fn dataset_file(
     Ok(ExitCode::SUCCESS)
 }
 
+/// `ID=VALUE` of a command-line argument.
+fn split_assignment(argument: &str) -> Result<(&str, &str), Failure> {
+    argument.split_once('=').ok_or_else(|| {
+        Failure::new(
+            "invalid-argument",
+            format!("`{argument}` must have the form ID=VALUE"),
+        )
+    })
+}
+
 fn batch(
     registry: Registry,
     workflow: &Path,
@@ -1058,11 +1168,46 @@ fn batch(
     session
         .open(workflow)
         .map_err(|e| Failure::new("invalid-workflow-file", e.to_string()))?;
+    // ID=VALUE as for `ov run`: a string input takes the text, anything
+    // else is JSON or a bare word; the session decodes it by type.
+    let literal = |text: &str, string: bool| {
+        if string {
+            Literal::String(text.to_owned())
+        } else {
+            serde_json::from_str::<Literal>(text)
+                .unwrap_or_else(|_| Literal::String(text.to_owned()))
+        }
+    };
+    let mut inputs = BTreeMap::new();
+    for argument in &args.inputs {
+        let (id, text) = split_assignment(argument)?;
+        let id = interface(id)?;
+        let string = session
+            .workflow()
+            .inputs
+            .get(&id)
+            .is_some_and(|d| d.ty.is(&core_types::STRING));
+        inputs.insert(id, literal(text, string));
+    }
+    let mut variables = BTreeMap::new();
+    for argument in &args.variables {
+        let (id, text) = split_assignment(argument)?;
+        let id =
+            VariableId::new(id).map_err(|e| Failure::new("invalid-argument", e.to_string()))?;
+        let string = session
+            .workflow()
+            .variables
+            .get(&id)
+            .is_some_and(|d| d.ty.is(&core_types::STRING));
+        variables.insert(id, literal(text, string));
+    }
     let request = BatchRequest {
         input: interface(&args.input)?,
         verdict: args.verdict.as_deref().map(interface).transpose()?,
         outcome: args.outcome.as_deref().map(interface).transpose()?,
         samples: args.samples.into_iter().map(SampleId).collect(),
+        inputs,
+        variables,
     };
     let budget = Budget {
         max_duration: args.max_duration_ms.map(Duration::from_millis),
@@ -1080,7 +1225,7 @@ fn batch(
             Failure::new(
                 match view.kind.as_str() {
                     "dataset" => "dataset",
-                    "run_input" => "invalid-input",
+                    "run_input" => "run-input",
                     "invalid_workflow" => "invalid-workflow",
                     _ => "batch-refused",
                 },
@@ -1132,11 +1277,24 @@ fn batch(
             counts.accepted, counts.rejected, counts.invalid, counts.cancelled
         );
     }
+    // Against the expected good/defective labels: every result kept apart,
+    // then what accepted or rejected (an outcome by its acceptance).
+    for (class, found) in &report.by_expected {
+        let cells: Vec<String> = found.iter().map(|(f, n)| format!("{n} {f}")).collect();
+        eprintln!("expected {class}: {}", cells.join(", "));
+    }
+    if !report.by_expected.is_empty() {
+        let a = &report.agreement;
+        eprintln!(
+            "good accepted {}, good rejected {}, defective accepted {}, defective rejected {}",
+            a.good_accepted, a.good_rejected, a.defective_accepted, a.defective_rejected
+        );
+    }
     let all_good = counts.invalid == 0
         && counts.cancelled == 0
         && report.results.iter().all(|r| r.agrees != Some(false));
     if json {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        emit_json(&serde_json::to_string_pretty(&report)?);
     }
     Ok(if all_good {
         ExitCode::SUCCESS
@@ -1152,7 +1310,7 @@ fn print_json<T: Serialize>(schema: &str, value: &T) -> Result<(), Failure> {
         fields.insert("schema".to_owned(), schema.into());
         fields.insert("schema_version".to_owned(), SCHEMA_VERSION.into());
     }
-    println!("{}", serde_json::to_string_pretty(&document)?);
+    emit_json(&serde_json::to_string_pretty(&document)?);
     Ok(())
 }
 
@@ -1203,6 +1361,42 @@ fn tool(registry: &Registry, id: &str, args: &str) -> Result<ExitCode, Failure> 
     }
     print_json("openvision.tool-result", &Output { tool: id, result })?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn check_model(
+    registry: &Registry,
+    model: &std::path::Path,
+    backend: &str,
+    device: &str,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let answer = ov_ai::check::check_model(model, backend, device, &registry.inference_backends())
+        .map_err(|e| Failure::new(e.code, e.message))?;
+    let compatible = answer["compatible"] == true;
+    if json {
+        print_json("openvision.model-check", &answer)?;
+    } else if compatible {
+        println!(
+            "{} runs on {} ({}) with {} {}",
+            model.display(),
+            answer["device"].as_str().unwrap_or_default(),
+            answer["provider"].as_str().unwrap_or("no provider named"),
+            answer["backend"].as_str().unwrap_or_default(),
+            answer["backend_version"].as_str().unwrap_or_default(),
+        );
+    } else {
+        println!(
+            "{} does not run on {device}: {} ({})",
+            model.display(),
+            answer["message"].as_str().unwrap_or_default(),
+            answer["code"].as_str().unwrap_or_default(),
+        );
+    }
+    Ok(if compatible {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 fn backends(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
@@ -1311,7 +1505,7 @@ fn inspect(
     }
     let inspection = ov_engine::inspect(&workflow, registry, max_nodes)?;
     if json {
-        println!("{}", serde_json::to_string_pretty(&inspection)?);
+        emit_json(&serde_json::to_string_pretty(&inspection)?);
         return Ok(ExitCode::SUCCESS);
     }
     println!("{} ({})", inspection.name, path.display());
@@ -1442,7 +1636,7 @@ fn patch_file(
             fields.insert("file".to_owned(), serde_json::json!(target));
             fields.insert("written".to_owned(), written.into());
         }
-        println!("{}", serde_json::to_string_pretty(&document)?);
+        emit_json(&serde_json::to_string_pretty(&document)?);
         return Ok(ExitCode::SUCCESS);
     }
     println!(

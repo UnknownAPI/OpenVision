@@ -541,6 +541,22 @@ fn a_described_model_is_saved_reopened_pinned_and_verified() {
     std::fs::write(&bias, &changed).unwrap();
     assert_eq!(code(open(&[])), "checksum-mismatch");
     std::fs::write(&bias, &data).unwrap();
+    // Opened once, an unchanged resource gives the verified model again
+    // without reading its files. A change that keeps every file's size and
+    // times is not noticed: the documented limit of the cache of opened
+    // models (docs/security-review.md); any other change is verified again,
+    // as above.
+    assert!(open(&[]).is_ok());
+    let before = std::fs::metadata(&bias).unwrap().modified().unwrap();
+    std::fs::write(&bias, &changed).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&bias)
+        .unwrap()
+        .set_modified(before)
+        .unwrap();
+    assert!(open(&[]).is_ok(), "same size and times: the opened model");
+    std::fs::write(&bias, &data).unwrap();
     // A reopened model reads only its recorded files, from memory.
     std::fs::remove_file(&bias).unwrap();
     let out = h

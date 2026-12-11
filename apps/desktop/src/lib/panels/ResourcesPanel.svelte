@@ -72,7 +72,7 @@
               <td class="pr-2" data-testid="resource-use-{use.node}-version">{pinned(use, 'version') ?? use.info?.summary.details.version ?? ''}</td>
               <td class="pr-2 {s.cls}" title={s.title} data-testid="resource-use-{use.node}-status">{s.text}</td>
               <td class="pr-2 whitespace-nowrap">
-                {#if use.info}<Button variant="ghost" size="xs" onclick={() => r.show(use)}>Details</Button>{/if}
+                {#if use.info}<Button variant="ghost" size="xs" onclick={() => r.show(use)} data-testid="resource-use-{use.node}-details">Details</Button>{/if}
                 <Button variant="ghost" size="xs" onclick={() => r.replace(use)} data-testid="resource-use-{use.node}-replace">Replace…</Button>
               </td>
             </tr>

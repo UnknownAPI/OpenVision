@@ -1107,6 +1107,7 @@ impl Registry {
                     quantity: true,
                     hashable: false,
                     numeric: false,
+                    enumeration: false,
                 }
             }
             TypeKind::Enum { variants, default } => {
@@ -1134,6 +1135,7 @@ impl Registry {
                     comparable: false,
                     numeric: false,
                     quantity: false,
+                    enumeration: true,
                 }
             }
             TypeKind::Struct { fields } => {
@@ -1148,6 +1150,7 @@ impl Registry {
                     comparable: false,
                     numeric: false,
                     quantity: false,
+                    enumeration: false,
                 };
                 for field in fields {
                     if !seen.insert(&field.id) {
@@ -1481,6 +1484,12 @@ impl Registry {
     /// returned instead.
     pub fn overlays_of(&self, value: &Value) -> Result<Vec<Overlay>, String> {
         self.overlay_resolver().overlays_of(value)
+    }
+
+    /// The overlays of a value with the list item each was drawn from
+    /// ([`OverlayResolver::overlay_items`]).
+    pub fn overlay_items(&self, value: &Value) -> Result<Vec<(Option<usize>, Overlay)>, String> {
+        self.overlay_resolver().overlay_items(value)
     }
 
     /// What resolves overlays without the registry: the compiled plan gives

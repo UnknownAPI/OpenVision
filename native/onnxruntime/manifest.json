@@ -40,5 +40,49 @@
       "source": "https://github.com/microsoft/onnxruntime/releases/tag/v1.30.1",
       "reason": "The official osx-arm64 builds of 1.31.1 and 1.32.0 return wrong GlobalAveragePool and GlobalMaxPool results (docs/onnxruntime.md, known issues; .github/workflows/onnxruntime-diagnostics.yml); 1.30.1 passes the same probe. Checksum from the GitHub REST API (releases/tags/v1.30.1), 2026-12-11."
     }
+  },
+  "execution_providers": {
+    "webgpu": {
+      "name": "WebGpuExecutionProvider",
+      "package": "Microsoft.ML.OnnxRuntime.EP.WebGpu",
+      "version": "0.6.0",
+      "matched_runtime": "1.32.0",
+      "licence": "MIT (package LICENSE); ThirdPartyNotices.txt lists Dawn and other components",
+      "source": "https://github.com/microsoft/onnxruntime/releases/tag/plugin-ep-webgpu/v0.6.0",
+      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.ep.webgpu/0.6.0/microsoft.ml.onnxruntime.ep.webgpu.0.6.0.nupkg",
+      "file": "microsoft.ml.onnxruntime.ep.webgpu.0.6.0.nupkg",
+      "size": 55622619,
+      "sha512_base64": "CmJq9btUPdnN9+8AN8l1B4sH8yHsHEo4XWOVxtZBPLiWxAilOdxO7uZZ2wuyEH5/EUHAvE7usN1e9Jc9eBhqFg==",
+      "checksum_origin": "SHA-512 recorded by nuget.org in the package catalog entry (catalog0/data/2026.11.16.22.47.21), copied on 2026-12-11",
+      "platforms": {
+        "windows-x64": {
+          "runtime": "runtimes/win-x64/native",
+          "library": "onnxruntime_providers_webgpu.dll",
+          "companions": [
+            "dxcompiler.dll",
+            "D3D12/D3D12Core.dll"
+          ]
+        },
+        "windows-arm64": {
+          "runtime": "runtimes/win-arm64/native",
+          "library": "onnxruntime_providers_webgpu.dll",
+          "companions": [
+            "dxcompiler.dll",
+            "D3D12/D3D12Core.dll"
+          ]
+        },
+        "linux-x64": {
+          "runtime": "runtimes/linux-x64/native",
+          "library": "libonnxruntime_providers_webgpu.so",
+          "companions": []
+        },
+        "linux-aarch64": {
+          "runtime": "runtimes/linux-arm64/native",
+          "library": "libonnxruntime_providers_webgpu.so",
+          "companions": []
+        }
+      },
+      "note": "Optional. Not part of a default package. d3d12SDKLayers.dll (the D3D12 debug layer) is not used."
+    }
   }
 }

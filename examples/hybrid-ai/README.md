@@ -25,8 +25,11 @@ quality of a trained network. The images are synthetic
    fits each side within ±36 px, a second Find Rectangle in the rectangle
    found (±8 px) gives centre, length, width and angle; a fixture from
    that pose places the expected hole, which Find Circle measures.
-3. **Decide.** Per plate: `not_found` when the sides are not found, `bad`
-   when length, width (±1.5 px), hole radius or hole position (≤ 1.5 px
+3. **Decide.** Per plate: `not_found` when the coarse search finds no
+   rectangle; `bad` when it finds one but the precise fit is rejected by
+   the find tool's plausibility checks (a part that is there but not of
+   the expected geometry, like the plate on its side: the rejected fit is
+   never published as a measurement), or when length, width (±1.5 px), hole radius or hole position (≤ 1.5 px
    from the centre) are wrong, `good` otherwise. The carrier is `bad`
    when a plate is bad or not found or the count is not four.
 

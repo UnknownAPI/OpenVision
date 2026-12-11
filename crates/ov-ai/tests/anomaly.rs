@@ -64,6 +64,29 @@ fn xy(v: &Value) -> (f64, f64) {
     let s = v.as_struct().unwrap();
     (f(s.field("x").unwrap()), f(s.field("y").unwrap()))
 }
+/// (peak, mean, cells, pixels, bounds centre, width, height) of each region.
+#[allow(clippy::type_complexity)]
+fn region_list(v: &Value) -> Vec<(f64, f64, f64, f64, (f64, f64), f64, f64)> {
+    let Value::List(l) = v else { panic!("{v:?}") };
+    l.items()
+        .iter()
+        .map(|r| {
+            let s = r.as_struct().unwrap();
+            let g = |n: &str| f(s.field(n).unwrap());
+            let b = s.field("bounds").unwrap().as_struct().unwrap();
+            let round = |x: f64| (x * 1e9).round() / 1e9;
+            (
+                round(g("score")),
+                round(g("mean_score")),
+                g("cells"),
+                g("pixels"),
+                xy(b.field("center").unwrap()),
+                f(b.field("width").unwrap()),
+                f(b.field("height").unwrap()),
+            )
+        })
+        .collect()
+}
 fn en(ty: &'static str, v: &'static str) -> Value {
     Value::enumeration(TypeId::from_static(ty), VariantId::from_static(v))
 }
@@ -160,6 +183,10 @@ fn a_map_is_decoded_into_mask_scores_decision_and_peak() {
     assert!(matches!(out["anomalous"], Value::Bool(true)));
     // Cell (2, 0) covers reference pixels 4–6 × 0–2: centre (5, 1) → (15, 21).
     assert_eq!(xy(&out["peak"]), (15.0, 21.0));
+    // One region: cells (2, 0) and (2, 1), values 5 and 3; reference pixels
+    // 4–6 × 0–4, so (14, 20)–(16, 24) in the frame, 8 pixels.
+    let regions = region_list(&out["regions"]);
+    assert_eq!(regions, [(5.0, 4.0, 2.0, 8.0, (15.0, 22.0), 2.0, 4.0)]);
     // min_max with low 0 and high 10: score 0.5; cells from 0.15 are those
     // ≥ 1.5 raw (2, 5, 3).
     let out = run(
@@ -181,6 +208,15 @@ fn a_map_is_decoded_into_mask_scores_decision_and_peak() {
         "a decision on the normalised score"
     );
     assert_eq!(bytes(&out["mask"]), [0, 0, 255, 255, 0, 255]);
+    // Cell (0, 1) touches neither of the others (8-connectivity): two
+    // regions, the higher peak first (normalised 0.5 and 0.3, then 0.2).
+    let regions = region_list(&out["regions"]);
+    assert_eq!(regions.len(), 2);
+    assert_eq!((regions[0].0, regions[0].2), (0.5, 2.0));
+    assert_eq!(
+        (regions[1].0, regions[1].2, regions[1].4),
+        (0.2, 1.0, (11.0, 23.0))
+    );
     // The image score as the mean: (0 + 1 + 5 + 2 + 0 + 3) / 6.
     let out = run(
         &r,

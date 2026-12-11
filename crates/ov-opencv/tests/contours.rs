@@ -284,10 +284,14 @@ fn contours_keep_their_nesting() {
         two.iter().all(|c| depth(c) <= 1),
         "an island in a hole starts a new level"
     );
-    // The dot: one point, no area, no length.
+    // The dot: its outline is its cell (D1: no polygon of fewer than
+    // three vertices), with no area and no length through the centre.
     let dot = tree
         .iter()
-        .find(|c| vertices(&field(c, "outline")) == vec![(18.5, 18.5)])
+        .find(|c| {
+            vertices(&field(c, "outline"))
+                == vec![(18.0, 18.0), (19.0, 18.0), (19.0, 19.0), (18.0, 19.0)]
+        })
         .unwrap();
     assert_eq!(
         (num(&field(dot, "area")), num(&field(dot, "length"))),
@@ -328,6 +332,48 @@ fn contour_outlines_are_pixel_centres_in_the_frame() {
     .unwrap();
     let c = &items(&out(&outputs, "contours"))[0];
     assert_eq!(num(&field(c, "area")), 9.0);
+}
+
+/// D1: contours of one or two pixels, and pairs in every direction, are
+/// valid polygons — the boundary of their cells — and keep area and length
+/// through the centres.
+#[test]
+#[allow(clippy::type_complexity)]
+fn tiny_contours_have_the_outline_of_their_cells() {
+    let cases: [(&[(u32, u32)], Vec<(f64, f64)>); 4] = [
+        (
+            &[(2, 1)],
+            vec![(2.0, 1.0), (3.0, 1.0), (3.0, 2.0), (2.0, 2.0)],
+        ),
+        (
+            &[(2, 1), (3, 1)],
+            vec![(2.0, 1.0), (4.0, 1.0), (4.0, 2.0), (2.0, 2.0)],
+        ),
+        (
+            &[(2, 1), (2, 2)],
+            vec![(2.0, 1.0), (3.0, 1.0), (3.0, 3.0), (2.0, 3.0)],
+        ),
+        (
+            &[(2, 1), (3, 2)],
+            vec![
+                (2.0, 1.0),
+                (3.0, 1.0),
+                (3.0, 2.0),
+                (4.0, 2.0),
+                (4.0, 3.0),
+                (3.0, 3.0),
+                (3.0, 2.0),
+                (2.0, 2.0),
+            ],
+        ),
+    ];
+    for (pixels, want) in cases {
+        let m = mask(6, 5, |x, y| pixels.contains(&(x, y)));
+        let outputs = run("opencv.imgproc.find_contours", &[("mask", Value::Image(m))]).unwrap();
+        let c = &items(&out(&outputs, "contours"))[0];
+        assert_eq!(vertices(&field(c, "outline")), want, "{pixels:?}");
+        assert_eq!(num(&field(c, "area")), 0.0);
+    }
 }
 
 fn rotated(cx: f64, cy: f64, w: f64, h: f64, degrees: f64) -> Vec<(f64, f64)> {

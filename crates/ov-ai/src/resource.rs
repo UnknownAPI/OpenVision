@@ -559,12 +559,97 @@ fn check_postprocessing(spec: &Json, schema: &ModelSchema) -> Result<(), Inferen
     Ok(())
 }
 
+/// The identity of one file of a model resource: its path, size and
+/// modification and creation times. Not its content.
+type FileIdentity = (
+    std::path::PathBuf,
+    u64,
+    Option<std::time::SystemTime>,
+    Option<std::time::SystemTime>,
+);
+
+/// Models opened in this process, by the identity of every file of their
+/// resource (the `.ovmodel.json`, the model, its external data): opening
+/// the same unchanged resource again gives the model read and verified the
+/// first time instead of reading and hashing every byte again (1.1 s for a
+/// 141 MB model). A file whose size or times change is read and verified
+/// again. A file replaced with the same size and times is not noticed
+/// until the process restarts (docs/security-review.md). At most
+/// `OPENED_MODELS` entries, the oldest dropped first; the bytes are those
+/// the model value holds anyway.
+static OPENED: std::sync::Mutex<Vec<(Vec<FileIdentity>, Value)>> =
+    std::sync::Mutex::new(Vec::new());
+const OPENED_MODELS: usize = 4;
+
+fn identity(path: &std::path::Path) -> Option<FileIdentity> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    Some((
+        path.to_path_buf(),
+        meta.len(),
+        meta.modified().ok(),
+        meta.created().ok(),
+    ))
+}
+
+/// The identities of the files a resource names, or `None` when any is
+/// missing, a link or unreadable (the full read then reports why).
+fn resource_identity(main: &std::path::Path) -> Option<Vec<FileIdentity>> {
+    let text = std::fs::read(main).ok()?;
+    if text.len() > 16 * 1024 * 1024 {
+        return None;
+    }
+    let doc: Json = serde_json::from_slice(&text).ok()?;
+    let (record, artifact) = ModelRecord::from_json(&doc).ok()?;
+    let dir = main.parent()?;
+    let mut ids = vec![identity(main)?];
+    for name in
+        std::iter::once(artifact.as_str()).chain(record.external.iter().map(|f| f.file.as_str()))
+    {
+        if !ov_core::persistence::is_plain_file_name(name) {
+            return None;
+        }
+        ids.push(identity(&dir.join(name))?);
+    }
+    Some(ids)
+}
+
 fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
     let version = input_text(ctx, "version")?;
     let sha = input_text(ctx, "sha256")?;
     let full = ctx.resolve_path(&path);
-    let value = ov_core::read_resource(&format(), &full)
+    let key = resource_identity(&full);
+    let cached = key.as_ref().and_then(|k| {
+        OPENED
+            .lock()
+            .ok()?
+            .iter()
+            .find(|(id, _)| id == k)
+            .map(|(_, v)| v.clone())
+    });
+    let value = match cached {
+        Some(value) => value,
+        None => {
+            let value = read_and_verify(&full)?;
+            if let (Some(k), Ok(mut opened)) = (key, OPENED.lock()) {
+                opened.retain(|(id, _)| id[0].0 != k[0].0);
+                if opened.len() >= OPENED_MODELS {
+                    opened.remove(0);
+                }
+                opened.push((k, value.clone()));
+            }
+            value
+        }
+    };
+    check_reference(&value, &version, &sha)?;
+    ctx.set_output("model", value)
+}
+
+fn read_and_verify(full: &std::path::Path) -> Result<Value, NodeError> {
+    ov_core::read_resource(&format(), full)
         .map(|r| r.value)
         .map_err(|e| {
             let code = match e.code {
@@ -573,7 +658,10 @@ fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             };
             NodeError::invalid_input(format!("model `{}`: {}", full.display(), e.message))
                 .with_code(code)
-        })?;
+        })
+}
+
+fn check_reference(value: &Value, version: &str, sha: &str) -> Result<(), NodeError> {
     let record = value
         .downcast_ref::<ModelValue>()
         .and_then(|m| m.record.clone())
@@ -585,14 +673,14 @@ fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             "the workflow asks for `{}` version `{}` ({}), the file holds version `{}` ({}): \
              upgrade the reference explicitly",
             record.id,
-            if version.is_empty() { "any" } else { &version },
-            if sha.is_empty() { "any checksum" } else { &sha },
+            if version.is_empty() { "any" } else { version },
+            if sha.is_empty() { "any checksum" } else { sha },
             record.version,
             record.sha256
         ))
         .with_code("model-version-mismatch"));
     }
-    ctx.set_output("model", value)
+    Ok(())
 }
 
 fn preprocess(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {

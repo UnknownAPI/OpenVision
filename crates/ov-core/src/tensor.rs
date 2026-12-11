@@ -1348,6 +1348,7 @@ impl Tensor {
             selection = selection.slice(0, at, at + 1, 1)?.squeeze(&[0])?;
         }
         let statistics = selection.statistics()?;
+        let histogram = selection.histogram(&statistics, HISTOGRAM_BINS)?;
         let total = selection.len();
         let limit = limit.min(MAX_WINDOW);
         let start = offset.min(total);
@@ -1376,6 +1377,146 @@ impl Tensor {
             total: total as u64,
             truncated: end < total || start > 0,
             transferred_bytes,
+            strides: self.strides().iter().map(|&s| s as u64).collect(),
+            storage: self.storage_name(),
+            histogram,
+        })
+    }
+
+    /// Where the elements are, in words: `host` (contiguous), `host view`
+    /// (strided, sharing another tensor's buffer) or `device <name>`.
+    pub fn storage_name(&self) -> String {
+        match (&self.0.storage, self.device()) {
+            (Storage::Device(_), Some(device)) => format!("device {device}"),
+            (Storage::Device(_), None) => "device".into(),
+            (Storage::Host(_), _) if self.is_contiguous() => "host".into(),
+            (Storage::Host(_), _) => "host view".into(),
+        }
+    }
+
+    /// Counts of the finite elements in `bins` equal bins between the
+    /// finite minimum and maximum of `statistics` (those of this tensor);
+    /// NaN and infinities are counted by the statistics, not here.
+    pub fn histogram(
+        &self,
+        statistics: &TensorStatistics,
+        bins: usize,
+    ) -> Result<TensorHistogram, TensorError> {
+        let data = match &self.0.storage {
+            Storage::Host(_) => None,
+            Storage::Device(_) => Some(self.host_data()?),
+        };
+        let mut low = f64::INFINITY;
+        let mut high = f64::NEG_INFINITY;
+        let each = |visit: &mut dyn FnMut(f64)| -> Result<(), TensorError> {
+            match &data {
+                Some(d) => (0..d.len())
+                    .filter_map(|i| d.get(i))
+                    .for_each(|e| visit(e.as_f64())),
+                None => {
+                    let d = self.host_buffer()?;
+                    self.buffer_indices()
+                        .filter_map(|i| d.get(i))
+                        .for_each(|e| visit(e.as_f64()));
+                }
+            }
+            Ok(())
+        };
+        // The statistics' extremes include infinities: find the finite ones.
+        if statistics.infinite == 0 {
+            low = statistics.min.unwrap_or(f64::INFINITY);
+            high = statistics.max.unwrap_or(f64::NEG_INFINITY);
+        } else {
+            each(&mut |v| {
+                if v.is_finite() {
+                    low = low.min(v);
+                    high = high.max(v);
+                }
+            })?;
+        }
+        let bins = bins.max(1);
+        let mut counts = vec![0u64; bins];
+        if low <= high {
+            let width = (high - low) / bins as f64;
+            each(&mut |v| {
+                if v.is_finite() {
+                    let b = if width > 0.0 {
+                        ((v - low) / width) as usize
+                    } else {
+                        0
+                    };
+                    counts[b.min(bins - 1)] += 1;
+                }
+            })?;
+        }
+        Ok(TensorHistogram {
+            low: (low <= high).then_some(low),
+            high: (low <= high).then_some(high),
+            counts,
+        })
+    }
+
+    /// The selection of `index` (leading axes fixed) as a picture when two
+    /// axes remain (a feature map, a score map): at most `max_side` cells a
+    /// side, each the mean of the finite elements of the block it covers
+    /// (`block` × `block` elements), with the finite range for colouring.
+    /// Only the selection is read.
+    pub fn feature_map(&self, index: &[usize], max_side: usize) -> Result<FeatureMap, TensorError> {
+        if index.len() + 2 != self.rank() {
+            return Err(TensorError::InvalidIndex(format!(
+                "a feature map needs two axes left: {} indices for a tensor of rank {}",
+                index.len(),
+                self.rank()
+            )));
+        }
+        let mut selection = match &self.0.storage {
+            Storage::Device(_) => Tensor::from_host(self.shape(), self.host_data()?)?,
+            Storage::Host(_) => self.clone(),
+        };
+        for (axis, &i) in index.iter().enumerate() {
+            let length = self.shape()[axis];
+            if i >= length {
+                return Err(TensorError::InvalidIndex(format!(
+                    "index {i} on axis {axis} of length {length}"
+                )));
+            }
+            let at = i as i64;
+            selection = selection.slice(0, at, at + 1, 1)?.squeeze(&[0])?;
+        }
+        let (h, w) = (selection.shape()[0], selection.shape()[1]);
+        let max_side = max_side.clamp(1, MAX_FEATURE_MAP_SIDE);
+        let block = h.max(w).div_ceil(max_side).max(1);
+        let (rows, cols) = (h.div_ceil(block), w.div_ceil(block));
+        let mut sums = vec![0.0f64; rows * cols];
+        let mut counts = vec![0u32; rows * cols];
+        for y in 0..h {
+            for x in 0..w {
+                let v = selection.get(&[y, x])?.as_f64();
+                if v.is_finite() {
+                    let cell = (y / block) * cols + x / block;
+                    sums[cell] += v;
+                    counts[cell] += 1;
+                }
+            }
+        }
+        let values: Vec<f64> = sums
+            .iter()
+            .zip(&counts)
+            .map(|(&s, &n)| if n > 0 { s / f64::from(n) } else { f64::NAN })
+            .collect();
+        let finite = values.iter().copied().filter(|v| v.is_finite());
+        let low = finite.clone().fold(f64::INFINITY, f64::min);
+        let high = finite.fold(f64::NEG_INFINITY, f64::max);
+        Ok(FeatureMap {
+            index: index.iter().map(|&i| i as u64).collect(),
+            height: h as u64,
+            width: w as u64,
+            rows: rows as u64,
+            cols: cols as u64,
+            block: block as u64,
+            low: (low <= high).then_some(low),
+            high: (low <= high).then_some(high),
+            values,
         })
     }
 
@@ -1737,6 +1878,58 @@ pub struct TensorWindow {
     /// Bytes copied from a device to read it; 0 on the host.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub transferred_bytes: u64,
+    /// Element strides of the whole tensor, per axis (C order: the last is
+    /// 1 when contiguous).
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub strides: Vec<u64>,
+    /// Where the elements are ([`Tensor::storage_name`]).
+    pub storage: String,
+    /// Of the finite elements of what remains ([`HISTOGRAM_BINS`] bins).
+    pub histogram: TensorHistogram,
+}
+
+/// Bins of [`TensorWindow::histogram`].
+pub const HISTOGRAM_BINS: usize = 32;
+/// Largest side of a [`FeatureMap`], in cells.
+pub const MAX_FEATURE_MAP_SIDE: usize = 256;
+
+/// Counts of finite elements in equal bins from `low` to `high`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TensorHistogram {
+    /// Absent when no element is finite.
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub counts: Vec<u64>,
+}
+
+/// A two-axis selection as a picture ([`Tensor::feature_map`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FeatureMap {
+    /// The fixed leading indices.
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub index: Vec<u64>,
+    /// The selection's size in elements.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub height: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub width: u64,
+    /// The picture's size in cells.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub rows: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub cols: u64,
+    /// Elements a cell side covers.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub block: u64,
+    /// The finite range of the cells.
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+    /// Row by row; a cell with no finite element is NaN (`null` in JSON).
+    #[cfg_attr(feature = "ts", ts(type = "Array<number | null>"))]
+    pub values: Vec<f64>,
 }
 
 /// What reports say about a tensor: metadata and a bounded preview.
@@ -1888,6 +2081,42 @@ mod tests {
             panic!()
         };
         assert_eq!(&d[..], &[3.0, 4.0]);
+    }
+
+    #[test]
+    fn a_histogram_counts_finite_elements_in_equal_bins() {
+        let t = Tensor::from_host(
+            &[6],
+            HostData::from(vec![0.0f64, 1.0, 1.0, 4.0, f64::NAN, f64::INFINITY]),
+        )
+        .unwrap();
+        let s = t.statistics().unwrap();
+        let h = t.histogram(&s, 4).unwrap();
+        // Finite range 0..4 (the infinity is left out), width 1.
+        assert_eq!((h.low, h.high), (Some(0.0), Some(4.0)));
+        assert_eq!(h.counts, vec![1, 2, 0, 1]);
+        let w = t.window(&[], 0, 2).unwrap();
+        assert_eq!(w.histogram.counts.iter().sum::<u64>(), 4);
+        assert_eq!((w.strides.clone(), w.storage.as_str()), (vec![1], "host"));
+    }
+
+    #[test]
+    fn a_feature_map_averages_blocks_of_the_selection_only() {
+        // [2, 4, 4]: channel 1 holds 0..16; blocks of 2 × 2.
+        let values: Vec<f32> = (0..32).map(|v| v as f32 - 16.0).collect();
+        let t = Tensor::from_host(&[2, 4, 4], HostData::from(values)).unwrap();
+        let map = t.feature_map(&[1], 2).unwrap();
+        assert_eq!(
+            (map.rows, map.cols, map.block, map.height, map.width),
+            (2, 2, 2, 4, 4)
+        );
+        // Cell (0,0) averages 0, 1, 4, 5.
+        assert_eq!(map.values, vec![2.5, 4.5, 10.5, 12.5]);
+        assert_eq!((map.low, map.high), (Some(2.5), Some(12.5)));
+        let window = t.window(&[1], 0, 4).unwrap();
+        assert_eq!(window.strides, vec![16, 4, 1]);
+        assert_eq!(t.feature_map(&[], 2).unwrap_err().code(), "invalid-index");
+        assert_eq!(t.feature_map(&[2], 2).unwrap_err().code(), "invalid-index");
     }
 
     #[test]

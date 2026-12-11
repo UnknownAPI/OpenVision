@@ -5,8 +5,10 @@ import App from './App.svelte';
 import { tauriBackend } from '$lib/backend/tauri';
 import { AppModel } from '$lib/state/app.svelte';
 import { registerBuiltins } from '$lib/extensibility/builtins';
+import { registerAiInspectors } from '$lib/inspectors/ai/register';
 
 registerBuiltins();
+registerAiInspectors();
 const model = new AppModel(tauriBackend);
 const target = document.getElementById('app');
 if (!target) throw new Error('missing #app element');

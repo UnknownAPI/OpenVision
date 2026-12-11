@@ -1,0 +1,33 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Blobs of one or two pixels (D1)",
+  "description": "Regression for finding D1 of the real-world showcase (branch claude/real-world-industrial-showcase, reports/repro/blobs-tiny-component): a component of one or two pixels is a blob with a valid outline, never a failed run. The mask is resized (nearest) to `width` × `height` first: smaller than the file, each pixel covers several source pixels of the frame, as an anomaly map placed over a larger image.",
+  "inputs": {
+    "path": { "type": "core.string", "description": "A mask.", "default": "one.pgm" },
+    "width": { "type": "core.int", "description": "Width to resize to.", "default": 6 },
+    "height": { "type": "core.int", "description": "Height to resize to.", "default": 5 },
+    "connectivity": { "type": "std.segment.connectivity", "description": "Neighbourhood.", "default": "eight" },
+    "min_area": { "type": "core.float", "description": "Smallest area kept, in frame units.", "default": 0 }
+  },
+  "outputs": {
+    "count": { "type": "core.int", "description": "Blobs kept.", "source": { "node": "blobs", "port": "count" } },
+    "blobs": { "type": { "type": "core.list", "args": ["std.blob"] }, "description": "The blobs.", "source": { "node": "blobs", "port": "blobs" } },
+    "rejected": { "type": { "type": "core.list", "args": ["std.blob"] }, "description": "Blobs below min_area.", "source": { "node": "blobs", "port": "rejected" } }
+  },
+  "nodes": {
+    "load": { "type": "std.image.load", "type_version": 1, "inputs": { "path": { "input": "path" } } },
+    "placed": { "type": "std.image.resize", "type_version": 1, "inputs": {
+      "image": { "connection": { "node": "load", "port": "image" } },
+      "width": { "input": "width" }, "height": { "input": "height" },
+      "interpolation": { "const": "nearest" } } },
+    "labels": { "type": "std.segment.label", "type_version": 1, "inputs": {
+      "mask": { "connection": { "node": "placed", "port": "image" } },
+      "connectivity": { "input": "connectivity" } } },
+    "blobs": { "type": "std.segment.blobs", "type_version": 1, "inputs": {
+      "labels": { "connection": { "node": "labels", "port": "labels" } },
+      "connectivity": { "input": "connectivity" },
+      "min_area": { "input": "min_area" },
+      "keep_rejected": { "const": true } } }
+  }
+}

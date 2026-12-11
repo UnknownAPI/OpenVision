@@ -206,7 +206,7 @@
   "subgraphs": {
     "measure_part": {
       "name": "Measure part",
-      "description": "One part found by the detector. The detection only says where to look: a region of the nominal size, centred on the detection and not turned (a box is not an orientation). Find Rectangle fits a line to each side within it (searching ±36 px), and a second Find Rectangle in the rectangle found (±8 px, more calipers) gives the part's precise centre, size and angle; a fixture from that pose places the expected hole, which Find Circle measures. The outcome follows from the measurements: not_found when the sides are not found, bad when the size or the hole is out of tolerance, good otherwise.",
+      "description": "One part found by the detector. The detection only says where to look: a region of the nominal size, centred on the detection and not turned (a box is not an orientation). Find Rectangle fits a line to each side within it (searching ±36 px), and a second Find Rectangle in the rectangle found (±8 px, more calipers) gives the part's precise centre, size and angle; a fixture from that pose places the expected hole, which Find Circle measures. The outcome follows from the measurements: not_found when the coarse search finds no rectangle; bad when it finds one but the precise fit is rejected (a part is there but not of the expected geometry, e.g. a plate on its side: since the plausibility checks of the find tools, D4, the rejected fit is never published as a measurement), or when the size or the hole is out of tolerance; good otherwise.",
       "inputs": {
         "detection": {
           "type": "ai.detection"
@@ -447,7 +447,7 @@
           "type_version": 1,
           "inputs": {
             "value": {
-              "expression": "if not ($coarse.valid and $plate.valid) then \"not_found\" else if not ($size_ok.result and $hole_ok.result) then \"bad\" else \"good\""
+              "expression": "if not $coarse.valid then \"not_found\" else if not $plate.valid then \"bad\" else if not ($size_ok.result and $hole_ok.result) then \"bad\" else \"good\""
             }
           }
         },

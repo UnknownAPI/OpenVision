@@ -5,6 +5,7 @@
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Plot } from '$lib/bindings/Plot';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
@@ -698,9 +699,17 @@ export class FakeBackend implements Backend {
     });
     const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
     const pair = (e: string, o: Outcome) => results.filter((r) => r.expected === e && r.outcome === o).length;
+    // As the backend: expected class, then what was found, invalid apart.
+    const byExpected: Record<string, Record<string, number>> = {};
+    for (const r of results) {
+      if (r.expected === 'unknown' || r.outcome === 'cancelled') continue;
+      const found = r.outcome === 'classified' ? (r.classification ?? 'classified') : r.outcome;
+      const row = (byExpected[r.expected] ??= {});
+      row[found] = (row[found] ?? 0) + 1;
+    }
     return {
       schema: 'openvision.batch',
-      schema_version: 2,
+      schema_version: 3,
       dataset: this.dataset?.dataset.name ?? '',
       workflow: 'w',
       input: request.input,
@@ -716,6 +725,7 @@ export class FakeBackend implements Backend {
         by_outcome: {},
       },
       confusion: {},
+      by_expected: byExpected,
       agreement: {
         good_accepted: pair('good', 'accepted'),
         good_rejected: pair('good', 'rejected'),
@@ -800,6 +810,20 @@ export class FakeBackend implements Backend {
         });
       }
       return window;
+    });
+  /** The maps `tensorFeatureMap` answers, by `node:port:index`. */
+  featureMaps = new Map<string, FeatureMap>();
+  tensorFeatureMap = (node: NodeId, port: PortId, index: number[], maxSide: number) =>
+    this.#answer('tensorFeatureMap', [node, port, index, maxSide], () => {
+      const map = this.featureMaps.get(`${node}:${port}:${index.join(',')}`);
+      if (!map) {
+        throw new BackendError({
+          kind: 'tensor',
+          message: `output ${port} of ${node} has no map at ${index.join(',')}`,
+          diagnostics: [{ severity: 'error', code: 'invalid-index', message: 'no map', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return map;
     });
   inspectResource = (path: string) => this.#answer('inspectResource', [path], () => this.resourceInfo(path));
   referenceResource = (path: string) =>
