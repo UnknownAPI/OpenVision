@@ -332,6 +332,48 @@ const DIRS: [(i32, i32); 8] = [
 /// The outer boundary of the region `label` that contains its first pixel
 /// in scan order (`start`), as boundary pixels in order (Moore-neighbour
 /// tracing with Jacob's stopping criterion), clockwise on screen.
+/// The outline of the pixel cells of a component of one or two pixels, in
+/// pixel-corner coordinates (D1): a square, a 2 × 1 or 1 × 2 rectangle,
+/// or for a diagonal pair the two squares joined at their shared corner
+/// (eight vertices, that corner twice). Such a component has fewer than
+/// three boundary pixels, so no polygon through pixel centres; the cells
+/// are its exact extent, nothing is invented. `None` for any other set.
+pub fn cell_outline(pixels: &[(i64, i64)]) -> Option<Vec<(f64, f64)>> {
+    let mut distinct: Vec<(i64, i64)> = pixels.to_vec();
+    distinct.sort_by_key(|&(x, y)| (y, x));
+    distinct.dedup();
+    let f = |v: &[(i64, i64)]| v.iter().map(|&(x, y)| (x as f64, y as f64)).collect();
+    match distinct[..] {
+        [(x, y)] => Some(f(&[(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)])),
+        [(x, y), (bx, by)] => match (bx - x, by - y) {
+            (1, 0) => Some(f(&[(x, y), (x + 2, y), (x + 2, y + 1), (x, y + 1)])),
+            (0, 1) => Some(f(&[(x, y), (x + 1, y), (x + 1, y + 2), (x, y + 2)])),
+            (1, 1) => Some(f(&[
+                (x, y),
+                (x + 1, y),
+                (x + 1, y + 1),
+                (x + 2, y + 1),
+                (x + 2, y + 2),
+                (x + 1, y + 2),
+                (x + 1, y + 1),
+                (x, y + 1),
+            ])),
+            (-1, 1) => Some(f(&[
+                (x, y),
+                (x + 1, y),
+                (x + 1, y + 1),
+                (x, y + 1),
+                (x, y + 2),
+                (x - 1, y + 2),
+                (x - 1, y + 1),
+                (x, y + 1),
+            ])),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn trace_outer(labels: &Labels, label: i32, start: (u32, u32)) -> Vec<(u32, u32)> {
     let inside = |x: i32, y: i32| {
         x >= 0
@@ -477,7 +519,8 @@ pub struct Blob {
     pub convex_area: f64,
     pub holes: u32,
     pub touches_border: bool,
-    /// The outer boundary: boundary pixel centres in the frame, in order.
+    /// The outer boundary: boundary pixel centres in the frame, in order;
+    /// for one or two pixels the boundary of their cells ([`cell_outline`]).
     pub outline: Vec<Pt>,
     pub intensity: Option<Intensity>,
 }
@@ -678,10 +721,22 @@ pub fn analyze(
             hi_y - lo_y,
         );
         let boundary = trace_outer(labels, label, a.first);
-        let outline: Vec<Pt> = boundary
+        // Through boundary pixel centres; contour area and perimeter are
+        // those of this walk (0 for one or two pixels).
+        let walk: Vec<Pt> = boundary
             .iter()
             .map(|&(x, y)| to_frame(f64::from(x) + 0.5, f64::from(y) + 0.5))
             .collect();
+        // One or two pixels have no polygon through centres: their outline
+        // is the boundary of their cells (D1).
+        let cells: Vec<(i64, i64)> = boundary
+            .iter()
+            .map(|&(x, y)| (i64::from(x), i64::from(y)))
+            .collect();
+        let outline = match cell_outline(&cells) {
+            Some(corners) => corners.into_iter().map(|(x, y)| to_frame(x, y)).collect(),
+            None => walk.clone(),
+        };
         // The hull of the pixel squares: the corners of boundary pixels.
         let square_corners: Vec<Pt> = boundary
             .iter()
@@ -710,8 +765,8 @@ pub fn analyze(
             label,
             pixel_count: a.count,
             area: count * pixel_area,
-            contour_area: polygon_area(&outline),
-            perimeter: closed_length(&outline),
+            contour_area: polygon_area(&walk),
+            perimeter: closed_length(&walk),
             centroid,
             bounds,
             oriented,
@@ -1209,7 +1264,9 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
                 "outline",
                 "Outline",
                 POLYGON,
-                "The outer boundary through boundary pixel centres, in order.",
+                "The outer boundary through boundary pixel centres, in order. A region of one \
+                 or two pixels has no polygon through centres: its outline is the boundary of \
+                 its pixel cells (a square, a 2 × 1 rectangle, two squares joined at a corner).",
             ),
             def(
                 "mean_intensity",
@@ -2094,7 +2151,8 @@ mod tests {
         let dot = one(&mask(3, 3, |x, y| x == 1 && y == 1), Connectivity::Eight);
         assert_eq!(
             (dot.perimeter, dot.circularity(), dot.outline.len()),
-            (0.0, 0.0, 1)
+            (0.0, 0.0, 4),
+            "a single pixel: no perimeter through its centre, its cell as outline (ADR 0061)"
         );
         assert_eq!(dot.area, 1.0);
     }

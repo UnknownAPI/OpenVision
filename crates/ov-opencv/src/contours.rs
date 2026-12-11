@@ -371,6 +371,20 @@ fn find_contours(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             .iter()
             .map(|p| spatial.pixel_to_frame(f64::from(p.x) + 0.5, f64::from(p.y) + 0.5))
             .collect();
+        // A contour of one or two pixels has no polygon through pixel
+        // centres: its outline is the boundary of its cells (D1, as
+        // `std.segment.blobs`); area and length stay those of the centres.
+        let pixels: Vec<(i64, i64)> = contour
+            .iter()
+            .map(|p| (i64::from(p.x), i64::from(p.y)))
+            .collect();
+        let outline = match cell_outline(&pixels) {
+            Some(corners) => corners
+                .into_iter()
+                .map(|(x, y)| spatial.pixel_to_frame(x, y))
+                .collect(),
+            None => points.clone(),
+        };
         let depth = depth_of(index);
         let parent = parents.get(index).copied().flatten();
         let mut shoelace = 0.0;
@@ -393,7 +407,7 @@ fn find_contours(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 ),
                 f("depth", Value::Int(depth as i64)),
                 f("hole", Value::Bool(depth % 2 == 1)),
-                f("outline", polygon_value(&points, &frame)?),
+                f("outline", polygon_value(&outline, &frame)?),
                 f("area", area((shoelace / 2.0).abs())),
                 f(
                     "length",
@@ -912,4 +926,44 @@ pub fn register(r: &mut Registrar) {
         .with_output(output("length", "Length", PIXEL_LENGTH)),
         stateless(arc_length),
     );
+}
+
+/// The outline of the pixel cells of one or two pixels, in pixel-corner
+/// coordinates: a square, a 2 × 1 or 1 × 2 rectangle, or two squares joined
+/// at a corner (that corner twice). The same rule as `std.segment.blobs`
+/// (ov-std's `cell_outline`; extensions share no code).
+fn cell_outline(pixels: &[(i64, i64)]) -> Option<Vec<(f64, f64)>> {
+    let mut distinct: Vec<(i64, i64)> = pixels.to_vec();
+    distinct.sort_by_key(|&(x, y)| (y, x));
+    distinct.dedup();
+    let f = |v: &[(i64, i64)]| v.iter().map(|&(x, y)| (x as f64, y as f64)).collect();
+    match distinct[..] {
+        [(x, y)] => Some(f(&[(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)])),
+        [(x, y), (bx, by)] => match (bx - x, by - y) {
+            (1, 0) => Some(f(&[(x, y), (x + 2, y), (x + 2, y + 1), (x, y + 1)])),
+            (0, 1) => Some(f(&[(x, y), (x + 1, y), (x + 1, y + 2), (x, y + 2)])),
+            (1, 1) => Some(f(&[
+                (x, y),
+                (x + 1, y),
+                (x + 1, y + 1),
+                (x + 2, y + 1),
+                (x + 2, y + 2),
+                (x + 1, y + 2),
+                (x + 1, y + 1),
+                (x, y + 1),
+            ])),
+            (-1, 1) => Some(f(&[
+                (x, y),
+                (x + 1, y),
+                (x + 1, y + 1),
+                (x, y + 1),
+                (x, y + 2),
+                (x - 1, y + 2),
+                (x - 1, y + 1),
+                (x, y + 1),
+            ])),
+            _ => None,
+        },
+        _ => None,
+    }
 }
