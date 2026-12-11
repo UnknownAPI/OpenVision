@@ -197,8 +197,12 @@ awaiting the owner, docs/m6.5-acceptance-review.md).
   independently. Both were all green and identical
   (`reports/verification/a43f8e1/` on the showcase branch, c95916d).
 - PR #6's description is current.
-- Next: the owner's decisions on rows 67, 92 and 95, and on merging PR #6.
-  Do not merge PR #6 or PR #7; do not begin M7.
+- The owner approved the deferrals of rows 67, 92 and 95 (to M8.5, M11
+  and M8) and authorised merging PR #6 and PR #7 on 2026-12-11.
+- CI run 48883841042 on 9a01d28: all 14 jobs green.
+- Next: merge PR #6 (with a merge commit, keeping the history), then
+  integrate PR #7, then prepare the M7 baseline. M7 implementation waits
+  for its specification.
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
