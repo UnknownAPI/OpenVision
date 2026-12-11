@@ -234,7 +234,9 @@ fn commit(model: &ModelArtifact, optimize: bool, threads: u32) -> Result<Session
 
 fn schema(session: &Session, model: &ModelArtifact) -> ModelSchema {
     let mut metadata = BTreeMap::new();
+    let mut external_files = Vec::new();
     if let Ok(info) = read_model_info(&model.bytes) {
+        external_files = info.external_files.clone();
         metadata.insert("ir_version".into(), info.ir_version.to_string());
         if !info.producer.is_empty() {
             metadata.insert(
@@ -265,6 +267,7 @@ fn schema(session: &Session, model: &ModelArtifact) -> ModelSchema {
             .map(|o| spec(o.name(), o.dtype()))
             .collect(),
         metadata,
+        external_files,
     }
 }
 

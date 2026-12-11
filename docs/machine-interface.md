@@ -71,6 +71,8 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov resource export <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.resource-export` ([ADR 0042](adr/0042-persistent-resources.md)) |
 | `ov resource inspect <file> --json` | `openvision.resource-inspect` |
 | `ov resource formats --json` | `openvision.resource-formats` |
+| `ov backends --json` | `openvision.backends` ([ADR 0047](adr/0047-inference-backends.md)) |
+| `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 
 All at version 1.
 

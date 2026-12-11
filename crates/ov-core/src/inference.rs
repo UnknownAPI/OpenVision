@@ -199,6 +199,12 @@ pub struct ModelSchema {
     pub outputs: Vec<TensorSpec>,
     /// Producer, opsets, description … as the format records them.
     pub metadata: BTreeMap<String, String>,
+    /// Files the model reads beside it (external data, constants), by the
+    /// plain names it uses; what a model resource must carry along
+    /// (ADR 0049).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<String>>"))]
+    pub external_files: Vec<String>,
 }
 
 impl ModelSchema {
@@ -642,6 +648,7 @@ mod tests {
                 vec![Dim::Symbolic("batch".into())],
             )],
             metadata: BTreeMap::new(),
+            external_files: Vec::new(),
         }
     }
 

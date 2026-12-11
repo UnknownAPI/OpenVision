@@ -1,0 +1,67 @@
+{
+  "format": "example.program",
+  "version": 1,
+  "description": "y = x * scale + bias; total = sum of y over the last axis. A program of the example reference backend, not a neural network.",
+  "inputs": [
+    {
+      "name": "x",
+      "element": "f32",
+      "shape": [
+        "batch",
+        3
+      ]
+    },
+    {
+      "name": "scale",
+      "element": "f32",
+      "shape": [
+        3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "element": "f32",
+      "shape": [
+        "batch",
+        3
+      ]
+    },
+    {
+      "name": "total",
+      "element": "f32",
+      "shape": [
+        "batch"
+      ]
+    }
+  ],
+  "constants": {
+    "bias": "bias.npy"
+  },
+  "steps": [
+    {
+      "op": "multiply",
+      "inputs": [
+        "x",
+        "scale"
+      ],
+      "output": "scaled"
+    },
+    {
+      "op": "add",
+      "inputs": [
+        "scaled",
+        "bias"
+      ],
+      "output": "y"
+    },
+    {
+      "op": "sum_last",
+      "inputs": [
+        "y"
+      ],
+      "output": "total"
+    }
+  ]
+}

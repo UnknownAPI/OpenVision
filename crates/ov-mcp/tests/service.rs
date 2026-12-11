@@ -2280,3 +2280,73 @@ fn an_agent_runs_an_onnx_model_with_onnx_runtime() {
         "{run}"
     );
 }
+
+/// The whole model lifecycle through MCP: import (describe and export a
+/// model resource), inspect it, generate a typed function with the
+/// `openvision.ai.model_function` tool, apply it to a workflow as edit
+/// commands, call it, run.
+#[test]
+fn an_agent_imports_a_model_and_uses_it_through_a_typed_function() {
+    let root = workspace("model-lifecycle");
+    std::fs::create_dir_all(root.join("inference/store")).unwrap();
+    let mut s = service(&root, Permission::Write);
+    let import = open(&mut s, "inference/import_model.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": import}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let saved = call(
+        &mut s,
+        "export_resource",
+        json!({"document": import, "node": "describe", "port": "model", "path": "inference/store/affine_v1.ovmodel.json"}),
+    );
+    assert_eq!(saved["format"]["format"], "openvision.model", "{saved}");
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "inference/store/affine_v1.ovmodel.json"}),
+    );
+    let details = &inspected["summary"]["details"];
+    assert_eq!(details["id"], "example.affine", "{inspected}");
+    let sha = inspected["summary"]["checksum"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(sha.starts_with("sha256:"), "{sha}");
+
+    let tool = ov_mcp::tools::agent_tool_name("openvision.ai.model_function");
+    let function = call(
+        &mut s,
+        &tool,
+        json!({"path": "store/affine_v1.ovmodel.json", "id": details["id"], "version": details["version"],
+               "sha256": sha, "schema": details["schema"]}),
+    );
+    let function = &function["result"];
+    let subgraph = function["subgraph"].as_str().unwrap().to_string();
+    let opened = call(
+        &mut s,
+        "open_workflow",
+        json!({"path": "inference/reference_inference.ovflow.json"}),
+    );
+    let doc = opened["document"].as_str().unwrap().to_owned();
+    let revision = opened["revision"].as_u64().unwrap();
+    let mut operations = function["operations"].as_array().unwrap().clone();
+    operations.push(json!({"op": "insert_node", "id": "run_model",
+        "node": {"call": subgraph, "inputs": {
+            "x": {"connection": {"node": "x", "port": "tensor"}},
+            "scale": {"connection": {"node": "scale", "port": "tensor"}}}}}));
+    operations.push(json!({"op": "set_workflow_output", "id": "model_total",
+        "output": {"type": "core.tensor", "source": {"node": "run_model", "port": "total"}}}));
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "operations": operations, "expected_revision": revision, "policy": "executable"}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    assert_eq!(edited["outcome"]["executable"], true, "{edited}");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let total = run["outputs"]["model_total"].to_string();
+    assert!(
+        total.contains("322.5") && total.contains("655.5"),
+        "{total}"
+    );
+}

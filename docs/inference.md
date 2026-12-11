@@ -62,6 +62,48 @@ interpreter (M6.5-B, **not** a neural network) and ONNX Runtime
 
 A failure is an invalid run. A cancelled run never publishes outputs.
 
+## Model resources (ADR 0049)
+
+A model resource is a `*.ovmodel.json` description beside the model file
+and its external data, each with its SHA-256.
+
+- **The description records:**
+  - identity: id and version;
+  - what the model is: task, labels, model format;
+  - the schema a backend read when the model was described;
+  - provenance: source, author, licence, created, imported from, training
+    data, evaluation, notes;
+  - the pre- and postprocessing configuration, kept verbatim for M6.5-E.
+- **Importing** is a workflow:
+  [`examples/inference/import_model.ovflow.json`](../examples/inference/import_model.ovflow.json)
+  runs `ai.model.load`, then `ai.model.describe`. Its `model` output is
+  saved with `ov resource export … --output model --to models/x.ovmodel.json`,
+  MCP `export_resource` or the desktop's "Save as file". The artefact is
+  written as `<stem>.<suffix>`; external-data files keep the names the
+  model uses.
+- **Opening.** `ai.model.open` verifies every file, holds them in memory
+  and serves only the recorded files to the backend. A changed byte is
+  `checksum-mismatch`. A Version or SHA-256 set on the node pins the
+  reference: another file is `model-version-mismatch`
+  ([`use_model.ovflow.json`](../examples/inference/use_model.ovflow.json)).
+- **Upgrading** is an explicit edit of those constants, or a second function
+  beside the first. The old files stay.
+- **Typed functions.** The agent tool `openvision.ai.model_function` (MCP,
+  or `ov tool`) turns a model's description into the `EditCommand`s of a
+  subgraph:
+  - one `core.tensor` input per model input and one output per model
+    output, each described with its element type and dimensions;
+  - the open node pinned to the model's version and checksum.
+
+  An agent applies them with `edit_workflow` and calls the subgraph like
+  any function (`an_agent_imports_a_model_and_uses_it_through_a_typed_function`).
+- **Status** is derived, never stored:
+  - missing: `model-not-found`;
+  - corrupted: `checksum-mismatch`;
+  - incompatible: inspection fails, or `model-schema-changed`;
+  - compatible: it runs;
+  - verified: a test suite passes.
+
 ## Cancellation
 
 Each session says what it can do:

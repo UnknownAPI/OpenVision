@@ -120,6 +120,7 @@ fn parse(model: &ModelArtifact) -> Result<Program, InferenceError> {
                 doc["description"].as_str().unwrap_or_default().to_string(),
             ),
         ]),
+        external_files: Vec::new(),
     };
     let constants = doc["constants"]
         .as_object()
@@ -160,6 +161,8 @@ fn parse(model: &ModelArtifact) -> Result<Program, InferenceError> {
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let mut schema = schema;
+    schema.external_files = constants.values().cloned().collect();
     Ok(Program {
         schema,
         constants,

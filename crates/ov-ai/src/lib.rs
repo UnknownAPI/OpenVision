@@ -32,7 +32,9 @@ pub const MAX_COMPANION_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Prepared sessions one inference node keeps (least recently used out).
 pub const SESSION_CACHE: usize = 4;
 
-fn ierr(e: InferenceError) -> NodeError {
+pub mod resource;
+
+pub(crate) fn ierr(e: InferenceError) -> NodeError {
     let kind = match e.code {
         "cancelled" => return NodeError::cancelled(),
         "model-not-found" | "model-unreadable" => NodeError::io(e.message),
@@ -42,9 +44,11 @@ fn ierr(e: InferenceError) -> NodeError {
 }
 
 /// A model value: the artifact and where it was read from.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ModelValue {
     pub artifact: ModelArtifact,
+    /// For a described model or a model resource: what it is (ADR 0049).
+    pub record: Option<Arc<resource::ModelRecord>>,
 }
 
 impl CustomValue for ModelValue {
@@ -55,6 +59,12 @@ impl CustomValue for ModelValue {
         self
     }
     fn display(&self) -> String {
+        if let Some(r) = &self.record {
+            return format!(
+                "model `{}` {} ({}, {})",
+                r.id, r.version, r.task, self.artifact.checksum
+            );
+        }
         format!(
             "{} model `{}` ({} bytes, {})",
             self.artifact.format,
@@ -71,6 +81,24 @@ impl CustomValue for ModelValue {
             (
                 "checksum".into(),
                 Value::from(self.artifact.checksum.as_str()),
+            ),
+            (
+                "id".into(),
+                Value::from(
+                    self.record
+                        .as_ref()
+                        .map(|r| r.id.clone())
+                        .unwrap_or_default(),
+                ),
+            ),
+            (
+                "version".into(),
+                Value::from(
+                    self.record
+                        .as_ref()
+                        .map(|r| r.version.clone())
+                        .unwrap_or_default(),
+                ),
             ),
         ]
     }
@@ -112,9 +140,13 @@ fn map_input(ctx: &ExecContext<'_>, port: &str) -> Result<TensorMap, NodeError> 
 }
 
 fn model_input(ctx: &ExecContext<'_>) -> Result<ModelArtifact, NodeError> {
+    Ok(model_value(ctx)?.artifact)
+}
+
+fn model_value(ctx: &ExecContext<'_>) -> Result<ModelValue, NodeError> {
     ctx.input_value("model")?
         .downcast_ref::<ModelValue>()
-        .map(|m| m.artifact.clone())
+        .cloned()
         .ok_or_else(|| NodeError::invalid_input("`model` is not a model"))
 }
 
@@ -132,13 +164,6 @@ fn strings(ctx: &ExecContext<'_>, port: &str) -> Result<Vec<String>, NodeError> 
             .collect(),
         _ => Err(NodeError::invalid_input(format!("`{port}` is not a list"))),
     }
-}
-
-fn fnv(bytes: &[u8]) -> String {
-    let h = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-    });
-    format!("fnv1a64:{h:016x}")
 }
 
 /// Reads at most `limit` bytes of a regular file that is not a symbolic
@@ -226,7 +251,7 @@ pub fn read_model(
         format.to_string()
     };
     let bytes = read_bounded(path, MAX_MODEL_BYTES, "model")?;
-    let checksum = fnv(&bytes);
+    let checksum = ov_core::checksum::sha256_text(&bytes);
     let folder: PathBuf = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let reader: CompanionReader = Arc::new(move |file: &str| {
         if !is_plain_file_name(file) {
@@ -245,7 +270,13 @@ fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let format: Arc<str> = ctx.input("format")?;
     let full = ctx.resolve_path(&path);
     let artifact = read_model(&full, &format, ctx.inference_backends()).map_err(ierr)?;
-    ctx.set_output("model", Value::custom(ModelValue { artifact }))
+    ctx.set_output(
+        "model",
+        Value::custom(ModelValue {
+            artifact,
+            record: None,
+        }),
+    )
 }
 
 fn spec_value(spec: &TensorSpec) -> Result<Value, NodeError> {
@@ -430,7 +461,8 @@ impl Infer {
 
 impl Node for Infer {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-        let model = model_input(ctx)?;
+        let value = model_value(ctx)?;
+        let model = value.artifact.clone();
         let inputs = map_input(ctx, "inputs")?;
         let requested: Arc<str> = ctx.input("backend")?;
         let device: Arc<str> = ctx.input("device")?;
@@ -491,6 +523,23 @@ impl Node for Infer {
                     .and_then(|r| r)
             })
             .map_err(ierr)?;
+        // A model resource records the schema it was validated with; a
+        // backend that reads it differently now is not silently accepted.
+        if let Some(record) = &value.record
+            && !record.schema.is_null()
+        {
+            let now = ov_core::serde_json::to_value(session.schema()).unwrap_or_default();
+            let sides =
+                |s: &ov_core::serde_json::Value| (s["inputs"].clone(), s["outputs"].clone());
+            if sides(&now) != sides(&record.schema) {
+                return Err(NodeError::invalid_input(format!(
+                    "model `{}` {} reads with other inputs or outputs than when it was \
+                     described; describe it again as a new version",
+                    record.id, record.version
+                ))
+                .with_code("model-schema-changed"));
+            }
+        }
         let symbols = session.schema().check_inputs(&inputs.0).map_err(ierr)?;
         let outputs = session.run(&inputs.0, ctx.cancellation()).map_err(ierr)?;
         if ctx.is_cancelled() {
@@ -587,6 +636,7 @@ impl Extension for AiExtension {
             ],
         );
         r.register_struct_nodes(&spec, CATEGORY)?;
+        resource::register(r);
         r.register_type(spec);
 
         let input = |id: &'static str, name: &str, ty: Type, description: &str| {

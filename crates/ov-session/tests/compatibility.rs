@@ -115,6 +115,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "fixtured_inspection.ovflow.json",
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
+            "import_model.ovflow.json",
             "industrial_inspection.ovflow.json",
             "industrial_localization.ovflow.json",
             "inspect_matches.ovflow.json",
@@ -128,6 +129,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "reference_inference.ovflow.json",
             "tensor_preprocessing.ovflow.json",
             "train_bracket.ovflow.json",
+            "use_model.ovflow.json",
             "width_tolerances.ovflow.json",
         ]
     );

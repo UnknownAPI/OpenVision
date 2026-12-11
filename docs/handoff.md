@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A, B and C done headless; see the table).
+6.5 (M6.5-A to D done headless; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -196,15 +196,19 @@ Done so far:
   protobuf reader and writer (`proto.rs`) and deterministic test models
   (`fixtures.rs`, `examples/make_fixtures.rs`); `examples/onnx-inference`;
   CI job `ONNX Runtime` on three platforms.
+- **M6.5-D, model resources** (ADR 0049, SDK 0.8.0): `ov_core::checksum`
+  (SHA-256), `ModelSchema::external_files`; `openvision.model`
+  (`*.ovmodel.json`) registered by `openvision.ai` with `ai.model.describe`,
+  `ai.model.open` (verified, held in memory, pinned by version and SHA-256)
+  and `ai.model.info`; `model-schema-changed` in `ai.infer`; the agent tool
+  `openvision.ai.model_function` (typed function as `EditCommand`s); `ov
+  tool`; `examples/inference/import_model` and `use_model` with a committed
+  resource.
 
 Next, in order:
 1. Check the CI job `ONNX Runtime` on Linux and macOS and record it
    (rows 9, 29, 76).
-2. M6.5-D: model resources (`ai.model` resource format with SHA-256,
-   versions, provenance, licence, pre- and postprocessing configuration,
-   labels), exact-version references, import and export, and a generated
-   typed function per model.
-3. M6.5-E: preprocessing with spatial provenance (resize, letterbox, crop,
+2. M6.5-E: preprocessing with spatial provenance (resize, letterbox, crop,
    ROI) and postprocessing (NMS, decoders).
 
 Unresolved for M6.5: `ort` is still a release candidate (built against

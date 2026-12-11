@@ -2165,3 +2165,32 @@ fn backends_are_listed_with_their_devices() {
     let text = ov(&["backends"]);
     assert!(String::from_utf8_lossy(&text.stdout).contains("example.reference"));
 }
+
+/// A model resource is inspected with its identity and checksum, and the
+/// typed function of a model comes from `ov tool` (ADR 0049).
+#[test]
+fn model_resources_are_inspected_and_their_functions_generated() {
+    let resource = repo("examples/inference/models/affine.ovmodel.json");
+    let inspect = ov(&["resource", "inspect", resource.to_str().unwrap(), "--json"]);
+    let inspected = stdout_json(&inspect);
+    assert!(inspect.status.success(), "{inspected:#}");
+    assert_eq!(inspected["format"]["format"], "openvision.model");
+    assert_eq!(inspected["format"]["loader"]["node"], "ai.model.open");
+    let summary = &inspected["summary"];
+    assert_eq!(summary["details"]["id"], "example.affine");
+    assert_eq!(summary["details"]["external_data"], "bias.npy");
+    let args = serde_json::json!({
+        "path": "models/affine.ovmodel.json",
+        "id": summary["details"]["id"], "version": summary["details"]["version"],
+        "sha256": summary["checksum"], "schema": summary["details"]["schema"],
+    })
+    .to_string();
+    let tool = ov(&["tool", "openvision.ai.model_function", "--args", &args]);
+    let result = stdout_json(&tool);
+    assert!(tool.status.success(), "{result:#}");
+    assert_eq!(result["schema"], "openvision.tool-result");
+    assert_eq!(result["result"]["subgraph"], "model_example_affine_v1_0_0");
+    let unknown = ov(&["tool", "nobody.nothing"]);
+    assert_eq!(unknown.status.code(), Some(2));
+    assert_eq!(stdout_json(&unknown)["error"]["code"], "unknown-tool");
+}

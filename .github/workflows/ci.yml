@@ -53,6 +53,7 @@ jobs:
           cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
           cargo run -p ov-cli -- test examples/tensors/tensor_preprocessing.ovtest.json
           cargo run -p ov-cli -- test examples/inference/reference_inference.ovtest.json
+          cargo run -p ov-cli -- test examples/inference/use_model.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
@@ -331,7 +332,7 @@ jobs:
           path: native/onnxruntime/dist/archives
           key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
       - name: Fetch and verify the pinned ONNX Runtime
-        run: native/onnxruntime/fetch.sh
+        run: bash native/onnxruntime/fetch.sh
       - name: Keep the archive
         if: steps.ort-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

@@ -404,3 +404,244 @@ fn tensor_maps_are_built_and_read_by_name() {
     let summary = ov_core::serde_json::to_string(&map.summary()).unwrap();
     assert!(summary.contains("\"shape\":[1]"), "{summary}");
 }
+
+// ------------------------------------------------------- model resources
+
+fn list(items: &[&str]) -> Value {
+    Value::list(
+        ov_core::core_types::STRING.into(),
+        items.iter().map(|s| Value::from(*s)).collect(),
+    )
+    .unwrap()
+}
+
+/// Writes a described model as a resource, as `ov resource export` does.
+fn save(model: &Value, dir: &Path, stem: &str) -> Vec<String> {
+    let format = ov_ai::resource::format();
+    std::fs::create_dir_all(dir).unwrap();
+    format
+        .codec
+        .encode(model, stem)
+        .unwrap()
+        .into_iter()
+        .map(|f| {
+            std::fs::write(dir.join(&f.name), &f.bytes).unwrap();
+            f.name
+        })
+        .collect()
+}
+
+#[test]
+fn a_described_model_is_saved_reopened_pinned_and_verified() {
+    let source = folder("describe");
+    let h = Harness::new(source.clone());
+    let loaded = h.model("affine.exmodel.json");
+    // An undescribed model has no identity to save.
+    let err = ov_ai::resource::format()
+        .codec
+        .encode(&loaded, "x")
+        .unwrap_err();
+    assert_eq!(err.code, "model-not-described");
+    let described = h
+        .run(
+            "ai.model.describe",
+            &[
+                ("model", loaded),
+                ("id", Value::from("example.affine")),
+                ("version", Value::from("1.0.0")),
+                ("name", Value::from("Affine sum")),
+                ("labels", list(&["low", "high"])),
+                ("licence", Value::from("Apache-2.0")),
+                ("source", Value::from("examples/inference")),
+                ("preprocessing", Value::from(r#"{"scale": 1}"#)),
+            ],
+        )
+        .unwrap()["model"]
+        .clone();
+    let store = source.join("models");
+    let files = save(&described, &store, "affine");
+    assert_eq!(
+        files,
+        ["affine.ovmodel.json", "affine.exmodel.json", "bias.npy"]
+    );
+    let main: ov_core::serde_json::Value =
+        ov_core::serde_json::from_slice(&std::fs::read(store.join("affine.ovmodel.json")).unwrap())
+            .unwrap();
+    assert_eq!(main["id"], "example.affine");
+    assert_eq!(main["external_data"][0]["file"], "bias.npy");
+    assert!(
+        main["artifact"]["sha256"]
+            .as_str()
+            .unwrap()
+            .starts_with("sha256:")
+    );
+    assert_eq!(main["schema"]["inputs"][0]["name"], "x");
+    assert_eq!(main["provenance"]["licence"], "Apache-2.0");
+    assert_eq!(main["provenance"]["imported_from"], "affine.exmodel.json");
+    let sha = main["artifact"]["sha256"].as_str().unwrap().to_string();
+
+    let open = |extra: &[(&'static str, Value)]| {
+        let mut inputs = vec![("path", Value::from("models/affine.ovmodel.json"))];
+        inputs.extend_from_slice(extra);
+        h.run("ai.model.open", &inputs)
+    };
+    let opened = open(&[
+        ("version", Value::from("1.0.0")),
+        ("sha256", Value::from(sha.as_str())),
+    ])
+    .unwrap()["model"]
+        .clone();
+    let info = h
+        .run("ai.model.info", &[("model", opened.clone())])
+        .unwrap();
+    assert_eq!(info["id"].to_string(), "\"example.affine\"");
+    assert_eq!(text_list(&info["labels"]), ["low", "high"]);
+    // The reopened model runs, with its constant from the verified copy.
+    let x = floats(&[2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    let scale = floats(&[3], vec![1.0, 10.0, 100.0]);
+    let out = h
+        .run(
+            "ai.infer",
+            &[
+                ("model", opened.clone()),
+                ("inputs", inputs(x.clone(), scale.clone())),
+            ],
+        )
+        .unwrap();
+    assert_eq!(tensor_of(&out["outputs"], "total"), [322.5, 655.5]);
+
+    let code =
+        |r: Result<BTreeMap<String, Value>, NodeError>| r.unwrap_err().code.unwrap_or_default();
+    assert_eq!(
+        code(open(&[("version", Value::from("2.0.0"))])),
+        "model-version-mismatch"
+    );
+    assert_eq!(
+        code(open(&[("sha256", Value::from("sha256:00"))])),
+        "model-version-mismatch"
+    );
+    // A changed byte in the artefact or in its external data is caught.
+    let artefact = store.join("affine.exmodel.json");
+    let original = std::fs::read(&artefact).unwrap();
+    std::fs::write(
+        &artefact,
+        String::from_utf8_lossy(&original).replace("y = x", "y = X"),
+    )
+    .unwrap();
+    assert_eq!(code(open(&[])), "checksum-mismatch");
+    std::fs::write(&artefact, &original).unwrap();
+    let bias = store.join("bias.npy");
+    let data = std::fs::read(&bias).unwrap();
+    let mut changed = data.clone();
+    let last = changed.len() - 1;
+    changed[last] ^= 1;
+    std::fs::write(&bias, &changed).unwrap();
+    assert_eq!(code(open(&[])), "checksum-mismatch");
+    std::fs::write(&bias, &data).unwrap();
+    // A reopened model reads only its recorded files, from memory.
+    std::fs::remove_file(&bias).unwrap();
+    let out = h
+        .run(
+            "ai.infer",
+            &[
+                ("model", opened),
+                ("inputs", inputs(x.clone(), scale.clone())),
+            ],
+        )
+        .unwrap();
+    assert_eq!(
+        tensor_of(&out["outputs"], "total"),
+        [322.5, 655.5],
+        "served from the verified copy"
+    );
+    std::fs::write(&bias, &data).unwrap();
+    assert_eq!(
+        code(h.run(
+            "ai.model.open",
+            &[("path", Value::from("models/gone.ovmodel.json"))]
+        )),
+        "model-not-found"
+    );
+    // A description whose recorded schema no longer matches is refused.
+    let mut edited = main.clone();
+    edited["schema"]["inputs"][1]["name"] = "factor".into();
+    std::fs::write(
+        store.join("affine.ovmodel.json"),
+        ov_core::serde_json::to_vec(&edited).unwrap(),
+    )
+    .unwrap();
+    let reopened = open(&[]).unwrap()["model"].clone();
+    let err = h
+        .run(
+            "ai.infer",
+            &[("model", reopened), ("inputs", inputs(x, scale))],
+        )
+        .unwrap_err();
+    assert_eq!(
+        err.code.as_deref(),
+        Some("model-schema-changed"),
+        "{}",
+        err.message
+    );
+}
+
+#[test]
+fn describing_needs_a_valid_identity_and_configuration() {
+    let h = Harness::new(folder("identity"));
+    let loaded = h.model("affine.exmodel.json");
+    let code = |extra: &[(&'static str, Value)]| {
+        let mut inputs = vec![("model", loaded.clone())];
+        inputs.extend_from_slice(extra);
+        h.run("ai.model.describe", &inputs)
+            .unwrap_err()
+            .code
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        code(&[
+            ("id", Value::from("Not An Id")),
+            ("version", Value::from("1"))
+        ]),
+        "invalid-model-id"
+    );
+    assert_eq!(
+        code(&[("id", Value::from("a.b")), ("version", Value::from(""))]),
+        "invalid-model-version"
+    );
+    assert_eq!(
+        code(&[
+            ("id", Value::from("a.b")),
+            ("version", Value::from("1")),
+            ("preprocessing", Value::from("[1]"))
+        ]),
+        "invalid-configuration"
+    );
+}
+
+#[test]
+fn the_model_function_tool_writes_one_port_per_tensor() {
+    let schema = ov_core::serde_json::json!({
+        "inputs": [
+            {"name": "x", "element": "f32", "shape": [{"symbolic": "batch"}, {"fixed": 3}]},
+            {"name": "Scale 2", "element": "f32", "shape": [{"fixed": 3}]}
+        ],
+        "outputs": [{"name": "total", "element": "f32", "shape": [{"symbolic": "batch"}]}]
+    });
+    let result = ov_ai::resource::model_function(&ov_core::serde_json::json!({
+        "path": "models/affine.ovmodel.json", "id": "example.affine", "version": "1.0.0",
+        "sha256": "sha256:ab", "schema": schema.to_string()
+    }))
+    .unwrap();
+    assert_eq!(result["subgraph"], "model_example_affine_v1_0_0");
+    let text = result["operations"].to_string();
+    assert!(
+        text.contains("\"id\":\"scale_2\""),
+        "port ids are sanitised: {text}"
+    );
+    assert!(text.contains("f32 [batch, 3]"), "{text}");
+    assert!(
+        text.contains("\"sha256\":{\"const\":\"sha256:ab\"}"),
+        "pinned: {text}"
+    );
+    assert!(ov_ai::resource::model_function(&ov_core::serde_json::json!({"path": "p"})).is_err());
+}

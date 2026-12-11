@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.7.0; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.8.0; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 

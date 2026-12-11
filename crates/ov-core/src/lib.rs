@@ -7,6 +7,7 @@
 
 pub mod agent_tool;
 pub mod cancel;
+pub mod checksum;
 pub mod core_types;
 pub mod diagnostics;
 pub mod function;

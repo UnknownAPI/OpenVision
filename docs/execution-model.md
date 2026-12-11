@@ -283,6 +283,11 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `unexpected-output` | invalid_input | `ai.infer` (`ModelSchema::check_outputs`) | the backend returned something other than the model declares |
 | `inference-failed`, `out-of-memory`, `backend-panicked` | invalid_input | backends | the runtime failed; a device ran out of memory; a backend panicked during discovery or inspection (contained) |
 | `missing-tensor`, `duplicate-name`, `invalid-options` | invalid_input | `ai.tensor_map.*`, `ai.infer` | no tensor of that name; a name given twice; a negative thread count |
+| `model-not-described` | (resource) | export of an `ai.model` | a model is saved only with an identity: describe it first (ADR 0049) |
+| `invalid-model-id`, `invalid-model-version`, `invalid-configuration` | invalid_input | `ai.model.describe` | the id is not lowercase dotted words; the version is empty or has spaces; pre- or postprocessing is not a JSON object |
+| `model-version-mismatch` | invalid_input | `ai.model.open` | the file holds another version or checksum than the workflow names; an upgrade is an explicit edit |
+| `model-schema-changed` | invalid_input | `ai.infer` | the backend reads the model with other inputs or outputs than were recorded when it was described |
+| `invalid-model-file` | (resource) | `ai.model.open`, resource inspection | a malformed `*.ovmodel.json` |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

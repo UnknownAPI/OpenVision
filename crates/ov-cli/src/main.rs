@@ -48,6 +48,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Call an agent tool of an extension (`ov nodes --json` lists them):
+    /// a pure operation from JSON arguments to a JSON result, the same as
+    /// MCP calls it. Prints the result as JSON.
+    Tool {
+        /// The tool's id (`openvision.ai.model_function`).
+        id: String,
+        /// The arguments: JSON text, or `@file.json`.
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
     /// List the registered types.
     Types {
         /// Print machine-readable JSON.
@@ -343,6 +353,8 @@ impl Command {
                     | ResourceAction::Formats { json },
             } => *json,
             Command::Migrate { .. } => false,
+            // Always one JSON document.
+            Command::Tool { .. } => true,
         }
     }
 }
@@ -441,6 +453,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Types { json } => types(&registry, json),
         Command::Backends { json } => backends(&registry, json),
+        Command::Tool { id, args } => tool(&registry, &id, &args),
         Command::Functions { json } => functions(&registry, json),
         Command::Inspect {
             workflow,
@@ -892,6 +905,36 @@ fn function_entries(registry: &Registry) -> Vec<FunctionEntry<'_>> {
             extension: &function.extension,
         })
         .collect()
+}
+
+fn tool(registry: &Registry, id: &str, args: &str) -> Result<ExitCode, Failure> {
+    let text = match args.strip_prefix('@') {
+        Some(path) => std::fs::read_to_string(path)
+            .map_err(|e| Failure::new("arguments-unreadable", format!("`{path}`: {e}")))?,
+        None => args.to_string(),
+    };
+    let arguments: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
+        Failure::new(
+            "invalid-arguments",
+            format!("the arguments are not JSON: {e}"),
+        )
+    })?;
+    let result = registry
+        .call_agent_tool(id, &arguments)
+        .ok_or_else(|| {
+            Failure::new(
+                "unknown-tool",
+                format!("no agent tool `{id}` is registered"),
+            )
+        })?
+        .map_err(|message| Failure::new("tool-failed", message))?;
+    #[derive(Serialize)]
+    struct Output<'a> {
+        tool: &'a str,
+        result: serde_json::Value,
+    }
+    print_json("openvision.tool-result", &Output { tool: id, result })?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn backends(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {

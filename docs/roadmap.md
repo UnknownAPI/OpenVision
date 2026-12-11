@@ -520,7 +520,8 @@ Specification: [specifications/m6.5-deep-learning-inference.md](specifications/m
 Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 (PR #5 merged with the owner's approval on 2026-12-11). Increments
 M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046), M6.5-B (backend
-SDK, ADR 0047) and M6.5-C (ONNX Runtime, ADR 0048). Statuses: not
+SDK, ADR 0047), M6.5-C (ONNX Runtime, ADR 0048) and M6.5-D (model
+resources, ADR 0049). Statuses: not
 started, partial, done (with the platforms verified), deferred with
 approval, deferred awaiting approval, blocked, unverified.
 
@@ -566,16 +567,16 @@ approval, deferred awaiting approval, blocked, unverified.
 | 38 | Cancellation limitations are accurately documented and tested | done (headless) | ONNX Runtime sessions are `during_run`: a watcher calls `RunOptions::terminate`; a 400-product run stopped about 150 ms after cancellation and returned `cancelled` (`a_run_in_progress_is_terminated_when_cancelled`); limits documented in docs/inference.md (a kernel in progress finishes) |
 | 39 | An independent inference backend contribution proof exists | done (headless) | `example.reference` in `examples/extensions/ov-ext-example` (`ov-core` only): registration, discovery, inspection, preparation with external data, execution, an unavailable device, cancellation; run through the generic node, the CLI suite `examples/inference` and MCP. Labelled everywhere as not neural-network inference |
 | 40 | Actual inference runs without internet access for local models | done (headless) | Local models run with no network access: the library is loaded from a local path, `ort` is built without `download-binaries`, models and external data are read from local files only |
-| 41 | Persistent model resources are implemented | not started | |
-| 42 | Models have stable identities and versions | not started | |
-| 43 | Model integrity checks exist | not started | |
-| 44 | Model metadata and provenance are inspectable | not started | |
-| 45 | Workflow references identify exact model versions | not started | |
-| 46 | Missing and corrupted models produce useful diagnostics | not started | |
-| 47 | Model import and export are supported | not started | |
-| 48 | Saved models can be reused after restarting the application | not started | |
-| 49 | Portable models are separated from runtime-specific caches | not started | |
-| 50 | Model import and external-data security boundaries are tested | partial | External data: read only by plain name beside the model and handed to ONNX Runtime in memory; `../outside.bin`, `/etc/passwd`, `C:\\outside.bin` and `sub/…` are refused before ONNX Runtime sees the model, and symbolic links are not followed (`external_data_is_read_only_beside_the_model_and_handed_over_in_memory`, `models_are_read_safely`). Model import as a versioned resource: M6.5-D |
+| 41 | Persistent model resources are implemented | done (headless) | `openvision.model` (ADR 0049): `*.ovmodel.json` with the artefact and external data beside it, registered by `openvision.ai` through the generic resource contract (ADR 0042); `examples/inference/models/affine.ovmodel.json` written by `ov resource export`. Tests: `a_described_model_is_saved_reopened_pinned_and_verified`, MCP `an_agent_imports_a_model_and_uses_it_through_a_typed_function`. Windows 11, local, 2026-12-11 |
+| 42 | Models have stable identities and versions | done (headless) | `ai.model.describe` requires an id (lowercase dotted words, `invalid-model-id`) and a version (`invalid-model-version`); both are in the resource, `ai.model.info`, `inspect_resource` and the generated function's name |
+| 43 | Model integrity checks exist | done (headless) | SHA-256 (`ov_core::checksum`, FIPS 180-4 examples tested) of the artefact and of every external-data file, verified when opened (`checksum-mismatch` for a changed byte in either); `ai.model.load` records `sha256:…` too, which keys the session cache |
+| 44 | Model metadata and provenance are inspectable | done (headless) | `ov resource inspect` / MCP `inspect_resource` show id, version, task, format, labels, external data, schema and provenance (`model_resources_are_inspected_and_their_functions_generated`); `ai.model.info` in workflows |
+| 45 | Workflow references identify exact model versions | done (headless) | `ai.model.open` with Version and SHA-256 refuses any other file (`model-version-mismatch`, `use_model.ovtest.json`); the generated function pins both; an upgrade is an explicit edit and older files stay |
+| 46 | Missing and corrupted models produce useful diagnostics | done (headless) | Missing: `model-not-found`; corrupted: `checksum-mismatch`; malformed: `invalid-model-file`; schema changed since described: `model-schema-changed`; each an invalid run (tests in `ov-ai`, `use_model.ovtest.json`) |
+| 47 | Model import and export are supported | done (headless) | Import: a workflow of `ai.model.load` and `ai.model.describe` (`examples/inference/import_model.ovflow.json`) exported with `ov resource export`, MCP `export_resource` or the desktop's "Save as file"; export of an undescribed model is refused (`model-not-described`). A dedicated Model Manager is M6.5-K |
+| 48 | Saved models can be reused after restarting the application | done (headless) | `use_model.ovtest.json` opens the committed resource in a new process and runs it; MCP reopens an exported model in another document. The desktop after a restart: not checked yet (M6.5-K) |
+| 49 | Portable models are separated from runtime-specific caches | done (headless) | Resources hold only the portable artefact, its external data and the description; prepared sessions live in the inference node's memory and are never written (ADR 0047, 0049) |
+| 50 | Model import and external-data security boundaries are tested | done (headless) | External data is read only by plain name beside the model, recorded with SHA-256 when described, verified and held in memory when opened, and served only by recorded name; `../`, absolute, drive and sub-folder paths are refused before ONNX Runtime sees the model; symbolic links are not followed (`external_data_is_read_only_beside_the_model_and_handed_over_in_memory`, `models_are_read_safely`, `a_described_model_is_saved_reopened_pinned_and_verified`) |
 | 51 | Explicit configurable image preprocessing is implemented | not started | |
 | 52 | NCHW and NHWC layouts are supported where applicable | not started | |
 | 53 | Resize and letterbox operations preserve appropriate spatial mappings | not started | |
