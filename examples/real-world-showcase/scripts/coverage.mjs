@@ -12,7 +12,7 @@ const files = [];
 (function walk(d) {
   for (const f of readdirSync(d)) {
     const p = join(d, f);
-    if (f === "cache" || f === "node_modules") continue;
+    if (f === "cache" || f === "node_modules" || f === "reports") continue; // reproductions are not applications
     if (statSync(p).isDirectory()) walk(p); else if (f.endsWith(".ovflow.json")) files.push(p);
   }
 })(showcase);

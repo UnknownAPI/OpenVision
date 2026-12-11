@@ -13,8 +13,6 @@
     "multi-component/inspect_capsules.ovflow.json",
     "pcb-inspection/inspect_pcb.ovflow.json",
     "pcb-inspection/train_board_pattern.ovflow.json",
-    "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
-    "reports/repro/blobs-tiny-component/repro.ovflow.json",
     "surface-inspection/evaluate_surface.ovflow.json",
     "surface-inspection/inspect_surface.ovflow.json"
   ],
@@ -23,15 +21,13 @@
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "ai.anomaly.standard_score": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "ai.infer": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -40,8 +36,7 @@
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "identification/read_board_marking.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "identification/read_board_marking.ovflow.json"
     ],
     "ai.model.open": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -50,8 +45,7 @@
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "identification/read_board_marking.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "identification/read_board_marking.ovflow.json"
     ],
     "ai.ocr.ctc_decode": [
       "identification/read_board_marking.ovflow.json"
@@ -63,8 +57,7 @@
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "identification/read_board_marking.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "identification/read_board_marking.ovflow.json"
     ],
     "ai.tensor_map.get": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -73,15 +66,13 @@
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "identification/read_board_marking.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "identification/read_board_marking.ovflow.json"
     ],
     "core.tensor.load": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "opencv.core.bitwise_and": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -128,8 +119,7 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "opencv.imgproc.watershed": [
       "multi-component/inspect_capsules.ovflow.json"
@@ -139,8 +129,7 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "std.blob.fields": [
       "multi-component/inspect_capsules.ovflow.json"
@@ -155,7 +144,6 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "multi-component/inspect_capsules.ovflow.json",
       "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ],
@@ -163,8 +151,7 @@
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "std.features.estimate_transform": [
       "pcb-inspection/inspect_pcb.ovflow.json"
@@ -210,8 +197,6 @@
       "multi-component/inspect_capsules.ovflow.json",
       "pcb-inspection/inspect_pcb.ovflow.json",
       "pcb-inspection/train_board_pattern.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
-      "reports/repro/blobs-tiny-component/repro.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ],
@@ -225,7 +210,6 @@
       "multi-component/inspect_capsules.ovflow.json",
       "pcb-inspection/inspect_pcb.ovflow.json",
       "pcb-inspection/train_board_pattern.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ],
@@ -236,7 +220,6 @@
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json"
     ],
     "std.image.to_grayscale": [
@@ -250,7 +233,6 @@
       "multi-component/inspect_capsules.ovflow.json",
       "pcb-inspection/inspect_pcb.ovflow.json",
       "pcb-inspection/train_board_pattern.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ],
@@ -271,8 +253,7 @@
       "anomaly-inspection/train_reference_statistics.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/train_aligned_statistics.ovflow.json"
     ],
     "std.list.concat": [
       "pcb-inspection/inspect_pcb.ovflow.json"
@@ -280,8 +261,7 @@
     "std.list.empty": [
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "std.list.length": [
       "anomaly-inspection/train_reference_statistics.ovflow.json",
@@ -294,8 +274,7 @@
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "multi-component/inspect_capsules.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "multi-component/inspect_capsules.ovflow.json"
     ],
     "std.optional.none": [
       "pcb-inspection/inspect_pcb.ovflow.json"
@@ -305,24 +284,21 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "std.pattern.find_shape": [
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "std.pattern.load": [
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "std.pattern.train": [
       "pcb-inspection/train_board_pattern.ovflow.json"
@@ -343,8 +319,6 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "mcp-session/part_count.ovflow.json",
       "multi-component/inspect_capsules.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
-      "reports/repro/blobs-tiny-component/repro.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ],
@@ -354,8 +328,6 @@
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "mcp-session/part_count.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
-      "reports/repro/blobs-tiny-component/repro.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ],
@@ -373,22 +345,19 @@
       "anomaly-inspection/train_reference_statistics.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/train_aligned_statistics.ovflow.json"
     ],
     "std.tensor.elementwise": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "std.tensor.from_image": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "std.tensor.full": [
       "hybrid-inspection/train_aligned_statistics.ovflow.json"
@@ -399,8 +368,7 @@
       "anomaly-inspection/train_reference_statistics.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/train_aligned_statistics.ovflow.json"
     ],
     "std.tensor.reshape": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -408,15 +376,13 @@
       "anomaly-inspection/train_reference_statistics.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/train_aligned_statistics.ovflow.json"
     ],
     "std.tensor.shape": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "std.tensor.slice": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -424,8 +390,7 @@
       "anomaly-inspection/train_reference_statistics.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/train_aligned_statistics.ovflow.json"
     ],
     "std.tensor.stack": [
       "anomaly-inspection/train_reference_statistics.ovflow.json",
@@ -436,8 +401,7 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "std.transform2d.make": [
       "pcb-inspection/inspect_pcb.ovflow.json"
@@ -451,7 +415,6 @@
       "mcp-session/part_count.ovflow.json",
       "multi-component/inspect_capsules.ovflow.json",
       "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json",
       "surface-inspection/inspect_surface.ovflow.json"
     ]
@@ -466,8 +429,7 @@
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
       "mcp-session/plot_probe.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "if": [
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
@@ -476,7 +438,6 @@
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
       "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json",
       "surface-inspection/evaluate_surface.ovflow.json"
     ],
     "for_each": [
@@ -492,8 +453,7 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "aligned_features": [
       "hybrid-inspection/train_aligned_statistics.ovflow.json"
@@ -502,8 +462,7 @@
       "anomaly-inspection/evaluate_anomalies.ovflow.json",
       "anomaly-inspection/inspect_anomalies.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "describe_reference": [
       "anomaly-inspection/train_reference_statistics.ovflow.json",
@@ -515,13 +474,11 @@
       "anomaly-inspection/train_reference_statistics.ovflow.json",
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "hybrid-inspection/train_aligned_statistics.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/train_aligned_statistics.ovflow.json"
     ],
     "inspect_aligned": [
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
-      "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "hybrid-inspection/inspect_hybrid.ovflow.json"
     ],
     "inspect_board": [
       "pcb-inspection/inspect_pcb.ovflow.json"
@@ -542,8 +499,7 @@
       "hybrid-inspection/inspect_hybrid.ovflow.json",
       "hybrid-inspection/train_aligned_statistics.ovflow.json",
       "identification/read_board_marking.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "nested": [
       "mcp-session/plot_probe.ovflow.json"
@@ -562,15 +518,14 @@
     "not_localized": [
       "hybrid-inspection/evaluate_hybrid.ovflow.json",
       "hybrid-inspection/inspect_hybrid.ovflow.json",
-      "pcb-inspection/inspect_pcb.ovflow.json",
-      "reports/repro/blobs-placed-mask/hybrid_direct_labels.ovflow.json"
+      "pcb-inspection/inspect_pcb.ovflow.json"
     ],
     "read_marking": [
       "identification/read_board_marking.ovflow.json"
     ]
   },
   "counts": {
-    "workflows": 16,
+    "workflows": 14,
     "node_types": 72,
     "extensions": 4,
     "subgraph_ids": 17,
@@ -866,14 +821,14 @@
       "family": "Workflow",
       "feature": "Reusable functions (subgraphs) shared by applications",
       "status": "done",
-      "evidence": "17 subgraphs; align_board used in 6 workflows",
+      "evidence": "17 subgraphs; align_board used in 5 workflows",
       "note": "no cross-file library: shared functions are emitted into each file by scripts/library.mjs"
     },
     {
       "family": "Workflow",
       "feature": "Control flow: if / for_each with keep / call",
       "status": "done",
-      "evidence": "call in 10 workflows, if in 8 workflows, for_each in 4 workflows",
+      "evidence": "call in 9 workflows, if in 7 workflows, for_each in 4 workflows",
       "note": ""
     },
     {
