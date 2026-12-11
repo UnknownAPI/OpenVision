@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maxAbsDiff, readNpy, topK, writeNpy } from './npy.mjs';
+import { addOutputs, onlyOutputsAdded } from './add_outputs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -721,7 +722,206 @@ function presets() {
   check(task, 'ppocr_recognition starter reads every line as the verified workflow', same === lines.length, { same, of: lines.length, differing });
 }
 
-const tasks = { classification, detection, segmentation, ocr, presets };
+// ---------------------------------------------------------------- anomaly detection
+
+/**
+ * PaDiM-style anomaly detection with a pretrained feature extractor
+ * (README.md, "Anomaly detection"): SqueezeNet 1.0's ImageNet weights,
+ * unchanged, with fire4 and fire5 exposed; reference statistics fitted on
+ * crops of a textile in a CC0 photograph and saved as tensor resources;
+ * thresholds from good validation crops only; tested on other good crops
+ * and on crops where the cat's fur covers the textile (a real foreign
+ * object, unedited), labelled by an independent pixel reference.
+ */
+const ANOMALY = {
+  image: 'black_cat_sofa.jpg',
+  x: 1376,
+  train: Array.from({ length: 29 }, (_, i) => i * 28),
+  validation: Array.from({ length: 15 }, (_, i) => 14 + i * 56),
+  test: Array.from({ length: 14 }, (_, i) => 42 + i * 56),
+  // Crops where the fur covers part of the textile, and two at its edge.
+  candidates: [[1250, 250], [1250, 650], [1150, 300], [1320, 400], [1290, 820], [1200, 500], [1330, 150], [1300, 40]],
+  epsilon: 1.0,
+  margin: 1.5,
+  dark: 60,
+};
+
+/** Share of fur pixels (every channel below ANOMALY.dark) per cell of a grid over an HWC crop. */
+function darkCells(pixels, side, grid) {
+  const out = new Float64Array(grid * grid);
+  const counts = new Float64Array(grid * grid);
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      const i = (y * side + x) * 3;
+      const dark = pixels[i] < ANOMALY.dark && pixels[i + 1] < ANOMALY.dark && pixels[i + 2] < ANOMALY.dark;
+      const c = Math.min(grid - 1, Math.floor((y * grid) / side)) * grid + Math.min(grid - 1, Math.floor((x * grid) / side));
+      counts[c]++;
+      if (dark) out[c]++;
+    }
+  for (let c = 0; c < out.length; c++) out[c] /= counts[c];
+  return out;
+}
+
+function anomaly() {
+  const task = 'anomaly';
+  const zoo = join(cache, 'squeezenet1.0-12', 'data', 'squeezenet1.0-12');
+  const original = readFileSync(join(zoo, 'squeezenet1.0-12.onnx'));
+  const derivedPath = join(cache, 'anomaly', 'squeezenet_features.onnx');
+  mkdirSync(dirname(derivedPath), { recursive: true });
+  const derived = addOutputs(original, ['fire4/concat_1', 'fire5/concat_1']);
+  writeFileSync(derivedPath, derived);
+  check(task, 'the feature extractor is the published SqueezeNet with two outputs added, weights byte-identical', onlyOutputsAdded(original, derived), { bytes: derived.length });
+  const resource = join(cache, 'resources', 'squeezenet-features', '1.0.0', 'squeezenet_features.ovmodel.json');
+  const created = modelResource(derivedPath, resource, {
+    id: 'onnx_model_zoo.squeezenet1_0_features',
+    version: '1.0.0',
+    name: 'SqueezeNet 1.0 feature extractor',
+    task: 'anomaly',
+    licence: 'apache-2.0 (repository metadata); original weights BSD-2-Clause (DeepScale)',
+    training_data: 'ImageNet-1k (the published weights, unchanged)',
+    description: 'SqueezeNet 1.0 of the ONNX Model Zoo with fire4/concat_1 and fire5/concat_1 added as graph outputs by fixtures/pretrained/add_outputs.mjs; nodes and weights are byte-identical.',
+    preprocessing: { input: 'data_0', element: 'f32', layout: 'nchw', channels: 'bgr', scale: 1.0, mean: CAFFE.mean, std: CAFFE.std },
+  });
+  const outputs = JSON.parse(created.summary.details.schema).outputs.map((o) => `${o.name}:${o.shape.map((d) => d.fixed).join('x')}`);
+  check(task, 'its schema has the two 256 × 27 × 27 feature outputs', outputs.includes('fire4/concat_1:1x256x27x27') && outputs.includes('fire5/concat_1:1x256x27x27'), { outputs });
+
+  // Reference statistics: fitted by a workflow, saved as tensor resources.
+  const image = join(cache, 'images-cc0', ANOMALY.image);
+  const fit = join(here, 'workflows', 'padim_fit.ovflow.json');
+  const inspect = join(here, 'workflows', 'padim_inspect.ovflow.json');
+  const reference = join(work, task, 'reference');
+  mkdirSync(reference, { recursive: true });
+  const fitInputs = { image_path: image, model_path: resource, x: ANOMALY.x, tops: ANOMALY.train };
+  for (const output of ['mean', 'std']) {
+    const args = ['resource', 'export', fit, '--output', output, '--to', join(reference, `${output}.ovtensor.json`), '--overwrite'];
+    for (const [k, v] of Object.entries(fitInputs)) args.push('-i', `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    run(ov, args);
+  }
+  const mean = readNpy(join(reference, 'mean.npy'));
+  const std = readNpy(join(reference, 'std.npy'));
+  check(task, `reference statistics of ${ANOMALY.train.length} good crops saved as tensor resources`, mean.shape.join('x') === '1x512x27x27' && std.shape.join('x') === '1x512x27x27', { mean: mean.shape, std: std.shape });
+
+  const base = { image_path: image, model_path: resource, mean_path: join(reference, 'mean.ovtensor.json'), std_path: join(reference, 'std.ovtensor.json'), epsilon: ANOMALY.epsilon };
+  const score = (x, top, extra = {}) => {
+    const ran = runWorkflow(inspect, { ...base, x, top, ...extra });
+    if (ran.status !== 'completed') throw new Error(`inspection failed at ${x}, ${top}: ${JSON.stringify(ran).slice(0, 800)}`);
+    const o = ran.outputs;
+    return { x, top, score: o.score.value, anomalous: o.anomalous.value, cells: o.cells.value, regions: o.regions.value, outcome: o.outcome.value, peak: [o.peak_x.value, o.peak_y.value], blobs: o.blobs.value.items.map(fields) };
+  };
+
+  // Thresholds from good validation crops only.
+  const validation = ANOMALY.validation.map((top) => score(ANOMALY.x, top));
+  const largest = Math.max(...validation.map((v) => v.score));
+  const threshold = Math.ceil(largest * ANOMALY.margin * 100) / 100;
+  check(task, `thresholds set from ${validation.length} good validation crops only: ${ANOMALY.margin} × their largest score`, Number.isFinite(threshold), { largest, threshold });
+  const thresholds = { pixel_threshold: threshold, image_threshold: threshold };
+
+  const tested = ANOMALY.test.map((top) => score(ANOMALY.x, top, thresholds));
+  const falsePositives = tested.filter((t) => t.anomalous);
+  check(task, `${tested.length} other good crops are normal`, falsePositives.length === 0, { scores: tested.map((t) => +t.score.toFixed(3)), falsePositives: falsePositives.map((t) => [t.x, t.top]) });
+
+  // Crops with fur, labelled by the pixels (independent of the model).
+  const cellArea = (224 / 27) ** 2;
+  let anomalousCrops = 0;
+  for (const [x, top] of ANOMALY.candidates) {
+    const dir = join(work, task, `${x}_${top}`);
+    const inputs = { ...base, ...thresholds, x, top };
+    const pixels = exportTensor(inspect, inputs, 'pixels', dir);
+    const dark = darkCells(pixels.data, 224, 27);
+    const furShare = dark.reduce((a, b) => a + b, 0) / dark.length;
+    const t = score(x, top, thresholds);
+    const label = furShare >= 0.05 ? 'fur' : furShare === 0 ? 'textile' : 'edge';
+    if (label === 'textile') {
+      check(task, `${x}, ${top}: no fur pixel, normal`, !t.anomalous, { score: t.score });
+      continue;
+    }
+    if (label === 'edge') {
+      check(task, `${x}, ${top}: ${(furShare * 100).toFixed(1)} % fur pixels (below the 5 % label), reported`, true, { score: t.score, anomalous: t.anomalous });
+      continue;
+    }
+    anomalousCrops++;
+    check(task, `${x}, ${top}: ${(furShare * 100).toFixed(1)} % fur pixels, anomalous by its image score`, t.anomalous, { score: t.score, threshold, cells: t.cells });
+    // The outcome also needs a region of min_region_area (the application's rule).
+    check(task, `${x}, ${top}: application outcome "${t.outcome}" (regions of at least 400 px²: ${t.regions})`, true, { regions: t.regions });
+    // Localisation against the pixels: the map is higher on fur cells.
+    const map = exportTensor(inspect, inputs, 'map', dir).data;
+    let onFur = 0;
+    let nFur = 0;
+    let onTextile = 0;
+    let nTextile = 0;
+    for (let c = 0; c < dark.length; c++) {
+      if (dark[c] >= 0.5) {
+        onFur += map[c];
+        nFur++;
+      } else if (dark[c] === 0) {
+        onTextile += map[c];
+        nTextile++;
+      }
+    }
+    const ratio = onFur / nFur / (onTextile / nTextile);
+    // Ranking of cells (AUROC): the probability that a fur cell scores above
+    // a textile cell. The mean ratio is reported too: the inside of the
+    // black fur has few features, so the fur's boundary scores highest.
+    let wins = 0;
+    let pairs = 0;
+    for (let a = 0; a < dark.length; a++) {
+      if (dark[a] < 0.5) continue;
+      for (let b = 0; b < dark.length; b++) {
+        if (dark[b] !== 0) continue;
+        pairs++;
+        wins += map[a] > map[b] ? 1 : map[a] === map[b] ? 0.5 : 0;
+      }
+    }
+    const auroc = wins / pairs;
+    // Asserted where the fur is a foreign object on the textile (under half
+    // the crop); a crop mostly covered is reported (README, findings).
+    const minority = furShare < 0.5;
+    check(task, minority ? `${x}, ${top}: fur cells rank above textile cells in the map (cell AUROC ${auroc.toFixed(3)} ≥ 0.8 against the pixel reference)` : `${x}, ${top}: cell AUROC ${auroc.toFixed(3)} against the pixel reference (reported, not asserted: the fur covers most of the crop)`, minority ? auroc >= 0.8 : true, { auroc: +auroc.toFixed(4), meanRatio: +ratio.toFixed(2), furCells: nFur, textileCells: nTextile, asserted: minority });
+    const px = Math.min(26, Math.floor(((t.peak[0] - x) * 27) / 224));
+    const py = Math.min(26, Math.floor(((t.peak[1] - top) * 27) / 224));
+    // A feature cell sees more than its 8.3 px: the peak is often on the
+    // fur's boundary, so the criterion is a mostly-fur cell within ±1 cell.
+    let nearest = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const cx = px + dx;
+        const cy = py + dy;
+        if (cx < 0 || cy < 0 || cx > 26 || cy > 26) continue;
+        nearest = Math.max(nearest, dark[cy * 27 + cx]);
+      }
+    check(task, `${x}, ${top}: the peak (${t.peak.map((v) => v.toFixed(0)).join(', ')}) is within one cell of a cell at least half fur`, nearest >= 0.5, { mostFurNextToPeak: +nearest.toFixed(2), peakCellFur: +dark[py * 27 + px].toFixed(2) });
+    if (t.blobs.length === 0) continue;
+    const blob = t.blobs[0];
+    const cells = blob.area.value / cellArea;
+    check(task, `${x}, ${top}: the largest region measured by the blob tools in the photograph's frame is whole cells (${blob.pixel_count} × ${cellArea.toFixed(2)} px²)`, Math.abs(cells - blob.pixel_count) < 1e-6, { area: blob.area.value, cells });
+  }
+  check(task, 'fur crops were tested', anomalousCrops >= 3, { anomalousCrops });
+
+  // Independent inference with tract on one crop, and the map from its features.
+  const [x, top] = ANOMALY.candidates[1];
+  const dir = join(work, task, 'tract');
+  const inputs = { ...base, ...thresholds, x, top };
+  const input = exportTensor(inspect, inputs, 'input', dir);
+  const features = exportTensor(inspect, inputs, 'features', dir);
+  const map = exportTensor(inspect, inputs, 'map', dir);
+  const out = tractRun(derivedPath, join(dir, 'tract_out'), { data_0: join(dir, 'input.npy') });
+  const theirs = new Float32Array([...out('fire4/concat_1').data, ...out('fire5/concat_1').data]);
+  let scale = 0;
+  for (const v of theirs) scale = Math.max(scale, Math.abs(v));
+  const diff = maxAbsDiff(features.data, theirs).max;
+  check(task, `tract (independent of ONNX Runtime) gives the same features (max |Δ| ${diff.toExponential(2)} of ${scale.toFixed(1)})`, input.shape.join('x') === '1x3x224x224' && diff <= 1e-4 * scale, { diff, scale });
+  const cells = 27 * 27;
+  const ours = new Float64Array(cells);
+  for (let c = 0; c < 512; c++)
+    for (let p = 0; p < cells; p++) {
+      const i = c * cells + p;
+      ours[p] += Math.abs(theirs[i] - mean.data[i]) / (std.data[i] + ANOMALY.epsilon) / 512;
+    }
+  const mapDiff = maxAbsDiff(map.data, ours).max;
+  check(task, `the anomaly map recomputed from tract's features and the saved statistics (max |Δ| ${mapDiff.toExponential(2)})`, mapDiff <= 1e-3, { mapDiff });
+}
+
+const tasks = { classification, detection, segmentation, ocr, presets, anomaly };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {

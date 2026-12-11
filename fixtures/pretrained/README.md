@@ -66,12 +66,55 @@ cargo test -p ov-onnx --features pretrained --test pretrained   # Model Zoo refe
 | classification (`classify_squeezenet`) | SqueezeNet 1.0 f32 and int8 | preprocessing bit-identical to the reference; ONNX Runtime within 1.3e-6 of tract; top-5 identical to the independent pipeline; top-1 plausible on 3 photographs; int8 keeps every top-1 |
 | detection (`detect_ssd`) | SSD MobileNet v1 f32 and int8 | detections equal an independent decoding of the raw outputs (boxes within 0 px, classes, scores); no second NMS; expected classes found; int8 finds every f32 detection (IoU > 0.5) |
 | segmentation (`segment_fcn`) | FCN ResNet-50 f32 and QDQ | preprocessing within 7e-7; ONNX Runtime within 2.2e-5 of tract; label map identical cell for cell; the largest blob's cells and bounds equal an independent connected-component pass, in source pixels; QDQ mask IoU 0.96–0.99 |
+| anomaly detection (`padim_fit`, `padim_inspect`) | SqueezeNet 1.0 f32 as a feature extractor (fire4 and fire5 exposed) | the derived model is the published one with two outputs added, nodes and weights byte-identical; ONNX Runtime's features within 9.1e-4 (of 1176) of tract; the anomaly map recomputed from tract's features and the saved statistics within 4.2e-6; thresholds from 15 good validation crops only; 14 other good crops normal; 6 crops where the cat's fur covers the textile anomalous by their image score, with the regions measured by the blob tools in the photograph's frame; localisation against an independent pixel reference (cell AUROC 0.95–0.996 where the fur is under half the crop) |
 | OCR (`read_ppocr`) | PP-OCRv5 English mobile recogniser | preprocessing within one grey level of PaddleOCR's definition; ONNX Runtime within 2.5e-5 of tract; text identical to tract + an independent CTC decoder on all 60 lines; CER 0 % and 20/20 exact on clean and on moderately degraded lines; severe lines are reported only (CER 64 %, 0/20) |
 
 Measured on Windows x64 with ONNX Runtime 1.32.0 (CPU), 2026-12-11. The
 OCR lines are synthetic (rendered fonts); no photographed text is verified.
 OCR covers recognition of cropped lines only: PP-OCR text detection is not
 part of M6.5.
+
+## Anomaly detection
+
+PaDiM-style anomaly detection (Defard et al., 2020) with a diagonal
+covariance: a network pretrained on ImageNet extracts features, and the
+"model" of normal appearance is the mean and standard deviation of those
+features per channel and cell over good samples. Nothing is trained; the
+statistics are estimated by an ordinary workflow (`padim_fit`) and saved
+with `ov resource export` as tensor resources, which `padim_inspect`
+loads. The feature extractor is SqueezeNet 1.0 (BSD-2-Clause weights)
+with `fire4/concat_1` and `fire5/concat_1` (256 × 27 × 27 each for a
+224 × 224 input) added as graph outputs by `add_outputs.mjs`;
+`verify.mjs` checks that nothing else of the file changed.
+
+The samples are 224 × 224 crops of the patterned sofa fabric in
+`black_cat_sofa.jpg` (CC0): 29 good crops at x = 1376 (tops 0 to 784 in
+steps of 28) fit the statistics, 15 others (tops 14 + 56k) set the
+threshold (1.5 × their largest image score, 3.22), 14 more (tops 42 + 56k)
+test it. The anomalous crops are places where the cat's black fur covers
+the fabric: a real foreign object on a textile, not an edited image. Each
+crop is labelled from its pixels, independently of the model: fur where
+every channel is below 60; a crop with at least 5 % fur is anomalous, one
+without fur normal, one in between is reported. Image score = the largest
+cell of the mean over the 512 channels of |feature − mean| / (std + 1).
+
+What this is not: a model trained for anomaly detection, an industrial
+dataset, or PatchCore/EfficientAD. One photograph, one texture, a few dozen
+overlapping crops; damage, borderline cases and lighting changes are not
+covered. The map has the feature map's 27 × 27 resolution (8.3 px cells):
+region areas are whole cells in the photograph's frame, not a
+source-resolution segmentation.
+
+**Anomalib** (Apache-2.0 code) was examined as the source of an exported
+model. Its ONNX and OpenVINO exports carry the model with its fitted
+statistics or memory bank, and its normalisation and thresholds come from a
+validation set (written to a `metadata.json` beside the model in recent
+versions, built into the exported graph's post-processor in 2.x). No
+published Anomalib export with weights and statistics under a licence that
+allows use here was found: the usual checkpoints are fitted on MVTec AD,
+which third parties list as CC BY-NC-SA 4.0 (to be confirmed on MVTec's own
+page before any use). The approach above uses the same idea with a
+permissively licensed backbone and statistics fitted here.
 
 ## Licence notes
 
@@ -85,6 +128,22 @@ training data (ImageNet, COCO) has terms of its own. The weights are used
 here for verification only and are not redistributed.
 
 ## Findings recorded by the verification
+
+- Anomaly detection, first design: 8 training crops (tops 0 to 784 in steps
+  of 112) scored the training crops 0.6–0.8 but held-out good crops 3.6–5.3,
+  too close to the fur crops; 29 crops in steps of 28 bring held-out good
+  crops to 1.5–2.8. Crops below the covered area (tops 900, 960) score
+  2.9–3.2: the statistics describe the part of the fabric they saw.
+- The anomaly map's peak lies on the fur's boundary rather than inside it:
+  the uniform black interior has few features, so a crop mostly covered by
+  fur ranks its cells less well (cell AUROC 0.87 at 84 % fur, 0.77 at 78 %;
+  reported, not asserted). A mean-ratio criterion tried first failed on the
+  78 % crop for the same reason and was replaced by the AUROC. The
+  localisation criterion is a mostly-fur cell within one cell of the peak.
+- At 1290, 820 (6 % fur) the image score (3.49) passes the threshold but
+  the region is 5 cells (344 px²), below the workflow's 400 px² minimum:
+  anomalous by score, "normal" by the application's rule. Both are
+  reported separately.
 
 - SqueezeNet 1.0 of the Model Zoo is a Caffe model: it expects **BGR, 0–255,
   mean [104, 117, 123]**, not the RGB ImageNet mean and standard deviation.

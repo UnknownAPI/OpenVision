@@ -1,0 +1,487 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 1,
+  "name": "Inspect a textile crop for anomalies (PaDiM-style)",
+  "description": "Anomaly inspection with a pretrained feature extractor (SqueezeNet 1.0, ImageNet weights) and persistent reference statistics fitted on good samples (padim_fit): per channel and cell |feature − mean| / (std + ε), averaged over the 512 channels into a 27 × 27 anomaly map placed over the crop in the photograph's frame, decoded with thresholds, its regions labelled and measured by the classical blob tools, and an application-defined outcome. Scores are deviations from the reference, not probabilities; an anomaly is not called a defect. The map has the model's 27 × 27 resolution: areas in the source frame are cell areas, not a source-resolution segmentation.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The photograph.",
+      "default": "../cache/images-cc0/black_cat_sofa.jpg"
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The feature extractor's model resource.",
+      "default": "../cache/resources/squeezenet-features/1.0.0/squeezenet_features.ovmodel.json"
+    },
+    "mean_path": {
+      "type": "core.string",
+      "description": "The reference mean (a tensor resource).",
+      "default": "../cache/work/anomaly/reference/mean.ovtensor.json"
+    },
+    "std_path": {
+      "type": "core.string",
+      "description": "The reference standard deviation (a tensor resource).",
+      "default": "../cache/work/anomaly/reference/std.ovtensor.json"
+    },
+    "x": {
+      "type": "core.float",
+      "description": "Left edge of the inspected 224 × 224 crop, pixels.",
+      "default": 1376
+    },
+    "top": {
+      "type": "core.float",
+      "description": "Top edge of the crop, pixels.",
+      "default": 56
+    },
+    "epsilon": {
+      "type": "core.float",
+      "description": "Added to the reference standard deviation (regularisation, like PaDiM's added identity).",
+      "default": 1
+    },
+    "pixel_threshold": {
+      "type": "core.float",
+      "description": "Mean deviation at which a cell is anomalous.",
+      "default": 3
+    },
+    "image_threshold": {
+      "type": "core.float",
+      "description": "Mean deviation at which the crop is anomalous.",
+      "default": 3
+    },
+    "min_region_area": {
+      "type": "core.float",
+      "description": "Smallest region, source pixels², that the outcome counts.",
+      "default": 400
+    }
+  },
+  "outputs": {
+    "score": {
+      "type": "core.float",
+      "description": "Image score: the largest cell of the anomaly map.",
+      "source": {
+        "node": "decode",
+        "port": "raw_score"
+      }
+    },
+    "anomalous": {
+      "type": "core.bool",
+      "description": "The image score reaches the image threshold.",
+      "source": {
+        "node": "decode",
+        "port": "anomalous"
+      }
+    },
+    "cells": {
+      "type": "core.int",
+      "description": "Anomalous cells of the 27 × 27 map.",
+      "source": {
+        "node": "decode",
+        "port": "cells"
+      }
+    },
+    "regions": {
+      "type": "core.int",
+      "description": "Anomalous regions at least min_region_area large.",
+      "source": {
+        "node": "blobs",
+        "port": "count"
+      }
+    },
+    "peak_x": {
+      "type": "core.float",
+      "description": "Peak in the photograph's frame, x.",
+      "source": {
+        "node": "peak",
+        "port": "x"
+      }
+    },
+    "peak_y": {
+      "type": "core.float",
+      "description": "Peak, y.",
+      "source": {
+        "node": "peak",
+        "port": "y"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "normal, or anomalous with the number of regions.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "map": {
+      "type": "core.tensor",
+      "description": "The anomaly map, [1, 27, 27].",
+      "source": {
+        "node": "map",
+        "port": "tensor"
+      }
+    },
+    "heatmap": {
+      "type": "core.image",
+      "description": "The anomaly map as an image placed over the crop.",
+      "source": {
+        "node": "decode",
+        "port": "map"
+      }
+    },
+    "crop": {
+      "type": "core.image",
+      "description": "The inspected crop.",
+      "source": {
+        "node": "crop",
+        "port": "image"
+      }
+    },
+    "blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "The anomalous regions measured by the blob tools in the photograph's frame, largest first (areas of 27 × 27 cells, not a source-resolution segmentation).",
+      "source": {
+        "node": "blobs",
+        "port": "blobs"
+      }
+    },
+    "pixels": {
+      "type": "core.tensor",
+      "description": "The crop's decoded pixels, [224, 224, 3] (for independent references).",
+      "source": {
+        "node": "pixels",
+        "port": "tensor"
+      }
+    },
+    "input": {
+      "type": "core.tensor",
+      "description": "The model input made by the resource's preprocessing.",
+      "source": {
+        "node": "preprocess",
+        "port": "tensor"
+      }
+    },
+    "features": {
+      "type": "core.tensor",
+      "description": "fire4 and fire5 concatenated, [1, 512, 27, 27].",
+      "source": {
+        "node": "features",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "centre": {
+      "type": "std.point2d.make",
+      "type_version": 1,
+      "inputs": {
+        "x": {
+          "expression": "@x + 112"
+        },
+        "y": {
+          "expression": "@top + 112"
+        },
+        "frame": {
+          "const": "image"
+        }
+      }
+    },
+    "rect": {
+      "type": "std.rectangle.make",
+      "type_version": 1,
+      "inputs": {
+        "center": {
+          "connection": {
+            "node": "centre",
+            "port": "value"
+          }
+        },
+        "width": {
+          "const": 224
+        },
+        "height": {
+          "const": 224
+        }
+      }
+    },
+    "crop": {
+      "type": "std.image.crop",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "rectangle": {
+          "connection": {
+            "node": "rect",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "preprocess": {
+      "type": "ai.preprocess",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "image": {
+          "connection": {
+            "node": "crop",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "preprocess",
+            "port": "inputs"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "fire4": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "fire4/concat_1"
+        }
+      }
+    },
+    "fire5": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "fire5/concat_1"
+        }
+      }
+    },
+    "features": {
+      "type": "std.tensor.concatenate",
+      "type_version": 1,
+      "inputs": {
+        "tensors": {
+          "expression": "[$fire4.tensor, $fire5.tensor]"
+        },
+        "axis": {
+          "const": 1
+        }
+      }
+    },
+    "mean": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "mean_path"
+        }
+      }
+    },
+    "std": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "std_path"
+        }
+      }
+    },
+    "scores": {
+      "type": "ai.anomaly.standard_score",
+      "type_version": 1,
+      "inputs": {
+        "features": {
+          "connection": {
+            "node": "features",
+            "port": "tensor"
+          }
+        },
+        "mean": {
+          "connection": {
+            "node": "mean",
+            "port": "tensor"
+          }
+        },
+        "std": {
+          "connection": {
+            "node": "std",
+            "port": "tensor"
+          }
+        },
+        "epsilon": {
+          "input": "epsilon"
+        }
+      }
+    },
+    "map": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "scores",
+            "port": "scores"
+          }
+        },
+        "reduction": {
+          "const": "mean"
+        },
+        "axes": {
+          "const": [
+            1
+          ]
+        }
+      }
+    },
+    "decode": {
+      "type": "ai.anomaly.decode",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "map",
+            "port": "tensor"
+          }
+        },
+        "pixel_threshold": {
+          "input": "pixel_threshold"
+        },
+        "image_threshold": {
+          "input": "image_threshold"
+        },
+        "reference": {
+          "connection": {
+            "node": "crop",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "peak": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "decode",
+            "port": "peak"
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "decode",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        },
+        "min_area": {
+          "input": "min_region_area"
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $decode.anomalous and $blobs.count > 0 then \"anomalous: \" + to_string($blobs.count) + \" region(s)\" else \"normal\""
+        }
+      }
+    },
+    "pixels": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "crop",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        }
+      }
+    }
+  }
+}

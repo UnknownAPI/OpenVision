@@ -1,0 +1,333 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 1,
+  "name": "Fit PaDiM-style reference statistics",
+  "description": "Reference statistics of good samples for anomaly detection with a pretrained feature extractor (PaDiM-style, diagonal covariance): each 224 × 224 crop of the photograph goes through the model resource's preprocessing and SqueezeNet 1.0 (ImageNet weights, unchanged; fire4 and fire5 exposed as outputs), the two 256-channel 27 × 27 feature maps are concatenated, and the mean and population standard deviation over the samples are published per channel and cell. Export them with `ov resource export` as persistent tensor resources. Statistics are estimated, nothing is trained.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The photograph the good samples are cropped from.",
+      "default": "../cache/images-cc0/black_cat_sofa.jpg"
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The feature extractor's model resource.",
+      "default": "../cache/resources/squeezenet-features/1.0.0/squeezenet_features.ovmodel.json"
+    },
+    "x": {
+      "type": "core.float",
+      "description": "Left edge of the good crops, pixels.",
+      "default": 1376
+    },
+    "tops": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Top edges of the good crops, pixels.",
+      "default": [
+        0,
+        112,
+        224,
+        336,
+        448,
+        560,
+        672,
+        784
+      ]
+    }
+  },
+  "outputs": {
+    "mean": {
+      "type": "core.tensor",
+      "description": "Reference mean per channel and cell, [1, 512, 27, 27].",
+      "source": {
+        "node": "mean",
+        "port": "tensor"
+      }
+    },
+    "std": {
+      "type": "core.tensor",
+      "description": "Reference population standard deviation per channel and cell.",
+      "source": {
+        "node": "std",
+        "port": "tensor"
+      }
+    },
+    "samples": {
+      "type": "core.int",
+      "description": "Good samples used.",
+      "source": {
+        "node": "count",
+        "port": "result"
+      }
+    }
+  },
+  "subgraphs": {
+    "features_of_crop": {
+      "name": "Features of a crop",
+      "description": "The concatenated fire4 and fire5 feature maps of one 224 × 224 crop.",
+      "inputs": {
+        "top": {
+          "type": "core.float"
+        },
+        "x": {
+          "type": "core.float"
+        },
+        "image": {
+          "type": "core.image"
+        },
+        "model": {
+          "type": "ai.model"
+        }
+      },
+      "outputs": {
+        "features": {
+          "type": "core.tensor",
+          "source": {
+            "node": "features",
+            "port": "tensor"
+          }
+        }
+      },
+      "nodes": {
+        "centre": {
+          "type": "std.point2d.make",
+          "type_version": 1,
+          "inputs": {
+            "x": {
+              "expression": "@x + 112"
+            },
+            "y": {
+              "expression": "@top + 112"
+            },
+            "frame": {
+              "const": "image"
+            }
+          }
+        },
+        "rect": {
+          "type": "std.rectangle.make",
+          "type_version": 1,
+          "inputs": {
+            "center": {
+              "connection": {
+                "node": "centre",
+                "port": "value"
+              }
+            },
+            "width": {
+              "const": 224
+            },
+            "height": {
+              "const": 224
+            }
+          }
+        },
+        "crop": {
+          "type": "std.image.crop",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "rectangle": {
+              "connection": {
+                "node": "rect",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "preprocess": {
+          "type": "ai.preprocess",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "connection": {
+                "node": "crop",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "infer": {
+          "type": "ai.infer",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "inputs": {
+              "connection": {
+                "node": "preprocess",
+                "port": "inputs"
+              }
+            },
+            "backend": {
+              "const": "openvision.onnx"
+            }
+          }
+        },
+        "fire4": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire4/concat_1"
+            }
+          }
+        },
+        "fire5": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire5/concat_1"
+            }
+          }
+        },
+        "features": {
+          "type": "std.tensor.concatenate",
+          "type_version": 1,
+          "inputs": {
+            "tensors": {
+              "expression": "[$fire4.tensor, $fire5.tensor]"
+            },
+            "axis": {
+              "const": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "each": {
+      "for_each": {
+        "body": "features_of_crop",
+        "item": "top",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "items": {
+          "input": "tops"
+        },
+        "x": {
+          "input": "x"
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "samples": {
+      "type": "std.tensor.stack",
+      "type_version": 1,
+      "inputs": {
+        "tensors": {
+          "connection": {
+            "node": "each",
+            "port": "features"
+          }
+        }
+      }
+    },
+    "mean": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "samples",
+            "port": "tensor"
+          }
+        },
+        "reduction": {
+          "const": "mean"
+        },
+        "axes": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "std": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "samples",
+            "port": "tensor"
+          }
+        },
+        "reduction": {
+          "const": "std_dev"
+        },
+        "axes": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "count": {
+      "type": "std.list.length",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "input": "tops"
+        }
+      }
+    }
+  }
+}
