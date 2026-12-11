@@ -311,17 +311,28 @@ pub fn grid_to_image(grid: &Tensor, reference: &Image) -> Result<Image, NodeErro
         .into_iter()
         .map(|e| e.as_f64() as f32)
         .collect();
+    let bytes = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+    placed(w as u32, h as u32, PixelFormat::Gray32F, bytes, reference)
+}
+
+/// An image of a `w × h` grid placed over `reference`: each cell covers
+/// the reference pixels it scales to; same frame and source.
+pub(crate) fn placed(
+    w: u32,
+    h: u32,
+    format: PixelFormat,
+    bytes: Vec<u8>,
+    reference: &Image,
+) -> Result<Image, NodeError> {
     let spatial = placement(reference)?;
     let new_to_old = Affine2::scaling(
-        f64::from(reference.width()) / w as f64,
-        f64::from(reference.height()) / h as f64,
+        f64::from(reference.width()) / f64::from(w),
+        f64::from(reference.height()) / f64::from(h),
     );
-    let bytes = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-    let image = Image::from_vec(w as u32, h as u32, PixelFormat::Gray32F, bytes)
+    Ok(Image::from_vec(w, h, format, bytes)
         .map_err(|e| NodeError::internal(e.to_string()))?
         .derived_from(reference)
-        .with_spatial(spatial.resampled(&new_to_old));
-    Ok(image)
+        .with_spatial(spatial.resampled(&new_to_old)))
 }
 
 fn grid_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {

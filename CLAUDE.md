@@ -185,7 +185,7 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   linked and nothing is downloaded at build or run time. Builds with it:
   `native/onnxruntime/fetch.sh` once, `. native/onnxruntime/env.sh`, then
   `--features onnx` on the application (`runtime` on `ov-onnx`); its suites
-  `examples/onnx-inference/{onnx_inference,classify_brightness,detect_parts}.ovtest.json` and
+  `examples/onnx-inference/{onnx_inference,classify_brightness,detect_parts,segment_parts}.ovtest.json` and
   `cargo test -p ov-onnx --features runtime` need that build. The test
   models are generated (`cargo run -p ov-onnx --example make_fixtures`),
   never edited by hand.

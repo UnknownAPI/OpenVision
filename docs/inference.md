@@ -183,6 +183,34 @@ and its external data, each with its SHA-256.
   The expected values are worked out by hand. No claim about model
   quality follows from them.
 
+## Segmentation (ADR 0052)
+
+- **No AI mask format.** Results are the representations the classical
+  tools use, placed over the image the model saw:
+  - `gray32s` label images: class indices, `−1` unassigned, never colours;
+  - `gray8` 0/255 masks;
+  - `gray32f` confidence.
+- **`ai.segment.semantic`**: class grids `[C, H, W]` or one channel
+  `[H, W]`; activation; best class per cell (lower index on ties); an
+  optional minimum score; the mask of one class or of everything but the
+  background; cells per class.
+  - Resize label images with nearest interpolation only (the standard
+    library refuses bilinear on `gray32s`).
+- **Instances.**
+  - `ai.segment.prototypes`: prototype × coefficient masks.
+  - `ai.segment.instances`: `ai.instance`s, each with its own mask; they
+    may overlap.
+  - `ai.instances.flatten`: one label image with an explicit overlap
+    policy: `score`, `order` or `reject`.
+- **Classical tools on AI masks.** `std.segment.label` and
+  `std.segment.blobs` measure an AI mask in the frame unchanged
+  (`the_classical_blob_tools_measure_an_ai_mask_in_the_frame`).
+- **Example.** `examples/onnx-inference/segment_parts` uses a constructed
+  segmenter (2 × 2 means through a 1 × 1 convolution, **not trained**) and
+  runs segmentation → class mask → components → centroids → outcome. Two
+  parts of 256 cells, at (64, 48) and (16, 80), worked out by hand; a
+  wrong expected count gives a valid `ok = false`.
+
 ## Cancellation
 
 Each session says what it can do:

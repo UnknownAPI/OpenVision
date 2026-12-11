@@ -246,6 +246,54 @@ pub fn window_detector() -> Vec<u8> {
     )
 }
 
+/// A constructed segmenter — **not trained**: each 2 × 2 cell's mean `m`
+/// (AveragePool, stride 2) gives the class logits `(6 − 12m, 0, 12m − 6)`
+/// for dark, medium and bright through a 1 × 1 convolution. Input `image`
+/// f32 `[1, 1, height, width]` (values 0 to 1, even sizes); output
+/// `logits` f32 `[1, 3, height / 2, width / 2]`.
+pub fn brightness_segmenter() -> Vec<u8> {
+    model(
+        "brightness_segmenter",
+        &[
+            node(
+                "AveragePool",
+                &["image"],
+                &["cells"],
+                &[
+                    Attr::Ints("kernel_shape", vec![2, 2]),
+                    Attr::Ints("strides", vec![2, 2]),
+                ],
+            ),
+            node("Conv", &["cells", "weights", "bias"], &["logits"], &[]),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+        )],
+        &[value_info(
+            "logits",
+            dtype::FLOAT,
+            &[
+                D::N(1),
+                D::N(3),
+                D::Sym("grid_height"),
+                D::Sym("grid_width"),
+            ],
+        )],
+        &[
+            initializer(
+                "weights",
+                dtype::FLOAT,
+                &[3, 1, 1, 1],
+                &f32s(&[-12.0, 0.0, 12.0]),
+            ),
+            initializer("bias", dtype::FLOAT, &[3], &f32s(&[6.0, 0.0, -6.0])),
+        ],
+        17,
+    )
+}
+
 /// A 128 × 96 gray8 PGM: background 20, two 32 × 32 squares of 230 at
 /// (48, 32)–(80, 64) and (0, 64)–(32, 96).
 pub fn parts_image() -> Vec<u8> {
@@ -273,6 +321,7 @@ pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
         ("mixed_types.onnx", mixed_types()),
         ("brightness_classifier.onnx", brightness_classifier()),
         ("window_detector.onnx", window_detector()),
+        ("brightness_segmenter.onnx", brightness_segmenter()),
         ("parts.pgm", parts_image()),
     ]
 }

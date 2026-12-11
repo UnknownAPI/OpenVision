@@ -301,3 +301,31 @@ fn the_constructed_classifier_and_detector_compute_what_their_graphs_say() {
     let boxes = values(&out["boxes"]);
     assert_eq!(boxes[24 * 4..25 * 4], [24.0, 24.0, 40.0, 40.0]);
 }
+
+#[test]
+fn the_constructed_segmenter_computes_logits_per_cell() {
+    let dir = folder("segmenter");
+    let backend = OnnxBackend;
+    let model = load(&dir, "segmenter.onnx", &fixtures::brightness_segmenter());
+    let mut session = backend.prepare(&model, &cpu(1)).unwrap();
+    // A 4 × 2 image: left 2 × 2 cell all 1 (mean 1), right cell 0, 0, 1, 1
+    // (mean 0.5). Logits per cell: (6 − 12m, 0, 12m − 6) = (−6, 0, 6) and
+    // (0, 0, 0).
+    let image = Tensor::from_host(
+        &[1, 1, 2, 4],
+        HostData::from(vec![1.0f32, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]),
+    )
+    .unwrap();
+    let out = session
+        .run(
+            &BTreeMap::from([("image".into(), image)]),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+    assert_eq!(out["logits"].shape(), &[1, 3, 1, 2]);
+    let v = values(&out["logits"]);
+    let want = [-6.0, 0.0, 0.0, 0.0, 6.0, 0.0];
+    for (got, want) in v.iter().zip(want) {
+        assert!((got - want).abs() < 1e-5, "{v:?}");
+    }
+}

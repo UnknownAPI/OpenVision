@@ -34,6 +34,7 @@ pub const SESSION_CACHE: usize = 4;
 
 pub mod post;
 pub mod resource;
+pub mod segment;
 pub mod tasks;
 
 pub(crate) fn ierr(e: InferenceError) -> NodeError {
@@ -641,6 +642,7 @@ impl Extension for AiExtension {
         resource::register(r);
         post::register(r);
         tasks::register(r)?;
+        segment::register(r)?;
         r.register_type(spec);
 
         let input = |id: &'static str, name: &str, ty: Type, description: &str| {

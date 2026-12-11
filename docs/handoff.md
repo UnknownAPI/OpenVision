@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to F done headless; see the table).
+6.5 (M6.5-A to G done headless; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -213,13 +213,15 @@ Done so far:
   kinds; constructed ONNX models (`brightness_classifier`, `window_detector`
   in `ov_onnx::fixtures`, not trained) with `classify_brightness` and
   `detect_parts` examples.
+- **M6.5-G, segmentation** (ADR 0052): `ai.segment.semantic`,
+  `ai.segment.prototypes`, `ai.segment.instances`, `ai.instances.flatten`,
+  `ai.instance`; a constructed segmenter (`brightness_segmenter`) and the
+  `segment_parts` example through the M6 blob tools.
 
 Next, in order:
-1. M6.5-G: semantic and instance segmentation (masks and label maps from
-   output grids, instance masks, overlap policies), reusing masks, label
-   maps, blobs and contours.
-2. M6.5-H: anomaly maps, scores, regions; M6.5-I: keypoints, embeddings,
-   OCR.
+1. M6.5-H: anomaly maps, scores, thresholds, regions; a model needing a
+   reference resource (memory bank or statistics).
+2. M6.5-I: keypoints, embeddings, OCR.
 
 Unresolved for M6.5: `ort` is still a release candidate (built against
 API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime

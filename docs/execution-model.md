@@ -291,6 +291,7 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `invalid-size` | invalid_input | `std.image.pad`, `std.image.center_crop` | a margin outside 0–65536, a result above 65536 pixels, or a crop larger than the image (ADR 0050) |
 | `invalid-box`, `invalid-pixel-mapping` | invalid_input | `ai.boxes.to_frame`, `ai.points.to_frame`, `ai.grid.to_image` | a box with a non-finite coordinate; a reference image whose pixels do not map invertibly into its frame |
 | `label-mismatch`, `invalid-activation`, `invalid-class` | invalid_input | `ai.classify`, `ai.detect` | labels and classes differ in number; softmax asked for one score per box; a class index that is negative or fractional (ADR 0051) |
+| `overlapping-instances`, `invalid-label` | invalid_input | `ai.instances.flatten` (policy `reject`), `ai.segment.semantic` | two instance masks cover one pixel; the unassigned label does not fit in i32 (ADR 0052) |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its
