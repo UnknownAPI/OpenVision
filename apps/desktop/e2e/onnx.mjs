@@ -159,6 +159,11 @@ const field = (page, key, value) =>
     el.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
 
+async function selectNode(page, node) {
+  await page.click(`${tid(`node-${node}`)} .truncate`);
+  await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+}
+
 async function openResources(page) {
   await page.click(tid('tab-resources'));
   await page.waitFor(`${q(tid('resources-panel'))} !== null`, 'the Resources tab');
@@ -229,6 +234,20 @@ async function manage() {
     }
     check(plain(outputs.label) === 'dark' && Math.abs(plain(outputs.score) - 0.9670524) < 1e-5, 'and it is the hand-computed answer (dark, 0.96705)');
 
+    console.log('   the tensor inspector on the preprocessed input');
+    await selectNode(page, 'preprocess');
+    await page.waitFor(`${q(tid('tensor-toggle-tensor'))} !== null`, 'the elements button of the input tensor');
+    await page.click(tid('tensor-toggle-tensor'));
+    await page.waitFor(`${q(tid('tensor-histogram'))} !== null`, 'the histogram', 30_000);
+    const layout = await page.evaluate(text(tid('tensor-layout')));
+    check(layout.includes('f32') && layout.includes('host') && /strides \[\d+, \d+, \d+, 1\]/.test(layout), `element type, storage and strides (${layout.trim()})`);
+    const stats = await page.evaluate(text(tid('tensor-stats')));
+    const mean = Number(/mean ([\d.]+)/.exec(stats)?.[1]);
+    check(Math.abs(mean - 55 / 255) < 1e-3, `the statistics of the selection: mean ${mean} = 55/255, the image mean the classifier sees`);
+    await page.click(tid('tensor-map-toggle'));
+    await page.waitFor(`${q(tid('tensor-map-info'))} !== null`, 'the feature map', 30_000);
+    check((await page.evaluate(text(tid('tensor-map-info')))).includes('cells'), `a feature map of the selection (${(await page.evaluate(text(tid('tensor-map-info')))).trim()})`);
+
     await openResources(page);
     await page.waitFor(`${text(tid('resource-use-model-status'))} === 'verified'`, 'the reference to be checked', 30_000);
     check((await page.evaluate(text(tid('resource-use-model-version')))) === '1.0.0', 'the workflow reads version 1.0.0, verified');
@@ -286,6 +305,28 @@ function sameValue(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The detection inspector: a table of detections linked to their boxes in the viewer. */
+async function detectionInspector(page) {
+  await selectNode(page, 'detect');
+  await page.waitFor(`${q(tid('ai-results-detections'))} !== null`, 'the detection inspector');
+  check((await page.evaluate(text(tid('ai-results-detections')))).includes('2 detections'), 'the detections are a table, not a tree');
+  const layers = () => page.evaluate('JSON.stringify(window.__openvisionTest.viewers().find((v) => v.pane === "primary")?.layers ?? [])').then(JSON.parse);
+  await page.click(tid('ai-row-detections-1'));
+  await page.waitFor(`window.__openvisionTest.viewers().some((v) => v.layers.some((l) => l.style.color === '#facc15'))`, 'the emphasised box', 30_000);
+  const emphasised = (await layers()).find((l) => l.style.color === '#facc15');
+  check(emphasised?.overlays === 1, 'a row emphasises its own box in the image viewer, on top');
+  // Clicking the other box in the viewer emphasises its row.
+  const other = (await layers()).find((l) => l.key.endsWith(':detections') && l.style.color !== '#facc15');
+  check(other?.at !== null && other?.at !== undefined, 'the boxes are drawn over the image');
+  await page.click(tid('ai-row-detections-1'));
+  await page.waitFor(`!window.__openvisionTest.viewers().some((v) => v.layers.some((l) => l.style.color === '#facc15'))`, 'the emphasis to go');
+  await page.mouse('mousePressed', other.at.x, other.at.y);
+  await page.mouse('mouseReleased', other.at.x, other.at.y);
+  await page.waitFor(`${q(tid('ai-row-detections-0'))}?.getAttribute('aria-selected') === 'true'`, 'the row of the clicked box', 30_000);
+  check(true, 'a click on a box in the viewer emphasises its row');
+  writeFileSync(join(output, '98-onnx-detections-linked.png'), await page.screenshot());
+}
+
 async function examplesAgainstCli() {
   console.log('3. classification, detection, segmentation and anomaly examples, against the CLI');
   for (const [name, file] of [
@@ -314,6 +355,7 @@ async function examplesAgainstCli() {
       await page.click(tid('tab-results'));
       await page.waitFor(`document.querySelectorAll('[data-testid^="result-"]').length >= ${ids.length}`, 'the results table');
       check(true, `${name}: every output is listed in the Results tab`);
+      if (name === 'detection') await detectionInspector(page);
     });
   }
 }

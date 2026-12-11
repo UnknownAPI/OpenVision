@@ -26,6 +26,7 @@ import type { OutputView } from '$lib/bindings/OutputView';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
+import { clearEmphasis } from './emphasis.svelte';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
@@ -300,6 +301,7 @@ export class AppModel {
       this.catalog = await this.#backend.getCatalog();
       this.doc = await this.#backend.getDocument();
       this.run = await this.#backend.getLastRun();
+      clearEmphasis();
       this.documentEpoch += 1;
     });
     await this.datasets.load().catch(() => undefined);
@@ -329,6 +331,7 @@ export class AppModel {
     this.doc = doc;
     this.scopePath = [];
     this.run = null;
+    clearEmphasis();
     this.selection = [];
     this.imageSelection = null;
     this.pins = [];

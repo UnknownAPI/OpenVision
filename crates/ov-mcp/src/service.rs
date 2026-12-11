@@ -1615,10 +1615,22 @@ impl AgentService {
                     .unwrap_or_else(|| "tensor-unavailable".into());
                 ToolError::new(&code, e.to_string())
             })?;
-        Ok(result(
-            "inspect_tensor",
-            json!({"document": id, "node": node, "port": port, "window": window}),
-        ))
+        let mut out = json!({"document": id, "node": node, "port": port, "window": window});
+        if let Some(side) = args.get("map").and_then(Value::as_u64) {
+            let map = session
+                .tensor_feature_map(&node_id, &port_id, &index, side as usize)
+                .map_err(|e| {
+                    let view = ov_session::ErrorView::from(&e);
+                    let code = view
+                        .diagnostics
+                        .first()
+                        .map(|d| d.code.to_string())
+                        .unwrap_or_else(|| "invalid-index".into());
+                    ToolError::new(&code, e.to_string())
+                })?;
+            out["feature_map"] = json!(map);
+        }
+        Ok(result("inspect_tensor", out))
     }
 
     fn literal_and_type(&self, args: &Args) -> Result<(Type, Literal), ToolError> {

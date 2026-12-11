@@ -5,6 +5,7 @@
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Plot } from '$lib/bindings/Plot';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
@@ -800,6 +801,20 @@ export class FakeBackend implements Backend {
         });
       }
       return window;
+    });
+  /** The maps `tensorFeatureMap` answers, by `node:port:index`. */
+  featureMaps = new Map<string, FeatureMap>();
+  tensorFeatureMap = (node: NodeId, port: PortId, index: number[], maxSide: number) =>
+    this.#answer('tensorFeatureMap', [node, port, index, maxSide], () => {
+      const map = this.featureMaps.get(`${node}:${port}:${index.join(',')}`);
+      if (!map) {
+        throw new BackendError({
+          kind: 'tensor',
+          message: `output ${port} of ${node} has no map at ${index.join(',')}`,
+          diagnostics: [{ severity: 'error', code: 'invalid-index', message: 'no map', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return map;
     });
   inspectResource = (path: string) => this.#answer('inspectResource', [path], () => this.resourceInfo(path));
   referenceResource = (path: string) =>

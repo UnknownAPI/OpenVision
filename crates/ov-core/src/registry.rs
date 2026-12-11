@@ -1483,6 +1483,12 @@ impl Registry {
         self.overlay_resolver().overlays_of(value)
     }
 
+    /// The overlays of a value with the list item each was drawn from
+    /// ([`OverlayResolver::overlay_items`]).
+    pub fn overlay_items(&self, value: &Value) -> Result<Vec<(Option<usize>, Overlay)>, String> {
+        self.overlay_resolver().overlay_items(value)
+    }
+
     /// What resolves overlays without the registry: the compiled plan gives
     /// it to nodes that draw values (rendering overlays into an image).
     pub fn overlay_resolver(&self) -> OverlayResolver {

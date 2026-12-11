@@ -579,7 +579,7 @@
               {:else if row.value === null}
                 <span class="font-mono text-xs text-muted-foreground">no value yet</span>
               {:else}
-                <ValueView value={row.value} types={model.types} {image} />
+                <ValueView value={row.value} types={model.types} {image} source={resultsPath === null ? null : `${resultsPath}:${row.id}`} />
               {/if}
             </div>
             {#if image && resultsPath !== null}
@@ -681,7 +681,12 @@
             {@const node = view.nodeId}
             {@const port = row.id}
             {#if summary}
-              <TensorWindowView {summary} run={model.run} fetch={(index, offset, limit) => model.backend.tensorWindow(node, port, index, offset, limit)} />
+              <TensorWindowView
+                {summary}
+                run={model.run}
+                fetch={(index, offset, limit) => model.backend.tensorWindow(node, port, index, offset, limit)}
+                fetchMap={(index, maxSide) => model.backend.tensorFeatureMap(node, port, index, maxSide)}
+              />
             {/if}
           {/if}
           {#if model.resource?.action === 'saved' && model.resource.node === view.nodeId && model.resource.port === row.id}

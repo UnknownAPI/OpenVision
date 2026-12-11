@@ -41,6 +41,7 @@ import type { Overlay } from '$lib/bindings/Overlay';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
 import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
@@ -225,6 +226,8 @@ export interface Backend {
    * (≤ 4096) elements from `offset`. Computed when asked for.
    */
   tensorWindow(node: NodeId, port: PortId, index: number[], offset: number, limit: number): Promise<TensorWindow>;
+  /** A two-axis selection of a tensor output as block means of at most `maxSide` cells a side (ADR 0059). */
+  tensorFeatureMap(node: NodeId, port: PortId, index: number[], maxSide: number): Promise<FeatureMap>;
   /** Reads and checks a resource file. */
   inspectResource(path: string): Promise<ResourceInfo>;
   /** The commands that reference a resource file from the document (not applied). */

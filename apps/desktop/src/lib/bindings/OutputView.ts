@@ -21,6 +21,13 @@ image: ImageInfo | null,
  */
 overlays?: Array<Overlay>, 
 /**
+ * For each overlay, the index of the list item it was drawn from
+ * (`Registry::overlay_items`): a result row and its overlay are
+ * linked by it (ADR 0059). Empty when the value is no list of drawn
+ * items.
+ */
+overlay_items?: Array<number | null>, 
+/**
  * The diagnostic plots of the value, fetched one at a time with
  * `Session::output_plot` (ADR 0043); listed for outputs of a finished
  * run at the top level only.

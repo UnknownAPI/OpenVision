@@ -45,7 +45,8 @@
   import { drawOverlay, labelAnchor } from '$lib/viewer/draw';
   import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
-  import { hitScene, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { hitSceneItem, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { emphasis, emphasize } from '$lib/state/emphasis.svelte';
   import { describeValue, rasterPixel, rasterToScreen, sceneRasters } from '$lib/viewer/rasters';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import {
@@ -129,7 +130,7 @@
     // finished: the last run's overlays are not their own.
     if (current?.pinned || current?.paused) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups });
+    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
   });
   const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
   /** The layer whose overlay was clicked, highlighted until another click. */
@@ -750,8 +751,11 @@
     const info = current.info;
     const raster = source;
     const map = (x: number, y: number) => toScreen(view, info, raster, x, y);
-    const hit = hitScene(drawnScene, () => true, map, view.scale, point.x, point.y);
+    const found = hitSceneItem(drawnScene, () => true, map, view.scale, point.x, point.y);
+    const hit = found?.layer ?? null;
     pickedLayers = pickLayers(pickedLayers, hit?.key ?? null, additive);
+    // A click on an item of a list of results emphasises it and its row.
+    if (found && found.item !== null && !additive) emphasize(found.layer.key, found.item);
     if (hit && !additive && pane === 'primary') {
       const node = model.graph.nodes.find((n) => model.pathOf(n.id) === hit.path);
       if (node) model.focusNode(node.id);

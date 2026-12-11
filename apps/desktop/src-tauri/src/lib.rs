@@ -320,6 +320,21 @@ fn tensor_window(
         .map_err(view)
 }
 
+/// A two-axis selection of a tensor output as a picture (ADR 0059).
+#[tauri::command(async)]
+fn tensor_feature_map(
+    state: State<'_, AppState>,
+    node: NodeId,
+    port: PortId,
+    index: Vec<usize>,
+    max_side: usize,
+) -> CommandResult<ov_core::FeatureMap> {
+    state
+        .session()
+        .tensor_feature_map(&node, &port, &index, max_side)
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn relate_images(
     state: State<'_, AppState>,
@@ -998,6 +1013,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             image_profile,
             output_plot,
             tensor_window,
+            tensor_feature_map,
             relate_images,
             image_calibration,
             sample_values,

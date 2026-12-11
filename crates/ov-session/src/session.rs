@@ -311,6 +311,13 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Overlay>>", optional))]
     pub overlays: Vec<Overlay>,
+    /// For each overlay, the index of the list item it was drawn from
+    /// (`Registry::overlay_items`): a result row and its overlay are
+    /// linked by it (ADR 0059). Empty when the value is no list of drawn
+    /// items.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<u32>>>", optional))]
+    pub overlay_items: Vec<Option<u32>>,
     /// The diagnostic plots of the value, fetched one at a time with
     /// `Session::output_plot` (ADR 0043); listed for outputs of a finished
     /// run at the top level only.
@@ -2016,9 +2023,23 @@ impl Session {
             Value::Image(image) => Some(self.images.insert(image.clone())),
             _ => None,
         };
-        let (mut overlays, overlay_error) = match self.registry.overlays_of(value) {
-            Ok(overlays) => (overlays, None),
-            Err(error) => (Vec::new(), Some(error)),
+        let (mut overlays, overlay_items, overlay_error) = match self.registry.overlay_items(value)
+        {
+            Ok(drawn) => {
+                let items: Vec<Option<u32>> =
+                    drawn.iter().map(|(i, _)| i.map(|i| i as u32)).collect();
+                let items = if items.iter().any(Option::is_some) {
+                    items
+                } else {
+                    Vec::new()
+                };
+                (
+                    drawn.into_iter().map(|(_, o)| o).collect::<Vec<_>>(),
+                    items,
+                    None,
+                )
+            }
+            Err(error) => (Vec::new(), Vec::new(), Some(error)),
         };
         for raster in overlays.iter_mut().flat_map(|o| o.rasters.iter_mut()) {
             self.store_raster(raster);
@@ -2061,6 +2082,7 @@ impl Session {
             value: value.summary(),
             image,
             overlays,
+            overlay_items,
             plots: Vec::new(),
             overlay_error,
             placement,
@@ -2444,6 +2466,33 @@ impl Session {
         };
         tensor
             .window(index, offset, limit)
+            .map_err(|e| SessionError::Tensor {
+                code: e.code(),
+                message: e.to_string(),
+            })
+    }
+
+    /// The selection `index` of a tensor output of the last run as a
+    /// picture of at most `max_side` cells a side when two axes remain
+    /// (ADR 0059): only the selection is read, nothing is kept.
+    pub fn tensor_feature_map(
+        &self,
+        node: &NodeId,
+        port: &PortId,
+        index: &[usize],
+        max_side: usize,
+    ) -> Result<ov_core::FeatureMap, SessionError> {
+        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.clone(), port.clone())) else {
+            return Err(SessionError::Tensor {
+                code: "tensor-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` is not a tensor of the last run; results are \
+                     released when the next run finishes"
+                ),
+            });
+        };
+        tensor
+            .feature_map(index, max_side)
             .map_err(|e| SessionError::Tensor {
                 code: e.code(),
                 message: e.to_string(),

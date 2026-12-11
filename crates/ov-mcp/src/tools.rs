@@ -488,7 +488,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Inspect a tensor output",
             Permission::Read,
             true,
-            "A bounded look into a tensor output of one node of the last run: its summary, the leading axes fixed at `index` (a batch, a channel), statistics of what remains (min, max, mean, standard deviation, NaN and infinity counts) and at most `limit` elements (≤ 4096, default 16) from `offset` in C order. Never the whole tensor; a device tensor reports the bytes copied to read it.",
+            "A bounded look into a tensor output of one node of the last run: its summary, the leading axes fixed at `index` (a batch, a channel), statistics of what remains (min, max, mean, standard deviation, NaN and infinity counts), a 32-bin histogram of its finite elements, the strides and storage, and at most `limit` elements (≤ 4096, default 16) from `offset` in C order. With `map` (a side of at most 256 cells) and two axes left, also `feature_map`: the selection as block means for a picture (ADR 0059). Never the whole tensor; a device tensor reports the bytes copied to read it.",
             object(
                 json!({
                     "document": document(),
@@ -496,7 +496,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "port": {"type": "string"},
                     "index": {"type": "array", "items": {"type": "integer", "minimum": 0}},
                     "offset": {"type": "integer", "minimum": 0},
-                    "limit": {"type": "integer", "minimum": 0, "maximum": 4096}
+                    "limit": {"type": "integer", "minimum": 0, "maximum": 4096},
+                    "map": {"type": "integer", "minimum": 1, "maximum": 256}
                 }),
                 &["document", "node", "port"],
             ),

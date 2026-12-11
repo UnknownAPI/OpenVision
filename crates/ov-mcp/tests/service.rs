@@ -2205,6 +2205,51 @@ fn an_agent_inspects_saves_and_reloads_a_tensor() {
         (w["statistics"]["mean"].as_f64().unwrap() - red).abs() < 1e-6,
         "{window} {red}"
     );
+    // Histogram, strides and storage come with the window; a feature map
+    // when asked (ADR 0059): the 4 × 4 red channel as 2 × 2 block means.
+    assert_eq!(w["strides"], json!([48, 16, 4, 1]), "{window}");
+    assert_eq!(w["storage"], "host", "{window}");
+    assert_eq!(
+        w["histogram"]["counts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap())
+            .sum::<u64>(),
+        16
+    );
+    let mapped = call(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "index": [0, 0], "limit": 0, "map": 2}),
+    );
+    let map = &mapped["feature_map"];
+    assert_eq!(
+        (
+            map["rows"].as_u64(),
+            map["cols"].as_u64(),
+            map["block"].as_u64()
+        ),
+        (Some(2), Some(2), Some(2)),
+        "{mapped}"
+    );
+    let cells: f64 = map["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .sum();
+    assert!((cells / 4.0 - red).abs() < 1e-6, "{mapped}");
+    let flat = fail(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "index": [0], "map": 2}),
+    );
+    assert!(
+        flat.to_json().to_string().contains("invalid-index"),
+        "{}",
+        flat.to_json()
+    );
     let missing = fail(
         &mut s,
         "inspect_tensor",

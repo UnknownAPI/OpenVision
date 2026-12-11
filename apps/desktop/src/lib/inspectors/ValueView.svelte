@@ -8,9 +8,9 @@
   // type identifier takes precedence at any depth.
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
   import type { ValueSummary } from '$lib/bindings/ValueSummary';
-  import { typeInspectors } from '$lib/extensibility/registry';
+  import { listInspectors, typeInspectors } from '$lib/extensibility/registry';
   import { formatValue } from '$lib/format';
-  import { formatType, typeHead, type TypeMap } from '$lib/types';
+  import { formatType, typeArgs, typeHead, type TypeMap } from '$lib/types';
   import ValueView from './ValueView.svelte';
 
   let {
@@ -18,11 +18,14 @@
     types,
     image = null,
     depth = 0,
+    source = null,
   }: {
     value: ValueSummary;
     types: TypeMap;
     image?: ImageInfo | null;
     depth?: number;
+    /** The run value shown (node path and port), for linking to overlays. */
+    source?: string | null;
   } = $props();
 
   const structured = $derived(typeof value === 'object' && value !== null);
@@ -30,6 +33,13 @@
     typeof value === 'object' && value !== null && 'type' in value ? typeHead(value.type) : null,
   );
   const Custom = $derived(head === null ? undefined : typeInspectors.get(head));
+  /** A list inspector registered for the type of the list's items. */
+  const ListCustom = $derived.by(() => {
+    if (typeof value !== 'object' || value === null || !('kind' in value) || value.kind !== 'list') return undefined;
+    const item = typeArgs(value.type)[0];
+    const itemHead = item === undefined ? null : typeHead(item);
+    return itemHead === null ? undefined : listInspectors.get(itemHead);
+  });
   // Deep values start collapsed below the second level.
   let open = $state(true);
   $effect.pre(() => {
@@ -39,6 +49,8 @@
 
 {#if Custom}
   <Custom {value} {image} {types} />
+{:else if ListCustom && typeof value === 'object' && value !== null && 'kind' in value && value.kind === 'list'}
+  <ListCustom items={value.items} len={value.len} {types} source={depth === 0 ? source : null} />
 {:else if !structured}
   <span class="font-mono text-xs" data-testid="value-scalar">{formatValue(value, types)}</span>
 {:else if typeof value === 'object' && 'kind' in value}
