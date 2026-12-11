@@ -119,6 +119,14 @@ statically; a distributed binary carries their notices, docs/opencv.md):
 | quirc | from the vcpkg baseline | QR-code decoding inside OpenCV | ISC |
 | zlib | 1.4 | compression inside OpenCV's core | Zlib |
 
+Native library for AI inference (M6.5, not yet used by any crate; fetched
+explicitly by `native/onnxruntime/fetch.sh`, loaded at run time, never
+linked; docs/onnxruntime.md):
+
+| Library | Version | Why | Licence |
+| --- | --- | --- | --- |
+| ONNX Runtime (CPU, official release archives) | 1.32.0 | ONNX model inference behind the planned `openvision.onnx` backend | MIT; bundled third-party code listed in the archive's `ThirdPartyNotices.txt` |
+
 Frontend packages (`apps/desktop/package.json`):
 
 | Package | Why | Licence |

@@ -1,0 +1,40 @@
+{
+  "name": "onnxruntime",
+  "version": "1.32.0",
+  "licence": "MIT",
+  "source": "https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0",
+  "published": "2026-11-13",
+  "checksum_origin": "SHA-256 digests recorded by GitHub for the release assets (GitHub REST API, releases/tags/v1.32.0), copied here on 2026-12-11",
+  "archives": {
+    "windows-x64": {
+      "file": "onnxruntime-win-x64-1.32.0.zip",
+      "size": 96945131,
+      "sha256": "aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127",
+      "library": "lib/onnxruntime.dll"
+    },
+    "windows-arm64": {
+      "file": "onnxruntime-win-arm64-1.32.0.zip",
+      "size": 97544700,
+      "sha256": "5eacf4eb3bee0cc99e280ddef563c90c561de61b1e08809fe648922326e3ce50",
+      "library": "lib/onnxruntime.dll"
+    },
+    "linux-x64": {
+      "file": "onnxruntime-linux-x64-1.32.0.tgz",
+      "size": 13425244,
+      "sha256": "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503",
+      "library": "lib/libonnxruntime.so"
+    },
+    "linux-aarch64": {
+      "file": "onnxruntime-linux-aarch64-1.32.0.tgz",
+      "size": 11167120,
+      "sha256": "81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939",
+      "library": "lib/libonnxruntime.so"
+    },
+    "macos-arm64": {
+      "file": "onnxruntime-osx-arm64-1.32.0.tgz",
+      "size": 38721388,
+      "sha256": "8ddca23f532b9d4fbb279ba9b08dab6c0ac94fdc9aec2eb44a1db7049216c043",
+      "library": "lib/libonnxruntime.dylib"
+    }
+  }
+}
