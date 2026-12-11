@@ -3303,7 +3303,7 @@
             "type": "core.bool"
           },
           {
-            "description": "The outer boundary through boundary pixel centres, in order. A region of one or two pixels has no polygon through centres: its outline is the boundary of its pixel cells (a square, a 2 × 1 rectangle, two squares joined at a corner).",
+            "description": "The outer boundary through boundary pixel centres, in order. A region whose walk through centres encloses nothing (one or two pixels, a line one pixel wide) has no polygon there: its outline is the boundary of its pixel cells (a square, a rectangle; cells joined at a corner share that vertex twice).",
             "display_name": "Outline",
             "id": "outline",
             "type": "std.polygon"
@@ -3505,7 +3505,7 @@
           },
           {
             "default": null,
-            "description": "The outer boundary through boundary pixel centres, in order. A region of one or two pixels has no polygon through centres: its outline is the boundary of its pixel cells (a square, a 2 × 1 rectangle, two squares joined at a corner).",
+            "description": "The outer boundary through boundary pixel centres, in order. A region whose walk through centres encloses nothing (one or two pixels, a line one pixel wide) has no polygon there: its outline is the boundary of its pixel cells (a square, a rectangle; cells joined at a corner share that vertex twice).",
             "display_name": "Outline",
             "id": "outline",
             "type": "std.polygon"
@@ -20271,7 +20271,7 @@
           "type": "core.bool"
         },
         {
-          "description": "The outer boundary through boundary pixel centres, in order. A region of one or two pixels has no polygon through centres: its outline is the boundary of its pixel cells (a square, a 2 × 1 rectangle, two squares joined at a corner).",
+          "description": "The outer boundary through boundary pixel centres, in order. A region whose walk through centres encloses nothing (one or two pixels, a line one pixel wide) has no polygon there: its outline is the boundary of its pixel cells (a square, a rectangle; cells joined at a corner share that vertex twice).",
           "display_name": "Outline",
           "id": "outline",
           "type": "std.polygon"

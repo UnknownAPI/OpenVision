@@ -195,5 +195,10 @@ fn components_of_one_or_two_pixels_are_blobs_with_cell_outlines() {
     let out = run(dir, "one.pgm", &[]);
     let corners = vertices(&field(&items(&out["blobs"])[0], "outline"));
     assert_eq!(corners, [(2.0, 1.0), (3.0, 1.0), (3.0, 2.0), (2.0, 2.0)]);
+    // A line one pixel wide, of any length, is the rectangle of its cells,
+    // not a walk out and back through centres (zero area, repeated vertex).
+    let out = run(dir, "three.pgm", &[]);
+    let corners = vertices(&field(&items(&out["blobs"])[0], "outline"));
+    assert_eq!(corners, [(1.0, 2.0), (4.0, 2.0), (4.0, 3.0), (1.0, 3.0)]);
     std::fs::remove_dir_all(dir).ok();
 }

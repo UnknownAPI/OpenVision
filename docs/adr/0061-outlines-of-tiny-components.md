@@ -32,14 +32,25 @@ large area. `opencv.imgproc.find_contours` had the same defect.
 
 ## Decision
 
-Alternative 5. A component of one or two pixels gets as outline the
-boundary of its pixel cells in the frame: a square for one pixel, a
-2 × 1 or 1 × 2 rectangle for a pair sharing an edge, and for a diagonal
-pair (8-connectivity) the two squares joined at their shared corner
-(eight vertices, that corner twice). This is the component's exact
-extent; nothing is invented. Components of three or more pixels keep the
-outline through boundary pixel centres, unchanged, including thin lines
-(three collinear pixels walk out and back).
+Alternative 5. A component whose walk through boundary pixel centres
+encloses no area gets as outline the boundary of its pixel cells in the
+frame. These are one pixel, two, and any line one pixel wide, straight
+or diagonal: their walk goes out and back. The outline is a square for
+one pixel and a rectangle for a straight line. Cells joined only at a
+corner (8-connectivity: a diagonal pair, a diagonal line) are walked
+round together and the polygon is pinched at each shared corner: that
+vertex appears twice. This is the component's exact extent; nothing is
+invented. Any other component keeps the outline through boundary pixel
+centres, unchanged.
+
+The cell boundary is traced generally: the sides of cells with no cell
+across them, followed clockwise from the top side of the first cell,
+turning left where two cells meet at a corner only, then merged where
+they run straight.
+
+Amended after the showcase's verification of 75daafe: the first version
+covered one and two pixels only, and three collinear pixels still gave a
+zero-area walk with a repeated vertex.
 
 Pixel count, area, centroid, bounds, oriented bounds, intensity
 statistics and frame are unchanged. Contour area and perimeter are still
@@ -56,13 +67,28 @@ or two pixels (its own copy: extensions share no code).
 - Overlays draw a tiny region as its cells.
 - Regression tests: `crates/ov-cli/tests/tiny_components.rs` (through
   the engine, so the polygon invariant is checked): one pixel, pairs in
-  every direction for both connectivities, three collinear pixels,
+  every direction for both connectivities, three collinear pixels (a
+  1 × 3 rectangle),
   border pixels, noise around a block, `min_area` and rejected blobs, a
   mask resized to 10 × 10 source pixels per pixel (areas 100 and 200,
   outline in source pixels); `tiny_contours_have_the_outline_of_their_cells`
-  (ov-opencv); the showcase reproduction passes 4 of 4 (1 of 4 before).
+  (ov-opencv); `thin_components_have_the_outline_of_their_cells`
+  (ov-std: lines of 3 and 4, diagonal and anti-diagonal lines of 3, walks
+  that enclose area left alone). The showcase reproduction passed 4 of 4
+  (1 of 4 before); the showcase verified 10 of 10 independently
+  (2 of 10 before) on 75daafe.
+- On a mask placed in a larger frame (an anomaly map), `pixel_count`
+  counts mask cells while `area` is in the frame: 23 cells can be
+  4866 px². Both are correct; rules on size should use `area`.
 
 ## Open questions
+
+- A thin spike or a one-pixel bridge on a larger component makes the
+  walk through centres touch itself, although it encloses area. Such
+  outlines are valid polygons by the vertex rule but not simple; they
+  keep the walk, so results of existing workflows do not move. Tracing
+  cells for every component would make outlines uniform, but it would
+  shift every outline by half a pixel.
 
 - A component's outline mixes two conventions (centres from three
   pixels, cells below). A future outline type with an explicit

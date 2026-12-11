@@ -329,51 +329,88 @@ const DIRS: [(i32, i32); 8] = [
     (1, -1),
 ];
 
+/// The outline of the pixel cells of a component whose walk through
+/// pixel centres (its boundary pixels, `pixels`, in order) encloses no
+/// area: one pixel, two, a line one pixel wide in any direction, a thin
+/// branch (D1). Such a walk is no polygon (repeated vertices, zero
+/// area); the boundary of the cells is the component's exact extent and
+/// nothing is invented. In pixel-corner coordinates, clockwise on screen
+/// from the top left corner; cells joined only at a corner (8-connected)
+/// are walked round together, through that corner twice. `None` when the
+/// walk encloses area (it is then the outline).
+pub fn cell_outline(pixels: &[(i64, i64)]) -> Option<Vec<(f64, f64)>> {
+    use std::collections::{BTreeMap, BTreeSet};
+    let cells: BTreeSet<(i64, i64)> = pixels.iter().copied().collect();
+    // Twice the area of the walk through centres (integer: the centres
+    // are offset by the same half pixel). A clockwise walk round a
+    // component encloses none only when it goes out and back along a
+    // line of cells.
+    let mut walk = 0i64;
+    for i in 0..pixels.len() {
+        let (a, b) = (pixels[i], pixels[(i + 1) % pixels.len()]);
+        walk += a.0 * b.1 - b.0 * a.1;
+    }
+    if walk != 0 || cells.is_empty() {
+        return None;
+    }
+    // Directed cell sides with no cell across them, the cells on their
+    // right on screen (y down): clockwise around each cell.
+    let mut out: BTreeMap<(i64, i64), Vec<(i64, i64)>> = BTreeMap::new();
+    for &(x, y) in &cells {
+        let sides = [
+            ((x, y - 1), (x, y), (x + 1, y)),
+            ((x + 1, y), (x + 1, y), (x + 1, y + 1)),
+            ((x, y + 1), (x + 1, y + 1), (x, y + 1)),
+            ((x - 1, y), (x, y + 1), (x, y)),
+        ];
+        for (across, from, to) in sides {
+            if !cells.contains(&across) {
+                out.entry(from).or_default().push(to);
+            }
+        }
+    }
+    // From the top side of the first cell in scan order (always outer),
+    // follow the sides; where two cells meet at a corner only, turn left:
+    // the walk goes round both, through that corner twice.
+    let &(sx, sy) = cells.iter().min_by_key(|&&(x, y)| (y, x))?;
+    let start = ((sx, sy), (sx + 1, sy));
+    let mut used: BTreeSet<((i64, i64), (i64, i64))> = BTreeSet::new();
+    let mut corners = vec![start.0];
+    let (mut from, mut to) = start;
+    let limit = 4 * cells.len() + 4;
+    for _ in 0..limit {
+        used.insert((from, to));
+        let heading = (to.0 - from.0, to.1 - from.1);
+        let next = out.get(&to).and_then(|ends| {
+            ends.iter()
+                .filter(|&&e| !used.contains(&(to, e)) || (to, e) == start)
+                .min_by_key(|&&e| {
+                    let d = (e.0 - to.0, e.1 - to.1);
+                    heading.0 * d.1 - heading.1 * d.0
+                })
+                .copied()
+        })?;
+        if (to, next) == start {
+            break;
+        }
+        corners.push(to);
+        (from, to) = (to, next);
+    }
+    // Straight runs become one side.
+    let n = corners.len();
+    let kept: Vec<(f64, f64)> = (0..n)
+        .filter(|&i| {
+            let (p, c, q) = (corners[(i + n - 1) % n], corners[i], corners[(i + 1) % n]);
+            (c.0 - p.0) * (q.1 - c.1) - (c.1 - p.1) * (q.0 - c.0) != 0
+        })
+        .map(|i| (corners[i].0 as f64, corners[i].1 as f64))
+        .collect();
+    (kept.len() >= 3).then_some(kept)
+}
+
 /// The outer boundary of the region `label` that contains its first pixel
 /// in scan order (`start`), as boundary pixels in order (Moore-neighbour
 /// tracing with Jacob's stopping criterion), clockwise on screen.
-/// The outline of the pixel cells of a component of one or two pixels, in
-/// pixel-corner coordinates (D1): a square, a 2 × 1 or 1 × 2 rectangle,
-/// or for a diagonal pair the two squares joined at their shared corner
-/// (eight vertices, that corner twice). Such a component has fewer than
-/// three boundary pixels, so no polygon through pixel centres; the cells
-/// are its exact extent, nothing is invented. `None` for any other set.
-pub fn cell_outline(pixels: &[(i64, i64)]) -> Option<Vec<(f64, f64)>> {
-    let mut distinct: Vec<(i64, i64)> = pixels.to_vec();
-    distinct.sort_by_key(|&(x, y)| (y, x));
-    distinct.dedup();
-    let f = |v: &[(i64, i64)]| v.iter().map(|&(x, y)| (x as f64, y as f64)).collect();
-    match distinct[..] {
-        [(x, y)] => Some(f(&[(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)])),
-        [(x, y), (bx, by)] => match (bx - x, by - y) {
-            (1, 0) => Some(f(&[(x, y), (x + 2, y), (x + 2, y + 1), (x, y + 1)])),
-            (0, 1) => Some(f(&[(x, y), (x + 1, y), (x + 1, y + 2), (x, y + 2)])),
-            (1, 1) => Some(f(&[
-                (x, y),
-                (x + 1, y),
-                (x + 1, y + 1),
-                (x + 2, y + 1),
-                (x + 2, y + 2),
-                (x + 1, y + 2),
-                (x + 1, y + 1),
-                (x, y + 1),
-            ])),
-            (-1, 1) => Some(f(&[
-                (x, y),
-                (x + 1, y),
-                (x + 1, y + 1),
-                (x, y + 1),
-                (x, y + 2),
-                (x - 1, y + 2),
-                (x - 1, y + 1),
-                (x, y + 1),
-            ])),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
 fn trace_outer(labels: &Labels, label: i32, start: (u32, u32)) -> Vec<(u32, u32)> {
     let inside = |x: i32, y: i32| {
         x >= 0
@@ -520,7 +557,8 @@ pub struct Blob {
     pub holes: u32,
     pub touches_border: bool,
     /// The outer boundary: boundary pixel centres in the frame, in order;
-    /// for one or two pixels the boundary of their cells ([`cell_outline`]).
+    /// when that walk encloses no area (one or two pixels, a line one
+    /// pixel wide) the boundary of their cells ([`cell_outline`]).
     pub outline: Vec<Pt>,
     pub intensity: Option<Intensity>,
 }
@@ -727,8 +765,8 @@ pub fn analyze(
             .iter()
             .map(|&(x, y)| to_frame(f64::from(x) + 0.5, f64::from(y) + 0.5))
             .collect();
-        // One or two pixels have no polygon through centres: their outline
-        // is the boundary of their cells (D1).
+        // A walk that encloses nothing (one or two pixels, a line one pixel
+        // wide) is no polygon: the outline is the boundary of the cells (D1).
         let cells: Vec<(i64, i64)> = boundary
             .iter()
             .map(|&(x, y)| (i64::from(x), i64::from(y)))
@@ -1264,9 +1302,10 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
                 "outline",
                 "Outline",
                 POLYGON,
-                "The outer boundary through boundary pixel centres, in order. A region of one \
-                 or two pixels has no polygon through centres: its outline is the boundary of \
-                 its pixel cells (a square, a 2 × 1 rectangle, two squares joined at a corner).",
+                "The outer boundary through boundary pixel centres, in order. A region whose walk \
+                 through centres encloses nothing (one or two pixels, a line one pixel wide) has \
+                 no polygon there: its outline is the boundary of its pixel cells (a square, a \
+                 rectangle; cells joined at a corner share that vertex twice).",
             ),
             def(
                 "mean_intensity",
@@ -2108,6 +2147,66 @@ mod tests {
                 && !((x == 2 && y == 2) || (x == 3 && y == 3))
         });
         assert_eq!(one(&corner, Connectivity::Eight).holes, 2);
+    }
+
+    /// Components whose centre walk encloses nothing get the boundary of
+    /// their cells: a simple polygon (or, for cells joined at a corner,
+    /// one pinched there), never a walk out and back.
+    #[test]
+    fn thin_components_have_the_outline_of_their_cells() {
+        let f = |v: &[(i64, i64)]| -> Vec<(f64, f64)> {
+            v.iter().map(|&(x, y)| (x as f64, y as f64)).collect()
+        };
+        // The boundary walks Moore tracing gives: out and back.
+        assert_eq!(
+            cell_outline(&[(2, 1)]),
+            Some(f(&[(2, 1), (3, 1), (3, 2), (2, 2)]))
+        );
+        assert_eq!(
+            cell_outline(&[(1, 1), (2, 1), (3, 1), (2, 1)]),
+            Some(f(&[(1, 1), (4, 1), (4, 2), (1, 2)]))
+        );
+        assert_eq!(
+            cell_outline(&[(5, 0), (5, 1), (5, 2), (5, 3), (5, 2), (5, 1)]),
+            Some(f(&[(5, 0), (6, 0), (6, 4), (5, 4)]))
+        );
+        assert_eq!(
+            cell_outline(&[(0, 0), (1, 1), (2, 2), (1, 1)]),
+            Some(f(&[
+                (0, 0),
+                (1, 0),
+                (1, 1),
+                (2, 1),
+                (2, 2),
+                (3, 2),
+                (3, 3),
+                (2, 3),
+                (2, 2),
+                (1, 2),
+                (1, 1),
+                (0, 1)
+            ]))
+        );
+        assert_eq!(
+            cell_outline(&[(2, 0), (1, 1), (0, 2), (1, 1)]),
+            Some(f(&[
+                (2, 0),
+                (3, 0),
+                (3, 1),
+                (2, 1),
+                (2, 2),
+                (1, 2),
+                (1, 3),
+                (0, 3),
+                (0, 2),
+                (1, 2),
+                (1, 1),
+                (2, 1)
+            ]))
+        );
+        // A walk that encloses area is the outline itself.
+        assert_eq!(cell_outline(&[(0, 0), (1, 0), (1, 1)]), None);
+        assert_eq!(cell_outline(&[(0, 0), (1, 0), (1, 1), (0, 1)]), None);
     }
 
     #[test]
