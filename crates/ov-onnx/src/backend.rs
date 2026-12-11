@@ -541,7 +541,7 @@ impl InferenceBackend for OnnxBackend {
             quantized_models: true,
             remote: false,
             limitations: vec![
-                "CPU execution provider only (other providers: M6.5-J)".into(),
+                "CPU execution provider only: the ONNX Runtime package used has no other provider, and none is verified on hardware (ADR 0055)".into(),
                 "string, sequence, map and optional values are refused".into(),
                 "no custom-operator libraries are loaded".into(),
             ],
@@ -594,7 +594,7 @@ impl InferenceBackend for OnnxBackend {
                         memory_bytes: None,
                         available: false,
                         detail: "reported by ONNX Runtime; its execution provider is not \
-                                 enabled in this build (M6.5-J)"
+                                 enabled in this build (ADR 0055)"
                             .into(),
                     })
                 })

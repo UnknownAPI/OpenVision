@@ -13,6 +13,7 @@ pub mod force;
 pub mod histogram;
 pub mod journal;
 pub mod reference_backend;
+pub mod remote_loopback;
 pub mod shift;
 pub mod tolerance_file;
 

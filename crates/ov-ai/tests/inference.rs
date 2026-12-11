@@ -162,8 +162,9 @@ fn backends_are_discovered_with_devices_and_honest_descriptions() {
         .find(|r| r.description.id == "example.reference")
         .unwrap();
     assert!(r.availability.is_available());
-    assert_eq!(r.devices.len(), 2);
-    assert!(r.devices[0].available && !r.devices[1].available);
+    assert_eq!(r.devices.len(), 3);
+    assert!(r.devices[0].available && !r.devices[1].available && r.devices[2].available);
+
     assert!(
         r.description
             .description
@@ -646,4 +647,147 @@ fn the_model_function_tool_writes_one_port_per_tensor() {
         "pinned: {text}"
     );
     assert!(ov_ai::resource::model_function(&ov_core::serde_json::json!({"path": "p"})).is_err());
+}
+
+fn text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.to_string(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn policy(p: &'static str) -> Value {
+    Value::enumeration(
+        ov_core::TypeId::from_static("ai.device_policy"),
+        ov_core::VariantId::from_static(p),
+    )
+}
+
+#[test]
+fn device_policies_fall_back_only_where_allowed_and_say_why() {
+    let h = Harness::new(folder("policies"));
+    let model = h.model("affine.exmodel.json");
+    let x = floats(&[1, 3], vec![1.0, 2.0, 3.0]);
+    let scale = floats(&[3], vec![1.0, 1.0, 1.0]);
+    let run = |extra: &[(&'static str, Value)]| {
+        let mut all = vec![
+            ("model", model.clone()),
+            ("inputs", inputs(x.clone(), scale.clone())),
+        ];
+        all.extend_from_slice(extra);
+        h.run("ai.infer", &all)
+    };
+    // The default is the exact device, with nothing to report.
+    let out = run(&[]).unwrap();
+    assert_eq!(text(&out["requested"]), "exact cpu");
+    assert_eq!(text(&out["fallback"]), "");
+    // Preferring an unavailable device runs on the CPU and says why.
+    let out = run(&[
+        ("policy", policy("prefer")),
+        ("device", Value::from("example-accelerator:0")),
+    ])
+    .unwrap();
+    assert_eq!(text(&out["device"]), "cpu");
+    assert_eq!(text(&out["requested"]), "prefer example-accelerator:0");
+    assert!(text(&out["fallback"]).contains("`example-accelerator:0` is not available"));
+    // Automatic picks the available GPU; preparing on it fails, so the CPU
+    // runs it and the preparation error is the fallback.
+    let out = run(&[("policy", policy("automatic"))]).unwrap();
+    assert_eq!(text(&out["device"]), "cpu");
+    let fallback = text(&out["fallback"]);
+    assert!(
+        fallback.starts_with("preparing on `example-gpu:0` failed (prepare-failed)"),
+        "{fallback}"
+    );
+    assert_eq!(tensor_of(&out["outputs"], "total"), [7.5]);
+    // Strict policies never fall back.
+    let code = |extra: &[(&'static str, Value)]| run(extra).unwrap_err().code.unwrap_or_default();
+    assert_eq!(
+        code(&[("device", Value::from("example-gpu:0"))]),
+        "prepare-failed",
+        "exact: the preparation error, not a CPU run"
+    );
+    assert_eq!(
+        code(&[
+            ("policy", policy("provider")),
+            ("provider", Value::from("CUDAExecutionProvider"))
+        ]),
+        "device-unavailable"
+    );
+    let out = run(&[("policy", policy("cpu_only"))]).unwrap();
+    assert_eq!(
+        (text(&out["device"]), text(&out["fallback"])),
+        ("cpu".into(), "".into())
+    );
+}
+
+#[test]
+fn a_remote_backend_runs_a_referenced_model_through_the_contract() {
+    // Read the model as a local run would, then give a loopback server
+    // that same artifact: the client references it by checksum only.
+    let local = Harness::new(folder("remote"));
+    let model = local.model("affine.exmodel.json");
+    let artifact = model
+        .downcast_ref::<ov_ai::ModelValue>()
+        .unwrap()
+        .artifact
+        .clone();
+    let mut registry = registry();
+    registry
+        .load(&ov_ext_example::remote_loopback::RemoteLoopbackExtension {
+            models: vec![artifact],
+        })
+        .unwrap();
+    let h = Harness {
+        backends: registry.inference_backends(),
+        registry,
+        base: local.base.clone(),
+    };
+    let report = h
+        .backends
+        .reports()
+        .into_iter()
+        .find(|r| r.description.id == "example.remote_loopback")
+        .unwrap();
+    assert!(report.description.remote && report.availability.is_available());
+    assert_eq!(report.devices.len(), 3);
+    assert!(
+        report
+            .devices
+            .iter()
+            .all(|d| d.kind == ov_core::DeviceKind::Remote)
+    );
+    let x = floats(&[2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    let scale = floats(&[3], vec![1.0, 10.0, 100.0]);
+    let run = |backend: &str, extra: &[(&'static str, Value)]| {
+        let mut all = vec![
+            ("model", model.clone()),
+            ("inputs", inputs(x.clone(), scale.clone())),
+            ("backend", Value::from(backend)),
+        ];
+        all.extend_from_slice(extra);
+        h.run("ai.infer", &all)
+    };
+    let remote = run("example.remote_loopback", &[]).unwrap();
+    let here = run("example.reference", &[]).unwrap();
+    // The same numbers as the local run, worked out by hand.
+    assert_eq!(tensor_of(&remote["outputs"], "total"), [322.5, 655.5]);
+    assert_eq!(
+        tensor_of(&remote["outputs"], "y"),
+        tensor_of(&here["outputs"], "y")
+    );
+    assert_eq!(text(&remote["backend"]), "example.remote_loopback");
+    assert!(text_list(&remote["notes"])[0].contains("ran remotely"));
+    // Automatic never chooses a remote device: with only remote devices
+    // there is no local device to run on.
+    assert_eq!(
+        run(
+            "example.remote_loopback",
+            &[("policy", policy("automatic"))]
+        )
+        .unwrap_err()
+        .code
+        .as_deref(),
+        Some("device-unavailable")
+    );
 }

@@ -244,6 +244,71 @@ and its external data, each with its SHA-256.
     hand. Nothing is claimed about anomaly-detection quality, and no
     PatchCore, PaDiM or EfficientAD model is run.
 
+## Device selection and fallback (ADR 0055)
+
+- **Policies.** `ai.infer` takes a `policy`:
+  - `exact` (the default and the earlier behaviour): the named device, or
+    `device-unavailable`;
+  - `cpu_only`: the first available CPU device;
+  - `provider`: the first available device of the named execution
+    provider;
+  - `prefer`: the named device if usable, else the CPU;
+  - `automatic`: the first available GPU, then NPU, then other local
+    device, else the CPU. It never chooses a remote device.
+- **Fallback.** Only `prefer` and `automatic` fall back, also when
+  preparing a session on the chosen device fails. `requested` states the
+  policy, `device` where the model actually ran, and `fallback` why they
+  differ (empty when they do not).
+- **Accelerators.** None is verified in this repository.
+  - The ONNX Runtime package used is CPU-only. GPU and NPU devices that
+    ONNX Runtime reports are listed as unavailable.
+  - The example extension declares an always-unavailable accelerator and
+    a GPU that always fails to prepare, to test these paths.
+  - A GPU claim needs a GPU-enabled runtime, the hardware and a run with
+    reference outputs.
+
+## Precision (ADR 0055)
+
+Quantisation lives inside a model (QDQ or QLinear operators, with their
+scales and zero points as initialisers); OpenVision never quantises
+implicitly. `compare_precision` runs the constructed brightness
+classifier in f32 and with 8-bit activations (scale 0.05, zero point 0)
+on the same images, with values worked out by hand and checked by ONNX
+Runtime 1.32.0 on the CPU (Windows 11 local, 2026-12-11; CI job `ONNX
+Runtime`):
+
+| Image | f32 mean | f32 score (dark) | 8-bit mean | 8-bit score (dark) | Difference | Label |
+| --- | --- | --- | --- | --- | --- | --- |
+| `parts.pgm` | 0.215686 | 0.967052 | 0.233333 | 0.959303 | 0.007749 | dark, both |
+| `defect.pgm` | 0.226307 | 0.962584 | 0.243750 | 0.953904 | 0.008680 | dark, both |
+
+What this shows and what it does not:
+
+- **Shown.** The difference comes from the 8-bit rounding of the pixels
+  (20/255 → 0.10, 230/255 → 0.90), not from the runtime.
+- **Not measured.** Latency and memory are not measured here (M6.5-M).
+- **Not known.** A trained model's sensitivity to quantisation is not
+  known from this.
+- **Earlier evidence.** f16 tensors are run by `half_double` in the
+  runtime tests.
+
+## Remote backends (ADR 0055)
+
+- **The contract.** `ov_core::inference::remote` defines it:
+  - binary messages (a JSON header and `.npy` tensors);
+  - a `RemoteTransport` that the host supplies;
+  - `RemoteBackend`, which needs an explicit `RemoteConfig`: an endpoint,
+    a credential *name*, a timeout, size limits and a data-sharing
+    acknowledgement;
+  - `RemoteServer`, a reference server answering from any local backend.
+- **Models.** They are referenced by checksum and never uploaded.
+- **Failures.** They have stable `remote-*` codes, and nothing selects
+  another backend after one.
+- **Verification.** The example extension serves its reference backend
+  over a loopback transport, run through `ai.infer`.
+- **Not covered.** No network transport and no production service exist,
+  and nothing registers a remote backend by itself.
+
 ## Keypoints, embeddings and text (ADR 0054)
 
 - **`ai.keypoints.decode`** reads heatmaps `[K, H, W]` or points

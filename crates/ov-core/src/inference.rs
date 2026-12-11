@@ -8,7 +8,7 @@ use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cancel::CancellationToken;
 use crate::tensor::{ElementType, Tensor};
@@ -36,6 +36,8 @@ impl fmt::Display for InferenceError {
 }
 
 impl std::error::Error for InferenceError {}
+
+pub mod remote;
 
 /// A model format a backend reads.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -88,7 +90,7 @@ impl Availability {
 
 /// The kind of a device.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeviceKind {
     Cpu,
@@ -100,7 +102,7 @@ pub enum DeviceKind {
 
 /// A device a backend can run on.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceDescription {
     /// Stable within the backend (`cpu`, `cuda:0`).
     pub id: String,
@@ -121,7 +123,7 @@ pub struct DeviceDescription {
 
 /// One dimension of a tensor in a model's schema.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Dim {
     Fixed(#[cfg_attr(feature = "ts", ts(type = "number"))] u64),
@@ -143,7 +145,7 @@ impl fmt::Display for Dim {
 
 /// A named model input or output.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TensorSpec {
     pub name: String,
     /// `None` when the model uses a type tensors cannot hold; the detail
@@ -154,7 +156,7 @@ pub struct TensorSpec {
     pub unsupported: Option<String>,
     /// `None` when the rank is unknown.
     pub shape: Option<Vec<Dim>>,
-    #[serde(skip_serializing_if = "String::is_empty")]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
 }
 
@@ -193,7 +195,7 @@ impl TensorSpec {
 
 /// What a model takes and gives, with what the backend read about it.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelSchema {
     pub inputs: Vec<TensorSpec>,
     pub outputs: Vec<TensorSpec>,
@@ -618,6 +620,167 @@ impl InferenceBackends {
     }
 }
 
+/// How a device is chosen among a backend's devices (ADR 0055).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DevicePolicy {
+    /// That device or `device-unavailable`.
+    Exact(String),
+    /// The first available CPU device.
+    CpuOnly,
+    /// The first available device of that execution provider.
+    Provider(String),
+    /// That device if available, else the first available CPU device,
+    /// with the reason recorded.
+    Prefer(String),
+    /// The first available GPU, then NPU, then other device in the
+    /// backend's order, else the first available CPU device. Never a
+    /// remote device.
+    Automatic,
+}
+
+impl DevicePolicy {
+    /// Whether the CPU may stand in when the choice cannot be used.
+    pub fn allows_fallback(&self) -> bool {
+        matches!(self, DevicePolicy::Prefer(_) | DevicePolicy::Automatic)
+    }
+
+    /// The policy in words (`prefer cuda:0`).
+    pub fn describe(&self) -> String {
+        match self {
+            DevicePolicy::Exact(d) => format!("exact {d}"),
+            DevicePolicy::CpuOnly => "cpu only".into(),
+            DevicePolicy::Provider(p) => format!("provider {p}"),
+            DevicePolicy::Prefer(d) => format!("prefer {d}"),
+            DevicePolicy::Automatic => "automatic".into(),
+        }
+    }
+}
+
+/// What [`choose_device`] decided, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceChoice {
+    /// The policy in words.
+    pub requested: String,
+    /// The device chosen.
+    pub device: String,
+    /// Why the requested device is not the one chosen; `None` when it is.
+    pub fallback: Option<String>,
+    /// Devices passed over, each with the reason.
+    pub passed_over: Vec<String>,
+}
+
+fn unavailable(device: &DeviceDescription) -> String {
+    if device.detail.is_empty() {
+        format!("`{}` is not available", device.id)
+    } else {
+        format!("`{}` is not available: {}", device.id, device.detail)
+    }
+}
+
+/// Applies a policy to a backend's devices, in the backend's order.
+/// Fails with `device-unavailable` when the policy cannot be met; only
+/// [`DevicePolicy::Prefer`] and [`DevicePolicy::Automatic`] fall back.
+pub fn choose_device(
+    devices: &[DeviceDescription],
+    policy: &DevicePolicy,
+) -> Result<DeviceChoice, InferenceError> {
+    let requested = policy.describe();
+    let listed = || {
+        devices
+            .iter()
+            .map(|d| format!("`{}`", d.id))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let passed_over = |chosen: &str| {
+        devices
+            .iter()
+            .filter(|d| d.id != chosen)
+            .map(|d| {
+                if d.available {
+                    format!("`{}`: not selected by the policy", d.id)
+                } else {
+                    unavailable(d)
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    let cpu = || {
+        devices
+            .iter()
+            .find(|d| d.available && d.kind == DeviceKind::Cpu)
+    };
+    let choice = |device: &DeviceDescription, fallback: Option<String>| DeviceChoice {
+        requested: requested.clone(),
+        device: device.id.clone(),
+        fallback,
+        passed_over: passed_over(&device.id),
+    };
+    let fail = |message: String| Err(InferenceError::new("device-unavailable", message));
+    match policy {
+        DevicePolicy::Exact(id) => match devices.iter().find(|d| &d.id == id) {
+            Some(d) if d.available => Ok(choice(d, None)),
+            Some(d) => fail(format!(
+                "{} (policy {requested}: no fallback)",
+                unavailable(d)
+            )),
+            None => fail(format!("no device `{id}`; the backend has {}", listed())),
+        },
+        DevicePolicy::CpuOnly => match cpu() {
+            Some(d) => Ok(choice(d, None)),
+            None => fail(format!("no available CPU device among {}", listed())),
+        },
+        DevicePolicy::Provider(p) => {
+            match devices
+                .iter()
+                .find(|d| d.available && d.provider.as_deref() == Some(p.as_str()))
+            {
+                Some(d) => Ok(choice(d, None)),
+                None => fail(format!(
+                    "no available device of provider `{p}` (policy {requested}: no fallback); \
+                     the backend has {}",
+                    listed()
+                )),
+            }
+        }
+        DevicePolicy::Prefer(id) => match devices.iter().find(|d| &d.id == id) {
+            Some(d) if d.available => Ok(choice(d, None)),
+            other => {
+                let reason = match other {
+                    Some(d) => unavailable(d),
+                    None => format!("no device `{id}`"),
+                };
+                match cpu() {
+                    Some(c) => Ok(choice(c, Some(reason))),
+                    None => fail(format!(
+                        "{reason}, and no available CPU device to fall back to"
+                    )),
+                }
+            }
+        },
+        DevicePolicy::Automatic => {
+            for kind in [DeviceKind::Gpu, DeviceKind::Npu, DeviceKind::Other] {
+                if let Some(d) = devices.iter().find(|d| d.available && d.kind == kind) {
+                    return Ok(choice(d, None));
+                }
+            }
+            let accelerators: Vec<String> = devices
+                .iter()
+                .filter(|d| !matches!(d.kind, DeviceKind::Cpu | DeviceKind::Remote))
+                .map(unavailable)
+                .collect();
+            match cpu() {
+                Some(c) => Ok(choice(
+                    c,
+                    (!accelerators.is_empty())
+                        .then(|| format!("no accelerator available: {}", accelerators.join("; "))),
+                )),
+                None => fail(format!("no available local device among {}", listed())),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -736,5 +899,73 @@ mod tests {
             alone.companion("w.bin").unwrap_err().code,
             "external-data-refused"
         );
+    }
+
+    fn device(id: &str, kind: DeviceKind, provider: &str, available: bool) -> DeviceDescription {
+        DeviceDescription {
+            id: id.into(),
+            kind,
+            name: id.into(),
+            provider: Some(provider.into()),
+            memory_bytes: None,
+            available,
+            detail: if available {
+                String::new()
+            } else {
+                "no driver".into()
+            },
+        }
+    }
+
+    #[test]
+    fn device_policies_choose_by_documented_rules_and_report_fallbacks() {
+        let devices = [
+            device("cpu", DeviceKind::Cpu, "CPU", true),
+            device("cuda:0", DeviceKind::Gpu, "CUDA", false),
+            device("npu:0", DeviceKind::Npu, "NPU", true),
+            device("remote:0", DeviceKind::Remote, "R", true),
+        ];
+        let pick = |p: DevicePolicy| choose_device(&devices, &p);
+        // Exact and provider are strict: no silent fallback.
+        let e = pick(DevicePolicy::Exact("cuda:0".into())).unwrap_err();
+        assert_eq!(e.code, "device-unavailable");
+        assert!(e.message.contains("no driver") && e.message.contains("no fallback"));
+        assert_eq!(
+            pick(DevicePolicy::Provider("CUDA".into()))
+                .unwrap_err()
+                .code,
+            "device-unavailable"
+        );
+        assert_eq!(
+            pick(DevicePolicy::Provider("NPU".into())).unwrap().device,
+            "npu:0"
+        );
+        assert_eq!(pick(DevicePolicy::CpuOnly).unwrap().device, "cpu");
+        // Prefer falls back to the CPU and says why.
+        let c = pick(DevicePolicy::Prefer("cuda:0".into())).unwrap();
+        assert_eq!(
+            (c.device.as_str(), c.requested.as_str()),
+            ("cpu", "prefer cuda:0")
+        );
+        assert!(
+            c.fallback
+                .unwrap()
+                .contains("`cuda:0` is not available: no driver")
+        );
+        assert!(
+            DevicePolicy::Prefer("x".into()).allows_fallback()
+                && !DevicePolicy::Exact("x".into()).allows_fallback()
+        );
+        // Automatic: the GPU is unavailable, so the NPU; never the remote device.
+        let c = pick(DevicePolicy::Automatic).unwrap();
+        assert_eq!((c.device.as_str(), c.fallback), ("npu:0", None));
+        assert!(c.passed_over.iter().any(|p| p.contains("cuda:0")));
+        let local = [devices[0].clone(), devices[1].clone(), devices[3].clone()];
+        let c = choose_device(&local, &DevicePolicy::Automatic).unwrap();
+        assert_eq!(c.device, "cpu");
+        assert!(c.fallback.unwrap().starts_with("no accelerator available"));
+        // A CPU-only backend: automatic is the CPU and nothing fell back.
+        let c = choose_device(&devices[..1], &DevicePolicy::Automatic).unwrap();
+        assert_eq!((c.device.as_str(), c.fallback), ("cpu", None));
     }
 }

@@ -207,6 +207,55 @@ pub fn brightness_classifier() -> Vec<u8> {
     )
 }
 
+/// [`brightness_classifier`] with 8-bit activations — **not trained**:
+/// the image is quantised to `uint8` with scale 0.05 and zero point 0
+/// (QuantizeLinear) and dequantised (DequantizeLinear) before the mean, so
+/// every pixel takes one of 0, 0.05, …, 1. The scale and zero point are
+/// initialisers of the model; nothing is quantised outside it. For the
+/// precision evaluation in `docs/inference.md` (ADR 0055).
+pub fn brightness_classifier_qdq() -> Vec<u8> {
+    model(
+        "brightness_classifier_qdq",
+        &[
+            node(
+                "QuantizeLinear",
+                &["image", "q_scale", "q_zero"],
+                &["q"],
+                &[],
+            ),
+            node(
+                "DequantizeLinear",
+                &["q", "q_scale", "q_zero"],
+                &["dq"],
+                &[],
+            ),
+            node(
+                "ReduceMean",
+                &["dq"],
+                &["mean"],
+                &[Attr::Ints("axes", vec![2, 3]), Attr::Int("keepdims", 1)],
+            ),
+            node("Reshape", &["mean", "flat"], &["m"], &[]),
+            node("MatMul", &["m", "weights"], &["weighted"], &[]),
+            node("Add", &["weighted", "bias"], &["logits"], &[]),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+        )],
+        &[value_info("logits", dtype::FLOAT, &[D::N(1), D::N(3)])],
+        &[
+            initializer("q_scale", dtype::FLOAT, &[], &f32s(&[0.05])),
+            initializer("q_zero", dtype::UINT8, &[], &[0u8]),
+            initializer("flat", dtype::INT64, &[2], &i64s(&[1, 1])),
+            initializer("weights", dtype::FLOAT, &[1, 3], &f32s(&[-12.0, 0.0, 12.0])),
+            initializer("bias", dtype::FLOAT, &[3], &f32s(&[6.0, 0.0, -6.0])),
+        ],
+        17,
+    )
+}
+
 /// The image mean two ways, for diagnosing a runtime: `global` by
 /// GlobalAveragePool and `reduced` by ReduceMean over the spatial axes,
 /// both `[1, 1, 1, 1]`. Input `image` f32 `[1, 1, height, width]`.
@@ -474,6 +523,10 @@ pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
         ("affine_bias.bin", bias),
         ("mixed_types.onnx", mixed_types()),
         ("brightness_classifier.onnx", brightness_classifier()),
+        (
+            "brightness_classifier_qdq.onnx",
+            brightness_classifier_qdq(),
+        ),
         ("window_detector.onnx", window_detector()),
         ("brightness_segmenter.onnx", brightness_segmenter()),
         ("cell_means.onnx", cell_means()),

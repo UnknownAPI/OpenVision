@@ -43,9 +43,10 @@ pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };
 pub use inference::{
-    Availability, BackendDescription, BackendReport, Cancellation, DeviceDescription, DeviceKind,
-    Dim, ExecutionInfo, InferenceBackend, InferenceBackends, InferenceError, InferenceSession,
-    ModelArtifact, ModelFormatSupport, ModelSchema, RegisteredBackend, SessionOptions, TensorSpec,
+    Availability, BackendDescription, BackendReport, Cancellation, DeviceChoice, DeviceDescription,
+    DeviceKind, DevicePolicy, Dim, ExecutionInfo, InferenceBackend, InferenceBackends,
+    InferenceError, InferenceSession, ModelArtifact, ModelFormatSupport, ModelSchema,
+    RegisteredBackend, SessionOptions, TensorSpec, choose_device,
 };
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,

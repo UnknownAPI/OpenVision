@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to I done headless; see the table).
+6.5 (M6.5-A to J done headless; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -226,11 +226,17 @@ Done so far:
   (`keypoint_heatmaps`) with `locate_marks` (pose from two keypoints) and
   `match_parts` (nearest labelled embedding). OCR is checked only on
   hand-made scores.
+- **M6.5-J, devices, precision, remote** (ADR 0055, SDK 0.9.0): device
+  policies and observable fallback in `ai.infer`; `compare_precision`
+  (f32 vs 8-bit activations); the remote contract
+  (`ov_core::inference::remote`) over a loopback in the example
+  extension. No accelerator verified (CPU-only runtime package).
 
 Next, in order:
-1. M6.5-J: hardware and backend selection policies, quantisation
-   evaluation, remote-backend contract.
-2. M6.5-K: desktop AI UI (model resources, maps and keypoints overlays).
+1. M6.5-K: desktop AI UI (model management, tensor inspection, result
+   inspectors, maps and keypoint overlays), CLI and MCP inference.
+2. M6.5-L: hybrid demonstrations (AI localisation + classical
+   measurement, OpenCV + AI in one workflow).
 
 Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
 with ONNX Runtime 1.32.0 (found in CI; ReduceMean is right). The

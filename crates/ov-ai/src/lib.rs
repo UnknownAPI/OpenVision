@@ -8,13 +8,13 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ov_core::inference::{CompanionReader, is_plain_file_name};
+use ov_core::inference::{CompanionReader, DevicePolicy, choose_device, is_plain_file_name};
 use ov_core::{
-    Capabilities, CustomValue, Dim, ExecContext, Extension, ExtensionId, ExtensionManifest,
-    FieldDefinition, FieldId, InferenceError, InferenceSession, InputDefinition, Literal,
-    ModelArtifact, Node, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PortId,
+    Capabilities, CustomValue, DeviceKind, Dim, EnumVariant, ExecContext, Extension, ExtensionId,
+    ExtensionManifest, FieldDefinition, FieldId, InferenceError, InferenceSession, InputDefinition,
+    Literal, ModelArtifact, Node, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PortId,
     Registrar, RegistryError, SDK_VERSION, SessionOptions, Tensor, TensorSpec, Type,
-    TypeDefinition, TypeId, Value, Version, core_types, stateless,
+    TypeDefinition, TypeId, Value, VariantId, Version, core_types, stateless,
 };
 
 /// A model as read from its file (`ModelArtifact`).
@@ -31,6 +31,8 @@ pub const MAX_MODEL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_COMPANION_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// Prepared sessions one inference node keeps (least recently used out).
 pub const SESSION_CACHE: usize = 4;
+/// How `ai.infer` chooses a device (ADR 0055).
+pub const DEVICE_POLICY: TypeId = TypeId::from_static("ai.device_policy");
 
 pub mod anomaly;
 pub mod post;
@@ -442,6 +444,17 @@ struct Infer {
 }
 
 impl Infer {
+    fn has(&self, key: &SessionKey) -> bool {
+        self.sessions.iter().any(|(k, _)| k == key)
+    }
+
+    fn insert(&mut self, key: SessionKey, session: Box<dyn InferenceSession>) {
+        if self.sessions.len() >= SESSION_CACHE {
+            self.sessions.remove(0);
+        }
+        self.sessions.push((key, session));
+    }
+
     fn session(
         &mut self,
         key: SessionKey,
@@ -483,31 +496,26 @@ impl Node for Infer {
             .clone();
         let backend = chosen.backend.clone();
         let id = chosen.description.id.clone();
-        // The device must exist and be usable: nothing falls back silently.
+        // The device comes from the policy; only `prefer` and `automatic`
+        // fall back, and the reason is an output (ADR 0055).
+        let provider: Arc<str> = ctx.input("provider")?;
+        let policy = match ctx.input_variant("policy")? {
+            "cpu_only" => DevicePolicy::CpuOnly,
+            "provider" => DevicePolicy::Provider(provider.to_string()),
+            "prefer" => DevicePolicy::Prefer(device.to_string()),
+            "automatic" => DevicePolicy::Automatic,
+            _ => DevicePolicy::Exact(device.to_string()),
+        };
         let devices =
             ov_core::inference::contained("devices", || backend.devices()).map_err(ierr)?;
-        match devices.iter().find(|d| d.id == device.as_ref()) {
-            Some(d) if d.available => {}
-            Some(d) => {
-                return Err(ierr(InferenceError::new(
-                    "device-unavailable",
-                    format!("device `{device}` of `{id}` is not available: {}", d.detail),
-                )));
-            }
-            None => {
-                return Err(ierr(InferenceError::new(
-                    "device-unavailable",
-                    format!(
-                        "`{id}` has no device `{device}`; it has {}",
-                        devices
-                            .iter()
-                            .map(|d| format!("`{}`", d.id))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                )));
-            }
-        }
+        let choice = choose_device(&devices, &policy).map_err(|e| {
+            ierr(InferenceError::new(
+                e.code,
+                format!("`{id}`: {}", e.message),
+            ))
+        })?;
+        let mut fallback = choice.fallback.clone();
+        let device = choice.device.clone();
         let options = SessionOptions {
             device: device.to_string(),
             threads,
@@ -522,11 +530,41 @@ impl Node for Infer {
         if ctx.is_cancelled() {
             return Err(NodeError::cancelled());
         }
+        let prepare = |options: &SessionOptions| {
+            ov_core::inference::contained("prepare", || backend.prepare(&model, options))
+                .and_then(|r| r)
+        };
+        let cpu = devices
+            .iter()
+            .find(|d| d.available && d.kind == DeviceKind::Cpu)
+            .map(|d| d.id.clone());
+        let retry_on_cpu = policy.allows_fallback() && cpu.as_deref().is_some_and(|c| c != device);
+        let key = if retry_on_cpu && !self.has(&key) {
+            match prepare(&options) {
+                Ok(session) => {
+                    self.insert(key.clone(), session);
+                    key
+                }
+                Err(e) => {
+                    fallback = Some(format!(
+                        "preparing on `{device}` failed ({}): {}",
+                        e.code, e.message
+                    ));
+                    SessionKey {
+                        options: SessionOptions {
+                            device: cpu.clone().unwrap_or_default(),
+                            ..options.clone()
+                        },
+                        ..key
+                    }
+                }
+            }
+        } else {
+            key
+        };
+        let session_options = key.options.clone();
         let session = self
-            .session(key, || {
-                ov_core::inference::contained("prepare", || backend.prepare(&model, &options))
-                    .and_then(|r| r)
-            })
+            .session(key, || prepare(&session_options))
             .map_err(ierr)?;
         // A model resource records the schema it was validated with; a
         // backend that reads it differently now is not silently accepted.
@@ -566,7 +604,9 @@ impl Node for Infer {
         let notes = execution.notes.into_iter().map(Value::from).collect();
         let notes = Value::list(core_types::STRING.into(), notes)
             .map_err(|e| NodeError::internal(e.to_string()))?;
-        ctx.set_output("notes", notes)
+        ctx.set_output("notes", notes)?;
+        ctx.set_output("requested", Value::from(choice.requested))?;
+        ctx.set_output("fallback", Value::from(fallback.unwrap_or_default()))
     }
 
     fn reset(&mut self) {
@@ -647,6 +687,21 @@ impl Extension for AiExtension {
         segment::register(r)?;
         anomaly::register(r);
         vision::register(r)?;
+        let variant = |id: &'static str, d: &str| {
+            EnumVariant::new(VariantId::from_static(id), id).with_description(d)
+        };
+        r.register_type(TypeDefinition::enumeration(
+            DEVICE_POLICY,
+            "Device Policy",
+            "How a device is chosen among a backend's devices; only `prefer` and `automatic` fall back, and say why.",
+            vec![
+                variant("exact", "The named device, or the run is invalid."),
+                variant("cpu_only", "The first available CPU device."),
+                variant("provider", "The first available device of the named execution provider, or the run is invalid."),
+                variant("prefer", "The named device if available (and preparable), else the CPU."),
+                variant("automatic", "The first available GPU, then NPU, then other local device, else the CPU; never a remote device."),
+            ],
+        ));
         r.register_type(spec);
 
         let input = |id: &'static str, name: &str, ty: Type, description: &str| {
@@ -825,8 +880,12 @@ impl Extension for AiExtension {
                     "Runs a model on named input tensors with an inference backend. The \
                      inputs are checked against the model's schema before it runs (names, \
                      element types, ranks, fixed and symbolic dimensions) and the outputs \
-                     after; the device must exist and be available (`device-unavailable`, \
-                     nothing falls back). Prepared sessions are kept across runs (four per \
+                     after. The device comes from Policy (ADR 0055): `exact` (Device, or \
+                     `device-unavailable`), `cpu_only`, `provider` (the first available \
+                     device of Provider), `prefer` (Device, else the CPU) or `automatic` (the \
+                     first available GPU, NPU or other local device, else the CPU). Only \
+                     `prefer` and `automatic` fall back, also when preparing on the chosen \
+                     device fails, and Fallback says why. Prepared sessions are kept across runs (four per \
                      node, least recently used out). A failure is an invalid run, never \
                      empty outputs.",
                 )
@@ -839,6 +898,14 @@ impl Extension for AiExtension {
                         .with_default(Literal::String("cpu".into())),
                 )
                 .with_input(
+                    input("policy", "Policy", DEVICE_POLICY.into(), "How the device is chosen.")
+                        .with_default(Literal::String("exact".into())),
+                )
+                .with_input(
+                    input("provider", "Provider", text(), "The execution provider, for the `provider` policy.")
+                        .with_default(Literal::String(String::new())),
+                )
+                .with_input(
                     input("threads", "Threads", core_types::INT.into(), "Threads for one inference; 0: the backend's choice.")
                         .with_default(Literal::Int(0)),
                 )
@@ -846,7 +913,9 @@ impl Extension for AiExtension {
                 .with_output(output("backend", "Backend", text(), "The backend that ran it."))
                 .with_output(output("device", "Device", text(), "The device it actually ran on."))
                 .with_output(output("provider", "Provider", text(), "The execution provider, where the backend has one."))
-                .with_output(output("notes", "Notes", Type::list(text()), "What the backend can say about how it ran (placement, fallbacks); never more than it knows.")),
+                .with_output(output("notes", "Notes", Type::list(text()), "What the backend can say about how it ran (placement, fallbacks); never more than it knows."))
+                .with_output(output("requested", "Requested", text(), "The policy, in words (`prefer cuda:0`)."))
+                .with_output(output("fallback", "Fallback", text(), "Why the device differs from the one requested; empty when it does not.")),
             Arc::new(|| Ok(Box::new(Infer::default()) as Box<dyn Node>)),
         );
         Ok(())

@@ -325,7 +325,9 @@ impl InferenceSession for Session {
 }
 
 /// The backend. `example-accelerator:0` is declared and never available,
-/// so device selection has a case that must fail.
+/// so device selection has a case that must fail; `example-gpu:0` is
+/// declared available but preparing on it always fails, so a fallback at
+/// preparation has a case too (ADR 0055).
 pub struct ReferenceBackend;
 
 impl InferenceBackend for ReferenceBackend {
@@ -380,6 +382,17 @@ impl InferenceBackend for ReferenceBackend {
                 available: false,
                 detail: "no such hardware exists; declared to exercise device selection".into(),
             },
+            DeviceDescription {
+                id: "example-gpu:0".into(),
+                kind: DeviceKind::Gpu,
+                name: "Example GPU".into(),
+                provider: Some("ExampleGpuProvider".into()),
+                memory_bytes: None,
+                available: true,
+                detail: "no such hardware exists; declared available, but preparing a session \
+                         on it always fails, to exercise fallback at preparation"
+                    .into(),
+            },
         ]
     }
 
@@ -392,6 +405,12 @@ impl InferenceBackend for ReferenceBackend {
         model: &ModelArtifact,
         options: &SessionOptions,
     ) -> Result<Box<dyn InferenceSession>, InferenceError> {
+        if options.device == "example-gpu:0" {
+            return Err(InferenceError::new(
+                "prepare-failed",
+                "the example GPU never prepares a session (declared to exercise fallback)",
+            ));
+        }
         if options.device != "cpu" {
             return Err(InferenceError::new(
                 "device-unavailable",

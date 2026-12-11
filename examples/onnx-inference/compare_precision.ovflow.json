@@ -1,0 +1,276 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Compare Precision",
+  "description": "The constructed brightness classifier in f32 and with 8-bit activations (QuantizeLinear and DequantizeLinear inside the model, scale 0.05, zero point 0), run by ONNX Runtime on the same image: both labels and scores are outputs, so the difference is measured, not assumed (ADR 0055). Neither model is trained.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image.",
+      "default": "parts.pgm"
+    }
+  },
+  "outputs": {
+    "label_f32": {
+      "type": "core.string",
+      "description": "Label of the f32 model.",
+      "source": {
+        "node": "f32_classify",
+        "port": "label"
+      }
+    },
+    "score_f32": {
+      "type": "core.float",
+      "description": "Its softmax score.",
+      "source": {
+        "node": "f32_classify",
+        "port": "score"
+      }
+    },
+    "label_q8": {
+      "type": "core.string",
+      "description": "Label with 8-bit activations.",
+      "source": {
+        "node": "q8_classify",
+        "port": "label"
+      }
+    },
+    "score_q8": {
+      "type": "core.float",
+      "description": "Its softmax score.",
+      "source": {
+        "node": "q8_classify",
+        "port": "score"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "f32_model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "brightness_classifier.onnx"
+        }
+      }
+    },
+    "f32_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "f32_model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "f32_logits": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "f32_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "f32_classify": {
+      "type": "ai.classify",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "f32_logits",
+            "port": "tensor"
+          }
+        },
+        "labels": {
+          "const": [
+            "dark",
+            "medium",
+            "bright"
+          ]
+        },
+        "activation": {
+          "const": "softmax"
+        }
+      }
+    },
+    "q8_model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "brightness_classifier_qdq.onnx"
+        }
+      }
+    },
+    "q8_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "q8_model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "q8_logits": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "q8_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "q8_classify": {
+      "type": "ai.classify",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "q8_logits",
+            "port": "tensor"
+          }
+        },
+        "labels": {
+          "const": [
+            "dark",
+            "medium",
+            "bright"
+          ]
+        },
+        "activation": {
+          "const": "softmax"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.classify",
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.image.load",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}
