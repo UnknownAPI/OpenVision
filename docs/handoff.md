@@ -158,7 +158,7 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (32 rows updated: M6.5-A and M6.5-B done headless, ONNX Runtime acquisition partial).
+6.5 (M6.5-A, B and C done headless; see the table).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -187,15 +187,32 @@ Done so far:
   fallback); `example.reference` backend in the example extension (not a
   neural network); `ov backends`, `Catalog::backends`, MCP kind
   `backends`; `examples/inference` (suite in CLAUDE.md and CI).
+- **M6.5-C, ONNX Runtime** (ADR 0048, docs/onnxruntime.md): crate `ov-onnx`
+  (`openvision.onnx`), `ort` =2.0.0-rc.15 with `load-dynamic` behind the
+  `runtime` feature (`--features onnx` on the applications); the library
+  from `OV_ONNXRUNTIME`, `ORT_DYLIB_PATH` or beside the executable; CPU
+  execution provider; external data read by OpenVision and handed over in
+  memory; cancellation through `RunOptions::terminate`; a dependency-free
+  protobuf reader and writer (`proto.rs`) and deterministic test models
+  (`fixtures.rs`, `examples/make_fixtures.rs`); `examples/onnx-inference`;
+  CI job `ONNX Runtime` on three platforms.
 
 Next, in order:
-1. ADR 0048 (ONNX Runtime through `ort` 2.0.0-rc.15 with `load-dynamic`,
-   no download at build or run time; library from a pinned, checksummed
-   manifest) and M6.5-C; then Linux and macOS archives through CI.
+1. Check the CI job `ONNX Runtime` on Linux and macOS and record it
+   (rows 9, 29, 76).
+2. M6.5-D: model resources (`ai.model` resource format with SHA-256,
+   versions, provenance, licence, pre- and postprocessing configuration,
+   labels), exact-version references, import and export, and a generated
+   typed function per model.
+3. M6.5-E: preprocessing with spatial provenance (resize, letterbox, crop,
+   ROI) and postprocessing (NMS, decoders).
 
-Unresolved for M6.5: `ort` is still a release candidate and targets ONNX
-Runtime 1.31 while 1.32.0 is the latest release; no Python on the
-development machine, so ONNX test graphs are written by a Rust tool.
+Unresolved for M6.5: `ort` is still a release candidate (built against
+API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime
+version without `unsafe`, so the backend reports "≥ 1.24" and the build
+commit. No Python on the development machine: ONNX test graphs are
+written by `ov_onnx::fixtures`; trained task models need another source
+(M6.5-F to I).
 
 ### Milestone 6 (merged): record of the work
 

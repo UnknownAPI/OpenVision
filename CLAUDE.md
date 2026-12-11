@@ -178,6 +178,15 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   application (`native` on `ov-opencv`); its scenarios `e2e/opencv.mjs`
   and `e2e/localization.mjs` are not part of `pnpm e2e`: run them with
   `pnpm e2e:opencv` (needs `cargo build -p ov-cli --features opencv`).
+- ONNX Runtime stays optional (ADR 0048, docs/onnxruntime.md): only
+  `ov-onnx` names it, through `ort` with `load-dynamic`; nothing native is
+  linked and nothing is downloaded at build or run time. Builds with it:
+  `native/onnxruntime/fetch.sh` once, `. native/onnxruntime/env.sh`, then
+  `--features onnx` on the application (`runtime` on `ov-onnx`); its suite
+  `examples/onnx-inference/onnx_inference.ovtest.json` and
+  `cargo test -p ov-onnx --features runtime` need that build. The test
+  models are generated (`cargo run -p ov-onnx --example make_fixtures`),
+  never edited by hand.
 - OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
   docs/opencv-node-generation.md); `src/generated.rs`,
   `tests/generated_nodes/cases.rs`, `coverage-report.json` and

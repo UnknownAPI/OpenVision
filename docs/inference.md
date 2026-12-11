@@ -2,9 +2,9 @@
 
 How workflows run models. Decision and alternatives:
 [ADR 0047](adr/0047-inference-backends.md). Tensors are described in
-[tensors.md](tensors.md). Implemented in M6.5-B with one backend: the
-example extension's reference interpreter, which is **not** a neural
-network. ONNX Runtime follows in M6.5-C.
+[tensors.md](tensors.md). Backends: the example extension's reference
+interpreter (M6.5-B, **not** a neural network) and ONNX Runtime
+(`openvision.onnx`, M6.5-C, ADR 0048, builds with `--features onnx`).
 
 ## Backends
 
@@ -86,6 +86,26 @@ A result that finishes after cancellation is discarded.
   limits above stop file escapes, not a malicious native runtime. Isolated
   workers remain possible behind the same contract.
 
+## ONNX Runtime
+
+- **Models and data.** Models are read as untrusted:
+  - the IR version, opsets and external-data locations are read from the
+    protobuf by OpenVision first;
+  - external data is read through the confined companion reader and
+    handed to ONNX Runtime in memory, so it never opens a file;
+  - no custom-operator library is ever loaded (`unsupported-operator`).
+- **Inputs and outputs.** Inputs are passed as views of the tensors'
+  buffers. Outputs are copied into new tensors.
+- **Cancellation** is `during_run`: a watcher calls `RunOptions::terminate`,
+  so a long run stops between kernels (tested: a run of 400 matrix
+  products stopped about 150 ms after cancellation).
+- **Device.** CPU execution provider only; other devices ONNX Runtime
+  reports are listed unavailable (M6.5-J).
+- **Example.** [`examples/onnx-inference`](../examples/onnx-inference)
+  runs Mul/Add/ReduceSum graphs, with the bias inline or in an
+  external-data file, and expects the same hand-computed totals as the
+  reference backend.
+
 ## Example
 
 [`examples/inference`](../examples/inference) runs
@@ -101,7 +121,9 @@ but unusable `example-accelerator:0`, and `model-not-found`.
 
 ## Not yet
 
-- **Real neural networks.** ONNX Runtime arrives in M6.5-C.
+- **Trained networks in the examples.** The ONNX examples are small
+  graphs written by a deterministic generator (`ov_onnx::fixtures`); task
+  models come with M6.5-F to I.
 - **Model resources and typed functions.** Versioned model resources and
   a generated typed function per model arrive in M6.5-D. Until then,
   workflows build tensor maps explicitly.

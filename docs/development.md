@@ -93,6 +93,8 @@ files opt out with a crate-level `allow`).
 | tokio (`rt-multi-thread`, `macros`, `io-std`, `sync`; `process`, `time` in tests) | mcp | async runtime that rmcp needs | MIT |
 | opencv 0.102 (optional, `native` feature; only `imgproc`) | opencv | Rust bindings to OpenCV, generated with libclang at build time | MIT |
 | rxing 0.9.4 (features qrcode, datamatrix, oned, decoders, encoders, multi_barcode_readers, encoding_rs) | codes | decoding QR, Data Matrix and 1D codes (ADR 0044) | Apache-2.0 |
+| ort =2.0.0-rc.15 (optional, `runtime` feature of ov-onnx; features `std`, `load-dynamic`, `api-24`, `half`; no default features, so nothing is downloaded) | onnx | Rust bindings to ONNX Runtime, loading the library at run time (ADR 0048); brings ort-sys (MIT OR Apache-2.0), libloading 0.9 (ISC), smallvec (MIT OR Apache-2.0), zerocopy (BSD-2-Clause OR Apache-2.0 OR MIT) | MIT OR Apache-2.0 |
+| half 2.1 (optional, with ort) | onnx | f16 and bf16 elements passed to and from ONNX Runtime | MIT OR Apache-2.0 |
 
 `ov-mcp` brings 55 crates that the CLI does not use, all under MIT,
 Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `Zlib OR Apache-2.0 OR
@@ -119,13 +121,13 @@ statically; a distributed binary carries their notices, docs/opencv.md):
 | quirc | from the vcpkg baseline | QR-code decoding inside OpenCV | ISC |
 | zlib | 1.4 | compression inside OpenCV's core | Zlib |
 
-Native library for AI inference (M6.5, not yet used by any crate; fetched
-explicitly by `native/onnxruntime/fetch.sh`, loaded at run time, never
-linked; docs/onnxruntime.md):
+Native library for AI inference (loaded at run time by `ov-onnx` with the
+`runtime` feature, never linked; fetched explicitly by
+`native/onnxruntime/fetch.sh`; docs/onnxruntime.md, ADR 0048):
 
 | Library | Version | Why | Licence |
 | --- | --- | --- | --- |
-| ONNX Runtime (CPU, official release archives) | 1.32.0 | ONNX model inference behind the planned `openvision.onnx` backend | MIT; bundled third-party code listed in the archive's `ThirdPartyNotices.txt` |
+| ONNX Runtime (CPU, official release archives) | 1.32.0 | ONNX model inference behind the `openvision.onnx` backend | MIT; bundled third-party code listed in the archive's `ThirdPartyNotices.txt` |
 
 Frontend packages (`apps/desktop/package.json`):
 

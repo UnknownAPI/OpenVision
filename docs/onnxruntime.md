@@ -1,8 +1,9 @@
 # ONNX Runtime: acquisition and verification
 
-Status (2026-12-11): the native library is **fetched and checked only**.
-No OpenVision crate loads or links it yet. The binding and the backend come
-with M6.5-C and ADR 0048 ([specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md), section 13).
+Status (2026-12-11, M6.5-C): `ov-onnx` loads the library at run time
+through `ort` (ADR 0048) in builds with `--features onnx`, and runs ONNX
+models on the CPU execution provider. Verified on Windows x64 locally;
+Linux x64 and macOS arm64 run in the CI job `ONNX Runtime`.
 
 ## What is pinned
 
@@ -58,9 +59,31 @@ native/onnxruntime/fetch.sh            # this platform; or pass e.g. linux-x64
   distribution ships the DLLs, `LICENSE` and `ThirdPartyNotices.txt`,
   not the symbols.
 
-Not yet verified: Linux, macOS, Windows arm64. Loading the library,
-running a model, and compatibility with the `ort` crate are also
-unverified: `ort` 2.0.0-rc.15 targets C API 31, while 1.32.0 provides 32.
+Loading and running through `ort` 2.0.0-rc.15 (built against API 24) is
+verified on Windows x64 (`crates/ov-onnx/tests/runtime.rs`). Linux and
+macOS through CI; Windows arm64 is not verified.
+
+## Building and running with ONNX Runtime
+
+```sh
+native/onnxruntime/fetch.sh
+. native/onnxruntime/env.sh                    # ORT_DYLIB_PATH
+cargo run -p ov-cli --features onnx -- backends
+cargo run -p ov-cli --features onnx -- test examples/onnx-inference/onnx_inference.ovtest.json
+cargo test -p ov-onnx --features runtime
+```
+
+- **Where the library is looked for.** In this order:
+  1. `OV_ONNXRUNTIME` (a full path);
+  2. `ORT_DYLIB_PATH`;
+  3. beside the executable.
+
+  There is never a search of `PATH` or the system library folders.
+- **Version.** `ort` refuses a library older than 1.24. It does not expose
+  the exact version without `unsafe`, so the backend reports "≥ 1.24" and
+  the build's commit (`fab30a4` for the pinned 1.32.0 archive).
+- **Without `--features onnx`.** The capability `onnxruntime` is declared
+  unavailable and an `.onnx` model gives `no-backend-for-format`.
 
 ## Alternatives kept open
 

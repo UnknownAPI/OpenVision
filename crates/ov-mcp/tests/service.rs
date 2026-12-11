@@ -29,6 +29,7 @@ fn workspace(name: &str) -> PathBuf {
         "industrial-inspection",
         "tensors",
         "inference",
+        "onnx-inference",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -2245,4 +2246,37 @@ fn an_agent_discovers_backends_and_runs_a_model() {
     );
     assert_eq!(run["status"], "failed", "{run}");
     assert!(run.to_string().contains("device-unavailable"), "{run}");
+}
+
+/// With ONNX Runtime (`--features onnx`, library from env.sh): an agent
+/// finds the backend available, inspects the model's schema and runs it.
+#[cfg(feature = "onnx")]
+#[test]
+fn an_agent_runs_an_onnx_model_with_onnx_runtime() {
+    let root = workspace("onnx");
+    let mut s = service(&root, Permission::Write);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "backends", "query": "onnx"}),
+    );
+    let text = found.to_string();
+    assert!(
+        text.contains("openvision.onnx") && text.contains("\"available\""),
+        "{text}"
+    );
+    let doc = open(&mut s, "onnx-inference/onnx_inference.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let totals = run["outputs"]["totals"].to_string();
+    assert!(
+        totals.contains("322.5") && totals.contains("655.5"),
+        "{totals}"
+    );
+    assert!(
+        run["outputs"]["provider"]
+            .to_string()
+            .contains("CPUExecutionProvider"),
+        "{run}"
+    );
 }

@@ -1,0 +1,631 @@
+//! The ONNX Runtime backend (ADR 0048), compiled with the `runtime`
+//! feature. ONNX Runtime is loaded once, at first use, from an explicit
+//! path; a failure makes the backend unavailable with its reason.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use ort::session::{RunOptions, Session, SessionInputValue};
+use ort::value::{DynValue, TensorElementType, TensorRef, ValueType};
+use ov_core::inference::contained;
+use ov_core::{
+    Availability, BackendDescription, Cancellation, CancellationToken, DeviceDescription,
+    DeviceKind, Dim, ElementType, ExecutionInfo, HostData, HostSlice, InferenceBackend,
+    InferenceError, InferenceSession, ModelArtifact, ModelFormatSupport, ModelSchema,
+    SessionOptions, Tensor, TensorSpec,
+};
+
+use crate::proto::read_model_info;
+
+pub const BACKEND: &str = "openvision.onnx";
+
+/// The library file name per platform.
+fn library_name() -> &'static str {
+    if cfg!(windows) {
+        "onnxruntime.dll"
+    } else if cfg!(target_os = "macos") {
+        "libonnxruntime.dylib"
+    } else {
+        "libonnxruntime.so"
+    }
+}
+
+/// Where the library is: `OV_ONNXRUNTIME`, `ORT_DYLIB_PATH`, or beside the
+/// executable. Never a bare-name search of the system's library paths.
+fn library_path() -> Result<PathBuf, String> {
+    let mut tried = Vec::new();
+    for var in ["OV_ONNXRUNTIME", "ORT_DYLIB_PATH"] {
+        if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+            let path = PathBuf::from(value);
+            if path.is_file() {
+                return Ok(path);
+            }
+            tried.push(format!("{var}={} (no such file)", path.display()));
+        }
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    {
+        let path = dir.join(library_name());
+        if path.is_file() {
+            return Ok(path);
+        }
+        tried.push(path.display().to_string());
+    }
+    Err(format!(
+        "ONNX Runtime was not found ({}); set OV_ONNXRUNTIME to the library file, \
+         or fetch it with native/onnxruntime/fetch.sh and source native/onnxruntime/env.sh",
+        if tried.is_empty() {
+            "nothing to try".to_string()
+        } else {
+            format!("tried {}", tried.join(", "))
+        }
+    ))
+}
+
+struct Runtime {
+    environment: ort::environment::Environment,
+    path: PathBuf,
+    version: String,
+}
+
+static RUNTIME: OnceLock<Result<Runtime, String>> = OnceLock::new();
+
+fn load() -> Result<Runtime, String> {
+    let path = library_path()?;
+    let environment = contained("loading ONNX Runtime", || {
+        ort::init_from(&path)
+            .map_err(|e| format!("cannot load `{}`: {e}", path.display()))?
+            .with_name("openvision")
+            .with_telemetry(false)
+            .build()
+            .map_err(|e| format!("cannot create the ONNX Runtime environment: {e}"))
+    })
+    .map_err(|e| e.message)??;
+    // ort refuses a library older than the API it was built for (1.24
+    // here) and does not expose the exact version without `unsafe`; the
+    // build string names the commit ("ORT Build Info: git-branch=…,
+    // git-commit-id=fab30a4, …").
+    let commit = contained("ort::info", ort::info)
+        .ok()
+        .and_then(|info| {
+            info.split(',')
+                .find_map(|p| p.trim().strip_prefix("git-commit-id=").map(str::to_string))
+        })
+        .unwrap_or_else(|| "unknown".into());
+    let version = format!("≥ 1.24 (commit {commit})");
+    Ok(Runtime {
+        environment,
+        path,
+        version,
+    })
+}
+
+fn runtime() -> Result<&'static Runtime, InferenceError> {
+    RUNTIME
+        .get_or_init(load)
+        .as_ref()
+        .map_err(|reason| InferenceError::new("backend-unavailable", reason.clone()))
+}
+
+fn element(ty: TensorElementType) -> Result<ElementType, String> {
+    Ok(match ty {
+        TensorElementType::Bool => ElementType::Bool,
+        TensorElementType::Uint8 => ElementType::U8,
+        TensorElementType::Int8 => ElementType::I8,
+        TensorElementType::Uint16 => ElementType::U16,
+        TensorElementType::Int16 => ElementType::I16,
+        TensorElementType::Uint32 => ElementType::U32,
+        TensorElementType::Int32 => ElementType::I32,
+        TensorElementType::Uint64 => ElementType::U64,
+        TensorElementType::Int64 => ElementType::I64,
+        TensorElementType::Float16 => ElementType::F16,
+        TensorElementType::Bfloat16 => ElementType::Bf16,
+        TensorElementType::Float32 => ElementType::F32,
+        TensorElementType::Float64 => ElementType::F64,
+        other => return Err(format!("{other:?} tensor").to_lowercase()),
+    })
+}
+
+fn spec(name: &str, ty: &ValueType) -> TensorSpec {
+    let unsupported = |what: &str| TensorSpec {
+        name: name.to_string(),
+        element: None,
+        unsupported: Some(what.to_string()),
+        shape: None,
+        description: String::new(),
+    };
+    match ty {
+        ValueType::Tensor {
+            ty,
+            shape,
+            dimension_symbols,
+        } => {
+            let dims = shape
+                .iter()
+                .enumerate()
+                .map(|(i, &d)| {
+                    if d >= 0 {
+                        Dim::Fixed(d as u64)
+                    } else {
+                        match dimension_symbols.get(i).filter(|s| !s.is_empty()) {
+                            Some(s) => Dim::Symbolic(s.clone()),
+                            None => Dim::Dynamic,
+                        }
+                    }
+                })
+                .collect();
+            match element(*ty) {
+                Ok(e) => TensorSpec::new(name, e, dims),
+                Err(what) => TensorSpec {
+                    shape: Some(Vec::new()),
+                    ..unsupported(&what)
+                },
+            }
+        }
+        ValueType::Sequence(_) => unsupported("sequence"),
+        ValueType::Map { .. } => unsupported("map"),
+        ValueType::Optional(_) => unsupported("optional"),
+    }
+}
+
+fn ort_error(context: &str, e: impl std::fmt::Display) -> InferenceError {
+    let message = e.to_string();
+    let lower = message.to_lowercase();
+    let code = if lower.contains("terminate") {
+        "cancelled"
+    } else if lower.contains("bad_alloc") || lower.contains("out of memory") {
+        "out-of-memory"
+    } else if lower.contains("no opset import for domain")
+        || lower.contains("could not find an implementation")
+        || lower.contains("is not a registered function")
+        || lower.contains("unrecognized attribute")
+        || lower.contains("not implemented")
+    {
+        "unsupported-operator"
+    } else if context == "prepare" {
+        "invalid-model"
+    } else {
+        "inference-failed"
+    };
+    InferenceError::new(code, format!("ONNX Runtime ({context}): {message}"))
+}
+
+/// Builds a session; ONNX Runtime gets the model and its external data
+/// from memory and never opens a file.
+fn commit(model: &ModelArtifact, optimize: bool, threads: u32) -> Result<Session, InferenceError> {
+    let runtime = runtime()?;
+    let info = read_model_info(&model.bytes)
+        .map_err(|e| InferenceError::new("invalid-model", format!("`{}`: {}", model.name, e.0)))?;
+    // Every external file is read through the confined companion reader
+    // before ONNX Runtime sees the model.
+    let mut external = Vec::new();
+    for file in &info.external_files {
+        external.push((file.clone(), model.companion(file)?));
+    }
+    let prepare =
+        |e: ort::Error<ort::session::builder::SessionBuilder>| ort_error("prepare", e.message());
+    let mut builder =
+        Session::builder(&runtime.environment).map_err(|e| ort_error("prepare", e))?;
+    let level = if optimize {
+        ort::session::builder::GraphOptimizationLevel::Level3
+    } else {
+        ort::session::builder::GraphOptimizationLevel::Disable
+    };
+    builder = builder.with_optimization_level(level).map_err(prepare)?;
+    if threads > 0 {
+        builder = builder
+            .with_intra_threads(threads as usize)
+            .map_err(prepare)?;
+    }
+    for (name, bytes) in external {
+        builder = builder
+            .with_external_initializer_file_in_memory(&name, Arc::from(bytes))
+            .map_err(prepare)?;
+    }
+    builder
+        .commit_from_memory(&model.bytes)
+        .map_err(|e| ort_error("prepare", e))
+}
+
+fn schema(session: &Session, model: &ModelArtifact) -> ModelSchema {
+    let mut metadata = BTreeMap::new();
+    if let Ok(info) = read_model_info(&model.bytes) {
+        metadata.insert("ir_version".into(), info.ir_version.to_string());
+        if !info.producer.is_empty() {
+            metadata.insert(
+                "producer".into(),
+                format!("{} {}", info.producer, info.producer_version)
+                    .trim()
+                    .to_string(),
+            );
+        }
+        for (domain, version) in info.opsets {
+            let domain = if domain.is_empty() {
+                "ai.onnx".into()
+            } else {
+                domain
+            };
+            metadata.insert(format!("opset:{domain}"), version.to_string());
+        }
+    }
+    ModelSchema {
+        inputs: session
+            .inputs()
+            .iter()
+            .map(|o| spec(o.name(), o.dtype()))
+            .collect(),
+        outputs: session
+            .outputs()
+            .iter()
+            .map(|o| spec(o.name(), o.dtype()))
+            .collect(),
+        metadata,
+    }
+}
+
+fn refuse_unsupported(schema: &ModelSchema) -> Result<(), InferenceError> {
+    for s in schema.inputs.iter().chain(&schema.outputs) {
+        if s.element.is_none() {
+            return Err(InferenceError::new(
+                "unsupported-model",
+                format!(
+                    "`{}` is a {}, which OpenVision's tensors cannot hold",
+                    s.name,
+                    s.unsupported.as_deref().unwrap_or("value")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub struct OnnxSession {
+    session: Session,
+    schema: ModelSchema,
+    version: String,
+    runs: u64,
+}
+
+fn shape_i64(t: &Tensor) -> Vec<i64> {
+    t.shape().iter().map(|&d| d as i64).collect()
+}
+
+/// A host tensor from an ONNX Runtime output (copied: the runtime owns
+/// its output buffers).
+fn output(name: &str, value: &DynValue) -> Result<Tensor, InferenceError> {
+    let fail = |e: ort::Error| ort_error("reading outputs", e);
+    let ValueType::Tensor { ty, .. } = value.dtype() else {
+        return Err(InferenceError::new(
+            "unsupported-model",
+            format!("output `{name}` is not a tensor"),
+        ));
+    };
+    macro_rules! take {
+        ($t:ty) => {{
+            let (shape, data) = value.try_extract_tensor::<$t>().map_err(fail)?;
+            (
+                shape.iter().map(|&d| d as usize).collect::<Vec<_>>(),
+                HostData::from(data.to_vec()),
+            )
+        }};
+    }
+    let (shape, data) = match ty {
+        TensorElementType::Bool => take!(bool),
+        TensorElementType::Uint8 => take!(u8),
+        TensorElementType::Int8 => take!(i8),
+        TensorElementType::Uint16 => take!(u16),
+        TensorElementType::Int16 => take!(i16),
+        TensorElementType::Uint32 => take!(u32),
+        TensorElementType::Int32 => take!(i32),
+        TensorElementType::Uint64 => take!(u64),
+        TensorElementType::Int64 => take!(i64),
+        TensorElementType::Float32 => take!(f32),
+        TensorElementType::Float64 => take!(f64),
+        TensorElementType::Float16 => {
+            let (shape, data) = value.try_extract_tensor::<half::f16>().map_err(fail)?;
+            let bits: Vec<u16> = data.iter().map(|v| v.to_bits()).collect();
+            (
+                shape.iter().map(|&d| d as usize).collect(),
+                HostData::F16(Arc::new(bits)),
+            )
+        }
+        TensorElementType::Bfloat16 => {
+            let (shape, data) = value.try_extract_tensor::<half::bf16>().map_err(fail)?;
+            let bits: Vec<u16> = data.iter().map(|v| v.to_bits()).collect();
+            (
+                shape.iter().map(|&d| d as usize).collect(),
+                HostData::Bf16(Arc::new(bits)),
+            )
+        }
+        other => {
+            return Err(InferenceError::new(
+                "unsupported-model",
+                format!("output `{name}` is a {other:?} tensor"),
+            ));
+        }
+    };
+    Tensor::from_host(&shape, data)
+        .map_err(|e| InferenceError::new("inference-failed", format!("output `{name}`: {e}")))
+}
+
+impl InferenceSession for OnnxSession {
+    fn schema(&self) -> &ModelSchema {
+        &self.schema
+    }
+
+    fn execution(&self) -> ExecutionInfo {
+        ExecutionInfo {
+            device: "cpu".into(),
+            provider: Some("CPUExecutionProvider".into()),
+            notes: vec![
+                format!("ONNX Runtime {}", self.version),
+                "every node on the CPU execution provider, the only one registered".into(),
+                format!("inference {} of this session", self.runs),
+            ],
+        }
+    }
+
+    fn cancellation(&self) -> Cancellation {
+        Cancellation::DuringRun
+    }
+
+    fn run(
+        &mut self,
+        inputs: &BTreeMap<String, Tensor>,
+        cancel: &CancellationToken,
+    ) -> Result<BTreeMap<String, Tensor>, InferenceError> {
+        self.runs += 1;
+        // Contiguous host tensors whose buffers ONNX Runtime reads in place.
+        let held: Vec<(String, Tensor)> = inputs
+            .iter()
+            .map(|(name, t)| {
+                t.contiguous()
+                    .map(|c| (name.clone(), c))
+                    .map_err(|e| InferenceError::new("input-mismatch", format!("`{name}`: {e}")))
+            })
+            .collect::<Result<_, _>>()?;
+        let mut halves: Vec<(String, Vec<i64>, Vec<half::f16>)> = Vec::new();
+        let mut bhalves: Vec<(String, Vec<i64>, Vec<half::bf16>)> = Vec::new();
+        for (name, t) in &held {
+            match t.as_host_slice() {
+                Some(HostSlice::F16(v)) => halves.push((
+                    name.clone(),
+                    shape_i64(t),
+                    v.iter().map(|&b| half::f16::from_bits(b)).collect(),
+                )),
+                Some(HostSlice::Bf16(v)) => bhalves.push((
+                    name.clone(),
+                    shape_i64(t),
+                    v.iter().map(|&b| half::bf16::from_bits(b)).collect(),
+                )),
+                _ => {}
+            }
+        }
+        let fail = |e: ort::Error| ort_error("passing inputs", e);
+        let mut values: Vec<(String, SessionInputValue<'_>)> = Vec::new();
+        for (name, t) in &held {
+            let shape = shape_i64(t);
+            macro_rules! view {
+                ($v:expr) => {
+                    TensorRef::from_array_view((shape, &$v[..]))
+                        .map_err(fail)?
+                        .into()
+                };
+            }
+            let value: SessionInputValue<'_> = match t.as_host_slice() {
+                Some(HostSlice::Bool(v)) => view!(v),
+                Some(HostSlice::U8(v)) => view!(v),
+                Some(HostSlice::I8(v)) => view!(v),
+                Some(HostSlice::U16(v)) => view!(v),
+                Some(HostSlice::I16(v)) => view!(v),
+                Some(HostSlice::U32(v)) => view!(v),
+                Some(HostSlice::I32(v)) => view!(v),
+                Some(HostSlice::U64(v)) => view!(v),
+                Some(HostSlice::I64(v)) => view!(v),
+                Some(HostSlice::F32(v)) => view!(v),
+                Some(HostSlice::F64(v)) => view!(v),
+                Some(HostSlice::F16(_) | HostSlice::Bf16(_)) => continue,
+                None => {
+                    return Err(InferenceError::new(
+                        "inference-failed",
+                        format!("`{name}` is not on the host"),
+                    ));
+                }
+            };
+            values.push((name.clone(), value));
+        }
+        for (name, shape, v) in &halves {
+            values.push((
+                name.clone(),
+                TensorRef::from_array_view((shape.clone(), &v[..]))
+                    .map_err(fail)?
+                    .into(),
+            ));
+        }
+        for (name, shape, v) in &bhalves {
+            values.push((
+                name.clone(),
+                TensorRef::from_array_view((shape.clone(), &v[..]))
+                    .map_err(fail)?
+                    .into(),
+            ));
+        }
+        let options = RunOptions::new().map_err(|e| ort_error("run options", e))?;
+        let finished = AtomicBool::new(false);
+        let names: Vec<String> = self.schema.outputs.iter().map(|o| o.name.clone()).collect();
+        let session = &mut self.session;
+        // A watcher asks ONNX Runtime to stop when the run is cancelled;
+        // it stops at its next check between kernels.
+        let result = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !finished.load(Ordering::Acquire) {
+                    if cancel.is_cancelled() {
+                        let _ = options.terminate();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+            let outcome = session
+                .run_with_options(values, &options)
+                .map_err(|e| ort_error("run", e))
+                .and_then(|outputs| {
+                    names
+                        .iter()
+                        .map(|name| {
+                            let value = outputs.get(name).ok_or_else(|| {
+                                InferenceError::new(
+                                    "unexpected-output",
+                                    format!("ONNX Runtime returned no `{name}`"),
+                                )
+                            })?;
+                            Ok((name.clone(), output(name, value)?))
+                        })
+                        .collect::<Result<BTreeMap<_, _>, _>>()
+                });
+            finished.store(true, Ordering::Release);
+            outcome
+        });
+        if cancel.is_cancelled() {
+            return Err(InferenceError::new("cancelled", "the run was cancelled"));
+        }
+        result
+    }
+}
+
+/// The backend; ONNX Runtime is loaded on first use.
+pub struct OnnxBackend;
+
+impl InferenceBackend for OnnxBackend {
+    fn describe(&self) -> BackendDescription {
+        BackendDescription {
+            id: BACKEND.into(),
+            name: "ONNX Runtime".into(),
+            version: format!(
+                "ov-onnx {}, ort 2.0.0-rc.15 (ONNX Runtime ≥ 1.24)",
+                env!("CARGO_PKG_VERSION")
+            ),
+            description:
+                "Runs ONNX models with Microsoft ONNX Runtime, loaded at run time from an \
+                          explicit path (ADR 0048). CPU execution provider."
+                    .into(),
+            formats: vec![ModelFormatSupport {
+                format: "onnx".into(),
+                suffixes: vec![".onnx".into()],
+            }],
+            element_types: vec![
+                ElementType::Bool,
+                ElementType::U8,
+                ElementType::I8,
+                ElementType::U16,
+                ElementType::I16,
+                ElementType::U32,
+                ElementType::I32,
+                ElementType::U64,
+                ElementType::I64,
+                ElementType::F16,
+                ElementType::Bf16,
+                ElementType::F32,
+                ElementType::F64,
+            ],
+            dynamic_shapes: true,
+            dynamic_batch: true,
+            quantized_models: true,
+            remote: false,
+            limitations: vec![
+                "CPU execution provider only (other providers: M6.5-J)".into(),
+                "string, sequence, map and optional values are refused".into(),
+                "no custom-operator libraries are loaded".into(),
+            ],
+        }
+    }
+
+    fn availability(&self) -> Availability {
+        match runtime() {
+            Ok(r) => Availability::Available {
+                detail: format!("ONNX Runtime {} from {}", r.version, r.path.display()),
+            },
+            Err(e) => Availability::Unavailable { reason: e.message },
+        }
+    }
+
+    fn devices(&self) -> Vec<DeviceDescription> {
+        let Ok(runtime) = runtime() else {
+            return Vec::new();
+        };
+        let mut devices = vec![DeviceDescription {
+            id: "cpu".into(),
+            kind: DeviceKind::Cpu,
+            name: "CPU".into(),
+            provider: Some("CPUExecutionProvider".into()),
+            memory_bytes: None,
+            available: true,
+            detail: String::new(),
+        }];
+        let reported = contained("devices", || {
+            runtime
+                .environment
+                .devices()
+                .filter_map(|d| {
+                    let ep = d.ep().ok()?.to_string();
+                    if ep == "CPUExecutionProvider" {
+                        return None;
+                    }
+                    let hardware = d.hardware_device();
+                    let kind = match hardware.ty() {
+                        ort::memory::DeviceType::GPU => DeviceKind::Gpu,
+                        ort::memory::DeviceType::NPU => DeviceKind::Npu,
+                        ort::memory::DeviceType::CPU => DeviceKind::Cpu,
+                        ort::memory::DeviceType::FPGA => DeviceKind::Other,
+                    };
+                    Some(DeviceDescription {
+                        id: format!("{}:{}", ep.to_lowercase(), hardware.id()),
+                        kind,
+                        name: hardware.vendor().unwrap_or("unknown vendor").to_string(),
+                        provider: Some(ep),
+                        memory_bytes: None,
+                        available: false,
+                        detail: "reported by ONNX Runtime; its execution provider is not \
+                                 enabled in this build (M6.5-J)"
+                            .into(),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+        devices.extend(reported);
+        devices
+    }
+
+    fn inspect(&self, model: &ModelArtifact) -> Result<ModelSchema, InferenceError> {
+        let session = commit(model, false, 1)?;
+        Ok(schema(&session, model))
+    }
+
+    fn prepare(
+        &self,
+        model: &ModelArtifact,
+        options: &SessionOptions,
+    ) -> Result<Box<dyn InferenceSession>, InferenceError> {
+        if options.device != "cpu" {
+            return Err(InferenceError::new(
+                "device-unavailable",
+                format!("device `{}` is not enabled in this build", options.device),
+            ));
+        }
+        let session = commit(model, true, options.threads)?;
+        let schema = schema(&session, model);
+        refuse_unsupported(&schema)?;
+        Ok(Box::new(OnnxSession {
+            session,
+            schema,
+            version: runtime()?.version.clone(),
+            runs: 0,
+        }))
+    }
+}

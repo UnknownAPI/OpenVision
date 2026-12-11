@@ -309,6 +309,54 @@ jobs:
   # Type checking, unit and component tests and the production bundle of the
   # frontend. Needs no Rust: the tests run on fixtures that the headless job
   # proves identical to real backend output.
+  # ONNX Runtime (ADR 0048): the official archive pinned and checksummed in
+  # native/onnxruntime/manifest.json, cached by the manifest's hash, loaded
+  # at run time. Nothing native is linked.
+  onnx:
+    name: ONNX Runtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cached ONNX Runtime archive
+        id: ort-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
+      - name: Fetch and verify the pinned ONNX Runtime
+        run: native/onnxruntime/fetch.sh
+      - name: Keep the archive
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: ${{ steps.ort-cache.outputs.cache-primary-key }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: onnx
+      - name: Clippy with ONNX Runtime
+        run: cargo clippy -p ov-onnx -p ov-cli -p ov-mcp --all-targets --features ov-onnx/runtime,ov-cli/onnx,ov-mcp/onnx -- -D warnings
+      - name: Tests with ONNX Runtime
+        run: |
+          . native/onnxruntime/env.sh
+          test -n "$ORT_DYLIB_PATH"
+          cargo test -p ov-onnx -p ov-ai -p ov-cli -p ov-mcp --features ov-onnx/runtime,ov-cli/onnx,ov-mcp/onnx
+      - name: ONNX example suite
+        run: |
+          . native/onnxruntime/env.sh
+          cargo run -p ov-cli --features onnx -- backends
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/onnx_inference.ovtest.json
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

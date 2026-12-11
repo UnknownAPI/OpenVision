@@ -519,23 +519,22 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 Specification: [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md).
 Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 (PR #5 merged with the owner's approval on 2026-12-11). Increments
-M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046) and M6.5-B (backend
-SDK, ADR 0047). The ONNX Runtime part of the design direction (section 13)
-becomes binding with ADR 0048. Statuses: not
+M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046), M6.5-B (backend
+SDK, ADR 0047) and M6.5-C (ONNX Runtime, ADR 0048). Statuses: not
 started, partial, done (with the platforms verified), deferred with
 approval, deferred awaiting approval, blocked, unverified.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | The central engine remains independent of ONNX Runtime | not started | |
-| 2 | Inference runtimes remain optional capability packages | partial | Backends are extension contributions (`register_inference_backend`, ADR 0047); `openvision.ai` and the reference backend are plain extensions. ONNX Runtime as an optional package is M6.5-C |
-| 3 | Core-only OpenVision builds remain functional | not started | |
-| 4 | OpenCV and inference capabilities can operate independently | not started | |
+| 1 | The central engine remains independent of ONNX Runtime | done (headless) | `ov-engine` and `ov-session` have no ONNX dependency (`cargo tree`); only `ov-onnx` names `ort`, behind its `runtime` feature; the engine hands opaque backends to nodes (ADR 0047, 0048) |
+| 2 | Inference runtimes remain optional capability packages | done (headless) | `openvision.onnx` is an extension; `--features onnx` on ov-cli, ov-mcp and the desktop (`runtime` on ov-onnx), like `opencv`; without it the capability `onnxruntime` is declared unavailable and no backend is registered |
+| 3 | Core-only OpenVision builds remain functional | done (headless) | Default builds have no ONNX code or native library: the headless jobs and every default suite run without it (local, Windows); the ONNX suite needs the feature |
+| 4 | OpenCV and inference capabilities can operate independently | done (headless) | Four builds verified on Windows 11 x64 locally (2026-12-11): default, `--features opencv`, `--features onnx` and `--features opencv,onnx` of ov-cli; in the last both `opencv_edges` (4 cases) and `onnx_inference` (3 cases) pass. CI covers the OpenCV and ONNX builds apart |
 | 5 | OpenCV and AI inference compose in the same workflow | not started | |
 | 6 | Existing workflows remain compatible | not started | |
 | 7 | Missing inference capabilities preserve workflow information | not started | |
-| 8 | Native inference dependency versions and licensing are documented | partial | ONNX Runtime 1.32.0 (MIT) pinned in `native/onnxruntime/manifest.json`; acquisition, verification and runtime dependencies in docs/onnxruntime.md and the native-library table of docs/development.md. The Rust binding (`ort`, MIT OR Apache-2.0) is not added yet (M6.5-C, ADR 0048) |
-| 9 | Native dependency acquisition is reproducible | partial | `native/onnxruntime/fetch.sh`: official archives per platform, size and SHA-256 checked against the manifest, unpacked under the git-ignored `dist/`; fetched and verified on Windows x64 only. Linux and macOS archives are pinned but not yet fetched or loaded |
+| 8 | Native inference dependency versions and licensing are documented | done | ONNX Runtime 1.32.0 (MIT) pinned (`native/onnxruntime/manifest.json`); `ort` 2.0.0-rc.15, `ort-sys`, `libloading` (ISC), `half`, `smallvec`, `zerocopy` with licences in docs/development.md; supported versions (ONNX Runtime ≥ 1.24, IR/opsets as ONNX Runtime 1.32 accepts), platforms and element types in ADR 0048 and docs/onnxruntime.md |
+| 9 | Native dependency acquisition is reproducible | partial | `native/onnxruntime/fetch.sh` with sizes and SHA-256 from the manifest; verified on Windows x64 locally; the CI job fetches Linux x64, Windows x64 and macOS arm64 (cached by the manifest hash). No macOS x86_64 archive exists for 1.32.0 |
 | 10 | Developer dependencies are distinguished from end-user runtime requirements | partial | docs/onnxruntime.md separates the developer archive (with 448 MB of debug symbols) from what a distribution ships (DLLs, licence, notices) and names the end-user runtime requirement (Visual C++ redistributable on Windows). Packaging is not implemented |
 | 11 | Backend-independent typed tensor resources exist | done (headless) | `ov_core::tensor` (ADR 0046): `Value::Tensor`, type `core.tensor` registered by the core like images, used by `ov-std` and by any extension through `ov-core` only (SDK 0.6.0). Tests: `ov-core` tensor unit tests (9), `ov-std` tensor node tests (11). Windows 11, local, 2026-12-11; CI on Linux/macOS/Windows pending on the pushed head |
 | 12 | Tensor element types are explicit | done (headless) | 13 element types (`ElementType`: bool, u8–u64, i8–i64, f16, bf16, f32, f64), stored per type; storage type ≠ what a runtime executes (backends report that in M6.5-B). `f16`/`bf16` conversions in `ov-core` with round-to-even tests (`half_precision_round_trips_and_rounds_to_even`) |
@@ -555,18 +554,18 @@ approval, deferred awaiting approval, blocked, unverified.
 | 26 | A public inference backend contribution contract exists | done (headless) | `ov_core::inference` (SDK 0.7.0): `InferenceBackend` (describe, availability, devices, inspect, prepare), `InferenceSession` (schema, execution, cancellation, run), `ModelArtifact`, `ModelSchema`, `SessionOptions`; no ONNX, layout, element-type, arity or device assumption. Tests: `ov-core` inference unit tests, `crates/ov-ai/tests/inference.rs`. Windows 11, local, 2026-12-11 |
 | 27 | Backend discovery is available | done (headless) | `Registry::inference_backends().reports()` (discovery contained against panics); `Catalog::backends`; `ov backends [--json]` (`backends_are_listed_with_their_devices`); MCP `search_catalog` kind `backends` (`an_agent_discovers_backends_and_runs_a_model`). No desktop view yet (M6.5-K) |
 | 28 | Device and provider capability discovery is available | partial | Devices with kind, provider, memory, availability and detail are part of the contract and listed everywhere; exercised with the reference backend of the example extension (a deterministic interpreter, not a neural network), whose accelerator is declared unavailable. Real providers (CPU, CUDA, DirectML …) with ONNX Runtime: M6.5-C/J |
-| 29 | Actual ONNX CPU inference is implemented | not started | |
-| 30 | Multiple named model inputs are supported | partial | `ai.infer` takes any number of named inputs (`ai.tensor_map`); verified with the reference backend of the example extension (a deterministic interpreter, not a neural network) (two inputs, one not an image: `examples/inference`). ONNX models: M6.5-C |
-| 31 | Multiple named model outputs are supported | partial | Any number of named outputs, read with `ai.tensor_map.get`; verified with the reference backend of the example extension (a deterministic interpreter, not a neural network) (two outputs). ONNX models: M6.5-C |
-| 32 | Relevant dynamic shapes and batch dimensions are supported | partial | Symbolic dimensions (`batch`) bound consistently across inputs and outputs, a different batch per run on one session (`a_model_is_inspected_and_run_with_checked_inputs_and_reused_sessions`); with the reference backend of the example extension (a deterministic interpreter, not a neural network). ONNX: M6.5-C |
+| 29 | Actual ONNX CPU inference is implemented | done (headless) | `openvision.onnx` runs ONNX graphs on the CPU execution provider: `a_real_onnx_graph_gives_the_hand_computed_outputs` (Mul/Add/ReduceSum, totals [322.5, 655.5] worked out by hand), `examples/onnx-inference` (3 cases), MCP `an_agent_runs_an_onnx_model_with_onnx_runtime`. Windows 11 x64 with ONNX Runtime 1.32.0, local, 2026-12-11; the CI job `ONNX Runtime` runs the same tests on Linux x64, Windows x64 and macOS arm64 (result recorded when it reports) |
+| 30 | Multiple named model inputs are supported | done (headless) | Two named inputs with ONNX Runtime (`x`, `scale`; `mixed_types.onnx`: i64 and u8) and with the reference backend. Windows 11 x64 with ONNX Runtime 1.32.0, local, 2026-12-11; the CI job `ONNX Runtime` runs the same tests on Linux x64, Windows x64 and macOS arm64 (result recorded when it reports) |
+| 31 | Multiple named model outputs are supported | done (headless) | Two named outputs with ONNX Runtime (`y`, `total`; `sum` i64 and `flag` bool) and the reference backend |
+| 32 | Relevant dynamic shapes and batch dimensions are supported | done (headless) | Symbolic dimensions from the ONNX model (`batch`, `n`) are kept in the schema; one session runs batches 2 and 1; the reference backend too |
 | 33 | Model input schemas are validated | done (headless) | `ModelSchema::check_inputs` in `ai.infer`, backend-independent: `missing-model-input`, `unexpected-input`, `input-mismatch` (element type, rank, fixed and symbolic dimensions) before the backend runs; tests in `ov-core` and `ov-ai` |
 | 34 | Model output schemas are inspectable | done (headless) | `ai.model.inspect` gives inputs and outputs as `ai.tensor_spec` (name, element type, fixed lengths, dimension names, rank known) without preparing a session; outputs are checked after each run (`check_outputs`, `unexpected-output`) |
 | 35 | Prepared inference sessions are reusable | done (headless) | Sessions kept by the `ai.infer` node instance across runs, keyed by backend id and version, model checksum, device, threads and options; the test sees "inference 2 of this session" on the second run and a new session after `reset` |
 | 36 | Session and resource caches are bounded | done (headless) | At most 4 sessions per node, least recently used evicted, all dropped by `Node::reset` (ADR 0047). Model-level and memory-based bounds: M6.5-D/J |
-| 37 | Model loading and inference failures produce structured diagnostics | partial | Stable codes for backend, device, model, input, output and runtime failures (docs/execution-model.md); a failure is an invalid run (`examples/inference`: `device-unavailable`, `model-not-found`). Native runtime failures of ONNX Runtime: M6.5-C |
-| 38 | Cancellation limitations are accurately documented and tested | partial | The contract states each session's cancellation (`between_runs` / `during_run`); `ai.infer` refuses to start when cancelled and discards a result finished after cancellation (tested); the reference backend checks between steps. ONNX Runtime's behaviour: M6.5-C |
+| 37 | Model loading and inference failures produce structured diagnostics | done (headless) | Stable codes for every failure (docs/execution-model.md); ONNX Runtime failures mapped: a custom-domain operator → `unsupported-operator`, a string input → `unsupported-model`, junk bytes → `invalid-model`, an unknown device → `device-unavailable`, termination → `cancelled` (`unsupported_models_are_refused_with_their_reason`) |
+| 38 | Cancellation limitations are accurately documented and tested | done (headless) | ONNX Runtime sessions are `during_run`: a watcher calls `RunOptions::terminate`; a 400-product run stopped about 150 ms after cancellation and returned `cancelled` (`a_run_in_progress_is_terminated_when_cancelled`); limits documented in docs/inference.md (a kernel in progress finishes) |
 | 39 | An independent inference backend contribution proof exists | done (headless) | `example.reference` in `examples/extensions/ov-ext-example` (`ov-core` only): registration, discovery, inspection, preparation with external data, execution, an unavailable device, cancellation; run through the generic node, the CLI suite `examples/inference` and MCP. Labelled everywhere as not neural-network inference |
-| 40 | Actual inference runs without internet access for local models | not started | |
+| 40 | Actual inference runs without internet access for local models | done (headless) | Local models run with no network access: the library is loaded from a local path, `ort` is built without `download-binaries`, models and external data are read from local files only |
 | 41 | Persistent model resources are implemented | not started | |
 | 42 | Models have stable identities and versions | not started | |
 | 43 | Model integrity checks exist | not started | |
@@ -576,7 +575,7 @@ approval, deferred awaiting approval, blocked, unverified.
 | 47 | Model import and export are supported | not started | |
 | 48 | Saved models can be reused after restarting the application | not started | |
 | 49 | Portable models are separated from runtime-specific caches | not started | |
-| 50 | Model import and external-data security boundaries are tested | not started | |
+| 50 | Model import and external-data security boundaries are tested | partial | External data: read only by plain name beside the model and handed to ONNX Runtime in memory; `../outside.bin`, `/etc/passwd`, `C:\\outside.bin` and `sub/…` are refused before ONNX Runtime sees the model, and symbolic links are not followed (`external_data_is_read_only_beside_the_model_and_handed_over_in_memory`, `models_are_read_safely`). Model import as a versioned resource: M6.5-D |
 | 51 | Explicit configurable image preprocessing is implemented | not started | |
 | 52 | NCHW and NHWC layouts are supported where applicable | not started | |
 | 53 | Resize and letterbox operations preserve appropriate spatial mappings | not started | |
@@ -602,7 +601,7 @@ approval, deferred awaiting approval, blocked, unverified.
 | 73 | Arbitrary compatible custom models can execute | not started | |
 | 74 | At least one non-image multi-input, multi-output model is demonstrated | not started | |
 | 75 | Model scores are distinguished from final application outcomes | not started | |
-| 76 | CPU inference is verified on supported desktop platforms | not started | |
+| 76 | CPU inference is verified on supported desktop platforms | partial | CPU inference verified on Windows x64 (local, ONNX Runtime 1.32.0); Linux x64 and macOS arm64 run in the CI job `ONNX Runtime`, not yet reported |
 | 77 | Backend and provider-selection policies are implemented | not started | |
 | 78 | Fallback behavior is explicit and observable | not started | |
 | 79 | Accelerated inference architecture exists, with actual hardware verification where available | not started | |

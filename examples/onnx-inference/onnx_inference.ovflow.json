@@ -1,0 +1,229 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "ONNX Inference",
+  "description": "Runs a real ONNX graph (Mul, Add, ReduceSum, written by a deterministic generator, not a trained network) with ONNX Runtime through the generic inference node: two named inputs, a symbolic batch dimension, two outputs.",
+  "inputs": {
+    "model_path": {
+      "type": "core.string",
+      "description": "The ONNX model.",
+      "default": "affine_sum.onnx"
+    },
+    "device": {
+      "type": "core.string",
+      "description": "Device of the backend.",
+      "default": "cpu"
+    }
+  },
+  "outputs": {
+    "totals": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Sum of y per row.",
+      "source": {
+        "node": "totals",
+        "port": "values"
+      }
+    },
+    "y": {
+      "type": "core.tensor",
+      "description": "x · scale + bias.",
+      "source": {
+        "node": "y",
+        "port": "tensor"
+      }
+    },
+    "backend": {
+      "type": "core.string",
+      "description": "Backend that ran the model.",
+      "source": {
+        "node": "infer",
+        "port": "backend"
+      }
+    },
+    "provider": {
+      "type": "core.string",
+      "description": "Execution provider.",
+      "source": {
+        "node": "infer",
+        "port": "provider"
+      }
+    }
+  },
+  "nodes": {
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        }
+      }
+    },
+    "x": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "const": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "shape": {
+          "const": [
+            2,
+            3
+          ]
+        }
+      }
+    },
+    "scale": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "const": [
+            1,
+            10,
+            100
+          ]
+        },
+        "shape": {
+          "const": [
+            3
+          ]
+        }
+      }
+    },
+    "x_map": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "x"
+        },
+        "tensor": {
+          "connection": {
+            "node": "x",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.insert",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "x_map",
+            "port": "map"
+          }
+        },
+        "name": {
+          "const": "scale"
+        },
+        "tensor": {
+          "connection": {
+            "node": "scale",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        },
+        "device": {
+          "input": "device"
+        }
+      }
+    },
+    "y": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "y"
+        }
+      }
+    },
+    "total": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "total"
+        }
+      }
+    },
+    "totals": {
+      "type": "std.tensor.to_list",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "total",
+            "port": "tensor"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.insert",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.tensor.from_values",
+        "std.tensor.to_list"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}
