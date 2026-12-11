@@ -1,0 +1,35 @@
+{
+  "format": "openvision.layout",
+  "format_version": 2,
+  "viewport": {
+    "x": 0.0,
+    "y": 0.0,
+    "zoom": 1.0
+  },
+  "nodes": {
+    "gray": {
+      "x": 0,
+      "y": 160
+    },
+    "labels": {
+      "x": 0,
+      "y": 480
+    },
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "otsu": {
+      "x": 0,
+      "y": 320
+    },
+    "outcome": {
+      "x": 0,
+      "y": 1134
+    },
+    "parts": {
+      "x": 0,
+      "y": 640
+    }
+  }
+}
