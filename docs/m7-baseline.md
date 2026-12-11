@@ -26,7 +26,7 @@ and CI (docs/m6.5-acceptance-review.md, roadmap M6.5 rows 98 and 99):
 | Desktop end-to-end | `pnpm e2e` 22 scenarios, `e2e:onnx` 103 checks, `e2e:opencv` 7 + 37 checks |
 | Pretrained models | `fixtures/pretrained/verify.mjs` 170/170 |
 | Showcase cross-check | 35/35 suite cases, 300/300 held-out outcomes, transducer probe 100/100 (on 802e2d0, main merged in) |
-| CI | 14 jobs on 201b2d8 (M6.5) and on bdf35d3 (showcase); CI on `c5ea3d0` is recorded in docs/handoff.md |
+| CI | 14 of 14 jobs on `main` at `c5ea3d0`, first attempt (run 48896250797); also on 201b2d8 (M6.5) and bdf35d3 (showcase) |
 
 Known intermittent issues:
 

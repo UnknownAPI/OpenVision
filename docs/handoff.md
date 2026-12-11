@@ -9,7 +9,7 @@ Last updated: 2026-12-12 (M6.5 and the real-world showcase merged into `main`; M
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–6.5 and the real-world showcase | `c5ea3d0`. Both PRs were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs. |
+| `main` | Milestones 1–6.5 and the real-world showcase | `c5ea3d0`. Both PRs were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
 | `claude/m7-baseline` | the M7 starting baseline (docs/m7-baseline.md) and this handoff | from `main` at `c5ea3d0`; draft PR; documents only |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
 | `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
