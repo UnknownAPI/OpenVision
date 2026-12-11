@@ -227,7 +227,257 @@ function classification() {
   }
 }
 
-const tasks = { classification };
+// ---------------------------------------------------------------- detection
+
+const COCO = readFileSync(join(here, 'coco_labels.txt'), 'utf8').trim().split(/\r?\n/);
+const EXPECTED = { 'bicycle_nairobi.jpg': ['bicycle'], 'golden_retrievers.jpg': ['dog'], 'black_cat_sofa.jpg': ['cat'] };
+
+function boxOf(d) {
+  const b = Object.fromEntries(d.bounds.fields.map((f) => [f.name, f.value]));
+  const c = Object.fromEntries(b.center.fields.map((f) => [f.name, f.value]));
+  return [c.x - b.width / 2, c.y - b.height / 2, c.x + b.width / 2, c.y + b.height / 2];
+}
+
+function iou(a, b) {
+  const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]));
+  const h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const inter = w * h;
+  return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter);
+}
+
+function detection() {
+  const task = 'detection';
+  const workflow = join(here, 'workflows', 'detect_ssd.ovflow.json');
+  const resources = {};
+  for (const [variant, folder, file] of [
+    ['f32', 'ssd_mobilenet_v1_12', 'ssd_mobilenet_v1_12'],
+    ['int8', 'ssd_mobilenet_v1_12-int8', 'ssd_mobilenet_v1_12-int8'],
+  ]) {
+    const dir = join(cache, folder, 'data', file);
+    copyFileSync(join(here, 'coco_labels.txt'), join(dir, 'coco_labels.txt'));
+    const to = join(cache, 'resources', `ssd_mobilenet-${variant}`, '1.0.0', 'ssd_mobilenet.ovmodel.json');
+    const created = modelResource(join(dir, `${file}.onnx`), to, {
+      id: `onnx_model_zoo.ssd_mobilenet_v1${variant === 'int8' ? '_int8' : ''}`,
+      version: '1.0.0',
+      name: `SSD MobileNet v1 ${variant}`,
+      task: 'detection',
+      labels_file: 'coco_labels.txt',
+      licence: 'apache-2.0 (repository metadata; model card says MIT); TensorFlow Object Detection API, Apache-2.0',
+      training_data: 'COCO 2017 (annotations CC BY 4.0, images under Flickr terms)',
+      preprocessing: { layout: 'NHWC', element: 'u8', channels: 'RGB', size: 'any (resized inside the model)' },
+      postprocessing: { boxes: 'detection_boxes [top, left, bottom, right] normalised', classes: 'COCO category id', nms: 'inside the model' },
+    });
+    check(task, `${variant} model resource with 91 labels`, created.summary.details.labels === '91', {});
+    resources[variant] = to;
+  }
+  // tract implements no ONNX Loop, which this model's NMS is: no independent inference.
+  try {
+    tractRun(join(cache, 'ssd_mobilenet_v1_12', 'data', 'ssd_mobilenet_v1_12', 'ssd_mobilenet_v1_12.onnx'), join(work, task, 'tract'), {});
+  } catch (e) {
+    report.checks.push({ task, name: 'independent inference with tract', ok: null, limitation: String(e.stderr ?? e.message).split('\n').find((l) => /Loop|unimplemented|Unimplemented/.test(l)) ?? 'tract could not load the model' });
+    console.log('note ' + task + ': tract cannot run this model (ONNX Loop); decoding is checked against the raw outputs instead');
+  }
+  for (const image of IMAGES) {
+    const dir = join(work, task, image.file);
+    const inputs = { image_path: join(cache, 'images-cc0', image.file), model_path: resources.f32, min_score: 0.5 };
+    const ran = runWorkflow(workflow, inputs);
+    const ours = ran.outputs.detections.value.items.map(fields);
+    const boxes = exportTensor(workflow, inputs, 'raw_boxes', dir);
+    const scores = exportTensor(workflow, inputs, 'raw_scores', dir);
+    const classes = exportTensor(workflow, inputs, 'raw_classes', dir);
+    const count = exportTensor(workflow, inputs, 'raw_count', dir);
+    // Reference decoding, from the model card: the first num_detections rows,
+    // [top, left, bottom, right] normalised, classes are COCO ids, sorted by score.
+    const reference = [];
+    for (let i = 0; i < count.data[0]; i++) {
+      if (scores.data[i] < 0.5) continue;
+      const [t, l, b, r] = boxes.data.slice(i * 4, i * 4 + 4);
+      reference.push({ class_id: classes.data[i], label: COCO[classes.data[i]], score: scores.data[i], box: [l * image.width, t * image.height, r * image.width, b * image.height] });
+    }
+    let worst = 0;
+    const same =
+      reference.length === ours.length &&
+      reference.every((d, k) => {
+        const o = ours[k];
+        const bo = boxOf(o);
+        worst = Math.max(worst, ...d.box.map((v, j) => Math.abs(v - bo[j])));
+        return o.class_id === d.class_id && o.label === d.label && Math.abs(o.score - d.score) < 1e-6;
+      });
+    check(task, `${image.file}: detections equal the reference decoding`, same && worst < 1e-3, {
+      count: ours.length,
+      reference: reference.length,
+      model_rows: count.data[0],
+      max_box_error_px: worst,
+    });
+    // No second suppression: every row the model kept above the threshold is kept,
+    // overlapping ones of one class included.
+    let overlapping = 0;
+    for (let i = 0; i < reference.length; i++) for (let j = i + 1; j < reference.length; j++) if (reference[i].class_id === reference[j].class_id && iou(reference[i].box, reference[j].box) > 0.3) overlapping++;
+    check(task, `${image.file}: no second NMS`, ours.length === reference.length, { same_class_pairs_with_iou_above_0_3: overlapping });
+    const labels = ours.map((d) => d.label);
+    check(task, `${image.file}: expected classes found (${EXPECTED[image.file].join(', ')})`, EXPECTED[image.file].every((c) => labels.includes(c)), {
+      detections: ours.map((d) => `${d.label} ${d.score.toFixed(3)} [${boxOf(d).map((v) => Math.round(v)).join(', ')}]`),
+    });
+    const quantised = runWorkflow(workflow, { ...inputs, model_path: resources.int8 }).outputs.detections.value.items.map(fields);
+    const matched = ours.filter((d) => quantised.some((q) => q.class_id === d.class_id && iou(boxOf(q), boxOf(d)) > 0.5)).length;
+    check(task, `${image.file}: int8 finds the f32 detections`, matched >= Math.ceil(ours.length * 0.75), {
+      f32: ours.length,
+      int8: quantised.length,
+      matched_iou_0_5: matched,
+      int8_detections: quantised.map((d) => `${d.label} ${d.score.toFixed(3)}`),
+    });
+  }
+}
+
+// ---------------------------------------------------------------- segmentation
+
+const SEGMENT = {
+  'black_cat_sofa.jpg': { class: 8, width: 480, height: 360 },
+  'golden_retrievers.jpg': { class: 12, width: 480, height: 360 },
+  'bicycle_nairobi.jpg': { class: 2, width: 480, height: 320 },
+};
+
+/** Arg-max over the classes of [1, C, H, W] scores. */
+function argmax(scores, classes, cells) {
+  const out = new Int32Array(cells);
+  for (let p = 0; p < cells; p++) {
+    let best = 0;
+    for (let c = 1; c < classes; c++) if (scores[c * cells + p] > scores[best * cells + p]) best = c;
+    out[p] = best;
+  }
+  return out;
+}
+
+/** The largest 8-connected region of `labels == cls`: cell count and bounds in cells. */
+function largestRegion(labels, w, h, cls) {
+  const seen = new Uint8Array(w * h);
+  let best = { count: 0 };
+  let regions = 0;
+  for (let start = 0; start < w * h; start++) {
+    if (labels[start] !== cls || seen[start]) continue;
+    regions++;
+    const stack = [start];
+    seen[start] = 1;
+    const r = { count: 0, x0: w, y0: h, x1: 0, y1: 0 };
+    while (stack.length) {
+      const p = stack.pop();
+      const x = p % w;
+      const y = (p - x) / w;
+      r.count++;
+      r.x0 = Math.min(r.x0, x);
+      r.y0 = Math.min(r.y0, y);
+      r.x1 = Math.max(r.x1, x + 1);
+      r.y1 = Math.max(r.y1, y + 1);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const q = ny * w + nx;
+          if (labels[q] === cls && !seen[q]) {
+            seen[q] = 1;
+            stack.push(q);
+          }
+        }
+    }
+    if (r.count > best.count) best = r;
+  }
+  return { ...best, regions };
+}
+
+function segmentation() {
+  const task = 'segmentation';
+  const workflow = join(here, 'workflows', 'segment_fcn.ovflow.json');
+  const resources = {};
+  for (const [variant, folder] of [
+    ['f32', 'fcn-resnet50-12'],
+    ['qdq', 'fcn-resnet50-12-qdq'],
+  ]) {
+    const dir = join(cache, folder, 'data', folder);
+    copyFileSync(join(cache, 'fcn-resnet50-12', 'voc_classes.txt'), join(dir, 'voc_classes.txt'));
+    const to = join(cache, 'resources', `fcn-${variant}`, '1.0.0', 'fcn.ovmodel.json');
+    const created = modelResource(join(dir, `${folder}.onnx`), to, {
+      id: `onnx_model_zoo.fcn_resnet50_${variant}`,
+      version: '1.0.0',
+      name: `FCN ResNet-50 ${variant}`,
+      task: 'segmentation',
+      labels_file: 'voc_classes.txt',
+      licence: 'apache-2.0 (repository metadata; model card says MIT); torchvision weights, BSD-3-Clause',
+      training_data: 'COCO 2017 subset with the 20 Pascal VOC categories',
+      preprocessing: { layout: 'NCHW', channels: 'RGB', mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], size: 'any' },
+      postprocessing: { output: 'out', scores: 'logits at the input resolution' },
+    });
+    check(task, `${variant} model resource with 21 labels`, created.summary.details.labels === '21', {});
+    resources[variant] = to;
+  }
+  const model = join(cache, 'fcn-resnet50-12', 'data', 'fcn-resnet50-12', 'fcn-resnet50-12.onnx');
+  for (const image of IMAGES) {
+    const plan = SEGMENT[image.file];
+    const { width: w, height: h } = plan;
+    const dir = join(work, task, image.file);
+    const inputs = { image_path: join(cache, 'images-cc0', image.file), width: w, height: h, class: plan.class, model_path: resources.f32 };
+    const ran = runWorkflow(workflow, inputs);
+    const o = ran.outputs;
+    const largest = fields(o.largest.value);
+    // Independent preprocessing.
+    const decoded = exportTensor(workflow, inputs, 'decoded', dir);
+    const small = areaResize(decoded.data, image.width, image.height, w, h);
+    const reference = toTensor(small, w, h, [0, 1, 2], 1 / 255, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
+    writeNpy(join(dir, 'reference_pixels.npy'), [1, 3, h, w], reference);
+    const pixels = exportTensor(workflow, inputs, 'pixels', dir);
+    const pre = maxAbsDiff(pixels.data, reference);
+    check(task, `${image.file}: preprocessing equals the reference`, pre.max < 1e-5, { max_abs: pre.max });
+    // Independent inference.
+    const scores = exportTensor(workflow, inputs, 'scores', dir);
+    const tractOurs = tractRun(model, join(dir, 'tract_ours'), { input: join(dir, 'pixels.npy') })('out');
+    const tractRef = tractRun(model, join(dir, 'tract_reference'), { input: join(dir, 'reference_pixels.npy') })('out');
+    const inference = maxAbsDiff(scores.data, tractOurs.data);
+    const cells = w * h;
+    const ours = argmax(scores.data, 21, cells);
+    const theirs = argmax(tractRef.data, 21, cells);
+    let agree = 0;
+    for (let p = 0; p < cells; p++) if (ours[p] === theirs[p]) agree++;
+    check(task, `${image.file}: ONNX Runtime equals tract on the same input`, inference.max < 1e-3, { max_abs_logit: inference.max });
+    check(task, `${image.file}: label map equals the independent pipeline's`, agree / cells > 0.999, { agreeing_cells: agree, of: cells });
+    // Reference blob of the class, from the independent label map, in source pixels.
+    const region = largestRegion(theirs, w, h, plan.class);
+    const sx = image.width / w;
+    const sy = image.height / h;
+    const bounds = boxOf(largest);
+    const expected = [region.x0 * sx, region.y0 * sy, region.x1 * sx, region.y1 * sy];
+    const boundError = Math.max(...expected.map((v, j) => Math.abs(v - bounds[j])));
+    const areaError = Math.abs(largest.pixel_count - region.count) / region.count;
+    check(task, `${image.file}: ${o.class_name.value} blob equals the reference region`, areaError < 0.005 && boundError <= Math.max(sx, sy) + 1e-6, {
+      cells: largest.pixel_count,
+      reference_cells: region.count,
+      area_px2: largest.area.value,
+      reference_area_px2: region.count * sx * sy,
+      bounds_px: bounds.map((v) => Math.round(v)),
+      max_bound_error_px: boundError,
+      cell_size_px: [sx, sy],
+      regions: o.blob_count.value,
+      reference_regions: region.regions,
+      contour_points: largest.outline.fields?.find((f) => f.name === 'points')?.value?.items?.length,
+    });
+    const share = largest.pixel_count / cells;
+    check(task, `${image.file}: the ${o.class_name.value} covers a plausible part of the image`, share > 0.05, { share });
+    // Quantised (QDQ) model: same pipeline.
+    const q = runWorkflow(workflow, { ...inputs, model_path: resources.qdq }).outputs;
+    const qMask = exportTensor(workflow, { ...inputs, model_path: resources.qdq }, 'scores', join(dir, 'qdq'));
+    const qLabels = argmax(qMask.data, 21, cells);
+    let inter = 0;
+    let union = 0;
+    for (let p = 0; p < cells; p++) {
+      const a = ours[p] === plan.class;
+      const b = qLabels[p] === plan.class;
+      if (a && b) inter++;
+      if (a || b) union++;
+    }
+    check(task, `${image.file}: QDQ mask matches the f32 mask`, inter / union > 0.8, { iou: inter / union, qdq_cells: q.cells.value.items[plan.class] });
+  }
+}
+
+const tasks = { classification, detection, segmentation };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {

@@ -1,0 +1,330 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Detect with SSD MobileNet",
+  "description": "COCO object detection with a pretrained SSD MobileNet v1 model resource (fixtures/pretrained). The model takes the image at its own size as u8 RGB NHWC, resizes internally and suppresses overlapping boxes itself (its non-maximum suppression is a Loop in the graph), so `ai.detect` runs with an IoU threshold of 1, which suppresses nothing: no second NMS. Boxes come as normalised [top, left, bottom, right]; they are reordered to [x0, y0, x1, y1] and scaled by the image size. Classes are COCO category ids (1–90, with gaps), the index into the model's 91 labels.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The photograph.",
+      "default": "../cache/images-cc0/bicycle_nairobi.jpg"
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The model resource.",
+      "default": "../cache/resources/ssd_mobilenet/1.0.0/ssd_mobilenet.ovmodel.json"
+    },
+    "min_score": {
+      "type": "core.float",
+      "description": "Smallest score of a detection; the model pads its 100 rows with score 0.",
+      "default": 0.5
+    }
+  },
+  "outputs": {
+    "detections": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.detection"
+        ]
+      },
+      "description": "The detections, in pixels of the image.",
+      "source": {
+        "node": "detect",
+        "port": "detections"
+      }
+    },
+    "count": {
+      "type": "core.int",
+      "description": "How many.",
+      "source": {
+        "node": "detect",
+        "port": "count"
+      }
+    },
+    "model_version": {
+      "type": "core.string",
+      "description": "The model version that ran.",
+      "source": {
+        "node": "info",
+        "port": "version"
+      }
+    },
+    "raw_boxes": {
+      "type": "core.tensor",
+      "description": "The model's boxes, f32 [1, 100, 4].",
+      "source": {
+        "node": "boxes",
+        "port": "tensor"
+      }
+    },
+    "raw_scores": {
+      "type": "core.tensor",
+      "description": "The model's scores, f32 [1, 100].",
+      "source": {
+        "node": "scores",
+        "port": "tensor"
+      }
+    },
+    "raw_classes": {
+      "type": "core.tensor",
+      "description": "The model's classes, f32 [1, 100].",
+      "source": {
+        "node": "classes",
+        "port": "tensor"
+      }
+    },
+    "raw_count": {
+      "type": "core.tensor",
+      "description": "The model's num_detections, f32 [1].",
+      "source": {
+        "node": "count",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "pixels": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "size": {
+      "type": "std.tensor.shape",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "pixels",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "inputs"
+        },
+        "tensor": {
+          "connection": {
+            "node": "pixels",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "boxes": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "detection_boxes"
+        }
+      }
+    },
+    "scores": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "detection_scores"
+        }
+      }
+    },
+    "classes": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "detection_classes"
+        }
+      }
+    },
+    "count": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "num_detections"
+        }
+      }
+    },
+    "xyxy": {
+      "type": "std.tensor.gather",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "boxes",
+            "port": "tensor"
+          }
+        },
+        "axis": {
+          "const": 2
+        },
+        "indices": {
+          "const": [
+            1,
+            0,
+            3,
+            2
+          ]
+        }
+      }
+    },
+    "detect": {
+      "type": "ai.detect",
+      "type_version": 1,
+      "inputs": {
+        "boxes": {
+          "connection": {
+            "node": "xyxy",
+            "port": "tensor"
+          }
+        },
+        "format": {
+          "const": "xyxy"
+        },
+        "scale_x": {
+          "expression": "$size.shape[2] * 1.0"
+        },
+        "scale_y": {
+          "expression": "$size.shape[1] * 1.0"
+        },
+        "scores": {
+          "connection": {
+            "node": "scores",
+            "port": "tensor"
+          }
+        },
+        "classes": {
+          "expression": "$classes.tensor"
+        },
+        "labels": {
+          "connection": {
+            "node": "info",
+            "port": "labels"
+          }
+        },
+        "activation": {
+          "const": "none"
+        },
+        "score_kind": {
+          "const": "score"
+        },
+        "score_threshold": {
+          "input": "min_score"
+        },
+        "iou_threshold": {
+          "const": 1
+        },
+        "class_aware": {
+          "const": true
+        },
+        "max_count": {
+          "const": 100
+        },
+        "reference": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    }
+  }
+}

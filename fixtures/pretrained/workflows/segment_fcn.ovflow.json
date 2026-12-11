@@ -1,0 +1,380 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Segment and measure with FCN ResNet-50",
+  "description": "Pascal VOC semantic segmentation with a pretrained FCN ResNet-50 model resource (fixtures/pretrained), then blob analysis and measurement of one class. The image is shrunk (area) to `width` × `height` for the model: the label image and mask are at that resolution, not the photograph's, and are placed in the photograph's frame, so blob positions and sizes are in source pixels with the resolution of the shrunk grid (one cell is source/width pixels wide).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The photograph.",
+      "default": "../cache/images-cc0/black_cat_sofa.jpg"
+    },
+    "width": {
+      "type": "core.int",
+      "description": "Width given to the model.",
+      "default": 480
+    },
+    "height": {
+      "type": "core.int",
+      "description": "Height given to the model.",
+      "default": 360
+    },
+    "class": {
+      "type": "core.int",
+      "description": "The VOC class measured (8 cat, 12 dog, 2 bicycle).",
+      "default": 8
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The model resource.",
+      "default": "../cache/resources/fcn-f32/1.0.0/fcn.ovmodel.json"
+    }
+  },
+  "outputs": {
+    "labels": {
+      "type": "core.image",
+      "description": "The class of every cell (gray32s), at the model's resolution, in the photograph's frame.",
+      "source": {
+        "node": "segment",
+        "port": "labels"
+      }
+    },
+    "mask": {
+      "type": "core.image",
+      "description": "Cells of the measured class.",
+      "source": {
+        "node": "segment",
+        "port": "mask"
+      }
+    },
+    "cells": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.int"
+        ]
+      },
+      "description": "Cells per class.",
+      "source": {
+        "node": "segment",
+        "port": "cells"
+      }
+    },
+    "blob_count": {
+      "type": "core.int",
+      "description": "Connected regions of the class.",
+      "source": {
+        "node": "blobs",
+        "port": "count"
+      }
+    },
+    "largest": {
+      "type": "std.blob",
+      "description": "The largest region: area, bounds, outline (its contour), perimeter.",
+      "source": {
+        "node": "largest",
+        "port": "result"
+      }
+    },
+    "class_name": {
+      "type": "core.string",
+      "description": "Name of the measured class.",
+      "source": {
+        "node": "name",
+        "port": "result"
+      }
+    },
+    "pixels": {
+      "type": "core.tensor",
+      "description": "The model input, f32 [1, 3, height, width].",
+      "source": {
+        "node": "normalized",
+        "port": "tensor"
+      }
+    },
+    "scores": {
+      "type": "core.tensor",
+      "description": "The model output, f32 [1, 21, height, width].",
+      "source": {
+        "node": "out",
+        "port": "tensor"
+      }
+    },
+    "decoded": {
+      "type": "core.tensor",
+      "description": "The decoded photograph, u8 [H, W, 3].",
+      "source": {
+        "node": "decoded",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "decoded": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        }
+      }
+    },
+    "small": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "input": "width"
+        },
+        "height": {
+          "input": "height"
+        },
+        "interpolation": {
+          "const": "area"
+        }
+      }
+    },
+    "chw": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "chw",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "normalized": {
+      "type": "std.tensor.normalize",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        },
+        "mean": {
+          "const": [
+            0.485,
+            0.456,
+            0.406
+          ]
+        },
+        "std": {
+          "const": [
+            0.229,
+            0.224,
+            0.225
+          ]
+        },
+        "axis": {
+          "const": 1
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "input"
+        },
+        "tensor": {
+          "connection": {
+            "node": "normalized",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "out": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "out"
+        }
+      }
+    },
+    "segment": {
+      "type": "ai.segment.semantic",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "out",
+            "port": "tensor"
+          }
+        },
+        "activation": {
+          "const": "none"
+        },
+        "class": {
+          "input": "class"
+        },
+        "reference": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "segment",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    },
+    "largest": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$blobs.blobs[0]"
+        }
+      }
+    },
+    "name": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$info.labels[@class]"
+        }
+      }
+    }
+  }
+}
