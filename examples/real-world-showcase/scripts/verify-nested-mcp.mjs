@@ -47,7 +47,7 @@ mkdirSync(previewDir, { recursive: true });
 const firstHandle = inner?.image;
 if (inner) await step(`get_image on ${inner.port}${inner.path}`, async () => {
   const r = await mcp.call("get_image", { document: doc, image: inner.image, max_dimension: 512 });
-  if (mcp.lastImages[0]) writeFileSync(join(previewDir, "nested-difference.png"), Buffer.from(mcp.lastImages[0], "base64"));
+  if (mcp.lastImages[0] && !process.argv.includes("--no-preview")) writeFileSync(join(previewDir, "nested-difference.png"), Buffer.from(mcp.lastImages[0], "base64"));
   return { width: r.width, height: r.height, format: r.format, frame: r.frame, preview_saved: Boolean(mcp.lastImages[0]) };
 });
 

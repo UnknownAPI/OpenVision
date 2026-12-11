@@ -59,7 +59,7 @@ for (const [name, wf, ref, outs] of variants) {
 
 for (const [name, script] of [["nested diagnostics and images (D2, D3)", "verify-nested-mcp.mjs"], ["batch agreement and overrides (D6, G8)", "verify-batch-mcp.mjs"], ["save into new folders (G12)", "verify-save-folders.mjs"]]) {
   const out = join(dir, script.replace("verify-", "mcp-").replace(".mjs", ".json"));
-  node(script, ["--out", out]);
+  node(script, ["--out", out, ...(script === "verify-nested-mcp.mjs" ? ["--no-preview"] : [])]);
   summary.mcp[name] = JSON.parse(readFileSync(out, "utf8")).steps.map((s) => ({ name: s.name, ok: s.ok, code: s.value?.code ?? s.code }));
   console.log(`${name}: ${summary.mcp[name].map((s) => (s.ok ? "✓" : `✗${s.code ?? ""}`)).join(" ")}`);
 }
