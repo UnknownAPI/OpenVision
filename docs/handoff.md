@@ -193,7 +193,9 @@ awaiting the owner, docs/m6.5-acceptance-review.md).
 - CI (row 99): run 48874021806 on 91b66c4, all 14 jobs green. The Windows
   desktop job needed a second attempt: a one-off `hidpi.mjs` startup
   timeout. Watch for it to recur.
-- The showcase session cross-checked 2d3e143 independently: all green.
+- The showcase session cross-checked 2d3e143 and the final head a43f8e1
+  independently. Both were all green and identical
+  (`reports/verification/a43f8e1/` on the showcase branch, c95916d).
 - PR #6's description is current.
 - Next: the owner's decisions on rows 67, 92 and 95, and on merging PR #6.
   Do not merge PR #6 or PR #7; do not begin M7.
