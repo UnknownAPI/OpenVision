@@ -241,7 +241,7 @@ Next, in order:
 Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
 with ONNX Runtime 1.32.0 (found in CI; ReduceMean is right). The
 classifier example now uses ReduceMean; see `docs/onnxruntime.md`, known
-issues. Confirm the macOS ONNX job is green on the next run. Also: `ort` is still a release candidate (built against
+issues; CI run 48767695066 on bd3422e confirmed the macOS ONNX job green. Also: `ort` is still a release candidate (built against
 API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime
 version without `unsafe`, so the backend reports "≥ 1.24" and the build
 commit. No Python on the development machine: ONNX test graphs are
