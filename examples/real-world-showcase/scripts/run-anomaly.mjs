@@ -9,8 +9,9 @@
 //
 //   node run-anomaly.mjs <category> [--profile evaluation] [--jobs 4]
 //   node run-anomaly.mjs pcb1 --variant hybrid   (Demonstration F: aligned first)
+//   node run-anomaly.mjs pcb1 --variant hybrid --out reports/verification/<commit>/hybrid.json   (another output file)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { ov, showcase, cache, extracted, parallel, auroc, binaryMetrics, runWorkflow, arg, modelSha } from "./common.mjs";
 
 const category = process.argv[2];
@@ -117,6 +118,7 @@ const report = {
     tp: r.out?.true_positive_pixels, predicted: r.out?.predicted_pixels, truth: r.out?.truth_pixels, error: r.error })),
 };
 mkdirSync(join(showcase, "reports", "results"), { recursive: true });
-const out = join(showcase, "reports", "results", `${variant}-${category}-${profile}.json`);
+const out = arg("out", join(showcase, "reports", "results", `${variant}-${category}-${profile}.json`));
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
 console.log(`${category}/${profile}: AUROC ${report.image_auroc.toFixed(3)}, F1 ${decisions.f1.toFixed(3)}, false accept ${decisions.fn}, false reject ${decisions.fp}, pixel Dice ${report.pixel.dice.toFixed(3)} IoU ${report.pixel.iou.toFixed(3)}, invalid ${report.invalid} -> ${out}`);

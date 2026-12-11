@@ -1,0 +1,285 @@
+{
+  "generated_by": "scripts/benchmark.mjs",
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) Ultra 7 356H",
+    "logical_cores": 16,
+    "memory_gb": 31.4
+  },
+  "build": "release, features opencv,onnx; ONNX Runtime 1.32.0 CPU execution provider",
+  "binary": "C:/Users/birli/Documents/rust/OpenVision-verify/target/release/ov.exe",
+  "note": "warm = ov bench in one process after warm-up (model and statistics loaded once); cold = one `ov run` process per image including start-up and loading",
+  "results": [
+    {
+      "name": "PCB classical (pattern ±180°, alignment, golden, ORB, presence, geometry)",
+      "workflow": "pcb-inspection/inspect_pcb.ovflow.json",
+      "iterations": 20,
+      "warmup": 3,
+      "warm_ms": {
+        "min": 741.3738,
+        "median": 758.5923,
+        "mean": 760.514105,
+        "p95": 786.1063,
+        "max": 786.7591
+      },
+      "cold_ov_run_ms": [
+        825.6383000000023,
+        835.4811999999984,
+        834.9203000000016
+      ],
+      "slowest_nodes": [
+        {
+          "node": "locate",
+          "type": "core.call",
+          "mean_ms": 596.745195
+        },
+        {
+          "node": "inspect",
+          "type": "core.if",
+          "mean_ms": 125.040505
+        },
+        {
+          "node": "reference",
+          "type": "std.image.load",
+          "mean_ms": 13.31474
+        },
+        {
+          "node": "load",
+          "type": "std.image.load",
+          "mean_ms": 13.266535
+        },
+        {
+          "node": "reference_gray",
+          "type": "std.image.to_grayscale",
+          "mean_ms": 4.962445
+        }
+      ]
+    },
+    {
+      "name": "PCB anomaly, AI only (SqueezeNet features, per-cell statistics)",
+      "workflow": "anomaly-inspection/inspect_anomalies.ovflow.json",
+      "iterations": 20,
+      "warmup": 3,
+      "warm_ms": {
+        "min": 431.2983,
+        "median": 453.254,
+        "mean": 455.83342,
+        "p95": 470.2061,
+        "max": 472.2397
+      },
+      "cold_ov_run_ms": [
+        678.0843999999997,
+        737.661799999998,
+        664.5103999999992
+      ],
+      "slowest_nodes": [
+        {
+          "node": "scores",
+          "type": "core.call",
+          "mean_ms": 197.790845
+        },
+        {
+          "node": "features",
+          "type": "core.call",
+          "mean_ms": 154.42081
+        },
+        {
+          "node": "map_source",
+          "type": "std.image.resize",
+          "mean_ms": 27.8243
+        },
+        {
+          "node": "mean",
+          "type": "core.tensor.load",
+          "mean_ms": 18.12312
+        },
+        {
+          "node": "std",
+          "type": "core.tensor.load",
+          "mean_ms": 17.92486
+        }
+      ]
+    },
+    {
+      "name": "PCB hybrid (localise, align, AI anomaly, blob measurement)",
+      "workflow": "hybrid-inspection/inspect_hybrid.ovflow.json",
+      "iterations": 20,
+      "warmup": 3,
+      "warm_ms": {
+        "min": 416.6698,
+        "median": 496.3847,
+        "mean": 655.636365,
+        "p95": 1342.5497,
+        "max": 1365.8826
+      },
+      "cold_ov_run_ms": [
+        490.15980000000127,
+        499.52130000000034,
+        500.0316000000021
+      ],
+      "slowest_nodes": [
+        {
+          "node": "locate",
+          "type": "core.call",
+          "mean_ms": 338.41882
+        },
+        {
+          "node": "inspect",
+          "type": "core.if",
+          "mean_ms": 281.98284
+        },
+        {
+          "node": "mean",
+          "type": "core.tensor.load",
+          "mean_ms": 10.973065
+        },
+        {
+          "node": "std",
+          "type": "core.tensor.load",
+          "mean_ms": 9.421105
+        },
+        {
+          "node": "load",
+          "type": "std.image.load",
+          "mean_ms": 9.1219
+        }
+      ]
+    },
+    {
+      "name": "Capsules multi-component (segmentation, watershed, per-capsule for_each)",
+      "workflow": "multi-component/inspect_capsules.ovflow.json",
+      "iterations": 20,
+      "warmup": 3,
+      "warm_ms": {
+        "min": 71.7276,
+        "median": 77.4161,
+        "mean": 76.38098,
+        "p95": 78.9457,
+        "max": 79.1874
+      },
+      "cold_ov_run_ms": [
+        138.23059999999532,
+        144.0888999999952,
+        282.52649999999994
+      ],
+      "slowest_nodes": [
+        {
+          "node": "capsules",
+          "type": "core.for_each",
+          "mean_ms": 33.71753
+        },
+        {
+          "node": "small",
+          "type": "std.image.resize",
+          "mean_ms": 9.35768
+        },
+        {
+          "node": "separated",
+          "type": "opencv.imgproc.watershed",
+          "mean_ms": 9.133955
+        },
+        {
+          "node": "components",
+          "type": "std.segment.blobs",
+          "mean_ms": 6.451765
+        },
+        {
+          "node": "distance",
+          "type": "opencv.imgproc.colour_distance",
+          "mean_ms": 5.00939
+        }
+      ]
+    },
+    {
+      "name": "Surface, macaroni1 (Otsu, care region, std.inspect.surface)",
+      "workflow": "surface-inspection/inspect_surface.ovflow.json",
+      "iterations": 20,
+      "warmup": 3,
+      "warm_ms": {
+        "min": 51.5293,
+        "median": 55.8976,
+        "mean": 55.437565,
+        "p95": 58.1569,
+        "max": 58.5093
+      },
+      "cold_ov_run_ms": [
+        116.86319999999978,
+        115.12520000000222,
+        115.41389999999956
+      ],
+      "slowest_nodes": [
+        {
+          "node": "small",
+          "type": "std.image.resize",
+          "mean_ms": 22.08921
+        },
+        {
+          "node": "load",
+          "type": "std.image.load",
+          "mean_ms": 9.958065
+        },
+        {
+          "node": "surface",
+          "type": "std.inspect.surface",
+          "mean_ms": 6.75443
+        },
+        {
+          "node": "parts",
+          "type": "std.segment.blobs",
+          "mean_ms": 4.84296
+        },
+        {
+          "node": "labels",
+          "type": "std.segment.label",
+          "mean_ms": 3.987125
+        }
+      ]
+    },
+    {
+      "name": "Part count built over MCP",
+      "workflow": "mcp-session/part_count.ovflow.json",
+      "iterations": 20,
+      "warmup": 3,
+      "warm_ms": {
+        "min": 43.3402,
+        "median": 48.7228,
+        "mean": 48.302275,
+        "p95": 49.9185,
+        "max": 49.9741
+      },
+      "cold_ov_run_ms": [
+        107.51120000000083,
+        105.98500000000058,
+        90.30249999999796
+      ],
+      "slowest_nodes": [
+        {
+          "node": "parts",
+          "type": "std.segment.blobs",
+          "mean_ms": 17.241695
+        },
+        {
+          "node": "labels",
+          "type": "std.segment.label",
+          "mean_ms": 13.317135
+        },
+        {
+          "node": "load",
+          "type": "std.image.load",
+          "mean_ms": 9.064855
+        },
+        {
+          "node": "gray",
+          "type": "std.image.to_grayscale",
+          "mean_ms": 4.776625
+        },
+        {
+          "node": "otsu",
+          "type": "opencv.imgproc.otsu_threshold",
+          "mean_ms": 2.08572
+        }
+      ]
+    }
+  ]
+}

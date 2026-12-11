@@ -3,9 +3,117 @@
   "format_version": 1,
   "workflow": "repro.ovflow.json",
   "cases": [
-    { "name": "three pixels in a row: one blob", "inputs": { "path": "three_in_a_row.pgm" }, "expect": { "count": { "equals": 1 } } },
-    { "name": "BUG D1: one pixel should give one blob, the node fails", "inputs": { "path": "one.pgm" }, "expect": { "count": { "equals": 1 } } },
-    { "name": "BUG D1: two adjacent pixels should give one blob, the node fails", "inputs": { "path": "two_horizontal.pgm" }, "expect": { "count": { "equals": 1 } } },
-    { "name": "BUG D1: two diagonal pixels should give one blob, the node fails", "inputs": { "path": "two_diagonal.pgm" }, "expect": { "count": { "equals": 1 } } }
+    {
+      "name": "three pixels in a row: one blob",
+      "inputs": {
+        "path": "three_in_a_row.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "BUG D1: one pixel should give one blob, the node fails",
+      "inputs": {
+        "path": "one.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "BUG D1: two adjacent pixels should give one blob, the node fails",
+      "inputs": {
+        "path": "two_horizontal.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "BUG D1: two diagonal pixels should give one blob, the node fails",
+      "inputs": {
+        "path": "two_diagonal.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "two vertically adjacent pixels: one blob",
+      "inputs": {
+        "path": "two_vertical.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "components touching the image border and corners: four blobs",
+      "inputs": {
+        "path": "border_corners.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 4
+        }
+      }
+    },
+    {
+      "name": "several tiny components (single, pair, diagonal pair, vertical pair, single): five blobs",
+      "inputs": {
+        "path": "several_tiny.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 5
+        }
+      }
+    },
+    {
+      "name": "a 3×3 part with a single-pixel and a two-pixel noise component: three blobs",
+      "inputs": {
+        "path": "large_with_noise.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 3
+        }
+      }
+    },
+    {
+      "name": "min_area 2 keeps the part and the two-pixel component",
+      "inputs": {
+        "path": "large_with_noise.pgm",
+        "min_area": 2
+      },
+      "expect": {
+        "count": {
+          "equals": 2
+        }
+      }
+    },
+    {
+      "name": "min_area 3 keeps only the part",
+      "inputs": {
+        "path": "large_with_noise.pgm",
+        "min_area": 3
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    }
   ]
 }

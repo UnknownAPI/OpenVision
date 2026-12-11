@@ -2,11 +2,11 @@
 // Warm, in-process timing of every showcase application with `ov bench`
 // (release build, diagnostics off), plus the cold per-image cost of
 // `ov run` (process start, model and statistics loading) for comparison.
-// Writes reports/results/benchmarks.json and prints a table.
+// Writes reports/results/benchmarks.json (or --out <file>) and prints a table.
 //
 //   node benchmark.mjs [--iterations 20] [--warmup 3]
 import { writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { cpus, totalmem, release, platform } from "node:os";
 import { showcase, extracted, ovPath, runWorkflow, arg, modelSha } from "./common.mjs";
@@ -44,6 +44,8 @@ for (const c of cases) {
 }
 const cpu = cpus()[0]?.model ?? "unknown";
 const report = { generated_by: "scripts/benchmark.mjs", machine: { platform: platform(), release: release(), cpu, logical_cores: cpus().length, memory_gb: +(totalmem() / 2 ** 30).toFixed(1) },
-  build: "release, features opencv,onnx; ONNX Runtime 1.32.0 CPU execution provider", note: "warm = ov bench in one process after warm-up (model and statistics loaded once); cold = one `ov run` process per image including start-up and loading", results };
+  build: "release, features opencv,onnx; ONNX Runtime 1.32.0 CPU execution provider", binary: ovPath, note: "warm = ov bench in one process after warm-up (model and statistics loaded once); cold = one `ov run` process per image including start-up and loading", results };
 mkdirSync(join(showcase, "reports", "results"), { recursive: true });
-writeFileSync(join(showcase, "reports", "results", "benchmarks.json"), JSON.stringify(report, null, 2) + "\n");
+const out = arg("out", join(showcase, "reports", "results", "benchmarks.json"));
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
