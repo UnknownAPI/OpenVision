@@ -699,9 +699,17 @@ export class FakeBackend implements Backend {
     });
     const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
     const pair = (e: string, o: Outcome) => results.filter((r) => r.expected === e && r.outcome === o).length;
+    // As the backend: expected class, then what was found, invalid apart.
+    const byExpected: Record<string, Record<string, number>> = {};
+    for (const r of results) {
+      if (r.expected === 'unknown' || r.outcome === 'cancelled') continue;
+      const found = r.outcome === 'classified' ? (r.classification ?? 'classified') : r.outcome;
+      const row = (byExpected[r.expected] ??= {});
+      row[found] = (row[found] ?? 0) + 1;
+    }
     return {
       schema: 'openvision.batch',
-      schema_version: 2,
+      schema_version: 3,
       dataset: this.dataset?.dataset.name ?? '',
       workflow: 'w',
       input: request.input,
@@ -717,6 +725,7 @@ export class FakeBackend implements Backend {
         by_outcome: {},
       },
       confusion: {},
+      by_expected: byExpected,
       agreement: {
         good_accepted: pair('good', 'accepted'),
         good_rejected: pair('good', 'rejected'),

@@ -70,7 +70,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov test <suite> --json` | `openvision.test-report` |
 | `ov bench <workflow> --json` | `openvision.benchmark` |
 | `ov dataset <file> --json` | `openvision.dataset-summary` |
-| `ov batch <workflow> <dataset> --json` | `openvision.batch` ([datasets.md](datasets.md#batch-execution)) |
+| `ov batch <workflow> <dataset> [-i ID=VALUE] [-s ID=VALUE] --json` | `openvision.batch` version 3 ([datasets.md](datasets.md#batch-execution)) |
 | `ov pattern save <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.pattern-save` ([pattern-matching.md](pattern-matching.md#model-files)) |
 | `ov resource export <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.resource-export` ([ADR 0042](adr/0042-persistent-resources.md)) |
 | `ov resource inspect <file> --json` | `openvision.resource-inspect` |

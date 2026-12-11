@@ -712,7 +712,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Run a batch",
             Permission::Run,
             false,
-            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false) or, with `outcome`, classified into one of the dataset's outcome definitions (the `core.string` output `outcome` names its id: good, to_clean, unknown … — unknown is a valid outcome, not a failure; counts per outcome and expected-against-found in `confusion`), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications. Changes no file and not the document's last run.",
+            "Runs a document once per sample of a dataset (each sample's file given to the `core.string` input `input`) and reports each sample as accepted or rejected (the `core.bool` output `verdict` valid true/false) or, with `outcome`, classified into one of the dataset's outcome definitions (the `core.string` output `outcome` names its id: good, to_clean, unknown … — unknown is a valid outcome, not a failure; counts per outcome and expected-against-found in `confusion`), invalid (the inspection could not judge the part: failed run, invalid verdict, missing file; with the failing node and error code) or cancelled, never merging them; and how verdicts agree with expected classifications: an outcome agrees by its definition's `acceptance` (accept or reject; rework, review and undecided decide nothing), and `by_expected` keeps every result apart against the expected good/defective class (unknown, manual review and invalid included). `inputs` and `variables` apply to every sample, over the session's run inputs and the workflow's defaults; the sample input cannot be overridden. Changes no file and not the document's last run.",
             object(
                 json!({
                     "document": document(),
@@ -721,6 +721,8 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                     "verdict": {"type": "string", "description": "Default: the workflow's only `core.bool` output. Not with `outcome`."},
                     "outcome": {"type": "string", "description": "A `core.string` output naming each part's outcome id; classifies by outcome instead of a verdict."},
                     "samples": {"type": "array", "items": {"type": "string"}, "description": "Sample ids, in run order; default: all."},
+                    "inputs": literals("Workflow inputs for every sample (not the sample input)"),
+                    "variables": literals("Configuration variables for every sample"),
                     "budget": budget.clone()
                 }),
                 &["document", "dataset", "input"],

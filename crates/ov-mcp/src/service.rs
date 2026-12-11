@@ -1903,11 +1903,16 @@ impl AgentService {
             None | Some(Value::Null) => Vec::new(),
             Some(value) => decode(value, "samples")?,
         };
+        // Overrides decoded as for a run: the same precedence over the
+        // session's run inputs and the workflow's defaults.
+        let overrides = self.run_request(args, None)?;
         let request = ov_session::BatchRequest {
             input,
             verdict: interface("verdict")?,
             outcome: interface("outcome")?,
             samples,
+            inputs: overrides.inputs,
+            variables: overrides.variables,
         };
         let budget = self.budget(args)?;
         // Only the samples that run must be readable; check them all, as

@@ -2,10 +2,11 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ov_core::{CancellationToken, InterfaceId, Registry};
+use ov_core::{CancellationToken, InterfaceId, Literal, Registry};
 use ov_engine::Budget;
 use ov_session::{
     BATCH_SCHEMA, BatchRequest, Dataset, DatasetEdit, Expected, OpenDataset, Outcome, SampleFilter,
@@ -159,6 +160,8 @@ fn a_batch_keeps_rejected_parts_and_invalid_inspections_apart() {
         verdict: Some(id("pass")),
         outcome: None,
         samples: Vec::new(),
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     let job = session
         .begin_batch(&dataset, &folder, &request, Budget::default())
@@ -218,6 +221,8 @@ fn every_sample_of_a_batch_runs_within_the_budget() {
         verdict: Some(id("pass")),
         outcome: None,
         samples: Vec::new(),
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     // Two operations are far too few for the inspection: every sample
     // stops, and a stopped run is an invalid inspection, never a verdict.
@@ -246,6 +251,8 @@ fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
         verdict: None,
         outcome: None,
         samples: Vec::new(),
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     // The workflow has several boolean outputs: the verdict must be chosen.
     let error = session
@@ -273,6 +280,8 @@ fn a_missing_file_is_invalid_and_a_cancelled_batch_says_so() {
         verdict: Some(id("pass")),
         outcome: None,
         samples: vec![debris.clone(), nominal.clone()],
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     let report = session
         .begin_batch(&dataset, &folder, &request, Budget::default())
@@ -482,6 +491,8 @@ fn a_batch_classifies_parts_into_application_defined_outcomes() {
         verdict: None,
         outcome: Some(id("outcome")),
         samples: Vec::new(),
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     let report = session
         .begin_batch(&dataset, &folder, &request, Budget::default())
@@ -524,10 +535,133 @@ fn a_batch_classifies_parts_into_application_defined_outcomes() {
     assert_eq!(report.outcome, Some(id("outcome")));
     assert_eq!(report.outcomes.len(), 4);
 
+    // Outcomes agree with the expected class by their acceptance.
+    assert_eq!(report.by_expected["good"]["good"], 3);
+    assert_eq!(report.by_expected["defective"]["bad"], 1);
+    assert_eq!(
+        (
+            report.agreement.good_accepted,
+            report.agreement.defective_rejected
+        ),
+        (3, 1)
+    );
+
     let json = serde_json::to_value(&report).unwrap();
-    assert_eq!(json["schema_version"], 2);
+    assert_eq!(json["schema_version"], 3);
     assert!(json.get("verdict").is_none());
+    assert!(json.get("inputs").is_none());
     assert_eq!(json["results"][4]["classification"], "unknown");
+}
+
+/// D6 of the real-world showcase: a dataset labelled only good/defective
+/// (no expected outcomes) and classified by outcome. Outcomes that accept
+/// or reject agree or disagree with the label; rework, review and
+/// undecided decide nothing; `by_expected` keeps every result apart, the
+/// invalid one included. One function for the CLI, the desktop and MCP.
+#[test]
+fn outcomes_agree_with_good_and_defective_labels_by_their_acceptance() {
+    let session = outcomes_session();
+    let folder = outcomes_example();
+    let mut dataset = Dataset::load(&folder.join("parts.ovdata.json")).unwrap();
+    for sample in &mut dataset.samples {
+        sample.expected_outcome = None;
+        sample.expected = match sample.name.as_str() {
+            "nominal" | "rotated" | "marginal" => Expected::Good,
+            "translated" | "debris" | "short_block" | "round" => Expected::Defective,
+            _ => Expected::Unknown,
+        };
+    }
+    let request = BatchRequest {
+        input: id("image_path"),
+        verdict: None,
+        outcome: Some(id("outcome")),
+        samples: Vec::new(),
+        inputs: Default::default(),
+        variables: Default::default(),
+    };
+    let report = session
+        .begin_batch(&dataset, &folder, &request, Budget::default())
+        .unwrap()
+        .execute(&CancellationToken::new(), |_| {});
+    let agrees = |name: &str| {
+        report
+            .results
+            .iter()
+            .find(|r| r.name == name)
+            .unwrap()
+            .agrees
+    };
+    assert_eq!(agrees("nominal"), Some(true)); // good, accepted
+    assert_eq!(agrees("translated"), Some(false)); // defective, accepted: an escape
+    assert_eq!(agrees("short_block"), Some(true)); // defective, rejected
+    assert_eq!(agrees("debris"), None); // to_clean: rework decides nothing
+    assert_eq!(agrees("marginal"), None); // unknown: review decides nothing
+    assert_eq!(agrees("round"), None); // invalid
+    let a = &report.agreement;
+    assert_eq!(
+        (
+            a.good_accepted,
+            a.good_rejected,
+            a.defective_accepted,
+            a.defective_rejected
+        ),
+        (2, 0, 1, 1)
+    );
+    assert_eq!(report.by_expected["good"]["good"], 2);
+    assert_eq!(report.by_expected["good"]["unknown"], 1);
+    assert_eq!(report.by_expected["defective"]["good"], 1);
+    assert_eq!(report.by_expected["defective"]["to_clean"], 1);
+    assert_eq!(report.by_expected["defective"]["bad"], 1);
+    assert_eq!(report.by_expected["defective"]["invalid"], 1);
+    assert!(report.confusion.is_empty());
+}
+
+/// G8 of the real-world showcase: inputs for every sample of a batch, over
+/// the workflow's defaults; the sample input cannot be overridden.
+#[test]
+fn a_batch_takes_input_overrides_over_the_defaults() {
+    let session = outcomes_session();
+    let folder = outcomes_example();
+    let dataset = Dataset::load(&folder.join("parts.ovdata.json")).unwrap();
+    let marginal = dataset
+        .samples
+        .iter()
+        .find(|s| s.name == "marginal")
+        .unwrap()
+        .id
+        .clone();
+    let run = |inputs: BTreeMap<InterfaceId, Literal>| {
+        let request = BatchRequest {
+            input: id("image_path"),
+            verdict: None,
+            outcome: Some(id("outcome")),
+            samples: vec![marginal.clone()],
+            inputs,
+            variables: Default::default(),
+        };
+        session
+            .begin_batch(&dataset, &folder, &request, Budget::default())
+            .map(|job| job.execute(&CancellationToken::new(), |_| {}))
+    };
+    let default = run(BTreeMap::new()).unwrap();
+    assert_eq!(
+        default.results[0].classification.as_deref(),
+        Some("unknown")
+    );
+    // Nothing is too close to the limit to decide any more.
+    let decided = run(BTreeMap::from([(id("review_below"), Literal::Float(0.0))])).unwrap();
+    assert_eq!(decided.results[0].classification.as_deref(), Some("good"));
+    assert_eq!(decided.inputs[&id("review_below")], Literal::Float(0.0));
+    let json = serde_json::to_value(&decided).unwrap();
+    assert_eq!(json["inputs"]["review_below"], 0.0);
+    // The sample's path always comes from the dataset.
+    let refused = run(BTreeMap::from([(
+        id("image_path"),
+        Literal::String("nominal.pgm".into()),
+    )]));
+    assert!(refused.is_err());
+    // An undeclared input is refused as for a run.
+    assert!(run(BTreeMap::from([(id("nothing"), Literal::Int(1))])).is_err());
 }
 
 #[test]
@@ -543,6 +677,8 @@ fn an_undefined_outcome_or_a_wrong_output_is_refused_never_counted() {
         verdict: verdict.map(id),
         outcome: outcome.map(id),
         samples: vec![SampleId("s000004".into())],
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     // Both, or a non-string output: refused before anything runs.
     assert!(matches!(

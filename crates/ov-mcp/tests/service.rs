@@ -905,6 +905,33 @@ fn datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart() {
         "{report}"
     );
     assert_eq!(report["agreement"]["defective_rejected"], 2);
+    // Every labelled result against its label (D6); the invalid samples
+    // here have no label, so they are only counted as invalid.
+    assert_eq!(
+        report["by_expected"],
+        json!({"defective": {"rejected": 2}, "good": {"accepted": 3}})
+    );
+    // An input for every sample (G8), echoed in the report; never the
+    // sample input.
+    let overridden = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/parts.ovdata.json",
+               "input": "image_path", "verdict": "pass", "inputs": {"threshold": 128}}),
+    )["report"]
+        .clone();
+    assert_eq!(overridden["inputs"]["threshold"], 128, "{overridden}");
+    assert_eq!(overridden["counts"], report["counts"]);
+    let refused = fail(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/parts.ovdata.json",
+               "input": "image_path", "verdict": "pass", "inputs": {"image_path": "nominal.pgm"}}),
+    );
+    assert!(
+        refused.to_string().contains("cannot be overridden"),
+        "{refused}"
+    );
     let missing = report["results"]
         .as_array()
         .unwrap()

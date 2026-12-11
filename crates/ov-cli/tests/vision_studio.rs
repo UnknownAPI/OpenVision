@@ -147,7 +147,13 @@ fn a_batch_by_outcome_counts_each_outcome_and_keeps_invalid_runs_apart() {
     assert_eq!(output.status.code(), Some(1), "two samples are invalid");
     let report = stdout_json(&output);
     assert_eq!(report["schema"], "openvision.batch");
-    assert_eq!(report["schema_version"], 2);
+    assert_eq!(report["schema_version"], 3);
+    assert_eq!(
+        report["by_expected"],
+        serde_json::json!({"good": {"good": 3}, "defective": {"bad": 1}}),
+        "{report:#}"
+    );
+    assert_eq!(report["agreement"]["good_accepted"], 3);
     assert_eq!(
         report["counts"]["by_outcome"],
         serde_json::json!({"good": 3, "to_clean": 1, "unknown": 1, "bad": 1}),
@@ -167,6 +173,46 @@ fn a_batch_by_outcome_counts_each_outcome_and_keeps_invalid_runs_apart() {
         stderr.contains("3 good, 1 to_clean, 1 unknown, 1 bad; 2 invalid"),
         "{stderr}"
     );
+
+    assert!(stderr.contains("expected good: 3 good"), "{stderr}");
+
+    // An input for every sample (G8): nothing is too close to the limit any
+    // more, so the marginal part is good; the report says what was given.
+    let decided = ov(&[
+        "batch",
+        "examples/inspection-outcomes/inspection_outcomes.ovflow.json",
+        "examples/inspection-outcomes/parts.ovdata.json",
+        "--input",
+        "image_path",
+        "--outcome",
+        "outcome",
+        "-i",
+        "review_below=0",
+        "--json",
+    ]);
+    let report = stdout_json(&decided);
+    assert_eq!(
+        report["counts"]["by_outcome"]["unknown"],
+        serde_json::Value::Null,
+        "{report:#}"
+    );
+    assert_eq!(report["counts"]["by_outcome"]["good"], 4, "{report:#}");
+    assert_eq!(report["inputs"]["review_below"], 0);
+    // The sample input is not an override.
+    let refused = ov(&[
+        "batch",
+        "examples/inspection-outcomes/inspection_outcomes.ovflow.json",
+        "examples/inspection-outcomes/parts.ovdata.json",
+        "--input",
+        "image_path",
+        "--outcome",
+        "outcome",
+        "-i",
+        "image_path=nominal.pgm",
+        "--json",
+    ]);
+    assert_eq!(refused.status.code(), Some(2));
+    assert_eq!(stdout_json(&refused)["error"]["code"], "invalid-input");
 
     // A verdict and an outcome together are refused (by the arguments).
     let both = ov(&[
