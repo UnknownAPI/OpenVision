@@ -40,6 +40,20 @@ export type ValueEditor = Component<{
 /** Displays a run-time value of one data type in detail. */
 export type TypeInspector = Component<{ value: ValueSummary; image: ImageInfo | null; types?: TypeMap }>;
 
+/**
+ * Displays a list whose items are of one data type (detections, class
+ * scores …) in place of the generic list view. Registered under the item
+ * type's identifier. `source` names the run value (node path and port) when
+ * the list is an output, so that a row can be linked to its overlay
+ * (`state/emphasis.svelte.ts`, ADR 0059).
+ */
+export type ListInspector = Component<{
+  items: ValueSummary[];
+  len: number;
+  types: TypeMap;
+  source: string | null;
+}>;
+
 /** An additional panel offered in one of the editor's panel areas. */
 export interface PanelContribution {
   id: string;
@@ -71,4 +85,5 @@ class Registry<Key, Item> {
 export const nodeRenderers = new Registry<NodeTypeId, NodeRenderer>();
 export const valueEditors = new Registry<TypeId, ValueEditor>();
 export const typeInspectors = new Registry<TypeId, TypeInspector>();
+export const listInspectors = new Registry<TypeId, ListInspector>();
 export const panels = new Registry<string, PanelContribution>();

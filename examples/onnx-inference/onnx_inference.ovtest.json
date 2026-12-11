@@ -1,0 +1,49 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "onnx_inference.ovflow.json",
+  "cases": [
+    {
+      "name": "ONNX Runtime gives the hand-computed outputs on the CPU",
+      "expect": {
+        "totals": {
+          "equals": [
+            322.5,
+            655.5
+          ]
+        },
+        "backend": {
+          "equals": "openvision.onnx"
+        },
+        "provider": {
+          "equals": "CPUExecutionProvider"
+        }
+      }
+    },
+    {
+      "name": "the bias from an external-data file beside the model gives the same outputs",
+      "inputs": {
+        "model_path": "affine_sum_external.onnx"
+      },
+      "expect": {
+        "totals": {
+          "equals": [
+            322.5,
+            655.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "a device that is not enabled is an invalid run, not a fallback to the CPU",
+      "inputs": {
+        "device": "cuda:0"
+      },
+      "status": "failed",
+      "error_code": "device-unavailable",
+      "expect": {
+        "totals": "invalid"
+      }
+    }
+  ]
+}

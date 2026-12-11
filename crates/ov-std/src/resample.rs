@@ -8,162 +8,92 @@ use std::sync::Arc;
 
 use ov_core::{
     Affine2, EnumVariant, ExecContext, Image, ImageSpatial, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar,
-    TypeDefinition, TypeId, VariantId, core_types, stateless,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PortId, Registrar, TypeDefinition,
+    TypeId, VariantId, core_types, stateless,
 };
+
+use ov_core::imaging::{Interpolation, letterbox, place_on_canvas, resample};
 
 use crate::frames::{TRANSFORM, Tf};
 use crate::measure::{CALIBRATION, image_calibration};
 use crate::quantities::ANGLE;
+
+/// The interpolation an input names (`nearest`, `bilinear`, `area`).
+fn interpolation(ctx: &ExecContext<'_>, port: &str) -> Result<Interpolation, NodeError> {
+    Ok(Interpolation::from_name(ctx.input_variant(port)?).unwrap_or(Interpolation::Bilinear))
+}
 
 const IMAGE: PortId = PortId::from_static("image");
 const CATEGORY: &str = "Image/Geometry";
 /// How a value between pixel centres is found.
 pub const INTERPOLATION: TypeId = TypeId::from_static("std.image.interpolation");
 
-/// How a resampled pixel is computed from its neighbours.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Interpolation {
-    /// The value of the nearest pixel: never invents a value, so masks and
-    /// class labels stay what they were.
-    Nearest,
-    /// Weighted by distance between the four nearest pixels: smooth, for
-    /// images and continuous fields.
-    Bilinear,
+fn letterbox_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (width, height) = (size(ctx, "width")?, size(ctx, "height")?);
+    let fill: f64 = ctx.input("fill")?;
+    let interpolation = interpolation(ctx, "interpolation")?;
+    let (out, scale, left, top) = letterbox(
+        &input,
+        width,
+        height,
+        fill,
+        interpolation,
+        ctx.cancellation(),
+    )?;
+    ctx.set_output("image", out)?;
+    ctx.set_output("scale", ov_core::Value::Float(scale))?;
+    ctx.set_output("left", ov_core::Value::Int(i64::from(left)))?;
+    ctx.set_output("top", ov_core::Value::Int(i64::from(top)))
 }
 
-impl Interpolation {
-    pub(crate) fn input(ctx: &ExecContext<'_>, port: &str) -> Result<Self, NodeError> {
-        Ok(match ctx.input_variant(port)? {
-            "nearest" => Interpolation::Nearest,
-            _ => Interpolation::Bilinear,
+fn margin(ctx: &ExecContext<'_>, port: &str) -> Result<u32, NodeError> {
+    let v: i64 = ctx.input(port)?;
+    u32::try_from(v)
+        .ok()
+        .filter(|v| *v <= 65_536)
+        .ok_or_else(|| {
+            NodeError::invalid_input(format!("{port} must be between 0 and 65536, got {v}"))
+                .with_code("invalid-size")
         })
-    }
 }
 
-fn image_error(error: ov_core::ImageError) -> NodeError {
-    NodeError::internal(error.to_string())
+fn pad(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (l, t, r, b) = (
+        margin(ctx, "left")?,
+        margin(ctx, "top")?,
+        margin(ctx, "right")?,
+        margin(ctx, "bottom")?,
+    );
+    let fill: f64 = ctx.input("fill")?;
+    let width = input.width() + l + r;
+    let height = input.height() + t + b;
+    if width > 65_536 || height > 65_536 {
+        return Err(
+            NodeError::invalid_input("the padded image would exceed 65536 pixels")
+                .with_code("invalid-size"),
+        );
+    }
+    let out = place_on_canvas(&input, width, height, i64::from(l), i64::from(t), fill)?;
+    ctx.set_output("image", out)
 }
 
-/// The channels of pixel `(x, y)`, or `None` outside the image.
-fn channels(image: &Image, x: i64, y: i64, out: &mut [f64]) -> bool {
-    if x < 0 || y < 0 || x >= i64::from(image.width()) || y >= i64::from(image.height()) {
-        return false;
+fn center_crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let input: Image = ctx.input("image")?;
+    let (width, height) = (size(ctx, "width")?, size(ctx, "height")?);
+    if width > input.width() || height > input.height() {
+        return Err(NodeError::invalid_input(format!(
+            "a {width}×{height} crop does not fit in a {}×{} image; letterbox or pad instead",
+            input.width(),
+            input.height()
+        ))
+        .with_code("invalid-size"));
     }
-    let (x, y) = (x as usize, y as usize);
-    match image.format() {
-        PixelFormat::Gray16 | PixelFormat::Gray32S | PixelFormat::Gray32F => {
-            out[0] = image.scalar_at(x as u32, y as u32).unwrap_or(f64::NAN);
-        }
-        format => {
-            let n = format.bytes_per_pixel();
-            let row = image.row(y);
-            for (c, slot) in out.iter_mut().enumerate().take(n) {
-                *slot = f64::from(row[x * n + c]);
-            }
-        }
-    }
-    true
-}
-
-/// A new `width × height` image whose pixel `(i, j)` takes the value of
-/// `image` at `new_to_old(i + ½, j + ½)`; outside the source it is zero
-/// (or NaN for a float field: no value). The spatial metadata is composed
-/// with `new_to_old`.
-pub(crate) fn resample(
-    image: &Image,
-    width: u32,
-    height: u32,
-    new_to_old: &Affine2,
-    interpolation: Interpolation,
-    cancel: &ov_core::CancellationToken,
-) -> Result<Image, NodeError> {
-    let format = image.format();
-    if format == PixelFormat::Gray32S && interpolation == Interpolation::Bilinear {
-        return Err(NodeError::invalid_input(
-            "a gray32s image (a label map or integer result) is resampled with nearest \
-             interpolation only: interpolating labels would invent ones that do not exist",
-        )
-        .with_code("unsupported-interpolation"));
-    }
-    let float = format == PixelFormat::Gray32F;
-    let scalar = !format.is_8bit();
-    let n = if scalar { 1 } else { format.bytes_per_pixel() };
-    let bpp = format.bytes_per_pixel();
-    let mut data = vec![0u8; width as usize * height as usize * bpp];
-    let empty = if float { f64::NAN } else { 0.0 };
-    let mut a = [0.0; 4];
-    let mut b = [0.0; 4];
-    let mut c = [0.0; 4];
-    let mut d = [0.0; 4];
-    let mut value = [0.0; 4];
-    for j in 0..height {
-        if j % 64 == 0 && cancel.is_cancelled() {
-            return Err(NodeError::cancelled());
-        }
-        for i in 0..width {
-            let (sx, sy) = new_to_old.apply(f64::from(i) + 0.5, f64::from(j) + 0.5);
-            let found = match interpolation {
-                Interpolation::Nearest => {
-                    channels(image, sx.floor() as i64, sy.floor() as i64, &mut value)
-                }
-                Interpolation::Bilinear => {
-                    let (fx, fy) = (sx - 0.5, sy - 0.5);
-                    let (x0, y0) = (fx.floor() as i64, fy.floor() as i64);
-                    let (tx, ty) = (fx - fx.floor(), fy - fy.floor());
-                    // Clamp to the edge so the border pixels are not
-                    // darkened, but only inside the image.
-                    let inside = sx >= 0.0
-                        && sy >= 0.0
-                        && sx < f64::from(image.width())
-                        && sy < f64::from(image.height());
-                    if inside {
-                        let cx = |x: i64| x.clamp(0, i64::from(image.width()) - 1);
-                        let cy = |y: i64| y.clamp(0, i64::from(image.height()) - 1);
-                        channels(image, cx(x0), cy(y0), &mut a);
-                        channels(image, cx(x0 + 1), cy(y0), &mut b);
-                        channels(image, cx(x0), cy(y0 + 1), &mut c);
-                        channels(image, cx(x0 + 1), cy(y0 + 1), &mut d);
-                        for k in 0..n {
-                            let top = a[k] + (b[k] - a[k]) * tx;
-                            let bottom = c[k] + (d[k] - c[k]) * tx;
-                            value[k] = top + (bottom - top) * ty;
-                        }
-                    }
-                    inside
-                }
-            };
-            let at = (j as usize * width as usize + i as usize) * bpp;
-            if float {
-                let v = if found { value[0] } else { empty };
-                data[at..at + 4].copy_from_slice(&(v as f32).to_le_bytes());
-            } else if format == PixelFormat::Gray16 {
-                let v = if found {
-                    value[0].round().clamp(0.0, 65535.0) as u16
-                } else {
-                    0
-                };
-                data[at..at + 2].copy_from_slice(&v.to_le_bytes());
-            } else if format == PixelFormat::Gray32S {
-                // Nearest only (checked above): the value is copied exactly.
-                let v = if found { value[0] as i32 } else { 0 };
-                data[at..at + 4].copy_from_slice(&v.to_le_bytes());
-            } else {
-                for k in 0..n {
-                    data[at + k] = if found {
-                        value[k].round().clamp(0.0, 255.0) as u8
-                    } else {
-                        0
-                    };
-                }
-            }
-        }
-    }
-    let spatial = image.spatial().resampled(new_to_old);
-    Ok(Image::from_vec(width, height, format, data)
-        .map_err(image_error)?
-        .derived_from(image)
-        .with_spatial(spatial))
+    let dx = -i64::from((input.width() - width) / 2);
+    let dy = -i64::from((input.height() - height) / 2);
+    let out = place_on_canvas(&input, width, height, dx, dy, 0.0)?;
+    ctx.set_output("image", out)
 }
 
 fn size(ctx: &ExecContext<'_>, port: &str) -> Result<u32, NodeError> {
@@ -179,7 +109,7 @@ fn size(ctx: &ExecContext<'_>, port: &str) -> Result<u32, NodeError> {
 fn resize(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let input: Image = ctx.input("image")?;
     let (width, height) = (size(ctx, "width")?, size(ctx, "height")?);
-    let interpolation = Interpolation::input(ctx, "interpolation")?;
+    let interpolation = interpolation(ctx, "interpolation")?;
     let new_to_old = Affine2::scaling(
         f64::from(input.width()) / f64::from(width),
         f64::from(input.height()) / f64::from(height),
@@ -230,7 +160,7 @@ fn rotate(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         .map(|q| q.base_value())
         .filter(|a| a.is_finite())
         .ok_or_else(|| NodeError::invalid_input("the angle is not a finite angle"))?;
-    let interpolation = Interpolation::input(ctx, "interpolation")?;
+    let interpolation = interpolation(ctx, "interpolation")?;
     let (w, h, map) = rotation(input.width(), input.height(), angle);
     let out = resample(&input, w, h, &map, interpolation, ctx.cancellation())?;
     ctx.set_output("image", out)
@@ -306,6 +236,13 @@ pub fn register(registrar: &mut Registrar) {
                 "Bilinear",
                 "Weighted between the four nearest pixels. For images and continuous fields.",
             ),
+            variant(
+                "area",
+                "Area",
+                "The mean of the source pixels a result pixel covers, weighted by coverage: no \
+                 aliasing when an image is made smaller (as models are trained with). Bilinear \
+                 along an axis that grows. Resizing and letterboxing only.",
+            ),
         ],
     ));
     let interpolation = |default: &str| {
@@ -340,6 +277,84 @@ pub fn register(registrar: &mut Registrar) {
             .with_input(interpolation("bilinear"))
             .with_output(image_out()),
         stateless(resize),
+    );
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.letterbox"), "Letterbox Image")
+            .with_description(
+                "Scales the image to fit Width × Height keeping its aspect ratio and pads the \
+                 rest with Fill, centred (an odd leftover pixel goes to the right and bottom). \
+                 The result keeps the frame and source: positions found in it map back to the \
+                 original image exactly (ADR 0050). Scale, Left and Top say where the content is.",
+            )
+            .with_category(CATEGORY)
+            .with_input(image_in())
+            .with_input(
+                InputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                    .with_description("Pixels, 1 to 65536."),
+            )
+            .with_input(
+                InputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                    .with_description("Pixels, 1 to 65536."),
+            )
+            .with_input(
+                InputDefinition::new(PortId::from_static("fill"), "Fill", core_types::FLOAT)
+                    .with_default(Literal::Float(0.0))
+                    .with_description("The value of the padding in every channel (a model's convention, such as 114)."),
+            )
+            .with_input(interpolation("bilinear"))
+            .with_output(image_out())
+            .with_output(OutputDefinition::new(PortId::from_static("scale"), "Scale", core_types::FLOAT).with_description("Output pixels per input pixel."))
+            .with_output(OutputDefinition::new(PortId::from_static("left"), "Left", core_types::INT).with_description("Padding on the left, in pixels."))
+            .with_output(OutputDefinition::new(PortId::from_static("top"), "Top", core_types::INT).with_description("Padding at the top, in pixels.")),
+        stateless(letterbox_node),
+    );
+    let margin_in = |id: &'static str, name: &str| {
+        InputDefinition::new(PortId::from_static(id), name, core_types::INT)
+            .with_default(Literal::Int(0))
+            .with_description("Pixels, 0 to 65536.")
+    };
+    registrar.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("std.image.pad"), "Pad Image")
+            .with_description(
+                "Adds margins of Fill around the image. Keeps frame and source: the original \
+                 pixels stay where they were in the frame.",
+            )
+            .with_category(CATEGORY)
+            .with_input(image_in())
+            .with_input(margin_in("left", "Left"))
+            .with_input(margin_in("top", "Top"))
+            .with_input(margin_in("right", "Right"))
+            .with_input(margin_in("bottom", "Bottom"))
+            .with_input(
+                InputDefinition::new(PortId::from_static("fill"), "Fill", core_types::FLOAT)
+                    .with_default(Literal::Float(0.0))
+                    .with_description("The value of the margins in every channel."),
+            )
+            .with_output(image_out()),
+        stateless(pad),
+    );
+    registrar.register_node(
+        NodeDefinition::new(
+            NodeTypeId::from_static("std.image.center_crop"),
+            "Centre Crop",
+        )
+        .with_description(
+            "The Width × Height pixels at the centre of the image (an odd leftover pixel is \
+                 cut on the right and bottom). Keeps frame and source. A crop larger than the \
+                 image is `invalid-size`.",
+        )
+        .with_category(CATEGORY)
+        .with_input(image_in())
+        .with_input(
+            InputDefinition::new(PortId::from_static("width"), "Width", core_types::INT)
+                .with_description("Pixels, at most the image's width."),
+        )
+        .with_input(
+            InputDefinition::new(PortId::from_static("height"), "Height", core_types::INT)
+                .with_description("Pixels, at most the image's height."),
+        )
+        .with_output(image_out()),
+        stateless(center_crop),
     );
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.rotate"), "Rotate Image")
@@ -409,7 +424,7 @@ pub fn register(registrar: &mut Registrar) {
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-    use ov_core::{Literal, Registry, Type, Value};
+    use ov_core::{Literal, PixelFormat, Registry, Type, Value};
 
     use super::*;
     use crate::StdExtension;
@@ -454,6 +469,47 @@ mod tests {
             ],
         )
         .map(|out| image(&out))
+    }
+
+    #[test]
+    fn area_interpolation_averages_what_each_pixel_covers() {
+        let gray =
+            |w: u32, h: u32, v: Vec<u8>| Image::from_vec(w, h, PixelFormat::Gray8, v).unwrap();
+        // Halving: each result pixel is the mean of a 2×2 block.
+        let source = gray(4, 2, vec![0, 100, 10, 30, 200, 60, 50, 70]);
+        let half = resize_with(source.clone(), 2, 1, "area").unwrap();
+        assert_eq!(half.row(0), [90, 40]);
+        // A fractional footprint weights the pixel it covers partly:
+        // [0, 1.5) gives (0 + 90 / 2) / 1.5 = 30, [1.5, 3) gives 150.
+        let third = resize_with(gray(3, 1, vec![0, 90, 180]), 2, 1, "area").unwrap();
+        assert_eq!(third.row(0), [30, 150]);
+        // A fine pattern shrunk 8× is its mean with area, aliased with bilinear.
+        let stripes: Vec<u8> = (0..64 * 8)
+            .map(|i| if (i % 64) % 4 == 3 { 200 } else { 0 })
+            .collect();
+        let fine = gray(64, 8, stripes);
+        let area = resize_with(fine.clone(), 8, 1, "area").unwrap();
+        assert_eq!(area.row(0), [50; 8]);
+        let bilinear = resize_with(fine, 8, 1, "bilinear").unwrap();
+        assert_eq!(bilinear.row(0), [100; 8]);
+        // Growing is bilinear.
+        let grown = resize_with(source.clone(), 8, 4, "area").unwrap();
+        let reference = resize_with(source.clone(), 8, 4, "bilinear").unwrap();
+        assert!((0..4).all(|y| grown.row(y) == reference.row(y)));
+        // Rotating with area is refused; label maps take nearest only.
+        let error = run_node(
+            "std.image.rotate",
+            &[
+                ("image", Value::Image(source)),
+                ("angle", value(ANGLE, r#"{"value": 30, "unit": "deg"}"#)),
+                (
+                    "interpolation",
+                    Value::enumeration(INTERPOLATION, VariantId::from_static("area")),
+                ),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("unsupported-interpolation"));
     }
 
     #[test]

@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::core_types;
 use crate::id::{FieldId, TypeId, UnitId, VariantId};
 use crate::image::{Image, PixelFormat};
+use crate::tensor::{Tensor, TensorSummary};
 use crate::types::{Type, UnitDefinition};
 
 /// Lists longer than this are truncated in a [`ValueSummary`].
@@ -365,6 +366,7 @@ pub enum Value {
     Float(f64),
     String(Arc<str>),
     Image(Image),
+    Tensor(Tensor),
     Enum(Arc<EnumValue>),
     List(Arc<ListValue>),
     Optional(Arc<OptionalValue>),
@@ -382,6 +384,7 @@ impl Value {
             Value::Float(_) => core_types::FLOAT.into(),
             Value::String(_) => core_types::STRING.into(),
             Value::Image(_) => core_types::IMAGE.into(),
+            Value::Tensor(_) => core_types::TENSOR.into(),
             Value::Enum(value) => value.ty.clone(),
             Value::List(value) => value.ty.clone(),
             Value::Optional(value) => value.ty.clone(),
@@ -399,6 +402,7 @@ impl Value {
             Value::Float(_) => ty.is(&core_types::FLOAT),
             Value::String(_) => ty.is(&core_types::STRING),
             Value::Image(_) => ty.is(&core_types::IMAGE),
+            Value::Tensor(_) => ty.is(&core_types::TENSOR),
             Value::Enum(value) => &value.ty == ty,
             Value::List(value) => &value.ty == ty,
             Value::Optional(value) => &value.ty == ty,
@@ -610,6 +614,7 @@ impl Value {
                 origin_x: image.spatial().origin().0,
                 origin_y: image.spatial().origin().1,
             },
+            Value::Tensor(tensor) => ValueSummary::Tensor(tensor.summary()),
             Value::Enum(value) => ValueSummary::Composite(CompositeSummary::Enum {
                 ty: value.ty.clone(),
                 variant: value.variant.clone(),
@@ -668,6 +673,7 @@ impl fmt::Display for Value {
             Value::Float(v) => write!(f, "{v}"),
             Value::String(v) => write!(f, "{v:?}"),
             Value::Image(image) => write!(f, "{image:?}"),
+            Value::Tensor(tensor) => write!(f, "{tensor}"),
             Value::Enum(value) => write!(f, "{}", value.variant),
             Value::List(value) => {
                 f.write_str("[")?;
@@ -786,6 +792,8 @@ pub enum ValueSummary {
         origin_x: f64,
         origin_y: f64,
     },
+    /// A tensor: metadata and a bounded preview, never its elements.
+    Tensor(TensorSummary),
     Opaque {
         #[serde(rename = "type")]
         ty: Type,
@@ -855,6 +863,20 @@ impl From<&str> for Value {
 impl From<String> for Value {
     fn from(v: String) -> Self {
         Value::String(Arc::from(v))
+    }
+}
+impl From<Tensor> for Value {
+    fn from(v: Tensor) -> Self {
+        Value::Tensor(v)
+    }
+}
+impl FromValue for Tensor {
+    const EXPECTED: &'static str = "core.tensor";
+    fn from_value(value: &Value) -> Option<Self> {
+        match value {
+            Value::Tensor(v) => Some(v.clone()),
+            _ => None,
+        }
     }
 }
 impl From<Image> for Value {

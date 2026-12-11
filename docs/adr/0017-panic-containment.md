@@ -92,7 +92,11 @@ instance is replaced, and the other nodes are still told
   `Node::reset`, and the `CustomValue` methods (`display`, `inspect`,
   `equals`, `compare`), which run while values are compared, summarised or
   printed. These unwind into the host as before. (Invariant checks and
-  overlay draw and move functions are contained by the registry.)
+  overlay draw and move functions are contained by the registry, and so
+  are the inference backends' `describe`, `availability`, `devices`,
+  `inspect` and `prepare` (`ov_core::inference::contained`); a session's
+  `run` happens inside `Node::execute`. `InferenceBackend` and
+  `InferenceSession` drops are not contained. `ResourceSource::create` is contained by `ov_engine::create_resource` and `preview_resource` (`extension-panicked`, ADR 0057); the `ResourceCodec` methods are not.)
 - Panics on threads an extension starts itself.
 - Undefined behaviour in `unsafe` code or native libraries of an extension.
 

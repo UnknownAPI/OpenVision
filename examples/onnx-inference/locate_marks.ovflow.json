@@ -1,0 +1,419 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Locate Marks",
+  "description": "Two keypoints from a constructed heatmap model run by ONNX Runtime (cell means masked to the left and right halves; not trained), decoded into the image frame, and the pose of the part they define: origin at the left mark, x axis towards the right mark. Keypoints are model estimates, not calibrated measurements (ADR 0054).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image.",
+      "default": "marks_tilted.pgm"
+    },
+    "score_threshold": {
+      "type": "core.float",
+      "description": "Heatmap value at which a keypoint is visible.",
+      "default": 0.5
+    }
+  },
+  "outputs": {
+    "left_x": {
+      "type": "core.float",
+      "description": "Left mark, x.",
+      "source": {
+        "node": "left_xy",
+        "port": "x"
+      }
+    },
+    "left_y": {
+      "type": "core.float",
+      "description": "Left mark, y.",
+      "source": {
+        "node": "left_xy",
+        "port": "y"
+      }
+    },
+    "right_x": {
+      "type": "core.float",
+      "description": "Right mark, x.",
+      "source": {
+        "node": "right_xy",
+        "port": "x"
+      }
+    },
+    "right_y": {
+      "type": "core.float",
+      "description": "Right mark, y.",
+      "source": {
+        "node": "right_xy",
+        "port": "y"
+      }
+    },
+    "right_visible": {
+      "type": "core.bool",
+      "description": "The right mark reaches the score threshold.",
+      "source": {
+        "node": "right_fields",
+        "port": "visible"
+      }
+    },
+    "angle_deg": {
+      "type": "core.float",
+      "description": "Angle of the part, counter-clockwise from the image x axis in the frame (y down).",
+      "source": {
+        "node": "angle",
+        "port": "number"
+      }
+    },
+    "spacing": {
+      "type": "core.float",
+      "description": "Distance between the marks.",
+      "source": {
+        "node": "spacing",
+        "port": "distance"
+      }
+    }
+  },
+  "nodes": {
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "keypoint_heatmaps.onnx"
+        }
+      }
+    },
+    "s_load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "s_tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "s_load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "s_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "s_tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "s_unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "s_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "s_inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "s_unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "s_infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "s_inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "s_out": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "s_infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "heatmaps"
+        }
+      }
+    },
+    "keypoints": {
+      "type": "ai.keypoints.decode",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "s_out",
+            "port": "tensor"
+          }
+        },
+        "names": {
+          "const": [
+            "left_mark",
+            "right_mark"
+          ]
+        },
+        "score_threshold": {
+          "input": "score_threshold"
+        },
+        "reference": {
+          "connection": {
+            "node": "s_load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "left": {
+      "type": "std.list.get",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "keypoints",
+            "port": "keypoints"
+          }
+        },
+        "index": {
+          "const": 0
+        }
+      }
+    },
+    "left_kp": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "left",
+            "port": "item"
+          }
+        }
+      }
+    },
+    "left_fields": {
+      "type": "ai.keypoint.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "left_kp",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "left_xy": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "left_fields",
+            "port": "point"
+          }
+        }
+      }
+    },
+    "right": {
+      "type": "std.list.get",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "keypoints",
+            "port": "keypoints"
+          }
+        },
+        "index": {
+          "const": 1
+        }
+      }
+    },
+    "right_kp": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "right",
+            "port": "item"
+          }
+        }
+      }
+    },
+    "right_fields": {
+      "type": "ai.keypoint.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "right_kp",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "right_xy": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "right_fields",
+            "port": "point"
+          }
+        }
+      }
+    },
+    "pose": {
+      "type": "std.transform.from_points",
+      "type_version": 1,
+      "inputs": {
+        "origin": {
+          "connection": {
+            "node": "left_fields",
+            "port": "point"
+          }
+        },
+        "x_axis": {
+          "connection": {
+            "node": "right_fields",
+            "port": "point"
+          }
+        },
+        "frame": {
+          "const": "marks"
+        }
+      }
+    },
+    "pose_fields": {
+      "type": "std.transform2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "pose",
+            "port": "transform"
+          }
+        }
+      }
+    },
+    "angle": {
+      "type": "std.angle.to_number",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "pose_fields",
+            "port": "angle"
+          }
+        },
+        "unit": {
+          "const": "deg"
+        }
+      }
+    },
+    "spacing": {
+      "type": "std.geometry.distance",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "left_fields",
+            "port": "point"
+          }
+        },
+        "b": {
+          "connection": {
+            "node": "right_fields",
+            "port": "point"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.infer",
+        "ai.keypoint.fields",
+        "ai.keypoints.decode",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.angle.to_number",
+        "std.geometry.distance",
+        "std.image.load",
+        "std.list.get",
+        "std.optional.require",
+        "std.point2d.fields",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset",
+        "std.transform.from_points",
+        "std.transform2d.fields"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "artifact": {
+    "bytes": 1036,
+    "file": "affine.exmodel.json",
+    "sha256": "sha256:d78356cae7bff881e69c5509670c003f0eb57d10b0c4443886c93972b6e42f95",
+    "suffix": ".exmodel.json"
+  },
+  "description": "y = x * scale + bias, total = sum of y per row: a program of the example reference backend, not a neural network.",
+  "external_data": [
+    {
+      "bytes": 140,
+      "file": "bias.npy",
+      "sha256": "sha256:dc57da427353e46e9c96df5b3f3d88739d64fdb61271f4c55dbe3aa96a38e25f"
+    }
+  ],
+  "format": "openvision.model",
+  "format_version": 1,
+  "id": "example.affine",
+  "labels": [],
+  "model_format": "example.program",
+  "name": "Affine sum (reference program)",
+  "postprocessing": {},
+  "preprocessing": {},
+  "provenance": {
+    "author": "OpenVision",
+    "created": "2026-12-11",
+    "imported_from": "affine.exmodel.json",
+    "licence": "Apache-2.0",
+    "source": "OpenVision examples/inference"
+  },
+  "schema": {
+    "external_files": [
+      "bias.npy"
+    ],
+    "inputs": [
+      {
+        "element": "f32",
+        "name": "x",
+        "shape": [
+          {
+            "symbolic": "batch"
+          },
+          {
+            "fixed": 3
+          }
+        ]
+      },
+      {
+        "element": "f32",
+        "name": "scale",
+        "shape": [
+          {
+            "fixed": 3
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "description": "y = x * scale + bias; total = sum of y over the last axis. A program of the example reference backend, not a neural network.",
+      "producer": "example.reference interpreter"
+    },
+    "outputs": [
+      {
+        "element": "f32",
+        "name": "y",
+        "shape": [
+          {
+            "symbolic": "batch"
+          },
+          {
+            "fixed": 3
+          }
+        ]
+      },
+      {
+        "element": "f32",
+        "name": "total",
+        "shape": [
+          {
+            "symbolic": "batch"
+          }
+        ]
+      }
+    ]
+  },
+  "task": "custom",
+  "version": "1.0.0"
+}

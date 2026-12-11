@@ -7,4 +7,8 @@ export type TypeCapabilities = { equatable: boolean, comparable: boolean, numeri
 /**
  * Derived by the registry for quantity types; never declared.
  */
-quantity: boolean, };
+quantity: boolean, 
+/**
+ * Derived by the registry for enum types; never declared.
+ */
+enumeration: boolean, };

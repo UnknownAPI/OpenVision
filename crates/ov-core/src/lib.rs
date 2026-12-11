@@ -7,11 +7,14 @@
 
 pub mod agent_tool;
 pub mod cancel;
+pub mod checksum;
 pub mod core_types;
 pub mod diagnostics;
 pub mod function;
 pub mod id;
 pub mod image;
+pub mod imaging;
+pub mod inference;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
@@ -22,6 +25,8 @@ pub mod registry;
 pub mod render;
 pub mod resources;
 pub mod structs;
+pub mod tensor;
+pub mod tensor_file;
 pub mod types;
 pub mod value;
 
@@ -38,6 +43,12 @@ pub use id::{
 pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };
+pub use inference::{
+    Availability, BackendDescription, BackendReport, Cancellation, DeviceChoice, DeviceDescription,
+    DeviceKind, DevicePolicy, Dim, ExecutionInfo, InferenceBackend, InferenceBackends,
+    InferenceError, InferenceSession, ModelArtifact, ModelFormatSupport, ModelSchema,
+    RegisteredBackend, SessionOptions, TensorSpec, choose_device,
+};
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
     NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
@@ -48,8 +59,10 @@ pub use overlay::{
     Placement, Shape,
 };
 pub use persistence::{
-    ReadResource, ResourceCodec, ResourceError, ResourceFile, ResourceFormat,
-    ResourceFormatDefinition, ResourceLoader, ResourceSummary, read_resource,
+    CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceError, ResourceFile,
+    ResourceFormat, ResourceFormatDefinition, ResourceLoader, ResourcePin, ResourceSource,
+    ResourceSourceDescription, ResourceSummary, SourcePreset, SourceRequest, StarterRequest,
+    SummaryTable, read_resource,
 };
 pub use plot::{
     MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,
@@ -73,6 +86,12 @@ pub use resources::Resources;
 /// The JSON library of agent tools, so extensions need no dependency of their own.
 pub use serde_json;
 pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
+pub use tensor::{
+    DeviceTensor, Element, ElementType, FeatureMap, HISTOGRAM_BINS, HostData, HostSlice,
+    MAX_FEATURE_MAP_SIDE, MAX_WINDOW, Quantization, Storage, Tensor, TensorError, TensorHistogram,
+    TensorPlacement, TensorStatistics, TensorSummary, TensorWindow, broadcast_shapes,
+    contiguous_strides, resolve_axis, strided_indices,
+};
 pub use types::{
     BaseDimension, Capability, Dimension, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr,
     Type, TypeCapabilities, TypeDefinition, TypeKind, TypeParameter, UnitDefinition,

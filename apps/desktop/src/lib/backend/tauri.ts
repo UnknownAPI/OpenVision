@@ -27,7 +27,11 @@ import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
+import type { ResourceUse } from '$lib/bindings/ResourceUse';
 import type { Plot } from '$lib/bindings/Plot';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
+import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import { toBackendError, type Backend } from './api';
 import { decodePreview, decodeRegion } from './preview';
 
@@ -180,8 +184,23 @@ export const tauriBackend: Backend = {
   confirm: (message) => ask(message, { title: 'OpenVision Studio', kind: 'warning' }),
   exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
   outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
+  tensorWindow: (node, port, index, offset, limit) => call<TensorWindow>('tensor_window', { node, port, index, offset, limit }),
+  tensorFeatureMap: (node, port, index, maxSide) => call<FeatureMap>('tensor_feature_map', { node, port, index, maxSide }),
   inspectResource: (path) => call<ResourceInfo>('inspect_resource', { path }),
   referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
+  previewResource: (format, source, options) => call<ResourceSummary>('preview_resource', { format, source, options }),
+  createResource: (source, options, path, overwrite) => call<ResourceInfo>('create_resource', { source, options, path, overwrite }),
+  createStarter: (resource, to, overwrite) => call<string>('create_starter', { resource, to, overwrite }),
+  resourceUses: () => call<ResourceUse[]>('resource_uses'),
+  replaceResource: (subgraph, node, path) => call<ResourceReference>('replace_resource', { subgraph, node, path }),
+  async pickSourcePath(suffixes) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
+    const extensions = [...new Set(suffixes.map((s) => s.split('.').filter(Boolean).pop() ?? ''))].filter(Boolean);
+    const filters = extensions.length > 0 ? [{ name: 'Source files', extensions }] : [];
+    const selected = await open({ multiple: false, directory: false, filters });
+    return typeof selected === 'string' ? selected : null;
+  },
   async pickResourceSavePath(suggested, suffix) {
     const answer = await scripted<string>();
     if (answer !== undefined) return answer;

@@ -1,0 +1,206 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Use Model Resource",
+  "description": "Opens the model resource `models/affine.ovmodel.json` at an exact version and checksum, and runs it.",
+  "inputs": {
+    "version": {
+      "type": "core.string",
+      "description": "The version required.",
+      "default": "1.0.0"
+    }
+  },
+  "outputs": {
+    "totals": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Sum of y per row.",
+      "source": {
+        "node": "totals",
+        "port": "values"
+      }
+    },
+    "model_version": {
+      "type": "core.string",
+      "description": "The version that ran.",
+      "source": {
+        "node": "info",
+        "port": "version"
+      }
+    }
+  },
+  "nodes": {
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "models/affine.ovmodel.json"
+        },
+        "version": {
+          "input": "version"
+        },
+        "sha256": {
+          "const": "sha256:d78356cae7bff881e69c5509670c003f0eb57d10b0c4443886c93972b6e42f95"
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "x": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "const": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "shape": {
+          "const": [
+            2,
+            3
+          ]
+        }
+      }
+    },
+    "scale": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "const": [
+            1,
+            10,
+            100
+          ]
+        },
+        "shape": {
+          "const": [
+            3
+          ]
+        }
+      }
+    },
+    "x_map": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "x"
+        },
+        "tensor": {
+          "connection": {
+            "node": "x",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.insert",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "x_map",
+            "port": "map"
+          }
+        },
+        "name": {
+          "const": "scale"
+        },
+        "tensor": {
+          "connection": {
+            "node": "scale",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        }
+      }
+    },
+    "total": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "total"
+        }
+      }
+    },
+    "totals": {
+      "type": "std.tensor.to_list",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "total",
+            "port": "tensor"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.infer",
+        "ai.model.info",
+        "ai.model.open",
+        "ai.tensor_map.get",
+        "ai.tensor_map.insert",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.tensor.from_values",
+        "std.tensor.to_list"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}

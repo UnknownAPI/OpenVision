@@ -616,6 +616,20 @@ impl Image {
         )
     }
 
+    /// The same pixels with the acquisition identity `source` (as returned
+    /// by [`Image::source`] of another image, reduced to 53 bits): for a
+    /// value that carried an image's placement, such as a tensor, back to
+    /// an image of the same acquisition.
+    pub fn with_source(&self, source: u64) -> Image {
+        Image(
+            Arc::clone(&self.0),
+            Arc::new(Meta {
+                spatial: self.1.spatial.clone(),
+                source: Some(source & SOURCE_MASK),
+            }),
+        )
+    }
+
     /// The same pixels in another frame, with the same origin.
     pub fn with_frame(&self, frame: impl Into<Arc<str>>) -> Image {
         self.with_spatial(ImageSpatial {

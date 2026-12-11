@@ -28,6 +28,7 @@ fn session() -> Session {
         .unwrap();
     registry.load(&ov_opencv::OpenCvExtension).unwrap();
     registry.load(&ov_codes::CodesExtension).unwrap();
+    registry.load(&ov_ai::AiExtension).unwrap();
     Session::new(Arc::new(registry))
 }
 
@@ -108,22 +109,39 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
     assert_eq!(
         checked,
         [
+            "ai_localized_measurement.ovflow.json",
+            "classify_brightness.ovflow.json",
+            "compare_precision.ovflow.json",
             "component_inspection.ovflow.json",
+            "decide_by_margin.ovflow.json",
+            "detect_parts.ovflow.json",
             "dimensional_inspection.ovflow.json",
             "edge_localization.ovflow.json",
             "fixtured_inspection.ovflow.json",
             "foreground_ratio.ovflow.json",
             "guarded_log.ovflow.json",
+            "import_model.ovflow.json",
             "industrial_inspection.ovflow.json",
             "industrial_localization.ovflow.json",
+            "inspect_anomalies.ovflow.json",
             "inspect_matches.ovflow.json",
             "inspection_outcomes.ovflow.json",
+            "letterbox_boxes.ovflow.json",
+            "locate_marks.ovflow.json",
+            "match_parts.ovflow.json",
             "multi_component.ovflow.json",
+            "onnx_inference.ovflow.json",
             "opencv_edges.ovflow.json",
             "part_check.ovflow.json",
             "precision_measurement.ovflow.json",
             "raster_overlays.ovflow.json",
+            "reference_inference.ovflow.json",
+            "segment_and_measure.ovflow.json",
+            "segment_parts.ovflow.json",
+            "tensor_preprocessing.ovflow.json",
+            "train_anomaly.ovflow.json",
             "train_bracket.ovflow.json",
+            "use_model.ovflow.json",
             "width_tolerances.ovflow.json",
         ]
     );

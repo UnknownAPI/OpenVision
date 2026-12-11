@@ -141,7 +141,22 @@ pub fn export_resource(
         })
         .collect();
     if overwrite == Overwrite::Refuse {
-        if let Some(existing) = targets.iter().find(|t| t.exists()) {
+        // A companion file that holds exactly what would be written is no
+        // conflict: a model file chosen as the source in the resource's own
+        // folder becomes its companion unchanged (ADR 0057). The main file
+        // always is.
+        let identical = |file: &ResourceFile, target: &Path| {
+            std::fs::metadata(target).is_ok_and(|m| m.len() == file.bytes.len() as u64)
+                && std::fs::read(target).is_ok_and(|bytes| bytes == file.bytes)
+        };
+        if let Some(existing) = files
+            .iter()
+            .zip(&targets)
+            .enumerate()
+            .find(|(i, (file, t))| t.exists() && (*i == 0 || !identical(file, t)))
+            .map(|(_, pair)| pair)
+            .map(|(_, t)| t)
+        {
             return Err(ResourceError::new(
                 "resource-exists",
                 format!(
@@ -292,4 +307,352 @@ pub fn import_resource(
 /// (integrity included); the value itself is dropped.
 pub fn inspect_resource(registry: &Registry, path: &Path) -> Result<ResourceInfo, ResourceError> {
     import_resource(registry, path).map(|(_, info)| info)
+}
+
+/// A source file read for a [`ov_core::ResourceSource`], within the
+/// format's size bound, and the files it names beside it.
+fn create_value(
+    registry: &Registry,
+    definition: &ResourceFormatDefinition,
+    source: &Path,
+    options: &serde_json::Value,
+) -> Result<Value, ResourceError> {
+    let Some(creator) = definition.source.as_ref() else {
+        return Err(ResourceError::new(
+            "no-resource-source",
+            format!(
+                "{} resources cannot be created from another file",
+                definition.format.format
+            ),
+        ));
+    };
+    if let Some(description) = &definition.format.source {
+        let name = source
+            .file_name()
+            .map(|n| n.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if !description.suffixes.is_empty()
+            && !description
+                .suffixes
+                .iter()
+                .any(|s| name.ends_with(&s.to_lowercase()))
+        {
+            return Err(ResourceError::new(
+                "wrong-source-file",
+                format!(
+                    "{} resources are created from files named {}; `{}` is not",
+                    definition.format.format,
+                    description.suffixes.join(", "),
+                    source.display()
+                ),
+            ));
+        }
+    }
+    if !options.is_object() {
+        return Err(ResourceError::new(
+            "invalid-resource-options",
+            "the options must be a JSON object",
+        ));
+    }
+    let limit = definition.format.max_bytes;
+    let used = std::sync::Arc::new(std::sync::Mutex::new(0u64));
+    let read = move |file: &Path, used: &std::sync::Mutex<u64>| -> Result<Vec<u8>, ResourceError> {
+        let shown = file.display();
+        let metadata = std::fs::symlink_metadata(file).map_err(|e| {
+            let code = if e.kind() == std::io::ErrorKind::NotFound {
+                "resource-not-found"
+            } else {
+                "resource-unreadable"
+            };
+            ResourceError::new(code, format!("cannot read `{shown}`: {e}"))
+        })?;
+        if !metadata.is_file() {
+            return Err(ResourceError::new(
+                "resource-unreadable",
+                format!("`{shown}` is not a plain file (links are not followed)"),
+            ));
+        }
+        let mut used = used
+            .lock()
+            .map_err(|_| ResourceError::new("resource-unreadable", "the size count is poisoned"))?;
+        if used.saturating_add(metadata.len()) > limit {
+            return Err(ResourceError::new(
+                "resource-too-large",
+                format!("`{shown}` would bring the source over the limit of {limit} bytes"),
+            ));
+        }
+        let bytes = std::fs::read(file).map_err(|e| {
+            ResourceError::new("resource-unreadable", format!("cannot read `{shown}`: {e}"))
+        })?;
+        *used += bytes.len() as u64;
+        Ok(bytes)
+    };
+    let bytes = read(source, &used)?;
+    let folder = source
+        .parent()
+        .unwrap_or_else(|| Path::new(""))
+        .to_path_buf();
+    let file_name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let backends = registry.inference_backends();
+    let shown = source.display().to_string();
+    let companion: ov_core::CompanionFiles = std::sync::Arc::new(move |name: &str| {
+        if !ov_core::persistence::is_plain_file_name(name) {
+            return Err(ResourceError::new(
+                "invalid-resource-name",
+                format!("`{name}` is not a file beside `{shown}`"),
+            ));
+        }
+        read(&folder.join(name), &used)
+    });
+    let mut request = ov_core::SourceRequest {
+        file_name: &file_name,
+        bytes,
+        options,
+        companion,
+        backends: &backends,
+    };
+    let creator = creator.clone();
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        creator.create(&mut request)
+    }))
+    .unwrap_or_else(|_| {
+        Err(ResourceError::new(
+            "extension-panicked",
+            format!(
+                "the source of {} panicked; the extension has a bug",
+                definition.format.format
+            ),
+        ))
+    })
+}
+
+/// The format registered under `format` (`openvision.model`).
+pub fn format_by_id<'r>(
+    registry: &'r Registry,
+    format: &str,
+) -> Result<&'r ResourceFormatDefinition, ResourceError> {
+    registry
+        .resource_formats()
+        .find(|f| f.format.format == format)
+        .ok_or_else(|| {
+            ResourceError::new(
+                "unknown-resource-format",
+                format!("no resource format `{format}` is registered"),
+            )
+        })
+}
+
+/// What creating a resource of `format` from `source` with `options` would
+/// give (ADR 0057): the value's summary, nothing written. The same checks
+/// as [`create_resource`].
+pub fn preview_resource(
+    registry: &Registry,
+    format: &str,
+    source: &Path,
+    options: &serde_json::Value,
+) -> Result<ResourceSummary, ResourceError> {
+    let definition = format_by_id(registry, format)?;
+    let value = create_value(registry, definition, source, options)?;
+    Ok(definition.codec.summarize(&value))
+}
+
+/// Creates a resource from a source file of another kind (a model file
+/// becoming a model resource, ADR 0057) with the format's
+/// [`ov_core::ResourceSource`], and saves it like [`export_resource`]: the
+/// format is the destination's, chosen by its suffix.
+///
+/// Codes: `unknown-resource-format`, `no-resource-source`,
+/// `wrong-source-file`, `invalid-resource-options`, `resource-not-found`,
+/// `resource-unreadable`, `resource-too-large`, `invalid-resource-name`,
+/// `extension-panicked`, the source's own, and those of [`export_resource`].
+pub fn create_resource(
+    registry: &Registry,
+    source: &Path,
+    options: &serde_json::Value,
+    path: &Path,
+    overwrite: Overwrite,
+) -> Result<ResourceInfo, ResourceError> {
+    let definition = format_for_path(registry, path)?;
+    let value = create_value(registry, definition, source, options)?;
+    export_resource(registry, &value, path, overwrite)
+}
+
+/// The starter workflow of the resource at `resource` (SDK 0.11, ADR
+/// 0058): an ordinary workflow the format's source offers to try the
+/// resource on its own, naming it `relative` (its path as the workflow
+/// will refer to it). Outputs the source left untyped get the type of the
+/// node output they publish, from the registry. Nothing is written.
+///
+/// Codes: `no-starter`, `extension-panicked`, the format's and the
+/// source's own, and those of reading the resource.
+pub fn starter_workflow(
+    registry: &Registry,
+    resource: &Path,
+    relative: &str,
+) -> Result<serde_json::Value, ResourceError> {
+    let definition = format_for_path(registry, resource)?;
+    let read = ov_core::read_resource(definition, resource)?;
+    let no_starter = || {
+        ResourceError::new(
+            "no-starter",
+            format!(
+                "{} resources offer no starter workflow",
+                definition.format.format
+            ),
+        )
+    };
+    let source = definition.source.as_ref().ok_or_else(no_starter)?;
+    let request = ov_core::StarterRequest {
+        path: relative,
+        value: &read.value,
+    };
+    let mut workflow =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source.starter(&request)))
+            .map_err(|_| {
+                ResourceError::new(
+                    "extension-panicked",
+                    format!(
+                        "the starter of {} panicked; the extension has a bug",
+                        definition.format.format
+                    ),
+                )
+            })?
+            .ok_or_else(no_starter)??;
+    complete_output_types(registry, &mut workflow)?;
+    Ok(workflow)
+}
+
+/// Gives every output without a `type` the type of the node output it
+/// publishes, as the compiler resolves it (generic nodes included).
+fn complete_output_types(
+    registry: &Registry,
+    workflow: &mut serde_json::Value,
+) -> Result<(), ResourceError> {
+    let invalid = |m: String| ResourceError::new("invalid-starter", m);
+    let Some(outputs) = workflow
+        .get("outputs")
+        .and_then(serde_json::Value::as_object)
+    else {
+        return Ok(());
+    };
+    let untyped: Vec<(String, String, String)> = outputs
+        .iter()
+        .filter(|(_, o)| o.get("type").is_none())
+        .map(|(name, o)| {
+            let field = |k: &str| {
+                o.get("source")
+                    .and_then(|s| s.get(k))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            (name.clone(), field("node"), field("port"))
+        })
+        .collect();
+    if untyped.is_empty() {
+        return Ok(());
+    }
+    // Compile the workflow without the untyped outputs to resolve types.
+    let mut probe = workflow.clone();
+    if let Some(o) = probe
+        .get_mut("outputs")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        o.retain(|_, v| v.get("type").is_some());
+    }
+    let parsed = crate::Workflow::from_json(&probe.to_string())
+        .map_err(|e| invalid(format!("the starter is not a workflow: {e}")))?;
+    let compiled = crate::compile(&parsed, registry);
+    for (name, node, port) in untyped {
+        let ty = ov_core::NodeId::new(&node)
+            .ok()
+            .and_then(|id| compiled.node_types.get(&id))
+            .and_then(|t| {
+                t.outputs
+                    .iter()
+                    .find(|(p, _)| p.as_str() == port)
+                    .map(|(_, ty)| ty.clone())
+            })
+            .ok_or_else(|| {
+                invalid(format!(
+                    "output `{name}` publishes `{node}.{port}`, whose type is not known"
+                ))
+            })?;
+        let ty = serde_json::to_value(&ty).map_err(|e| invalid(e.to_string()))?;
+        if let Some(o) = workflow
+            .get_mut("outputs")
+            .and_then(|o| o.get_mut(&name))
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            o.insert("type".into(), ty);
+        }
+    }
+    Ok(())
+}
+
+/// Writes the starter workflow of `resource` to `to` ([`starter_workflow`]),
+/// naming the resource relative to `to`'s folder. It must compile against
+/// the registry; an existing `to` is replaced only with
+/// [`Overwrite::Replace`]. Written with [`crate::write_replacing`].
+///
+/// Codes: `workflow-exists`, `invalid-starter`, `resource-unwritable`
+/// and those of [`starter_workflow`].
+pub fn create_starter(
+    registry: &Registry,
+    resource: &Path,
+    to: &Path,
+    overwrite: Overwrite,
+) -> Result<std::path::PathBuf, ResourceError> {
+    let fail = |code: &'static str, m: String| ResourceError::new(code, m);
+    let relative = relative_path(to.parent().unwrap_or(Path::new("")), resource);
+    let workflow = starter_workflow(registry, resource, &relative)?;
+    let text = serde_json::to_string_pretty(&workflow)
+        .map_err(|e| fail("invalid-starter", e.to_string()))?;
+    let parsed = crate::Workflow::from_json(&text).map_err(|e| {
+        fail(
+            "invalid-starter",
+            format!("the starter is not a workflow: {e}"),
+        )
+    })?;
+    let compiled = crate::compile(&parsed, registry);
+    if let Some(d) = compiled.diagnostics.iter().find(|d| d.is_error()) {
+        return Err(fail(
+            "invalid-starter",
+            format!("the starter does not compile: {}: {}", d.code, d.message),
+        ));
+    }
+    if overwrite == Overwrite::Refuse && to.exists() {
+        return Err(fail(
+            "workflow-exists",
+            format!("`{}` exists; replace it explicitly", to.display()),
+        ));
+    }
+    crate::write_replacing(to, &(text + "\n")).map_err(|e| {
+        fail(
+            "resource-unwritable",
+            format!("cannot write `{}`: {e}", to.display()),
+        )
+    })?;
+    Ok(to.to_path_buf())
+}
+
+/// `target` relative to the folder `base`, with `/`; absolute when they
+/// share no prefix (another drive).
+fn relative_path(base: &Path, target: &Path) -> String {
+    let base: Vec<_> = base.components().collect();
+    let parts: Vec<_> = target.components().collect();
+    let common = base.iter().zip(&parts).take_while(|(a, b)| a == b).count();
+    if common == 0 {
+        return target.to_string_lossy().replace('\\', "/");
+    }
+    let mut out: Vec<String> = vec!["..".to_string(); base.len() - common];
+    out.extend(
+        parts[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().to_string()),
+    );
+    out.join("/")
 }

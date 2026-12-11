@@ -5,6 +5,8 @@
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Plot } from '$lib/bindings/Plot';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
+import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
@@ -22,6 +24,9 @@ import type { NodeId } from '$lib/bindings/NodeId';
 import type { PortId } from '$lib/bindings/PortId';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
+import type { ResourceUse } from '$lib/bindings/ResourceUse';
+import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
 import type { BatchReport } from '$lib/bindings/BatchReport';
@@ -694,9 +699,17 @@ export class FakeBackend implements Backend {
     });
     const count = (o: Outcome) => results.filter((r) => r.outcome === o).length;
     const pair = (e: string, o: Outcome) => results.filter((r) => r.expected === e && r.outcome === o).length;
+    // As the backend: expected class, then what was found, invalid apart.
+    const byExpected: Record<string, Record<string, number>> = {};
+    for (const r of results) {
+      if (r.expected === 'unknown' || r.outcome === 'cancelled') continue;
+      const found = r.outcome === 'classified' ? (r.classification ?? 'classified') : r.outcome;
+      const row = (byExpected[r.expected] ??= {});
+      row[found] = (row[found] ?? 0) + 1;
+    }
     return {
       schema: 'openvision.batch',
-      schema_version: 2,
+      schema_version: 3,
       dataset: this.dataset?.dataset.name ?? '',
       workflow: 'w',
       input: request.input,
@@ -712,6 +725,7 @@ export class FakeBackend implements Backend {
         by_outcome: {},
       },
       confusion: {},
+      by_expected: byExpected,
       agreement: {
         good_accepted: pair('good', 'accepted'),
         good_rejected: pair('good', 'rejected'),
@@ -783,6 +797,34 @@ export class FakeBackend implements Backend {
       }
       return plot;
     });
+  /** The windows `tensorWindow` answers, by `node:port:index` (index comma-separated). */
+  tensorWindows = new Map<string, TensorWindow>();
+  tensorWindow = (node: NodeId, port: PortId, index: number[], offset: number, limit: number) =>
+    this.#answer('tensorWindow', [node, port, index, offset, limit], () => {
+      const window = this.tensorWindows.get(`${node}:${port}:${index.join(',')}`);
+      if (!window) {
+        throw new BackendError({
+          kind: 'tensor',
+          message: `output ${port} of ${node} is not a tensor of the last run`,
+          diagnostics: [{ severity: 'error', code: 'tensor-unavailable', message: 'no tensor', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return window;
+    });
+  /** The maps `tensorFeatureMap` answers, by `node:port:index`. */
+  featureMaps = new Map<string, FeatureMap>();
+  tensorFeatureMap = (node: NodeId, port: PortId, index: number[], maxSide: number) =>
+    this.#answer('tensorFeatureMap', [node, port, index, maxSide], () => {
+      const map = this.featureMaps.get(`${node}:${port}:${index.join(',')}`);
+      if (!map) {
+        throw new BackendError({
+          kind: 'tensor',
+          message: `output ${port} of ${node} has no map at ${index.join(',')}`,
+          diagnostics: [{ severity: 'error', code: 'invalid-index', message: 'no map', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return map;
+    });
   inspectResource = (path: string) => this.#answer('inspectResource', [path], () => this.resourceInfo(path));
   referenceResource = (path: string) =>
     this.#answer('referenceResource', [path], (): ResourceReference => ({
@@ -794,6 +836,60 @@ export class FakeBackend implements Backend {
         { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: { string: 'bracket.ovpattern.json' } } },
       ] as unknown as EditCommand[],
     }));
+  /** What `previewResource` answers: a summary built from the options. */
+  previewSummary = (options: Record<string, unknown>): ResourceSummary => ({
+    name: String(options.name ?? options.id ?? 'model'),
+    checksum: 'sha256:00ff',
+    details: { id: String(options.id ?? ''), version: String(options.version ?? ''), task: String(options.task ?? 'custom') },
+    tables: [{ title: 'Inputs', columns: ['name', 'element', 'shape'], rows: [['x', 'f32', '[batch × 3]']], total_rows: 1 }],
+  });
+  previewResource = (format: string, source: string, options: Record<string, unknown>) =>
+    this.#answer('previewResource', [format, source, options], () => {
+      if (typeof options.id === 'string' && !/^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(options.id)) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `\`${options.id}\` is not a model id`,
+          diagnostics: [{ severity: 'error', code: 'invalid-model-id', message: 'not a model id', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return this.previewSummary(options);
+    });
+  createResource = (source: string, options: Record<string, unknown>, path: string, overwrite: boolean) =>
+    this.#answer('createResource', [source, options, path, overwrite], () => {
+      if (this.existingFiles.has(path) && !overwrite) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `${path} exists already`,
+          diagnostics: [{ severity: 'error', code: 'resource-exists', message: 'exists', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      this.existingFiles.add(path);
+      return { ...this.resourceInfo(path), summary: this.previewSummary(options) };
+    });
+  createStarter = (resource: string, to: string, overwrite: boolean) =>
+    this.#answer('createStarter', [resource, to, overwrite], () => {
+      if (this.existingFiles.has(to) && !overwrite) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `${to} exists already`,
+          diagnostics: [{ severity: 'error', code: 'workflow-exists', message: 'exists', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      this.existingFiles.add(to);
+      return to;
+    });
+  /** What `resourceUses` answers. */
+  uses: ResourceUse[] = [];
+  resourceUses = () => this.#answer('resourceUses', [], () => this.uses);
+  replaceResource = (subgraph: SubgraphId | null, node: NodeId, path: string) =>
+    this.#answer('replaceResource', [subgraph, node, path], (): ResourceReference => ({
+      info: this.resourceInfo(path),
+      node,
+      path,
+      commands: [{ op: 'set_binding', node, port: 'path', binding: { const: { string: path } } }] as unknown as EditCommand[],
+    }));
+  sourcePath: string | null = 'C:/work/part.onnx';
+  pickSourcePath = (suffixes: string[]) => this.#answer('pickSourcePath', [suffixes], () => this.sourcePath);
   pickResourceSavePath = (suggested: string, suffix: string) =>
     this.#answer('pickResourceSavePath', [suggested, suffix], () => this.resourceSavePath);
   pickResourcePath = (suffixes: string[]) => this.#answer('pickResourcePath', [suffixes], () => this.resourcePath);

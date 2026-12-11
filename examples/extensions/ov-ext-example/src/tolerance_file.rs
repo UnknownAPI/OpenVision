@@ -6,6 +6,10 @@
 //! (`ov resource export`, the MCP tool, the desktop's Save as file); this
 //! extension only turns values into bytes and back, and checks what it
 //! reads.
+//!
+//! A tolerance can also be created from a drawing callout in a text file
+//! (`12.5 +0.1 -0.05`, `12.5 ± 0.1`): a resource source (SDK 0.10,
+//! ADR 0057) used by `ov resource create`, the MCP tool and the desktop.
 
 use std::sync::Arc;
 
@@ -13,7 +17,8 @@ use ov_core::serde_json::{self, json};
 use ov_core::{
     ExecContext, FieldId, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
     PortId, Registrar, ResourceCodec, ResourceError, ResourceFile, ResourceFormatDefinition,
-    ResourceSummary, Value, core_types, read_resource,
+    ResourceSource, ResourceSourceDescription, ResourceSummary, SourceRequest, SummaryTable, Value,
+    core_types, read_resource,
 };
 
 use crate::dimensions::TOLERANCE;
@@ -105,11 +110,117 @@ impl ResourceCodec for ToleranceCodec {
         ) {
             details.insert("interval".to_owned(), format!("[{}, {}]", n - m, n + p));
         }
+        let rows = [
+            ("nominal", part(value, "nominal")),
+            ("minus", part(value, "minus")),
+            ("plus", part(value, "plus")),
+        ]
+        .into_iter()
+        .filter_map(|(k, v)| v.map(|v| vec![k.to_owned(), v.to_string()]));
         ResourceSummary {
+            tables: vec![SummaryTable::new("Tolerance", &["part", "value"], rows)],
             name: None,
             checksum: None,
             details,
         }
+    }
+}
+
+/// Creates a tolerance from a drawing callout: `nominal +plus -minus` or
+/// `nominal ± deviation` on line `line` (from 1) of a text file.
+struct CalloutSource;
+
+fn tolerance(nominal: f64, minus: f64, plus: f64) -> Value {
+    Value::structure(
+        TOLERANCE,
+        vec![
+            (FieldId::from_static("nominal"), Value::Float(nominal)),
+            (FieldId::from_static("minus"), Value::Float(minus)),
+            (FieldId::from_static("plus"), Value::Float(plus)),
+        ],
+    )
+}
+
+/// Parses `12.5 +0.1 -0.05` or `12.5 ± 0.1` (also `+/-`).
+pub fn parse_callout(text: &str) -> Result<Value, ResourceError> {
+    let bad = || {
+        ResourceError::new(
+            "invalid-callout",
+            format!("`{text}` is not a callout like `12.5 +0.1 -0.05` or `12.5 ± 0.1`"),
+        )
+    };
+    let number = |t: &str| {
+        t.parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(bad)
+    };
+    let words: Vec<&str> = text.split_whitespace().collect();
+    match words.as_slice() {
+        [n, sym, d] if *sym == "±" || *sym == "+/-" => {
+            let d = number(d)?;
+            if d < 0.0 {
+                return Err(bad());
+            }
+            Ok(tolerance(number(n)?, d, d))
+        }
+        [n, p, m] if p.starts_with('+') && m.starts_with('-') => {
+            let plus = number(&p[1..])?;
+            let minus = number(&m[1..])?;
+            if plus < 0.0 || minus < 0.0 {
+                return Err(bad());
+            }
+            Ok(tolerance(number(n)?, minus, plus))
+        }
+        _ => Err(bad()),
+    }
+}
+
+impl ResourceSource for CalloutSource {
+    /// SDK 0.11: a workflow that checks a measured value against the
+    /// tolerance, to try a tolerance file on its own. Output types are left
+    /// to the host, which reads them from the nodes' definitions.
+    fn starter(
+        &self,
+        request: &ov_core::StarterRequest<'_>,
+    ) -> Option<Result<serde_json::Value, ResourceError>> {
+        Some(Ok(json!({
+            "format": "openvision.workflow",
+            "format_version": 5,
+            "name": "Check a value against a tolerance",
+            "description": "Whether a measured value lies within the tolerance file's limits.",
+            "inputs": {"measured": {"type": "core.float", "description": "The measured value.", "default": 0.0}},
+            "outputs": {
+                "within": {"description": "The value lies within the limits.", "source": {"node": "check", "port": "result"}},
+                "deviation": {"description": "Signed deviation from the nominal.", "source": {"node": "deviation", "port": "result"}}
+            },
+            "nodes": {
+                "load": {"type": "example.tolerance.load", "type_version": 1, "inputs": {"path": {"const": request.path}}},
+                "check": {"type": "std.value.identity", "type_version": 1, "inputs": {"value": {"expression": "example.within(@measured, example.limits($load.tolerance, 0.0))"}}},
+                "deviation": {"type": "std.value.identity", "type_version": 1, "inputs": {"value": {"expression": "example.deviation(@measured, $load.tolerance)"}}}
+            }
+        })))
+    }
+
+    fn create(&self, request: &mut SourceRequest<'_>) -> Result<Value, ResourceError> {
+        let line = match request.options.get("line") {
+            None | Some(serde_json::Value::Null) => 1,
+            Some(v) => v.as_u64().filter(|l| *l >= 1).ok_or_else(|| {
+                ResourceError::new("invalid-resource-options", "`line` counts from 1")
+            })?,
+        };
+        let text = std::str::from_utf8(&request.bytes)
+            .map_err(|_| ResourceError::new("invalid-callout", "the file is not UTF-8 text"))?;
+        let chosen = text
+            .lines()
+            .nth(usize::try_from(line - 1).unwrap_or(usize::MAX))
+            .ok_or_else(|| {
+                ResourceError::new(
+                    "invalid-callout",
+                    format!("`{}` has no line {line}", request.file_name),
+                )
+            })?;
+        parse_callout(chosen.trim())
     }
 }
 
@@ -126,6 +237,29 @@ fn format() -> ResourceFormatDefinition {
     .with_loader(
         NodeTypeId::from_static("example.tolerance.load"),
         PortId::from_static("path"),
+    )
+    .with_source(
+        ResourceSourceDescription {
+            suffixes: vec![".txt".into()],
+            description: "A drawing callout in a text file: `12.5 +0.1 -0.05` or `12.5 ± 0.1`."
+                .into(),
+            options: json!({
+                "type": "object",
+                "properties": {
+                    "line": {"type": "integer", "minimum": 1, "default": 1,
+                             "description": "The line of the file holding the callout."}
+                }
+            }),
+            // SDK 0.11: named option sets, shown in full where a resource
+            // is created.
+            presets: vec![ov_core::SourcePreset::new(
+                "second_line",
+                "Callout under a title",
+                "A drawing note whose first line is a title and whose second holds the callout.",
+                json!({"line": 2}),
+            )],
+        },
+        Arc::new(CalloutSource),
     )
 }
 
@@ -174,15 +308,56 @@ mod tests {
     use super::*;
     use ov_core::Registry;
 
-    fn tolerance(nominal: f64, minus: f64, plus: f64) -> Value {
-        Value::structure(
-            TOLERANCE,
-            vec![
-                (FieldId::from_static("nominal"), Value::Float(nominal)),
-                (FieldId::from_static("minus"), Value::Float(minus)),
-                (FieldId::from_static("plus"), Value::Float(plus)),
-            ],
-        )
+    #[test]
+    fn a_tolerance_is_created_from_a_drawing_callout() {
+        let mut registry = Registry::with_core().unwrap();
+        registry.load(&crate::ExampleExtension).unwrap();
+        let format = registry.resource_format(&TOLERANCE).unwrap();
+        let description = format.format.source.clone().unwrap();
+        assert_eq!(description.suffixes, vec![".txt".to_owned()]);
+        let source = format.source.clone().unwrap();
+        let backends = registry.inference_backends();
+        let create = |text: &str, options: serde_json::Value| {
+            let mut request = SourceRequest {
+                file_name: "callouts.txt",
+                bytes: text.as_bytes().to_vec(),
+                options: &options,
+                companion: Arc::new(|_: &str| Err(ResourceError::new("none", "none"))),
+                backends: &backends,
+            };
+            source.create(&mut request)
+        };
+        let value = create("width: see below\n12.5 +0.1 -0.05\n", json!({"line": 2})).unwrap();
+        assert_eq!(
+            format!("{value:?}"),
+            format!("{:?}", tolerance(12.5, 0.05, 0.1))
+        );
+        let value = create("3 ± 0.2", json!({})).unwrap();
+        assert_eq!(
+            format!("{value:?}"),
+            format!("{:?}", tolerance(3.0, 0.2, 0.2))
+        );
+        assert_eq!(
+            create("12.5", json!({})).unwrap_err().code,
+            "invalid-callout"
+        );
+        assert_eq!(
+            create("1 +-1 -1", json!({})).unwrap_err().code,
+            "invalid-callout"
+        );
+        assert_eq!(
+            create("1 ± 1", json!({"line": 4})).unwrap_err().code,
+            "invalid-callout"
+        );
+        assert_eq!(
+            create("1 ± 1", json!({"line": 0})).unwrap_err().code,
+            "invalid-resource-options"
+        );
+        let summary = format.codec.summarize(&tolerance(3.0, 0.2, 0.1));
+        assert_eq!(
+            summary.tables[0].rows[0],
+            vec!["nominal".to_owned(), "3".to_owned()]
+        );
     }
 
     #[test]

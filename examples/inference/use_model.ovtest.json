@@ -1,0 +1,32 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "use_model.ovflow.json",
+  "cases": [
+    {
+      "name": "the model resource opens at its exact version and checksum and runs",
+      "expect": {
+        "totals": {
+          "equals": [
+            322.5,
+            655.5
+          ]
+        },
+        "model_version": {
+          "equals": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "a workflow that asks for another version is refused, never silently upgraded",
+      "inputs": {
+        "version": "2.0.0"
+      },
+      "status": "failed",
+      "error_code": "model-version-mismatch",
+      "expect": {
+        "totals": "invalid"
+      }
+    }
+  ]
+}

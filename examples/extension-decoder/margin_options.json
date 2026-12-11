@@ -1,0 +1,14 @@
+{
+  "id": "example.brightness_margin",
+  "version": "1.0.0",
+  "task": "classification",
+  "labels": ["dark", "medium", "bright"],
+  "description": "The constructed brightness classifier (logits of the image mean), decoded by the example extension's margin decoder.",
+  "preprocessing": {"input": "image", "element": "f32", "layout": "nchw", "channels": "gray", "scale": 0.00392156862745098},
+  "postprocessing": {
+    "decoder": "example.decode.margin",
+    "outputs": {"scores": "logits"},
+    "parameters": {"labels": {"model": "labels"}, "min_margin": 2.0},
+    "publish": ["label", "best", "margin", "ambiguous"]
+  }
+}

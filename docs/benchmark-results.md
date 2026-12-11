@@ -722,3 +722,261 @@ every keypoint of this deliberately busy texture. On 4K images, detection
 on a region (the `mask` input) or a reduced pyramid level is the practical
 route; SIFT, AKAZE and BRISK over a whole 4K image take about a second.
 Synthetic workload on one machine, not a production cycle time.
+
+## Tensors (M6.5-A)
+
+`cargo run --release -p ov-std --example tensor_bench` on Windows 11,
+Intel Core Ultra 7 356H, 2026-12-11. RGB images with pseudo-random pixels;
+each figure is the median of 21, 11 and 5 repetitions for the three sizes
+(one unmeasured run first). "Result memory" is the size of the result's
+elements; a view adds none. Single-threaded, no SIMD: these are the
+baseline for M9, not tuned figures. Repeated runs on this machine vary by
+up to about a third for the slower rows.
+
+| Image | Step | Time | Result | Result memory |
+| --- | --- | ---: | --- | ---: |
+| 640×480 | image → tensor, HWC (one copy) | 0.02 ms | u8 [480, 640, 3] | 0.9 MiB |
+| 640×480 | image → tensor, NCHW (copy and transpose) | 0.67 ms | u8 [1, 3, 480, 640] | 0.9 MiB |
+| 640×480 | cast u8 → f32 (contiguous fast path) | 0.97 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | cast u8 → f32 of a permuted view (general path) | 4.96 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | scale and offset (× 1/255) | 1.18 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | normalise per channel (two broadcast passes) | 5.82 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | mean per channel (reduce 3 axes) | 5.78 ms | f32 [3] | 0.0 MiB |
+| 640×480 | permuted view → contiguous copy | 1.81 ms | u8 [3, 480, 640] | 0.9 MiB |
+| 640×480 | f32 tensor → .npy bytes | 0.98 ms | 3686528 bytes | 3.5 MiB |
+| 640×480 | .npy bytes → tensor | 1.15 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | HWC u8 tensor → image | 0.24 ms | 640×480 rgb8 | 0.9 MiB |
+| 1920×1200 | image → tensor, HWC (one copy) | 1.67 ms | u8 [1200, 1920, 3] | 6.6 MiB |
+| 1920×1200 | image → tensor, NCHW (copy and transpose) | 4.77 ms | u8 [1, 3, 1200, 1920] | 6.6 MiB |
+| 1920×1200 | cast u8 → f32 (contiguous fast path) | 7.17 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | cast u8 → f32 of a permuted view (general path) | 40.04 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | scale and offset (× 1/255) | 8.97 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | normalise per channel (two broadcast passes) | 48.11 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | mean per channel (reduce 3 axes) | 43.88 ms | f32 [3] | 0.0 MiB |
+| 1920×1200 | permuted view → contiguous copy | 14.11 ms | u8 [3, 1200, 1920] | 6.6 MiB |
+| 1920×1200 | f32 tensor → .npy bytes | 7.55 ms | 27648128 bytes | 26.4 MiB |
+| 1920×1200 | .npy bytes → tensor | 9.13 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | HWC u8 tensor → image | 2.14 ms | 1920×1200 rgb8 | 6.6 MiB |
+| 4096×3000 | image → tensor, HWC (one copy) | 8.45 ms | u8 [3000, 4096, 3] | 35.2 MiB |
+| 4096×3000 | image → tensor, NCHW (copy and transpose) | 26.50 ms | u8 [1, 3, 3000, 4096] | 35.2 MiB |
+| 4096×3000 | cast u8 → f32 (contiguous fast path) | 37.10 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | cast u8 → f32 of a permuted view (general path) | 214.24 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | scale and offset (× 1/255) | 47.77 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | normalise per channel (two broadcast passes) | 246.06 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | mean per channel (reduce 3 axes) | 228.40 ms | f32 [3] | 0.0 MiB |
+| 4096×3000 | permuted view → contiguous copy | 85.97 ms | u8 [3, 3000, 4096] | 35.2 MiB |
+| 4096×3000 | f32 tensor → .npy bytes | 42.72 ms | 147456128 bytes | 140.6 MiB |
+| 4096×3000 | .npy bytes → tensor | 53.91 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | HWC u8 tensor → image | 11.79 ms | 4096×3000 rgb8 | 35.2 MiB |
+| logits [32, 1000] | softmax over 1000 classes | 0.32 ms | f32 [32, 1000] | 0.1 MiB |
+| logits [32, 1000] | top 5 per row | 1.41 ms | f32 [32, 5] | 0.0 MiB |
+| logits [32, 1000] | argmax per row | 0.08 ms | i64 [32] | 0.0 MiB |
+
+Before the measurements led to three changes in this increment, the
+4096 × 3000 rows took: NCHW conversion 121 ms, contiguous cast 100 ms,
+normalisation 440 ms, channel means 738 ms, the general cast 417 ms. The
+changes: host buffers are `Arc<Vec<T>>`, so a finished result is
+shared without the copy `Arc<[T]>` needs; reductions and casts stream
+over the elements instead of first collecting them (590 MB at that size);
+contiguous views are walked linearly and HWC → CHW is one planar pass.
+What remains slow is anything that walks a non-contiguous view (the
+general cast, a broadcast right operand, reductions over several axes):
+about 6 ns per element through the generic strided index.
+
+
+## Inference (M6.5-M)
+
+`node examples/onnx-inference/benchmark.mjs` (release `ov-cli --features
+onnx`, ONNX Runtime 1.32.0, CPU execution provider) on Windows 11, Intel
+Core Ultra 7 356H, 31 GiB, 2026-12-11. Gray images with two bright
+squares generated into a temporary folder. The models are the
+**constructed** ONNX fixtures (not trained networks): the figures show the
+platform's own costs around ONNX Runtime — preprocessing, session
+preparation, decoding, measurement — not the latency of a production
+network.
+
+- **Cold run**: a new process, one run with no warm-up: model load and
+  session preparation included.
+- **Warm**: median and p95 of 50, 20 and 8 runs (by image size) after 3
+  unmeasured runs, per stage from `ov bench` node timings:
+  preprocessing (image load and tensor nodes), model load (the resource,
+  the prepared session is cached by `ai.infer`), inference (the
+  `ai.infer` node: ONNX Runtime plus the adapter), decoding and
+  measurement (every node after it), engine overhead (run time outside
+  nodes).
+- **Peak working set** of the `ov` process, sampled every 50 ms by
+  PowerShell: a peak shorter than that can be missed.
+- Classification and segmentation run the model on the full source
+  image; detection letterboxes it to the 64 × 64 model input (source
+  resolution distinct from model resolution; threshold 0.15 for these
+  images).
+- p95 values vary from run to run on this laptop (other processes, CPU
+  frequency): the classification row at 1920 × 1200 measured 7.5 ms in
+  another run of the same script. Medians are the figures to compare.
+
+| Workload | Source image | Cold run | Warm run (median) | Warm p95 | Preprocessing | Model load | Inference (median / p95) | Decoding and measurement | Engine overhead | Peak working set (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| classification | 640×480 | 60.12 ms | 1.11 ms | 3.03 ms | 0.75 ms | 0.08 ms | 0.25 / 1.93 ms | 0.01 ms | 0.01 ms | 41 |
+| segmentation | 640×480 | 42.31 ms | 4.76 ms | 27.83 ms | 0.89 ms | 0.10 ms | 1.64 / 24.99 ms | 1.68 ms | 0.23 ms | 49 |
+| detection | 640×480 | 70.36 ms | 0.59 ms | 7.37 ms | 0.26 ms | 0.08 ms | 0.19 / 6.94 ms | 0.03 ms | 0.03 ms | 39 |
+| classification | 1920×1200 | 87.59 ms | 11.55 ms | 40.68 ms | 6.00 ms | 0.13 ms | 5.47 / 29.97 ms | 0.01 ms | 0.03 ms | 60 |
+| segmentation | 1920×1200 | 77.41 ms | 27.22 ms | 39.35 ms | 6.31 ms | 0.17 ms | 6.37 / 18.37 ms | 13.39 ms | 0.50 ms | 120 |
+| detection | 1920×1200 | 41.55 ms | 2.08 ms | 4.59 ms | 1.66 ms | 0.12 ms | 0.21 / 2.07 ms | 0.03 ms | 0.04 ms | 42 |
+| classification | 4096×3000 | 91.29 ms | 33.24 ms | 49.28 ms | 29.56 ms | 0.14 ms | 3.23 / 5.86 ms | 0.01 ms | 0.04 ms | 155 |
+| segmentation | 4096×3000 | 189.42 ms | 134.07 ms | 174.09 ms | 33.42 ms | 0.18 ms | 27.07 / 32.76 ms | 72.85 ms | 1.13 ms | 473 |
+| detection | 4096×3000 | 49.49 ms | 8.51 ms | 13.54 ms | 7.91 ms | 0.16 ms | 0.30 / 5.00 ms | 0.04 ms | 0.05 ms | 61 |
+
+Two workflows on their own images (100 runs after 5):
+
+| Workload | Image | Cold run | Warm run (median) | Warm p95 | Inference (median) | Peak working set (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| hybrid A: detect, then measure 4 plates | nominal.pgm | 44.72 ms | 4.99 ms | 8.28 ms | 0.22 ms | 40 |
+| anomaly inspection | defect.pgm | 72.13 ms | 0.62 ms | 1.06 ms | 0.28 ms | 38 |
+
+Diagnostic levels (30 runs after 3; results are identical at every level,
+`inference_results_do_not_depend_on_the_diagnostic_level`):
+
+| Workload | Diagnostics | Warm run (median) | Warm p95 |
+| --- | --- | ---: | ---: |
+| hybrid A | off | 2.92 ms | 5.76 ms |
+| hybrid A | full | 4.02 ms | 27.41 ms |
+| segmentation 1920×1200 | off | 32.27 ms | 42.41 ms |
+| segmentation 1920×1200 | full | 30.19 ms | 38.99 ms |
+
+**What changed because of these measurements.** The first run showed
+`ai.segment.semantic` taking 296 ms of the 403 ms segmentation run at
+4096 × 3000 (about 96 ns per output cell, ten times the inference): it
+read the scores through generic elements, allocated a vector per cell and
+compared the activation name per cell. It now reads contiguous f32/f64
+buffers directly, parses the activation once and reuses one row buffer:
+46–57 ms for that node, the whole run 134 ms (results unchanged; every
+segmentation suite and test passes). Remaining costs at that size:
+preprocessing (load, NCHW conversion, cast and scaling: 33 ms; see the
+tensor table above), the decoder's three output images (labels,
+confidence, mask) and the blob tools.
+
+**Not measured.** GPU or other accelerators (none available; no figures
+are invented), batch sizes above 1, threads other than ONNX Runtime's
+default, model and session memory separately from the process working
+set, macOS and Linux timings (CI runs the suites there, not this script),
+ROI-crop against full-frame inference trade-offs, and trained networks.
+
+## Pretrained models (M6.5 completion)
+
+`node fixtures/pretrained/bench.mjs --iterations 20 --warmup 3` (release
+`ov-cli --features onnx`, ONNX Runtime 1.32.0) on Windows 11, Intel Core
+Ultra 7 356H, 31 GiB, 2026-12-11, laptop on mains. The workflows and model
+resources verified by `fixtures/pretrained/verify.mjs`, on the CC0
+photograph `black_cat_sofa.jpg` (1600 × 1200; PP-OCRv5 on a text line;
+the anomaly workflow on its 224 × 224 crop). Cold run: a new `ov run`
+process, wall time (process start, model load, session preparation, and
+for the GPU shader compilation). Warm: `ov bench` median and p95,
+diagnostics off; preprocessing is every node before `ai.infer` (image
+decoding and the model resource's opening included), inference the
+`ai.infer` node, decoding and measurement every node after it.
+
+**What changed because of these measurements.** The first run showed
+`ai.model.open` reading and hashing the whole model on every run: 1.1 s
+of FCN's 1.8 s (141 MB), 1.5 s of Mask R-CNN's 2.9 s. An opened model is now
+kept, bounded, while the identity (size, times) of every file of its
+resource is unchanged (`ov-ai/src/resource.rs`; the limit of that check is
+in docs/security-review.md). Before:
+
+| Task | Model | Device | Cold run (ms) | Warm median (ms) | Warm p95 (ms) | Preprocessing (ms) | Inference median / p95 (ms) | Decoding and measurement (ms) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| classification | SqueezeNet 1.0 f32 | cpu | 357.4 | 124.1 | 130.1 | 110.9 | 12.4 / 18.3 | 0.33 |
+| classification | SqueezeNet 1.0 int8 | cpu | 317.5 | 105.9 | 136.7 | 95.3 | 6.95 / 12.7 | 0.30 |
+| classification | SqueezeNet 1.0 f32 | webgpu:0 | 1543.4 | 116.6 | 123.7 | 102.5 | 16.5 / 17.4 | 0.35 |
+| detection | SSD-MobileNetV1 f32 | cpu | 2902.3 | 309.3 | 407.6 | 254.7 | 51.1 / 111.9 | 0.15 |
+| detection | SSD-MobileNetV1 int8 | cpu | 2085.1 | 156.7 | 218.3 | 110.0 | 41.5 / 63.3 | 0.16 |
+| semantic segmentation | FCN ResNet-50 f32 | cpu | 3082.5 | 1782.0 | 2264.9 | 1134.1 | 584.3 / 1050.4 | 29.8 |
+| semantic segmentation | FCN ResNet-50 QDQ | cpu | 1601.9 | 931.7 | 1252.5 | 359.0 | 497.3 / 527.5 | 39.0 |
+| instance segmentation | Mask R-CNN R-50-FPN f32 | cpu | 4784.4 | 2900.4 | 3076.5 | 1544.4 | 1269.0 / 1394.6 | 65.7 |
+| text recognition | PP-OCRv5 mobile rec | cpu | 485.1 | 102.5 | 161.6 | 61.1 | 38.6 / 54.0 | 0.51 |
+| anomaly (feature statistics) | SqueezeNet features + diagonal Gaussian score | cpu | 527.6 | 193.2 | 222.0 | 94.8 | 16.4 / 21.9 | 76.2 |
+
+After (the figures to use):
+
+| Task | Model | Device | Cold run (ms) | Warm median (ms) | Warm p95 (ms) | Preprocessing (ms) | Inference median / p95 (ms) | Decoding and measurement (ms) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| classification | SqueezeNet 1.0 f32 | cpu | 355.6 | 81.8 | 89.8 | 68.8 | 12.4 / 18.1 | 0.29 |
+| classification | SqueezeNet 1.0 int8 | cpu | 302.5 | 77.6 | 83.3 | 70.1 | 6.81 / 11.7 | 0.29 |
+| classification | SqueezeNet 1.0 f32 | webgpu:0 | 1308.9 | 77.5 | 81.8 | 65.3 | 11.5 / 16.7 | 0.30 |
+| detection | SSD-MobileNetV1 f32 | cpu | 2584.5 | 89.2 | 94.2 | 39.2 | 49.1 / 54.7 | 0.13 |
+| detection | SSD-MobileNetV1 int8 | cpu | 2006.0 | 70.5 | 82.6 | 37.6 | 32.6 / 39.3 | 0.13 |
+| semantic segmentation | FCN ResNet-50 f32 | cpu | 2591.3 | 680.7 | 698.4 | 72.9 | 572.7 / 587.0 | 34.7 |
+| semantic segmentation | FCN ResNet-50 QDQ | cpu | 1047.0 | 369.4 | 388.1 | 71.3 | 255.7 / 280.9 | 31.7 |
+| instance segmentation | Mask R-CNN R-50-FPN f32 | cpu | 4849.3 | 1395.9 | 1423.3 | 113.9 | 1218.8 / 1240.2 | 58.9 |
+| text recognition | PP-OCRv5 mobile rec | cpu | 453.3 | 43.6 | 50.7 | 4.92 | 37.9 / 44.5 | 0.51 |
+| anomaly (feature statistics) | SqueezeNet features + diagonal Gaussian score | cpu | 386.7 | 124.4 | 132.6 | 44.2 | 12.3 / 17.3 | 66.5 |
+
+- **Quantised models were measured, not assumed faster.** Here they are:
+  SqueezeNet int8 inference 6.8 ms against 12.4 ms, SSD int8 32.6 against
+  49.1 ms, FCN QDQ 256 against 573 ms. Their accuracy differences are in
+  `fixtures/pretrained/README.md`.
+- **GPU (WebGPU on the integrated Intel GPU, ADR 0060).** Only SqueezeNet
+  f32 runs entirely there; its inference is 11.5 ms against 12.4 ms on the
+  CPU, within run-to-run variation, and the cold run is 1.3 s against
+  0.36 s (shader compilation). No speed-up is claimed for this GPU. The
+  other models are refused on it (docs/onnxruntime.md).
+- Cold runs of the larger models are dominated by reading and verifying
+  the model and preparing the session.
+- **The 4K segmentation optimisation (M6.5-M) is preserved:**
+  `examples/onnx-inference/benchmark.mjs` gives 148–168 ms warm median for
+  segmentation at 4096 × 3000 (decoding 79–84 ms) in three runs, against
+  134 ms recorded then and 403 ms before the optimisation. A first run in a
+  throttled state measured 375 ms; rerun before comparing. With a plugin
+  execution provider configured, `ov --json` runs isolated (ADR 0060) and
+  that script's peak working set measures the parent process: measure
+  memory without the plugin.
+- **Not measured.** Other GPUs, batch sizes above 1, thread counts, memory
+  per model, Linux and macOS.
+
+
+### Inspecting large model resources (row 91)
+
+`ov resource inspect --json` (release) on the pretrained resources, same
+machine: FCN ResNet-50 (141 MB) 480 ms, peak working set ≥ 144 MiB, 23 KB
+of JSON; Mask R-CNN (170 MB) 624 ms, ≥ 179 MiB, 28 KB. The JSON is bounded
+(schema, labels, files and checksums; never weights). The whole file is
+read once because inspection verifies the recorded SHA-256; memory is
+therefore about the model's size. Tensor windows stay bounded at 4096
+elements whatever the tensor (ADR 0056).
+
+## Corrective work of the real-world showcase: before and after (M6.5)
+
+The corrections D1 (cell outlines of thin components) and D4 (find-tool
+plausibility checks) are in the inner loop of segmentation and
+measurement. To measure what they cost, `ov bench --iterations 300 --json`
+(release, default features, diagnostics as in the workflow) was run at
+4e099e2 (before the corrective work) and at 94abdf4 (after D1–D6, G1, G2,
+G6, G8, G12). The binaries were built side by side and run in alternation,
+two rounds each; the table keeps the lower median of the two rounds.
+Machine: Windows 11, Intel Core Ultra 7 356H, 31 GiB, 2026-12-11.
+
+| Workflow | Node | Before (ms) | After (ms) | Change |
+| --- | --- | --- | --- | --- |
+| edge_localization | total | 27.833 | 27.563 | −1.0 % |
+| | `std.pattern.find_shape` | 27.117 | 26.895 | |
+| industrial_inspection | total | 21.375 | 21.410 | +0.2 % |
+| | `std.find.line` (top / bottom) | 0.326 / 0.340 | 0.331 / 0.342 | |
+| | `std.find.circle` | 0.160 | 0.163 | |
+| multi_component | total | 1.417 | 1.405 | −0.8 % |
+| | `std.segment.blobs` | 0.446 | 0.451 | |
+| precision_measurement | total | 1.188 | 1.181 | −0.6 % |
+| | `std.find.circle` | 0.216 | 0.231 | |
+| | `std.find.rectangle` | 0.654 | 0.647 | |
+
+Every difference is within the spread between rounds (about ±2 %): the
+corrections cost nothing measurable on these workflows. Their images have
+no one-pixel structures, so the cell-outline tracer of D1 rarely runs.
+On masks that consist mostly of thin lines it does more work than the old
+walk; that case is not benchmarked here. `component_inspection` is left
+out: without inputs it stops at its first node (0.02 ms), and that
+measures nothing.
+
+G11 (an opened model resource kept across runs of one process) was
+measured by the showcase on its hybrid workflow, not here.
+`ai.model.open` takes 0.55–1.8 ms warm, against 21–23 ms when it was
+reopened on every run (showcase `reports/verification`, commit 27cb92d of
+the showcase branch).

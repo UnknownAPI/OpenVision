@@ -2081,3 +2081,290 @@ fn the_industrial_demonstration_reports_its_evidence() {
     let off = run("broken_bead.pgm", "off");
     assert_eq!(bead["outputs"], off["outputs"]);
 }
+
+// --------------------------------------------------------------- tensors
+
+/// A run reports a tensor as metadata and a bounded preview; `ov resource`
+/// saves it as `.ovtensor.json` plus `.npy` and inspects it with its
+/// statistics, without a tensor-specific command (ADR 0046).
+#[test]
+fn tensors_are_reported_compactly_and_exported_as_resources() {
+    let workflow = repo("examples/tensors/tensor_preprocessing.ovflow.json");
+    let image = repo("examples/tensors/sample.ppm");
+    let input = format!("image_path={}", image.display());
+    let run = ov(&["run", workflow.to_str().unwrap(), "-i", &input, "--json"]);
+    let report = stdout_json(&run);
+    assert!(run.status.success(), "{report:#}");
+    let pixels = &report["outputs"]["pixels"]["value"];
+    assert_eq!(pixels["type"], "core.tensor");
+    assert_eq!(pixels["element"], "f32");
+    assert_eq!(pixels["shape"], serde_json::json!([1, 3, 4, 4]));
+    assert_eq!(pixels["bytes"], 192);
+    assert_eq!(pixels["preview"].as_array().unwrap().len(), 8, "bounded");
+    assert_eq!(pixels["axes"][1], "channel");
+
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-tensor");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    let to = target.join("pixels.ovtensor.json");
+    let export = ov(&[
+        "resource",
+        "export",
+        workflow.to_str().unwrap(),
+        "-i",
+        &input,
+        "--output",
+        "pixels",
+        "--to",
+        to.to_str().unwrap(),
+        "--json",
+    ]);
+    let exported = stdout_json(&export);
+    assert!(export.status.success(), "{exported:#}");
+    assert_eq!(exported["format"]["format"], "openvision.tensor");
+    assert_eq!(exported["format"]["loader"]["node"], "core.tensor.load");
+    // The .npy file: a 128-byte header (format 1.0, 64-byte aligned) and
+    // 48 little-endian f32 values.
+    let npy = std::fs::read(target.join("pixels.npy")).unwrap();
+    assert_eq!(&npy[..8], b"\x93NUMPY\x01\x00");
+    assert_eq!(npy.len(), 128 + 48 * 4);
+    let first = f32::from_le_bytes([npy[128], npy[129], npy[130], npy[131]]);
+    assert_eq!(first, 1.0, "white normalises to 1");
+
+    let inspect = ov(&["resource", "inspect", to.to_str().unwrap(), "--json"]);
+    let inspected = stdout_json(&inspect);
+    assert!(inspect.status.success(), "{inspected:#}");
+    let details = &inspected["summary"]["details"];
+    assert_eq!(details["shape"], "[1, 3, 4, 4]");
+    assert_eq!(details["min"], "-1");
+    assert_eq!(details["max"], "1");
+    // (red mean + 2 × green mean) ÷ 3 = (−1310 − 2 × 1820) ÷ (3 × 4080).
+    let mean: f64 = details["mean"].as_str().unwrap().parse().unwrap();
+    assert!((mean - (-4950.0 / 12240.0)).abs() < 1e-6, "{mean}");
+}
+
+// ------------------------------------------------------------- inference
+
+/// `ov backends` lists the registered inference backends with their
+/// formats, availability and devices, and runs nothing (ADR 0047).
+#[test]
+fn backends_are_listed_with_their_devices() {
+    let output = ov(&["backends", "--json"]);
+    let report = stdout_json(&output);
+    assert!(output.status.success(), "{report:#}");
+    assert_eq!(report["schema"], "openvision.backends");
+    let reference = report["backends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == "example.reference")
+        .unwrap();
+    assert_eq!(reference["availability"]["state"], "available");
+    assert_eq!(reference["formats"][0]["suffixes"][0], ".exmodel.json");
+    assert_eq!(reference["devices"][1]["available"], false);
+    let text = ov(&["backends"]);
+    assert!(String::from_utf8_lossy(&text.stdout).contains("example.reference"));
+}
+
+/// `ov backends --check` answers whether a model can run on a device
+/// without running it: yes (0) with the device, provider and the schema
+/// read there; no (1) with the code of the refusal (a device that is not
+/// available, no fallback); not answerable (2) for a missing or changed
+/// model.
+#[test]
+fn a_model_is_checked_against_a_device() {
+    let model = repo("examples/inference/models/affine.ovmodel.json");
+    let model = model.to_str().unwrap();
+    let output = ov(&["backends", "--check", model, "--json"]);
+    let answer = stdout_json(&output);
+    assert_eq!(output.status.code(), Some(0), "{answer:#}");
+    assert_eq!(answer["schema"], "openvision.model-check");
+    assert_eq!(answer["compatible"], true);
+    assert_eq!(answer["backend"], "example.reference");
+    assert_eq!(answer["device"], "cpu");
+    assert_eq!(answer["version"], "1.0.0");
+    assert_eq!(answer["model_schema"]["inputs"][0]["name"], "x");
+    let output = ov(&[
+        "backends",
+        "--check",
+        model,
+        "--device",
+        "example-accelerator:0",
+        "--json",
+    ]);
+    let answer = stdout_json(&output);
+    assert_eq!(output.status.code(), Some(1), "{answer:#}");
+    assert_eq!(answer["compatible"], false);
+    assert_eq!(answer["code"], "device-unavailable");
+    let missing = repo("examples/inference/models/none.ovmodel.json");
+    let output = ov(&["backends", "--check", missing.to_str().unwrap(), "--json"]);
+    let answer = stdout_json(&output);
+    assert_eq!(output.status.code(), Some(2), "{answer:#}");
+    assert_eq!(answer["error"]["code"], "resource-not-found");
+}
+
+/// Diagnostic levels never change what a model computes: the published
+/// outputs of an inference run are identical with diagnostics off,
+/// summary and full (ADR 0045, M6.5 row 87).
+#[test]
+fn inference_results_do_not_depend_on_the_diagnostic_level() {
+    let workflow = repo("examples/inference/reference_inference.ovflow.json");
+    let run = |level: &str| {
+        let out = ov(&[
+            "run",
+            workflow.to_str().unwrap(),
+            "--diagnostics",
+            level,
+            "--json",
+        ]);
+        let report = stdout_json(&out);
+        assert!(out.status.success(), "{report:#}");
+        report["outputs"].clone()
+    };
+    let full = run("full");
+    assert!(full["totals"].to_string().contains("322.5"), "{full:#}");
+    assert_eq!(run("off"), full);
+    assert_eq!(run("summary"), full);
+}
+
+/// `ov tensor` shows a bounded window of a tensor file: statistics of the
+/// selection and a few elements, never the whole tensor (ADR 0056).
+#[test]
+fn a_tensor_file_is_inspected_through_a_bounded_window() {
+    // anomaly_mean: [1, 1, 12, 16] cell means of the good images; row 11
+    // holds the second square in columns 0–3 (230/255) and background
+    // elsewhere (20/255), mean (4 · 230 + 12 · 20) / 16 / 255.
+    let file = repo("examples/onnx-inference/anomaly_mean.ovtensor.json");
+    let out = ov(&[
+        "tensor",
+        file.to_str().unwrap(),
+        "--index",
+        "0,0,11",
+        "--limit",
+        "3",
+        "--json",
+    ]);
+    let w = stdout_json(&out);
+    assert!(out.status.success(), "{w:#}");
+    assert_eq!(
+        (w["schema"].as_str(), w["shape"][0].as_u64()),
+        (Some("openvision.tensor-window"), Some(16))
+    );
+    assert_eq!(
+        (
+            w["values"].as_array().unwrap().len(),
+            w["truncated"].as_bool()
+        ),
+        (3, Some(true))
+    );
+    let mean = w["statistics"]["mean"].as_f64().unwrap();
+    assert!(
+        (mean - (4.0 * 230.0 + 12.0 * 20.0) / 16.0 / 255.0).abs() < 1e-6,
+        "{mean}"
+    );
+    assert_eq!(w["summary"]["shape"], serde_json::json!([1, 1, 12, 16]));
+    // An index outside the tensor cannot be carried out: exit 2.
+    let bad = ov(&["tensor", file.to_str().unwrap(), "--index", "3", "--json"]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert_eq!(stdout_json(&bad)["error"]["code"], "invalid-index");
+}
+
+/// A model resource is inspected with its identity and checksum, and the
+/// typed function of a model comes from `ov tool` (ADR 0049).
+#[test]
+fn model_resources_are_inspected_and_their_functions_generated() {
+    let resource = repo("examples/inference/models/affine.ovmodel.json");
+    let inspect = ov(&["resource", "inspect", resource.to_str().unwrap(), "--json"]);
+    let inspected = stdout_json(&inspect);
+    assert!(inspect.status.success(), "{inspected:#}");
+    assert_eq!(inspected["format"]["format"], "openvision.model");
+    assert_eq!(inspected["format"]["loader"]["node"], "ai.model.open");
+    let summary = &inspected["summary"];
+    assert_eq!(summary["details"]["id"], "example.affine");
+    assert_eq!(summary["details"]["external_data"], "bias.npy");
+    let args = serde_json::json!({
+        "path": "models/affine.ovmodel.json",
+        "id": summary["details"]["id"], "version": summary["details"]["version"],
+        "sha256": summary["checksum"], "schema": summary["details"]["schema"],
+    })
+    .to_string();
+    let tool = ov(&["tool", "openvision.ai.model_function", "--args", &args]);
+    let result = stdout_json(&tool);
+    assert!(tool.status.success(), "{result:#}");
+    assert_eq!(result["schema"], "openvision.tool-result");
+    assert_eq!(result["result"]["subgraph"], "model_example_affine_v1_0_0");
+    let unknown = ov(&["tool", "nobody.nothing"]);
+    assert_eq!(unknown.status.code(), Some(2));
+    assert_eq!(stdout_json(&unknown)["error"]["code"], "unknown-tool");
+}
+
+/// G6 of the real-world showcase: text, list, enum and quantity functions
+/// in expressions, checked by the type checker before a run.
+#[test]
+fn text_list_enum_and_quantity_functions_in_expressions() {
+    const TEXT: &str = r#"{
+      "format": "openvision.workflow",
+      "format_version": 2,
+      "name": "text",
+      "inputs": {
+        "reading": { "type": "core.string", "default": " lot O8-a " },
+        "mode": { "type": "std.image.threshold_mode", "default": "to_zero" },
+        "width": { "type": "std.length", "default": { "value": 2.5, "unit": "mm" } }
+      },
+      "outputs": {
+        "code": { "type": "core.string", "source": { "node": "code", "port": "result" } },
+        "mode_name": { "type": "core.string", "source": { "node": "mode_name", "port": "result" } },
+        "zeros": { "type": "core.int", "source": { "node": "zeros", "port": "result" } },
+        "all": { "type": "core.int", "source": { "node": "all", "port": "result" } },
+        "width_text": { "type": "core.string", "source": { "node": "width_text", "port": "result" } }
+      },
+      "nodes": {
+        "code": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "upper(replace(trim(@reading), \"O\", \"0\"))" } } },
+        "mode_name": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "to_string(@mode) + \"/\" + lower(\"ABC\")" } } },
+        "zeros": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "count([\"0\", \"O\", \"0\", \"o\"], \"0\")" } } },
+        "all": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "length(concat([1, 2], [3]))" } } },
+        "width_text": { "type": "std.value.identity", "type_version": 1,
+                  "inputs": { "value": { "expression": "to_string(magnitude(@width)) + \" \" + unit(@width)" } } }
+      }
+    }"#;
+    let dir = deviation_project("text-functions", TEXT);
+    let workflow = dir.join("deviation.ovflow.json");
+    let run = ov(&["run", workflow.to_str().unwrap(), "--json"]);
+    let report = stdout_json(&run);
+    assert!(run.status.success(), "{report}");
+    let out = |id: &str| report["outputs"][id]["value"].clone();
+    // `replace` touches exactly the character named: "a" stays, nothing
+    // else is taken for a 0.
+    assert_eq!(out("code"), "LOT 08-A");
+    assert_eq!(out("mode_name"), "to_zero/abc");
+    assert_eq!(out("zeros"), 2);
+    assert_eq!(out("all"), 3);
+    assert_eq!(out("width_text"), "2.5 mm");
+
+    // `to_string` takes an enum, not a structure: refused before a run.
+    let refused = TEXT
+        .replace(
+            r#""default": "to_zero" }"#,
+            r#""default": "to_zero" }, "p": { "type": "std.point2d", "default": {"x": 1, "y": 2} }"#,
+        )
+        .replace("to_string(@mode)", "to_string(@p)");
+    std::fs::write(&workflow, refused).unwrap();
+    let invalid = ov(&["validate", workflow.to_str().unwrap()]);
+    assert!(!invalid.status.success());
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&invalid.stdout),
+        String::from_utf8_lossy(&invalid.stderr)
+    );
+    assert!(
+        text.contains("to_string")
+            && text.contains("std.point2d")
+            && !text.contains("unknown type"),
+        "{text}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

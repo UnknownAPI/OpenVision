@@ -1,0 +1,217 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Classify Brightness (constructed classifier)",
+  "description": "Runs a constructed brightness classifier (logits from the image mean with fixed weights: not a trained network) with ONNX Runtime and decodes the class with softmax and a threshold (ADR 0051). Unknown is a valid answer.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image.",
+      "default": "parts.pgm"
+    },
+    "threshold": {
+      "type": "core.float",
+      "description": "Score a class needs.",
+      "default": 0.5
+    }
+  },
+  "outputs": {
+    "label": {
+      "type": "core.string",
+      "description": "Accepted class; empty when unknown.",
+      "source": {
+        "node": "classify",
+        "port": "label"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "Best softmax value (not a calibrated probability).",
+      "source": {
+        "node": "classify",
+        "port": "score"
+      }
+    },
+    "unknown": {
+      "type": "core.bool",
+      "description": "No class reached the threshold.",
+      "source": {
+        "node": "classify",
+        "port": "unknown"
+      }
+    },
+    "score_kind": {
+      "type": "core.string",
+      "description": "How the scores were made.",
+      "source": {
+        "node": "classify",
+        "port": "score_kind"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "brightness_classifier.onnx"
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "logits": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "classify": {
+      "type": "ai.classify",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "logits",
+            "port": "tensor"
+          }
+        },
+        "labels": {
+          "const": [
+            "dark",
+            "medium",
+            "bright"
+          ]
+        },
+        "activation": {
+          "const": "softmax"
+        },
+        "threshold": {
+          "input": "threshold"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "node_types": [
+        "std.image.load",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset"
+      ],
+      "version": "0.3.0"
+    },
+    "openvision.ai": {
+      "node_types": [
+        "ai.classify",
+        "ai.infer",
+        "ai.model.load",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    }
+  }
+}

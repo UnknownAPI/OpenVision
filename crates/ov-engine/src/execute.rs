@@ -947,6 +947,7 @@ impl Executor {
                 let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
                     .with_output_types(&step.output_types)
                     .with_overlays(&self.plan.overlays)
+                    .with_inference_backends(&self.plan.backends)
                     .with_diagnostics(level)
                     .with_host(host);
                 // Host resources are reachable only by nodes that declare

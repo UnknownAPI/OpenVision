@@ -1,0 +1,249 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Letterbox and Boxes",
+  "description": "Letterboxes an image for a model input, suppresses overlapping candidate boxes and maps the kept ones back into the source frame (ADR 0050). The candidate boxes are fixed values standing in for a detector's raw output; no model runs here.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The source image.",
+      "default": "part.pgm"
+    },
+    "iou_threshold": {
+      "type": "core.float",
+      "description": "IoU above which a box is suppressed.",
+      "default": 0.5
+    }
+  },
+  "outputs": {
+    "kept": {
+      "type": "core.int",
+      "description": "Boxes kept.",
+      "source": {
+        "node": "nms",
+        "port": "count"
+      }
+    },
+    "top": {
+      "type": "core.int",
+      "description": "Letterbox padding at the top.",
+      "source": {
+        "node": "letterbox",
+        "port": "top"
+      }
+    },
+    "center_x": {
+      "type": "core.float",
+      "description": "Best box centre in the source frame, x.",
+      "source": {
+        "node": "center",
+        "port": "x"
+      }
+    },
+    "center_y": {
+      "type": "core.float",
+      "description": "Best box centre in the source frame, y.",
+      "source": {
+        "node": "center",
+        "port": "y"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "letterbox": {
+      "type": "std.image.letterbox",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 32
+        },
+        "height": {
+          "const": 32
+        },
+        "fill": {
+          "const": 114
+        }
+      }
+    },
+    "candidates": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "const": [
+            10,
+            11.5,
+            15,
+            14.5,
+            10.5,
+            12,
+            15.5,
+            15,
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "shape": {
+          "const": [
+            3,
+            4
+          ]
+        }
+      }
+    },
+    "scores": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "const": [
+            0.9,
+            0.8,
+            0.3
+          ]
+        },
+        "shape": {
+          "const": [
+            3
+          ]
+        }
+      }
+    },
+    "nms": {
+      "type": "ai.nms",
+      "type_version": 1,
+      "inputs": {
+        "boxes": {
+          "connection": {
+            "node": "candidates",
+            "port": "tensor"
+          }
+        },
+        "scores": {
+          "connection": {
+            "node": "scores",
+            "port": "tensor"
+          }
+        },
+        "iou_threshold": {
+          "input": "iou_threshold"
+        },
+        "score_threshold": {
+          "const": 0.5
+        }
+      }
+    },
+    "kept_boxes": {
+      "type": "std.tensor.gather",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "candidates",
+            "port": "tensor"
+          }
+        },
+        "axis": {
+          "const": 0
+        },
+        "indices": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "mapped": {
+      "type": "ai.boxes.to_frame",
+      "type_version": 1,
+      "inputs": {
+        "boxes": {
+          "connection": {
+            "node": "kept_boxes",
+            "port": "tensor"
+          }
+        },
+        "reference": {
+          "connection": {
+            "node": "letterbox",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "first": {
+      "type": "std.list.first",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "mapped",
+            "port": "centers"
+          }
+        }
+      }
+    },
+    "center": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "center_point",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "center_point": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "first",
+            "port": "item"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.boxes.to_frame",
+        "ai.nms"
+      ],
+      "version": "0.1.0"
+    },
+    "openvision.std": {
+      "node_types": [
+        "std.image.letterbox",
+        "std.image.load",
+        "std.list.first",
+        "std.optional.require",
+        "std.point2d.fields",
+        "std.tensor.from_values",
+        "std.tensor.gather"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}

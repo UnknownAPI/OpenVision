@@ -36,6 +36,7 @@
   import type { Affine2 } from '$lib/bindings/Affine2';
   import { IDENTITY, apply, meanScale } from '$lib/viewer/affine';
   import type { Gesture } from '$lib/bindings/Gesture';
+  import { frameText } from '$lib/format';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
   import type { Placement } from '$lib/bindings/Placement';
@@ -45,7 +46,8 @@
   import { drawOverlay, labelAnchor } from '$lib/viewer/draw';
   import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
-  import { hitScene, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { hitSceneItem, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { emphasis, emphasize } from '$lib/state/emphasis.svelte';
   import { describeValue, rasterPixel, rasterToScreen, sceneRasters } from '$lib/viewer/rasters';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import {
@@ -129,7 +131,7 @@
     // finished: the last run's overlays are not their own.
     if (current?.pinned || current?.paused) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups });
+    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, hideLabels: model.overlayLabelsHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
   });
   const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
   /** The layer whose overlay was clicked, highlighted until another click. */
@@ -750,8 +752,11 @@
     const info = current.info;
     const raster = source;
     const map = (x: number, y: number) => toScreen(view, info, raster, x, y);
-    const hit = hitScene(drawnScene, () => true, map, view.scale, point.x, point.y);
+    const found = hitSceneItem(drawnScene, () => true, map, view.scale, point.x, point.y);
+    const hit = found?.layer ?? null;
     pickedLayers = pickLayers(pickedLayers, hit?.key ?? null, additive);
+    // A click on an item of a list of results emphasises it and its row.
+    if (found && found.item !== null && !additive) emphasize(found.layer.key, found.item);
     if (hit && !additive && pane === 'primary') {
       const node = model.graph.nodes.find((n) => model.pathOf(n.id) === hit.path);
       if (node) model.focusNode(node.id);
@@ -1757,8 +1762,7 @@
     {#if current}
       <span>{current.info.width}×{current.info.height} {current.info.format}</span>
       <span title="The coordinate frame of the pixel coordinates" data-testid="image-frame"
-        >frame {current.info.frame}{#if current.info.origin_x !== 0 || current.info.origin_y !== 0}
-          at ({current.info.origin_x}, {current.info.origin_y}){/if}</span
+        >{frameText(current.info)}</span
       >
       <span title="Image pixels per device pixel: 100 % shows every image pixel on one screen pixel" data-testid="image-zoom"
         >{Math.round(view.scale * ratio * 100)}%</span

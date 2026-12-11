@@ -31,6 +31,8 @@ pub mod raster_overlays;
 pub mod regions;
 pub mod resample;
 pub mod segmentation;
+pub mod tensor;
+pub mod tensor_kernels;
 
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
@@ -79,6 +81,7 @@ impl Extension for StdExtension {
         fitting::register(registrar)?;
         find::register(registrar)?;
         inspect::register(registrar)?;
+        tensor::register(registrar)?;
         Ok(())
     }
 }

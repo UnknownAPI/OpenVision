@@ -8,6 +8,7 @@
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import DatasetPanel from './DatasetPanel.svelte';
   import DebugPanel from './DebugPanel.svelte';
+  import ResourcesPanel from './ResourcesPanel.svelte';
   import type { NodeId } from '$lib/bindings/NodeId';
   import type { NodeReport } from '$lib/bindings/NodeReport';
   import { allPaths, runTitle, traceRows, type RunStep, type TraceRow } from '$lib/graph/trace';
@@ -23,6 +24,7 @@
     { id: 'timings', title: 'Timings' },
     { id: 'debug', title: 'Debug' },
     { id: 'dataset', title: 'Dataset' },
+    { id: 'resources', title: 'Resources' },
     ...contributed.map(([id, panel]) => ({ id, title: panel.title })),
   ]);
 
@@ -301,6 +303,8 @@
 
   {:else if model.bottomTab === 'dataset'}
   <div class="min-h-0 flex-1 overflow-hidden" role="tabpanel"><DatasetPanel {model} /></div>
+  {:else if model.bottomTab === 'resources'}
+  <div class="min-h-0 flex-1 overflow-hidden" role="tabpanel"><ResourcesPanel {model} /></div>
 
   {:else}
     {#each contributed as [id, panel] (id)}

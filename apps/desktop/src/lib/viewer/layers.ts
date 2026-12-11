@@ -19,6 +19,12 @@ export interface LayerStyle {
   line?: LineStyle;
   /** Closed shapes are filled, translucent; a style the workflow set wins. */
   fill?: boolean;
+  /**
+   * Text is drawn: the overlay's label, label shapes and axis names (absent:
+   * yes). With many items the same label repeats on each one (showcase: 19
+   * capsules); the shapes stay.
+   */
+  labels?: boolean;
 }
 
 export interface Layer {
@@ -67,6 +73,10 @@ export interface SceneLayer {
   selection: boolean;
   /** Not picked by a click. */
   locked: boolean;
+  /** The list item each overlay was drawn from (`OutputView.overlay_items`). */
+  items?: (number | null)[];
+  /** The emphasised item's overlays, drawn on top. */
+  emphasis?: boolean;
 }
 
 export interface SceneOptions {
@@ -76,7 +86,14 @@ export interface SceneOptions {
   opacity: number;
   /** Groups whose layers are not drawn. */
   hiddenGroups?: readonly string[];
+  /** The list item of a run value drawn emphasised on top (ADR 0059). */
+  emphasis?: { key: string; item: number } | null;
+  /** Draws no text on any layer (each layer keeps its own switch). */
+  hideLabels?: boolean;
 }
+
+/** How an emphasised item is drawn: above everything, thick and amber. */
+export const EMPHASIS_STYLE: LayerStyle = { color: '#facc15', width: 3, opacity: 1 };
 
 /**
  * What the viewer draws, bottom first: the visible layers in their order,
@@ -86,10 +103,19 @@ export function sceneOf(values: readonly RunValue[], layers: readonly Layer[], s
   if (options.hidden) return [];
   const byKey = new Map(values.map((value) => [value.key, value]));
   const scene: SceneLayer[] = [];
+  const emphasised: SceneLayer[] = [];
   const add = (value: RunValue, style: LayerStyle, selection: boolean, locked: boolean) => {
     const overlays = value.output.overlays ?? [];
     if (overlays.length === 0) return;
-    scene.push({ key: value.key, path: value.path, style: { ...style, opacity: style.opacity * options.opacity }, overlays, selection, locked });
+    const items = value.output.overlay_items;
+    const labels = !options.hideLabels && style.labels !== false;
+    scene.push({ key: value.key, path: value.path, style: { ...style, opacity: style.opacity * options.opacity, labels }, overlays, selection, locked, items: items ?? undefined });
+    const e = options.emphasis;
+    if (e && e.key === value.key && items) {
+      const chosen = overlays.filter((_, i) => items[i] === e.item);
+      if (chosen.length > 0 && !emphasised.some((l) => l.key === value.key))
+        emphasised.push({ key: value.key, path: value.path, style: EMPHASIS_STYLE, overlays: chosen, selection: true, locked: true, items: chosen.map(() => e.item), emphasis: true });
+    }
   };
   const hiddenGroups = new Set(options.hiddenGroups ?? []);
   for (const layer of layers) {
@@ -100,7 +126,7 @@ export function sceneOf(values: readonly RunValue[], layers: readonly Layer[], s
   for (const value of values) {
     if (value.path === selectedPath && !layered.has(value.key)) add(value, SELECTION_STYLE, true, false);
   }
-  return scene;
+  return [...scene, ...emphasised];
 }
 
 /** Maps a point of an overlay's frame to the screen. */
@@ -174,6 +200,30 @@ export function hitScene(
     for (const overlay of layer.overlays) {
       if (!drawn(overlay)) continue;
       if (overlay.shapes.some((shape) => shapeDistance(shape, map, unit, px, py) <= tolerance)) return layer;
+    }
+  }
+  return null;
+}
+
+/**
+ * Like `hitScene`, with the list item of the overlay that was hit when its
+ * value is a list of drawn items (`null` otherwise).
+ */
+export function hitSceneItem(
+  scene: readonly SceneLayer[],
+  drawn: (overlay: Overlay) => boolean,
+  map: ToScreen,
+  unit: number,
+  px: number,
+  py: number,
+  tolerance = 5,
+): { layer: SceneLayer; item: number | null } | null {
+  for (let i = scene.length - 1; i >= 0; i--) {
+    const layer = scene[i]!;
+    if (layer.locked) continue;
+    for (const [o, overlay] of layer.overlays.entries()) {
+      if (!drawn(overlay)) continue;
+      if (overlay.shapes.some((shape) => shapeDistance(shape, map, unit, px, py) <= tolerance)) return { layer, item: layer.items?.[o] ?? null };
     }
   }
   return null;

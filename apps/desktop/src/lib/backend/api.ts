@@ -6,6 +6,7 @@
 
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { Plot } from '$lib/bindings/Plot';
+import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
@@ -40,8 +41,11 @@ import type { Overlay } from '$lib/bindings/Overlay';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
+import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
+import type { ResourceUse } from '$lib/bindings/ResourceUse';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PauseView } from '$lib/bindings/PauseView';
@@ -210,16 +214,41 @@ export interface Backend {
    * (ADR 0042); existing files are refused (`resource-exists`) unless
    * `overwrite`.
    */
-  exportOutput(node: NodeId, port: PortId, path: string, overwrite: boolean): Promise<ResourceInfo>;
+  /** `node`: the node's path in the run, `call/0/node` inside subgraph runs (also below). */
+  exportOutput(node: string, port: PortId, path: string, overwrite: boolean): Promise<ResourceInfo>;
   /**
    * Plot `index` of an output of the last run (its `OutputView.plots`, ADR 0043),
    * computed when asked for from the run's own value and bounded for display.
    */
-  outputPlot(node: NodeId, port: PortId, index: number): Promise<Plot>;
+  outputPlot(node: string, port: PortId, index: number): Promise<Plot>;
+  /**
+   * A bounded look into a tensor output of the last run (ADR 0056): leading
+   * axes fixed at `index`, statistics of the rest and at most `limit`
+   * (≤ 4096) elements from `offset`. Computed when asked for.
+   */
+  tensorWindow(node: string, port: PortId, index: number[], offset: number, limit: number): Promise<TensorWindow>;
+  /** A two-axis selection of a tensor output as block means of at most `maxSide` cells a side (ADR 0059). */
+  tensorFeatureMap(node: string, port: PortId, index: number[], maxSide: number): Promise<FeatureMap>;
   /** Reads and checks a resource file. */
   inspectResource(path: string): Promise<ResourceInfo>;
   /** The commands that reference a resource file from the document (not applied). */
   referenceResource(path: string): Promise<ResourceReference>;
+  /** What creating a resource of `format` from `source` with `options` gives (ADR 0057); nothing is written. */
+  previewResource(format: string, source: string, options: Record<string, unknown>): Promise<ResourceSummary>;
+  /** Creates a resource from a source file and saves it; existing files are refused (`resource-exists`) unless `overwrite`. */
+  createResource(source: string, options: Record<string, unknown>, path: string, overwrite: boolean): Promise<ResourceInfo>;
+  /**
+   * Writes the starter workflow of a resource file to `to` (ADR 0058) and
+   * returns its path; an existing workflow is refused (`workflow-exists`)
+   * unless `overwrite`.
+   */
+  createStarter(resource: string, to: string, overwrite: boolean): Promise<string>;
+  /** The resource files the document's loader nodes read, checked now. */
+  resourceUses(): Promise<ResourceUse[]>;
+  /** The commands that make a loader node read another resource file (not applied). */
+  replaceResource(subgraph: SubgraphId | null, node: NodeId, path: string): Promise<ResourceReference>;
+  /** A source file to create a resource from, of one of the given suffixes (none: any file). */
+  pickSourcePath(suffixes: string[]): Promise<string | null>;
   /** Where to save resource files of a format (its file suffix, `.ovpattern.json`). */
   pickResourceSavePath(suggested: string, suffix: string): Promise<string | null>;
   /** A resource file to use, of one of the given suffixes. */

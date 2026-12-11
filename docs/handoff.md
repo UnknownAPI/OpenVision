@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final verification).
+Last updated: 2026-12-11 (M6.5 final regression and CI recorded, rows 98 and 99; the milestone awaits the owner's decisions).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–5 | PR #4 merged at `d3fb6be` on 2026-12-09 (owner's conditional authorisation in the M6 brief; CI green on its head `baa16ca`) |
-| `claude/m6-classical-vision` | Milestone 6 (classical vision, OpenCV) | started from `main` at `d3fb6be`; merging needs the owner's explicit approval |
+| `main` | Milestones 1–6 | PR #5 merged at `019309f` on 2026-12-11 with the owner's approval, the 13 M6 deferrals approved; tree equal to `f336213` (CI run 48660574542, ten jobs green) |
+| `claude/m6.5-deep-learning-inference` | Milestone 6.5 (deep learning and AI inference) | started from `main` at `019309f`; draft PR; merging needs the owner's explicit approval |
+| `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
 | `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry`, `claude/m4.5-agent-access` | merged work | still on the remote; deleting them needs the owner's approval |
 
@@ -154,11 +155,170 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 
 ## Next task
 
-Milestone 6, [specifications/m6-classical-vision.md](specifications/m6-classical-vision.md),
-on `claude/m6-classical-vision` (draft PR #5; never merge without the
-owner's explicit approval). Status per criterion: roadmap, Milestone 6.
+Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
+on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
+the owner's explicit approval). Status per criterion: roadmap, Milestone
+6.5 (all increments A–M done, then the completion work and the showcase
+corrections; 3 partial criteria (67, 92, 95) with proposed deferrals
+awaiting the owner, docs/m6.5-acceptance-review.md).
+
+**State at the latest push (2026-12-11).**
+
+- The real-world showcase's corrective directive is carried out:
+  - D1–D6 are done;
+  - G1, G2, G6, G8, G11 and G12 are done;
+  - G3, G4, G5 and G9 are investigated
+    (docs/m6.5-type-system-investigation.md);
+  - G7 belongs to M11, G10 is an external limitation, and G13 is planned
+    (docs/desktop.md).
+- The tracking table is in docs/m6.5-acceptance-review.md, "Real-world
+  showcase corrections".
+- Each correction was verified independently by the showcase session (its
+  `reports/verification/<commit>/`), D5 and the G12 fix in a2e0bfc.
+- The roadmap's M6.5 rows were reconciled with the 25 commits after the
+  M6.5-M review: those commits had not updated it.
+- Final regression (row 98, at 2d3e143, Windows 11 x64):
+  - every CLAUDE.md command;
+  - the ONNX, OpenCV and combined builds;
+  - `verify.mjs` 170/170;
+  - frontend checks;
+  - `pnpm e2e` (22 scenarios), `e2e:onnx` and `e2e:opencv`.
+
+  It found three defects, all fixed:
+  - the hybrid example's reading of a rejected fit (2d3e143);
+  - `verify.mjs` resources after the checked preprocessing format
+    (b760115);
+  - the `inspection.mjs` click at 1/8 scale that had failed CI's
+    `Desktop (windows-latest)` since a5c9c7e (91b66c4).
+- CI (row 99): run 48874021806 on 91b66c4, all 14 jobs green. The Windows
+  desktop job needed a second attempt: a one-off `hidpi.mjs` startup
+  timeout. Watch for it to recur.
+- The showcase session cross-checked 2d3e143 and the final head a43f8e1
+  independently. Both were all green and identical
+  (`reports/verification/a43f8e1/` on the showcase branch, c95916d).
+- PR #6's description is current.
+- The owner approved the deferrals of rows 67, 92 and 95 (to M8.5, M11
+  and M8) and authorised merging PR #6 and PR #7 on 2026-12-11.
+- CI run 48883841042 on 9a01d28: all 14 jobs green.
+- Next: merge PR #6 (with a merge commit, keeping the history), then
+  integrate PR #7, then prepare the M7 baseline. M7 implementation waits
+  for its specification.
 
 Done so far:
+- M6 merged and its deferrals recorded as approved; the specification with
+  the owner's 100 criteria, a proposed design (section 13) and the
+  baseline (section 2).
+- ONNX Runtime 1.32.0 acquisition (owner's go-ahead 2026-12-11):
+  `native/onnxruntime/manifest.json` + `fetch.sh` + `env.sh`, verified on
+  Windows x64 (docs/onnxruntime.md). Nothing loads it yet.
+- **M6.5-A, typed tensors** (ADR 0046, docs/tensors.md, SDK 0.6.0):
+  `ov_core::tensor` (`Value::Tensor`, `core.tensor`, 13 element types,
+  typed `Arc<Vec<T>>` host buffers, checked views, opaque `DeviceTensor`,
+  axis names, quantisation, image placement with source, `.npy` I/O,
+  statistics); `ov_core::tensor_file` (`openvision.tensor` resource
+  format, loader `core.tensor.load`); 37 `std.tensor.*` nodes
+  (`crates/ov-std/src/tensor.rs`, kernels in `tensor_kernels.rs`);
+  `examples/tensors` (suite added to CLAUDE.md and CI); CLI and MCP
+  tests; `tensor_bench` in docs/benchmark-results.md. The desktop shows a
+  one-line tensor summary (`formatTensor`); no desktop scenario yet.
+- **M6.5-B, backend SDK** (ADR 0047, docs/inference.md, SDK 0.7.0):
+  `ov_core::inference` (backend and session traits, `ModelArtifact` with a
+  confined companion reader, `ModelSchema` input/output checks, discovery
+  contained against panics); registry and `ExecContext::inference_backends`
+  (the engine passes the plan's set on, as with overlays); new crate
+  `ov-ai` (`openvision.ai`: `ai.model.load`, `ai.model.inspect`,
+  `ai.tensor_map.*`, `ai.infer` with a 4-session cache per node, no device
+  fallback); `example.reference` backend in the example extension (not a
+  neural network); `ov backends`, `Catalog::backends`, MCP kind
+  `backends`; `examples/inference` (suite in CLAUDE.md and CI).
+- **M6.5-C, ONNX Runtime** (ADR 0048, docs/onnxruntime.md): crate `ov-onnx`
+  (`openvision.onnx`), `ort` =2.0.0-rc.15 with `load-dynamic` behind the
+  `runtime` feature (`--features onnx` on the applications); the library
+  from `OV_ONNXRUNTIME`, `ORT_DYLIB_PATH` or beside the executable; CPU
+  execution provider; external data read by OpenVision and handed over in
+  memory; cancellation through `RunOptions::terminate`; a dependency-free
+  protobuf reader and writer (`proto.rs`) and deterministic test models
+  (`fixtures.rs`, `examples/make_fixtures.rs`); `examples/onnx-inference`;
+  CI job `ONNX Runtime` on three platforms.
+- **M6.5-D, model resources** (ADR 0049, SDK 0.8.0): `ov_core::checksum`
+  (SHA-256), `ModelSchema::external_files`; `openvision.model`
+  (`*.ovmodel.json`) registered by `openvision.ai` with `ai.model.describe`,
+  `ai.model.open` (verified, held in memory, pinned by version and SHA-256)
+  and `ai.model.info`; `model-schema-changed` in `ai.infer`; the agent tool
+  `openvision.ai.model_function` (typed function as `EditCommand`s); `ov
+  tool`; `examples/inference/import_model` and `use_model` with a committed
+  resource.
+- **M6.5-E, pre- and postprocessing** (ADR 0050): `std.image.letterbox`,
+  `pad`, `center_crop` composing the image placement; `ai.boxes.convert`,
+  `ai.nms`, `ai.boxes.to_frame`, `ai.points.to_frame`, `ai.grid.to_image`;
+  spatial tests (`crates/ov-ai/tests/spatial.rs`); `examples/preprocessing`.
+- **M6.5-F, classification and detection** (ADR 0051): `ai.classify`,
+  `ai.detect`, `ai.class_score`, `ai.detection`, activations and score
+  kinds; constructed ONNX models (`brightness_classifier`, `window_detector`
+  in `ov_onnx::fixtures`, not trained) with `classify_brightness` and
+  `detect_parts` examples.
+- **M6.5-G, segmentation** (ADR 0052): `ai.segment.semantic`,
+  `ai.segment.prototypes`, `ai.segment.instances`, `ai.instances.flatten`,
+  `ai.instance`; a constructed segmenter (`brightness_segmenter`) and the
+  `segment_parts` example through the M6 blob tools.
+- **M6.5-H, anomaly detection** (ADR 0053): `ai.anomaly.standard_score`,
+  `ai.anomaly.decode`; a constructed feature extractor (`cell_means`),
+  reference statistics as tensor resources (`train_anomaly`), and
+  `inspect_anomalies`.
+- **M6.5-I, keypoints, embeddings, OCR** (ADR 0054): `ai.keypoints.decode`,
+  `ai.embedding.*`, `ai.ocr.ctc_decode`; a constructed heatmap model
+  (`keypoint_heatmaps`) with `locate_marks` (pose from two keypoints) and
+  `match_parts` (nearest labelled embedding). OCR is checked only on
+  hand-made scores.
+- **M6.5-J, devices, precision, remote** (ADR 0055, SDK 0.9.0): device
+  policies and observable fallback in `ai.infer`; `compare_precision`
+  (f32 vs 8-bit activations); the remote contract
+  (`ov_core::inference::remote`) over a loopback in the example
+  extension. No accelerator verified (CPU-only runtime package).
+- **M6.5-K, seeing AI results** (ADR 0056): overlays for `ai.detection`,
+  `ai.instance` and `ai.keypoint`; `Tensor::window` (leading axes by
+  index, statistics, ≤ 4096 elements) behind `Session::tensor_window`,
+  the desktop's "Elements" toggle, MCP `inspect_tensor` (also over stdio)
+  and `ov tensor`; e2e `inference.mjs`. Rows 83–87 and 89–91 partial:
+  no desktop model manager, no dedicated result inspectors, histograms
+  or feature maps, no dataset work for inference (row 88).
+
+- **M6.5-L, hybrid demonstrations** (`examples/hybrid-ai`, README):
+  A, a detector localises plates and one subgraph per detection measures
+  them with Find Rectangle, a fixture and Find Circle (checked per plate
+  against the generator in `crates/ov-cli/tests/hybrid.rs`, batch over
+  `carriers.ovdata.json`); B, a segmenter's mask measured by the M6 blob
+  tools and OpenCV contours in one workflow (`--features opencv,onnx`,
+  local only: no CI job builds both). Rows 5–7, 93 and 94 done headless.
+
+- **M6.5-M, benchmarks and acceptance**: `examples/onnx-inference/benchmark.mjs`
+  and its tables in docs/benchmark-results.md ("Inference (M6.5-M)",
+  Windows, constructed models); the measurements made
+  `ai.segment.semantic` 5–6× faster (contiguous buffers read directly).
+  docs/inference-accuracy.md (row 96); a diagnostic-level equality test
+  on the hybrid workflow; docs/m6.5-acceptance-review.md with 18 proposed
+  deferrals.
+
+Next, in order:
+1. The owner decides the 18 proposed deferrals of
+   docs/m6.5-acceptance-review.md and whether to merge PR #6 (needs
+   explicit approval).
+2. Then M7 (calibration) per the roadmap, or the M6.5 follow-ups the
+   owner keeps (desktop model manager, result inspectors, an ONNX e2e
+   scenario, a decoder node in the example extension).
+
+Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
+with ONNX Runtime 1.32.0 (found in CI; ReduceMean is right). The
+classifier example now uses ReduceMean; see `docs/onnxruntime.md`, known
+issues; CI run 48767695066 on bd3422e confirmed the macOS ONNX job green. Also: `ort` is still a release candidate (built against
+API 24, loads 1.32.0 fine); it cannot report the exact ONNX Runtime
+version without `unsafe`, so the backend reports "≥ 1.24" and the build
+commit. No Python on the development machine: ONNX test graphs are
+written by `ov_onnx::fixtures`; trained task models need another source
+(M6.5-F to I).
+
+### Milestone 6 (merged): record of the work
+
 - **M6-A.** OpenCV strategy (ADR 0034: `opencv` crate 0.102, OpenCV
   4.14.0 from a pinned vcpkg manifest, optional `native`/`opencv`
   features); `ov-opencv` always loaded; Canny; `examples/opencv-edges`
@@ -373,6 +533,21 @@ Windows 11 development machine (2026-12-09): everything, including
 locally at each pushed commit of 2026-12-09.
 
 ## Unresolved issues
+
+- **macOS:** resolved 2026-12-11. CI run 48874021806 runs ONNX Runtime
+  1.30.1 on macOS arm64; the pooling self-check passes, and the tests and
+  suites pass. docs/onnxruntime.md and `package.mjs` said otherwise and
+  were corrected. No macOS package exists (it is neither implemented nor
+  verified), and Intel Macs are not covered.
+- Counts in outcome batches: `counts.accepted`/`rejected` are verdict
+  counts and stay 0 by outcome (documented, showcase D6 follow-up).
+- Area semantics (ADR 0061), resolved at the M6.5 acceptance:
+  - `contour_area`, `perimeter` and `circularity` are defined on the walk
+    through boundary pixel centres, and are correct in every case tested;
+  - their descriptions now say so;
+  - docs/segmentation.md, "Area quantities", separates the six areas.
+
+  A cell-boundary area and calibrated areas are planned for M7.
 
 - No person has reviewed the screenshots of the e2e scenarios (CI artifact
   `e2e-screenshots`): artifact downloads are blocked by the container's

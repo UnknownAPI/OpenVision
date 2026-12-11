@@ -433,6 +433,7 @@ pub struct ExecContext<'a> {
     resources: Option<&'a Resources>,
     resources_refused: bool,
     overlays: Option<&'a OverlayResolver>,
+    backends: Option<&'a crate::inference::InferenceBackends>,
     diagnostics: DiagnosticLevel,
 }
 
@@ -455,6 +456,7 @@ impl<'a> ExecContext<'a> {
             resources: None,
             resources_refused: false,
             overlays: None,
+            backends: None,
             diagnostics: DiagnosticLevel::Full,
         }
     }
@@ -489,6 +491,24 @@ impl<'a> ExecContext<'a> {
         resolver
             .overlays_of(value)
             .map_err(NodeError::invalid_input)
+    }
+
+    /// Lets the node use the inference backends of the registry the
+    /// workflow was compiled with (ADR 0047).
+    pub fn with_inference_backends(
+        mut self,
+        backends: &'a crate::inference::InferenceBackends,
+    ) -> Self {
+        self.backends = Some(backends);
+        self
+    }
+
+    /// The registered inference backends; none when the host gave the node
+    /// none (a node then reports that no backend reads its model).
+    pub fn inference_backends(&self) -> &crate::inference::InferenceBackends {
+        static NONE: std::sync::LazyLock<crate::inference::InferenceBackends> =
+            std::sync::LazyLock::new(crate::inference::InferenceBackends::default);
+        self.backends.unwrap_or(&NONE)
     }
 
     /// Supplies what the run can reach outside the workflow. See

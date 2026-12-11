@@ -58,7 +58,7 @@ export function drawOverlay(
   map: ToScreen,
   unit: number,
   extent: number,
-  style: { color: string; width: number; opacity: number; line?: LineStyle; fill?: boolean },
+  style: { color: string; width: number; opacity: number; line?: LineStyle; fill?: boolean; labels?: boolean },
   withHandles: boolean,
   selected: string | null = null,
 ): void {
@@ -74,6 +74,7 @@ export function drawOverlay(
   const line = overlay.style?.line ?? style.line ?? 'solid';
   const fill = overlay.style?.fill ?? style.fill ?? false;
   context.setLineDash(dashes(line, style.width));
+  const text = style.labels !== false;
   const filled = () => {
     if (!fill) return;
     const alpha = context.globalAlpha;
@@ -138,20 +139,20 @@ export function drawOverlay(
           context.moveTo(x, y);
           context.lineTo(ex, ey);
           context.stroke();
-          context.fillText(axis === 0 ? 'x' : 'y', ex + 2, ey + 2);
+          if (text) context.fillText(axis === 0 ? 'x' : 'y', ex + 2, ey + 2);
         });
-        context.fillText(shape.name, x + 4, y - 4);
+        if (text) context.fillText(shape.name, x + 4, y - 4);
         break;
       }
       case 'label': {
         const [x, y] = map(shape.x, shape.y);
-        context.fillText(shape.text, x, y);
+        if (text) context.fillText(shape.text, x, y);
         break;
       }
     }
   }
   const label = overlay.style?.label;
-  if (label) {
+  if (label && text) {
     const anchor = labelAnchor(overlay, map, unit);
     if (anchor) context.fillText(label, anchor[0] + 6, anchor[1] - 6);
   }

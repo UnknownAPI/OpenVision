@@ -1,0 +1,66 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "segment_parts.ovflow.json",
+  "cases": [
+    {
+      "name": "two bright parts of 16 × 16 cells, centroids (64, 48) and (16, 80) in the source frame (hand-computed)",
+      "expect": {
+        "count": {
+          "equals": 2
+        },
+        "ok": {
+          "equals": true
+        },
+        "first_cells": {
+          "equals": 256
+        },
+        "first_x": {
+          "approx": {
+            "value": 64,
+            "tolerance": 1e-9
+          }
+        },
+        "first_y": {
+          "approx": {
+            "value": 48,
+            "tolerance": 1e-9
+          }
+        },
+        "second_x": {
+          "approx": {
+            "value": 16,
+            "tolerance": 1e-9
+          }
+        },
+        "second_y": {
+          "approx": {
+            "value": 80,
+            "tolerance": 1e-9
+          }
+        },
+        "bright_cells": {
+          "equals": [
+            2560,
+            0,
+            512
+          ]
+        }
+      }
+    },
+    {
+      "name": "expecting three parts is a rejected image, a valid run with ok = false",
+      "inputs": {
+        "expected": 3
+      },
+      "expect": {
+        "ok": {
+          "equals": false
+        },
+        "count": {
+          "equals": 2
+        }
+      }
+    }
+  ]
+}

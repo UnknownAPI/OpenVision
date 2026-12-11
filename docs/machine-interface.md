@@ -23,7 +23,10 @@ and the MCP server give the same outputs for the same saved workflow.
 - **`--json`**: stdout carries exactly one JSON document, also when the
   command fails. Everything meant for people — the error message, the
   reason a patch was refused — goes to stderr. Without `--json`, stdout is
-  text for people and its wording is not an interface.
+  text for people and its wording is not an interface. When a plugin
+  execution provider is configured, a `--json` command runs as a child
+  whose own standard output goes to stderr, so native code cannot add to
+  the document (ADR 0060).
 - **Schemas**: every document has `schema` and `schema_version`.
   Fields are added without a new version; a field that is removed, renamed
   or changes meaning gets one.
@@ -42,9 +45,10 @@ and the MCP server give the same outputs for the same saved workflow.
     "error": { "code": "unreadable-file", "message": "cannot read …" } }
   ```
 
-  Codes: `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
+  Codes: `isolation-failed` (ADR 0060: a command run isolated from a plugin
+  execution provider's output ended without its document), `unreadable-file`, `invalid-workflow-file`, `unwritable-file`,
   the dataset codes (`dataset-io`, `dataset-format`, `unknown-sample`,
-  `dataset-too-large`, `dataset-invalid`), `batch-refused`, `invalid-input`,
+  `dataset-too-large`, `dataset-invalid`), `batch-refused`, `run-input` (a workflow input or variable the session refuses; the same code as MCP, called `invalid-input` before M6.5),
   the pattern codes (`unknown-output`, `output-invalid`, `type-mismatch`,
   `write-failed`),
   `invalid-workflow`, and `command-failed` for everything not yet told apart (invalid run
@@ -66,11 +70,14 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov test <suite> --json` | `openvision.test-report` |
 | `ov bench <workflow> --json` | `openvision.benchmark` |
 | `ov dataset <file> --json` | `openvision.dataset-summary` |
-| `ov batch <workflow> <dataset> --json` | `openvision.batch` ([datasets.md](datasets.md#batch-execution)) |
+| `ov batch <workflow> <dataset> [-i ID=VALUE] [-s ID=VALUE] --json` | `openvision.batch` version 3 ([datasets.md](datasets.md#batch-execution)) |
 | `ov pattern save <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.pattern-save` ([pattern-matching.md](pattern-matching.md#model-files)) |
 | `ov resource export <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.resource-export` ([ADR 0042](adr/0042-persistent-resources.md)) |
 | `ov resource inspect <file> --json` | `openvision.resource-inspect` |
 | `ov resource formats --json` | `openvision.resource-formats` |
+| `ov backends --json` | `openvision.backends` ([ADR 0047](adr/0047-inference-backends.md)) |
+| `ov backends --check <model> [--device D] [--backend B] --json` | `openvision.model-check`: `compatible`, backend, device, provider, notes and `model_schema`, or `code` and `message`; exit 0 yes, 1 no, 2 not answerable (ADR 0060) |
+| `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 
 All at version 1.
 
@@ -82,6 +89,17 @@ All at version 1.
 - `ov types --json`: the types alone (`types`).
 - `ov functions --json`: `functions` (with `signature`) and
   `expression_language` (operators, forms, limits).
+
+## Looking into a tensor: `ov tensor`
+
+`ov tensor FILE [--index 0,1] [--offset N] [--limit N] [--json]` reads a
+`.npy` or `*.ovtensor.json` file and prints a bounded window (ADR 0056):
+the summary, the leading axes fixed at `--index`, statistics of the rest
+and at most `--limit` elements (default 16, at most 4096) from
+`--offset`. Schema `openvision.tensor-window`. Exit 2 with
+`file-unreadable`, `not-a-tensor`, `invalid-index` or a tensor file
+error. MCP has the same window for outputs of the last run:
+`inspect_tensor`.
 
 ## Describing a workflow: `ov inspect`
 

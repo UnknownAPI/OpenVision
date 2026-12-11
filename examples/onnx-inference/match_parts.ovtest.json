@@ -1,0 +1,67 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "match_parts.ovflow.json",
+  "cases": [
+    {
+      "name": "good_a (18/228) is nearest the good reference (20/230): all 192 cells differ by 2/255, distance 2·√192/255 = 0.108678 (hand-computed)",
+      "expect": {
+        "label": {
+          "equals": "good"
+        },
+        "distance": {
+          "approx": {
+            "value": 0.10867769772981191,
+            "tolerance": 0.000001
+          }
+        }
+      }
+    },
+    {
+      "name": "good_c (22/232) is as far on the other side: the same distance",
+      "inputs": {
+        "image_path": "good_c.pgm"
+      },
+      "expect": {
+        "label": {
+          "equals": "good"
+        },
+        "distance": {
+          "approx": {
+            "value": 0.10867769772981191,
+            "tolerance": 0.000001
+          }
+        }
+      }
+    },
+    {
+      "name": "the defect image is the defect reference itself: distance 0",
+      "inputs": {
+        "image_path": "defect.pgm"
+      },
+      "expect": {
+        "label": {
+          "equals": "defect"
+        },
+        "distance": {
+          "approx": {
+            "value": 0,
+            "tolerance": 1e-9
+          }
+        }
+      }
+    },
+    {
+      "name": "a query embedding recorded for another model is refused although its length matches",
+      "inputs": {
+        "query_model": "acme.other 2"
+      },
+      "status": "failed",
+      "error_code": "incompatible-embeddings",
+      "expect": {
+        "label": "invalid",
+        "distance": "invalid"
+      }
+    }
+  ]
+}

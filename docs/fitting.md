@@ -89,6 +89,47 @@ the outline differs from the one expected. The calipers of Find Circle
 and Find Ellipse follow the expected outline (below), so wider calipers,
 set explicitly, average more noise without moving the edge.
 
+### Plausibility: a fit is not yet the feature (D4)
+
+A fit says how well a shape passes through the edges found; it does not
+say that the shape is the feature the region describes. Nearly collinear
+edges on a small arc, an edge of the wrong structure or a straight edge
+crossing the ring fit a huge circle very well, with its centre far away
+(the showcase measured a transducer spacing of 11 991 px instead of about
+560 on one good board this way). The find tools (not the generic
+`std.fit.*`) therefore check each fit against the expected geometry,
+in the image's frame (a fixture's pose applied):
+
+| Tool | Check | Input (none: automatic) | Status |
+| --- | --- | --- | --- |
+| Find Circle, Find Ellipse | centre distance from the expected centre | Maximum Centre Offset (the search length) | `implausible_center` |
+| Find Circle, Find Ellipse | radius, each semi-axis, against the expected | Maximum Size Deviation (half the search length) | `implausible_size` |
+| Find Line, each side of Find Rectangle | distance from the expected line at the outer calipers | Maximum Offset (half the search band) | `outside_search_region` |
+| Find Line, Circle, Ellipse | inlier edges ÷ calipers | Minimum Support (0: off) | `insufficient_support` |
+
+The automatic limits follow from the search: the edges lie within half
+the search length of the expected outline, so a radius differing by more
+is not that outline; a centre may move further (a part off its nominal
+position, a partial arc). On the showcase's PCB boards the first choice,
+half the search length for the centre too, rejected the reference
+board's correctly found transducer (centre 20 to 40 px from nominal);
+the size check alone rejects the false circles.
+
+An implausible fit is not valid: the geometry is absent, Valid is false
+and Status says why. The fit itself is the `rejected` output, for
+diagnosis only, and `support` is reported for every fit. A small
+residual alone is never taken as validity.
+
+Verified (`find.rs` tests): a straight edge through the ring is not a
+circle; a disc 5 px off centre is found within the automatic limits and
+rejected by explicit ones; a quarter arc is plausible, and below Minimum
+Support it is `insufficient_support`; a line 30° off its band is
+`outside_search_region`; a rectangle side cut on a slant fails alone in
+Side Status. The precision-measurement and industrial suites are
+unchanged. On the showcase's 100 PCB evaluation samples, 4 changed: three
+spacings of 10 200–11 991 px (one good board, two anomalies) and one
+anomaly at 568 px no longer have a circle; the other 96 are identical.
+
 ### Diameter bias
 
 The first precision example measured its 40 px hole 0.04–0.07 px small

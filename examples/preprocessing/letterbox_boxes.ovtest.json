@@ -1,0 +1,41 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "letterbox_boxes.ovflow.json",
+  "cases": [
+    {
+      "name": "the kept box lands on the drawn rectangle in the source frame (hand-computed: centre (25, 18))",
+      "expect": {
+        "kept": {
+          "equals": 1
+        },
+        "top": {
+          "equals": 4
+        },
+        "center_x": {
+          "approx": {
+            "value": 25,
+            "tolerance": 1e-9
+          }
+        },
+        "center_y": {
+          "approx": {
+            "value": 18,
+            "tolerance": 1e-9
+          }
+        }
+      }
+    },
+    {
+      "name": "a looser IoU threshold keeps the overlapping box too (IoU 0.6)",
+      "inputs": {
+        "iou_threshold": 0.7
+      },
+      "expect": {
+        "kept": {
+          "equals": 2
+        }
+      }
+    }
+  ]
+}

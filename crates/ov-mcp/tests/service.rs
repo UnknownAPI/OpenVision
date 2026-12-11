@@ -27,6 +27,10 @@ fn workspace(name: &str) -> PathBuf {
         "industrial-localization",
         "precision-measurement",
         "industrial-inspection",
+        "tensors",
+        "inference",
+        "onnx-inference",
+        "extension-decoder",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -901,6 +905,33 @@ fn datasets_are_read_and_edited_and_a_batch_keeps_invalid_inspections_apart() {
         "{report}"
     );
     assert_eq!(report["agreement"]["defective_rejected"], 2);
+    // Every labelled result against its label (D6); the invalid samples
+    // here have no label, so they are only counted as invalid.
+    assert_eq!(
+        report["by_expected"],
+        json!({"defective": {"rejected": 2}, "good": {"accepted": 3}})
+    );
+    // An input for every sample (G8), echoed in the report; never the
+    // sample input.
+    let overridden = call(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/parts.ovdata.json",
+               "input": "image_path", "verdict": "pass", "inputs": {"threshold": 128}}),
+    )["report"]
+        .clone();
+    assert_eq!(overridden["inputs"]["threshold"], 128, "{overridden}");
+    assert_eq!(overridden["counts"], report["counts"]);
+    let refused = fail(
+        &mut s,
+        "run_batch",
+        json!({"document": doc, "dataset": "fixtured-inspection/parts.ovdata.json",
+               "input": "image_path", "verdict": "pass", "inputs": {"image_path": "nominal.pgm"}}),
+    );
+    assert!(
+        refused.to_string().contains("cannot be overridden"),
+        "{refused}"
+    );
     let missing = report["results"]
         .as_array()
         .unwrap()
@@ -2152,4 +2183,557 @@ fn an_agent_builds_a_fixture_from_a_feature_registration() {
     // ORB features on a synthetic plate: within 1 px and 0.3° of the drawn pose.
     assert!((x - 331.5).hypot(y - 228.2) < 1.0, "({x}, {y}): {part}");
     assert!((angle - 3.5).abs() < 0.3, "{angle}: {part}");
+}
+
+/// An agent runs a tensor workflow, reads the tensor as a bounded summary
+/// (never its elements), saves it as a resource, inspects its statistics
+/// and references it from the workflow, which then loads it.
+#[test]
+fn an_agent_inspects_saves_and_reloads_a_tensor() {
+    let root = workspace("tensors");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(&mut s, "tensors/tensor_preprocessing.ovflow.json");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "sample.ppm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    let output = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": "normalized", "port": "tensor"}),
+    );
+    let text = output.to_string();
+    assert!(text.contains("\"shape\":[1,3,4,4]"), "{text}");
+    assert!(text.contains("\"element\":\"f32\""), "{text}");
+    assert!(
+        text.len() < 2000,
+        "a bounded summary, not 48 elements: {text}"
+    );
+    // A bounded window: batch 0, the red channel (4 × 4), four elements;
+    // its mean is the workflow's own `red_mean` (ADR 0056).
+    let window = call(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "index": [0, 0], "limit": 4}),
+    );
+    let w = &window["window"];
+    assert_eq!(w["shape"], json!([4, 4]), "{window}");
+    assert_eq!(
+        (w["values"].as_array().unwrap().len(), w["total"].as_u64()),
+        (4, Some(16))
+    );
+    assert_eq!(w["truncated"], true);
+    let red = run["outputs"]["red_mean"]
+        .as_f64()
+        .or_else(|| run["outputs"]["red_mean"]["value"].as_f64())
+        .unwrap_or_else(|| panic!("{}", run["outputs"]["red_mean"]));
+    assert!(
+        (w["statistics"]["mean"].as_f64().unwrap() - red).abs() < 1e-6,
+        "{window} {red}"
+    );
+    // Histogram, strides and storage come with the window; a feature map
+    // when asked (ADR 0059): the 4 × 4 red channel as 2 × 2 block means.
+    assert_eq!(w["strides"], json!([48, 16, 4, 1]), "{window}");
+    assert_eq!(w["storage"], "host", "{window}");
+    assert_eq!(
+        w["histogram"]["counts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_u64().unwrap())
+            .sum::<u64>(),
+        16
+    );
+    let mapped = call(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "index": [0, 0], "limit": 0, "map": 2}),
+    );
+    let map = &mapped["feature_map"];
+    assert_eq!(
+        (
+            map["rows"].as_u64(),
+            map["cols"].as_u64(),
+            map["block"].as_u64()
+        ),
+        (Some(2), Some(2), Some(2)),
+        "{mapped}"
+    );
+    let cells: f64 = map["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .sum();
+    assert!((cells / 4.0 - red).abs() < 1e-6, "{mapped}");
+    let flat = fail(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "index": [0], "map": 2}),
+    );
+    assert!(
+        flat.to_json().to_string().contains("invalid-index"),
+        "{}",
+        flat.to_json()
+    );
+    let missing = fail(
+        &mut s,
+        "inspect_tensor",
+        json!({"document": doc, "node": "red", "port": "value"}),
+    );
+    assert!(
+        missing.to_json().to_string().contains("tensor-unavailable"),
+        "{}",
+        missing.to_json()
+    );
+    let saved = call(
+        &mut s,
+        "export_resource",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "path": "tensors/pixels.ovtensor.json"}),
+    );
+    assert_eq!(saved["format"]["format"], "openvision.tensor", "{saved}");
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "tensors/pixels.ovtensor.json"}),
+    );
+    assert_eq!(inspected["summary"]["details"]["max"], "1", "{inspected}");
+    assert_eq!(inspected["summary"]["details"]["nan"], "0", "{inspected}");
+    let revision = run["revision"].as_u64().unwrap();
+    let referenced = call(
+        &mut s,
+        "reference_resource",
+        json!({"document": doc, "path": "tensors/pixels.ovtensor.json", "expected_revision": revision}),
+    );
+    let node = referenced["node"].as_str().unwrap().to_owned();
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "sample.ppm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    let loaded = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": node, "port": "tensor"}),
+    );
+    assert!(
+        loaded.to_string().contains("\"shape\":[1,3,4,4]"),
+        "{loaded}"
+    );
+}
+
+/// An agent discovers the inference backends and their devices, runs a
+/// model through the generic node, and learns why an unavailable device
+/// fails instead of falling back.
+#[test]
+fn an_agent_discovers_backends_and_runs_a_model() {
+    let root = workspace("inference");
+    let mut s = service(&root, Permission::Write);
+    let found = call(&mut s, "search_catalog", json!({"kind": "backends"}));
+    let text = found.to_string();
+    assert!(text.contains("example.reference"), "{text}");
+    assert!(text.contains("example-accelerator:0"), "{text}");
+    let doc = open(&mut s, "inference/reference_inference.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let totals = run["outputs"]["totals"].to_string();
+    assert!(
+        totals.contains("322.5") && totals.contains("655.5"),
+        "{totals}"
+    );
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"device": "example-accelerator:0"}}),
+    );
+    assert_eq!(run["status"], "failed", "{run}");
+    assert!(run.to_string().contains("device-unavailable"), "{run}");
+}
+
+/// With ONNX Runtime (`--features onnx`, library from env.sh): an agent
+/// finds the backend available, inspects the model's schema and runs it.
+#[cfg(feature = "onnx")]
+#[test]
+fn an_agent_runs_an_onnx_model_with_onnx_runtime() {
+    let root = workspace("onnx");
+    let mut s = service(&root, Permission::Write);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "backends", "query": "onnx"}),
+    );
+    let text = found.to_string();
+    assert!(
+        text.contains("openvision.onnx") && text.contains("\"available\""),
+        "{text}"
+    );
+    let doc = open(&mut s, "onnx-inference/onnx_inference.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let totals = run["outputs"]["totals"].to_string();
+    assert!(
+        totals.contains("322.5") && totals.contains("655.5"),
+        "{totals}"
+    );
+    assert!(
+        run["outputs"]["provider"]
+            .to_string()
+            .contains("CPUExecutionProvider"),
+        "{run}"
+    );
+}
+
+/// A model resource whose decoder an extension registers (ADR 0058): an
+/// agent writes its starter workflow, opens and runs it; the extension's
+/// decoder answers like a built-in one.
+#[cfg(feature = "onnx")]
+#[test]
+fn an_agent_tries_a_model_decoded_by_an_extension() {
+    let root = workspace("extension-decoder");
+    let mut s = service(&root, Permission::Write);
+    let written = call(
+        &mut s,
+        "create_starter_workflow",
+        json!({"resource": "extension-decoder/brightness_margin.ovmodel.json", "path": "extension-decoder/try_margin.ovflow.json"}),
+    );
+    assert!(written.to_string().contains("try_margin"), "{written}");
+    let doc = open(&mut s, "extension-decoder/try_margin.ovflow.json");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "parts.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["label"]["value"], "dark", "{run}");
+    assert_eq!(run["outputs"]["ambiguous"]["value"], false, "{run}");
+    let margin = run["outputs"]["margin"]["value"].as_f64().unwrap();
+    assert!(
+        (margin - 12.0 * (0.5 - 55.0 / 255.0)).abs() < 1e-4,
+        "{margin}"
+    );
+}
+
+/// The whole model lifecycle through MCP: import (describe and export a
+/// model resource), inspect it, generate a typed function with the
+/// `openvision.ai.model_function` tool, apply it to a workflow as edit
+/// commands, call it, run.
+#[test]
+fn an_agent_imports_a_model_and_uses_it_through_a_typed_function() {
+    let root = workspace("model-lifecycle");
+    std::fs::create_dir_all(root.join("inference/store")).unwrap();
+    let mut s = service(&root, Permission::Write);
+    let import = open(&mut s, "inference/import_model.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": import}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let saved = call(
+        &mut s,
+        "export_resource",
+        json!({"document": import, "node": "describe", "port": "model", "path": "inference/store/affine_v1.ovmodel.json"}),
+    );
+    assert_eq!(saved["format"]["format"], "openvision.model", "{saved}");
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "inference/store/affine_v1.ovmodel.json"}),
+    );
+    let details = &inspected["summary"]["details"];
+    assert_eq!(details["id"], "example.affine", "{inspected}");
+    let sha = inspected["summary"]["checksum"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(sha.starts_with("sha256:"), "{sha}");
+
+    let tool = ov_mcp::tools::agent_tool_name("openvision.ai.model_function");
+    let function = call(
+        &mut s,
+        &tool,
+        json!({"path": "store/affine_v1.ovmodel.json", "id": details["id"], "version": details["version"],
+               "sha256": sha, "schema": details["schema"]}),
+    );
+    let function = &function["result"];
+    let subgraph = function["subgraph"].as_str().unwrap().to_string();
+    let opened = call(
+        &mut s,
+        "open_workflow",
+        json!({"path": "inference/reference_inference.ovflow.json"}),
+    );
+    let doc = opened["document"].as_str().unwrap().to_owned();
+    let revision = opened["revision"].as_u64().unwrap();
+    let mut operations = function["operations"].as_array().unwrap().clone();
+    operations.push(json!({"op": "insert_node", "id": "run_model",
+        "node": {"call": subgraph, "inputs": {
+            "x": {"connection": {"node": "x", "port": "tensor"}},
+            "scale": {"connection": {"node": "scale", "port": "tensor"}}}}}));
+    operations.push(json!({"op": "set_workflow_output", "id": "model_total",
+        "output": {"type": "core.tensor", "source": {"node": "run_model", "port": "total"}}}));
+    let edited = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "operations": operations, "expected_revision": revision, "policy": "executable"}),
+    );
+    assert_eq!(edited["outcome"]["applied"], true, "{edited}");
+    assert_eq!(edited["outcome"]["executable"], true, "{edited}");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let total = run["outputs"]["model_total"].to_string();
+    assert!(
+        total.contains("322.5") && total.contains("655.5"),
+        "{total}"
+    );
+}
+
+/// The Model Manager's operation through MCP (ADR 0057): the options'
+/// schema is listed, creating is previewed without writing, a model file
+/// becomes a verified model resource, an invalid id is refused with its
+/// code, existing files are not replaced, and a read profile may preview
+/// but not create.
+#[test]
+fn an_agent_creates_a_model_resource_from_a_model_file() {
+    let root = workspace("model-create");
+    std::fs::create_dir_all(root.join("inference/store")).unwrap();
+    let mut s = service(&root, Permission::Write);
+    let formats = call(&mut s, "list_resource_formats", json!({}));
+    let model = formats["formats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["format"]["format"] == "openvision.model")
+        .cloned()
+        .unwrap();
+    assert_eq!(
+        model["format"]["source"]["options"]["required"],
+        json!(["id", "version"]),
+        "{model}"
+    );
+    let options = json!({"id": "example.affine", "version": "2.0.0", "task": "embedding",
+        "labels": ["first", "second", "third"], "licence": "Apache-2.0", "source": "examples/inference"});
+    let preview = call(
+        &mut s,
+        "preview_resource",
+        json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": options}),
+    );
+    let tables = preview["summary"]["tables"].as_array().unwrap();
+    let inputs = tables.iter().find(|t| t["title"] == "Inputs").unwrap();
+    assert_eq!(
+        inputs["rows"][0],
+        json!(["x", "f32", "[batch × 3]"]),
+        "{preview}"
+    );
+    assert!(!root.join("inference/store/affine.ovmodel.json").exists());
+    let created = call(
+        &mut s,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json", "path": "inference/store/affine.ovmodel.json", "options": options}),
+    );
+    assert_eq!(
+        created["summary"]["details"]["version"], "2.0.0",
+        "{created}"
+    );
+    assert_eq!(created["files"].as_array().unwrap().len(), 3, "{created}");
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "inference/store/affine.ovmodel.json"}),
+    );
+    assert_eq!(inspected["summary"]["details"]["task"], "embedding");
+    assert_eq!(
+        inspected["summary"]["checksum"],
+        created["summary"]["checksum"]
+    );
+    let again = fail(
+        &mut s,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json", "path": "inference/store/affine.ovmodel.json", "options": options}),
+    );
+    assert_eq!(again.code, "resource-exists");
+    let bad = fail(
+        &mut s,
+        "preview_resource",
+        json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": {"id": "Not An Id", "version": "1"}}),
+    );
+    assert_eq!(bad.code, "invalid-model-id");
+    // Presets are listed with the source (SDK 0.11); a model resource with
+    // no postprocessing has no decoder for a starter workflow.
+    let presets: Vec<&str> = model["format"]["source"]["presets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        presets.contains(&"imagenet_caffe") && presets.contains(&"ppocr_recognition"),
+        "{presets:?}"
+    );
+    let starter = fail(
+        &mut s,
+        "create_starter_workflow",
+        json!({"resource": "inference/store/affine.ovmodel.json", "path": "inference/store/try.ovflow.json"}),
+    );
+    assert_eq!(starter.code, "no-postprocessing");
+    let mut reader = service(&root, Permission::Read);
+    call(
+        &mut reader,
+        "preview_resource",
+        json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": options}),
+    );
+    let refused = fail(
+        &mut reader,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json", "path": "inference/store/other.ovmodel.json", "options": options}),
+    );
+    assert_ne!(refused.code, "resource-exists", "{}", refused.code);
+}
+
+/// D2 and D3 of the real-world showcase (`scripts/plot-probe.mjs`,
+/// `scripts/mcp-preview.mjs`): the same find tool at the top level and
+/// inside a called subgraph lists its plots under both paths and each is
+/// plotted; an image inside an optional output is listed with its path
+/// and previewed through `get_image`.
+#[test]
+fn nested_plots_and_images_inside_values_reach_an_agent() {
+    let root = workspace("nested-results");
+    let dir = root.join("probe");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut pgm = b"P5\n60 60\n255\n".to_vec();
+    for y in 0..60 {
+        for x in 0..60 {
+            let d =
+                ((f64::from(x) + 0.5 - 30.0).powi(2) + (f64::from(y) + 0.5 - 30.0).powi(2)).sqrt();
+            pgm.push(if d < 10.0 { 30 } else { 220 });
+        }
+    }
+    std::fs::write(dir.join("disc.pgm"), pgm).unwrap();
+    let region = json!({"center": {"x": 30, "y": 30, "frame": "image"}, "radius": 10});
+    let workflow = json!({
+      "format": "openvision.workflow", "format_version": 3, "name": "Plot probe",
+      "inputs": {},
+      "outputs": {
+        "valid": {"type": "core.bool", "source": {"node": "hole", "port": "valid"}},
+        "inner_valid": {"type": "core.bool", "source": {"node": "inner", "port": "valid"}},
+        "difference": {"type": {"type": "core.optional", "args": [{"type": "core.image"}]},
+                       "source": {"node": "some", "port": "optional"}}
+      },
+      "subgraphs": {"nested": {
+        "inputs": {"image": {"type": "core.image"}},
+        "outputs": {"valid": {"type": "core.bool", "source": {"node": "hole", "port": "valid"}}},
+        "nodes": {"hole": {"type": "std.find.circle", "type_version": 1, "inputs": {
+          "image": {"input": "image"}, "region": {"const": region}}}}
+      }},
+      "nodes": {
+        "load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "disc.pgm"}}},
+        "hole": {"type": "std.find.circle", "type_version": 1, "inputs": {
+          "image": {"connection": {"node": "load", "port": "image"}}, "region": {"const": region}}},
+        "inner": {"call": "nested", "inputs": {"image": {"connection": {"node": "load", "port": "image"}}}},
+        "some": {"type": "std.optional.some", "type_version": 1,
+                 "inputs": {"value": {"connection": {"node": "load", "port": "image"}}}}
+      }
+    });
+    std::fs::write(dir.join("probe.ovflow.json"), workflow.to_string()).unwrap();
+    let mut s = service(&root, Permission::Run);
+    let doc = open(&mut s, "probe/probe.ovflow.json");
+    let run = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(run["status"], "completed", "{run}");
+    let plots = run["spatial"]["plots"].as_array().unwrap();
+    let listed: Vec<&str> = plots
+        .iter()
+        .filter(|p| p["port"] == "profiles")
+        .map(|p| p["node"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, ["hole", "inner/0/hole"], "{plots:?}");
+    let top = call(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "hole", "port": "profiles", "index": 2}),
+    );
+    let nested = call(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "inner/0/hole", "port": "profiles", "index": 2}),
+    );
+    assert_eq!(top["plot"], nested["plot"]);
+    assert_eq!(nested["node"], "inner/0/hole");
+    let bad = fail(
+        &mut s,
+        "plot_output",
+        json!({"document": doc, "node": "inner/x/hole", "port": "profiles"}),
+    );
+    assert!(bad.to_string().contains("node path"), "{bad}");
+    // The optional image is listed with its path in the value and previewed.
+    let images = run["images"].as_array().unwrap();
+    let difference = images
+        .iter()
+        .find(|i| i["node"] == "some" && i["path"] == "?")
+        .unwrap_or_else(|| panic!("{images:?}"));
+    let handle = difference["image"].as_u64().unwrap();
+    let preview = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": handle, "max_dimension": 30}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(preview.json["mapping"]["source_width"], 60);
+    assert_eq!(preview.images.len(), 1);
+}
+
+/// G12 of the real-world showcase: a workflow is saved into folders that do
+/// not exist yet when the agent asks for them, and only inside a root.
+#[test]
+fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
+    let root = workspace("create-folders");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let target = "new/deeper/copy.ovflow.json";
+    // Without the option the missing folder is refused, as before.
+    let error = fail(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": target}),
+    );
+    assert_eq!(error.code, "not-found", "{}", error.to_json());
+    assert!(!root.join("new").exists());
+    // With it, the folders are created and the file is written.
+    call(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": target, "create_folders": true}),
+    );
+    assert!(root.join(target).is_file());
+    // Nothing is created outside the root, with `..` or an absolute path.
+    let outside = root.parent().unwrap().join("ov-mcp-create-folders-outside");
+    let _ = std::fs::remove_dir_all(&outside);
+    for path in [
+        "../ov-mcp-create-folders-outside/x/copy.ovflow.json".to_owned(),
+        "new/../../ov-mcp-create-folders-outside/copy.ovflow.json".to_owned(),
+        "missing/../../ov-mcp-create-folders-outside/copy.ovflow.json".to_owned(),
+        // Inside the root, but not plain names (found by the showcase:
+        // Windows resolves `x/..` without `x`).
+        "new/x/../../escape/copy.ovflow.json".to_owned(),
+        "new/./dot/copy.ovflow.json".to_owned(),
+        outside
+            .join("x/copy.ovflow.json")
+            .to_string_lossy()
+            .into_owned(),
+    ] {
+        let error = fail(
+            &mut s,
+            "save_workflow",
+            json!({"document": doc, "path": path, "create_folders": true}),
+        );
+        assert!(
+            matches!(
+                error.code.as_str(),
+                "path-outside-roots" | "invalid-arguments"
+            ),
+            "{path}: {}",
+            error.to_json()
+        );
+    }
+    assert!(!outside.exists());
+    assert!(!root.join("missing").exists());
+    assert!(!root.join("escape").exists() && !root.join("new/dot").exists());
 }

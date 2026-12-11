@@ -1,0 +1,166 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "segment_and_measure.ovflow.json",
+  "cases": [
+    {
+      "name": "two good plates: good",
+      "inputs": {
+        "image_path": "seg_good.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 2
+        },
+        "unexpected": {
+          "equals": 0
+        },
+        "wrong_size": {
+          "equals": 0
+        },
+        "defects": {
+          "equals": 0
+        },
+        "largest_defect": {
+          "approx": {
+            "value": 0,
+            "tolerance": 1e-9
+          }
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a 6 × 6 px defect is a hole of 3 × 3 cells: contour area 4 · ((3 + 1)² − 2) = 56 px² (by hand): bad",
+      "inputs": {
+        "image_path": "seg_defect.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 2
+        },
+        "defects": {
+          "equals": 1
+        },
+        "largest_defect": {
+          "approx": {
+            "value": 56,
+            "tolerance": 1e-9
+          }
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "three defects (6, 4 and 8 px squares); the largest, 4 × 4 cells, has 4 · (5² − 2) = 92 px²: bad",
+      "inputs": {
+        "image_path": "seg_defects.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 2
+        },
+        "defects": {
+          "equals": 3
+        },
+        "largest_defect": {
+          "approx": {
+            "value": 92,
+            "tolerance": 1e-9
+          }
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a 2 × 2 px speck is a one-cell hole of 4 · (2² − 2) = 8 px², under the 12 px² minimum: good",
+      "inputs": {
+        "image_path": "seg_speck.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 2
+        },
+        "defects": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "good"
+        }
+      }
+    },
+    {
+      "name": "a small bright region on the background is unexpected, not a plate: unknown",
+      "inputs": {
+        "image_path": "seg_debris.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 2
+        },
+        "unexpected": {
+          "equals": 1
+        },
+        "defects": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "unknown"
+        }
+      }
+    },
+    {
+      "name": "two plates touching end to end are one region of the wrong size: bad",
+      "inputs": {
+        "image_path": "seg_touching.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 1
+        },
+        "wrong_size": {
+          "equals": 1
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a missing plate: bad",
+      "inputs": {
+        "image_path": "seg_missing.pgm"
+      },
+      "expect": {
+        "plates": {
+          "equals": 1
+        },
+        "wrong_size": {
+          "equals": 0
+        },
+        "defects": {
+          "equals": 0
+        },
+        "outcome": {
+          "equals": "bad"
+        }
+      }
+    },
+    {
+      "name": "a missing image cannot be inspected: an invalid run",
+      "inputs": {
+        "image_path": "no_such_image.pgm"
+      },
+      "status": "failed",
+      "expect": {
+        "outcome": "invalid"
+      }
+    }
+  ]
+}

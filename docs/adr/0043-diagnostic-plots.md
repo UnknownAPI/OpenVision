@@ -50,9 +50,14 @@ the person draws; it knows nothing about calipers.
   draws one and bounds it to `MAX_PLOT_POINTS` = 4000 per series by
   min/max decimation, recording `decimated_from`: the display is bounded,
   the value keeps every sample.
-- `OutputView::plots` lists the entries of the top-level outputs of the
-  last finished run; `Session::output_plot(node, port, index)` computes
-  one from the retained value. Values are released with the run, like
+- `OutputView::plots` lists the entries of the outputs of the last
+  finished run; `Session::output_plot(node, port, index)` computes one
+  from the retained value. `node` is the node's path: its id at the top
+  level, inside subgraph runs the steps that lead there (`call/0/hole`,
+  the keys of `RunView::nested_outputs`, bounded by `Host::record`).
+  Amended for the showcase's D2: plots of nested nodes were first not
+  reachable at all, so an agent could not read the caliper profiles of a
+  workflow that measures inside subgraphs. Values are released with the run, like
   exportable resources (ADR 0042); errors are `plot-unavailable` and
   `plot-failed`.
 - The same operation everywhere: the desktop's `output_plot` command and

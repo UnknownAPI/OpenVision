@@ -1,0 +1,56 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "compare_precision.ovflow.json",
+  "cases": [
+    {
+      "name": "parts: f32 mean 0.215686 → dark 0.967052; 8-bit pixels 20→0.10, 230→0.90, mean 0.233333 → dark 0.959303: the same label, scores 0.007749 apart (hand-computed)",
+      "expect": {
+        "label_f32": {
+          "equals": "dark"
+        },
+        "label_q8": {
+          "equals": "dark"
+        },
+        "score_f32": {
+          "approx": {
+            "value": 0.9670517552869026,
+            "tolerance": 0.00001
+          }
+        },
+        "score_q8": {
+          "approx": {
+            "value": 0.9593027683860487,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "defect: f32 mean 0.226307 → dark 0.962584; 8-bit pixels 20→0.10, 150→0.60, 230→0.90, mean 0.243750 → dark 0.953904: the same label, scores 0.008680 apart (hand-computed)",
+      "inputs": {
+        "image_path": "defect.pgm"
+      },
+      "expect": {
+        "label_f32": {
+          "equals": "dark"
+        },
+        "label_q8": {
+          "equals": "dark"
+        },
+        "score_f32": {
+          "approx": {
+            "value": 0.9625843360756279,
+            "tolerance": 0.00001
+          }
+        },
+        "score_q8": {
+          "approx": {
+            "value": 0.9539043738674002,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    }
+  ]
+}

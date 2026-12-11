@@ -1,0 +1,28 @@
+[package]
+name = "ov-onnx"
+description = "ONNX Runtime inference backend for OpenVision (ADR 0048). Optional: without the `runtime` feature the extension declares the capability unavailable and links nothing."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version = "1.92"
+
+[features]
+# ONNX Runtime through `ort`, loaded at run time from an explicit path
+# (`load-dynamic`): nothing native is linked and nothing is downloaded.
+runtime = ["dep:ort", "dep:half"]
+# Tests against pretrained models in the local cache prepared by
+# `node fixtures/pretrained/fetch.mjs` (never downloaded by a test).
+pretrained = ["runtime"]
+
+[dependencies]
+ov-core.workspace = true
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24", "half"], optional = true }
+# f16 and bf16 tensors (MIT OR Apache-2.0), the version ort uses.
+half = { version = "2.1", default-features = false, optional = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Model files are read as the application reads them (confined companions).
+ov-ai.workspace = true

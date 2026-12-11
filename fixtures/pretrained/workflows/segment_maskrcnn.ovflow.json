@@ -1,0 +1,415 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 1,
+  "name": "Instance segmentation with Mask R-CNN",
+  "description": "Mask R-CNN R-50-FPN (ONNX Model Zoo, COCO) through its model resource's preprocessing (short side 800, BGR minus the Caffe mean, [3, H, W] padded to a multiple of 32), ONNX Runtime, the box masks pasted on the model image's grid as the model card does (ai.segment.box_masks), instances with independent masks placed in the photograph's frame, one label image where the better score wins an overlap, and the classical blob tools measuring it. The masks have the model image's resolution (800 px short side), not the photograph's.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The photograph.",
+      "default": "../cache/images-cc0/black_cat_sofa.jpg"
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The model resource.",
+      "default": "../cache/resources/maskrcnn/1.0.0/maskrcnn.ovmodel.json"
+    },
+    "score_threshold": {
+      "type": "core.float",
+      "description": "Detections below are dropped (the model card shows above 0.7).",
+      "default": 0.7
+    }
+  },
+  "outputs": {
+    "instances": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.instance"
+        ]
+      },
+      "description": "Instances, best score first, each with its own mask.",
+      "source": {
+        "node": "instances",
+        "port": "instances"
+      }
+    },
+    "count": {
+      "type": "core.int",
+      "description": "Instances kept.",
+      "source": {
+        "node": "instances",
+        "port": "count"
+      }
+    },
+    "blobs": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "The label image's regions measured by the blob tools in the photograph's frame, largest first.",
+      "source": {
+        "node": "blobs",
+        "port": "blobs"
+      }
+    },
+    "model_image": {
+      "type": "core.image",
+      "description": "The image the model saw.",
+      "source": {
+        "node": "preprocess",
+        "port": "image"
+      }
+    },
+    "decoded": {
+      "type": "core.tensor",
+      "description": "The decoded photograph, [H, W, 3].",
+      "source": {
+        "node": "decoded",
+        "port": "tensor"
+      }
+    },
+    "pixels": {
+      "type": "core.tensor",
+      "description": "The model input.",
+      "source": {
+        "node": "preprocess",
+        "port": "tensor"
+      }
+    },
+    "raw_boxes": {
+      "type": "core.tensor",
+      "description": "Boxes as the model gives them.",
+      "source": {
+        "node": "raw_boxes",
+        "port": "tensor"
+      }
+    },
+    "raw_scores": {
+      "type": "core.tensor",
+      "description": "Scores as the model gives them.",
+      "source": {
+        "node": "raw_scores",
+        "port": "tensor"
+      }
+    },
+    "raw_classes": {
+      "type": "core.tensor",
+      "description": "Classes as the model gives them (i64).",
+      "source": {
+        "node": "raw_classes",
+        "port": "tensor"
+      }
+    },
+    "raw_masks": {
+      "type": "core.tensor",
+      "description": "Box masks as the model gives them, [N, 1, 28, 28].",
+      "source": {
+        "node": "raw_masks",
+        "port": "tensor"
+      }
+    },
+    "masks": {
+      "type": "core.tensor",
+      "description": "The pasted masks, [K, H, W] on the model image's grid.",
+      "source": {
+        "node": "paste",
+        "port": "masks"
+      }
+    },
+    "kept_boxes": {
+      "type": "core.tensor",
+      "description": "The kept boxes, best first.",
+      "source": {
+        "node": "paste",
+        "port": "boxes"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "decoded": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "preprocess": {
+      "type": "ai.preprocess",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "preprocess",
+            "port": "inputs"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "raw_boxes": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "6568"
+        }
+      }
+    },
+    "raw_classes": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "6570"
+        }
+      }
+    },
+    "raw_scores": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "6572"
+        }
+      }
+    },
+    "raw_masks": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "6887"
+        }
+      }
+    },
+    "paste": {
+      "type": "ai.segment.box_masks",
+      "type_version": 1,
+      "inputs": {
+        "boxes": {
+          "connection": {
+            "node": "raw_boxes",
+            "port": "tensor"
+          }
+        },
+        "masks": {
+          "connection": {
+            "node": "raw_masks",
+            "port": "tensor"
+          }
+        },
+        "scores": {
+          "connection": {
+            "node": "raw_scores",
+            "port": "tensor"
+          }
+        },
+        "classes": {
+          "connection": {
+            "node": "some_raw",
+            "port": "optional"
+          }
+        },
+        "score_threshold": {
+          "input": "score_threshold"
+        },
+        "reference": {
+          "connection": {
+            "node": "preprocess",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "instances": {
+      "type": "ai.segment.instances",
+      "type_version": 1,
+      "inputs": {
+        "masks": {
+          "connection": {
+            "node": "paste",
+            "port": "masks"
+          }
+        },
+        "scores": {
+          "connection": {
+            "node": "paste",
+            "port": "scores"
+          }
+        },
+        "classes": {
+          "connection": {
+            "node": "some_kept",
+            "port": "optional"
+          }
+        },
+        "labels": {
+          "connection": {
+            "node": "info",
+            "port": "labels"
+          }
+        },
+        "mask_threshold": {
+          "const": 0.5
+        },
+        "score_threshold": {
+          "const": 0
+        },
+        "reference": {
+          "connection": {
+            "node": "preprocess",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "flat": {
+      "type": "ai.instances.flatten",
+      "type_version": 1,
+      "inputs": {
+        "instances": {
+          "connection": {
+            "node": "instances",
+            "port": "instances"
+          }
+        },
+        "policy": {
+          "const": "score"
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "flat",
+            "port": "labels"
+          }
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    },
+    "some_raw": {
+      "type": "std.optional.some",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "raw_classes",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "some_kept": {
+      "type": "std.optional.some",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "paste",
+            "port": "classes"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+# Characterisation of the spatial-reduction defect seen on macOS arm64
+# (docs/onnxruntime.md, known issues): the probe of
+# crates/ov-onnx/tests/pool_probe.rs against several official ONNX Runtime
+# releases and platforms. Diagnostic only: the archives are downloaded from
+# the official GitHub releases and their SHA-256 is printed, not pinned;
+# none of these combinations is a supported configuration by being here.
+name: ONNX Runtime diagnostics
+
+on:
+  push:
+    paths:
+      - .github/workflows/onnxruntime-diagnostics.yml
+      - crates/ov-onnx/tests/pool_probe.rs
+      - crates/ov-onnx/src/backend.rs
+
+jobs:
+  probe:
+    name: Probe (${{ matrix.os }}, ${{ matrix.version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # No official osx-x86_64 archive exists for these releases (404).
+        os: [macos-latest, ubuntu-24.04-arm]
+        version: ["1.32.0", "1.31.1", "1.30.1", "1.28.3"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: onnx-diagnostics
+      - name: Official archive
+        run: |
+          case "${{ matrix.os }}" in
+            macos-latest) platform=osx-arm64; lib=libonnxruntime.dylib ;;
+            ubuntu-24.04-arm) platform=linux-aarch64; lib=libonnxruntime.so ;;
+          esac
+          name=onnxruntime-$platform-${{ matrix.version }}
+          curl -fsSL -o $RUNNER_TEMP/$name.tgz https://github.com/microsoft/onnxruntime/releases/download/v${{ matrix.version }}/$name.tgz
+          shasum -a 256 $RUNNER_TEMP/$name.tgz
+          tar -xzf $RUNNER_TEMP/$name.tgz -C $RUNNER_TEMP
+          echo "OV_ONNXRUNTIME=$RUNNER_TEMP/$name/lib/$lib" >> $GITHUB_ENV
+          uname -a
+          sysctl -n machdep.cpu.brand_string 2>/dev/null || lscpu | head -20
+      - name: Probe
+        run: |
+          set +e
+          cargo test -p ov-onnx --features runtime --test pool_probe -- --nocapture > probe.log 2>&1
+          status=$?
+          grep -E "^(macos|linux) |disagree|test result|^ran:|^refused:|a_global_average_pool_model_is_right_or_refused" probe.log
+          echo "--- configurations with a GlobalAveragePool, ReduceMean or GlobalMaxPool error above the limits"
+          grep -E "^(disable|basic|extended|layout|all) " probe.log | awk -F'|' '{split($2,a," "); if ($2 ~ /refused/ || a[1]+0>1e-4||a[2]+0>1e-4||a[3]+0>1e-6) print}' | head -40
+          echo "probe exit $status"

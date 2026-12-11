@@ -27,6 +27,10 @@
       <input type="checkbox" checked={model.overlaysHidden} onchange={(e) => (model.overlaysHidden = e.currentTarget.checked)} data-testid="layers-hide-all" />
       hide all
     </label>
+    <label class="flex items-center gap-1" title="Draws the shapes without their text (labels, axis names) on every layer, also the selected node's overlays">
+      <input type="checkbox" checked={model.overlayLabelsHidden} onchange={(e) => (model.overlayLabelsHidden = e.currentTarget.checked)} data-testid="layers-hide-labels" />
+      no labels
+    </label>
     <label class="flex items-center gap-1" title="Opacity of every layer">
       opacity
       <input
@@ -143,6 +147,14 @@
           onchange={(e) => model.setLayer(layer.key, { style: { fill: e.currentTarget.checked } })}
           aria-label="Fill {layer.key}"
         />fill
+      </label>
+      <label class="flex items-center gap-0.5" title="Draw this layer's text: its labels and axis names">
+        <input
+          type="checkbox"
+          checked={layer.style.labels ?? true}
+          onchange={(e) => model.setLayer(layer.key, { style: { labels: e.currentTarget.checked } })}
+          aria-label="Labels of {layer.key}"
+        />labels
       </label>
       <input
         type="range"

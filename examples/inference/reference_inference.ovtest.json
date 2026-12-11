@@ -1,0 +1,47 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "reference_inference.ovflow.json",
+  "cases": [
+    {
+      "name": "two named inputs give the hand-computed outputs on the CPU",
+      "expect": {
+        "totals": {
+          "equals": [
+            322.5,
+            655.5
+          ]
+        },
+        "backend": {
+          "equals": "example.reference"
+        },
+        "device": {
+          "equals": "cpu"
+        }
+      }
+    },
+    {
+      "name": "an unavailable device is an invalid run, not a fallback to the CPU",
+      "inputs": {
+        "device": "example-accelerator:0"
+      },
+      "status": "failed",
+      "error_code": "device-unavailable",
+      "expect": {
+        "totals": "invalid",
+        "device": "invalid"
+      }
+    },
+    {
+      "name": "a missing model is an invalid run",
+      "inputs": {
+        "model_path": "gone.exmodel.json"
+      },
+      "status": "failed",
+      "error_code": "model-not-found",
+      "expect": {
+        "totals": "invalid"
+      }
+    }
+  ]
+}

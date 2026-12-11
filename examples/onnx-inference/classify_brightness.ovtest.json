@@ -1,0 +1,41 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "classify_brightness.ovflow.json",
+  "cases": [
+    {
+      "name": "the image mean 55/255 is dark: softmax 1 / (1 + e^-3.41176 + e^-6.82353) (hand-computed)",
+      "expect": {
+        "label": {
+          "equals": "dark"
+        },
+        "unknown": {
+          "equals": false
+        },
+        "score": {
+          "approx": {
+            "value": 0.9670524,
+            "tolerance": 0.00001
+          }
+        },
+        "score_kind": {
+          "equals": "softmax"
+        }
+      }
+    },
+    {
+      "name": "a threshold above the best score is unknown: a valid answer, not a failure",
+      "inputs": {
+        "threshold": 0.99
+      },
+      "expect": {
+        "unknown": {
+          "equals": true
+        },
+        "label": {
+          "equals": ""
+        }
+      }
+    }
+  ]
+}

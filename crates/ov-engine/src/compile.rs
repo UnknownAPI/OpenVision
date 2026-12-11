@@ -40,6 +40,7 @@ pub struct Plan {
     pub(crate) variables: Vec<PlanVariable>,
     /// How values are drawn, for nodes that render overlays.
     pub(crate) overlays: ov_core::OverlayResolver,
+    pub(crate) backends: ov_core::InferenceBackends,
 }
 
 impl Plan {
@@ -2239,6 +2240,7 @@ fn compile_graph(
             outputs,
             variables: plan_variables,
             overlays: registry.overlay_resolver(),
+            backends: registry.inference_backends(),
         }),
         diagnostics: diags,
         analysis: GraphAnalysis {

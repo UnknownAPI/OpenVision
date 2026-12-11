@@ -85,6 +85,19 @@ Target detection, calibration optimisation, lens distortion, calibration
 uncertainty, wizards; sub-pixel edge and shape measurement. Builds on M4
 frames, transforms and `std.calibration` (uniform pixel size in M4).
 
+Carried forward (approved deferrals and open questions):
+
+- M6 deferrals 17 and 20: a Matrix type, separate from images, with
+  matrix multiply, determinant, inverse, solve, eigenvalues, SVD and
+  covariance (calibration is its first user).
+- Geometry area semantics (ADR 0061, docs/segmentation.md "Area
+  quantities"): calibrated physical areas of blobs, and a compatible
+  cell-boundary area beside the pixel-centre `contour_area`, without
+  changing an existing value.
+- Measurement validity and uncertainty: physical blob and find-tool
+  measurements carry the validity rules of D4 (docs/fitting.md) and gain
+  uncertainty and calibration traceability.
+
 ## 8 — dataset management, annotation and scientific validation
 
 - **Datasets:** project manifest; browsing and playback; image and video
@@ -103,6 +116,38 @@ frames, transforms and `std.calibration` (uniform pixel size in M4).
 - **Scientific validation:** dataset-driven validation with
   classification and measurement statistics, image and geometry
   assertions, reports.
+- **Dataset Quality and Bias workspace** (added after the M6.5 real-world
+  showcase). On VisA PCB1 the board's orientation alone predicted the
+  label, with a balanced accuracy of 0.85 and no defect evidence. A dataset
+  can teach a shortcut that no metric of the model reveals. The workspace
+  must:
+  - compute, per label and per partition, the distributions of
+    acquisition properties: image size, mean and spread of intensity,
+    sharpness, pose and scale of the localised part, and its position in
+    the frame. The properties are measured by ordinary workflows, so an
+    application adds its own;
+  - give, for each property, how well it alone predicts the label (a
+    one-feature classifier's balanced accuracy, with a confidence
+    interval from the sample count), and flag those above a threshold as
+    possible confounders;
+  - show near-duplicates across partitions, label disagreements between
+    annotators, and classes or partitions too small for the claimed
+    statistics (with a warning for tuning sets below a stated size);
+  - report as an artefact that a validation report links to: a model's
+    results are shown next to the confounders of the data it was
+    evaluated on;
+  - expose all of it through the same operations to the CLI, MCP and the
+    desktop. Nothing here changes a label: a person decides.
+
+Carried forward to M8:
+
+- Approved M6.5 deferral (criterion 95): comprehensive validation of
+  industrial anomaly inspection. This covers larger annotated datasets,
+  controlled evaluation partitions, scientific evaluation, confidence
+  intervals, bias analysis and acceptance criteria. M6.5's VisA and
+  hybrid demonstrations are the starting evidence.
+- Showcase G13: a maximised viewer inside the window, then a detached
+  viewer window (docs/desktop.md), needed by annotation.
 
 ## 8.5 — model training, anomaly detection, AI-assisted labelling, active learning
 
@@ -117,6 +162,13 @@ frames, transforms and `std.calibration` (uniform pixel size in M4).
   optimisation, model benchmarking, production approval, controlled
   retraining, drift detection.
 - AI-assisted labelling and active learning over the M8 datasets.
+- Approved M6.5 deferral (criterion 67): further trained industrial
+  anomaly-model families (PatchCore, PaDiM, EfficientAD, FastFlow and
+  others) with their training, preparation and export. M6.5's anomaly
+  inference (reference statistics, pretrained features, anomaly maps,
+  region analysis) is the runtime these models plug into. The showcase's
+  G10 (no licensed industrial detector or segmenter, no training) lands
+  here too.
 
 ## 9 — advanced benchmarking, robustness and parameter optimisation
 
@@ -151,6 +203,20 @@ event-driven and streaming execution.
   company libraries; import and export; packaging visual functions as
   extensions; independent tests and benchmarks per function; discovery and
   reuse by agents through the catalog.
+- Approved M6.5 deferral (criterion 92): an independent inference-related
+  extension, loaded dynamically, with its own overlays and inspector
+  contributions, through the public backend contracts. The engine stays
+  free of runtime- and model-specific code.
+- Workflow language gaps found by the real-world showcase
+  (docs/m6.5-type-system-investigation.md):
+  - G7: function libraries across files;
+  - G9: per-file structure types;
+  - G3: explicit capture of configuration variables in subgraphs;
+  - G4: implicit `T → optional<T>` at concrete targets;
+  - G5: `type_args` filled from the connection.
+
+  G4 and G5 are small, with no format change, and may be taken earlier.
+  Each needs an ADR.
 
 ## 12 onward — industrial integration and production
 

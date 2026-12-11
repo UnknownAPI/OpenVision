@@ -80,6 +80,23 @@ impl Common {
         })
     }
 
+    /// Where a point and a direction of the expected shape's frame are in
+    /// the image's frame, and the scale between them (1 without a
+    /// fixture).
+    fn expected(&self, p: P, u: P) -> Result<(P, P, f64), NodeError> {
+        match &self.fixture {
+            Some(fixture) => {
+                let pose = fixture.pose_for(&self.image)?;
+                Ok((
+                    pose.point(p),
+                    pose.vector(u).scale(1.0 / pose.scale),
+                    pose.scale,
+                ))
+            }
+            None => Ok((p, u, 1.0)),
+        }
+    }
+
     fn run(&self, frame: &str, specs: &[Spec], ctx: &ExecContext<'_>) -> Result<Found, NodeError> {
         let mut found = Found {
             points: Vec::new(),
@@ -174,20 +191,105 @@ fn regions_list(regions: Vec<Value>) -> Result<Value, NodeError> {
 }
 
 /// Fits `kind` to what the calipers found and sets the shared outputs.
+/// An optional non-negative limit of a find tool, or `automatic`.
+fn limit(ctx: &ExecContext<'_>, port: &str, automatic: f64) -> Result<f64, NodeError> {
+    match optional(ctx.input_value(port)?) {
+        None => Ok(automatic),
+        Some(v) => {
+            let x = number(v)?;
+            if x.is_finite() && x >= 0.0 {
+                Ok(x)
+            } else {
+                Err(
+                    NodeError::invalid_input(format!("{port} must be a finite number ≥ 0"))
+                        .with_code("value-out-of-range"),
+                )
+            }
+        }
+    }
+}
+
+/// The fraction of calipers that must give an inlier edge (0 to 1).
+fn min_support(ctx: &ExecContext<'_>) -> Result<f64, NodeError> {
+    let s: f64 = ctx.input("min_support")?;
+    if (0.0..=1.0).contains(&s) {
+        Ok(s)
+    } else {
+        Err(NodeError::invalid_input("Minimum Support must be 0 to 1")
+            .with_code("value-out-of-range"))
+    }
+}
+
+/// Where a line crosses the line through `e` along `n`: the signed
+/// distance from `e`, or `None` when they are (nearly) parallel.
+fn crossing_offset(line: &Model, e: P, n: P) -> Option<f64> {
+    let Model::Line { x, y, dx, dy } = *line else {
+        return None;
+    };
+    let nl = P { x: -dy, y: dx };
+    let denom = n.dot(nl);
+    if denom.abs() < 1e-9 {
+        return None;
+    }
+    Some((P { x, y }.sub(e)).dot(nl) / denom)
+}
+
+/// Whether a line stays within `band` of the expected line through `c`
+/// along `u` at the outer calipers (`reach` from `c` each way).
+fn line_in_band(line: &Model, c: P, u: P, reach: f64, band: f64) -> bool {
+    let n = P { x: -u.y, y: u.x };
+    [-1.0, 1.0].iter().all(|s| {
+        crossing_offset(line, c.add(u.scale(s * reach)), n).is_some_and(|t| t.abs() <= band)
+    })
+}
+
 fn finish(
     ctx: &mut ExecContext<'_>,
     kind: Kind,
     found: Found,
+    calipers: usize,
     orient: impl Fn(Model) -> Model,
+    plausible: impl Fn(&Model) -> Option<Failure>,
 ) -> Result<(), NodeError> {
     let frame = ctx.input::<Image>("image")?.frame().to_owned();
     let settings = read_settings(ctx, kind)?;
+    let support_needed = min_support(ctx)?;
     let weighted: Vec<(f64, f64, f64)> = found.points.iter().map(|p| (p.x, p.y, 1.0)).collect();
     let cancel = ctx.cancellation().clone();
     let result = fit(kind, &weighted, &settings, &|| cancel.is_cancelled())?.map(|fit| Fit {
         model: orient(fit.model),
         ..fit
     });
+    // A fit of the points is not yet the feature: it must be plausible
+    // against the expected shape (D4). A rejected fit stays visible for
+    // diagnosis, never as the result.
+    let support = match &result {
+        Ok(fit) => fit.inlier.iter().filter(|i| **i).count() as f64 / calipers.max(1) as f64,
+        Err(_) => 0.0,
+    };
+    let (result, rejected) = match result {
+        Ok(fit) => match plausible(&fit.model) {
+            Some(failure) => (Err(failure), Some(fit.model)),
+            None if support < support_needed => {
+                (Err(Failure::InsufficientSupport), Some(fit.model))
+            }
+            None => (Ok(fit), None),
+        },
+        Err(e) => (Err(e), None),
+    };
+    let ty = match kind {
+        Kind::Line => LINE,
+        Kind::Circle => CIRCLE,
+        Kind::Ellipse => ELLIPSE,
+    };
+    ctx.set_output(
+        "rejected",
+        match rejected {
+            Some(m) => Value::some(model_value(&m, &frame)),
+            None => Value::none(ty.into()),
+        },
+    )?;
+    ctx.set_output("support", Value::Float(support))?;
     let pairs: Vec<(f64, f64)> = found.points.iter().map(|p| (p.x, p.y)).collect();
     set_fit_outputs(ctx, kind, &pairs, &frame, &result)?;
     ctx.set_output("points", points_list(&found.points, &frame)?)?;
@@ -237,6 +339,9 @@ fn find_line(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         })
         .collect();
     let found = common.run(&frame, &specs, ctx)?;
+    let (ce, ue, scale) = common.expected(c, u)?;
+    let band = limit(ctx, "max_offset", search / 2.0)? * scale;
+    let reach = extent * (0.5 - 0.5 / n as f64) * scale;
     // The line runs the region's way: a quarter turn before the search
     // direction (after it when searching the other way).
     let along = found.directions.first().map(|d| {
@@ -246,15 +351,22 @@ fn find_line(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             P { x: d.y, y: -d.x }
         }
     });
-    finish(ctx, Kind::Line, found, |m| match (m, along) {
-        (Model::Line { x, y, dx, dy }, Some(a)) if dx * a.x + dy * a.y < 0.0 => Model::Line {
-            x,
-            y,
-            dx: -dx,
-            dy: -dy,
+    finish(
+        ctx,
+        Kind::Line,
+        found,
+        n,
+        |m| match (m, along) {
+            (Model::Line { x, y, dx, dy }, Some(a)) if dx * a.x + dy * a.y < 0.0 => Model::Line {
+                x,
+                y,
+                dx: -dx,
+                dy: -dy,
+            },
+            _ => m,
         },
-        _ => m,
-    })
+        |m| (!line_in_band(m, ce, ue, reach, band)).then_some(Failure::OutsideSearchRegion),
+    )
 }
 
 // ------------------------------------------------------- circle and ellipse
@@ -377,8 +489,32 @@ fn find_circle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         return Err(invalid_region("Find Circle needs a positive radius"));
     }
     let specs = radial(ctx, c, 0.0, |_| r, 2.0 * PI * r, (r, r))?;
+    let n = specs.len();
     let found = common.run(&frame, &specs, ctx)?;
-    finish(ctx, Kind::Circle, found, |m| m)
+    let search = positive(ctx, "search_length", false)?;
+    let (ce, _, scale) = common.expected(c, P { x: 1.0, y: 0.0 })?;
+    let max_center = limit(ctx, "max_center_offset", search)? * scale;
+    let max_size = limit(ctx, "max_size_deviation", search / 2.0)? * scale;
+    let re = r * scale;
+    finish(
+        ctx,
+        Kind::Circle,
+        found,
+        n,
+        |m| m,
+        |m| match *m {
+            Model::Circle { x, y, r } => {
+                if (P { x, y }).sub(ce).norm() > max_center {
+                    Some(Failure::ImplausibleCenter)
+                } else if (r - re).abs() > max_size {
+                    Some(Failure::ImplausibleSize)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        },
+    )
 }
 
 fn find_ellipse(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -405,8 +541,32 @@ fn find_ellipse(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         perimeter,
         (a, b),
     )?;
+    let n = specs.len();
     let found = common.run(&frame, &specs, ctx)?;
-    finish(ctx, Kind::Ellipse, found, |m| m)
+    let search = positive(ctx, "search_length", false)?;
+    let (ce, _, scale) = common.expected(c, P { x: 1.0, y: 0.0 })?;
+    let max_center = limit(ctx, "max_center_offset", search)? * scale;
+    let max_size = limit(ctx, "max_size_deviation", search / 2.0)? * scale;
+    let (ae, be) = (a * scale, b * scale);
+    finish(
+        ctx,
+        Kind::Ellipse,
+        found,
+        n,
+        |m| m,
+        |m| match *m {
+            Model::Ellipse { x, y, a, b, .. } => {
+                if (P { x, y }).sub(ce).norm() > max_center {
+                    Some(Failure::ImplausibleCenter)
+                } else if (a - ae).abs() > max_size || (b - be).abs() > max_size {
+                    Some(Failure::ImplausibleSize)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        },
+    )
 }
 
 // --------------------------------------------------------------- rectangle
@@ -459,6 +619,7 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let width = positive(ctx, "caliper_width", true)?;
     let flip = inward(ctx)?;
     let settings = read_settings(ctx, Kind::Line)?;
+    let band_limit = limit(ctx, "max_offset", search / 2.0)?;
     let image_frame = common.image.frame().to_owned();
     let u = P {
         x: theta.cos(),
@@ -504,7 +665,18 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 .map(|d| if flip { d.scale(-1.0) } else { *d });
         }
         let weighted: Vec<(f64, f64, f64)> = found.points.iter().map(|p| (p.x, p.y, 1.0)).collect();
-        match fit(Kind::Line, &weighted, &settings, &|| cancel.is_cancelled())? {
+        let (side_mid, side_along, scale) = common.expected(*mid, *along)?;
+        let side_reach = length * (0.5 - 0.5 / n as f64) * scale;
+        let side_band = band_limit * scale;
+        let fitted =
+            fit(Kind::Line, &weighted, &settings, &|| cancel.is_cancelled())?.and_then(|side| {
+                if line_in_band(&side.model, side_mid, side_along, side_reach, side_band) {
+                    Ok(side)
+                } else {
+                    Err(Failure::OutsideSearchRegion)
+                }
+            });
+        match fitted {
             Ok(side) => {
                 statuses.push("fitted");
                 models.push(Some(side.model));
@@ -729,6 +901,19 @@ fn arc(definition: NodeDefinition) -> NodeDefinition {
         )
 }
 
+fn rejected_outputs(definition: NodeDefinition, ty: TypeId) -> NodeDefinition {
+    definition
+        .with_output(
+            output("rejected", "Rejected Fit", Type::optional(ty.into())).with_description(
+                "For diagnosis only: a fit of the points found implausible against the \
+                 expected shape (Status says why). Never a result; absent otherwise.",
+            ),
+        )
+        .with_output(output("support", "Support", core_types::FLOAT).with_description(
+            "Inlier edges ÷ calipers of the fit (before the plausibility checks); 0 without a fit.",
+        ))
+}
+
 fn tail(definition: NodeDefinition) -> NodeDefinition {
     definition
         .with_output(output("points", "Edge Points", Type::list(POINT.into())))
@@ -749,6 +934,60 @@ fn tail(definition: NodeDefinition) -> NodeDefinition {
             )
             .diagnostic(ov_core::DiagnosticLevel::Full),
         )
+}
+
+/// The plausibility inputs and outputs of a line, circle or ellipse tool
+/// (D4): a fit must also be near the expected shape.
+///
+/// The automatic limits follow from the search: the edges found lie
+/// within half the search length of the expected outline, so a radius or
+/// axis differing by more cannot be the feature the region describes; the
+/// centre may move further (a real part sits off its nominal position, an
+/// edge seen on a partial arc), up to the whole search length.
+fn plausibility(definition: NodeDefinition, round: bool, automatic: &str) -> NodeDefinition {
+    let optional_limit = |id: &'static str, name: &str, what: String| {
+        input(id, name, Type::optional(core_types::FLOAT.into()))
+            .with_default(Literal::Null)
+            .with_description(what)
+    };
+    let definition = if round {
+        definition
+            .with_input(optional_limit(
+                "max_center_offset",
+                "Maximum Centre Offset",
+                "How far the found centre may be from the expected one (frame of the \
+                     expected shape); none: the search length. Farther is \
+                     `implausible_center`."
+                    .to_string(),
+            ))
+            .with_input(optional_limit(
+                "max_size_deviation",
+                "Maximum Size Deviation",
+                format!(
+                    "How much the radius (each semi-axis) may differ from the expected one; \
+                     none: {}. More is `implausible_size`.",
+                    automatic.to_lowercase()
+                ),
+            ))
+    } else {
+        definition.with_input(optional_limit(
+            "max_offset",
+            "Maximum Offset",
+            format!(
+                "How far the found line may be from the expected one at the outer calipers; \
+                 none: {}. Farther is `outside_search_region`.",
+                automatic.to_lowercase()
+            ),
+        ))
+    };
+    definition.with_input(
+        input("min_support", "Minimum Support", core_types::FLOAT)
+            .with_default(Literal::Float(0.0))
+            .with_description(
+                "Fraction of calipers (0 to 1) that must give an inlier edge; less is \
+                 `insufficient_support`.",
+            ),
+    )
 }
 
 const SHARED: &str = "Each caliper reports one edge (Transition, Selection, Minimum Contrast); \
@@ -779,12 +1018,15 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ROTATED_RECTANGLE,
         "The line runs along its width; its height is the search length.",
     );
-    let line = calipers(line, 10, None);
-    let line = fit_outputs(fit_inputs(probe_inputs(line), 1.0).with_output(output(
-        "line",
-        "Line",
-        Type::optional(LINE.into()),
-    )));
+    let line = plausibility(calipers(line, 10, None), false, "Half the region's height");
+    let line = rejected_outputs(
+        fit_outputs(fit_inputs(probe_inputs(line), 1.0).with_output(output(
+            "line",
+            "Line",
+            Type::optional(LINE.into()),
+        ))),
+        LINE,
+    );
     r.register_node(tail(line), stateless(find_line));
 
     let circle = head(
@@ -797,12 +1039,19 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         CIRCLE,
         "The expected circle; calipers sit on it.",
     );
-    let circle = arc(calipers(circle, 24, Some(20.0)));
-    let circle = fit_outputs(fit_inputs(probe_inputs(circle), 1.0).with_output(output(
-        "circle",
-        "Circle",
-        Type::optional(CIRCLE.into()),
-    )));
+    let circle = plausibility(
+        arc(calipers(circle, 24, Some(20.0))),
+        true,
+        "Half the search length",
+    );
+    let circle = rejected_outputs(
+        fit_outputs(fit_inputs(probe_inputs(circle), 1.0).with_output(output(
+            "circle",
+            "Circle",
+            Type::optional(CIRCLE.into()),
+        ))),
+        CIRCLE,
+    );
     r.register_node(tail(circle), stateless(find_circle));
 
     let ellipse = head(
@@ -815,12 +1064,19 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ELLIPSE,
         "The expected ellipse; calipers sit on it.",
     );
-    let ellipse = arc(calipers(ellipse, 36, Some(20.0)));
-    let ellipse = fit_outputs(fit_inputs(probe_inputs(ellipse), 1.0).with_output(output(
-        "ellipse",
-        "Ellipse",
-        Type::optional(ELLIPSE.into()),
-    )));
+    let ellipse = plausibility(
+        arc(calipers(ellipse, 36, Some(20.0))),
+        true,
+        "Half the search length",
+    );
+    let ellipse = rejected_outputs(
+        fit_outputs(fit_inputs(probe_inputs(ellipse), 1.0).with_output(output(
+            "ellipse",
+            "Ellipse",
+            Type::optional(ELLIPSE.into()),
+        ))),
+        ELLIPSE,
+    );
     r.register_node(tail(ellipse), stateless(find_ellipse));
 
     let rectangle = head(
@@ -835,7 +1091,19 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ROTATED_RECTANGLE,
         "The expected rectangle; calipers sit on its sides.",
     );
-    let rectangle = calipers(rectangle, 6, Some(20.0));
+    let rectangle = calipers(rectangle, 6, Some(20.0)).with_input(
+        input(
+            "max_offset",
+            "Maximum Offset",
+            Type::optional(core_types::FLOAT.into()),
+        )
+        .with_default(Literal::Null)
+        .with_description(
+            "How far a side line may be from the expected side at its outer calipers \
+                 (frame of the expected rectangle); none: half the search length. A side \
+                 outside is `outside_search_region`.",
+        ),
+    );
     let rectangle = fit_outputs(
         fit_inputs(probe_inputs(rectangle), 1.0)
             .with_output(output(
@@ -1458,5 +1726,187 @@ mod tests {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------- plausibility (D4)
+
+    fn circle_at(x: f64, y: f64, r: f64) -> Value {
+        Value::structure(
+            CIRCLE,
+            vec![
+                f("center", point_value(x, y, "image")),
+                f("radius", Value::Float(r)),
+            ],
+        )
+    }
+
+    /// A straight edge through the search ring: the calipers on one side
+    /// find nearly collinear points, and the best circle through them is
+    /// huge with its centre far away. That fit is good (small residuals)
+    /// and implausible: no circle, status `implausible_center`, the fit
+    /// kept apart as `rejected` (the showcase's transducer spacing of
+    /// 11 991 px).
+    #[test]
+    fn a_straight_edge_is_not_a_circle() {
+        // Bright left of x = 62, dark right; the expected circle centred
+        // at (50, 50) with radius 12 meets it only on its right side.
+        let image = render(100, 100, 220.0, 30.0, |x, _| x < 62.0);
+        let o = run(
+            "std.find.circle",
+            &image,
+            circle_at(50.0, 50.0, 12.0),
+            &[
+                ("sweep", Value::Float(120.0)),
+                ("start_angle", Value::Float(-60.0)),
+            ],
+        );
+        let status = state(&o);
+        assert!(
+            status == "implausible_center" || status == "degenerate",
+            "{status}"
+        );
+        assert!(optional(out(&o, "circle")).is_none());
+        assert!(matches!(out(&o, "valid"), Value::Bool(false)));
+        if status == "implausible_center" {
+            let rejected = optional(out(&o, "rejected")).unwrap();
+            let centre = field(rejected, "center").unwrap();
+            assert!(
+                (num(centre, "x") - 50.0).abs() > 10.0,
+                "far from the expected centre"
+            );
+        }
+    }
+
+    /// A disc displaced within the search band is found where it is; a
+    /// displacement beyond an explicit limit is `implausible_center`, a
+    /// radius beyond one `implausible_size`, and the fit stays available
+    /// as `rejected`.
+    #[test]
+    fn a_displaced_circle_is_valid_within_its_limits() {
+        let (cx, cy, r) = (54.0, 47.0, 20.0);
+        let image = render(100, 100, 210.0, 40.0, |x, y| (x - cx).hypot(y - cy) < r);
+        let expected = || circle_at(50.0, 50.0, 22.0);
+        let o = run("std.find.circle", &image, expected(), &[]);
+        assert_eq!(state(&o), "fitted");
+        let c = optional(out(&o, "circle")).unwrap().clone();
+        let centre = field(&c, "center").unwrap();
+        assert!((num(centre, "x") - cx).abs() < 0.1 && (num(centre, "y") - cy).abs() < 0.1);
+        assert!((num(&c, "radius") - r).abs() < 0.1);
+        assert!(optional(out(&o, "rejected")).is_none());
+        assert!(number(out(&o, "support")).unwrap() > 0.9);
+        // The centre is 5 px away: a limit of 3 rejects it.
+        let o = run(
+            "std.find.circle",
+            &image,
+            expected(),
+            &[("max_center_offset", Value::some(Value::Float(3.0)))],
+        );
+        assert_eq!(state(&o), "implausible_center");
+        assert!(optional(out(&o, "circle")).is_none());
+        assert!(optional(out(&o, "rejected")).is_some());
+        // The radius is 2 px off: a limit of 1 rejects it.
+        let o = run(
+            "std.find.circle",
+            &image,
+            expected(),
+            &[("max_size_deviation", Value::some(Value::Float(1.0)))],
+        );
+        assert_eq!(state(&o), "implausible_size");
+        // A limit that is not a number ≥ 0 is refused.
+        let err = run_node(
+            "std.find.circle",
+            &[
+                ("image", Value::Image(image.clone())),
+                ("region", expected()),
+                ("max_size_deviation", Value::some(Value::Float(-1.0))),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(err.code.as_deref(), Some("value-out-of-range"));
+    }
+
+    /// A valid partial observation: a quarter arc is found and plausible;
+    /// Minimum Support counts the calipers that gave an inlier edge.
+    #[test]
+    fn a_partial_arc_is_plausible_and_support_is_counted() {
+        let (cx, cy, r) = (50.0, 50.0, 25.0);
+        // Only the upper right quadrant of the disc's rim has contrast.
+        let image = render(100, 100, 210.0, 40.0, |x, y| {
+            (x - cx).hypot(y - cy) < r || x < cx || y > cy
+        });
+        let o = run(
+            "std.find.circle",
+            &image,
+            circle_at(cx, cy, r),
+            &[("min_support", Value::Float(0.5))],
+        );
+        // About a quarter of the 24 calipers see the rim.
+        assert_eq!(state(&o), "insufficient_support");
+        let support = number(out(&o, "support")).unwrap();
+        assert!((0.15..0.4).contains(&support), "{support}");
+        let o = run("std.find.circle", &image, circle_at(cx, cy, r), &[]);
+        assert_eq!(state(&o), "fitted");
+        let c = optional(out(&o, "circle")).unwrap().clone();
+        assert!((num(&c, "radius") - r).abs() < 0.2, "{}", num(&c, "radius"));
+    }
+
+    /// A line found across its band instead of along it (the wrong edge,
+    /// steeper than the band allows) is `outside_search_region`; the same
+    /// edge within the band is fitted.
+    #[test]
+    fn a_line_that_leaves_its_band_is_rejected() {
+        // An edge at 30° through (60, 40); the expected line is horizontal
+        // with a band of ±12, so at ±40 px along it the edge is ±23 px off.
+        let slope = 30f64.to_radians().tan();
+        let image = render(120, 90, 40.0, 200.0, |x, y| y > 40.0 + slope * (x - 60.0));
+        let o = run(
+            "std.find.line",
+            &image,
+            rect(60.0, 40.0, 90.0, 24.0, 0.0),
+            &[],
+        );
+        let status = state(&o);
+        assert_eq!(status, "outside_search_region");
+        assert!(optional(out(&o, "line")).is_none());
+        assert!(optional(out(&o, "rejected")).is_some());
+        // Expected at the right angle, it is found.
+        let o = run(
+            "std.find.line",
+            &image,
+            rect(60.0, 40.0, 90.0, 24.0, 30.0),
+            &[],
+        );
+        assert_eq!(state(&o), "fitted");
+    }
+
+    /// A rectangle whose expected side is far from the edge its calipers
+    /// find on a slant is not published; Side Status says which side.
+    #[test]
+    fn a_rectangle_with_an_implausible_side_is_not_valid() {
+        // A 40 × 30 bright rectangle at (60, 45), but its right side cut
+        // on a slant from x = 70 (top) to x = 90 (bottom).
+        let image = render(130, 100, 30.0, 220.0, |x, y| {
+            let right = 70.0 + (y - 30.0) * 20.0 / 30.0;
+            (40.0..right).contains(&x) && (30.0..60.0).contains(&y)
+        });
+        let o = run(
+            "std.find.rectangle",
+            &image,
+            rect(60.0, 45.0, 40.0, 30.0, 0.0),
+            &[
+                ("search_length", Value::Float(30.0)),
+                ("max_offset", Value::some(Value::Float(4.0))),
+            ],
+        );
+        assert!(matches!(out(&o, "valid"), Value::Bool(false)));
+        let sides: Vec<String> = out(&o, "side_status")
+            .as_list()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|s| s.as_enum().unwrap().variant().as_str().to_owned())
+            .collect();
+        assert_eq!(sides[1], "outside_search_region", "{sides:?}");
+        assert_eq!(sides[0], "fitted");
     }
 }

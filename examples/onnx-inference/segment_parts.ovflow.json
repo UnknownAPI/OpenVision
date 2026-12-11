@@ -1,0 +1,433 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Segment Parts (constructed segmenter)",
+  "description": "Segmentation → class mask → components → measurements → outcome: a constructed segmenter (per-cell class logits from 2×2 means: not a trained network) run with ONNX Runtime, its bright-class mask labelled and measured by the M6 blob tools in the source frame (ADR 0052).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image.",
+      "default": "parts.pgm"
+    },
+    "expected": {
+      "type": "core.int",
+      "description": "How many bright parts a good image has.",
+      "default": 2
+    }
+  },
+  "outputs": {
+    "count": {
+      "type": "core.int",
+      "description": "Bright parts found.",
+      "source": {
+        "node": "blobs",
+        "port": "count"
+      }
+    },
+    "ok": {
+      "type": "core.bool",
+      "description": "The count is the expected one (false: a rejected image, still a valid run).",
+      "source": {
+        "node": "ok",
+        "port": "result"
+      }
+    },
+    "first_cells": {
+      "type": "core.int",
+      "description": "Grid cells of the first part.",
+      "source": {
+        "node": "first_blob",
+        "port": "pixel_count"
+      }
+    },
+    "first_x": {
+      "type": "core.float",
+      "description": "Centroid of the first part in the source frame, x.",
+      "source": {
+        "node": "first_centroid",
+        "port": "x"
+      }
+    },
+    "first_y": {
+      "type": "core.float",
+      "description": "Centroid, y.",
+      "source": {
+        "node": "first_centroid",
+        "port": "y"
+      }
+    },
+    "second_x": {
+      "type": "core.float",
+      "description": "Centroid of the second part, x.",
+      "source": {
+        "node": "second_centroid",
+        "port": "x"
+      }
+    },
+    "second_y": {
+      "type": "core.float",
+      "description": "Centroid of the second part, y.",
+      "source": {
+        "node": "second_centroid",
+        "port": "y"
+      }
+    },
+    "bright_cells": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.int"
+        ]
+      },
+      "description": "Cells per class (dark, medium, bright).",
+      "source": {
+        "node": "segment",
+        "port": "cells"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "brightness_segmenter.onnx"
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "logits": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "segment": {
+      "type": "ai.segment.semantic",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "logits",
+            "port": "tensor"
+          }
+        },
+        "class": {
+          "const": 2
+        },
+        "reference": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "segment",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        }
+      }
+    },
+    "first": {
+      "type": "std.list.get",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "blobs",
+            "port": "blobs"
+          }
+        },
+        "index": {
+          "const": 0
+        }
+      }
+    },
+    "first_item": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "first",
+            "port": "item"
+          }
+        }
+      }
+    },
+    "first_blob": {
+      "type": "std.blob.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "first_item",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "first_centroid": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "first_blob",
+            "port": "centroid"
+          }
+        }
+      }
+    },
+    "second": {
+      "type": "std.list.get",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "blobs",
+            "port": "blobs"
+          }
+        },
+        "index": {
+          "const": 1
+        }
+      }
+    },
+    "second_item": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "second",
+            "port": "item"
+          }
+        }
+      }
+    },
+    "second_blob": {
+      "type": "std.blob.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "second_item",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "second_centroid": {
+      "type": "std.point2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "second_blob",
+            "port": "centroid"
+          }
+        }
+      }
+    },
+    "at_least": {
+      "type": "std.math.greater_or_equal",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "blobs",
+            "port": "count"
+          }
+        },
+        "b": {
+          "input": "expected"
+        }
+      }
+    },
+    "at_most": {
+      "type": "std.math.less_or_equal",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "blobs",
+            "port": "count"
+          }
+        },
+        "b": {
+          "input": "expected"
+        }
+      }
+    },
+    "ok": {
+      "type": "std.logic.and",
+      "type_version": 1,
+      "inputs": {
+        "a": {
+          "connection": {
+            "node": "at_least",
+            "port": "result"
+          }
+        },
+        "b": {
+          "connection": {
+            "node": "at_most",
+            "port": "result"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "node_types": [
+        "std.blob.fields",
+        "std.image.load",
+        "std.list.get",
+        "std.logic.and",
+        "std.math.greater_or_equal",
+        "std.math.less_or_equal",
+        "std.optional.require",
+        "std.point2d.fields",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset"
+      ],
+      "version": "0.3.0"
+    },
+    "openvision.ai": {
+      "node_types": [
+        "ai.infer",
+        "ai.model.load",
+        "ai.segment.semantic",
+        "ai.tensor_map.get",
+        "ai.tensor_map.single"
+      ],
+      "version": "0.1.0"
+    }
+  }
+}

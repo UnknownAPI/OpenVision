@@ -73,6 +73,148 @@ pub struct ResourceSummary {
     pub checksum: Option<String>,
     /// Facts for people, in a stable order (`template: 76×76 gray8`).
     pub details: BTreeMap<String, String>,
+    /// Facts with rows (a model's inputs and outputs, labels …), shown as
+    /// tables by any frontend without knowing the type (SDK 0.10).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<SummaryTable>>"))]
+    pub tables: Vec<SummaryTable>,
+}
+
+/// The most rows one [`SummaryTable`] keeps; a longer table says how many
+/// rows it had in `total_rows`.
+pub const MAX_SUMMARY_ROWS: usize = 2048;
+
+/// A table of a [`ResourceSummary`]: text cells, one row per item.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct SummaryTable {
+    pub title: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+    /// How many rows there were before [`MAX_SUMMARY_ROWS`] cut them.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub total_rows: u64,
+}
+
+impl SummaryTable {
+    /// A table of `rows`, at most [`MAX_SUMMARY_ROWS`] of them kept.
+    pub fn new(
+        title: impl Into<String>,
+        columns: &[&str],
+        rows: impl IntoIterator<Item = Vec<String>>,
+    ) -> Self {
+        let mut kept = Vec::new();
+        let mut total = 0u64;
+        for row in rows {
+            total += 1;
+            if kept.len() < MAX_SUMMARY_ROWS {
+                kept.push(row);
+            }
+        }
+        Self {
+            title: title.into(),
+            columns: columns.iter().map(|c| (*c).to_string()).collect(),
+            rows: kept,
+            total_rows: total,
+        }
+    }
+}
+
+/// What a source file must look like for a format to be created from it
+/// ([`ResourceSource`]) and the options it takes.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ResourceSourceDescription {
+    /// What source file names end with (`.onnx`); empty: any.
+    pub suffixes: Vec<String>,
+    pub description: String,
+    /// A JSON Schema (`"type": "object"`) of the options; frontends build
+    /// their form from it.
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+    pub options: serde_json::Value,
+    /// Named sets of options an extension offers (SDK 0.11): a starting
+    /// point a person sees in full and edits, never a hidden default.
+    pub presets: Vec<SourcePreset>,
+}
+
+// JSON from serde_json holds no NaN: equality is total.
+impl Eq for ResourceSourceDescription {}
+
+/// A named set of options for a [`ResourceSource`] (SDK 0.11): for example
+/// the verified preprocessing of a model family. Applying one fills the
+/// options; what is created records the options, not the preset.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct SourcePreset {
+    /// Stable within the format (`squeezenet_caffe`).
+    pub id: String,
+    pub name: String,
+    /// What it is for and where its values come from.
+    pub description: String,
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+    pub options: serde_json::Value,
+}
+
+impl SourcePreset {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        options: serde_json::Value,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            description: description.into(),
+            options,
+        }
+    }
+}
+
+/// What [`ResourceSource::starter`] is handed: the resource as the
+/// workflow will name it, and its value.
+pub struct StarterRequest<'a> {
+    /// The resource file's path relative to the workflow (`models/x.ovmodel.json`).
+    pub path: &'a str,
+    pub value: &'a Value,
+}
+
+/// What a [`ResourceSource`] is handed: the source file's name and bytes,
+/// the options, a bounded reader of plain-named files beside the source,
+/// and the inference backends (a model is described through one).
+pub struct SourceRequest<'a> {
+    pub file_name: &'a str,
+    pub bytes: Vec<u8>,
+    pub options: &'a serde_json::Value,
+    /// Reads a plain-named file beside the source; the host bounds what it
+    /// reads in total by the format's `max_bytes`.
+    pub companion: CompanionFiles,
+    pub backends: &'a crate::InferenceBackends,
+}
+
+/// A bounded reader of plain-named files beside a source file.
+pub type CompanionFiles = Arc<dyn Fn(&str) -> Result<Vec<u8>, ResourceError> + Send + Sync>;
+
+/// Creates a value of a format's type from a source file of another kind
+/// (a model file becoming a model resource, ADR 0057). Like a codec it
+/// never touches the file system: the host reads the source and the files
+/// it names, within the format's size bound, and writes the result with
+/// the format's codec. Must refuse what it cannot use rather than guess.
+pub trait ResourceSource: Send + Sync {
+    fn create(&self, request: &mut SourceRequest<'_>) -> Result<Value, ResourceError>;
+
+    /// A workflow (canonical JSON) that uses a resource of this format on
+    /// its own, to test it: for a model, preprocessing, inference and the
+    /// decoder its resource records (SDK 0.11). `None`: the format offers
+    /// none. It is an ordinary workflow the host validates and the person
+    /// saves and edits; it carries no permission.
+    fn starter(
+        &self,
+        request: &StarterRequest<'_>,
+    ) -> Option<Result<serde_json::Value, ResourceError>> {
+        let _ = request;
+        None
+    }
 }
 
 /// Turns values of one type into files and back. Implementations must be
@@ -108,6 +250,32 @@ pub trait ResourceCodec: Send + Sync {
 pub struct ResourceLoader {
     pub node: NodeTypeId,
     pub path: PortId,
+    /// Inputs of the loader that a reference fixes to what the file held
+    /// when it was referenced (a model's version and checksum), so that a
+    /// workflow keeps using exactly that resource (SDK 0.10, ADR 0057).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<ResourcePin>>"))]
+    pub pins: Vec<ResourcePin>,
+}
+
+/// An input of a loader fixed from a resource's summary: `from` is
+/// `checksum` (the summary's checksum) or a key of its details.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ResourcePin {
+    pub port: PortId,
+    pub from: String,
+}
+
+impl ResourcePin {
+    /// The value a summary gives the pinned input.
+    pub fn value(&self, summary: &ResourceSummary) -> Option<String> {
+        if self.from == "checksum" {
+            summary.checksum.clone()
+        } else {
+            summary.details.get(&self.from).cloned()
+        }
+    }
 }
 
 /// What the catalog says about a type's resource format.
@@ -127,6 +295,10 @@ pub struct ResourceFormat {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub loader: Option<ResourceLoader>,
+    /// The files a resource of this format can be created from (SDK 0.10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub source: Option<ResourceSourceDescription>,
 }
 
 /// A resource format as registered (`Registrar::register_resource_format`).
@@ -135,6 +307,8 @@ pub struct ResourceFormatDefinition {
     pub ty: TypeId,
     pub format: ResourceFormat,
     pub codec: Arc<dyn ResourceCodec>,
+    /// Creates values from source files, when the format has a source.
+    pub source: Option<Arc<dyn ResourceSource>>,
 }
 
 /// The default bound on the files of one resource: 256 MiB.
@@ -160,9 +334,23 @@ impl ResourceFormatDefinition {
                 description: description.into(),
                 max_bytes: DEFAULT_MAX_RESOURCE_BYTES,
                 loader: None,
+                source: None,
             },
             codec,
+            source: None,
         }
+    }
+
+    /// Lets resources of this format be created from source files
+    /// (`ov_engine::create_resource`).
+    pub fn with_source(
+        mut self,
+        description: ResourceSourceDescription,
+        source: Arc<dyn ResourceSource>,
+    ) -> Self {
+        self.format.source = Some(description);
+        self.source = Some(source);
+        self
     }
 
     pub fn with_max_bytes(mut self, max_bytes: u64) -> Self {
@@ -172,7 +360,23 @@ impl ResourceFormatDefinition {
 
     /// The node that loads such a file in a workflow, and its path input.
     pub fn with_loader(mut self, node: NodeTypeId, path: PortId) -> Self {
-        self.format.loader = Some(ResourceLoader { node, path });
+        self.format.loader = Some(ResourceLoader {
+            node,
+            path,
+            pins: Vec::new(),
+        });
+        self
+    }
+
+    /// An input of the loader that a reference fixes from the summary
+    /// (`checksum` or a details key); after [`Self::with_loader`].
+    pub fn with_pinned_input(mut self, port: PortId, from: impl Into<String>) -> Self {
+        if let Some(loader) = self.format.loader.as_mut() {
+            loader.pins.push(ResourcePin {
+                port,
+                from: from.into(),
+            });
+        }
         self
     }
 

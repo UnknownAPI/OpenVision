@@ -292,12 +292,17 @@ impl AgentService {
             "export_resource" => json(self.export_resource(&args)?),
             "plot_output" => json(self.plot_output(&args)?),
             "inspect_resource" => json(self.inspect_resource(&args)?),
+            "preview_resource" => json(self.preview_resource(&args)?),
+            "create_resource" => json(self.create_resource(&args)?),
+            "create_starter_workflow" => json(self.create_starter_workflow(&args)?),
+            "list_resource_formats" => json(self.list_resource_formats()),
             "reference_resource" => json(self.reference_resource(&args)?),
             "run_workflow" => json(self.run_workflow(&args, cancel)?),
             "run_tests" => json(self.run_tests(&args)?),
             "benchmark_workflow" => json(self.benchmark(&args, cancel)?),
             "get_image" => self.get_image(&args),
             "get_output" => json(self.get_output(&args)?),
+            "inspect_tensor" => json(self.inspect_tensor(&args)?),
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
             "create_geometry" => json(self.create_geometry(&args)?),
@@ -401,6 +406,7 @@ impl AgentService {
                     "operations": ov_engine::operations().len(),
                     "agent_tools": self.registry.agent_tools().count(),
                     "capabilities": self.registry.declared_capabilities().count(),
+                    "backends": self.registry.inference_backends().iter().count(),
                     "unavailable_capabilities": self
                         .registry
                         .declared_capabilities()
@@ -409,7 +415,7 @@ impl AgentService {
                 },
                 "extensions": extensions,
                 "node_categories": categories,
-                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities"],
+                "kinds": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities", "backends"],
             }),
         )
     }
@@ -523,10 +529,37 @@ impl AgentService {
                     extra: json!({"available": c.available, "node_types": c.node_types}),
                 })
                 .collect(),
+            // Discovery only: availability and devices as the backend reports
+            // them now; nothing is loaded or run.
+            "backends" => self
+                .registry
+                .inference_backends()
+                .reports()
+                .into_iter()
+                .map(|r| {
+                    let extension = r.description.id.split('.').next().unwrap_or_default().to_string();
+                    Entry {
+                        id: r.description.id.clone(),
+                        name: r.description.name.clone(),
+                        description: r.description.description.clone(),
+                        category: String::new(),
+                        extension,
+                        extra: json!({
+                            "version": r.description.version,
+                            "formats": r.description.formats,
+                            "element_types": r.description.element_types,
+                            "remote": r.description.remote,
+                            "limitations": r.description.limitations,
+                            "availability": r.availability,
+                            "devices": r.devices,
+                        }),
+                    }
+                })
+                .collect(),
             other => {
                 return Err(ToolError::invalid_arguments(format!(
                     "`{other}` is not a kind; use nodes, types, functions, operations, \
-                     extensions, agent_tools or capabilities"
+                     extensions, agent_tools, capabilities or backends"
                 )));
             }
         };
@@ -1012,8 +1045,7 @@ impl AgentService {
     }
 
     fn export_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
-        let node = NodeId::new(string(args, "node")?)
-            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let node = node_path(string(args, "node")?)?;
         let port = PortId::new(string(args, "port")?)
             .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
         // The main file under a root; its companions are written beside it.
@@ -1031,8 +1063,7 @@ impl AgentService {
     }
 
     fn plot_output(&mut self, args: &Args) -> Result<Value, ToolError> {
-        let node = NodeId::new(string(args, "node")?)
-            .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
+        let node = node_path(string(args, "node")?)?;
         let port = PortId::new(string(args, "port")?)
             .map_err(|e| ToolError::invalid_arguments(e.to_string()))?;
         let index = match args.get("index") {
@@ -1049,6 +1080,73 @@ impl AgentService {
         Ok(result(
             "plot_output",
             json!({"document": id, "node": node, "port": port, "index": index, "plot": plot}),
+        ))
+    }
+
+    fn list_resource_formats(&self) -> Value {
+        let formats: Vec<Value> = self
+            .registry
+            .resource_formats()
+            .map(|f| json!({"type": f.ty, "format": f.format}))
+            .collect();
+        result("list_resource_formats", json!({"formats": formats}))
+    }
+
+    fn resource_options(args: &Args) -> Result<Value, ToolError> {
+        match args.get("options") {
+            None | Some(Value::Null) => Ok(json!({})),
+            Some(v) if v.is_object() => Ok(v.clone()),
+            Some(_) => Err(ToolError::invalid_arguments("`options` must be an object")),
+        }
+    }
+
+    fn preview_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let format = string(args, "format")?;
+        let source = self.config.existing(string(args, "source")?)?;
+        let options = Self::resource_options(args)?;
+        let summary = ov_engine::preview_resource(&self.registry, format, &source, &options)
+            .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result(
+            "preview_resource",
+            json!({"format": format, "summary": summary}),
+        ))
+    }
+
+    fn create_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let source = self.config.existing(string(args, "source")?)?;
+        // The main file under a root; its companions are written beside it.
+        let target = self.config.writable(string(args, "path")?)?;
+        let options = Self::resource_options(args)?;
+        let overwrite = if optional_bool(args, "overwrite")? {
+            ov_engine::Overwrite::Replace
+        } else {
+            ov_engine::Overwrite::Refuse
+        };
+        let info =
+            ov_engine::create_resource(&self.registry, &source, &options, &target, overwrite)
+                .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result("create_resource", self.resource_json(&info)))
+    }
+
+    fn create_starter_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let resource = self.config.existing(string(args, "resource")?)?;
+        let path = string(args, "path")?;
+        if !path.ends_with(".ovflow.json") {
+            return Err(ToolError::invalid_arguments(
+                "a workflow file name ends in `.ovflow.json`",
+            ));
+        }
+        let target = self.config.writable(path)?;
+        let overwrite = if optional_bool(args, "overwrite")? {
+            ov_engine::Overwrite::Replace
+        } else {
+            ov_engine::Overwrite::Refuse
+        };
+        let written = ov_engine::create_starter(&self.registry, &resource, &target, overwrite)
+            .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result(
+            "create_starter_workflow",
+            json!({"path": written.display().to_string()}),
         ))
     }
 
@@ -1083,7 +1181,11 @@ impl AgentService {
                         "a workflow file name ends in `.ovflow.json`",
                     ));
                 }
-                Some(self.config.writable(path)?)
+                if optional_bool(args, "create_folders")? {
+                    Some(self.config.writable_creating(path)?)
+                } else {
+                    Some(self.config.writable(path)?)
+                }
             }
             None => None,
         };
@@ -1479,6 +1581,54 @@ impl AgentService {
         ))
     }
 
+    fn inspect_tensor(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = string(args, "node")?.to_owned();
+        let port = string(args, "port")?.to_owned();
+        let count = |name: &str, default: u64| match args.get(name) {
+            None | Some(Value::Null) => Ok(default),
+            Some(v) => v
+                .as_u64()
+                .ok_or_else(|| ToolError::new("invalid-arguments", format!("`{name}` is a count"))),
+        };
+        let offset = count("offset", 0)? as usize;
+        let limit = count("limit", 16)? as usize;
+        let index: Vec<usize> = match args.get("index") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(v) => decode(v, "index")?,
+        };
+        let (id, session) = self.document_ref(args)?;
+        let node_id = node_path(&node)?;
+        let port_id = PortId::new(&port)
+            .map_err(|_| ToolError::new("invalid-arguments", "`port` is an identifier"))?;
+        let window = session
+            .tensor_window(&node_id, &port_id, &index, offset, limit)
+            .map_err(|e| {
+                let view = ov_session::ErrorView::from(&e);
+                let code = view
+                    .diagnostics
+                    .first()
+                    .map(|d| d.code.to_string())
+                    .unwrap_or_else(|| "tensor-unavailable".into());
+                ToolError::new(&code, e.to_string())
+            })?;
+        let mut out = json!({"document": id, "node": node, "port": port, "window": window});
+        if let Some(side) = args.get("map").and_then(Value::as_u64) {
+            let map = session
+                .tensor_feature_map(&node_id, &port_id, &index, side as usize)
+                .map_err(|e| {
+                    let view = ov_session::ErrorView::from(&e);
+                    let code = view
+                        .diagnostics
+                        .first()
+                        .map(|d| d.code.to_string())
+                        .unwrap_or_else(|| "invalid-index".into());
+                    ToolError::new(&code, e.to_string())
+                })?;
+            out["feature_map"] = json!(map);
+        }
+        Ok(result("inspect_tensor", out))
+    }
+
     fn literal_and_type(&self, args: &Args) -> Result<(Type, Literal), ToolError> {
         let ty: Type = decode(args.get("type").unwrap_or(&Value::Null), "type")?;
         let literal: Literal = decode(args.get("literal").unwrap_or(&Value::Null), "literal")?;
@@ -1757,11 +1907,16 @@ impl AgentService {
             None | Some(Value::Null) => Vec::new(),
             Some(value) => decode(value, "samples")?,
         };
+        // Overrides decoded as for a run: the same precedence over the
+        // session's run inputs and the workflow's defaults.
+        let overrides = self.run_request(args, None)?;
         let request = ov_session::BatchRequest {
             input,
             verdict: interface("verdict")?,
             outcome: interface("outcome")?,
             samples,
+            inputs: overrides.inputs,
+            variables: overrides.variables,
         };
         let budget = self.budget(args)?;
         // Only the samples that run must be readable; check them all, as
@@ -2048,12 +2203,39 @@ fn edges_of(nodes: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
     edges
 }
 
+/// A node's path in a run: its id at the top level, inside subgraph runs
+/// the steps that lead there (`call/0/hole`: node, run index, …, node),
+/// as `run_workflow` lists them.
+fn node_path(path: &str) -> Result<String, ToolError> {
+    let parts: Vec<&str> = path.split('/').collect();
+    let valid = parts.len() % 2 == 1
+        && parts.iter().enumerate().all(|(i, part)| {
+            if i % 2 == 0 {
+                NodeId::new(*part).is_ok()
+            } else {
+                part.parse::<u32>().is_ok()
+            }
+        });
+    if valid {
+        Ok(path.to_owned())
+    } else {
+        Err(ToolError::invalid_arguments(format!(
+            "`{path}` is no node path: a node id, or inside subgraph runs `call/0/node`"
+        )))
+    }
+}
+
 fn images_in(run: &RunView) -> Vec<ImageInfo> {
     run.node_outputs
         .values()
         .chain(run.nested_outputs.values())
         .flatten()
-        .filter_map(|o| o.image.clone())
+        .flat_map(|o| {
+            o.image
+                .iter()
+                .chain(o.images.iter().map(|i| &i.image))
+                .cloned()
+        })
         .collect()
 }
 
@@ -2071,6 +2253,21 @@ fn images_of(run: &RunView) -> Vec<Value> {
                     "node": node, "port": output.port, "image": info.handle.0,
                     "width": info.width, "height": info.height, "format": info.format,
                     "frame": info.frame, "source": info.source,
+                }));
+            }
+            // Images inside optional, list and struct values (D3), with
+            // their typed path in the value.
+            for item in &output.images {
+                let info = &item.image;
+                found.push(json!({
+                    "node": node, "port": output.port, "path": item.path,
+                    "image": info.handle.0, "width": info.width, "height": info.height,
+                    "format": info.format, "frame": info.frame, "source": info.source,
+                }));
+            }
+            if output.images_omitted > 0 {
+                found.push(json!({
+                    "node": node, "port": output.port, "omitted": output.images_omitted,
                 }));
             }
         }

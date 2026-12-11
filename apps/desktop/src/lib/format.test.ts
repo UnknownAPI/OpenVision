@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileName, formatDuration, formatLiteral, formatValue, isLiteralType, parseLiteral, shortType, typeColor } from './format';
+import { fileName, formatDuration, frameText, formatLiteral, formatValue, isLiteralType, parseLiteral, shortType, typeColor } from './format';
 import { centered, fit, samplePixel, toImage, zoomAt, MAX_SCALE } from './viewer/transform';
 
 describe('parseLiteral', () => {
@@ -45,6 +45,12 @@ describe('formatting', () => {
     expect(formatLiteral('a')).toBe('"a"');
     expect(formatLiteral(false)).toBe('false');
     expect(formatValue(0.6875)).toBe('0.6875');
+    expect(
+      formatValue({ type: 'core.tensor', element: 'f32', shape: [1, 3, 2, 2], bytes: 48, preview: [0.5, null, 2] }),
+    ).toBe('tensor f32 [1, 3, 2, 2] [0.5, NaN, 2, …]');
+    expect(formatValue({ type: 'core.tensor', element: 'u8', shape: [2], bytes: 2, device: 'cuda:0', preview: [] })).toBe(
+      'tensor u8 [2] on cuda:0',
+    );
     expect(formatValue(1 / 3)).toBe('0.33333333');
     expect(formatValue({ type: 'core.image', width: 4, height: 4, format: 'gray8', frame: 'image', origin_x: 0, origin_y: 0 })).toBe(
       'image 4×4 gray8 in image',
@@ -125,5 +131,12 @@ describe('image viewer geometry', () => {
     };
     expect(samplePixel(preview, 1, 0)).toEqual({ x: 4, y: 0, rgba: [9, 8, 7, 255] });
     expect(samplePixel(preview, 2, 0)).toBeNull();
+  });
+});
+
+describe('frameText', () => {
+  it('separates the frame from its origin (showcase D5)', () => {
+    expect(frameText({ frame: 'board', origin_x: 0, origin_y: 0 })).toBe('frame board');
+    expect(frameText({ frame: 'board', origin_x: -500, origin_y: -380 })).toBe('frame board at (-500, -380)');
   });
 });

@@ -1,0 +1,26 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "tensor_preprocessing.ovflow.json",
+  "cases": [
+    {
+      "name": "the sample becomes a [1, 3, 4, 4] tensor whose channel means are known",
+      "inputs": { "image_path": "sample.ppm" },
+      "expect": {
+        "tensor_shape": { "equals": [1, 3, 4, 4] },
+        "red_mean": { "approx": { "value": -0.32107843137254904, "tolerance": 1e-6 } },
+        "green_mean": { "approx": { "value": -0.44607843137254904, "tolerance": 1e-6 } },
+        "brightest_channel": { "equals": 0.0 }
+      }
+    },
+    {
+      "name": "a missing image is an invalid run, not a tensor of zeros",
+      "inputs": { "image_path": "missing.ppm" },
+      "status": "failed",
+      "expect": {
+        "pixels": "invalid",
+        "red_mean": "invalid"
+      }
+    }
+  ]
+}

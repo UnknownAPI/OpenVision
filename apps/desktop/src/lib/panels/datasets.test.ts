@@ -139,6 +139,9 @@ describe('the dataset panel', () => {
     expect(counts).toContain('1 invalid');
     // A defective part accepted is an escape: shown, never written back.
     expect(counts).toContain('1 disagree with expected');
+    // Against the labels, as `ov batch` and MCP report it (`by_expected`).
+    expect(screen.getByTestId('batch-expected-good').textContent).toContain('1 accepted');
+    expect(screen.getByTestId('batch-expected-defective').textContent).toContain('1 accepted');
     expect(within(screen.getByTestId('outcome-s000002')).getByText('invalid')).toBeTruthy();
     expect(screen.getByTestId('outcome-s000002').textContent).toContain('localization-failed');
     expect(screen.getByTestId('outcome-s000001').textContent).toContain('≠ expected');

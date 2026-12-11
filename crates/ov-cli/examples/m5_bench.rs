@@ -207,6 +207,8 @@ fn main() {
         verdict: Some(InterfaceId::new("pass").unwrap()),
         outcome: None,
         samples: Vec::new(),
+        inputs: Default::default(),
+        variables: Default::default(),
     };
     let folder = ov_session::dataset_folder(&dataset_path);
     let samples = dataset.samples.len();

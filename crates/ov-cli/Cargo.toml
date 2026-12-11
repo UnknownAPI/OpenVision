@@ -13,6 +13,9 @@ path = "src/main.rs"
 [features]
 # OpenCV-backed nodes (needs OpenCV and libclang to build; docs/opencv.md).
 opencv = ["ov-opencv/native"]
+# ONNX Runtime inference (loaded at run time; nothing native at build time;
+# docs/onnxruntime.md, ADR 0048).
+onnx = ["ov-onnx/runtime"]
 
 [dependencies]
 ov-core.workspace = true
@@ -22,6 +25,8 @@ ov-std.workspace = true
 ov-ext-example.workspace = true
 ov-opencv.workspace = true
 ov-codes.workspace = true
+ov-ai.workspace = true
+ov-onnx.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

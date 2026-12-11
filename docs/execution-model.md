@@ -217,7 +217,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-pattern-file` | invalid_input | `std.pattern.load` | the model file is not an `openvision.pattern` file of a version this build reads, or its template or mask files are missing or malformed |
 | `checksum-mismatch` | invalid_input | `std.pattern.load`, resource export, import and inspection | the model's content does not give the checksum recorded in its file |
 
-Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_resource`, `reference_resource`, the desktop's Save as file and Use a saved file; a loader node reports them as its error code):
+Resource files (ADR 0042, ADR 0057; `ov resource …`, MCP `export_resource`, `inspect_resource`, `reference_resource`, `preview_resource`, `create_resource`, the desktop's Save as file, Use a saved file and Resources panel; a loader node reports them as its error code):
 
 | Code | Where | Meaning |
 | --- | --- | --- |
@@ -239,6 +239,20 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `no-resource-loader` | reference | the format names no node that loads its files |
 | `invalid-pattern-model` | export | a pattern model whose fields are inconsistent |
 | `invalid-tolerance-file` | `example.tolerance.load` | the example extension's tolerance file is malformed |
+| `no-resource-source` | create, preview | the format cannot be created from another file |
+| `wrong-source-file` | create, preview | the source file's name does not end with one of the format's source suffixes |
+| `invalid-resource-options` | create, preview | the options are not a JSON object, or a field is not what the format's options schema says |
+| `extension-panicked` | create, preview | the format's source panicked (contained; nothing is written) |
+| `not-a-resource-loader` | replace | the node is a structured operation, not a loader |
+| `wrong-resource-format` | replace | the new file is of a format the node does not load |
+| `invalid-model-id`, `invalid-model-version`, `invalid-model-task`, `invalid-configuration` | create (`openvision.model`), `ai.model.describe` | the model's id, version, task or pre/postprocessing configuration is not valid |
+| `invalid-callout` | create (`example.tolerance`) | the example extension's source line is not a callout like `12.5 +0.1 -0.05` |
+| `invalid-preprocessing`, `invalid-postprocessing` | create (`openvision.model`), `ai.model.describe` | the recorded preprocessing or postprocessing has an unknown field, a value out of range, or names an input or output the model does not have (ADR 0058) |
+| `no-starter` | starter | the resource's format offers no starter workflow |
+| `no-preprocessing`, `no-postprocessing` | starter (`openvision.model`), `ai.preprocess` | the model resource records no preprocessing, or no decoder to try it with |
+| `invalid-starter` | starter | the starter workflow does not parse or compile against the registry (nothing is written) |
+| `workflow-exists` | starter | the workflow file exists and replacing it was not asked for |
+| `unknown-preset` | `ov resource create --preset` | the format's source has no preset of that id |
 
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |
@@ -253,7 +267,7 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `raster-overlay-limit` | (problem of a raster overlay, not an error) | session presenting a run | more raster overlays than a run stores (32, 256 MiB); the raster is listed without handles (ADR 0033) |
 | `invalid-calibration` | invalid_input | `std.image.calibrate`; (session) `image_calibration` | the calibration has no identity or no positive finite size |
 | `unsupported-format` | invalid_input | `std.image.to_grayscale`, `example.invert`, `std.segment.*` | the node needs 8-bit channels and received a `gray16`, `gray32s` or `gray32f` image; a segmentation node received a mask that is not gray8, a label image that is not integer, or a multi-channel intensity image |
-| `unsupported-interpolation` | invalid_input | `std.image.resize`, `std.image.rotate`, other resampling nodes | bilinear interpolation of a `gray32s` image (a label map) would invent labels; use nearest |
+| `unsupported-interpolation` | invalid_input | `std.image.resize`, `std.image.rotate`, other resampling nodes | bilinear or area interpolation of a `gray32s` image (a label map) would invent labels, use nearest; area interpolation of anything but a resize or letterbox (a rotation, a mapping into a frame) |
 | `images-not-registered`, `no-frame-relationship`, `invalid-pixel-mapping` | (session) | `relate_images` | two images have no known spatial relation, or a pixel mapping is not invertible (ADR 0032) |
 | `ambiguous-placement` | (session) | `relate_images` | several poses of the last run (matches) relate the two images differently; the candidates are listed, one is chosen with `through` |
 | `unknown-placement` | (session) | `relate_images` with `through` | the last run has no pose at that node, port and index |
@@ -261,6 +275,48 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `invalid-placement` | (session) | `relate_images` with `through` | the chosen pose is not finite or its scale is not positive |
 | `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
 | `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |
+| `rank-too-large`, `tensor-too-large` | invalid_input | tensor construction (`ov_core::Tensor`, every `std.tensor.*` node that builds one) | more than 16 axes, or more than 4 GiB of elements (ADR 0046) |
+| `shape-mismatch` | invalid_input | `std.tensor.from_values`/`from_integers`, `concatenate`, `stack`, `normalize` | the number of values does not fit the shape, or shapes differ outside the joined axis, or a per-axis list has the wrong length |
+| `out-of-bounds`, `invalid-axis`, `invalid-index`, `invalid-reshape`, `invalid-broadcast` | invalid_input | tensor views and `std.tensor.*` shape nodes | a view would reach outside its buffer; an axis or index does not exist; the shape cannot hold the elements; shapes do not broadcast (both named) |
+| `element-type-mismatch` | invalid_input | `std.tensor.elementwise`, `compare`, `select`, `concatenate` | two tensors of different element types: nothing is promoted, cast first |
+| `unsupported-element-type` | invalid_input | tensor nodes (an operation not defined for bool or integers: softmax, sigmoid, normalise …), `.npy` export of bf16, `.npy` files of other types | the element type has no meaning for the operation or the file |
+| `integer-overflow`, `division-by-zero` | invalid_input | `std.tensor.elementwise`, `abs`, `reduce` (sums) | integer arithmetic is checked, never wrapped |
+| `out-of-range` | invalid_input | `std.tensor.cast` (without Saturate), `from_values`, `from_integers`, `full`, `quantize` (NaN) | a value does not fit the target element type; NaN has no integer value |
+| `empty-reduction`, `invalid-k`, `invalid-split`, `invalid-shape` | invalid_input | `std.tensor.reduce` (min/max of nothing), `argmax`/`argmin`, `top_k`, `split`, construction nodes | the result is undefined, K exceeds the axis, sizes do not add up, a dimension is negative |
+| `too-many-elements` | invalid_input | `std.tensor.to_list` | more elements than the limit: tensors are not turned into long lists by accident |
+| `unsupported-conversion` | invalid_input | `std.tensor.to_image` | no pixel format holds the element type and channel count exactly |
+| `not-on-host`, `device-error` | invalid_input | tensor element access, device buffers | the elements live on a backend's device; copying them failed |
+| `invalid-quantization`, `invalid-tensor-placement` | invalid_input | `std.tensor.quantize`/`dequantize`, `Tensor::with_quantization`/`with_placement` | scale not positive and finite, zero point outside the type; placement axes not two distinct axes |
+| `tensor-unavailable` | invalid_input | `Session::tensor_window`, MCP `inspect_tensor`, the desktop's tensor window | the output is not a tensor of the last run (no run, another type, not kept) (ADR 0056) |
+| `not-a-tensor`, `file-unreadable` | — (CLI) | `ov tensor` | the resource file holds another type; the file cannot be read |
+| `invalid-npy`, `invalid-tensor-file`, `tensor-not-found` | invalid_input / io | `core.tensor.load`, `Tensor::from_npy`, resource inspection | a malformed `.npy` or `*.ovtensor.json` file, or none |
+| `unknown-backend`, `no-backend-for-format`, `backend-unavailable` | invalid_input | `ai.infer`, `ai.model.inspect`, `ai.model.load` (format from the suffix) | the named backend is not registered; no registered backend reads the model's format; the backend (or every backend for the format) reports itself unavailable, with its reason (ADR 0047) |
+| `device-unsupported-model` | invalid_input | `ai.infer` | the model cannot run with every node on the chosen non-CPU device, and falling back to the CPU is disabled for such sessions; `prefer` and `automatic` then run it on the CPU and say why (ADR 0060) |
+| `device-unavailable` | invalid_input | `ai.infer` | the device policy cannot be met: the device or provider does not exist or is not usable now. Only the `prefer` and `automatic` policies fall back, to the CPU, and say why in `fallback` (ADR 0055) |
+| `remote-not-permitted`, `remote-unavailable`, `remote-timeout`, `remote-refused`, `remote-failed`, `remote-model-unknown`, `remote-request-too-large`, `remote-response-too-large`, `remote-malformed`, `remote-version` | invalid_input | a remote backend (`ov_core::inference::remote`) | no data-sharing acknowledgement; the transport could not connect, timed out or was refused; the server answered with an error; the server does not hold the model (models are never uploaded); a size limit; a message that is not the contract's or of another version. Nothing selects another backend after any of them (ADR 0055) |
+| `model-not-found`, `model-unreadable`, `model-too-large` | io / invalid_input | `ai.model.load` | the model file is missing, not a readable regular file, or larger than 2 GiB |
+| `external-data-refused` | invalid_input | model reading and backends (`ModelArtifact::companion`) | a model asked for a file outside its folder (a directory, `..`, an absolute path), or through a symbolic link |
+| `invalid-model`, `unsupported-model`, `unsupported-operator` | invalid_input | backends through `ai.model.inspect` and `ai.infer` | the model file is malformed; it is not one the backend runs, or uses a type tensors cannot hold; it uses an operation the backend does not have |
+| `runtime-defect` | invalid_input | `openvision.onnx` through `ai.infer` | the model uses an operator the loaded ONNX Runtime computed wrongly in the backend's self-check (pooling operators, M6.5-M): the model is refused instead of giving wrong results that look valid (docs/onnxruntime.md, known issues) |
+| `invalid-option` | invalid_input | `openvision.onnx` through `ai.infer` | a backend session option has a value the backend does not know (`optimization`: disable, basic, extended, layout or all) |
+| `missing-model-input`, `unexpected-input`, `input-mismatch` | invalid_input | `ai.infer` (`ModelSchema::check_inputs`) | an input of the model is not given; a tensor the model has no input for; an element type, rank, fixed or symbolic dimension does not match |
+| `unexpected-output` | invalid_input | `ai.infer` (`ModelSchema::check_outputs`) | the backend returned something other than the model declares |
+| `inference-failed`, `out-of-memory`, `backend-panicked` | invalid_input | backends | the runtime failed; a device ran out of memory; a backend panicked during discovery or inspection (contained) |
+| `missing-tensor`, `duplicate-name`, `invalid-options` | invalid_input | `ai.tensor_map.*`, `ai.infer` | no tensor of that name; a name given twice; a negative thread count |
+| `model-not-described` | (resource) | export of an `ai.model` | a model is saved only with an identity: describe it first (ADR 0049) |
+| `invalid-model-id`, `invalid-model-version`, `invalid-configuration` | invalid_input | `ai.model.describe` | the id is not lowercase dotted words; the version is empty or has spaces; pre- or postprocessing is not a JSON object |
+| `model-version-mismatch` | invalid_input | `ai.model.open` | the file holds another version or checksum than the workflow names; an upgrade is an explicit edit |
+| `model-schema-changed` | invalid_input | `ai.infer` | the backend reads the model with other inputs or outputs than were recorded when it was described |
+| `invalid-model-file` | (resource) | `ai.model.open`, resource inspection | a malformed `*.ovmodel.json` |
+| `invalid-size` | invalid_input | `std.image.pad`, `std.image.center_crop` | a margin outside 0–65536, a result above 65536 pixels, or a crop larger than the image (ADR 0050) |
+| `invalid-box`, `invalid-pixel-mapping` | invalid_input | `ai.boxes.to_frame`, `ai.points.to_frame`, `ai.grid.to_image` | a box with a non-finite coordinate; a reference image whose pixels do not map invertibly into its frame |
+| `label-mismatch`, `invalid-activation`, `invalid-class` | invalid_input | `ai.classify`, `ai.detect` | labels and classes differ in number; softmax asked for one score per box; a class index that is negative or fractional (ADR 0051) |
+| `overlapping-instances`, `invalid-label` | invalid_input | `ai.instances.flatten` (policy `reject`), `ai.segment.semantic` | two instance masks cover one pixel; the unassigned label does not fit in i32 (ADR 0052) |
+| `invalid-shape`, `shape-mismatch`, `invalid-box` | invalid_input | `ai.segment.box_masks` | box masks are not `[N, 1, M, M]` or `[N, M, M]`; boxes, masks, scores or classes differ in number; a box corner is not finite (ADR 0052) |
+| `empty-inspection` | invalid_input | `ai.anomaly.decode` | the inspection mask leaves no cell, or every inspected value is NaN (ADR 0053) |
+| `incompatible-embeddings` | invalid_input | `ai.embedding.compare`, `ai.embedding.nearest` | embeddings of different models or dimensions; a matching length is not enough (ADR 0054) |
+| `label-mismatch`, `invalid-class` | invalid_input | `ai.keypoints.decode`, `ai.embedding.nearest`, `ai.ocr.ctc_decode` | names or labels differ in number from keypoints or references; an alphabet that does not match the classes; a blank index outside the classes (ADR 0054) |
+| `invalid-shape`, `invalid-scores`, `label-mismatch` | invalid_input | `example.decode.margin` (example extension) | the scores are not a `[N]` or `[1, N]` vector or are empty; a score is not finite; labels and scores differ in number |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

@@ -21,22 +21,37 @@
 //! says whether the verdict (or outcome) agrees with it; the expectation
 //! itself is never changed by a run. Counts are kept per outcome, and the
 //! report holds expected against found outcomes.
+//!
+//! Agreement with an expected good/defective classification is one rule
+//! for verdicts and outcomes: a verdict accepts or rejects; an outcome
+//! accepts or rejects when its definition's `acceptance` says so, and
+//! otherwise (rework, review, undecided) decides nothing and is not
+//! counted as agreeing or disagreeing. `by_expected` keeps every result
+//! apart against the expected class, unknown, manual review and invalid
+//! included.
+//!
+//! Inputs other than the sample's path can be given for the whole batch
+//! ([`BatchRequest::inputs`]): they take precedence over the session's run
+//! inputs, which take precedence over the workflow's defaults. The
+//! sample's path always comes from the dataset.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ov_core::{CancellationToken, InterfaceId, Value, core_types};
+use ov_core::{CancellationToken, InterfaceId, Literal, Value, VariableId, core_types};
 use ov_engine::{Budget, Executor, RunOptions, RunStatus, TraceOptions, Validity};
 use serde::{Deserialize, Serialize};
 
-use crate::dataset::{Dataset, Expected, OutcomeDefinition, SampleId};
+use crate::dataset::{Acceptance, Dataset, Expected, OutcomeDefinition, SampleId};
 use crate::session::{RunRequest, Session, SessionError};
 
 pub const BATCH_SCHEMA: &str = "openvision.batch";
 /// 2: outcome classification (`outcome`, `classification`, `by_outcome`,
 /// `confusion`); `verdict` is absent when the batch classifies by outcome.
-pub const BATCH_SCHEMA_VERSION: u32 = 2;
+/// 3: `by_expected`; outcomes agree by their acceptance; input and
+/// variable overrides (`inputs`, `variables`).
+pub const BATCH_SCHEMA_VERSION: u32 = 3;
 
 /// What to run a batch on.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -57,6 +72,22 @@ pub struct BatchRequest {
     /// The samples, in the order they run; empty: every sample.
     #[serde(default)]
     pub samples: Vec<SampleId>,
+    /// Workflow inputs for every sample, decoded against their declared
+    /// types: they take precedence over the session's run inputs and the
+    /// workflow's defaults. Never the sample input.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<InterfaceId, Literal>>", optional)
+    )]
+    pub inputs: BTreeMap<InterfaceId, Literal>,
+    /// Configuration variables for every sample, as for a run.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<VariableId, Literal>>", optional)
+    )]
+    pub variables: BTreeMap<VariableId, Literal>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -101,9 +132,16 @@ pub struct SampleResult {
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+/// Samples per execution status. `accepted` and `rejected` count
+/// verdicts and stay 0 in a batch by outcome, where every completed run is
+/// `classified`; how outcomes accept or reject is in `by_outcome`,
+/// `Agreement` and `BatchReport::by_expected`.
 pub struct BatchCounts {
+    /// Verdict `true` (batch by verdict only).
     pub accepted: u32,
+    /// Verdict `false` (batch by verdict only).
     pub rejected: u32,
+    /// Completed runs of a batch by outcome, whatever the outcome.
     pub classified: u32,
     pub invalid: u32,
     pub cancelled: u32,
@@ -112,7 +150,10 @@ pub struct BatchCounts {
 }
 
 /// Verdicts against expected classifications; samples without one, and
-/// invalid or cancelled ones, are not counted here.
+/// invalid or cancelled ones, are not counted here. In a batch by outcome,
+/// an outcome counts as accepted or rejected by its `acceptance`; rework,
+/// review and undecided outcomes are not counted here (see
+/// `BatchReport::by_expected`).
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Agreement {
@@ -147,6 +188,23 @@ pub struct BatchReport {
     /// Classified samples with an expected outcome: expected id, then the
     /// id found, then how many.
     pub confusion: BTreeMap<String, BTreeMap<String, u32>>,
+    /// Samples with an expected classification: `good` or `defective`,
+    /// then what the batch found (`accepted`, `rejected`, an outcome id,
+    /// or `invalid`), then how many. Cancelled samples are left out.
+    pub by_expected: BTreeMap<String, BTreeMap<String, u32>>,
+    /// The input overrides the batch ran with.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<InterfaceId, Literal>>", optional)
+    )]
+    pub inputs: BTreeMap<InterfaceId, Literal>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<VariableId, Literal>>", optional)
+    )]
+    pub variables: BTreeMap<VariableId, Literal>,
     pub duration_ms: f64,
 }
 
@@ -170,6 +228,8 @@ pub struct BatchJob {
     dataset: String,
     workflow: String,
     samples: Vec<Planned>,
+    inputs: BTreeMap<InterfaceId, Literal>,
+    variables: BTreeMap<VariableId, Literal>,
 }
 
 /// A sample a batch will run.
@@ -268,6 +328,13 @@ impl Session {
                 }
             },
         };
+        if request.inputs.contains_key(&request.input) {
+            return Err(SessionError::RunInput {
+                id: request.input.clone(),
+                message: "a batch gives this input each sample's path; it cannot be overridden"
+                    .into(),
+            });
+        }
         let chosen: Vec<SampleId> = if request.samples.is_empty() {
             dataset.samples.iter().map(|s| s.id.clone()).collect()
         } else {
@@ -288,6 +355,8 @@ impl Session {
         // One ordinary run preparation: the same compiled plan, inputs,
         // variables, resources and base directory as a run of the editor.
         let (executor, mut fixed, mut options) = self.prepare_run(&RunRequest {
+            inputs: request.inputs.clone(),
+            variables: request.variables.clone(),
             budget,
             ..Default::default()
         })?;
@@ -307,6 +376,8 @@ impl Session {
             dataset: dataset.name.clone(),
             workflow: name,
             samples,
+            inputs: request.inputs.clone(),
+            variables: request.variables.clone(),
         })
     }
 }
@@ -353,7 +424,27 @@ impl BatchJob {
         let mut counts = BatchCounts::default();
         let mut agreement = Agreement::default();
         let mut confusion: BTreeMap<String, BTreeMap<String, u32>> = BTreeMap::new();
+        let mut by_expected: BTreeMap<String, BTreeMap<String, u32>> = BTreeMap::new();
         for result in &results {
+            let class = match result.expected {
+                Expected::Good => Some("good"),
+                Expected::Defective => Some("defective"),
+                Expected::Unknown => None,
+            };
+            let found = match result.outcome {
+                Outcome::Accepted => Some("accepted"),
+                Outcome::Rejected => Some("rejected"),
+                Outcome::Classified => result.classification.as_deref(),
+                Outcome::Invalid => Some("invalid"),
+                Outcome::Cancelled => None,
+            };
+            if let (Some(class), Some(found)) = (class, found) {
+                *by_expected
+                    .entry(class.to_owned())
+                    .or_default()
+                    .entry(found.to_owned())
+                    .or_default() += 1;
+            }
             if let (Some(found), Outcome::Classified) = (&result.classification, result.outcome) {
                 *counts.by_outcome.entry(found.clone()).or_default() += 1;
                 if let Some(expected) = &result.expected_outcome {
@@ -371,11 +462,22 @@ impl BatchJob {
                 Outcome::Invalid => counts.invalid += 1,
                 Outcome::Cancelled => counts.cancelled += 1,
             }
-            match (result.expected, result.outcome) {
-                (Expected::Good, Outcome::Accepted) => agreement.good_accepted += 1,
-                (Expected::Good, Outcome::Rejected) => agreement.good_rejected += 1,
-                (Expected::Defective, Outcome::Accepted) => agreement.defective_accepted += 1,
-                (Expected::Defective, Outcome::Rejected) => agreement.defective_rejected += 1,
+            let decision = match result.outcome {
+                Outcome::Classified => result
+                    .classification
+                    .as_deref()
+                    .and_then(|id| decision(&self.outcomes, id)),
+                other => Some(other),
+            };
+            match (result.expected, decision) {
+                (Expected::Good, Some(Outcome::Accepted)) => agreement.good_accepted += 1,
+                (Expected::Good, Some(Outcome::Rejected)) => agreement.good_rejected += 1,
+                (Expected::Defective, Some(Outcome::Accepted)) => {
+                    agreement.defective_accepted += 1;
+                }
+                (Expected::Defective, Some(Outcome::Rejected)) => {
+                    agreement.defective_rejected += 1;
+                }
                 _ => {}
             }
         }
@@ -392,6 +494,9 @@ impl BatchJob {
             counts,
             agreement,
             confusion,
+            by_expected,
+            inputs: self.inputs,
+            variables: self.variables,
             duration_ms: started.elapsed().as_secs_f64() * 1000.0,
         }
     }
@@ -407,11 +512,24 @@ impl BatchJob {
         let path = path.as_path();
         let started = Instant::now();
         let classifying = self.outcome.is_some();
+        let outcomes = self.outcomes.clone();
         let finish_classified =
             |outcome: Outcome, reason: Option<String>, found: Option<String>| {
                 let agrees = if classifying {
-                    match (&expected_outcome, &found) {
-                        (Some(wanted), Some(found)) => Some(wanted == found),
+                    match (&expected_outcome, &found, expected) {
+                        (Some(wanted), Some(found), _) => Some(wanted == found),
+                        // Without an expected outcome, an outcome that
+                        // accepts or rejects is compared with the expected
+                        // class; one that decides nothing is not.
+                        (None, Some(found), Expected::Good | Expected::Defective) => {
+                            decision(&outcomes, found).map(|d| {
+                                d == if expected == Expected::Good {
+                                    Outcome::Accepted
+                                } else {
+                                    Outcome::Rejected
+                                }
+                            })
+                        }
                         _ => None,
                     }
                 } else {
@@ -509,5 +627,16 @@ impl BatchJob {
                 }),
             ),
         }
+    }
+}
+
+/// What outcome `id` decides about a part: accepted or rejected by its
+/// definition's acceptance; `None` for rework, review, undecided or an
+/// outcome the dataset does not define.
+fn decision(outcomes: &[OutcomeDefinition], id: &str) -> Option<Outcome> {
+    match outcomes.iter().find(|o| o.id == id)?.acceptance {
+        Acceptance::Accept => Some(Outcome::Accepted),
+        Acceptance::Reject => Some(Outcome::Rejected),
+        Acceptance::Rework | Acceptance::Review | Acceptance::Undecided => None,
     }
 }

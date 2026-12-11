@@ -1,0 +1,116 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Import Model",
+  "description": "Reads a model file and gives it an identity, version, task, labels, licence and provenance (ADR 0049). Export the `model` output with `ov resource export` to make a model resource.",
+  "inputs": {
+    "model_path": {
+      "type": "core.string",
+      "description": "The model file to import.",
+      "default": "affine.exmodel.json"
+    },
+    "version": {
+      "type": "core.string",
+      "description": "The version to record.",
+      "default": "1.0.0"
+    }
+  },
+  "outputs": {
+    "model": {
+      "type": "ai.model",
+      "description": "The described model.",
+      "source": {
+        "node": "describe",
+        "port": "model"
+      }
+    },
+    "id": {
+      "type": "core.string",
+      "description": "Its id.",
+      "source": {
+        "node": "info",
+        "port": "id"
+      }
+    },
+    "sha256": {
+      "type": "core.string",
+      "description": "Its checksum.",
+      "source": {
+        "node": "info",
+        "port": "sha256"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        }
+      }
+    },
+    "describe": {
+      "type": "ai.model.describe",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "load",
+            "port": "model"
+          }
+        },
+        "id": {
+          "const": "example.affine"
+        },
+        "version": {
+          "input": "version"
+        },
+        "name": {
+          "const": "Affine sum (reference program)"
+        },
+        "description": {
+          "const": "y = x * scale + bias, total = sum of y per row: a program of the example reference backend, not a neural network."
+        },
+        "task": {
+          "const": "custom"
+        },
+        "licence": {
+          "const": "Apache-2.0"
+        },
+        "source": {
+          "const": "OpenVision examples/inference"
+        },
+        "author": {
+          "const": "OpenVision"
+        },
+        "created": {
+          "const": "2026-12-11"
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "describe",
+            "port": "model"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "node_types": [
+        "ai.model.describe",
+        "ai.model.info",
+        "ai.model.load"
+      ],
+      "version": "0.1.0"
+    }
+  }
+}

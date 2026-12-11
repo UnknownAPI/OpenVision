@@ -51,6 +51,10 @@ jobs:
           cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
           cargo run -p ov-cli -- test examples/precision-measurement/precision_measurement.ovtest.json
           cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
+          cargo run -p ov-cli -- test examples/tensors/tensor_preprocessing.ovtest.json
+          cargo run -p ov-cli -- test examples/inference/reference_inference.ovtest.json
+          cargo run -p ov-cli -- test examples/inference/use_model.ovtest.json
+          cargo run -p ov-cli -- test examples/preprocessing/letterbox_boxes.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
@@ -307,6 +311,128 @@ jobs:
   # Type checking, unit and component tests and the production bundle of the
   # frontend. Needs no Rust: the tests run on fixtures that the headless job
   # proves identical to real backend output.
+  # ONNX Runtime (ADR 0048): the official archive pinned and checksummed in
+  # native/onnxruntime/manifest.json, cached by the manifest's hash, loaded
+  # at run time. Nothing native is linked.
+  onnx:
+    name: ONNX Runtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cached ONNX Runtime archive
+        id: ort-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
+      - name: Fetch and verify the pinned ONNX Runtime
+        run: bash native/onnxruntime/fetch.sh
+      - name: Keep the archive
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: ${{ steps.ort-cache.outputs.cache-primary-key }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: onnx
+      - name: Clippy with ONNX Runtime
+        run: cargo clippy -p ov-onnx -p ov-cli -p ov-mcp --all-targets --features ov-onnx/runtime,ov-cli/onnx,ov-mcp/onnx -- -D warnings
+      - name: Tests with ONNX Runtime
+        run: |
+          . native/onnxruntime/env.sh
+          test -n "$ORT_DYLIB_PATH"
+          cargo test -p ov-onnx -p ov-ai -p ov-cli -p ov-mcp --features ov-onnx/runtime,ov-cli/onnx,ov-mcp/onnx
+      - name: ONNX example suite
+        run: |
+          . native/onnxruntime/env.sh
+          cargo run -p ov-cli --features onnx -- backends
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/onnx_inference.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/classify_brightness.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/detect_parts.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/segment_parts.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/inspect_anomalies.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/locate_marks.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/match_parts.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/onnx-inference/compare_precision.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/hybrid-ai/ai_localized_measurement.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/extension-decoder/decide_by_margin.ovtest.json
+
+  # The ONNX desktop scenarios (`pnpm e2e:onnx`, ADR 0057, ADR 0058): the
+  # Model Manager imports, configures, saves and tests a model; the saved
+  # workflow reopens at its exact version; replacement and undo; the
+  # classification, detection, segmentation and anomaly examples and a
+  # dataset batch against `ov run` / `ov batch`. Built with the pinned
+  # runtime of native/onnxruntime/manifest.json. The pretrained preset
+  # scenario is skipped here (no model cache on the runner).
+  onnx-desktop:
+    name: ONNX desktop end-to-end (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cached ONNX Runtime archive
+        id: ort-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
+      - name: Fetch and verify the pinned ONNX Runtime
+        run: bash native/onnxruntime/fetch.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: onnx-desktop
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Build the application and `ov` with ONNX Runtime
+        working-directory: apps/desktop
+        run: |
+          . ../../native/onnxruntime/env.sh
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm tauri build --debug --no-bundle --features onnx
+          cargo build -p ov-cli --features onnx
+      - name: Screen large enough for the end-to-end page
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      - name: End-to-end ONNX scenarios
+        working-directory: apps/desktop
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: |
+          . ../../native/onnxruntime/env.sh
+          pnpm e2e:onnx
+      - name: End-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-onnx-screenshots
+          path: apps/desktop/e2e/output
+          if-no-files-found: ignore
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

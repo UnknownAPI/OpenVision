@@ -49,6 +49,22 @@ pub struct Catalog {
     /// inference backend …), available or not, with the node types that
     /// come with each.
     pub capabilities: Vec<CatalogCapability>,
+    /// Inference backends (ADR 0047), with their availability and devices
+    /// as discovered when the catalog was made.
+    pub backends: Vec<ov_core::BackendReport>,
+    /// Resource formats (ADR 0042) with the type they save and, when they
+    /// have one, the source files they are created from (ADR 0057).
+    pub resource_formats: Vec<CatalogResourceFormat>,
+}
+
+/// A resource format with the type it saves.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogResourceFormat {
+    #[serde(rename = "type")]
+    pub ty: ov_core::TypeId,
+    #[serde(flatten)]
+    pub format: ov_core::ResourceFormat,
 }
 
 /// A declared capability with the extension that declared it.
@@ -295,9 +311,16 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Overlay>>", optional))]
     pub overlays: Vec<Overlay>,
+    /// For each overlay, the index of the list item it was drawn from
+    /// (`Registry::overlay_items`): a result row and its overlay are
+    /// linked by it (ADR 0059). Empty when the value is no list of drawn
+    /// items.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<u32>>>", optional))]
+    pub overlay_items: Vec<Option<u32>>,
     /// The diagnostic plots of the value, fetched one at a time with
-    /// `Session::output_plot` (ADR 0043); listed for outputs of a finished
-    /// run at the top level only.
+    /// `Session::output_plot` by the node's path (ADR 0043); listed for
+    /// outputs of a finished run, inside subgraph runs too.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ov_core::PlotEntry>>", optional))]
     pub plots: Vec<ov_core::PlotEntry>,
@@ -324,6 +347,66 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub resource: Option<String>,
+    /// Images inside the value (an optional image, a list or struct that
+    /// holds images), each with its typed path, in order, at most
+    /// [`MAX_ITEM_IMAGES`]; a plain image is `image`. Pixels are fetched by
+    /// handle like any image of the run.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ItemImage>>", optional))]
+    pub images: Vec<ItemImage>,
+    /// Images inside the value beyond [`MAX_ITEM_IMAGES`], not listed.
+    #[serde(skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+    pub images_omitted: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// At most this many images inside one output value are listed.
+pub const MAX_ITEM_IMAGES: usize = 64;
+
+/// An image inside an output value, and where it is: `?` the content of an
+/// optional, `[i]` item `i` of a list, `.name` a struct field, in order
+/// (`?.mask`, `[2].image`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ItemImage {
+    pub path: String,
+    pub image: ImageInfo,
+}
+
+/// A node that loads a resource file, and what checking the file gives
+/// now ([`Session::resource_uses`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResourceUse {
+    /// The subgraph the node is in; none: the workflow's own graph.
+    #[cfg_attr(feature = "ts", ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subgraph: Option<SubgraphId>,
+    pub node: NodeId,
+    pub node_type: ov_core::NodeTypeId,
+    /// The path the node reads, when it is a constant.
+    pub path: Option<String>,
+    /// The file's description, when it could be read and checked.
+    pub info: Option<ov_engine::ResourceInfo>,
+    /// Why it could not.
+    pub error: Option<ov_core::ResourceError>,
+    pub pins: Vec<ResourcePinState>,
+}
+
+/// A pinned input of a loader node and the value the file gives it now.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResourcePinState {
+    pub port: PortId,
+    /// What the workflow pins; none: not pinned (any is accepted).
+    pub pinned: Option<String>,
+    /// What the file holds.
+    pub actual: Option<String>,
+    pub matches: bool,
 }
 
 /// What referencing a saved resource from the document takes
@@ -519,6 +602,10 @@ pub enum SessionError {
     /// plot in the last run) or `plot-failed` (its function failed).
     #[error("{message}")]
     Plot { code: &'static str, message: String },
+    /// `tensor-unavailable` (no tensor output of that name in the last
+    /// run) or a tensor error's code (a bad index).
+    #[error("{message}")]
+    Tensor { code: &'static str, message: String },
 }
 
 /// A serializable error for frontends: a stable `kind`, a message for the
@@ -559,10 +646,13 @@ impl From<&SessionError> for ErrorView {
             SessionError::FileExists(_) => "file_exists",
             SessionError::Resource(_) => "resource",
             SessionError::Plot { .. } => "plot",
+            SessionError::Tensor { .. } => "tensor",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
-            SessionError::Placement { code, message } | SessionError::Plot { code, message } => {
+            SessionError::Placement { code, message }
+            | SessionError::Plot { code, message }
+            | SessionError::Tensor { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
             }
             SessionError::Analysis(analysis) => {
@@ -783,10 +873,10 @@ pub struct Session {
     /// Values of the last run that can be saved as files (a resource format
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
-    exportable: BTreeMap<(NodeId, PortId), Value>,
+    exportable: BTreeMap<(String, PortId), Value>,
     /// Outputs of the last run that have plots (ADR 0043), kept until the
     /// next run finishes so that plots are computed when asked for.
-    plottable: BTreeMap<(NodeId, PortId), Value>,
+    plottable: BTreeMap<(String, PortId), Value>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
@@ -880,6 +970,15 @@ impl Session {
                 .map(|(extension, capability)| CatalogCapability {
                     capability: capability.clone(),
                     extension: extension.clone(),
+                })
+                .collect(),
+            backends: self.registry.inference_backends().reports(),
+            resource_formats: self
+                .registry
+                .resource_formats()
+                .map(|f| CatalogResourceFormat {
+                    ty: f.ty.clone(),
+                    format: f.format.clone(),
                 })
                 .collect(),
         }
@@ -1860,10 +1959,10 @@ impl Session {
             view.plots = self.registry.plot_entries(&value);
             if !view.plots.is_empty() {
                 self.plottable
-                    .insert((node.clone(), port.clone()), value.clone());
+                    .insert((node.to_string(), port.clone()), value.clone());
             }
             if view.resource.is_some() {
-                self.exportable.insert((node.clone(), port), value);
+                self.exportable.insert((node.to_string(), port), value);
             }
             node_outputs.entry(node).or_default().push(view);
         }
@@ -1926,6 +2025,8 @@ impl Session {
             if let Some(image) = &view.image {
                 self.pause_images.push(image.handle);
             }
+            self.pause_images
+                .extend(view.images.iter().map(|i| i.image.handle));
             for raster in view.overlays.iter().flat_map(|o| &o.rasters) {
                 self.pause_images.extend(
                     raster
@@ -1952,9 +2053,23 @@ impl Session {
             Value::Image(image) => Some(self.images.insert(image.clone())),
             _ => None,
         };
-        let (mut overlays, overlay_error) = match self.registry.overlays_of(value) {
-            Ok(overlays) => (overlays, None),
-            Err(error) => (Vec::new(), Some(error)),
+        let (mut overlays, overlay_items, overlay_error) = match self.registry.overlay_items(value)
+        {
+            Ok(drawn) => {
+                let items: Vec<Option<u32>> =
+                    drawn.iter().map(|(i, _)| i.map(|i| i as u32)).collect();
+                let items = if items.iter().any(Option::is_some) {
+                    items
+                } else {
+                    Vec::new()
+                };
+                (
+                    drawn.into_iter().map(|(_, o)| o).collect::<Vec<_>>(),
+                    items,
+                    None,
+                )
+            }
+            Err(error) => (Vec::new(), Vec::new(), Some(error)),
         };
         for raster in overlays.iter_mut().flat_map(|o| o.rasters.iter_mut()) {
             self.store_raster(raster);
@@ -1992,16 +2107,62 @@ impl Session {
             .id()
             .and_then(|id| self.registry.resource_format(id))
             .map(|f| f.format.format.clone());
+        let mut images = Vec::new();
+        let mut images_omitted = 0u32;
+        if !matches!(value, Value::Image(_)) {
+            self.item_images(value, String::new(), &mut images, &mut images_omitted);
+        }
         OutputView {
             port,
             value: value.summary(),
             image,
+            images,
+            images_omitted,
             overlays,
+            overlay_items,
             plots: Vec::new(),
             overlay_error,
             placement,
             placements,
             resource,
+        }
+    }
+
+    /// The images inside `value` (whose path so far is `path`): optional
+    /// contents, list items and struct fields, depth first, at most
+    /// [`MAX_ITEM_IMAGES`] listed and the rest counted.
+    fn item_images(
+        &mut self,
+        value: &Value,
+        path: String,
+        found: &mut Vec<ItemImage>,
+        omitted: &mut u32,
+    ) {
+        match value {
+            Value::Image(image) if !path.is_empty() => {
+                if found.len() < MAX_ITEM_IMAGES {
+                    let image = self.images.insert(image.clone());
+                    found.push(ItemImage { path, image });
+                } else {
+                    *omitted = omitted.saturating_add(1);
+                }
+            }
+            Value::Optional(optional) => {
+                if let Some(inner) = optional.value() {
+                    self.item_images(inner, format!("{path}?"), found, omitted);
+                }
+            }
+            Value::List(list) => {
+                for (i, item) in list.items().iter().enumerate() {
+                    self.item_images(item, format!("{path}[{i}]"), found, omitted);
+                }
+            }
+            Value::Struct(s) => {
+                for (field, inner) in s.fields() {
+                    self.item_images(inner, format!("{path}.{field}"), found, omitted);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -2065,10 +2226,21 @@ impl Session {
         let path = format!("{prefix}{}", node.node);
         let values = std::mem::take(&mut node.values);
         if !values.is_empty() {
-            let views = values
-                .into_iter()
-                .map(|(port, value)| self.output_view(port, &value))
-                .collect();
+            let mut views = Vec::with_capacity(values.len());
+            for (port, value) in values {
+                // Plots and saving reach nested values by path, as top-level
+                // ones by id (D2): `call/0/hole`.
+                let mut view = self.output_view(port.clone(), &value);
+                view.plots = self.registry.plot_entries(&value);
+                if !view.plots.is_empty() {
+                    self.plottable
+                        .insert((path.clone(), port.clone()), value.clone());
+                }
+                if view.resource.is_some() {
+                    self.exportable.insert((path.clone(), port), value);
+                }
+                views.push(view);
+            }
             found.insert(path.clone(), views);
         }
         for (index, run) in node.nested.iter_mut().enumerate() {
@@ -2300,12 +2472,12 @@ impl Session {
     /// document changes (`resource-unavailable`).
     pub fn export_output(
         &self,
-        node: &NodeId,
+        node: &str,
         port: &PortId,
         path: &Path,
         overwrite: ov_engine::Overwrite,
     ) -> Result<ov_engine::ResourceInfo, SessionError> {
-        let Some(value) = self.exportable.get(&(node.clone(), port.clone())) else {
+        let Some(value) = self.exportable.get(&(node.to_owned(), port.clone())) else {
             let why = if self.last_run.is_none() {
                 "no run has produced it"
             } else {
@@ -2322,15 +2494,18 @@ impl Session {
     }
 
     /// Plot `index` of output `port` of `node` of the last run (its
-    /// `OutputView::plots`), bounded for display (ADR 0043). The value
-    /// itself is unchanged; a decimated series says how long it is.
+    /// `OutputView::plots`), bounded for display (ADR 0043). `node` is the
+    /// node's path: its id at the top level, inside subgraph runs the steps
+    /// that lead there (`call/0/hole`, the keys of
+    /// `RunView::nested_outputs`). The value itself is unchanged; a
+    /// decimated series says how long it is.
     pub fn output_plot(
         &self,
-        node: &NodeId,
+        node: &str,
         port: &PortId,
         index: u32,
     ) -> Result<ov_core::Plot, SessionError> {
-        let Some(value) = self.plottable.get(&(node.clone(), port.clone())) else {
+        let Some(value) = self.plottable.get(&(node.to_owned(), port.clone())) else {
             return Err(SessionError::Plot {
                 code: "plot-unavailable",
                 message: format!(
@@ -2355,6 +2530,121 @@ impl Session {
                 code: "plot-failed",
                 message,
             })
+    }
+
+    /// A bounded look into tensor output `port` of `node` of the last run
+    /// ([`ov_core::Tensor::window`]): leading axes fixed at `index`,
+    /// statistics of the rest and at most `limit` elements from `offset`.
+    /// Computed on request; the run keeps no copy.
+    pub fn tensor_window(
+        &self,
+        node: &str,
+        port: &PortId,
+        index: &[usize],
+        offset: usize,
+        limit: usize,
+    ) -> Result<ov_core::TensorWindow, SessionError> {
+        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.to_owned(), port.clone()))
+        else {
+            return Err(SessionError::Tensor {
+                code: "tensor-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` is not a tensor of the last run; results are \
+                     released when the next run finishes"
+                ),
+            });
+        };
+        tensor
+            .window(index, offset, limit)
+            .map_err(|e| SessionError::Tensor {
+                code: e.code(),
+                message: e.to_string(),
+            })
+    }
+
+    /// The selection `index` of a tensor output of the last run as a
+    /// picture of at most `max_side` cells a side when two axes remain
+    /// (ADR 0059): only the selection is read, nothing is kept.
+    pub fn tensor_feature_map(
+        &self,
+        node: &str,
+        port: &PortId,
+        index: &[usize],
+        max_side: usize,
+    ) -> Result<ov_core::FeatureMap, SessionError> {
+        let Some(Value::Tensor(tensor)) = self.exportable.get(&(node.to_owned(), port.clone()))
+        else {
+            return Err(SessionError::Tensor {
+                code: "tensor-unavailable",
+                message: format!(
+                    "output `{port}` of `{node}` is not a tensor of the last run; results are \
+                     released when the next run finishes"
+                ),
+            });
+        };
+        tensor
+            .feature_map(index, max_side)
+            .map_err(|e| SessionError::Tensor {
+                code: e.code(),
+                message: e.to_string(),
+            })
+    }
+
+    /// What creating a resource of `format` from the source file `source`
+    /// with `options` would give (ADR 0057); nothing is written.
+    pub fn preview_resource(
+        &self,
+        format: &str,
+        source: &Path,
+        options: &serde_json::Value,
+    ) -> Result<ov_core::ResourceSummary, SessionError> {
+        ov_engine::preview_resource(&self.registry, format, &self.document_path(source), options)
+            .map_err(SessionError::Resource)
+    }
+
+    /// Creates a resource from a source file of another kind (a model file
+    /// becoming a model resource, ADR 0057) and saves it at `path`, which
+    /// ends with its format's suffix. The document is not changed:
+    /// referencing the new file is [`Session::reference_resource`].
+    pub fn create_resource(
+        &self,
+        source: &Path,
+        options: &serde_json::Value,
+        path: &Path,
+        overwrite: ov_engine::Overwrite,
+    ) -> Result<ov_engine::ResourceInfo, SessionError> {
+        ov_engine::create_resource(
+            &self.registry,
+            &self.document_path(source),
+            options,
+            &self.document_path(path),
+            overwrite,
+        )
+        .map_err(SessionError::Resource)
+    }
+
+    /// Writes the starter workflow of the resource at `resource` to `to`
+    /// (SDK 0.11, ADR 0058): an ordinary workflow that tries the resource
+    /// on its own (for a model: preprocessing, inference and its decoder),
+    /// naming the resource relative to `to`. It is checked against the
+    /// registry first; an existing `to` is replaced only with
+    /// [`ov_engine::Overwrite::Replace`]. The document is not changed.
+    ///
+    /// Codes: `workflow-exists`, `invalid-starter` and those of
+    /// [`ov_engine::starter_workflow`].
+    pub fn create_starter(
+        &self,
+        resource: &Path,
+        to: &Path,
+        overwrite: ov_engine::Overwrite,
+    ) -> Result<PathBuf, SessionError> {
+        ov_engine::create_starter(
+            &self.registry,
+            &self.document_path(resource),
+            &self.document_path(to),
+            overwrite,
+        )
+        .map_err(SessionError::Resource)
     }
 
     /// Reads and checks a resource file completely and describes it.
@@ -2414,21 +2704,186 @@ impl Session {
                 e.to_string(),
             ))
         })?;
-        let commands = vec![
-            EditCommand::AddNode {
-                node_type: loader.node,
-                id: Some(node.clone()),
-                position: None,
-            },
-            EditCommand::SetBinding {
-                node: node.clone(),
-                port: loader.path,
-                binding: Some(Binding::Const(Literal::String(shown.clone()))),
-            },
-        ];
+        let mut commands = vec![EditCommand::AddNode {
+            node_type: loader.node.clone(),
+            id: Some(node.clone()),
+            position: None,
+        }];
+        commands.extend(Self::loader_bindings(&loader, &node, &shown, &info));
         Ok(ResourceReference {
             info,
             node,
+            path: shown,
+            commands,
+        })
+    }
+
+    /// The inputs a loader node gets for the resource file `shown`: the
+    /// path, and each pinned input from the file's summary.
+    fn loader_bindings(
+        loader: &ov_core::ResourceLoader,
+        node: &NodeId,
+        shown: &str,
+        info: &ov_engine::ResourceInfo,
+    ) -> Vec<EditCommand> {
+        let mut commands = vec![EditCommand::SetBinding {
+            node: node.clone(),
+            port: loader.path.clone(),
+            binding: Some(Binding::Const(Literal::String(shown.to_owned()))),
+        }];
+        for pin in &loader.pins {
+            if let Some(value) = pin.value(&info.summary) {
+                commands.push(EditCommand::SetBinding {
+                    node: node.clone(),
+                    port: pin.port.clone(),
+                    binding: Some(Binding::Const(Literal::String(value))),
+                });
+            }
+        }
+        commands
+    }
+
+    /// Every node of the document (subgraphs included) that loads a
+    /// resource file through its format's loader, with what checking that
+    /// file gives now (ADR 0057): its description, or why it cannot be
+    /// used (`resource-not-found`, `checksum-mismatch` …), and whether
+    /// the pinned inputs still match it. Reads files; changes nothing.
+    pub fn resource_uses(&self) -> Vec<ResourceUse> {
+        let loaders: Vec<ov_core::ResourceLoader> = self
+            .registry
+            .resource_formats()
+            .filter_map(|f| f.format.loader.clone())
+            .collect();
+        let mut graphs: Vec<(
+            Option<SubgraphId>,
+            &BTreeMap<NodeId, ov_engine::NodeInstance>,
+        )> = vec![(None, &self.workflow.nodes)];
+        for (id, subgraph) in &self.workflow.subgraphs {
+            graphs.push((Some(id.clone()), &subgraph.nodes));
+        }
+        let text =
+            |instance: &ov_engine::NodeInstance, port: &PortId| match instance.inputs.get(port) {
+                Some(Binding::Const(Literal::String(s))) => Some(s.clone()),
+                _ => None,
+            };
+        let mut uses = Vec::new();
+        for (subgraph, nodes) in graphs {
+            for (node, instance) in nodes {
+                let ov_engine::NodeKind::Node { ty, .. } = &instance.kind else {
+                    continue;
+                };
+                let Some(loader) = loaders.iter().find(|l| &l.node == ty) else {
+                    continue;
+                };
+                let path = text(instance, &loader.path);
+                let checked = path.as_deref().map(|p| {
+                    ov_engine::inspect_resource(&self.registry, &self.document_path(Path::new(p)))
+                });
+                let (info, error) = match checked {
+                    Some(Ok(info)) => (Some(info), None),
+                    Some(Err(e)) => (None, Some(e)),
+                    None => (None, None),
+                };
+                let pins = loader
+                    .pins
+                    .iter()
+                    .map(|pin| {
+                        let pinned = text(instance, &pin.port).filter(|v| !v.is_empty());
+                        let actual = info.as_ref().and_then(|i| pin.value(&i.summary));
+                        ResourcePinState {
+                            port: pin.port.clone(),
+                            matches: match (&pinned, &actual) {
+                                (Some(p), Some(a)) => p == a,
+                                (None, _) => true,
+                                (Some(_), None) => false,
+                            },
+                            pinned,
+                            actual,
+                        }
+                    })
+                    .collect();
+                uses.push(ResourceUse {
+                    subgraph: subgraph.clone(),
+                    node: node.clone(),
+                    node_type: ty.clone(),
+                    path,
+                    info,
+                    error,
+                    pins,
+                });
+            }
+        }
+        uses
+    }
+
+    /// What replacing the resource file a loader node reads takes (ADR
+    /// 0057): the new file is checked and must be of the format the node
+    /// loads; the commands set the path and the pinned inputs, for the
+    /// frontend to apply as one change. Nothing is changed here.
+    pub fn replace_resource(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        node: &NodeId,
+        path: &Path,
+    ) -> Result<ResourceReference, SessionError> {
+        let fail = |code: &'static str, message: String| {
+            SessionError::Resource(ov_core::ResourceError::new(code, message))
+        };
+        let nodes = match subgraph {
+            None => &self.workflow.nodes,
+            Some(id) => {
+                &self
+                    .workflow
+                    .subgraphs
+                    .get(id)
+                    .ok_or_else(|| fail("unknown-subgraph", format!("no subgraph `{id}`")))?
+                    .nodes
+            }
+        };
+        let instance = nodes
+            .get(node)
+            .ok_or_else(|| fail("unknown-node", format!("no node `{node}`")))?;
+        let ov_engine::NodeKind::Node { ty, .. } = &instance.kind else {
+            return Err(fail(
+                "not-a-resource-loader",
+                format!("`{node}` loads no resource file"),
+            ));
+        };
+        let full = self.document_path(path);
+        let info =
+            ov_engine::inspect_resource(&self.registry, &full).map_err(SessionError::Resource)?;
+        let loader = info
+            .format
+            .loader
+            .clone()
+            .filter(|l| &l.node == ty)
+            .ok_or_else(|| {
+                fail(
+                    "wrong-resource-format",
+                    format!(
+                        "`{node}` is a `{ty}`, which does not load {} files",
+                        info.format.format
+                    ),
+                )
+            })?;
+        let folder = self.path.as_deref().and_then(Path::parent);
+        let shown = match folder.and_then(|f| full.strip_prefix(f).ok()) {
+            Some(relative) => relative.to_string_lossy().replace('\\', "/"),
+            None => full.to_string_lossy().into_owned(),
+        };
+        let commands = Self::loader_bindings(&loader, node, &shown, &info)
+            .into_iter()
+            .map(|command| match subgraph {
+                None => command,
+                Some(id) => EditCommand::Within {
+                    subgraph: id.clone(),
+                    command: Box::new(command),
+                },
+            })
+            .collect();
+        Ok(ResourceReference {
+            info,
+            node: node.clone(),
             path: shown,
             commands,
         })

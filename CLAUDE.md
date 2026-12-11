@@ -26,6 +26,10 @@ cargo run -p ov-cli -- test examples/multi-component/multi_component.ovtest.json
 cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
 cargo run -p ov-cli -- test examples/precision-measurement/precision_measurement.ovtest.json
 cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/tensors/tensor_preprocessing.ovtest.json
+cargo run -p ov-cli -- test examples/inference/reference_inference.ovtest.json
+cargo run -p ov-cli -- test examples/inference/use_model.ovtest.json
+cargo run -p ov-cli -- test examples/preprocessing/letterbox_boxes.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a
@@ -176,6 +180,29 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   application (`native` on `ov-opencv`); its scenarios `e2e/opencv.mjs`
   and `e2e/localization.mjs` are not part of `pnpm e2e`: run them with
   `pnpm e2e:opencv` (needs `cargo build -p ov-cli --features opencv`).
+- ONNX Runtime stays optional (ADR 0048, docs/onnxruntime.md): only
+  `ov-onnx` names it, through `ort` with `load-dynamic`; nothing native is
+  linked and nothing is downloaded at build or run time. Builds with it:
+  `native/onnxruntime/fetch.sh` once, `. native/onnxruntime/env.sh`, then
+  `--features onnx` on the application (`runtime` on `ov-onnx`); its suites
+  `examples/onnx-inference/{onnx_inference,classify_brightness,detect_parts,segment_parts,inspect_anomalies,locate_marks,match_parts,compare_precision}.ovtest.json`,
+  `examples/hybrid-ai/ai_localized_measurement.ovtest.json`,
+  `examples/extension-decoder/decide_by_margin.ovtest.json`,
+  `cargo test -p ov-cli --features onnx --test hybrid` and
+  `cargo test -p ov-onnx --features runtime` need that build;
+  `examples/hybrid-ai/segment_and_measure.ovtest.json` needs
+  `--features opencv,onnx` (both env scripts). The desktop scenarios
+  `e2e/onnx.mjs` (Model Manager, exact versions, examples and a dataset
+  against the CLI) are not part of `pnpm e2e`: run them with
+  `pnpm e2e:onnx` after `pnpm tauri build --debug --no-bundle --features onnx`
+  and `cargo build -p ov-cli --features onnx`. The test
+  models are generated (`cargo run -p ov-onnx --example make_fixtures`),
+  never edited by hand. The optional WebGPU execution provider
+  (ADR 0060): `node native/onnxruntime/fetch-ep.mjs webgpu`, then `env.sh`
+  sets `OV_ONNXRUNTIME_EP_WEBGPU`; a non-CPU session runs every node there
+  or is refused; `verify.mjs devices` checks it. The portable Windows
+  package: `node native/onnxruntime/package.mjs` then `smoke.mjs`
+  (docs/onnxruntime.md). Security notes: docs/security-review.md.
 - OpenCV nodes are generated from `crates/ov-opencv/nodes.json` (ADR 0037,
   docs/opencv-node-generation.md); `src/generated.rs`,
   `tests/generated_nodes/cases.rs`, `coverage-report.json` and
@@ -228,12 +255,12 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-one scenarios (`datasets.mjs` answers file dialogs
+- `pnpm e2e` runs twenty-two scenarios (`datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;
   `debugging.mjs` pauses and steps a debug run; `segmentation.mjs` checks per-component outcomes, blob
-  overlays and label images; `measurement.mjs` the find tools' dimensions, overlays and caliper profile plots; `inspection.mjs` the M6 industrial-inspection demonstration against `ov run`; `rasters.mjs` covers raster
+  overlays and label images; `measurement.mjs` the find tools' dimensions, overlays and caliper profile plots; `inspection.mjs` the M6 industrial-inspection demonstration against `ov run`; `inference.mjs` a model on the example reference backend and the tensor window; `rasters.mjs` covers raster
   overlays, linked views of a resized image and measurements; `vision-studio.mjs` is the
   M5 demonstration, started with a dataset as second argument). The connection-drag step of the first has
   timed out intermittently with no known cause; it prints the page state when

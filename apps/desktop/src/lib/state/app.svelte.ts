@@ -7,6 +7,7 @@ import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
+import { ResourceModel } from './resource-manager.svelte';
 import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -25,6 +26,7 @@ import type { OutputView } from '$lib/bindings/OutputView';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
+import { clearEmphasis } from './emphasis.svelte';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
@@ -59,6 +61,7 @@ export type BottomTab = string;
 export interface ImageSelection {
   /** The node, or its path inside subgraph runs (`call/0/load`). */
   node: string;
+  /** The port, followed for an image inside a value by its path (`difference?`). */
   port: PortId;
 }
 
@@ -159,6 +162,8 @@ export class AppModel {
   shownOverlays = $derived(this.layers.map((layer) => layer.key));
   /** Hides every overlay at once; the layers keep their own visibility. */
   overlaysHidden = $state(false);
+  /** Overlay text (labels) is not drawn on any layer (showcase: labels repeated on every item cover the image). */
+  overlayLabelsHidden = $state(false);
   /** Layer groups that are not drawn (`Layer.group`). */
   hiddenGroups = $state.raw<string[]>([]);
   /** Multiplies the opacity of every layer. */
@@ -181,6 +186,8 @@ export class AppModel {
   readonly #backend: Backend;
   /** The dataset open beside the document, and batches over it. */
   readonly datasets: DatasetModel = new DatasetModel(this);
+  /** Resource files: created from source files, checked, referenced and replaced (ADR 0057). */
+  readonly resources: ResourceModel = new ResourceModel(this);
   /** Breakpoints and the debug run in progress. */
   readonly debug: DebugModel = new DebugModel(this);
 
@@ -297,6 +304,7 @@ export class AppModel {
       this.catalog = await this.#backend.getCatalog();
       this.doc = await this.#backend.getDocument();
       this.run = await this.#backend.getLastRun();
+      clearEmphasis();
       this.documentEpoch += 1;
     });
     await this.datasets.load().catch(() => undefined);
@@ -326,6 +334,7 @@ export class AppModel {
     this.doc = doc;
     this.scopePath = [];
     this.run = null;
+    clearEmphasis();
     this.selection = [];
     this.imageSelection = null;
     this.pins = [];
@@ -486,10 +495,11 @@ export class AppModel {
   /**
    * Sends one edit command, or several as one change; the returned
    * snapshot replaces the document. A command that edits a graph applies
-   * to the graph that is shown.
+   * to the graph that is shown, unless `unscoped`: commands the backend
+   * made for a graph it names already (`replaceResource`).
    */
-  async edit(command: EditCommand | EditCommand[]): Promise<boolean> {
-    const scope = this.scope;
+  async edit(command: EditCommand | EditCommand[], options: { unscoped?: boolean } = {}): Promise<boolean> {
+    const scope = options.unscoped ? null : this.scope;
     const scoped = (command: EditCommand): EditCommand => {
       const whole =
         command.op === 'set_metadata' ||
@@ -870,8 +880,10 @@ export class AppModel {
    * person picks where; when files exist already, they are asked before
    * they are replaced. Generic: any type with a resource format.
    */
-  async exportOutput(node: NodeId, port: PortId, suffix: string): Promise<ResourceInfo | null> {
-    const path = await this.#backend.pickResourceSavePath(`${node}${suffix}`, suffix);
+  async exportOutput(node: string, port: PortId, suffix: string): Promise<ResourceInfo | null> {
+    // `node` is the node's path (`call/0/node` inside subgraph runs); the
+    // file is named after the node itself.
+    const path = await this.#backend.pickResourceSavePath(`${node.split('/').at(-1) ?? node}${suffix}`, suffix);
     if (path === null) return null;
     let info: ResourceInfo | null = null;
     await this.#guard(async () => {
@@ -892,8 +904,8 @@ export class AppModel {
    * Adds the loader node of a saved resource file to the graph that is
    * shown, reading that file, as one change; the file is checked first.
    */
-  async useResourceFile(): Promise<NodeId | null> {
-    const path = await this.#backend.pickResourcePath(this.resourceSuffixes);
+  async useResourceFile(chosen?: string): Promise<NodeId | null> {
+    const path = chosen ?? (await this.#backend.pickResourcePath(this.resourceSuffixes));
     if (path === null) return null;
     let reference: Awaited<ReturnType<Backend['referenceResource']>> | null = null;
     const checked = await this.#guard(async () => {
@@ -933,7 +945,8 @@ export class AppModel {
   /** Image handles change with every run; re-resolve the selection by name. */
   #keepImageSelection(): void {
     const selected = this.imageSelection;
-    if (selected && outputsAt(this.run, selected.node).some((o) => o.port === selected.port && o.image)) return;
+    const shown = (o: OutputView) => (o.port === selected?.port && o.image) || (o.images ?? []).some((i) => `${o.port}${i.path}` === selected?.port);
+    if (selected && outputsAt(this.run, selected.node).some(shown)) return;
     this.imageSelection = null;
   }
 
@@ -1036,6 +1049,13 @@ export class AppModel {
     const same =
       nodes.length === this.selection.length && nodes.every((id, i) => id === this.selection[i]);
     if (!same) this.selection = nodes;
+  }
+
+  /** Shows the graph a node is in (the workflow's, or a subgraph's) and selects it. */
+  revealNode(subgraph: SubgraphId | null, node: NodeId): void {
+    this.leaveTo(0);
+    if (subgraph !== null) this.enterSubgraph(subgraph);
+    this.focusNode(node);
   }
 
   /** Selects one node from outside the canvas (e.g. from the problems list). */

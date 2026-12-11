@@ -161,6 +161,15 @@ pub(crate) enum Failure {
     TooFewPoints,
     Degenerate,
     TooFewInliers,
+    /// A find tool's fit whose centre is too far from the expected one.
+    ImplausibleCenter,
+    /// A find tool's fit whose radius or axes differ too much from the
+    /// expected ones.
+    ImplausibleSize,
+    /// A find tool's line that leaves its search band.
+    OutsideSearchRegion,
+    /// Too few calipers gave an inlier edge.
+    InsufficientSupport,
 }
 
 impl Failure {
@@ -169,6 +178,10 @@ impl Failure {
             Failure::TooFewPoints => "too_few_points",
             Failure::Degenerate => "degenerate",
             Failure::TooFewInliers => "too_few_inliers",
+            Failure::ImplausibleCenter => "implausible_center",
+            Failure::ImplausibleSize => "implausible_size",
+            Failure::OutsideSearchRegion => "outside_search_region",
+            Failure::InsufficientSupport => "insufficient_support",
         }
     }
 }
@@ -1127,6 +1140,29 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
                 "too_few_inliers",
                 "Too Few Inliers",
                 "Fewer points than Minimum Inliers lie within Inlier Distance.",
+            ),
+            variant(
+                "implausible_center",
+                "Implausible Centre",
+                "Find tools: the fitted centre is farther from the expected one than Maximum \
+                 Centre Offset. A good fit of the points is not a plausible feature.",
+            ),
+            variant(
+                "implausible_size",
+                "Implausible Size",
+                "Find tools: the fitted radius or an axis differs from the expected one by more \
+                 than Maximum Size Deviation.",
+            ),
+            variant(
+                "outside_search_region",
+                "Outside Search Region",
+                "Find tools: the fitted line leaves its search band (farther than Maximum \
+                 Offset from the expected line at an outer caliper).",
+            ),
+            variant(
+                "insufficient_support",
+                "Insufficient Support",
+                "Find tools: fewer calipers than Minimum Support (a fraction) gave an inlier edge.",
             ),
         ],
     ));
