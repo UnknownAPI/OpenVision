@@ -1,0 +1,269 @@
+{
+  "schema": "openvision.batch",
+  "schema_version": 3,
+  "dataset": "VisA PCB1 — Quick start",
+  "workflow": "Hybrid PCB inspection — classical alignment + AI anomaly + classical measurement",
+  "input": "image_path",
+  "outcome": "outcome",
+  "outcomes": [
+    {
+      "id": "good",
+      "name": "Good",
+      "description": "Nothing found: the part passes.",
+      "color": "#22c55e",
+      "order": 0,
+      "severity": 0,
+      "routing": "line",
+      "acceptance": "accept"
+    },
+    {
+      "id": "to_clean",
+      "name": "To clean",
+      "description": "Illustrative policy: only small, faint surface findings; clean and inspect again. VisA has no such label.",
+      "color": "#eab308",
+      "order": 1,
+      "severity": 1,
+      "routing": "cleaning",
+      "acceptance": "rework"
+    },
+    {
+      "id": "manual_review",
+      "name": "Manual review",
+      "description": "Illustrative policy: evidence near a threshold; a person decides. VisA has no such label.",
+      "color": "#a855f7",
+      "order": 2,
+      "severity": 2,
+      "routing": "review",
+      "acceptance": "review"
+    },
+    {
+      "id": "unknown",
+      "name": "Unknown",
+      "description": "The inspection ran but could not judge the part (e.g. not localized): not a failed run.",
+      "color": "#64748b",
+      "order": 3,
+      "severity": 3,
+      "routing": "review",
+      "acceptance": "undecided"
+    },
+    {
+      "id": "bad",
+      "name": "Bad",
+      "description": "A finding beyond tolerance: reject.",
+      "color": "#ef4444",
+      "order": 4,
+      "severity": 4,
+      "routing": "scrap",
+      "acceptance": "reject"
+    }
+  ],
+  "results": [
+    {
+      "sample": "s000001",
+      "name": "pcb1_normal_0617",
+      "outcome": "classified",
+      "duration_ms": 1326.0782,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000002",
+      "name": "pcb1_normal_0159",
+      "outcome": "classified",
+      "duration_ms": 468.561,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000003",
+      "name": "pcb1_normal_0333",
+      "outcome": "classified",
+      "duration_ms": 455.20329999999996,
+      "classification": "bad",
+      "expected": "good",
+      "agrees": false
+    },
+    {
+      "sample": "s000004",
+      "name": "pcb1_normal_0796",
+      "outcome": "classified",
+      "duration_ms": 238.2005,
+      "classification": "unknown",
+      "expected": "good"
+    },
+    {
+      "sample": "s000005",
+      "name": "pcb1_normal_0294",
+      "outcome": "classified",
+      "duration_ms": 440.4246,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000006",
+      "name": "pcb1_normal_0751",
+      "outcome": "classified",
+      "duration_ms": 465.1727,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000007",
+      "name": "pcb1_normal_0377",
+      "outcome": "classified",
+      "duration_ms": 452.28679999999997,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000008",
+      "name": "pcb1_normal_0685",
+      "outcome": "classified",
+      "duration_ms": 476.9572,
+      "classification": "manual_review",
+      "expected": "good"
+    },
+    {
+      "sample": "s000009",
+      "name": "pcb1_normal_0168",
+      "outcome": "classified",
+      "duration_ms": 492.32890000000003,
+      "classification": "good",
+      "expected": "good",
+      "agrees": true
+    },
+    {
+      "sample": "s000010",
+      "name": "pcb1_normal_0690",
+      "outcome": "classified",
+      "duration_ms": 244.7457,
+      "classification": "unknown",
+      "expected": "good"
+    },
+    {
+      "sample": "s000011",
+      "name": "pcb1_anomaly_022",
+      "outcome": "classified",
+      "duration_ms": 509.21090000000004,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000012",
+      "name": "pcb1_anomaly_017",
+      "outcome": "classified",
+      "duration_ms": 497.585,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000013",
+      "name": "pcb1_anomaly_064",
+      "outcome": "classified",
+      "duration_ms": 538.9009,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000014",
+      "name": "pcb1_anomaly_071",
+      "outcome": "classified",
+      "duration_ms": 507.55989999999997,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000015",
+      "name": "pcb1_anomaly_052",
+      "outcome": "classified",
+      "duration_ms": 501.63120000000004,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000016",
+      "name": "pcb1_anomaly_094",
+      "outcome": "classified",
+      "duration_ms": 540.2875,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000017",
+      "name": "pcb1_anomaly_066",
+      "outcome": "classified",
+      "duration_ms": 499.1235,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000018",
+      "name": "pcb1_anomaly_050",
+      "outcome": "classified",
+      "duration_ms": 729.6921,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000019",
+      "name": "pcb1_anomaly_080",
+      "outcome": "classified",
+      "duration_ms": 505.88789999999995,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    },
+    {
+      "sample": "s000020",
+      "name": "pcb1_anomaly_040",
+      "outcome": "classified",
+      "duration_ms": 551.4658999999999,
+      "classification": "bad",
+      "expected": "defective",
+      "agrees": true
+    }
+  ],
+  "counts": {
+    "accepted": 0,
+    "rejected": 0,
+    "classified": 20,
+    "invalid": 0,
+    "cancelled": 0,
+    "by_outcome": {
+      "bad": 12,
+      "good": 3,
+      "manual_review": 3,
+      "unknown": 2
+    }
+  },
+  "agreement": {
+    "good_accepted": 3,
+    "good_rejected": 2,
+    "defective_accepted": 0,
+    "defective_rejected": 10
+  },
+  "confusion": {},
+  "by_expected": {
+    "defective": {
+      "bad": 10
+    },
+    "good": {
+      "bad": 2,
+      "good": 3,
+      "manual_review": 3,
+      "unknown": 2
+    }
+  },
+  "duration_ms": 10446.0581
+}
