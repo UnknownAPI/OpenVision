@@ -187,6 +187,7 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `--features onnx` on the application (`runtime` on `ov-onnx`); its suites
   `examples/onnx-inference/{onnx_inference,classify_brightness,detect_parts,segment_parts,inspect_anomalies,locate_marks,match_parts,compare_precision}.ovtest.json`,
   `examples/hybrid-ai/ai_localized_measurement.ovtest.json`,
+  `examples/extension-decoder/decide_by_margin.ovtest.json`,
   `cargo test -p ov-cli --features onnx --test hybrid` and
   `cargo test -p ov-onnx --features runtime` need that build;
   `examples/hybrid-ai/segment_and_measure.ovtest.json` needs

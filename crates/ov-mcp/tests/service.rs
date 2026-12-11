@@ -30,6 +30,7 @@ fn workspace(name: &str) -> PathBuf {
         "tensors",
         "inference",
         "onnx-inference",
+        "extension-decoder",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -2355,6 +2356,36 @@ fn an_agent_runs_an_onnx_model_with_onnx_runtime() {
             .to_string()
             .contains("CPUExecutionProvider"),
         "{run}"
+    );
+}
+
+/// A model resource whose decoder an extension registers (ADR 0058): an
+/// agent writes its starter workflow, opens and runs it; the extension's
+/// decoder answers like a built-in one.
+#[cfg(feature = "onnx")]
+#[test]
+fn an_agent_tries_a_model_decoded_by_an_extension() {
+    let root = workspace("extension-decoder");
+    let mut s = service(&root, Permission::Write);
+    let written = call(
+        &mut s,
+        "create_starter_workflow",
+        json!({"resource": "extension-decoder/brightness_margin.ovmodel.json", "path": "extension-decoder/try_margin.ovflow.json"}),
+    );
+    assert!(written.to_string().contains("try_margin"), "{written}");
+    let doc = open(&mut s, "extension-decoder/try_margin.ovflow.json");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "parts.pgm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["outputs"]["label"]["value"], "dark", "{run}");
+    assert_eq!(run["outputs"]["ambiguous"]["value"], false, "{run}");
+    let margin = run["outputs"]["margin"]["value"].as_f64().unwrap();
+    assert!(
+        (margin - 12.0 * (0.5 - 55.0 / 255.0)).abs() < 1e-4,
+        "{margin}"
     );
 }
 

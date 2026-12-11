@@ -314,6 +314,7 @@ Resource files (ADR 0042, ADR 0057; `ov resource …`, MCP `export_resource`, `i
 | `empty-inspection` | invalid_input | `ai.anomaly.decode` | the inspection mask leaves no cell, or every inspected value is NaN (ADR 0053) |
 | `incompatible-embeddings` | invalid_input | `ai.embedding.compare`, `ai.embedding.nearest` | embeddings of different models or dimensions; a matching length is not enough (ADR 0054) |
 | `label-mismatch`, `invalid-class` | invalid_input | `ai.keypoints.decode`, `ai.embedding.nearest`, `ai.ocr.ctc_decode` | names or labels differ in number from keypoints or references; an alphabet that does not match the classes; a blank index outside the classes (ADR 0054) |
+| `invalid-shape`, `invalid-scores`, `label-mismatch` | invalid_input | `example.decode.margin` (example extension) | the scores are not a `[N]` or `[1, N]` vector or are empty; a score is not finite; labels and scores differ in number |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its

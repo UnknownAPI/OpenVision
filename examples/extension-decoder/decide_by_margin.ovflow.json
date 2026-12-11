@@ -1,0 +1,215 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Test example.brightness_margin 1.0.0",
+  "description": "Runs model example.brightness_margin 1.0.0 on one image as its resource records: preprocessing, inference and the decoder example.decode.margin. Created by the Model Manager; an ordinary workflow to edit.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to run the model on.",
+      "default": ""
+    },
+    "min_margin": {
+      "type": "core.float",
+      "description": "Smallest margin between the best and second-best logit that decides.",
+      "default": 2.0
+    }
+  },
+  "outputs": {
+    "ambiguous": {
+      "type": "core.bool",
+      "description": "The decoder's `ambiguous`.",
+      "source": {
+        "node": "decode",
+        "port": "ambiguous"
+      }
+    },
+    "best": {
+      "type": "core.int",
+      "description": "The decoder's `best`.",
+      "source": {
+        "node": "decode",
+        "port": "best"
+      }
+    },
+    "input_tensor": {
+      "type": "core.tensor",
+      "description": "The preprocessed input tensor.",
+      "source": {
+        "node": "preprocess",
+        "port": "tensor"
+      }
+    },
+    "label": {
+      "type": "core.string",
+      "description": "The decoder's `label`.",
+      "source": {
+        "node": "decode",
+        "port": "label"
+      }
+    },
+    "margin": {
+      "type": "core.float",
+      "description": "The decoder's `margin`.",
+      "source": {
+        "node": "decode",
+        "port": "margin"
+      }
+    },
+    "model_image": {
+      "type": "core.image",
+      "description": "The image the model saw, in the source's frame.",
+      "source": {
+        "node": "preprocess",
+        "port": "image"
+      }
+    },
+    "model_version": {
+      "type": "core.string",
+      "description": "The model version that ran.",
+      "source": {
+        "node": "info",
+        "port": "version"
+      }
+    },
+    "raw_scores": {
+      "type": "core.tensor",
+      "description": "The model output `logits`.",
+      "source": {
+        "node": "output_scores",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "decode": {
+      "type": "example.decode.margin",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "info",
+            "port": "labels"
+          }
+        },
+        "min_margin": {
+          "input": "min_margin"
+        },
+        "scores": {
+          "expression": "$output_scores.tensor"
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "inputs": {
+          "connection": {
+            "node": "preprocess",
+            "port": "inputs"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "info": {
+      "type": "ai.model.info",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "brightness_margin.ovmodel.json"
+        },
+        "sha256": {
+          "const": "sha256:7ed109ff45d03bcb7fe5ba0573d3ef118887661a0c39a4e3bcb9405fdfcc6974"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "output_scores": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "preprocess": {
+      "type": "ai.preprocess",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "example.imaging": {
+      "version": "0.1.0",
+      "node_types": [
+        "example.decode.margin"
+      ]
+    },
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.infer",
+        "ai.model.info",
+        "ai.model.open",
+        "ai.preprocess",
+        "ai.tensor_map.get"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.load"
+      ]
+    }
+  }
+}

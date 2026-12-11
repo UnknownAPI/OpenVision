@@ -62,6 +62,7 @@ mkdirSync(output, { recursive: true });
 const examples = join(work, 'examples');
 cpSync(join(root, 'examples', 'onnx-inference'), join(examples, 'onnx-inference'), { recursive: true });
 cpSync(join(root, 'examples', 'hybrid-ai'), join(examples, 'hybrid-ai'), { recursive: true });
+cpSync(join(root, 'examples', 'extension-decoder'), join(examples, 'extension-decoder'), { recursive: true });
 // A save dialog chooses a folder that exists.
 for (const version of ['1.0.0', '2.0.0']) mkdirSync(join(work, 'models', version), { recursive: true });
 
@@ -427,6 +428,37 @@ async function pretrainedPreset() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// 6. A decoder an extension registers, named by a model resource.
+
+async function extensionDecoder() {
+  console.log("6. a model decoded by the example extension's decoder, tested from its resource");
+  const folder = join(examples, 'extension-decoder');
+  const workflow = join(folder, 'decide_by_margin.ovflow.json');
+  const tried = join(work, 'try_margin.ovflow.json');
+  await session('decoder', [workflow], [tried], async (page) => {
+    await page.waitFor(`${q('[title="Run the workflow (F5)"]')} !== null`, 'the editor', 30_000);
+    await openResources(page);
+    await page.waitFor(`${text(tid('resource-use-model-status'))} === 'verified'`, 'the model reference to be checked', 30_000);
+    await page.click(tid('resource-use-model-details'));
+    await page.waitFor(`${q(tid('resource-shown-starter'))} !== null`, 'the resource details');
+    check((await page.evaluate(text(tid('resource-shown')))).includes('example.decode.margin'), 'the resource names the extension decoder, shown in the Model Manager');
+    await page.click(tid('resource-shown-starter'));
+    await page.waitFor(`${text(tid('status-bar'))}.includes('try_margin.ovflow.json')`, 'the starter workflow to open', 30_000);
+    await page.waitFor(`${q('[aria-label="Run value of image_path"]')} !== null`, 'its inputs');
+    check(existsSync(tried), 'the starter workflow is written');
+    await page.fill('[aria-label="Run value of image_path"]', join(folder, 'parts.pgm'));
+    await run(page);
+    const outputs = await appOutputs(page);
+    const cli = ov(['run', tried, '-i', `image_path=${join(folder, 'parts.pgm')}`]);
+    check(cli.status === 0, '`ov run` runs the same workflow');
+    for (const id of ['label', 'best', 'margin', 'ambiguous']) {
+      check(JSON.stringify(plain(outputs[id])) === JSON.stringify(plain(cli.json.outputs[id])), `${id}: the application gives what the CLI gives (${JSON.stringify(plain(outputs[id]))})`);
+    }
+    check(plain(outputs.label) === 'dark' && Math.abs(plain(outputs.margin) - 12 * (0.5 - 55 / 255)) < 1e-4, 'and it is the hand-computed answer (dark by 3.41176)');
+  });
+}
+
 let failure = null;
 try {
   // OV_E2E_ONLY=manage,pretrained runs some of them (reopen needs manage).
@@ -437,6 +469,7 @@ try {
   if (wanted('examples')) await examplesAgainstCli();
   if (wanted('dataset')) await dataset();
   if (wanted('pretrained')) await pretrainedPreset();
+  if (wanted('decoder')) await extensionDecoder();
 } catch (error) {
   failure = error;
 }

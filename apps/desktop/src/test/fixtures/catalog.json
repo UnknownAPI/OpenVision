@@ -1560,6 +1560,76 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "AI/Example",
+        "description": "Decides a class from a score vector by the margin between the best and the second-best score: below `min_margin` the answer is ambiguous (no label), a valid answer, not a failure. Scores are used as given (no activation). An inference decoder of the example extension: a model resource names it in its postprocessing.",
+        "display_name": "Margin Decoder",
+        "id": "example.decode.margin",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A [N] or [1, N] score vector.",
+            "display_name": "Scores",
+            "id": "scores",
+            "type": "core.tensor"
+          },
+          {
+            "default": [],
+            "description": "Class names in order; empty: the index is the label.",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": {
+              "args": [
+                "core.string"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": 0.1,
+            "description": "Smallest margin that decides.",
+            "display_name": "Minimum Margin",
+            "id": "min_margin",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The decided class; empty when ambiguous.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          },
+          {
+            "description": "Index of the best score, ambiguous or not.",
+            "display_name": "Best",
+            "id": "best",
+            "type": "core.int"
+          },
+          {
+            "description": "Best score minus the second best.",
+            "display_name": "Margin",
+            "id": "margin",
+            "type": "core.float"
+          },
+          {
+            "description": "The margin is below the minimum.",
+            "display_name": "Ambiguous",
+            "id": "ambiguous",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Dimensions/Example",
         "description": "The fields of a Dimension Report.",
         "display_name": "Dimension Report Fields",

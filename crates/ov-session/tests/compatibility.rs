@@ -113,6 +113,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "classify_brightness.ovflow.json",
             "compare_precision.ovflow.json",
             "component_inspection.ovflow.json",
+            "decide_by_margin.ovflow.json",
             "detect_parts.ovflow.json",
             "dimensional_inspection.ovflow.json",
             "edge_localization.ovflow.json",

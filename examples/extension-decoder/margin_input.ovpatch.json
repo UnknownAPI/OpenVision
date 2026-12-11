@@ -1,0 +1,19 @@
+{
+  "format": "openvision.patch",
+  "format_version": 1,
+  "policy": "executable",
+  "description": "Expose the margin decoder's minimum margin as a workflow input.",
+  "operations": [
+    {
+      "op": "set_workflow_input",
+      "id": "min_margin",
+      "input": { "type": "core.float", "default": 2.0, "description": "Smallest margin between the best and second-best logit that decides." }
+    },
+    {
+      "op": "set_binding",
+      "node": "decode",
+      "port": "min_margin",
+      "binding": { "input": "min_margin" }
+    }
+  ]
+}
