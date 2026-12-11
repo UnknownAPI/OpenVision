@@ -1,0 +1,113 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Train the board pattern",
+  "description": "Prepares the shape-based pattern model of the HC-SR04 board from one known-good reference image (VisA PCB1, training split) at half resolution, in frame `board` with its origin at the board's centre. Save it once with `ov pattern save … --output model`; the inspection loads it.",
+  "inputs": {
+    "reference_path": {
+      "type": "core.string",
+      "description": "A known-good image.",
+      "default": "../cache/visa/extracted/pcb1/Data/Images/Normal/0083.JPG"
+    }
+  },
+  "outputs": {
+    "model": {
+      "type": "std.pattern_model",
+      "description": "The board pattern (frame `board`).",
+      "source": {
+        "node": "train",
+        "port": "model"
+      }
+    }
+  },
+  "nodes": {
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "reference_path"
+        },
+        "frame": {
+          "const": "reference"
+        }
+      }
+    },
+    "small": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "width": {
+          "const": 702
+        },
+        "height": {
+          "const": 535
+        },
+        "interpolation": {
+          "const": "area"
+        }
+      }
+    },
+    "train": {
+      "type": "std.pattern.train",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "region": {
+          "const": {
+            "center": {
+              "x": 656.5,
+              "y": 530,
+              "frame": "reference"
+            },
+            "width": 950,
+            "height": 420
+          }
+        },
+        "name": {
+          "const": "hc-sr04 board"
+        },
+        "frame": {
+          "const": "board"
+        },
+        "version": {
+          "const": 1
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.load",
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.pattern.train"
+      ]
+    }
+  }
+}

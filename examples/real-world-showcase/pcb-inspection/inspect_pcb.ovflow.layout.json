@@ -1,0 +1,366 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "reference": {
+      "x": 0,
+      "y": 170
+    },
+    "pattern": {
+      "x": 0,
+      "y": 340
+    },
+    "gray": {
+      "x": 320,
+      "y": 0
+    },
+    "reference_gray": {
+      "x": 320,
+      "y": 170
+    },
+    "locate": {
+      "x": 640,
+      "y": 0
+    },
+    "pose": {
+      "x": 640,
+      "y": 170
+    },
+    "inspect": {
+      "x": 960,
+      "y": 0
+    },
+    "board_axes": {
+      "x": 1280,
+      "y": 0
+    },
+    "regions_drawn": {
+      "x": 1280,
+      "y": 170
+    }
+  },
+  "groups": {
+    "g_load": {
+      "label": "Load and preprocess",
+      "nodes": [
+        "load",
+        "reference",
+        "pattern",
+        "gray",
+        "reference_gray"
+      ],
+      "color": "#64748b"
+    },
+    "g_locate": {
+      "label": "Localisation (persistent pattern, ±180°)",
+      "nodes": [
+        "locate",
+        "pose"
+      ],
+      "color": "#0ea5e9"
+    },
+    "g_inspect": {
+      "label": "Detailed inspection only when localised",
+      "nodes": [
+        "inspect"
+      ],
+      "color": "#22c55e"
+    }
+  },
+  "comments": {
+    "n1": {
+      "text": "Coordinates of pins, holes, transducers and the board are in the board frame, measured once on the reference image (training split). Ground truth is never read here.",
+      "x": 0,
+      "y": -200,
+      "width": 420,
+      "color": "#fde68a"
+    }
+  },
+  "run_inputs": {
+    "image_path": "../cache/visa/extracted/pcb1/Data/Images/Normal/0000.JPG"
+  },
+  "subgraphs": {
+    "locate_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "small": {
+          "x": 0,
+          "y": 0
+        },
+        "find": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    },
+    "align_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "inverse": {
+          "x": 0,
+          "y": 0
+        },
+        "affine": {
+          "x": 0,
+          "y": 170
+        },
+        "warp": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    },
+    "inspect_hole": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "find": {
+          "x": 0,
+          "y": 0
+        },
+        "fixture_value": {
+          "x": 0,
+          "y": 170
+        },
+        "circle_value": {
+          "x": 0,
+          "y": 340
+        },
+        "circle_fields": {
+          "x": 0,
+          "y": 510
+        },
+        "diameter": {
+          "x": 0,
+          "y": 680
+        }
+      }
+    },
+    "inspect_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "fixture": {
+          "x": 0,
+          "y": 0
+        },
+        "aligned": {
+          "x": 0,
+          "y": 170
+        },
+        "reference_pose": {
+          "x": 0,
+          "y": 340
+        },
+        "aligned_reference": {
+          "x": 0,
+          "y": 510
+        },
+        "care": {
+          "x": 320,
+          "y": 0
+        },
+        "golden": {
+          "x": 320,
+          "y": 170
+        },
+        "orb_image": {
+          "x": 320,
+          "y": 340
+        },
+        "orb_reference": {
+          "x": 320,
+          "y": 510
+        },
+        "matches": {
+          "x": 320,
+          "y": 680
+        },
+        "pairs": {
+          "x": 320,
+          "y": 850
+        },
+        "register": {
+          "x": 320,
+          "y": 1020
+        },
+        "orb_rms_px": {
+          "x": 320,
+          "y": 1190
+        },
+        "orb_rms": {
+          "x": 320,
+          "y": 1360
+        },
+        "pins": {
+          "x": 640,
+          "y": 0
+        },
+        "crystal": {
+          "x": 640,
+          "y": 170
+        },
+        "holes": {
+          "x": 640,
+          "y": 340
+        },
+        "holes_found": {
+          "x": 640,
+          "y": 510
+        },
+        "board": {
+          "x": 960,
+          "y": 0
+        },
+        "board_value": {
+          "x": 960,
+          "y": 170
+        },
+        "board_fields": {
+          "x": 960,
+          "y": 340
+        },
+        "board_width": {
+          "x": 960,
+          "y": 510
+        },
+        "board_height": {
+          "x": 960,
+          "y": 680
+        },
+        "left": {
+          "x": 960,
+          "y": 850
+        },
+        "right": {
+          "x": 960,
+          "y": 1020
+        },
+        "left_value": {
+          "x": 960,
+          "y": 1190
+        },
+        "right_value": {
+          "x": 960,
+          "y": 1360
+        },
+        "spacing_measure": {
+          "x": 960,
+          "y": 1530
+        },
+        "spacing": {
+          "x": 960,
+          "y": 1700
+        },
+        "golden_area": {
+          "x": 1280,
+          "y": 0
+        },
+        "f_pins": {
+          "x": 1280,
+          "y": 170
+        },
+        "f_crystal": {
+          "x": 1280,
+          "y": 340
+        },
+        "f_holes": {
+          "x": 1280,
+          "y": 510
+        },
+        "f_rings": {
+          "x": 1280,
+          "y": 680
+        },
+        "f_golden": {
+          "x": 1280,
+          "y": 850
+        },
+        "f_1": {
+          "x": 1280,
+          "y": 1020
+        },
+        "f_2": {
+          "x": 1280,
+          "y": 1190
+        },
+        "f_3": {
+          "x": 1280,
+          "y": 1360
+        },
+        "findings": {
+          "x": 1280,
+          "y": 1530
+        },
+        "outcome": {
+          "x": 1280,
+          "y": 1700
+        }
+      }
+    },
+    "not_localized": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "outcome": {
+          "x": 0,
+          "y": 0
+        },
+        "findings": {
+          "x": 0,
+          "y": 170
+        },
+        "pins": {
+          "x": 0,
+          "y": 340
+        },
+        "minus_one": {
+          "x": 0,
+          "y": 510
+        },
+        "holes": {
+          "x": 0,
+          "y": 680
+        },
+        "regions": {
+          "x": 0,
+          "y": 850
+        },
+        "none_image": {
+          "x": 0,
+          "y": 1020
+        },
+        "gray_out": {
+          "x": 0,
+          "y": 1190
+        }
+      }
+    }
+  }
+}

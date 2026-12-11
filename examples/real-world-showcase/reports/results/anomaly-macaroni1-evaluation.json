@@ -1,0 +1,1055 @@
+{
+  "demonstration": "E — anomaly inspection (frozen SqueezeNet features, per-cell diagonal Gaussian)",
+  "category": "macaroni1",
+  "profile": "evaluation",
+  "model": "showcase.squeezenet_features 1.0.0",
+  "model_sha256": "sha256:018ab93a44ad1f3a70685b1a51ad00e033b623eb3abddfa7e909bffb83059cb3",
+  "references": 100,
+  "tuning_images": 20,
+  "thresholds": {
+    "epsilon": 5,
+    "image": 4.759182453155518,
+    "pixel": 2.379591226577759,
+    "chosen_on": "tuning profile only"
+  },
+  "evaluated": 100,
+  "invalid": 0,
+  "invalid_reasons": [],
+  "image_auroc": 0.7336,
+  "at_threshold": {
+    "tp": 46,
+    "fp": 35,
+    "fn": 4,
+    "tn": 15,
+    "accuracy": 0.61,
+    "precision": 0.5679012345679012,
+    "recall": 0.92,
+    "f1": 0.7022900763358778,
+    "false_accept_rate": 0.08,
+    "false_reject_rate": 0.7
+  },
+  "outcomes": {
+    "good → manual_review": 5,
+    "good → bad": 35,
+    "good → good": 10,
+    "defective → bad": 46,
+    "defective → manual_review": 2,
+    "defective → good": 2
+  },
+  "pixel": {
+    "tp": 31408,
+    "pred": 4006408,
+    "truth": 51146,
+    "precision": 0.007839441215173293,
+    "recall": 0.6140851679505729,
+    "dice": 0.015481248062256226,
+    "iou": 0.007801008706589379
+  },
+  "timing": {
+    "wall_seconds": 29.807615700000003,
+    "mean_run_ms": 1759.3330510000003,
+    "note": "per `ov run` process including start-up, model load and statistics load; see benchmarks for warm in-process figures"
+  },
+  "per_sample": [
+    {
+      "id": "macaroni1/normal/0994",
+      "expected": "good",
+      "ok": true,
+      "score": 4.2425947189331055,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 3906,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0483",
+      "expected": "good",
+      "ok": true,
+      "score": 6.95461368560791,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 12881,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0952",
+      "expected": "good",
+      "ok": true,
+      "score": 8.925348281860352,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 16400,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0871",
+      "expected": "good",
+      "ok": true,
+      "score": 148.81602478027344,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 309997,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0297",
+      "expected": "good",
+      "ok": true,
+      "score": 16.824182510375977,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 33485,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0629",
+      "expected": "good",
+      "ok": true,
+      "score": 5.352701187133789,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 15438,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0423",
+      "expected": "good",
+      "ok": true,
+      "score": 9.859756469726562,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 15813,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0286",
+      "expected": "good",
+      "ok": true,
+      "score": 3.931734800338745,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 513,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0985",
+      "expected": "good",
+      "ok": true,
+      "score": 26.905433654785156,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 64672,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0797",
+      "expected": "good",
+      "ok": true,
+      "score": 3.450193166732788,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 486,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0306",
+      "expected": "good",
+      "ok": true,
+      "score": 29.76952362060547,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 32745,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0520",
+      "expected": "good",
+      "ok": true,
+      "score": 3.9738259315490723,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 2979,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0631",
+      "expected": "good",
+      "ok": true,
+      "score": 18.603971481323242,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 38867,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0751",
+      "expected": "good",
+      "ok": true,
+      "score": 33.551109313964844,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 29471,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0804",
+      "expected": "good",
+      "ok": true,
+      "score": 4.439688682556152,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 10837,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0694",
+      "expected": "good",
+      "ok": true,
+      "score": 9.350236892700195,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 13896,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0685",
+      "expected": "good",
+      "ok": true,
+      "score": 3.705056667327881,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 8580,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0674",
+      "expected": "good",
+      "ok": true,
+      "score": 2.828035831451416,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 972,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0215",
+      "expected": "good",
+      "ok": true,
+      "score": 7.7773966789245605,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 10441,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0796",
+      "expected": "good",
+      "ok": true,
+      "score": 2.3407750129699707,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0869",
+      "expected": "good",
+      "ok": true,
+      "score": 66.2445068359375,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 64546,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0214",
+      "expected": "good",
+      "ok": true,
+      "score": 3.405269145965576,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 3061,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0705",
+      "expected": "good",
+      "ok": true,
+      "score": 4.511422157287598,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 2484,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0187",
+      "expected": "good",
+      "ok": true,
+      "score": 7.087523460388184,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 8920,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0196",
+      "expected": "good",
+      "ok": true,
+      "score": 30.018747329711914,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 75178,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0725",
+      "expected": "good",
+      "ok": true,
+      "score": 13.288273811340332,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 16391,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0479",
+      "expected": "good",
+      "ok": true,
+      "score": 5.931882858276367,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 5463,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0261",
+      "expected": "good",
+      "ok": true,
+      "score": 10.371549606323242,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 16436,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0320",
+      "expected": "good",
+      "ok": true,
+      "score": 5.2122483253479,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 3438,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0488",
+      "expected": "good",
+      "ok": true,
+      "score": 19.089767456054688,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 20334,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0100",
+      "expected": "good",
+      "ok": true,
+      "score": 8.088327407836914,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 9387,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0892",
+      "expected": "good",
+      "ok": true,
+      "score": 35.981231689453125,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 55113,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0168",
+      "expected": "good",
+      "ok": true,
+      "score": 1.8287863731384277,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 0,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0333",
+      "expected": "good",
+      "ok": true,
+      "score": 24.19735336303711,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 25467,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0657",
+      "expected": "good",
+      "ok": true,
+      "score": 11.7069730758667,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 47778,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0469",
+      "expected": "good",
+      "ok": true,
+      "score": 3.116288423538208,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 1531,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0303",
+      "expected": "good",
+      "ok": true,
+      "score": 4.1009602546691895,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 1494,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0621",
+      "expected": "good",
+      "ok": true,
+      "score": 102.00086212158203,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 125628,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0779",
+      "expected": "good",
+      "ok": true,
+      "score": 5.681538105010986,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 12476,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0953",
+      "expected": "good",
+      "ok": true,
+      "score": 11.848724365234375,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 6949,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0172",
+      "expected": "good",
+      "ok": true,
+      "score": 3.255854606628418,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 1531,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0996",
+      "expected": "good",
+      "ok": true,
+      "score": 54.65427017211914,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 123059,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0016",
+      "expected": "good",
+      "ok": true,
+      "score": 7.367368221282959,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 21342,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0764",
+      "expected": "good",
+      "ok": true,
+      "score": 4.326555252075195,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 1458,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0427",
+      "expected": "good",
+      "ok": true,
+      "score": 11.182944297790527,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 21314,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0569",
+      "expected": "good",
+      "ok": true,
+      "score": 5.503920555114746,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 13465,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0844",
+      "expected": "good",
+      "ok": true,
+      "score": 5.719165325164795,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 27768,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0294",
+      "expected": "good",
+      "ok": true,
+      "score": 9.536418914794922,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 5950,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0739",
+      "expected": "good",
+      "ok": true,
+      "score": 7.166604518890381,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 7021,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/normal/0659",
+      "expected": "good",
+      "ok": true,
+      "score": 6.734584808349609,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2466,
+      "truth": 0
+    },
+    {
+      "id": "macaroni1/anomaly/040",
+      "expected": "defective",
+      "ok": true,
+      "score": 25.999300003051758,
+      "outcome": "bad",
+      "tp": 1335,
+      "predicted": 5482,
+      "truth": 1679
+    },
+    {
+      "id": "macaroni1/anomaly/093",
+      "expected": "defective",
+      "ok": true,
+      "score": 42.02865982055664,
+      "outcome": "bad",
+      "tp": 426,
+      "predicted": 71955,
+      "truth": 917
+    },
+    {
+      "id": "macaroni1/anomaly/028",
+      "expected": "defective",
+      "ok": true,
+      "score": 33.719200134277344,
+      "outcome": "bad",
+      "tp": 372,
+      "predicted": 51557,
+      "truth": 372
+    },
+    {
+      "id": "macaroni1/anomaly/032",
+      "expected": "defective",
+      "ok": true,
+      "score": 40.91658401489258,
+      "outcome": "bad",
+      "tp": 299,
+      "predicted": 95880,
+      "truth": 299
+    },
+    {
+      "id": "macaroni1/anomaly/055",
+      "expected": "defective",
+      "ok": true,
+      "score": 28.865922927856445,
+      "outcome": "bad",
+      "tp": 27,
+      "predicted": 17923,
+      "truth": 673
+    },
+    {
+      "id": "macaroni1/anomaly/085",
+      "expected": "defective",
+      "ok": true,
+      "score": 6.9745659828186035,
+      "outcome": "bad",
+      "tp": 284,
+      "predicted": 13448,
+      "truth": 810
+    },
+    {
+      "id": "macaroni1/anomaly/068",
+      "expected": "defective",
+      "ok": true,
+      "score": 140.3946075439453,
+      "outcome": "bad",
+      "tp": 712,
+      "predicted": 92001,
+      "truth": 1006
+    },
+    {
+      "id": "macaroni1/anomaly/075",
+      "expected": "defective",
+      "ok": true,
+      "score": 19.26730728149414,
+      "outcome": "bad",
+      "tp": 41,
+      "predicted": 91937,
+      "truth": 127
+    },
+    {
+      "id": "macaroni1/anomaly/062",
+      "expected": "defective",
+      "ok": true,
+      "score": 9.271313667297363,
+      "outcome": "bad",
+      "tp": 653,
+      "predicted": 18793,
+      "truth": 758
+    },
+    {
+      "id": "macaroni1/anomaly/067",
+      "expected": "defective",
+      "ok": true,
+      "score": 14.8101806640625,
+      "outcome": "bad",
+      "tp": 291,
+      "predicted": 25979,
+      "truth": 1791
+    },
+    {
+      "id": "macaroni1/anomaly/021",
+      "expected": "defective",
+      "ok": true,
+      "score": 126.61442565917969,
+      "outcome": "bad",
+      "tp": 1128,
+      "predicted": 143457,
+      "truth": 1140
+    },
+    {
+      "id": "macaroni1/anomaly/050",
+      "expected": "defective",
+      "ok": true,
+      "score": 66.70987701416016,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 37734,
+      "truth": 812
+    },
+    {
+      "id": "macaroni1/anomaly/082",
+      "expected": "defective",
+      "ok": true,
+      "score": 6.845204830169678,
+      "outcome": "bad",
+      "tp": 51,
+      "predicted": 5959,
+      "truth": 181
+    },
+    {
+      "id": "macaroni1/anomaly/052",
+      "expected": "defective",
+      "ok": true,
+      "score": 6.7201762199401855,
+      "outcome": "bad",
+      "tp": 920,
+      "predicted": 3538,
+      "truth": 1075
+    },
+    {
+      "id": "macaroni1/anomaly/087",
+      "expected": "defective",
+      "ok": true,
+      "score": 43.687339782714844,
+      "outcome": "bad",
+      "tp": 254,
+      "predicted": 239328,
+      "truth": 614
+    },
+    {
+      "id": "macaroni1/anomaly/046",
+      "expected": "defective",
+      "ok": true,
+      "score": 39.7098503112793,
+      "outcome": "bad",
+      "tp": 2885,
+      "predicted": 38859,
+      "truth": 3023
+    },
+    {
+      "id": "macaroni1/anomaly/088",
+      "expected": "defective",
+      "ok": true,
+      "score": 117.39298248291016,
+      "outcome": "bad",
+      "tp": 413,
+      "predicted": 205139,
+      "truth": 413
+    },
+    {
+      "id": "macaroni1/anomaly/001",
+      "expected": "defective",
+      "ok": true,
+      "score": 22.782808303833008,
+      "outcome": "bad",
+      "tp": 521,
+      "predicted": 40390,
+      "truth": 765
+    },
+    {
+      "id": "macaroni1/anomaly/072",
+      "expected": "defective",
+      "ok": true,
+      "score": 30.644166946411133,
+      "outcome": "bad",
+      "tp": 178,
+      "predicted": 28876,
+      "truth": 703
+    },
+    {
+      "id": "macaroni1/anomaly/044",
+      "expected": "defective",
+      "ok": true,
+      "score": 21.23929214477539,
+      "outcome": "bad",
+      "tp": 1513,
+      "predicted": 10423,
+      "truth": 1793
+    },
+    {
+      "id": "macaroni1/anomaly/081",
+      "expected": "defective",
+      "ok": true,
+      "score": 48.517860412597656,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 100802,
+      "truth": 219
+    },
+    {
+      "id": "macaroni1/anomaly/033",
+      "expected": "defective",
+      "ok": true,
+      "score": 25.340822219848633,
+      "outcome": "bad",
+      "tp": 418,
+      "predicted": 78773,
+      "truth": 418
+    },
+    {
+      "id": "macaroni1/anomaly/015",
+      "expected": "defective",
+      "ok": true,
+      "score": 8.007396697998047,
+      "outcome": "bad",
+      "tp": 367,
+      "predicted": 12962,
+      "truth": 888
+    },
+    {
+      "id": "macaroni1/anomaly/035",
+      "expected": "defective",
+      "ok": true,
+      "score": 45.071067810058594,
+      "outcome": "bad",
+      "tp": 211,
+      "predicted": 144997,
+      "truth": 211
+    },
+    {
+      "id": "macaroni1/anomaly/086",
+      "expected": "defective",
+      "ok": true,
+      "score": 36.338233947753906,
+      "outcome": "bad",
+      "tp": 430,
+      "predicted": 134454,
+      "truth": 1274
+    },
+    {
+      "id": "macaroni1/anomaly/077",
+      "expected": "defective",
+      "ok": true,
+      "score": 123.04316711425781,
+      "outcome": "bad",
+      "tp": 181,
+      "predicted": 110629,
+      "truth": 234
+    },
+    {
+      "id": "macaroni1/anomaly/070",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.344264030456543,
+      "outcome": "manual_review",
+      "tp": 0,
+      "predicted": 6985,
+      "truth": 531
+    },
+    {
+      "id": "macaroni1/anomaly/063",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.588710308074951,
+      "outcome": "manual_review",
+      "tp": 493,
+      "predicted": 9892,
+      "truth": 1114
+    },
+    {
+      "id": "macaroni1/anomaly/048",
+      "expected": "defective",
+      "ok": true,
+      "score": 6.749937057495117,
+      "outcome": "bad",
+      "tp": 265,
+      "predicted": 22177,
+      "truth": 496
+    },
+    {
+      "id": "macaroni1/anomaly/004",
+      "expected": "defective",
+      "ok": true,
+      "score": 21.414745330810547,
+      "outcome": "bad",
+      "tp": 266,
+      "predicted": 23908,
+      "truth": 303
+    },
+    {
+      "id": "macaroni1/anomaly/051",
+      "expected": "defective",
+      "ok": true,
+      "score": 5.107001304626465,
+      "outcome": "bad",
+      "tp": 0,
+      "predicted": 2538,
+      "truth": 1024
+    },
+    {
+      "id": "macaroni1/anomaly/058",
+      "expected": "defective",
+      "ok": true,
+      "score": 10.6002836227417,
+      "outcome": "bad",
+      "tp": 311,
+      "predicted": 16383,
+      "truth": 1748
+    },
+    {
+      "id": "macaroni1/anomaly/041",
+      "expected": "defective",
+      "ok": true,
+      "score": 30.74464225769043,
+      "outcome": "bad",
+      "tp": 2045,
+      "predicted": 25825,
+      "truth": 2056
+    },
+    {
+      "id": "macaroni1/anomaly/019",
+      "expected": "defective",
+      "ok": true,
+      "score": 3.4241130352020264,
+      "outcome": "good",
+      "tp": 0,
+      "predicted": 3951,
+      "truth": 455
+    },
+    {
+      "id": "macaroni1/anomaly/042",
+      "expected": "defective",
+      "ok": true,
+      "score": 22.372316360473633,
+      "outcome": "bad",
+      "tp": 1373,
+      "predicted": 19929,
+      "truth": 1717
+    },
+    {
+      "id": "macaroni1/anomaly/031",
+      "expected": "defective",
+      "ok": true,
+      "score": 51.68351364135742,
+      "outcome": "bad",
+      "tp": 576,
+      "predicted": 43939,
+      "truth": 576
+    },
+    {
+      "id": "macaroni1/anomaly/003",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.028809547424316,
+      "outcome": "good",
+      "tp": 167,
+      "predicted": 5931,
+      "truth": 518
+    },
+    {
+      "id": "macaroni1/anomaly/013",
+      "expected": "defective",
+      "ok": true,
+      "score": 79.9798583984375,
+      "outcome": "bad",
+      "tp": 4265,
+      "predicted": 60631,
+      "truth": 7184
+    },
+    {
+      "id": "macaroni1/anomaly/000",
+      "expected": "defective",
+      "ok": true,
+      "score": 121.02780151367188,
+      "outcome": "bad",
+      "tp": 771,
+      "predicted": 183142,
+      "truth": 1020
+    },
+    {
+      "id": "macaroni1/anomaly/011",
+      "expected": "defective",
+      "ok": true,
+      "score": 4.804039001464844,
+      "outcome": "bad",
+      "tp": 524,
+      "predicted": 3924,
+      "truth": 1242
+    },
+    {
+      "id": "macaroni1/anomaly/061",
+      "expected": "defective",
+      "ok": true,
+      "score": 11.342126846313477,
+      "outcome": "bad",
+      "tp": 564,
+      "predicted": 13338,
+      "truth": 570
+    },
+    {
+      "id": "macaroni1/anomaly/023",
+      "expected": "defective",
+      "ok": true,
+      "score": 42.68614959716797,
+      "outcome": "bad",
+      "tp": 305,
+      "predicted": 106733,
+      "truth": 305
+    },
+    {
+      "id": "macaroni1/anomaly/094",
+      "expected": "defective",
+      "ok": true,
+      "score": 9.297080039978027,
+      "outcome": "bad",
+      "tp": 296,
+      "predicted": 36687,
+      "truth": 510
+    },
+    {
+      "id": "macaroni1/anomaly/025",
+      "expected": "defective",
+      "ok": true,
+      "score": 22.617429733276367,
+      "outcome": "bad",
+      "tp": 500,
+      "predicted": 32001,
+      "truth": 500
+    },
+    {
+      "id": "macaroni1/anomaly/037",
+      "expected": "defective",
+      "ok": true,
+      "score": 21.200952529907227,
+      "outcome": "bad",
+      "tp": 531,
+      "predicted": 30197,
+      "truth": 531
+    },
+    {
+      "id": "macaroni1/anomaly/010",
+      "expected": "defective",
+      "ok": true,
+      "score": 8.77319622039795,
+      "outcome": "bad",
+      "tp": 2213,
+      "predicted": 5427,
+      "truth": 3514
+    },
+    {
+      "id": "macaroni1/anomaly/071",
+      "expected": "defective",
+      "ok": true,
+      "score": 20.544017791748047,
+      "outcome": "bad",
+      "tp": 76,
+      "predicted": 26896,
+      "truth": 268
+    },
+    {
+      "id": "macaroni1/anomaly/078",
+      "expected": "defective",
+      "ok": true,
+      "score": 19.188804626464844,
+      "outcome": "bad",
+      "tp": 31,
+      "predicted": 66169,
+      "truth": 613
+    },
+    {
+      "id": "macaroni1/anomaly/043",
+      "expected": "defective",
+      "ok": true,
+      "score": 14.914312362670898,
+      "outcome": "bad",
+      "tp": 1455,
+      "predicted": 26136,
+      "truth": 1685
+    },
+    {
+      "id": "macaroni1/anomaly/024",
+      "expected": "defective",
+      "ok": true,
+      "score": 38.75784683227539,
+      "outcome": "bad",
+      "tp": 471,
+      "predicted": 62567,
+      "truth": 471
+    }
+  ]
+}

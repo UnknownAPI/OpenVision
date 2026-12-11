@@ -1,0 +1,458 @@
+{
+  "name": "pcb",
+  "workflow": "pcb-inspection/inspect_pcb.ovflow.json",
+  "category": "pcb1",
+  "profile": "tuning",
+  "set": {},
+  "grid": {
+    "golden_tolerance": [
+      90,
+      110,
+      130
+    ],
+    "min_defect_area": [
+      600,
+      1200
+    ],
+    "review_area": [
+      2500
+    ]
+  },
+  "best_params": {
+    "golden_tolerance": 90,
+    "min_defect_area": 1200,
+    "review_area": 2500
+  },
+  "tried": [
+    {
+      "params": {
+        "golden_tolerance": 90,
+        "min_defect_area": 600,
+        "review_area": 2500
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→manual_review": 4,
+        "good→good": 6,
+        "defective→manual_review": 4,
+        "defective→good": 1,
+        "defective→unknown": 2,
+        "defective→bad": 3
+      },
+      "flagged": {
+        "tp": 9,
+        "fp": 4,
+        "fn": 1,
+        "tn": 6,
+        "accuracy": 0.75,
+        "precision": 0.6923076923076923,
+        "recall": 0.9,
+        "f1": 0.7826086956521738,
+        "false_accept_rate": 0.1,
+        "false_reject_rate": 0.4,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 7,
+        "tn": 10,
+        "accuracy": 0.65,
+        "precision": 1,
+        "recall": 0.3,
+        "f1": 0.4615384615384615,
+        "false_accept_rate": 0.7,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 2.0204175,
+      "mean_run_ms": 530.1033749999999
+    },
+    {
+      "params": {
+        "golden_tolerance": 90,
+        "min_defect_area": 1200,
+        "review_area": 2500
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→manual_review": 1,
+        "defective→good": 4,
+        "defective→unknown": 2,
+        "defective→bad": 3
+      },
+      "flagged": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 4,
+        "tn": 10,
+        "accuracy": 0.8,
+        "precision": 1,
+        "recall": 0.6,
+        "f1": 0.7499999999999999,
+        "false_accept_rate": 0.4,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.8
+      },
+      "rejected": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 7,
+        "tn": 10,
+        "accuracy": 0.65,
+        "precision": 1,
+        "recall": 0.3,
+        "f1": 0.4615384615384615,
+        "false_accept_rate": 0.7,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 2.4019755,
+      "mean_run_ms": 631.3018149999999
+    },
+    {
+      "params": {
+        "golden_tolerance": 110,
+        "min_defect_area": 600,
+        "review_area": 2500
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 9,
+        "good→manual_review": 1,
+        "defective→manual_review": 1,
+        "defective→good": 4,
+        "defective→unknown": 2,
+        "defective→bad": 3
+      },
+      "flagged": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 4,
+        "tn": 9,
+        "accuracy": 0.75,
+        "precision": 0.8571428571428571,
+        "recall": 0.6,
+        "f1": 0.7058823529411764,
+        "false_accept_rate": 0.4,
+        "false_reject_rate": 0.1,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 7,
+        "tn": 10,
+        "accuracy": 0.65,
+        "precision": 1,
+        "recall": 0.3,
+        "f1": 0.4615384615384615,
+        "false_accept_rate": 0.7,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 2.3549391000000006,
+      "mean_run_ms": 608.9905600000001
+    },
+    {
+      "params": {
+        "golden_tolerance": 110,
+        "min_defect_area": 1200,
+        "review_area": 2500
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 5,
+        "defective→unknown": 2,
+        "defective→bad": 3
+      },
+      "flagged": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 5,
+        "tn": 10,
+        "accuracy": 0.75,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "false_accept_rate": 0.5,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 7,
+        "tn": 10,
+        "accuracy": 0.65,
+        "precision": 1,
+        "recall": 0.3,
+        "f1": 0.4615384615384615,
+        "false_accept_rate": 0.7,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 2.5488804,
+      "mean_run_ms": 656.82809
+    },
+    {
+      "params": {
+        "golden_tolerance": 130,
+        "min_defect_area": 600,
+        "review_area": 2500
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→manual_review": 1,
+        "defective→good": 4,
+        "defective→unknown": 2,
+        "defective→bad": 3
+      },
+      "flagged": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 4,
+        "tn": 10,
+        "accuracy": 0.8,
+        "precision": 1,
+        "recall": 0.6,
+        "f1": 0.7499999999999999,
+        "false_accept_rate": 0.4,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.8
+      },
+      "rejected": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 7,
+        "tn": 10,
+        "accuracy": 0.65,
+        "precision": 1,
+        "recall": 0.3,
+        "f1": 0.4615384615384615,
+        "false_accept_rate": 0.7,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 2.495075499999999,
+      "mean_run_ms": 664.8885350000002
+    },
+    {
+      "params": {
+        "golden_tolerance": 130,
+        "min_defect_area": 1200,
+        "review_area": 2500
+      },
+      "samples": 20,
+      "invalid": 0,
+      "outcomes": {
+        "good→good": 10,
+        "defective→good": 5,
+        "defective→unknown": 2,
+        "defective→bad": 3
+      },
+      "flagged": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 5,
+        "tn": 10,
+        "accuracy": 0.75,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "false_accept_rate": 0.5,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.75
+      },
+      "rejected": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 7,
+        "tn": 10,
+        "accuracy": 0.65,
+        "precision": 1,
+        "recall": 0.3,
+        "f1": 0.4615384615384615,
+        "false_accept_rate": 0.7,
+        "false_reject_rate": 0,
+        "balanced_accuracy": 0.65
+      },
+      "wall_seconds": 2.4993793999999996,
+      "mean_run_ms": 634.2748100000001
+    }
+  ],
+  "best": {
+    "params": {
+      "golden_tolerance": 90,
+      "min_defect_area": 1200,
+      "review_area": 2500
+    },
+    "samples": 20,
+    "invalid": 0,
+    "outcomes": {
+      "good→good": 10,
+      "defective→manual_review": 1,
+      "defective→good": 4,
+      "defective→unknown": 2,
+      "defective→bad": 3
+    },
+    "flagged": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 4,
+      "tn": 10,
+      "accuracy": 0.8,
+      "precision": 1,
+      "recall": 0.6,
+      "f1": 0.7499999999999999,
+      "false_accept_rate": 0.4,
+      "false_reject_rate": 0,
+      "balanced_accuracy": 0.8
+    },
+    "rejected": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 7,
+      "tn": 10,
+      "accuracy": 0.65,
+      "precision": 1,
+      "recall": 0.3,
+      "f1": 0.4615384615384615,
+      "false_accept_rate": 0.7,
+      "false_reject_rate": 0,
+      "balanced_accuracy": 0.65
+    },
+    "wall_seconds": 2.4019755,
+    "mean_run_ms": 631.3018149999999,
+    "per_sample": [
+      {
+        "id": "pcb1/normal/0969",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0104",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0991",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0863",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0798",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0799",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0384",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0599",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0507",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/normal/0131",
+        "expected": "good",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/anomaly/039",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "manual_review"
+      },
+      {
+        "id": "pcb1/anomaly/055",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/anomaly/069",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/anomaly/015",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/anomaly/084",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown"
+      },
+      {
+        "id": "pcb1/anomaly/029",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "good"
+      },
+      {
+        "id": "pcb1/anomaly/006",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "pcb1/anomaly/035",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      },
+      {
+        "id": "pcb1/anomaly/082",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "unknown"
+      },
+      {
+        "id": "pcb1/anomaly/051",
+        "expected": "defective",
+        "ok": true,
+        "outcome": "bad"
+      }
+    ]
+  }
+}

@@ -61,8 +61,9 @@ export function plain(v) {
   if (Array.isArray(v)) return v.map(plain);
   if (v.kind === "list") return (v.items ?? []).map(plain);
   if ("fields" in v && Array.isArray(v.fields)) return Object.fromEntries(v.fields.map((f) => [f.name, plain(f.value)]));
-  if ("some" in v) return plain(v.some);
-  if (v.kind === "none") return null;
+  if (v.kind === "optional") return v.value === undefined || v.value === null ? null : plain(v.value);
+  if (v.kind === "struct" && Array.isArray(v.fields)) return Object.fromEntries(v.fields.map((f) => [f.name, plain(f.value)]));
+  if (v.kind === "enum") return v.variant ?? v.value;
   return v;
 }
 
