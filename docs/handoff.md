@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-11 (M6.5-M: benchmarks and acceptance review).
+Last updated: 2026-12-11 (M6.5 completion and the real-world showcase corrections; acceptance review brought up to date).
 
 ## Branches
 
@@ -158,7 +158,28 @@ Last updated: 2026-12-11 (M6.5-M: benchmarks and acceptance review).
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (all increments A–M done; 18 partial criteria with proposed deferrals awaiting the owner, docs/m6.5-acceptance-review.md).
+6.5 (all increments A–M done, then the completion work and the showcase
+corrections; 3 partial criteria (67, 92, 95) with proposed deferrals
+awaiting the owner, docs/m6.5-acceptance-review.md).
+
+**State at the latest push (2026-12-11).**
+
+- The real-world showcase's corrective directive is carried out:
+  - D1–D6 are done;
+  - G1, G2, G6, G8, G11 and G12 are done;
+  - G3, G4, G5 and G9 are investigated
+    (docs/m6.5-type-system-investigation.md);
+  - G7 belongs to M11, G10 is an external limitation, and G13 is planned
+    (docs/desktop.md).
+- The tracking table is in docs/m6.5-acceptance-review.md, "Real-world
+  showcase corrections".
+- Each correction was verified independently by the showcase session (its
+  `reports/verification/<commit>/`), except D5 and the G12 fix of a6ae96b.
+- The roadmap's M6.5 rows were reconciled with the 25 commits after the
+  M6.5-M review: those commits had not updated it.
+- Next: the final regression (row 98), CI on the final head (row 99), the
+  PR #6 description, and the owner's decisions on rows 67, 92 and 95.
+  Do not merge PR #6 or PR #7; do not begin M7.
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -489,6 +510,22 @@ Windows 11 development machine (2026-12-09): everything, including
 locally at each pushed commit of 2026-12-09.
 
 ## Unresolved issues
+
+- **macOS ONNX Runtime: the documents disagree** (found 2026-12-11, not
+  resolved).
+  - `native/onnxruntime/manifest.json` pins macOS arm64 to 1.30.1, which
+    "passes the same probe".
+  - The platform table in docs/onnxruntime.md still lists 1.32.0 for
+    macos-arm64.
+  - `package.mjs` refuses macOS because "the pinned runtime fails the
+    self-check".
+  - Which is current must be read from a macOS CI run (the ONNX Runtime
+    job). No working macOS inference distribution is claimed.
+- Counts in outcome batches: `counts.accepted`/`rejected` are verdict
+  counts and stay 0 by outcome (documented, showcase D6 follow-up).
+- D1: `contour_area`, `perimeter` and `circularity` of thin components
+  are still computed on the walk, not on the cell outline (ADR 0061, open
+  questions).
 
 - No person has reviewed the screenshots of the e2e scenarios (CI artifact
   `e2e-screenshots`): artifact downloads are blocked by the container's
