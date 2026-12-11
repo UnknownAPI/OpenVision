@@ -306,3 +306,93 @@ fn the_classical_blob_tools_measure_an_ai_mask_in_the_frame() {
     let area = blob.field("area").unwrap().to_string();
     assert!(area.starts_with("8 "), "2 cells of 4 frame px²: {area}");
 }
+
+/// Mask R-CNN-style box masks, pasted as its model card does with OpenCV.
+#[test]
+fn box_masks_are_resized_into_their_boxes_and_pasted() {
+    let r = registry();
+    let floats = |v: &Value| -> Vec<f64> {
+        let Value::Tensor(t) = v else { panic!("{v:?}") };
+        t.head(t.len())
+            .unwrap()
+            .into_iter()
+            .map(|e| e.as_f64())
+            .collect()
+    };
+    // A 2 × 2 mask [[0, 1], [0, 1]] resized to 4 × 1 with INTER_LINEAR is
+    // [0, 0.25, 0.75, 1] (cv2.resize, worked out by hand).
+    assert_eq!(
+        ov_ai::segment::resize_box_mask(&[0.0, 1.0, 0.0, 1.0], 2, 4, 1),
+        [0.0, 0.25, 0.75, 1.0]
+    );
+    // On the 6 × 4 reference: detection 0 (score 0.9) box (1.7, 0.2, 3.9,
+    // 1.0) → whole pixels (1, 0)–(3, 1), a 3 × 2 box of an all-ones mask;
+    // detection 1 (0.3) is below the threshold; detection 2 (0.8) box
+    // (4, 2, 7, 5) is clipped at the image's edge.
+    let out = run(
+        &r,
+        "ai.segment.box_masks",
+        &[
+            (
+                "boxes",
+                t(
+                    &[3, 4],
+                    vec![1.7, 0.2, 3.9, 1.0, 0.0, 0.0, 2.0, 2.0, 4.0, 2.0, 7.0, 5.0],
+                ),
+            ),
+            ("masks", t(&[3, 1, 2, 2], vec![1.0; 12])),
+            ("scores", t(&[3], vec![0.9, 0.3, 0.8])),
+            ("classes", Value::some(t(&[3], vec![17.0, 1.0, 3.0]))),
+            ("reference", reference()),
+        ],
+    )
+    .unwrap();
+    let masks = floats(&out["masks"]);
+    let Value::Tensor(m) = &out["masks"] else {
+        panic!()
+    };
+    assert_eq!(m.shape(), &[2, 4, 6]);
+    let first: Vec<u8> = masks[..24].iter().map(|&v| v as u8).collect();
+    #[rustfmt::skip]
+    assert_eq!(first, [
+        0, 1, 1, 1, 0, 0,
+        0, 1, 1, 1, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+    ]);
+    let second: Vec<u8> = masks[24..].iter().map(|&v| v as u8).collect();
+    #[rustfmt::skip]
+    assert_eq!(second, [
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 1, 1,
+        0, 0, 0, 0, 1, 1,
+    ]);
+    assert_eq!(floats(&out["classes"]), [17.0, 3.0]);
+    assert_eq!(floats(&out["scores"])[0] as f32, 0.9);
+    // The pasted masks feed the instance decoder like any others.
+    let instances = run(
+        &r,
+        "ai.segment.instances",
+        &[
+            ("masks", out["masks"].clone()),
+            ("scores", out["scores"].clone()),
+            ("reference", reference()),
+        ],
+    )
+    .unwrap();
+    assert!(matches!(instances["count"], Value::Int(2)));
+    // Mismatched inputs are refused with a code.
+    let wrong = run(
+        &r,
+        "ai.segment.box_masks",
+        &[
+            ("boxes", t(&[1, 4], vec![0.0, 0.0, 1.0, 1.0])),
+            ("masks", t(&[2, 1, 2, 2], vec![1.0; 8])),
+            ("scores", t(&[1], vec![0.9])),
+            ("reference", reference()),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(wrong.code.as_deref(), Some("shape-mismatch"));
+}

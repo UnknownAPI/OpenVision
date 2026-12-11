@@ -66,6 +66,7 @@ cargo test -p ov-onnx --features pretrained --test pretrained   # Model Zoo refe
 | classification (`classify_squeezenet`) | SqueezeNet 1.0 f32 and int8 | preprocessing bit-identical to the reference; ONNX Runtime within 1.3e-6 of tract; top-5 identical to the independent pipeline; top-1 plausible on 3 photographs; int8 keeps every top-1 |
 | detection (`detect_ssd`) | SSD MobileNet v1 f32 and int8 | detections equal an independent decoding of the raw outputs (boxes within 0 px, classes, scores); no second NMS; expected classes found; int8 finds every f32 detection (IoU > 0.5) |
 | segmentation (`segment_fcn`) | FCN ResNet-50 f32 and QDQ | preprocessing within 7e-7; ONNX Runtime within 2.2e-5 of tract; label map identical cell for cell; the largest blob's cells and bounds equal an independent connected-component pass, in source pixels; QDQ mask IoU 0.96–0.99 |
+| instance segmentation (`segment_maskrcnn`) | Mask R-CNN R-50-FPN f32 | input padded to multiples of 32 (`pad.multiple`); every pasted mask equals an independent implementation of the model card's postprocessing pixel for pixel, with class, label and score; overlapping instances (dogs, bicycle and rider) keep independent masks; bounds in the photograph's frame equal the mask bounds × the resize; the blob tools measure the flattened label image (pixel counts equal the instances' union; areas in source pixels²); expected classes found; the cat's mask against its dark pixels IoU 0.82 |
 | anomaly detection (`padim_fit`, `padim_inspect`) | SqueezeNet 1.0 f32 as a feature extractor (fire4 and fire5 exposed) | the derived model is the published one with two outputs added, nodes and weights byte-identical; ONNX Runtime's features within 9.1e-4 (of 1176) of tract; the anomaly map recomputed from tract's features and the saved statistics within 4.2e-6; thresholds from 15 good validation crops only; 14 other good crops normal; 6 crops where the cat's fur covers the textile anomalous by their image score, with the regions measured by the blob tools in the photograph's frame; localisation against an independent pixel reference (cell AUROC 0.95–0.996 where the fur is under half the crop) |
 | OCR (`read_ppocr`) | PP-OCRv5 English mobile recogniser | preprocessing within one grey level of PaddleOCR's definition; ONNX Runtime within 2.5e-5 of tract; text identical to tract + an independent CTC decoder on all 60 lines; CER 0 % and 20/20 exact on clean and on moderately degraded lines; severe lines are reported only (CER 64 %, 0/20) |
 
@@ -129,6 +130,13 @@ here for verification only and are not redistributed.
 
 ## Findings recorded by the verification
 
+- Mask R-CNN's model card slices the resized mask with the float corner
+  (`mask_y_0 = max(y_0 - box[1], 0)`), which numpy refuses as an index;
+  the integer corner, its evident intent, is used on both sides.
+- tract cannot run Mask R-CNN ("Impossible to unify Sym(height) with
+  Val(800)"), as it cannot run SSD: its inference is ONNX Runtime only, and
+  the decoding is what is verified independently. No independent
+  inference verification is claimed for these two models.
 - Anomaly detection, first design: 8 training crops (tops 0 to 784 in steps
   of 112) scored the training crops 0.6–0.8 but held-out good crops 3.6–5.3,
   too close to the fur crops; 29 crops in steps of 28 bring held-out good

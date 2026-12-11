@@ -220,6 +220,144 @@ fn prototypes(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     ctx.set_output("masks", t)
 }
 
+/// Bilinear sampling of an `m` × `m` mask at the size `w` × `h`, with
+/// OpenCV's `INTER_LINEAR` convention (pixel centres: `(d + 0.5) · s − 0.5`,
+/// clamped to the edges), as the Mask R-CNN model card's `cv2.resize` does.
+pub fn resize_box_mask(mask: &[f64], m: usize, w: usize, h: usize) -> Vec<f64> {
+    let coordinates = |out: usize| -> Vec<(usize, usize, f64)> {
+        let scale = m as f64 / out as f64;
+        (0..out)
+            .map(|d| {
+                let src = ((d as f64 + 0.5) * scale - 0.5).max(0.0);
+                let i0 = (src.floor() as usize).min(m - 1);
+                let i1 = (i0 + 1).min(m - 1);
+                (i0, i1, src - i0 as f64)
+            })
+            .collect()
+    };
+    let (xs, ys) = (coordinates(w), coordinates(h));
+    let mut out = Vec::with_capacity(w * h);
+    for &(y0, y1, fy) in &ys {
+        for &(x0, x1, fx) in &xs {
+            let top = mask[y0 * m + x0] * (1.0 - fx) + mask[y0 * m + x1] * fx;
+            let bottom = mask[y1 * m + x0] * (1.0 - fx) + mask[y1 * m + x1] * fx;
+            out.push(top * (1.0 - fy) + bottom * fy);
+        }
+    }
+    out
+}
+
+fn box_masks(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let boxes: Tensor = ctx.input("boxes")?;
+    let masks: Tensor = ctx.input("masks")?;
+    let scores: Tensor = ctx.input("scores")?;
+    let reference: Image = ctx.input("reference")?;
+    let score_threshold: f64 = ctx.input("score_threshold")?;
+    let max_instances: i64 = ctx.input("max_instances")?;
+    let boxes = crate::post::rows(&boxes, 4, "boxes")?;
+    let scores = vector(&scores, "scores")?;
+    let n = boxes.len();
+    let (n_masks, m) = match masks.shape() {
+        [k, 1, a, b] | [k, a, b] if a == b => (*k, *a),
+        other => {
+            return Err(invalid(
+                "invalid-shape",
+                format!("box masks must be [N, 1, M, M] or [N, M, M], not {other:?}"),
+            ));
+        }
+    };
+    if n_masks != n || scores.len() != n {
+        return Err(invalid(
+            "shape-mismatch",
+            format!("{n} boxes, {n_masks} masks and {} scores", scores.len()),
+        ));
+    }
+    let classes: Option<Vec<f64>> = match ctx.input_value("classes")? {
+        Value::Optional(o) => match o.value() {
+            Some(Value::Tensor(t)) => Some(vector(t, "classes")?),
+            _ => None,
+        },
+        _ => None,
+    };
+    if classes.as_ref().is_some_and(|c| c.len() != n) {
+        return Err(invalid(
+            "shape-mismatch",
+            format!("classes for {n} boxes differ in number"),
+        ));
+    }
+    let (w, h) = (reference.width() as usize, reference.height() as usize);
+    let mut keep: Vec<usize> = (0..n).filter(|&i| scores[i] >= score_threshold).collect();
+    keep.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
+    if max_instances > 0 {
+        keep.truncate(max_instances as usize);
+    }
+    let (_, values) = leading(&masks, 3)?;
+    let mut out = vec![0f32; keep.len() * w * h];
+    for (k, &i) in keep.iter().enumerate() {
+        if ctx.is_cancelled() {
+            return Err(NodeError::cancelled());
+        }
+        let b = &boxes[i];
+        if b.iter().any(|v| !v.is_finite()) {
+            return Err(invalid("invalid-box", format!("box {i} is not finite")));
+        }
+        // As the model card: int() of the corners, the mask resized to
+        // (x1 − x0 + 1) × (y1 − y0 + 1), pasted and clipped to the image.
+        let (bx0, by0, bx1, by1) = (
+            b[0].trunc() as i64,
+            b[1].trunc() as i64,
+            b[2].trunc() as i64,
+            b[3].trunc() as i64,
+        );
+        let (bw, bh) = (
+            (bx1 - bx0 + 1).max(1) as usize,
+            (by1 - by0 + 1).max(1) as usize,
+        );
+        let resized = resize_box_mask(&values[i * m * m..(i + 1) * m * m], m, bw, bh);
+        let plane = &mut out[k * w * h..(k + 1) * w * h];
+        for y in 0..bh {
+            let py = by0 + y as i64;
+            if py < 0 || py >= h as i64 {
+                continue;
+            }
+            for x in 0..bw {
+                let px = bx0 + x as i64;
+                if px < 0 || px >= w as i64 {
+                    continue;
+                }
+                plane[py as usize * w + px as usize] = resized[y * bw + x] as f32;
+            }
+        }
+    }
+    let k = keep.len();
+    let tensor = |shape: &[usize], data: Vec<f32>| {
+        Tensor::from_host(shape, HostData::from(data)).map_err(|e| invalid(e.code(), e.to_string()))
+    };
+    ctx.set_output("masks", tensor(&[k, h, w], out)?)?;
+    ctx.set_output(
+        "scores",
+        tensor(&[k], keep.iter().map(|&i| scores[i] as f32).collect())?,
+    )?;
+    ctx.set_output(
+        "classes",
+        tensor(
+            &[k],
+            keep.iter()
+                .map(|&i| classes.as_ref().map_or(0.0, |c| c[i]) as f32)
+                .collect(),
+        )?,
+    )?;
+    ctx.set_output(
+        "boxes",
+        tensor(
+            &[k, 4],
+            keep.iter()
+                .flat_map(|&i| boxes[i].iter().map(|&v| v as f32))
+                .collect(),
+        )?,
+    )
+}
+
 fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let masks: Tensor = ctx.input("masks")?;
     let scores: Tensor = ctx.input("scores")?;
@@ -554,6 +692,31 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             .with_output(output("mask", "Mask", image(), "gray8 0/255."))
             .with_output(output("cells", "Cells per Class", Type::list(core_types::INT.into()), "How many cells each class got.")),
         stateless(semantic),
+    );
+    r.register_node(
+        NodeDefinition::new(NodeTypeId::from_static("ai.segment.box_masks"), "Paste Box Masks")
+            .with_description(
+                "Instance masks from box-relative masks (Mask R-CNN family): each detection's                  M × M mask is resized bilinearly (OpenCV's INTER_LINEAR convention) to its box,                  corners truncated to whole pixels and the box taken inclusively, and pasted on                  the reference image's grid, clipped. Detections below the score threshold are                  dropped first, best score first, at most max_instances (0: all), which bounds                  the output to that many masks of the reference's size. Feed the outputs to                  ai.segment.instances.",
+            )
+            .with_category("AI/Results")
+            .with_input(input("boxes", "Boxes", tensor(), "[N, 4] x_min, y_min, x_max, y_max in the reference's pixels."))
+            .with_input(input("masks", "Box Masks", tensor(), "[N, 1, M, M] or [N, M, M] mask probabilities, relative to each box."))
+            .with_input(input("scores", "Scores", tensor(), "[N] detection scores."))
+            .with_input(
+                input("classes", "Classes", Type::optional(tensor()), "[N] class indices, passed through.")
+                    .with_default(Literal::Null),
+            )
+            .with_input(
+                input("score_threshold", "Score Threshold", core_types::FLOAT.into(), "Detections below are dropped before pasting.")
+                    .with_default(Literal::Float(0.5)),
+            )
+            .with_input(int("max_instances", "Max Instances", 100, "Most masks pasted, best first; 0: all."))
+            .with_input(reference())
+            .with_output(output("masks", "Masks", tensor(), "f32 [K, H, W] on the reference's grid."))
+            .with_output(output("scores", "Scores", tensor(), "f32 [K], best first."))
+            .with_output(output("classes", "Classes", tensor(), "f32 [K] (0 when none were given)."))
+            .with_output(output("boxes", "Boxes", tensor(), "f32 [K, 4], as given.")),
+        stateless(box_masks),
     );
     r.register_node(
         NodeDefinition::new(

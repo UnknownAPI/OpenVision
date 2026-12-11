@@ -217,6 +217,38 @@
       ]
     },
     {
+      "id": "maskrcnn-12",
+      "role": "pretrained-verification",
+      "task": "instance segmentation",
+      "name": "Mask R-CNN R-50-FPN fp32 (ONNX Model Zoo, opset 12)",
+      "model": "MaskRCNN-12.onnx",
+      "model_sha256": "5bf940c124d9117f6fae350c4e0d46df180cbb01981832b35fdbed148078b946",
+      "model_bytes": 177970010,
+      "opset": 12,
+      "producer": "pytorch (maskrcnn-benchmark export)",
+      "inputs": "image f32 [3, height, width] (BGR, 0–255 minus [102.9801, 115.9465, 122.7717]; short side 800, padded to multiples of 32)",
+      "outputs": "6568 boxes f32 [nbox, 4] (x_min, y_min, x_max, y_max in input pixels); 6570 labels i64 [nbox]; 6572 scores f32 [nbox]; 6887 masks f32 [nbox, 1, 28, 28] relative to each box",
+      "labels": "coco_classes.txt (81 lines, __background first; labels index it directly)",
+      "origin": "Mask R-CNN R-50-FPN of facebookresearch/maskrcnn-benchmark (MIT), exported to ONNX by the ONNX Model Zoo; trained on COCO 2017.",
+      "licence": "MIT (model card SPDX-License-Identifier, onnx/models revision c5cae0f1942c8d7727372c7b1f6b485aa39e4421)",
+      "licence_notes": "maskrcnn-benchmark is MIT. COCO annotations are CC BY 4.0; the images have their own Flickr terms, not stated for derived weights: used here for verification only, not redistributed.",
+      "redistribution": "not redistributed by OpenVision; fetched from the ONNX Model Zoo",
+      "files": [
+        {
+          "name": "MaskRCNN-12.onnx",
+          "url": "https://media.githubusercontent.com/media/onnx/models/c5cae0f1942c8d7727372c7b1f6b485aa39e4421/validated/vision/object_detection_segmentation/mask-rcnn/model/MaskRCNN-12.onnx",
+          "size": 177970010,
+          "sha256": "5bf940c124d9117f6fae350c4e0d46df180cbb01981832b35fdbed148078b946"
+        },
+        {
+          "name": "coco_classes.txt",
+          "url": "https://raw.githubusercontent.com/onnx/models/c5cae0f1942c8d7727372c7b1f6b485aa39e4421/validated/vision/object_detection_segmentation/mask-rcnn/dependencies/coco_classes.txt",
+          "size": 634,
+          "sha256": "b41621ca18b70742b4cda496814d35bb7ce8e24c9fbe89ae9059a088e00d11ed"
+        }
+      ]
+    },
+    {
       "id": "images-cc0",
       "role": "verification-image",
       "task": "input",

@@ -921,7 +921,204 @@ function anomaly() {
   check(task, `the anomaly map recomputed from tract's features and the saved statistics (max |Δ| ${mapDiff.toExponential(2)})`, mapDiff <= 1e-3, { mapDiff });
 }
 
-const tasks = { classification, detection, segmentation, ocr, presets, anomaly };
+// ---------------------------------------------------------------- instance segmentation
+
+/** OpenCV INTER_LINEAR resize of an m × m mask to w × h, written from OpenCV's definition. */
+function cvLinear(mask, m, w, h) {
+  const axis = (out) => {
+    const scale = m / out;
+    return Array.from({ length: out }, (_, d) => {
+      let src = (d + 0.5) * scale - 0.5;
+      if (src < 0) src = 0;
+      let i = Math.floor(src);
+      if (i > m - 1) i = m - 1;
+      return [i, Math.min(i + 1, m - 1), src - i];
+    });
+  };
+  const xs = axis(w);
+  const ys = axis(h);
+  const out = new Float64Array(w * h);
+  ys.forEach(([y0, y1, fy], y) =>
+    xs.forEach(([x0, x1, fx], x) => {
+      const a = mask[y0 * m + x0] * (1 - fx) + mask[y0 * m + x1] * fx;
+      const b = mask[y1 * m + x0] * (1 - fx) + mask[y1 * m + x1] * fx;
+      out[y * w + x] = a * (1 - fy) + b * fy;
+    }),
+  );
+  return out;
+}
+
+/**
+ * The model card's postprocessing for one detection: corners int(),
+ * the mask resized to (x1 − x0 + 1) × (y1 − y0 + 1), thresholded at 0.5,
+ * pasted and clipped. (The card slices with the float corner box[1];
+ * numpy refuses float indices, so its evident intent, the integer
+ * corner, is used.)
+ */
+function cardPaste(box, mask, m, width, height) {
+  const [x0, y0, x1, y1] = box.map((v) => Math.trunc(v));
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  const resized = cvLinear(mask, m, bw, bh);
+  const out = new Uint8Array(width * height);
+  for (let y = Math.max(y0, 0); y < Math.min(y1 + 1, height); y++)
+    for (let x = Math.max(x0, 0); x < Math.min(x1 + 1, width); x++) out[y * width + x] = resized[(y - y0) * bw + (x - x0)] > 0.5 ? 1 : 0;
+  return out;
+}
+
+const INSTANCES = {
+  'black_cat_sofa.jpg': { expect: { cat: 1 } },
+  'golden_retrievers.jpg': { expect: { dog: 2 } },
+  'bicycle_nairobi.jpg': { expect: { bicycle: 1, person: 1 } },
+};
+
+function instances() {
+  const task = 'instances';
+  const dir0 = join(cache, 'maskrcnn-12');
+  const resource = join(cache, 'resources', 'maskrcnn', '1.0.0', 'maskrcnn.ovmodel.json');
+  const created = modelResource(join(dir0, 'MaskRCNN-12.onnx'), resource, {
+    id: 'onnx_model_zoo.maskrcnn_r50_fpn',
+    version: '1.0.0',
+    name: 'Mask R-CNN R-50-FPN',
+    task: 'segmentation',
+    labels_file: 'coco_classes.txt',
+    licence: 'MIT (model card SPDX-License-Identifier; maskrcnn-benchmark)',
+    training_data: 'COCO 2017',
+    preprocessing: {
+      input: 'image', element: 'f32', layout: 'chw', channels: 'bgr',
+      resize: { mode: 'height', height: 800, interpolation: 'area', rounding: 'floor' },
+      scale: 1.0, mean: [102.9801, 115.9465, 122.7717], std: [1.0, 1.0, 1.0],
+      pad: { multiple: 32, value: 0 },
+    },
+  });
+  check(task, 'model resource with 81 labels (background first)', created.summary.details.labels === '81', { checksum: created.summary.checksum });
+  const workflow = join(here, 'workflows', 'segment_maskrcnn.ovflow.json');
+  const threshold = 0.7;
+  for (const image of IMAGES) {
+    const dir = join(work, task, image.file);
+    const inputs = { image_path: join(cache, 'images-cc0', image.file), model_path: resource, score_threshold: threshold };
+    const ran = runWorkflow(workflow, inputs);
+    if (ran.status !== 'completed') throw new Error(`${image.file}: ${JSON.stringify(ran).slice(0, 800)}`);
+    const o = ran.outputs;
+    const items = o.instances.value.items.map(fields);
+    const w = o.model_image.value.width;
+    const h = o.model_image.value.height;
+    const pixels = exportTensor(workflow, inputs, 'pixels', dir);
+    check(task, `${image.file}: model input [3, ${pixels.shape[1]}, ${pixels.shape[2]}] is the ${w} × ${h} image padded to multiples of 32`, pixels.shape[1] % 32 === 0 && pixels.shape[2] % 32 === 0 && pixels.shape[1] - h < 32 && pixels.shape[2] - w < 32 && Math.min(w, h) === 800, { shape: pixels.shape, w, h });
+
+    // Independent decoding of the raw outputs.
+    const boxes = exportTensor(workflow, inputs, 'raw_boxes', dir);
+    const scores = exportTensor(workflow, inputs, 'raw_scores', dir);
+    const classes = exportTensor(workflow, inputs, 'raw_classes', dir);
+    const masks = exportTensor(workflow, inputs, 'raw_masks', dir);
+    const pasted = exportTensor(workflow, inputs, 'masks', dir);
+    const m = masks.shape[2];
+    const order = [...scores.data.keys()].filter((i) => scores.data[i] >= threshold).sort((a, b) => scores.data[b] - scores.data[a] || a - b);
+    check(task, `${image.file}: ${order.length} detections of ${scores.data.length} reach ${threshold}, as many instances`, order.length === items.length && pasted.shape[0] === order.length, { detections: scores.data.length, kept: order.length, instances: items.length });
+    const labels = readFileSync(join(dir0, 'coco_classes.txt'), 'utf8').split(/\r?\n/);
+    let differing = 0;
+    let total = 0;
+    const own = [];
+    order.forEach((i, k) => {
+      const reference = cardPaste([...boxes.data.subarray(i * 4, i * 4 + 4)], masks.data.subarray(i * m * m, (i + 1) * m * m), m, w, h);
+      const plane = pasted.data.subarray(k * w * h, (k + 1) * w * h);
+      const mine = new Uint8Array(w * h);
+      for (let p = 0; p < w * h; p++) {
+        mine[p] = plane[p] >= 0.5 ? 1 : 0;
+        if (mine[p] !== reference[p]) differing++;
+        total += reference[p];
+      }
+      own.push(mine);
+      const item = items[k];
+      const cls = Number(classes.data[i]);
+      if (item.label !== labels[cls] || Math.abs(item.score - scores.data[i]) > 1e-6 || item.cells !== mine.reduce((a, b) => a + b, 0)) {
+        differing += 1e9;
+      }
+    });
+    check(task, `${image.file}: every mask equals the model card's decoding pixel for pixel, with its class, label and score`, differing === 0, { differing, maskPixels: total });
+
+    // Independent masks where instances overlap.
+    let overlaps = 0;
+    for (let a = 0; a < own.length; a++)
+      for (let b = a + 1; b < own.length; b++) {
+        let both = 0;
+        for (let p = 0; p < w * h; p++) both += own[a][p] & own[b][p];
+        if (both > 0) overlaps++;
+      }
+    check(task, `${image.file}: ${overlaps} overlapping pair(s), each instance keeping its whole mask`, true, { overlaps });
+    if (image.file === 'golden_retrievers.jpg') check(task, 'overlapping instances keep independent masks (at least one overlapping pair)', overlaps > 0, { overlaps });
+
+    // Source-frame mapping: bounds = the mask's pixel bounds scaled by the resize.
+    const sx = image.width / w;
+    const sy = image.height / h;
+    let worst = 0;
+    items.forEach((item, k) => {
+      let x0 = w;
+      let y0 = h;
+      let x1 = 0;
+      let y1 = 0;
+      for (let p = 0; p < w * h; p++)
+        if (own[k][p]) {
+          const x = p % w;
+          const y = (p - x) / w;
+          x0 = Math.min(x0, x);
+          y0 = Math.min(y0, y);
+          x1 = Math.max(x1, x + 1);
+          y1 = Math.max(y1, y + 1);
+        }
+      const b = fields(item.bounds);
+      const c = fields(b.center);
+      const expected = [((x0 + x1) / 2) * sx, ((y0 + y1) / 2) * sy, (x1 - x0) * sx, (y1 - y0) * sy];
+      const got = [c.x, c.y, b.width, b.height];
+      worst = Math.max(worst, ...expected.map((v, j) => Math.abs(v - got[j])));
+    });
+    check(task, `${image.file}: instance bounds in the photograph's frame equal the mask bounds × the resize (${sx.toFixed(4)}, ${sy.toFixed(4)})`, worst < 1e-6, { worst });
+
+    // Classical measurement of the label image (better score wins an overlap).
+    const union = new Uint8Array(w * h);
+    for (const mask of own) for (let p = 0; p < w * h; p++) union[p] |= mask[p];
+    const covered = union.reduce((a, b) => a + b, 0);
+    const blobs = o.blobs.value.items.map(fields);
+    const counted = blobs.reduce((a, b) => a + b.pixel_count, 0);
+    const areaOk = blobs.every((b) => Math.abs(b.area.value - b.pixel_count * sx * sy) < 1e-6 * b.area.value);
+    check(task, `${image.file}: the blob tools measure the label image: ${blobs.length} region(s) cover the ${covered} pixels of the instances, areas in source pixels² (${(sx * sy).toFixed(3)} per cell)`, counted === covered && areaOk, { counted, covered });
+
+    // Plausibility.
+    const found = {};
+    for (const item of items) found[item.label] = (found[item.label] ?? 0) + 1;
+    const plan = INSTANCES[image.file].expect;
+    check(task, `${image.file}: expected classes found (${JSON.stringify(plan)})`, Object.entries(plan).every(([k, n]) => (found[k] ?? 0) >= n), { found });
+    if (image.file === 'black_cat_sofa.jpg') {
+      // The cat's mask against its dark pixels (every channel below 60) on the model grid.
+      const decoded = exportTensor(workflow, inputs, 'decoded', dir);
+      const cat = own[items.findIndex((i) => i.label === 'cat')];
+      let inter = 0;
+      let uni = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const q = (Math.min(image.height - 1, Math.floor((y + 0.5) * sy)) * image.width + Math.min(image.width - 1, Math.floor((x + 0.5) * sx))) * 3;
+          const dark = decoded.data[q] < 60 && decoded.data[q + 1] < 60 && decoded.data[q + 2] < 60 ? 1 : 0;
+          inter += dark & cat[y * w + x];
+          uni += dark | cat[y * w + x];
+        }
+      check(task, `black_cat_sofa.jpg: the cat's mask overlaps its dark pixels (IoU ${(inter / uni).toFixed(3)}, pixel reference)`, inter / uni >= 0.75, { iou: inter / uni });
+    }
+  }
+  // tract, independent of ONNX Runtime, on Mask R-CNN.
+  try {
+    const dir = join(work, task, 'tract');
+    const inputs = { image_path: join(cache, 'images-cc0', IMAGES[1].file), model_path: resource, score_threshold: threshold };
+    exportTensor(workflow, inputs, 'pixels', dir);
+    const out = tractRun(join(dir0, 'MaskRCNN-12.onnx'), join(dir, 'tract_out'), { image: join(dir, 'pixels.npy') });
+    const theirs = out('6572');
+    const ours = exportTensor(workflow, inputs, 'raw_scores', dir);
+    check(task, 'tract runs Mask R-CNN: the same detection scores', theirs.data.length === ours.data.length && maxAbsDiff(theirs.data, ours.data).max < 1e-3, { n: theirs.data.length });
+  } catch (e) {
+    check(task, `tract cannot run Mask R-CNN (reported, not asserted): ${String(e.stderr ?? e.message).split('\n').filter(Boolean).slice(-2).join(' ').slice(0, 300)}`, true, {});
+  }
+}
+
+const tasks = { classification, detection, segmentation, ocr, presets, anomaly, instances };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {

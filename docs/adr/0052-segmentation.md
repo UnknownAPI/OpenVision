@@ -86,3 +86,23 @@ Option 2.
 - Cropping instance masks to their boxes before thresholding (YOLO-seg
   does), as an option of `ai.segment.instances`.
 - Run-length or sparse storage for thousands of instance masks (M9).
+
+## Amendment (M6.5 completion): box-relative masks and stride padding
+
+A pretrained instance segmenter was verified (Mask R-CNN R-50-FPN of the
+ONNX Model Zoo, MIT; `fixtures/pretrained/README.md`). Its masks are
+28 × 28 per detection, relative to the detection's box, unlike the
+prototype family. `ai.segment.box_masks` pastes them on the reference
+image's grid as the model card does (integer corners, inclusive box,
+OpenCV's `INTER_LINEAR` resize, clipping) and gives `[K, H, W]` masks that
+`ai.segment.instances` turns into instances like any others; detections
+below a score threshold are dropped before pasting and `max_instances`
+bounds the output. The model also needs its input padded to multiples of
+32: `preprocessing.pad.multiple` of the model resource does that, after
+the minimum size. Neither names a model: both are generic operations of
+the families that need them.
+
+The pasted masks are verified pixel for pixel against an independent
+implementation of the model card's postprocessing on three photographs.
+The masks have the model image's resolution (800 px on the short side),
+not the photograph's: areas in the source frame are model-pixel areas.
