@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-11 (M6.5-L: hybrid demonstrations).
+Last updated: 2026-12-11 (M6.5-M: benchmarks and acceptance review).
 
 ## Branches
 
@@ -158,7 +158,7 @@ Last updated: 2026-12-11 (M6.5-L: hybrid demonstrations).
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (M6.5-A to J and L done headless, K partly; see the table).
+6.5 (all increments A–M done; 18 partial criteria with proposed deferrals awaiting the owner, docs/m6.5-acceptance-review.md).
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with
@@ -247,9 +247,21 @@ Done so far:
   tools and OpenCV contours in one workflow (`--features opencv,onnx`,
   local only: no CI job builds both). Rows 5–7, 93 and 94 done headless.
 
+- **M6.5-M, benchmarks and acceptance**: `examples/onnx-inference/benchmark.mjs`
+  and its tables in docs/benchmark-results.md ("Inference (M6.5-M)",
+  Windows, constructed models); the measurements made
+  `ai.segment.semantic` 5–6× faster (contiguous buffers read directly).
+  docs/inference-accuracy.md (row 96); a diagnostic-level equality test
+  on the hybrid workflow; docs/m6.5-acceptance-review.md with 18 proposed
+  deferrals.
+
 Next, in order:
-1. M6.5-M: benchmarks and the acceptance review; the remaining partial
-   rows of K (model manager, result inspectors) are decided there.
+1. The owner decides the 18 proposed deferrals of
+   docs/m6.5-acceptance-review.md and whether to merge PR #6 (needs
+   explicit approval).
+2. Then M7 (calibration) per the roadmap, or the M6.5 follow-ups the
+   owner keeps (desktop model manager, result inspectors, an ONNX e2e
+   scenario, a decoder node in the example extension).
 
 Unresolved for M6.5: GlobalAveragePool gives a wrong mean on macOS arm64
 with ONNX Runtime 1.32.0 (found in CI; ReduceMean is right). The

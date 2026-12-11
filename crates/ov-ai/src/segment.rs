@@ -23,12 +23,19 @@ fn leading(t: &Tensor, rank: usize) -> Result<(Vec<usize>, Vec<f64>), NodeError>
     while shape.len() > rank && shape[0] == 1 {
         shape.remove(0);
     }
-    let values = t
-        .head(t.len())
-        .map_err(|e| invalid(e.code(), e.to_string()))?
-        .into_iter()
-        .map(ov_core::Element::as_f64)
-        .collect();
+    // Contiguous f32 and f64 tensors (what models give) are read straight
+    // from their buffer; anything else element by element (measured: the
+    // generic path was most of the decoding time at 4096 × 3000, M6.5-M).
+    let values = match t.as_host_slice() {
+        Some(ov_core::tensor::HostSlice::F32(v)) => v.iter().map(|&x| f64::from(x)).collect(),
+        Some(ov_core::tensor::HostSlice::F64(v)) => v.to_vec(),
+        _ => t
+            .head(t.len())
+            .map_err(|e| invalid(e.code(), e.to_string()))?
+            .into_iter()
+            .map(ov_core::Element::as_f64)
+            .collect(),
+    };
     Ok((shape, values))
 }
 
@@ -68,7 +75,8 @@ fn semantic(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     };
     let (wu, hu) = size(w, h)?;
     let n = w * h;
-    let activation = ctx.input_variant("activation")?.to_string();
+    let activation = ctx.input_variant("activation")?;
+    let (softmax, logistic) = (activation == "softmax", activation == "sigmoid");
     let min_score = match ctx.input_value("min_score")? {
         Value::Optional(o) => match o.value() {
             Some(Value::Float(f)) => Some(*f),
@@ -89,32 +97,36 @@ fn semantic(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let mut labels = vec![unassigned; n];
     let mut confidence = vec![0f32; n];
     let mut cells = vec![0i64; c.max(2)];
+    // One row of class scores, reused for every cell.
+    let mut row: Vec<f64> = Vec::with_capacity(c);
     for p in 0..n {
         if p % 65_536 == 0 && ctx.is_cancelled() {
             return Err(NodeError::cancelled());
         }
         let (label, score) = if binary {
             let v = values[p];
-            let v = if activation == "sigmoid" {
-                sigmoid(v)
-            } else {
-                v
-            };
+            let v = if logistic { sigmoid(v) } else { v };
             // One channel: the foreground score; at least the threshold
             // (0.5 without one) is class 1.
             let t = min_score.unwrap_or(0.5);
             (if v >= t { 1 } else { 0 }, v)
         } else {
-            let mut row: Vec<f64> = (0..c).map(|k| values[k * n + p]).collect();
-            match activation.as_str() {
-                "softmax" => {
-                    let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                    let e: Vec<f64> = row.iter().map(|x| (x - max).exp()).collect();
-                    let sum: f64 = e.iter().sum();
-                    row = e.into_iter().map(|x| x / sum).collect();
+            row.clear();
+            row.extend((0..c).map(|k| values[k * n + p]));
+            if softmax {
+                let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let mut sum = 0.0;
+                for x in row.iter_mut() {
+                    *x = (*x - max).exp();
+                    sum += *x;
                 }
-                "sigmoid" => row = row.into_iter().map(sigmoid).collect(),
-                _ => {}
+                for x in row.iter_mut() {
+                    *x /= sum;
+                }
+            } else if logistic {
+                for x in row.iter_mut() {
+                    *x = sigmoid(*x);
+                }
             }
             let mut best = 0;
             for k in 1..c {

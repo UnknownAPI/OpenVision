@@ -259,3 +259,33 @@ fn a_batch_of_carriers_agrees_with_the_expected_outcomes() {
         }
     }
 }
+
+/// Diagnostic levels never change what ONNX Runtime and the classical
+/// tools compute: the hybrid workflow's published outputs are identical
+/// at off, summary and full (ADR 0045, M6.5 row 87).
+#[test]
+fn hybrid_results_do_not_depend_on_the_diagnostic_level() {
+    let outputs = |level: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_ov"))
+            .arg("run")
+            .arg(repo(
+                "examples/hybrid-ai/ai_localized_measurement.ovflow.json",
+            ))
+            .args([
+                "-i",
+                "image_path=defects.pgm",
+                "--diagnostics",
+                level,
+                "--json",
+            ])
+            .current_dir(repo("examples/hybrid-ai"))
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["status"], "completed", "{report:#}");
+        report["outputs"].clone()
+    };
+    let full = outputs("full");
+    assert_eq!(outputs("off"), full);
+    assert_eq!(outputs("summary"), full);
+}

@@ -783,3 +783,80 @@ What remains slow is anything that walks a non-contiguous view (the
 general cast, a broadcast right operand, reductions over several axes):
 about 6 ns per element through the generic strided index.
 
+
+## Inference (M6.5-M)
+
+`node examples/onnx-inference/benchmark.mjs` (release `ov-cli --features
+onnx`, ONNX Runtime 1.32.0, CPU execution provider) on Windows 11, Intel
+Core Ultra 7 356H, 31 GiB, 2026-12-11. Gray images with two bright
+squares generated into a temporary folder. The models are the
+**constructed** ONNX fixtures (not trained networks): the figures show the
+platform's own costs around ONNX Runtime — preprocessing, session
+preparation, decoding, measurement — not the latency of a production
+network.
+
+- **Cold run**: a new process, one run with no warm-up: model load and
+  session preparation included.
+- **Warm**: median and p95 of 50, 20 and 8 runs (by image size) after 3
+  unmeasured runs, per stage from `ov bench` node timings:
+  preprocessing (image load and tensor nodes), model load (the resource,
+  the prepared session is cached by `ai.infer`), inference (the
+  `ai.infer` node: ONNX Runtime plus the adapter), decoding and
+  measurement (every node after it), engine overhead (run time outside
+  nodes).
+- **Peak working set** of the `ov` process, sampled every 50 ms by
+  PowerShell: a peak shorter than that can be missed.
+- Classification and segmentation run the model on the full source
+  image; detection letterboxes it to the 64 × 64 model input (source
+  resolution distinct from model resolution; threshold 0.15 for these
+  images).
+- p95 values vary from run to run on this laptop (other processes, CPU
+  frequency): the classification row at 1920 × 1200 measured 7.5 ms in
+  another run of the same script. Medians are the figures to compare.
+
+| Workload | Source image | Cold run | Warm run (median) | Warm p95 | Preprocessing | Model load | Inference (median / p95) | Decoding and measurement | Engine overhead | Peak working set (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| classification | 640×480 | 60.12 ms | 1.11 ms | 3.03 ms | 0.75 ms | 0.08 ms | 0.25 / 1.93 ms | 0.01 ms | 0.01 ms | 41 |
+| segmentation | 640×480 | 42.31 ms | 4.76 ms | 27.83 ms | 0.89 ms | 0.10 ms | 1.64 / 24.99 ms | 1.68 ms | 0.23 ms | 49 |
+| detection | 640×480 | 70.36 ms | 0.59 ms | 7.37 ms | 0.26 ms | 0.08 ms | 0.19 / 6.94 ms | 0.03 ms | 0.03 ms | 39 |
+| classification | 1920×1200 | 87.59 ms | 11.55 ms | 40.68 ms | 6.00 ms | 0.13 ms | 5.47 / 29.97 ms | 0.01 ms | 0.03 ms | 60 |
+| segmentation | 1920×1200 | 77.41 ms | 27.22 ms | 39.35 ms | 6.31 ms | 0.17 ms | 6.37 / 18.37 ms | 13.39 ms | 0.50 ms | 120 |
+| detection | 1920×1200 | 41.55 ms | 2.08 ms | 4.59 ms | 1.66 ms | 0.12 ms | 0.21 / 2.07 ms | 0.03 ms | 0.04 ms | 42 |
+| classification | 4096×3000 | 91.29 ms | 33.24 ms | 49.28 ms | 29.56 ms | 0.14 ms | 3.23 / 5.86 ms | 0.01 ms | 0.04 ms | 155 |
+| segmentation | 4096×3000 | 189.42 ms | 134.07 ms | 174.09 ms | 33.42 ms | 0.18 ms | 27.07 / 32.76 ms | 72.85 ms | 1.13 ms | 473 |
+| detection | 4096×3000 | 49.49 ms | 8.51 ms | 13.54 ms | 7.91 ms | 0.16 ms | 0.30 / 5.00 ms | 0.04 ms | 0.05 ms | 61 |
+
+Two workflows on their own images (100 runs after 5):
+
+| Workload | Image | Cold run | Warm run (median) | Warm p95 | Inference (median) | Peak working set (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| hybrid A: detect, then measure 4 plates | nominal.pgm | 44.72 ms | 4.99 ms | 8.28 ms | 0.22 ms | 40 |
+| anomaly inspection | defect.pgm | 72.13 ms | 0.62 ms | 1.06 ms | 0.28 ms | 38 |
+
+Diagnostic levels (30 runs after 3; results are identical at every level,
+`inference_results_do_not_depend_on_the_diagnostic_level`):
+
+| Workload | Diagnostics | Warm run (median) | Warm p95 |
+| --- | --- | ---: | ---: |
+| hybrid A | off | 2.92 ms | 5.76 ms |
+| hybrid A | full | 4.02 ms | 27.41 ms |
+| segmentation 1920×1200 | off | 32.27 ms | 42.41 ms |
+| segmentation 1920×1200 | full | 30.19 ms | 38.99 ms |
+
+**What changed because of these measurements.** The first run showed
+`ai.segment.semantic` taking 296 ms of the 403 ms segmentation run at
+4096 × 3000 (about 96 ns per output cell, ten times the inference): it
+read the scores through generic elements, allocated a vector per cell and
+compared the activation name per cell. It now reads contiguous f32/f64
+buffers directly, parses the activation once and reuses one row buffer:
+46–57 ms for that node, the whole run 134 ms (results unchanged; every
+segmentation suite and test passes). Remaining costs at that size:
+preprocessing (load, NCHW conversion, cast and scaling: 33 ms; see the
+tensor table above), the decoder's three output images (labels,
+confidence, mask) and the blob tools.
+
+**Not measured.** GPU or other accelerators (none available; no figures
+are invented), batch sizes above 1, threads other than ONNX Runtime's
+default, model and session memory separately from the process working
+set, macOS and Linux timings (CI runs the suites there, not this script),
+ROI-crop against full-frame inference trade-offs, and trained networks.
