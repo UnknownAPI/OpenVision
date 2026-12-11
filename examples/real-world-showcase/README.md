@@ -45,19 +45,23 @@ reaches AUROC 0.911, against 0.838 for the AI-only workflow (see
 
 ## Planned: calibration and metrology (M7)
 
-The examples above are in image pixels. When M7 (calibration and
-precision metrology) is specified, this showcase gains real calibration
-and metrology examples:
+The examples above are in image pixels, because VisA has no calibration;
+they stay that way. When M7 (calibration and precision metrology) is
+specified, this showcase gains examples on data that comes with a
+calibration:
 
 - a calibration from images of a known target, evaluated on held-out
-  views;
-- a part with independently measured dimensions, measured through that
-  calibration with its uncertainty;
-- unit propagation through the existing PCB workflows.
+  views (reprojection error on views not used to estimate it);
+- a part whose dimensions were measured independently, with the reference
+  method and its uncertainty stated, measured through that calibration
+  with its own uncertainty and compared;
+- a measurement refused outside the calibration's valid region.
 
-They follow the same rules as here: public licensed data, checksums,
-held-out evaluation and no tuning on evaluation images. The plan and its
-open questions are in [docs/m7-baseline.md](../../docs/m7-baseline.md).
+The data is either a public dataset whose licence allows it, or images
+captured for the showcase and published with it under a stated licence.
+No dataset has been selected yet. The same rules apply as here:
+checksums, held-out evaluation and no tuning on evaluation images. The
+plan and its open questions are in [docs/m7-baseline.md](../../docs/m7-baseline.md).
 
 ## Reproducing
 

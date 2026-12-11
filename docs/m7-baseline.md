@@ -139,28 +139,30 @@ These are the owner's points, with the questions they raise today:
 ## Showcase plan: real calibration and metrology examples
 
 VisA has no calibration, so the showcase claims no millimetre
-(examples/real-world-showcase/README.md). For M7 the independent showcase
-should add real calibration and metrology examples, under the same rules
-as the VisA work:
+(examples/real-world-showcase/README.md), and its PCB workflows stay in
+pixels. A scale derived from a board's nominal dimensions would be an
+assumption, not a calibration.
 
-- public data with a licence that allows redistribution of results;
+For M7 the independent showcase adds examples on data that comes with a
+calibration:
+
+- a calibration from images of a known target (chessboard, circle grid),
+  evaluated by reprojection error on held-out views;
+- a part whose dimensions were measured independently, with the
+  reference method and its uncertainty stated. It is measured through the
+  calibration, with its own uncertainty, and the two are compared;
+- a measurement refused outside the calibration's valid region (point 8).
+
+The data is either a public dataset whose licence allows it, or images
+captured for the showcase and published with it under a stated licence.
+Public data that pairs target views with independently measured parts is
+rare. The same rules as the VisA work apply:
+
 - checksums;
 - held-out evaluation;
 - no tuning on evaluation images.
 
-Candidate kinds of data, to be chosen when the specification exists; no
-dataset is selected or licence-checked yet:
+No dataset is selected or licence-checked yet.
 
-- images of a printed calibration target (chessboard, circle grid) with a
-  known pitch, for intrinsics and distortion, evaluated by reprojection
-  error on held-out views;
-- a part with certified or independently measured dimensions, measured
-  through the calibration, with the uncertainty reported beside the
-  reference;
-- a planar scene measured through a homography against a known reference
-  length;
-- the existing VisA PCB workflows run with an assumed pixel size, stated
-  as an assumption, to show unit propagation without claiming accuracy.
-
-If no suitable public data exists, capturing it is a decision for the
-owner (hardware, licence). It is not done silently.
+Capturing data is a decision for the owner (hardware, licence). It is
+not done silently.
