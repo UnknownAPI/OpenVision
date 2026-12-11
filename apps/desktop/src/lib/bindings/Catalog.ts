@@ -5,6 +5,7 @@ import type { CatalogCapability } from "./CatalogCapability";
 import type { CatalogFunction } from "./CatalogFunction";
 import type { CatalogNode } from "./CatalogNode";
 import type { CatalogOperation } from "./CatalogOperation";
+import type { CatalogResourceFormat } from "./CatalogResourceFormat";
 import type { ExtensionManifest } from "./ExtensionManifest";
 import type { LanguageInfo } from "./LanguageInfo";
 import type { TypeDefinition } from "./TypeDefinition";
@@ -42,4 +43,9 @@ capabilities: Array<CatalogCapability>,
  * Inference backends (ADR 0047), with their availability and devices
  * as discovered when the catalog was made.
  */
-backends: Array<BackendReport>, };
+backends: Array<BackendReport>, 
+/**
+ * Resource formats (ADR 0042) with the type they save and, when they
+ * have one, the source files they are created from (ADR 0057).
+ */
+resource_formats: Array<CatalogResourceFormat>, };

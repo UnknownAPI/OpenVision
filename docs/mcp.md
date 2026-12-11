@@ -111,7 +111,10 @@ The server lists only the tools its profile allows. Every tool carries
 | `plot_output` | read | A diagnostic plot of a node output of the last run (ADR 0043): axes, series, markers with their state, levels and where it lies in the image; `run_workflow` lists outputs with plots under `spatial.plots`. |
 | `export_resource` | write | Saves a node output of the last run as resource files under a root (ADR 0042): refuses existing files unless `overwrite`, reads them back to verify. |
 | `inspect_resource` | read | Reads and checks a resource file under a root: type, format, version, files, size, name, checksum. |
-| `reference_resource` | edit | Checks a resource file and adds its loader node to a document as one change, guarded by the expected revision. |
+| `reference_resource` | edit | Checks a resource file and adds its loader node to a document as one change, guarded by the expected revision; inputs the format pins (a model's version and checksum) are set from the file. |
+| `list_resource_formats` | read | The registered resource formats, with the source files a format can be created from and the JSON Schema of its options (ADR 0057). |
+| `preview_resource` | read | What creating a resource of a format from a source file under a root with the given options would give: name, checksum, details and tables. Writes nothing. |
+| `create_resource` | write | Creates a resource from a source file under a root (a model file becoming a model resource) and saves it under a root, verified by reading it back; existing files are refused unless `overwrite`. Same operation as `ov resource create` and the desktop's Resources panel. |
 | `edit_dataset` | write | Creates a dataset manifest (never over a file) or applies dataset edits, saved once or not at all; imported images must lie under a root. |
 | `new_from_template` | write | Writes a new workflow file `path` (under a root, not existing yet) with the content of the workflow file `template` and its layout, and opens it; the template is never written; an existing `path` is `file-exists`. |
 

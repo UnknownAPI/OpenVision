@@ -293,3 +293,174 @@ pub fn import_resource(
 pub fn inspect_resource(registry: &Registry, path: &Path) -> Result<ResourceInfo, ResourceError> {
     import_resource(registry, path).map(|(_, info)| info)
 }
+
+/// A source file read for a [`ov_core::ResourceSource`], within the
+/// format's size bound, and the files it names beside it.
+fn create_value(
+    registry: &Registry,
+    definition: &ResourceFormatDefinition,
+    source: &Path,
+    options: &serde_json::Value,
+) -> Result<Value, ResourceError> {
+    let Some(creator) = definition.source.as_ref() else {
+        return Err(ResourceError::new(
+            "no-resource-source",
+            format!(
+                "{} resources cannot be created from another file",
+                definition.format.format
+            ),
+        ));
+    };
+    if let Some(description) = &definition.format.source {
+        let name = source
+            .file_name()
+            .map(|n| n.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if !description.suffixes.is_empty()
+            && !description
+                .suffixes
+                .iter()
+                .any(|s| name.ends_with(&s.to_lowercase()))
+        {
+            return Err(ResourceError::new(
+                "wrong-source-file",
+                format!(
+                    "{} resources are created from files named {}; `{}` is not",
+                    definition.format.format,
+                    description.suffixes.join(", "),
+                    source.display()
+                ),
+            ));
+        }
+    }
+    if !options.is_object() {
+        return Err(ResourceError::new(
+            "invalid-resource-options",
+            "the options must be a JSON object",
+        ));
+    }
+    let limit = definition.format.max_bytes;
+    let used = std::sync::Arc::new(std::sync::Mutex::new(0u64));
+    let read = move |file: &Path, used: &std::sync::Mutex<u64>| -> Result<Vec<u8>, ResourceError> {
+        let shown = file.display();
+        let metadata = std::fs::symlink_metadata(file).map_err(|e| {
+            let code = if e.kind() == std::io::ErrorKind::NotFound {
+                "resource-not-found"
+            } else {
+                "resource-unreadable"
+            };
+            ResourceError::new(code, format!("cannot read `{shown}`: {e}"))
+        })?;
+        if !metadata.is_file() {
+            return Err(ResourceError::new(
+                "resource-unreadable",
+                format!("`{shown}` is not a plain file (links are not followed)"),
+            ));
+        }
+        let mut used = used
+            .lock()
+            .map_err(|_| ResourceError::new("resource-unreadable", "the size count is poisoned"))?;
+        if used.saturating_add(metadata.len()) > limit {
+            return Err(ResourceError::new(
+                "resource-too-large",
+                format!("`{shown}` would bring the source over the limit of {limit} bytes"),
+            ));
+        }
+        let bytes = std::fs::read(file).map_err(|e| {
+            ResourceError::new("resource-unreadable", format!("cannot read `{shown}`: {e}"))
+        })?;
+        *used += bytes.len() as u64;
+        Ok(bytes)
+    };
+    let bytes = read(source, &used)?;
+    let folder = source
+        .parent()
+        .unwrap_or_else(|| Path::new(""))
+        .to_path_buf();
+    let file_name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let backends = registry.inference_backends();
+    let shown = source.display().to_string();
+    let companion: ov_core::CompanionFiles = std::sync::Arc::new(move |name: &str| {
+        if !ov_core::persistence::is_plain_file_name(name) {
+            return Err(ResourceError::new(
+                "invalid-resource-name",
+                format!("`{name}` is not a file beside `{shown}`"),
+            ));
+        }
+        read(&folder.join(name), &used)
+    });
+    let mut request = ov_core::SourceRequest {
+        file_name: &file_name,
+        bytes,
+        options,
+        companion,
+        backends: &backends,
+    };
+    let creator = creator.clone();
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        creator.create(&mut request)
+    }))
+    .unwrap_or_else(|_| {
+        Err(ResourceError::new(
+            "extension-panicked",
+            format!(
+                "the source of {} panicked; the extension has a bug",
+                definition.format.format
+            ),
+        ))
+    })
+}
+
+/// The format registered under `format` (`openvision.model`).
+pub fn format_by_id<'r>(
+    registry: &'r Registry,
+    format: &str,
+) -> Result<&'r ResourceFormatDefinition, ResourceError> {
+    registry
+        .resource_formats()
+        .find(|f| f.format.format == format)
+        .ok_or_else(|| {
+            ResourceError::new(
+                "unknown-resource-format",
+                format!("no resource format `{format}` is registered"),
+            )
+        })
+}
+
+/// What creating a resource of `format` from `source` with `options` would
+/// give (ADR 0057): the value's summary, nothing written. The same checks
+/// as [`create_resource`].
+pub fn preview_resource(
+    registry: &Registry,
+    format: &str,
+    source: &Path,
+    options: &serde_json::Value,
+) -> Result<ResourceSummary, ResourceError> {
+    let definition = format_by_id(registry, format)?;
+    let value = create_value(registry, definition, source, options)?;
+    Ok(definition.codec.summarize(&value))
+}
+
+/// Creates a resource from a source file of another kind (a model file
+/// becoming a model resource, ADR 0057) with the format's
+/// [`ov_core::ResourceSource`], and saves it like [`export_resource`]: the
+/// format is the destination's, chosen by its suffix.
+///
+/// Codes: `unknown-resource-format`, `no-resource-source`,
+/// `wrong-source-file`, `invalid-resource-options`, `resource-not-found`,
+/// `resource-unreadable`, `resource-too-large`, `invalid-resource-name`,
+/// `extension-panicked`, the source's own, and those of [`export_resource`].
+pub fn create_resource(
+    registry: &Registry,
+    source: &Path,
+    options: &serde_json::Value,
+    path: &Path,
+    overwrite: Overwrite,
+) -> Result<ResourceInfo, ResourceError> {
+    let definition = format_for_path(registry, path)?;
+    let value = create_value(registry, definition, source, options)?;
+    export_resource(registry, &value, path, overwrite)
+}

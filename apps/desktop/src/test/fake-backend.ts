@@ -23,6 +23,9 @@ import type { NodeId } from '$lib/bindings/NodeId';
 import type { PortId } from '$lib/bindings/PortId';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
+import type { ResourceUse } from '$lib/bindings/ResourceUse';
+import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import { decodePreview, decodeRegion, encodeRegion, type Preview, type Region, type RegionRequest } from '$lib/backend/preview';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
 import type { BatchReport } from '$lib/bindings/BatchReport';
@@ -809,6 +812,48 @@ export class FakeBackend implements Backend {
         { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: { string: 'bracket.ovpattern.json' } } },
       ] as unknown as EditCommand[],
     }));
+  /** What `previewResource` answers: a summary built from the options. */
+  previewSummary = (options: Record<string, unknown>): ResourceSummary => ({
+    name: String(options.name ?? options.id ?? 'model'),
+    checksum: 'sha256:00ff',
+    details: { id: String(options.id ?? ''), version: String(options.version ?? ''), task: String(options.task ?? 'custom') },
+    tables: [{ title: 'Inputs', columns: ['name', 'element', 'shape'], rows: [['x', 'f32', '[batch × 3]']], total_rows: 1 }],
+  });
+  previewResource = (format: string, source: string, options: Record<string, unknown>) =>
+    this.#answer('previewResource', [format, source, options], () => {
+      if (typeof options.id === 'string' && !/^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(options.id)) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `\`${options.id}\` is not a model id`,
+          diagnostics: [{ severity: 'error', code: 'invalid-model-id', message: 'not a model id', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      return this.previewSummary(options);
+    });
+  createResource = (source: string, options: Record<string, unknown>, path: string, overwrite: boolean) =>
+    this.#answer('createResource', [source, options, path, overwrite], () => {
+      if (this.existingFiles.has(path) && !overwrite) {
+        throw new BackendError({
+          kind: 'resource',
+          message: `${path} exists already`,
+          diagnostics: [{ severity: 'error', code: 'resource-exists', message: 'exists', location: { kind: 'workflow' } } as unknown as Diagnostic],
+        });
+      }
+      this.existingFiles.add(path);
+      return { ...this.resourceInfo(path), summary: this.previewSummary(options) };
+    });
+  /** What `resourceUses` answers. */
+  uses: ResourceUse[] = [];
+  resourceUses = () => this.#answer('resourceUses', [], () => this.uses);
+  replaceResource = (subgraph: SubgraphId | null, node: NodeId, path: string) =>
+    this.#answer('replaceResource', [subgraph, node, path], (): ResourceReference => ({
+      info: this.resourceInfo(path),
+      node,
+      path,
+      commands: [{ op: 'set_binding', node, port: 'path', binding: { const: { string: path } } }] as unknown as EditCommand[],
+    }));
+  sourcePath: string | null = 'C:/work/part.onnx';
+  pickSourcePath = (suffixes: string[]) => this.#answer('pickSourcePath', [suffixes], () => this.sourcePath);
   pickResourceSavePath = (suggested: string, suffix: string) =>
     this.#answer('pickResourceSavePath', [suggested, suffix], () => this.resourceSavePath);
   pickResourcePath = (suffixes: string[]) => this.#answer('pickResourcePath', [suffixes], () => this.resourcePath);

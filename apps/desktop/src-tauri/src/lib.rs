@@ -412,6 +412,68 @@ fn inspect_resource(
 
 /// The commands that reference a resource file from the document; the
 /// frontend applies them as one change.
+/// What creating a resource from a source file would give (ADR 0057);
+/// nothing is written.
+#[tauri::command(async)]
+fn preview_resource(
+    state: State<'_, AppState>,
+    format: String,
+    source: String,
+    options: serde_json::Value,
+) -> CommandResult<ov_core::ResourceSummary> {
+    state
+        .session()
+        .preview_resource(&format, std::path::Path::new(&source), &options)
+        .map_err(view)
+}
+
+/// Creates a resource from a source file and saves it (ADR 0057);
+/// existing files are replaced only with `overwrite`.
+#[tauri::command(async)]
+fn create_resource(
+    state: State<'_, AppState>,
+    source: String,
+    options: serde_json::Value,
+    path: String,
+    overwrite: bool,
+) -> CommandResult<ov_session::ResourceInfo> {
+    let policy = if overwrite {
+        ov_session::Overwrite::Replace
+    } else {
+        ov_session::Overwrite::Refuse
+    };
+    state
+        .session()
+        .create_resource(
+            std::path::Path::new(&source),
+            &options,
+            std::path::Path::new(&path),
+            policy,
+        )
+        .map_err(view)
+}
+
+/// The resource files the document's loader nodes read, checked now.
+#[tauri::command(async)]
+fn resource_uses(state: State<'_, AppState>) -> CommandResult<Vec<ov_session::ResourceUse>> {
+    Ok(state.session().resource_uses())
+}
+
+/// The commands that make a loader node read another resource file (not
+/// applied).
+#[tauri::command(async)]
+fn replace_resource(
+    state: State<'_, AppState>,
+    subgraph: Option<SubgraphId>,
+    node: NodeId,
+    path: String,
+) -> CommandResult<ov_session::ResourceReference> {
+    state
+        .session()
+        .replace_resource(subgraph.as_ref(), &node, std::path::Path::new(&path))
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn reference_resource(
     state: State<'_, AppState>,
@@ -887,6 +949,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             export_output,
             inspect_resource,
             reference_resource,
+            preview_resource,
+            create_resource,
+            resource_uses,
+            replace_resource,
             get_catalog,
             get_document,
             new_document,

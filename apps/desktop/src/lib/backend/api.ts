@@ -43,6 +43,8 @@ import type { PortId } from '$lib/bindings/PortId';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceReference } from '$lib/bindings/ResourceReference';
+import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
+import type { ResourceUse } from '$lib/bindings/ResourceUse';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PauseView } from '$lib/bindings/PauseView';
@@ -227,6 +229,16 @@ export interface Backend {
   inspectResource(path: string): Promise<ResourceInfo>;
   /** The commands that reference a resource file from the document (not applied). */
   referenceResource(path: string): Promise<ResourceReference>;
+  /** What creating a resource of `format` from `source` with `options` gives (ADR 0057); nothing is written. */
+  previewResource(format: string, source: string, options: Record<string, unknown>): Promise<ResourceSummary>;
+  /** Creates a resource from a source file and saves it; existing files are refused (`resource-exists`) unless `overwrite`. */
+  createResource(source: string, options: Record<string, unknown>, path: string, overwrite: boolean): Promise<ResourceInfo>;
+  /** The resource files the document's loader nodes read, checked now. */
+  resourceUses(): Promise<ResourceUse[]>;
+  /** The commands that make a loader node read another resource file (not applied). */
+  replaceResource(subgraph: SubgraphId | null, node: NodeId, path: string): Promise<ResourceReference>;
+  /** A source file to create a resource from, of one of the given suffixes (none: any file). */
+  pickSourcePath(suffixes: string[]): Promise<string | null>;
   /** Where to save resource files of a format (its file suffix, `.ovpattern.json`). */
   pickResourceSavePath(suggested: string, suffix: string): Promise<string | null>;
   /** A resource file to use, of one of the given suffixes. */

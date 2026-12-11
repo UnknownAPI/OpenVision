@@ -254,6 +254,36 @@ enum ResourceAction {
         #[arg(long)]
         json: bool,
     },
+    /// Create a resource from a source file of another kind (a model file
+    /// becoming a model resource, ADR 0057) and save it; the format is the
+    /// destination's suffix. Options are a JSON object (`ov resource
+    /// formats --json` gives their schema). Existing files are not
+    /// replaced without --overwrite.
+    Create {
+        /// The source file (`part.onnx`).
+        source: PathBuf,
+        /// The main file to write (`part.ovmodel.json`).
+        #[arg(long)]
+        to: PathBuf,
+        /// The options, as JSON text.
+        #[arg(long, conflicts_with = "options_file")]
+        options: Option<String>,
+        /// A file holding the options as JSON.
+        #[arg(long)]
+        options_file: Option<PathBuf>,
+        /// Show what would be created without writing anything; the
+        /// format is the destination's, or --format.
+        #[arg(long)]
+        dry_run: bool,
+        /// The format to preview with --dry-run when there is no --to.
+        #[arg(long)]
+        format: Option<String>,
+        /// Replace files that exist.
+        #[arg(long)]
+        overwrite: bool,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -370,6 +400,7 @@ impl Command {
                 action:
                     ResourceAction::Export { json, .. }
                     | ResourceAction::Inspect { json, .. }
+                    | ResourceAction::Create { json, .. }
                     | ResourceAction::Formats { json },
             } => *json,
             Command::Migrate { .. } => false,
@@ -587,6 +618,69 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
                 }
                 Ok(ExitCode::SUCCESS)
             }
+            ResourceAction::Create {
+                source,
+                to,
+                options,
+                options_file,
+                dry_run,
+                format,
+                overwrite,
+                json,
+            } => {
+                let text = match (options, options_file) {
+                    (Some(t), _) => t,
+                    (None, Some(file)) => std::fs::read_to_string(&file).map_err(|e| {
+                        Failure::new(
+                            "options-unreadable",
+                            format!("cannot read `{}`: {e}", file.display()),
+                        )
+                    })?,
+                    (None, None) => "{}".into(),
+                };
+                let options: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
+                    Failure::new(
+                        "invalid-resource-options",
+                        format!("the options are not JSON: {e}"),
+                    )
+                })?;
+                if dry_run {
+                    let format = match format {
+                        Some(f) => f,
+                        None => ov_engine::format_for_path(&registry, &to)
+                            .map_err(|e| Failure::new(e.code, e.message))?
+                            .format
+                            .format
+                            .clone(),
+                    };
+                    let summary =
+                        ov_engine::preview_resource(&registry, &format, &source, &options)
+                            .map_err(|e| Failure::new(e.code, e.message))?;
+                    if json {
+                        print_json(
+                            "openvision.resource-preview",
+                            &serde_json::json!({ "format": format, "summary": summary }),
+                        )?;
+                    } else {
+                        eprintln!("would create {format} from {}", source.display());
+                        describe_summary(&summary);
+                    }
+                    return Ok(ExitCode::SUCCESS);
+                }
+                let overwrite = if overwrite {
+                    ov_engine::Overwrite::Replace
+                } else {
+                    ov_engine::Overwrite::Refuse
+                };
+                let info = ov_engine::create_resource(&registry, &source, &options, &to, overwrite)
+                    .map_err(|e| Failure::new(e.code, e.message))?;
+                if json {
+                    print_json("openvision.resource-create", &info)?;
+                } else {
+                    describe_resource("created", &info);
+                }
+                Ok(ExitCode::SUCCESS)
+            }
             ResourceAction::Formats { json } => {
                 let formats: Vec<_> = registry
                     .resource_formats()
@@ -753,8 +847,19 @@ fn describe_resource(what: &str, info: &ov_engine::ResourceInfo) {
             .map(|c| format!(", checksum {c}"))
             .unwrap_or_default(),
     );
-    for (k, v) in &info.summary.details {
+    describe_summary(&info.summary);
+}
+
+fn describe_summary(summary: &ov_core::ResourceSummary) {
+    for (k, v) in &summary.details {
         eprintln!("  {k}: {v}");
+    }
+    for table in &summary.tables {
+        eprintln!("  {} ({} rows)", table.title, table.total_rows);
+        eprintln!("    {}", table.columns.join(" | "));
+        for row in &table.rows {
+            eprintln!("    {}", row.join(" | "));
+        }
     }
 }
 

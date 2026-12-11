@@ -331,6 +331,48 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "preview_resource",
+            "Preview creating a resource",
+            Permission::Read,
+            true,
+            "What creating a resource of `format` (`openvision.model`) from the source file `source` (a model file under a root) with `options` would give (ADR 0057): name, checksum, details and tables (a model's inputs, outputs, labels and files). The options' JSON Schema is in `list_resource_formats`. Nothing is written.",
+            object(
+                json!({
+                    "format": {"type": "string"},
+                    "source": {"type": "string"},
+                    "options": {"type": "object"}
+                }),
+                &["format", "source"],
+            ),
+        ),
+        spec(
+            "list_resource_formats",
+            "List resource formats",
+            Permission::Read,
+            true,
+            "The registered resource formats (ADR 0042): type, format id, version, file suffix, size bound, loader node, and for those that can be created from another file (ADR 0057) the source suffixes and the JSON Schema of the options. Changes nothing.",
+            object(json!({}), &[]),
+        ),
+        ToolSpec {
+            destructive: true,
+            ..spec(
+                "create_resource",
+                "Create a resource from a source file",
+                Permission::Write,
+                false,
+                "Creates a resource from a source file of another kind (ADR 0057) and saves it: a model file (`.onnx`) under a root becomes a model resource `path` (`*.ovmodel.json`, under a root) with the model file and its external data copied beside it, its identity, version, task, labels, provenance and configuration from `options` (see `list_resource_formats`) and its schema read by a backend. Existing files are refused (`resource-exists`) unless `overwrite` is true; the files are read back and verified. Same operation as `ov resource create` and the desktop's Model Manager. Reference the result from a document with `reference_resource`.",
+                object(
+                    json!({
+                        "source": {"type": "string"},
+                        "path": {"type": "string"},
+                        "options": {"type": "object"},
+                        "overwrite": {"type": "boolean"}
+                    }),
+                    &["source", "path"],
+                ),
+            )
+        },
+        spec(
             "inspect_resource",
             "Inspect a resource file",
             Permission::Read,

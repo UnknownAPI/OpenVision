@@ -2382,3 +2382,87 @@ fn an_agent_imports_a_model_and_uses_it_through_a_typed_function() {
         "{total}"
     );
 }
+
+/// The Model Manager's operation through MCP (ADR 0057): the options'
+/// schema is listed, creating is previewed without writing, a model file
+/// becomes a verified model resource, an invalid id is refused with its
+/// code, existing files are not replaced, and a read profile may preview
+/// but not create.
+#[test]
+fn an_agent_creates_a_model_resource_from_a_model_file() {
+    let root = workspace("model-create");
+    std::fs::create_dir_all(root.join("inference/store")).unwrap();
+    let mut s = service(&root, Permission::Write);
+    let formats = call(&mut s, "list_resource_formats", json!({}));
+    let model = formats["formats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["format"]["format"] == "openvision.model")
+        .cloned()
+        .unwrap();
+    assert_eq!(
+        model["format"]["source"]["options"]["required"],
+        json!(["id", "version"]),
+        "{model}"
+    );
+    let options = json!({"id": "example.affine", "version": "2.0.0", "task": "embedding",
+        "labels": ["first", "second", "third"], "licence": "Apache-2.0", "source": "examples/inference"});
+    let preview = call(
+        &mut s,
+        "preview_resource",
+        json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": options}),
+    );
+    let tables = preview["summary"]["tables"].as_array().unwrap();
+    let inputs = tables.iter().find(|t| t["title"] == "Inputs").unwrap();
+    assert_eq!(
+        inputs["rows"][0],
+        json!(["x", "f32", "[batch × 3]"]),
+        "{preview}"
+    );
+    assert!(!root.join("inference/store/affine.ovmodel.json").exists());
+    let created = call(
+        &mut s,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json", "path": "inference/store/affine.ovmodel.json", "options": options}),
+    );
+    assert_eq!(
+        created["summary"]["details"]["version"], "2.0.0",
+        "{created}"
+    );
+    assert_eq!(created["files"].as_array().unwrap().len(), 3, "{created}");
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "inference/store/affine.ovmodel.json"}),
+    );
+    assert_eq!(inspected["summary"]["details"]["task"], "embedding");
+    assert_eq!(
+        inspected["summary"]["checksum"],
+        created["summary"]["checksum"]
+    );
+    let again = fail(
+        &mut s,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json", "path": "inference/store/affine.ovmodel.json", "options": options}),
+    );
+    assert_eq!(again.code, "resource-exists");
+    let bad = fail(
+        &mut s,
+        "preview_resource",
+        json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": {"id": "Not An Id", "version": "1"}}),
+    );
+    assert_eq!(bad.code, "invalid-model-id");
+    let mut reader = service(&root, Permission::Read);
+    call(
+        &mut reader,
+        "preview_resource",
+        json!({"format": "openvision.model", "source": "inference/affine.exmodel.json", "options": options}),
+    );
+    let refused = fail(
+        &mut reader,
+        "create_resource",
+        json!({"source": "inference/affine.exmodel.json", "path": "inference/store/other.ovmodel.json", "options": options}),
+    );
+    assert_ne!(refused.code, "resource-exists", "{}", refused.code);
+}

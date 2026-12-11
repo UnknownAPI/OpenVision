@@ -1208,10 +1208,30 @@ mod resource_files {
         }
         fn summarize(&self, value: &Value) -> ResourceSummary {
             ResourceSummary {
+                tables: Vec::new(),
                 name: Some("note".into()),
                 checksum: Some(text(value)),
                 details: Default::default(),
             }
+        }
+    }
+
+    /// Creates a note from a text file; `append` names a file beside it
+    /// whose text is added, `panic` makes it panic.
+    struct NoteSource;
+
+    impl ov_core::ResourceSource for NoteSource {
+        fn create(&self, request: &mut ov_core::SourceRequest<'_>) -> Result<Value, ResourceError> {
+            if request.options.get("panic").is_some() {
+                panic!("a source with a bug");
+            }
+            let mut text = String::from_utf8(request.bytes.clone())
+                .map_err(|e| ResourceError::new("invalid-note", e.to_string()))?;
+            if let Some(other) = request.options.get("append").and_then(|v| v.as_str()) {
+                let more = (request.companion)(other)?;
+                text.push_str(&String::from_utf8_lossy(&more));
+            }
+            Ok(Value::custom(Note(text)))
         }
     }
 
@@ -1253,7 +1273,15 @@ mod resource_files {
                     "A note: a JSON file and its body.",
                     Arc::new(NoteCodec(self.flaw)),
                 )
-                .with_max_bytes(self.max_bytes),
+                .with_max_bytes(self.max_bytes)
+                .with_source(
+                    ov_core::ResourceSourceDescription {
+                        suffixes: vec![".txt".into()],
+                        description: "A text file.".into(),
+                        options: serde_json::json!({"type": "object"}),
+                    },
+                    Arc::new(NoteSource),
+                ),
             );
             Ok(())
         }
@@ -1285,6 +1313,100 @@ mod resource_files {
             .collect();
         names.sort();
         names
+    }
+
+    /// ADR 0057: a resource is created from a source file of another kind
+    /// by the format's source; the host reads the source and what it names
+    /// within the size bound and beside it, contains a panic, and saves the
+    /// value like an export. A preview writes nothing.
+    #[test]
+    fn a_resource_is_created_from_a_source_file() {
+        use ov_engine::{create_resource, preview_resource};
+        let registry = registry(Flaw::None, 64);
+        let dir = folder("resource-create");
+        std::fs::write(dir.join("hello.txt"), "hello").unwrap();
+        std::fs::write(dir.join("more.dat"), " world").unwrap();
+        let options = serde_json::json!({"append": "more.dat"});
+        let summary =
+            preview_resource(&registry, "test.note", &dir.join("hello.txt"), &options).unwrap();
+        assert_eq!(summary.checksum.as_deref(), Some("hello world"));
+        assert_eq!(files_in(&dir), ["hello.txt", "more.dat"]);
+        let main = dir.join("greeting.note.json");
+        let info = create_resource(
+            &registry,
+            &dir.join("hello.txt"),
+            &options,
+            &main,
+            Overwrite::Refuse,
+        )
+        .unwrap();
+        assert_eq!(info.summary.checksum.as_deref(), Some("hello world"));
+        let (value, _) = import_resource(&registry, &main).unwrap();
+        assert_eq!(text(&value), "hello world");
+        let code = |options: serde_json::Value, source: &str| {
+            create_resource(
+                &registry,
+                &dir.join(source),
+                &options,
+                &dir.join("other.note.json"),
+                Overwrite::Refuse,
+            )
+            .unwrap_err()
+            .code
+        };
+        assert_eq!(
+            code(serde_json::json!({"append": "../x"}), "hello.txt"),
+            "invalid-resource-name"
+        );
+        assert_eq!(
+            code(serde_json::json!({"append": "none.dat"}), "hello.txt"),
+            "resource-not-found"
+        );
+        assert_eq!(
+            code(serde_json::json!({"panic": true}), "hello.txt"),
+            "extension-panicked"
+        );
+        assert_eq!(
+            code(serde_json::json!([]), "hello.txt"),
+            "invalid-resource-options"
+        );
+        assert_eq!(code(serde_json::json!({}), "more.dat"), "wrong-source-file");
+        // The source and what it names count together against the bound.
+        std::fs::write(dir.join("big.dat"), vec![b'x'; 60]).unwrap();
+        assert_eq!(
+            code(serde_json::json!({"append": "big.dat"}), "hello.txt"),
+            "resource-too-large"
+        );
+        assert_eq!(
+            create_resource(
+                &registry,
+                &dir.join("hello.txt"),
+                &options,
+                &main,
+                Overwrite::Refuse
+            )
+            .unwrap_err()
+            .code,
+            "resource-exists"
+        );
+        assert_eq!(
+            preview_resource(&registry, "test.unknown", &dir.join("hello.txt"), &options)
+                .unwrap_err()
+                .code,
+            "unknown-resource-format"
+        );
+        assert_eq!(
+            preview_resource(
+                &registry,
+                "openvision.tensor",
+                &dir.join("hello.txt"),
+                &options
+            )
+            .unwrap_err()
+            .code,
+            "no-resource-source"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

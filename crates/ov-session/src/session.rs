@@ -52,6 +52,19 @@ pub struct Catalog {
     /// Inference backends (ADR 0047), with their availability and devices
     /// as discovered when the catalog was made.
     pub backends: Vec<ov_core::BackendReport>,
+    /// Resource formats (ADR 0042) with the type they save and, when they
+    /// have one, the source files they are created from (ADR 0057).
+    pub resource_formats: Vec<CatalogResourceFormat>,
+}
+
+/// A resource format with the type it saves.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CatalogResourceFormat {
+    #[serde(rename = "type")]
+    pub ty: ov_core::TypeId,
+    #[serde(flatten)]
+    pub format: ov_core::ResourceFormat,
 }
 
 /// A declared capability with the extension that declared it.
@@ -327,6 +340,38 @@ pub struct OutputView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub resource: Option<String>,
+}
+
+/// A node that loads a resource file, and what checking the file gives
+/// now ([`Session::resource_uses`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResourceUse {
+    /// The subgraph the node is in; none: the workflow's own graph.
+    #[cfg_attr(feature = "ts", ts(optional))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subgraph: Option<SubgraphId>,
+    pub node: NodeId,
+    pub node_type: ov_core::NodeTypeId,
+    /// The path the node reads, when it is a constant.
+    pub path: Option<String>,
+    /// The file's description, when it could be read and checked.
+    pub info: Option<ov_engine::ResourceInfo>,
+    /// Why it could not.
+    pub error: Option<ov_core::ResourceError>,
+    pub pins: Vec<ResourcePinState>,
+}
+
+/// A pinned input of a loader node and the value the file gives it now.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResourcePinState {
+    pub port: PortId,
+    /// What the workflow pins; none: not pinned (any is accepted).
+    pub pinned: Option<String>,
+    /// What the file holds.
+    pub actual: Option<String>,
+    pub matches: bool,
 }
 
 /// What referencing a saved resource from the document takes
@@ -893,6 +938,14 @@ impl Session {
                 })
                 .collect(),
             backends: self.registry.inference_backends().reports(),
+            resource_formats: self
+                .registry
+                .resource_formats()
+                .map(|f| CatalogResourceFormat {
+                    ty: f.ty.clone(),
+                    format: f.format.clone(),
+                })
+                .collect(),
         }
     }
 
@@ -2397,6 +2450,39 @@ impl Session {
             })
     }
 
+    /// What creating a resource of `format` from the source file `source`
+    /// with `options` would give (ADR 0057); nothing is written.
+    pub fn preview_resource(
+        &self,
+        format: &str,
+        source: &Path,
+        options: &serde_json::Value,
+    ) -> Result<ov_core::ResourceSummary, SessionError> {
+        ov_engine::preview_resource(&self.registry, format, &self.document_path(source), options)
+            .map_err(SessionError::Resource)
+    }
+
+    /// Creates a resource from a source file of another kind (a model file
+    /// becoming a model resource, ADR 0057) and saves it at `path`, which
+    /// ends with its format's suffix. The document is not changed:
+    /// referencing the new file is [`Session::reference_resource`].
+    pub fn create_resource(
+        &self,
+        source: &Path,
+        options: &serde_json::Value,
+        path: &Path,
+        overwrite: ov_engine::Overwrite,
+    ) -> Result<ov_engine::ResourceInfo, SessionError> {
+        ov_engine::create_resource(
+            &self.registry,
+            &self.document_path(source),
+            options,
+            &self.document_path(path),
+            overwrite,
+        )
+        .map_err(SessionError::Resource)
+    }
+
     /// Reads and checks a resource file completely and describes it.
     pub fn inspect_resource(&self, path: &Path) -> Result<ov_engine::ResourceInfo, SessionError> {
         ov_engine::inspect_resource(&self.registry, &self.document_path(path))
@@ -2454,21 +2540,186 @@ impl Session {
                 e.to_string(),
             ))
         })?;
-        let commands = vec![
-            EditCommand::AddNode {
-                node_type: loader.node,
-                id: Some(node.clone()),
-                position: None,
-            },
-            EditCommand::SetBinding {
-                node: node.clone(),
-                port: loader.path,
-                binding: Some(Binding::Const(Literal::String(shown.clone()))),
-            },
-        ];
+        let mut commands = vec![EditCommand::AddNode {
+            node_type: loader.node.clone(),
+            id: Some(node.clone()),
+            position: None,
+        }];
+        commands.extend(Self::loader_bindings(&loader, &node, &shown, &info));
         Ok(ResourceReference {
             info,
             node,
+            path: shown,
+            commands,
+        })
+    }
+
+    /// The inputs a loader node gets for the resource file `shown`: the
+    /// path, and each pinned input from the file's summary.
+    fn loader_bindings(
+        loader: &ov_core::ResourceLoader,
+        node: &NodeId,
+        shown: &str,
+        info: &ov_engine::ResourceInfo,
+    ) -> Vec<EditCommand> {
+        let mut commands = vec![EditCommand::SetBinding {
+            node: node.clone(),
+            port: loader.path.clone(),
+            binding: Some(Binding::Const(Literal::String(shown.to_owned()))),
+        }];
+        for pin in &loader.pins {
+            if let Some(value) = pin.value(&info.summary) {
+                commands.push(EditCommand::SetBinding {
+                    node: node.clone(),
+                    port: pin.port.clone(),
+                    binding: Some(Binding::Const(Literal::String(value))),
+                });
+            }
+        }
+        commands
+    }
+
+    /// Every node of the document (subgraphs included) that loads a
+    /// resource file through its format's loader, with what checking that
+    /// file gives now (ADR 0057): its description, or why it cannot be
+    /// used (`resource-not-found`, `checksum-mismatch` …), and whether
+    /// the pinned inputs still match it. Reads files; changes nothing.
+    pub fn resource_uses(&self) -> Vec<ResourceUse> {
+        let loaders: Vec<ov_core::ResourceLoader> = self
+            .registry
+            .resource_formats()
+            .filter_map(|f| f.format.loader.clone())
+            .collect();
+        let mut graphs: Vec<(
+            Option<SubgraphId>,
+            &BTreeMap<NodeId, ov_engine::NodeInstance>,
+        )> = vec![(None, &self.workflow.nodes)];
+        for (id, subgraph) in &self.workflow.subgraphs {
+            graphs.push((Some(id.clone()), &subgraph.nodes));
+        }
+        let text =
+            |instance: &ov_engine::NodeInstance, port: &PortId| match instance.inputs.get(port) {
+                Some(Binding::Const(Literal::String(s))) => Some(s.clone()),
+                _ => None,
+            };
+        let mut uses = Vec::new();
+        for (subgraph, nodes) in graphs {
+            for (node, instance) in nodes {
+                let ov_engine::NodeKind::Node { ty, .. } = &instance.kind else {
+                    continue;
+                };
+                let Some(loader) = loaders.iter().find(|l| &l.node == ty) else {
+                    continue;
+                };
+                let path = text(instance, &loader.path);
+                let checked = path.as_deref().map(|p| {
+                    ov_engine::inspect_resource(&self.registry, &self.document_path(Path::new(p)))
+                });
+                let (info, error) = match checked {
+                    Some(Ok(info)) => (Some(info), None),
+                    Some(Err(e)) => (None, Some(e)),
+                    None => (None, None),
+                };
+                let pins = loader
+                    .pins
+                    .iter()
+                    .map(|pin| {
+                        let pinned = text(instance, &pin.port).filter(|v| !v.is_empty());
+                        let actual = info.as_ref().and_then(|i| pin.value(&i.summary));
+                        ResourcePinState {
+                            port: pin.port.clone(),
+                            matches: match (&pinned, &actual) {
+                                (Some(p), Some(a)) => p == a,
+                                (None, _) => true,
+                                (Some(_), None) => false,
+                            },
+                            pinned,
+                            actual,
+                        }
+                    })
+                    .collect();
+                uses.push(ResourceUse {
+                    subgraph: subgraph.clone(),
+                    node: node.clone(),
+                    node_type: ty.clone(),
+                    path,
+                    info,
+                    error,
+                    pins,
+                });
+            }
+        }
+        uses
+    }
+
+    /// What replacing the resource file a loader node reads takes (ADR
+    /// 0057): the new file is checked and must be of the format the node
+    /// loads; the commands set the path and the pinned inputs, for the
+    /// frontend to apply as one change. Nothing is changed here.
+    pub fn replace_resource(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        node: &NodeId,
+        path: &Path,
+    ) -> Result<ResourceReference, SessionError> {
+        let fail = |code: &'static str, message: String| {
+            SessionError::Resource(ov_core::ResourceError::new(code, message))
+        };
+        let nodes = match subgraph {
+            None => &self.workflow.nodes,
+            Some(id) => {
+                &self
+                    .workflow
+                    .subgraphs
+                    .get(id)
+                    .ok_or_else(|| fail("unknown-subgraph", format!("no subgraph `{id}`")))?
+                    .nodes
+            }
+        };
+        let instance = nodes
+            .get(node)
+            .ok_or_else(|| fail("unknown-node", format!("no node `{node}`")))?;
+        let ov_engine::NodeKind::Node { ty, .. } = &instance.kind else {
+            return Err(fail(
+                "not-a-resource-loader",
+                format!("`{node}` loads no resource file"),
+            ));
+        };
+        let full = self.document_path(path);
+        let info =
+            ov_engine::inspect_resource(&self.registry, &full).map_err(SessionError::Resource)?;
+        let loader = info
+            .format
+            .loader
+            .clone()
+            .filter(|l| &l.node == ty)
+            .ok_or_else(|| {
+                fail(
+                    "wrong-resource-format",
+                    format!(
+                        "`{node}` is a `{ty}`, which does not load {} files",
+                        info.format.format
+                    ),
+                )
+            })?;
+        let folder = self.path.as_deref().and_then(Path::parent);
+        let shown = match folder.and_then(|f| full.strip_prefix(f).ok()) {
+            Some(relative) => relative.to_string_lossy().replace('\\', "/"),
+            None => full.to_string_lossy().into_owned(),
+        };
+        let commands = Self::loader_bindings(&loader, node, &shown, &info)
+            .into_iter()
+            .map(|command| match subgraph {
+                None => command,
+                Some(id) => EditCommand::Within {
+                    subgraph: id.clone(),
+                    command: Box::new(command),
+                },
+            })
+            .collect();
+        Ok(ResourceReference {
+            info,
+            node: node.clone(),
             path: shown,
             commands,
         })

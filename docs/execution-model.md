@@ -217,7 +217,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `invalid-pattern-file` | invalid_input | `std.pattern.load` | the model file is not an `openvision.pattern` file of a version this build reads, or its template or mask files are missing or malformed |
 | `checksum-mismatch` | invalid_input | `std.pattern.load`, resource export, import and inspection | the model's content does not give the checksum recorded in its file |
 
-Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_resource`, `reference_resource`, the desktop's Save as file and Use a saved file; a loader node reports them as its error code):
+Resource files (ADR 0042, ADR 0057; `ov resource …`, MCP `export_resource`, `inspect_resource`, `reference_resource`, `preview_resource`, `create_resource`, the desktop's Save as file, Use a saved file and Resources panel; a loader node reports them as its error code):
 
 | Code | Where | Meaning |
 | --- | --- | --- |
@@ -239,6 +239,14 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `no-resource-loader` | reference | the format names no node that loads its files |
 | `invalid-pattern-model` | export | a pattern model whose fields are inconsistent |
 | `invalid-tolerance-file` | `example.tolerance.load` | the example extension's tolerance file is malformed |
+| `no-resource-source` | create, preview | the format cannot be created from another file |
+| `wrong-source-file` | create, preview | the source file's name does not end with one of the format's source suffixes |
+| `invalid-resource-options` | create, preview | the options are not a JSON object, or a field is not what the format's options schema says |
+| `extension-panicked` | create, preview | the format's source panicked (contained; nothing is written) |
+| `not-a-resource-loader` | replace | the node is a structured operation, not a loader |
+| `wrong-resource-format` | replace | the new file is of a format the node does not load |
+| `invalid-model-id`, `invalid-model-version`, `invalid-model-task`, `invalid-configuration` | create (`openvision.model`), `ai.model.describe` | the model's id, version, task or pre/postprocessing configuration is not valid |
+| `invalid-callout` | create (`example.tolerance`) | the example extension's source line is not a callout like `12.5 +0.1 -0.05` |
 
 | `roi-too-large` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region's bounding box spans more than 10⁶ pixels in a direction, so it is not rasterized |
 | `calibration-mismatch` | invalid_input | `std.measure.distance`, `std.measure.area`, `std.measure.foreground_area`, `std.image.calibrate` | the calibration is for another frame than the points, region or image measured |

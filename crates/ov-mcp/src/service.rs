@@ -292,6 +292,9 @@ impl AgentService {
             "export_resource" => json(self.export_resource(&args)?),
             "plot_output" => json(self.plot_output(&args)?),
             "inspect_resource" => json(self.inspect_resource(&args)?),
+            "preview_resource" => json(self.preview_resource(&args)?),
+            "create_resource" => json(self.create_resource(&args)?),
+            "list_resource_formats" => json(self.list_resource_formats()),
             "reference_resource" => json(self.reference_resource(&args)?),
             "run_workflow" => json(self.run_workflow(&args, cancel)?),
             "run_tests" => json(self.run_tests(&args)?),
@@ -1079,6 +1082,51 @@ impl AgentService {
             "plot_output",
             json!({"document": id, "node": node, "port": port, "index": index, "plot": plot}),
         ))
+    }
+
+    fn list_resource_formats(&self) -> Value {
+        let formats: Vec<Value> = self
+            .registry
+            .resource_formats()
+            .map(|f| json!({"type": f.ty, "format": f.format}))
+            .collect();
+        result("list_resource_formats", json!({"formats": formats}))
+    }
+
+    fn resource_options(args: &Args) -> Result<Value, ToolError> {
+        match args.get("options") {
+            None | Some(Value::Null) => Ok(json!({})),
+            Some(v) if v.is_object() => Ok(v.clone()),
+            Some(_) => Err(ToolError::invalid_arguments("`options` must be an object")),
+        }
+    }
+
+    fn preview_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let format = string(args, "format")?;
+        let source = self.config.existing(string(args, "source")?)?;
+        let options = Self::resource_options(args)?;
+        let summary = ov_engine::preview_resource(&self.registry, format, &source, &options)
+            .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result(
+            "preview_resource",
+            json!({"format": format, "summary": summary}),
+        ))
+    }
+
+    fn create_resource(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let source = self.config.existing(string(args, "source")?)?;
+        // The main file under a root; its companions are written beside it.
+        let target = self.config.writable(string(args, "path")?)?;
+        let options = Self::resource_options(args)?;
+        let overwrite = if optional_bool(args, "overwrite")? {
+            ov_engine::Overwrite::Replace
+        } else {
+            ov_engine::Overwrite::Refuse
+        };
+        let info =
+            ov_engine::create_resource(&self.registry, &source, &options, &target, overwrite)
+                .map_err(|e| ToolError::new(e.code, e.message))?;
+        Ok(result("create_resource", self.resource_json(&info)))
     }
 
     fn inspect_resource(&mut self, args: &Args) -> Result<Value, ToolError> {

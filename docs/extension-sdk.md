@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.9.0; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.10.0; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -497,6 +497,7 @@ engine, the session or the frontend names them.
 | Plot contributions (ADR 0043) | — | dimension report plot |
 | Overlay contributions | code outline | four overlays (annulus, component result …) |
 | Resources, import and export (ADR 0042) | — | tolerance files |
+| Resource sources (ADR 0057, SDK 0.10) | — | `example.tolerance` is created from a drawing callout in a text file (`12.5 +0.1 -0.05`), with a `line` option and a summary table |
 | Inference backends (ADR 0047, SDK 0.7) | — | `example.reference`: a deterministic interpreter of `example.program` files (not a neural network), with an unavailable device and external data |
 | Tensors (ADR 0046, SDK 0.6) | — | `example.tensor.histogram` makes a `u32` tensor, `example.tensor.dominant_level` reads one in place (`as_host_slice`) |
 | Expression functions, agent tools | `codes.gs1_check` | five functions, one agent tool |

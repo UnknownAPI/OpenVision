@@ -48,7 +48,8 @@ pub use projection::{
     Inspection, NodeInspection, Sizes, SubgraphInspection, compact, content_hash, inspect,
 };
 pub use resource_files::{
-    Overwrite, ResourceInfo, export_resource, import_resource, inspect_resource,
+    Overwrite, ResourceInfo, create_resource, export_resource, format_by_id, format_for_path,
+    import_resource, inspect_resource, preview_resource,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,

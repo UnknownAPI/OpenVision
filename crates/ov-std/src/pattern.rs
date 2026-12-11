@@ -460,6 +460,7 @@ impl ResourceCodec for PatternCodec {
             if masked { "yes" } else { "none" }.to_owned(),
         );
         ResourceSummary {
+            tables: Vec::new(),
             name: text_of("name"),
             checksum: text_of("checksum"),
             details,

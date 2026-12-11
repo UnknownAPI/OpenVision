@@ -7,6 +7,7 @@ import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
+import { ResourceModel } from './resource-manager.svelte';
 import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -181,6 +182,8 @@ export class AppModel {
   readonly #backend: Backend;
   /** The dataset open beside the document, and batches over it. */
   readonly datasets: DatasetModel = new DatasetModel(this);
+  /** Resource files: created from source files, checked, referenced and replaced (ADR 0057). */
+  readonly resources: ResourceModel = new ResourceModel(this);
   /** Breakpoints and the debug run in progress. */
   readonly debug: DebugModel = new DebugModel(this);
 
@@ -486,10 +489,11 @@ export class AppModel {
   /**
    * Sends one edit command, or several as one change; the returned
    * snapshot replaces the document. A command that edits a graph applies
-   * to the graph that is shown.
+   * to the graph that is shown, unless `unscoped`: commands the backend
+   * made for a graph it names already (`replaceResource`).
    */
-  async edit(command: EditCommand | EditCommand[]): Promise<boolean> {
-    const scope = this.scope;
+  async edit(command: EditCommand | EditCommand[], options: { unscoped?: boolean } = {}): Promise<boolean> {
+    const scope = options.unscoped ? null : this.scope;
     const scoped = (command: EditCommand): EditCommand => {
       const whole =
         command.op === 'set_metadata' ||
@@ -892,8 +896,8 @@ export class AppModel {
    * Adds the loader node of a saved resource file to the graph that is
    * shown, reading that file, as one change; the file is checked first.
    */
-  async useResourceFile(): Promise<NodeId | null> {
-    const path = await this.#backend.pickResourcePath(this.resourceSuffixes);
+  async useResourceFile(chosen?: string): Promise<NodeId | null> {
+    const path = chosen ?? (await this.#backend.pickResourcePath(this.resourceSuffixes));
     if (path === null) return null;
     let reference: Awaited<ReturnType<Backend['referenceResource']>> | null = null;
     const checked = await this.#guard(async () => {
@@ -1036,6 +1040,13 @@ export class AppModel {
     const same =
       nodes.length === this.selection.length && nodes.every((id, i) => id === this.selection[i]);
     if (!same) this.selection = nodes;
+  }
+
+  /** Shows the graph a node is in (the workflow's, or a subgraph's) and selects it. */
+  revealNode(subgraph: SubgraphId | null, node: NodeId): void {
+    this.leaveTo(0);
+    if (subgraph !== null) this.enterSubgraph(subgraph);
+    this.focusNode(node);
   }
 
   /** Selects one node from outside the canvas (e.g. from the problems list). */

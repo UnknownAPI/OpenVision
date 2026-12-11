@@ -12,7 +12,8 @@ use ov_core::{
     AgentToolDefinition, EnumVariant, ExecContext, InferenceError, InputDefinition, Literal,
     ModelArtifact, ModelSchema, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PortId,
     Registrar, ResourceCodec, ResourceError, ResourceFile, ResourceFormatDefinition,
-    ResourceSummary, Type, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
+    ResourceSummary, SummaryTable, Type, TypeDefinition, TypeId, Value, VariantId, core_types,
+    stateless,
 };
 
 use crate::{MODEL, ModelValue, ierr};
@@ -215,38 +216,76 @@ fn model_value(ctx: &ExecContext<'_>) -> Result<ModelValue, NodeError> {
         .ok_or_else(|| NodeError::invalid_input("`model` is not a model"))
 }
 
-fn describe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-    let model = model_value(ctx)?;
-    let artifact = model.artifact.clone();
-    let id = input_text(ctx, "id")?;
-    if !valid_id(&id) {
-        return Err(NodeError::invalid_input(format!(
-            "`{id}` is not a model id: lowercase words separated by dots (`acme.part_classifier`)"
-        ))
-        .with_code("invalid-model-id"));
+/// What describing a model sets (`ai.model.describe` and the model
+/// resource source share it).
+#[derive(Clone, Debug, Default)]
+pub struct Description {
+    pub id: String,
+    pub version: String,
+    pub name: String,
+    pub description: String,
+    pub task: String,
+    pub labels: Vec<String>,
+    /// Provenance fields except `imported_from`, which is the file name.
+    pub provenance: BTreeMap<String, String>,
+    pub preprocessing: Json,
+    pub postprocessing: Json,
+    /// A backend id; empty: the first available one that reads the format.
+    pub backend: String,
+}
+
+/// Gives a model its identity, labels, provenance and configuration, and
+/// records the schema a backend reads from it (ADR 0049).
+pub fn describe_artifact(
+    artifact: ModelArtifact,
+    backends: &ov_core::InferenceBackends,
+    d: Description,
+) -> Result<ModelValue, InferenceError> {
+    if !valid_id(&d.id) {
+        return Err(InferenceError::new(
+            "invalid-model-id",
+            format!(
+                "`{}` is not a model id: lowercase words separated by dots (`acme.part_classifier`)",
+                d.id
+            ),
+        ));
     }
-    let version = input_text(ctx, "version")?;
-    if version.is_empty() || version.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err(
-            NodeError::invalid_input("a version is required, without spaces (`1.2.0`)")
-                .with_code("invalid-model-version"),
-        );
+    if d.version.is_empty()
+        || d.version
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(InferenceError::new(
+            "invalid-model-version",
+            "a version is required, without spaces (`1.2.0`)",
+        ));
     }
-    let requested: Arc<str> = ctx.input("backend")?;
-    let chosen = ctx
-        .inference_backends()
-        .select(&requested, &artifact.format)
-        .map_err(ierr)?
-        .clone();
+    if !TASKS.contains(&d.task.as_str()) {
+        return Err(InferenceError::new(
+            "invalid-model-task",
+            format!("`{}` is not a task: {}", d.task, TASKS.join(", ")),
+        ));
+    }
+    for (key, value) in [
+        ("preprocessing", &d.preprocessing),
+        ("postprocessing", &d.postprocessing),
+    ] {
+        if !value.is_object() {
+            return Err(InferenceError::new(
+                "invalid-configuration",
+                format!("`{key}` must be a JSON object"),
+            ));
+        }
+    }
+    let chosen = backends.select(&d.backend, &artifact.format)?.clone();
     let backend = chosen.backend.clone();
-    let schema: ModelSchema = contained("inspect", || backend.inspect(&artifact))
-        .and_then(|r| r)
-        .map_err(ierr)?;
+    let schema: ModelSchema =
+        contained("inspect", || backend.inspect(&artifact)).and_then(|r| r)?;
     let mut external = Vec::new();
     for file in &schema.external_files {
-        let bytes = artifact.companion(file).map_err(ierr)?;
+        let bytes = artifact.companion(file)?;
         external.push(FileRecord {
-            file: file.clone(),
+            file: file.to_string(),
             sha256: sha256_text(&bytes),
             bytes: bytes.len() as u64,
         });
@@ -266,6 +305,37 @@ fn describe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 .map(|at| artifact.name[at..].to_string())
         })
         .unwrap_or_default();
+    let mut provenance: BTreeMap<String, String> = d
+        .provenance
+        .into_iter()
+        .filter(|(k, v)| PROVENANCE.contains(&k.as_str()) && k != "imported_from" && !v.is_empty())
+        .collect();
+    provenance.insert("imported_from".into(), artifact.name.clone());
+    let record = ModelRecord {
+        id: d.id,
+        version: d.version,
+        name: d.name,
+        description: d.description,
+        task: d.task,
+        model_format: artifact.format.clone(),
+        suffix,
+        sha256: artifact.checksum.clone(),
+        bytes: artifact.bytes.len() as u64,
+        external,
+        labels: d.labels,
+        schema: serde_json::to_value(&schema).unwrap_or(Json::Null),
+        preprocessing: d.preprocessing,
+        postprocessing: d.postprocessing,
+        provenance,
+    };
+    Ok(ModelValue {
+        artifact,
+        record: Some(Arc::new(record)),
+    })
+}
+
+fn describe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+    let model = model_value(ctx)?;
     let labels: Vec<String> = match ctx.input_value("labels")? {
         Value::List(list) => list
             .items()
@@ -276,39 +346,148 @@ fn describe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     };
     let mut provenance = BTreeMap::new();
     for key in PROVENANCE {
-        if key == "imported_from" {
-            continue;
-        }
-        let v = input_text(ctx, key)?;
-        if !v.is_empty() {
-            provenance.insert(key.to_string(), v);
+        if key != "imported_from" {
+            provenance.insert(key.to_string(), input_text(ctx, key)?);
         }
     }
-    provenance.insert("imported_from".into(), artifact.name.clone());
-    let record = ModelRecord {
-        id,
-        version,
+    let requested: Arc<str> = ctx.input("backend")?;
+    let d = Description {
+        id: input_text(ctx, "id")?,
+        version: input_text(ctx, "version")?,
         name: input_text(ctx, "name")?,
         description: input_text(ctx, "description")?,
         task: ctx.input_variant("task")?.to_string(),
-        model_format: artifact.format.clone(),
-        suffix,
-        sha256: artifact.checksum.clone(),
-        bytes: artifact.bytes.len() as u64,
-        external,
         labels,
-        schema: serde_json::to_value(&schema).unwrap_or(Json::Null),
+        provenance,
         preprocessing: json_object(ctx, "preprocessing")?,
         postprocessing: json_object(ctx, "postprocessing")?,
-        provenance,
+        backend: requested.to_string(),
     };
-    ctx.set_output(
-        "model",
-        Value::custom(ModelValue {
-            artifact,
-            record: Some(Arc::new(record)),
-        }),
-    )
+    let value = describe_artifact(model.artifact, ctx.inference_backends(), d).map_err(ierr)?;
+    ctx.set_output("model", Value::custom(value))
+}
+
+/// Creates a model resource from a model file (ADR 0057): the options name
+/// its identity, version, task, labels (or a label file beside it, one
+/// label per line), provenance and configuration; a backend reads its
+/// schema. The model file and its external data are verified and copied
+/// into the resource by the codec.
+pub struct ModelSource;
+
+/// The options of [`ModelSource`], as a JSON Schema.
+pub fn source_options() -> Json {
+    let text = |d: &str| json!({"type": "string", "description": d});
+    json!({
+        "type": "object",
+        "required": ["id", "version"],
+        "properties": {
+            "id": text("Stable identity: lowercase words separated by dots (`acme.part_classifier`)."),
+            "version": text("The version to record, without spaces (`1.0.0`)."),
+            "name": text("A name for people."),
+            "description": text("What the model does."),
+            "task": {"type": "string", "enum": TASKS, "default": "custom", "description": "What the model's outputs mean."},
+            "labels": {"type": "array", "items": {"type": "string"}, "description": "Class names in output order."},
+            "labels_file": text("A text file beside the model with one label per line, instead of `labels`."),
+            "licence": text("The licence of the model's weights (SPDX where possible)."),
+            "source": text("Where it comes from (URL and revision)."),
+            "author": text("Who trained or published it."),
+            "created": text("When it was created."),
+            "training_data": text("What it was trained on."),
+            "evaluation": text("How it was evaluated."),
+            "notes": text("Anything else (restrictions, attribution)."),
+            "preprocessing": {"type": "object", "description": "Pre-processing configuration (docs/inference.md, model configuration)."},
+            "postprocessing": {"type": "object", "description": "Post-processing configuration (docs/inference.md, model configuration)."},
+            "backend": text("A backend id; empty: the first available one that reads the format.")
+        }
+    })
+}
+
+impl ov_core::ResourceSource for ModelSource {
+    fn create(&self, request: &mut ov_core::SourceRequest<'_>) -> Result<Value, ResourceError> {
+        let options = request.options;
+        let bad = |m: String| ResourceError::new("invalid-resource-options", m);
+        let text = |key: &str| -> Result<String, ResourceError> {
+            match options.get(key) {
+                None | Some(Json::Null) => Ok(String::new()),
+                Some(Json::String(s)) => Ok(s.trim().to_string()),
+                Some(_) => Err(bad(format!("`{key}` must be text"))),
+            }
+        };
+        let object = |key: &str| -> Result<Json, ResourceError> {
+            match options.get(key) {
+                None | Some(Json::Null) => Ok(json!({})),
+                Some(v) if v.is_object() => Ok(v.clone()),
+                Some(_) => Err(bad(format!("`{key}` must be a JSON object"))),
+            }
+        };
+        let mut labels: Vec<String> = match options.get("labels") {
+            None | Some(Json::Null) => Vec::new(),
+            Some(Json::Array(items)) => items
+                .iter()
+                .map(|l| {
+                    l.as_str()
+                        .map(str::to_string)
+                        .ok_or_else(|| bad("`labels` must be a list of text".into()))
+                })
+                .collect::<Result<_, _>>()?,
+            Some(_) => return Err(bad("`labels` must be a list of text".into())),
+        };
+        let labels_file = text("labels_file")?;
+        if !labels_file.is_empty() {
+            if !labels.is_empty() {
+                return Err(bad("give `labels` or `labels_file`, not both".into()));
+            }
+            let bytes = (request.companion)(&labels_file)?;
+            let content = String::from_utf8(bytes)
+                .map_err(|_| bad(format!("`{labels_file}` is not UTF-8 text")))?;
+            labels = content
+                .lines()
+                .map(|l| l.trim_end_matches('\r').to_string())
+                .collect();
+            while labels.last().is_some_and(String::is_empty) {
+                labels.pop();
+            }
+        }
+        let task = match text("task")? {
+            t if t.is_empty() => "custom".to_string(),
+            t => t,
+        };
+        let mut provenance = BTreeMap::new();
+        for key in PROVENANCE {
+            if key != "imported_from" {
+                provenance.insert(key.to_string(), text(key)?);
+            }
+        }
+        let d = Description {
+            id: text("id")?,
+            version: text("version")?,
+            name: text("name")?,
+            description: text("description")?,
+            task,
+            labels,
+            provenance,
+            preprocessing: object("preprocessing")?,
+            postprocessing: object("postprocessing")?,
+            backend: text("backend")?,
+        };
+        let to_resource = |e: InferenceError| ResourceError::new(e.code, e.message);
+        let format =
+            crate::format_of(request.file_name, "", request.backends).map_err(to_resource)?;
+        let checksum = sha256_text(&request.bytes);
+        let companion = request.companion.clone();
+        let reader: ov_core::inference::CompanionReader = Arc::new(move |file: &str| {
+            companion(file).map_err(|e| InferenceError::new(e.code, e.message))
+        });
+        let artifact = ModelArtifact::new(
+            format,
+            request.file_name,
+            std::mem::take(&mut request.bytes),
+            checksum,
+        )
+        .with_companions(reader);
+        let value = describe_artifact(artifact, request.backends, d).map_err(to_resource)?;
+        Ok(Value::custom(value))
+    }
 }
 
 fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -496,6 +675,7 @@ impl ResourceCodec for ModelCodec {
             .and_then(|m| m.record.clone())
         else {
             return ResourceSummary {
+                tables: Vec::new(),
                 name: None,
                 checksum: None,
                 details,
@@ -520,7 +700,93 @@ impl ResourceCodec for ModelCodec {
             details.insert(format!("provenance.{k}"), v.clone());
         }
         details.insert("schema".into(), record.schema.to_string());
+        if record
+            .preprocessing
+            .as_object()
+            .is_some_and(|o| !o.is_empty())
+        {
+            details.insert("preprocessing".into(), record.preprocessing.to_string());
+        }
+        if record
+            .postprocessing
+            .as_object()
+            .is_some_and(|o| !o.is_empty())
+        {
+            details.insert("postprocessing".into(), record.postprocessing.to_string());
+        }
+        let specs = |key: &str| -> Vec<Vec<String>> {
+            record
+                .schema
+                .get(key)
+                .and_then(Json::as_array)
+                .map(|list| {
+                    list.iter()
+                        .map(|spec| {
+                            let field = |k: &str| {
+                                spec.get(k).map_or_else(String::new, |v| match v {
+                                    Json::String(s) => s.clone(),
+                                    Json::Null => "?".into(),
+                                    other => other.to_string(),
+                                })
+                            };
+                            let dims = match spec.get("shape") {
+                                Some(Json::Array(d)) => format!(
+                                    "[{}]",
+                                    d.iter()
+                                        .map(|x| {
+                                            if let Some(n) = x.get("fixed") {
+                                                n.to_string()
+                                            } else if let Some(Json::String(s)) = x.get("symbolic")
+                                            {
+                                                s.clone()
+                                            } else {
+                                                "?".into()
+                                            }
+                                        })
+                                        .collect::<Vec<_>>()
+                                        .join(" × ")
+                                ),
+                                _ => "any rank".into(),
+                            };
+                            vec![field("name"), field("element"), dims]
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let mut tables = vec![
+            SummaryTable::new("Inputs", &["name", "element", "shape"], specs("inputs")),
+            SummaryTable::new("Outputs", &["name", "element", "shape"], specs("outputs")),
+        ];
+        if !record.labels.is_empty() {
+            tables.push(SummaryTable::new(
+                "Labels",
+                &["index", "label"],
+                record
+                    .labels
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| vec![i.to_string(), l.clone()]),
+            ));
+        }
+        let mut files = vec![vec![
+            format!("model ({})", record.suffix),
+            record.bytes.to_string(),
+            record.sha256.clone(),
+        ]];
+        files.extend(
+            record
+                .external
+                .iter()
+                .map(|f| vec![f.file.clone(), f.bytes.to_string(), f.sha256.clone()]),
+        );
+        tables.push(SummaryTable::new(
+            "Files",
+            &["file", "bytes", "sha256"],
+            files,
+        ));
         ResourceSummary {
+            tables,
             name: Some(if record.name.is_empty() {
                 record.id.clone()
             } else {
@@ -546,6 +812,18 @@ pub fn format() -> ResourceFormatDefinition {
     )
     .with_max_bytes(8 * 1024 * 1024 * 1024)
     .with_loader(OPEN, PortId::from_static("path"))
+    .with_pinned_input(PortId::from_static("version"), "version")
+    .with_pinned_input(PortId::from_static("sha256"), "checksum")
+    .with_source(
+        ov_core::ResourceSourceDescription {
+            suffixes: Vec::new(),
+            description: "A model file of a format a registered backend reads (`.onnx` …), \
+                          with its external data beside it; a backend reads its schema."
+                .into(),
+            options: source_options(),
+        },
+        Arc::new(ModelSource),
+    )
 }
 
 // --------------------------------------------------------- typed function

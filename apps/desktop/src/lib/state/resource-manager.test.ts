@@ -1,0 +1,217 @@
+// The resource manager (ADR 0057), the Model Manager among its uses:
+// creating a resource from a source file with a form built from the
+// format's options schema, previewing it, saving it, referencing it, and
+// checking and replacing the files a document's loader nodes read. Against
+// the fake backend; nothing here knows a format.
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import type { CatalogResourceFormat } from '$lib/bindings/CatalogResourceFormat';
+import type { ResourceUse } from '$lib/bindings/ResourceUse';
+import BottomPanel from '$lib/panels/BottomPanel.svelte';
+import { AppModel } from '$lib/state/app.svelte';
+import { optionFields, optionsFrom, textFrom } from '$lib/state/resource-manager.svelte';
+import { FakeBackend } from '../../test/fake-backend';
+
+/** A format like the model format: every kind of option field. */
+const MODEL: CatalogResourceFormat = {
+  type: 'ai.model',
+  format: 'openvision.model',
+  version: 1,
+  suffix: '.ovmodel.json',
+  description: 'A model.',
+  max_bytes: 8589934592,
+  loader: {
+    node: 'ai.model.open',
+    path: 'path',
+    pins: [
+      { port: 'version', from: 'version' },
+      { port: 'sha256', from: 'checksum' },
+    ],
+  },
+  source: {
+    suffixes: [],
+    description: 'A model file.',
+    options: {
+      type: 'object',
+      required: ['id', 'version'],
+      properties: {
+        id: { type: 'string', description: 'Stable identity.' },
+        version: { type: 'string' },
+        task: { type: 'string', enum: ['classification', 'detection', 'custom'] },
+        labels: { type: 'array', items: { type: 'string' } },
+        preprocessing: { type: 'object' },
+        threads: { type: 'integer' },
+      },
+    },
+  },
+};
+
+async function setUp() {
+  const backend = new FakeBackend();
+  backend.catalog = { ...backend.catalog, resource_formats: [...backend.catalog.resource_formats, MODEL] };
+  const model = new AppModel(backend);
+  await model.init();
+  return { backend, model };
+}
+
+function use(overrides: Partial<ResourceUse> = {}): ResourceUse {
+  return {
+    node: 'model',
+    node_type: 'ai.model.open',
+    path: 'models/1.0.0/part.ovmodel.json',
+    info: null,
+    error: null,
+    pins: [],
+    ...overrides,
+  };
+}
+
+describe('option forms from a JSON Schema', () => {
+  it('chooses a control per field and builds the options from text', () => {
+    const fields = optionFields(MODEL.source!.options);
+    expect(fields.map((f) => [f.key, f.kind, f.required])).toEqual([
+      ['id', 'text', true],
+      ['version', 'text', true],
+      ['task', 'choice', false],
+      ['labels', 'lines', false],
+      ['preprocessing', 'json', false],
+      ['threads', 'number', false],
+    ]);
+    const options = optionsFrom(fields, {
+      id: ' acme.part ',
+      version: '1.0.0',
+      task: '',
+      labels: 'good\r\nscratch\n\n',
+      preprocessing: '{"mean": [0.5]}',
+      threads: '2',
+    });
+    expect(options).toEqual({ id: 'acme.part', version: '1.0.0', labels: ['good', 'scratch'], preprocessing: { mean: [0.5] }, threads: 2 });
+    expect(textFrom(fields, options)).toMatchObject({ labels: 'good\nscratch', threads: '2' });
+    expect(() => optionsFrom(fields, { preprocessing: '[1]' })).toThrow(/preprocessing: must be a JSON object/);
+    expect(() => optionsFrom(fields, { threads: 'two' })).toThrow(/threads: not a number/);
+  });
+});
+
+describe('the resource manager', () => {
+  it('offers the formats that can be created from a source file', async () => {
+    const { model } = await setUp();
+    expect(model.resources.creatable.map((f) => f.format)).toEqual(['example.tolerance', 'openvision.model']);
+  });
+
+  it('previews without writing, then saves where the person picks and references the file', async () => {
+    const { backend, model } = await setUp();
+    const r = model.resources;
+    r.choose('openvision.model');
+    await r.pickSource();
+    expect(backend.callsTo('pickSourcePath')).toEqual([[[]]]);
+    expect(r.source).toBe('C:/work/part.onnx');
+    // Required fields are named before anything is sent.
+    expect(await r.runPreview()).toBe(false);
+    expect(r.optionsError).toBe('required: id, version');
+    expect(backend.callsTo('previewResource')).toHaveLength(0);
+    r.setField('id', 'acme.part');
+    r.setField('version', '1.0.0');
+    r.setField('labels', 'good\nscratch');
+    expect(await r.runPreview()).toBe(true);
+    expect(backend.callsTo('previewResource')).toEqual([
+      ['openvision.model', 'C:/work/part.onnx', { id: 'acme.part', version: '1.0.0', labels: ['good', 'scratch'] }],
+    ]);
+    expect(r.preview?.details.version).toBe('1.0.0');
+    expect(backend.callsTo('createResource')).toHaveLength(0);
+    backend.resourceSavePath = 'C:/work/models/1.0.0/part.ovmodel.json';
+    const info = await r.create();
+    expect(backend.callsTo('pickResourceSavePath')[0]).toEqual(['part.ovmodel.json', '.ovmodel.json']);
+    expect(info?.files[0]).toBe('C:/work/models/1.0.0/part.ovmodel.json');
+    await r.useCreated();
+    expect(backend.callsTo('referenceResource')).toEqual([['C:/work/models/1.0.0/part.ovmodel.json']]);
+    expect(backend.callsTo('resourceUses').length).toBeGreaterThan(0);
+  });
+
+  it('shows the backend refusal of invalid options as the error', async () => {
+    const { model } = await setUp();
+    const r = model.resources;
+    r.choose('openvision.model');
+    await r.pickSource();
+    r.setField('id', 'Not An Id');
+    r.setField('version', '1');
+    expect(await r.runPreview()).toBe(false);
+    expect(model.error?.diagnostics[0]?.code).toBe('invalid-model-id');
+    expect(r.preview).toBeNull();
+  });
+
+  it('edits the options as JSON and back, keeping them', async () => {
+    const { model } = await setUp();
+    const r = model.resources;
+    r.choose('openvision.model');
+    r.setField('id', 'acme.part');
+    r.setField('labels', 'a\nb');
+    r.setRaw(true);
+    expect(JSON.parse(r.rawText)).toEqual({ id: 'acme.part', labels: ['a', 'b'] });
+    r.rawText = '{"id": "acme.other", "version": "2", "labels": ["c"]}';
+    r.setRaw(false);
+    expect(r.text).toMatchObject({ id: 'acme.other', version: '2', labels: 'c' });
+    r.setRaw(true);
+    r.rawText = '{ not json';
+    r.setRaw(false);
+    expect(r.raw).toBe(true);
+    expect(r.optionsError).toMatch(/the JSON text/);
+  });
+
+  it('asks before replacing existing files', async () => {
+    const { backend, model } = await setUp();
+    const r = model.resources;
+    r.choose('example.tolerance');
+    await r.pickSource();
+    backend.existingFiles.add('C:/work/bracket.ovpattern.json');
+    backend.confirmAnswer = false;
+    expect(await r.create()).toBeNull();
+    expect(backend.callsTo('createResource').map((c) => c[3])).toEqual([false]);
+    backend.confirmAnswer = true;
+    expect(await r.create()).not.toBeNull();
+    expect(backend.callsTo('createResource').map((c) => c[3])).toEqual([false, false, true]);
+  });
+
+  it('replaces the file a node reads with the backend commands, unscoped, as one change', async () => {
+    const { backend, model } = await setUp();
+    backend.resourcePath = 'C:/work/models/2.0.0/part.ovmodel.json';
+    expect(await model.resources.replace(use({ subgraph: 'inspect' }))).toBe(true);
+    expect(backend.callsTo('pickResourcePath')[0]).toEqual([['.ovmodel.json']]);
+    expect(backend.callsTo('replaceResource')).toEqual([['inspect', 'model', 'C:/work/models/2.0.0/part.ovmodel.json']]);
+    const batch = backend.callsTo('applyEdits')[0]![0] as { op: string }[];
+    expect(batch.map((c) => c.op)).toEqual(['set_binding']);
+  });
+});
+
+describe('the resources panel', () => {
+  it('shows each reference with its status: verified, missing, or another version than pinned', async () => {
+    const { backend, model } = await setUp();
+    const info = backend.resourceInfo('models/1.0.0/part.ovmodel.json');
+    backend.uses = [
+      use({ node: 'good', info, pins: [{ port: 'version', pinned: '1.0.0', actual: '1.0.0', matches: true }] }),
+      use({ node: 'gone', error: { code: 'resource-not-found', message: 'cannot read' } }),
+      use({ node: 'moved', info, pins: [{ port: 'version', pinned: '1.0.0', actual: '2.0.0', matches: false }] }),
+    ];
+    model.bottomTab = 'resources';
+    render(BottomPanel, { model });
+    await waitFor(() => expect(screen.getByTestId('resource-use-good-status').textContent).toBe('verified'));
+    expect(screen.getByTestId('resource-use-gone-status').textContent).toBe('resource-not-found');
+    expect(screen.getByTestId('resource-use-moved-status').textContent).toBe('other version');
+    expect(screen.getByTestId('resource-use-moved-status').getAttribute('title')).toContain('the file holds 2.0.0');
+    expect(screen.getByTestId('resource-use-good-version').textContent).toBe('1.0.0');
+  });
+
+  it('builds the creation form from the schema and previews the summary tables', async () => {
+    const { model } = await setUp();
+    model.bottomTab = 'resources';
+    render(BottomPanel, { model });
+    await fireEvent.change(await screen.findByTestId('resource-create-format'), { target: { value: 'openvision.model' } });
+    expect(screen.getByTestId('resource-option-task').tagName).toBe('SELECT');
+    expect(screen.getByTestId('resource-option-labels').tagName).toBe('TEXTAREA');
+    await fireEvent.click(screen.getByTestId('resource-create-source'));
+    await fireEvent.input(screen.getByTestId('resource-option-id'), { target: { value: 'acme.part' } });
+    await fireEvent.input(screen.getByTestId('resource-option-version'), { target: { value: '1.0.0' } });
+    await fireEvent.click(screen.getByTestId('resource-create-preview'));
+    await waitFor(() => expect(screen.getByTestId('resource-preview-detail-version').textContent).toBe('1.0.0'));
+    expect(screen.getByTestId('resource-preview-table-Inputs').textContent).toContain('[batch × 3]');
+  });
+});

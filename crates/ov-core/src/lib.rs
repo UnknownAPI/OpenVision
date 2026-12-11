@@ -58,8 +58,9 @@ pub use overlay::{
     Placement, Shape,
 };
 pub use persistence::{
-    ReadResource, ResourceCodec, ResourceError, ResourceFile, ResourceFormat,
-    ResourceFormatDefinition, ResourceLoader, ResourceSummary, read_resource,
+    CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceError, ResourceFile,
+    ResourceFormat, ResourceFormatDefinition, ResourceLoader, ResourcePin, ResourceSource,
+    ResourceSourceDescription, ResourceSummary, SourceRequest, SummaryTable, read_resource,
 };
 pub use plot::{
     MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,

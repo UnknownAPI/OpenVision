@@ -164,6 +164,7 @@ impl ResourceCodec for TensorCodec {
             }
         }
         ResourceSummary {
+            tables: Vec::new(),
             name: None,
             checksum: None,
             details,

@@ -236,7 +236,30 @@ pub fn read_model(
         .and_then(|n| n.to_str())
         .ok_or_else(|| InferenceError::new("model-unreadable", "the path names no file"))?
         .to_string();
-    let format = if format.is_empty() {
+    let format = format_of(&name, format, backends)?;
+    let bytes = read_bounded(path, MAX_MODEL_BYTES, "model")?;
+    let checksum = ov_core::checksum::sha256_text(&bytes);
+    let folder: PathBuf = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let reader: CompanionReader = Arc::new(move |file: &str| {
+        if !is_plain_file_name(file) {
+            return Err(InferenceError::new(
+                "external-data-refused",
+                format!("`{file}` is not a plain file name beside the model"),
+            ));
+        }
+        read_bounded(&folder.join(file), MAX_COMPANION_BYTES, "external data")
+    });
+    Ok(ModelArtifact::new(format, name, bytes, checksum).with_companions(reader))
+}
+
+/// The model format of a file named `name`: `format` when given, else
+/// that of the first backend whose suffix the name ends with.
+pub fn format_of(
+    name: &str,
+    format: &str,
+    backends: &ov_core::InferenceBackends,
+) -> Result<String, InferenceError> {
+    Ok(if format.is_empty() {
         let lower = name.to_ascii_lowercase();
         backends
             .iter()
@@ -257,20 +280,7 @@ pub fn read_model(
             })?
     } else {
         format.to_string()
-    };
-    let bytes = read_bounded(path, MAX_MODEL_BYTES, "model")?;
-    let checksum = ov_core::checksum::sha256_text(&bytes);
-    let folder: PathBuf = path.parent().map(Path::to_path_buf).unwrap_or_default();
-    let reader: CompanionReader = Arc::new(move |file: &str| {
-        if !is_plain_file_name(file) {
-            return Err(InferenceError::new(
-                "external-data-refused",
-                format!("`{file}` is not a plain file name beside the model"),
-            ));
-        }
-        read_bounded(&folder.join(file), MAX_COMPANION_BYTES, "external data")
-    });
-    Ok(ModelArtifact::new(format, name, bytes, checksum).with_companions(reader))
+    })
 }
 
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
