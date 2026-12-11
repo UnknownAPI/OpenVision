@@ -1,0 +1,13 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Reproduction: std.segment.blobs on a one- or two-pixel component",
+  "description": "",
+  "inputs": { "path": { "type": "core.string", "description": "", "default": "one.pgm" } },
+  "outputs": { "count": { "type": "core.int", "source": { "node": "blobs", "port": "count" }, "description": "" } },
+  "nodes": {
+    "load": { "type": "std.image.load", "type_version": 1, "inputs": { "path": { "input": "path" } } },
+    "labels": { "type": "std.segment.label", "type_version": 1, "inputs": { "mask": { "connection": { "node": "load", "port": "image" } } } },
+    "blobs": { "type": "std.segment.blobs", "type_version": 1, "inputs": { "labels": { "connection": { "node": "labels", "port": "labels" } } } }
+  }
+}

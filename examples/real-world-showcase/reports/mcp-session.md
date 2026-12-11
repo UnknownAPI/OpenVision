@@ -6,31 +6,34 @@ Server: {"formats":{"patch":{"format":"openvision.patch","format_version":1},"te
 
 | # | Step | Tool | Result | ms |
 | --- | --- | --- | --- | --- |
-| 1 | What is this server? | `server_info` | ok | 2 |
-| 2 | Find nodes for segmentation | `search_catalog` | ok | 2 |
+| 1 | What is this server? | `server_info` | ok | 1 |
+| 2 | Find nodes for segmentation | `search_catalog` | ok | 1 |
 | 3 | Describe the blob node | `describe` | ok | 1 |
 | 4 | New document | `new_workflow` | ok | 1 |
 | 5 | Dry run with a wrong port name (expected to be refused) | `edit_workflow` | **error** | 1 |
 | 6 | Dry run of the corrected transaction | `edit_workflow` | ok | 1 |
-| 7 | Apply it (first attempt forgets the revision guard) | `edit_workflow` | **error** | 1 |
-| 8 | Read the document's revision | `list_documents` | ok | 1 |
+| 7 | Apply it (first attempt forgets the revision guard) | `edit_workflow` | **error** | 0 |
+| 8 | Read the document's revision | `list_documents` | ok | 0 |
 | 9 | Apply it as one transaction, guarded by the revision | `edit_workflow` | ok | 1 |
 | 10 | Check an alternative outcome expression without changing anything | `check_expression` | ok | 1 |
-| 11 | Check a wrong expression (a typo in the node name) | `check_expression` | ok | 1 |
+| 11 | Check a wrong expression (a typo in the node name) | `check_expression` | ok | 0 |
 | 12 | Compact view of what was built | `inspect_workflow` | ok | 1 |
-| 13 | Run on a normal image | `run_workflow` | ok | 54 |
-| 14 | Look at the Otsu mask | `get_image` | ok | 13 |
-| 15 | Histogram of the gray image (is Otsu's split plausible?) | `image_histogram` | ok | 3 |
+| 13 | Run on a normal image | `run_workflow` | ok | 35 |
+| 14 | Look at the Otsu mask | `get_image` | ok | 10 |
+| 15 | Histogram of the gray image (is Otsu's split plausible?) | `image_histogram` | ok | 2 |
 | 16 | Exact value of a background pixel | `sample_values` | ok | 1 |
-| 17 | Exact value of a part pixel | `sample_values` | ok | 1 |
-| 18 | Run on an anomalous image | `run_workflow` | ok | 45 |
-| 19 | Benchmark (warm, in-process) | `benchmark_workflow` | ok | 405 |
+| 17 | Exact value of a part pixel | `sample_values` | ok | 0 |
+| 18 | Run on an anomalous image | `run_workflow` | ok | 30 |
+| 19 | Benchmark (warm, in-process) | `benchmark_workflow` | ok | 256 |
 | 20 | Read the quick dataset | `read_dataset` | ok | 5 |
-| 21 | Run the workflow over the quick dataset | `run_batch` | ok | 451 |
+| 21 | Run the workflow over the quick dataset | `run_batch` | ok | 447 |
 | 22 | Save it | `save_workflow` | ok | 2 |
 | 23 | Open the hybrid workflow for review | `open_workflow` | ok | 2 |
-| 24 | Summary of the hybrid workflow | `inspect_workflow` | ok | 3 |
+| 24 | Summary of the hybrid workflow | `inspect_workflow` | ok | 2 |
 | 25 | Neighbourhood of the decision | `inspect_workflow` | ok | 3 |
+| 26 | Open the classical PCB workflow | `open_workflow` | ok | 9 |
+| 27 | Run it on the reference board (with diagnostics) | `run_workflow` | ok | 348 |
+| 28 | Read a diagnostic plot | `plot_output` | **error** | 0 |
 
 ## 1. What is this server?
 
@@ -257,7 +260,7 @@ Result:
 Result:
 
 ```json
-{"document":"d1","report":{"iterations":10,"nodes":[{"node":"load","node_type":"std.image.load","stats":{"max_ns":6106500,"mean_ns":5440070,"median_ns":5969700,"min_ns":3716000,"p95_ns":6106500,"p99_ns":6106500,"samples":10}},{"node":"gray","node_type":"std.image.to_grayscale","stats":{"max_ns":4684100,"mean_ns":3427850,"median_ns":3304600,"min_ns":2981200,"p95_ns":4684100,"p99_ns":4684100,"samples":10}},{"node":"otsu","node_type":"opencv.imgproc.otsu_threshold","stats":{"max_ns":2305800,"mean_ns":1574240,"median_ns":1496800,"min_ns":1341500,"p95_ns":2305800,"p99_ns":2305800,"samples":10}},{"node":"labels","node_type":"std.segment.label","stats":{"max_ns":21396200,"mean_ns":10142720,"median_ns":9112300,"min_ns":8052800,"p95_ns":21396200,"p99_ns":21396200,"samples":10}},{"node":"parts","node_type":"std.segment.blobs","stats":{"max_ns":19727100,"mean_ns":10941030,"median_ns":11009300,"min_ns":7487800,"p95_ns":19727100,"p99_ns":19727100,"samples":10}},{"node":"outcome","node_type":"std.value.identity","stats":{"max_ns":1500,"mean_ns":1250,"median_ns":1300,"min_ns":800,"p95_ns":1500,"p99_ns":1500,"samples":10}}],"overhead":{"max_ns":1924000,"mean_ns":1278560,"median_ns":1181600,"min_ns":950200,"p95_ns":1924000,"p99_ns":1924000,"samples":10},"total":{"max_ns":54645100,"mean_ns":32805720,"median_ns":32038900,"min_ns":24733000,"p95_ns":54645100,"p99_ns":54645100,"samples":10},"warmup":2},"schema":"openvision.mcp.benchmark_workflow","schema_version":1}
+{"document":"d1","report":{"iterations":10,"nodes":[{"node":"load","node_type":"std.image.load","stats":{"max_ns":3263600,"mean_ns":3050090,"median_ns":3020600,"min_ns":2991900,"p95_ns":3263600,"p99_ns":3263600,"samples":10}},{"node":"gray","node_type":"std.image.to_grayscale","stats":{"max_ns":2466600,"mean_ns":2366310,"median_ns":2352900,"min_ns":2276100,"p95_ns":2466600,"p99_ns":2466600,"samples":10}},{"node":"otsu","node_type":"opencv.imgproc.otsu_threshold","stats":{"max_ns":1586000,"mean_ns":1286400,"median_ns":1228500,"min_ns":1177300,"p95_ns":1586000,"p99_ns":1586000,"samples":10}},{"node":"labels","node_type":"std.segment.label","stats":{"max_ns":7109900,"mean_ns":6750950,"median_ns":6633100,"min_ns":6566200,"p95_ns":7109900,"p99_ns":7109900,"samples":10}},{"node":"parts","node_type":"std.segment.blobs","stats":{"max_ns":6457500,"mean_ns":6218560,"median_ns":6237000,"min_ns":5966000,"p95_ns":6457500,"p99_ns":6457500,"samples":10}},{"node":"outcome","node_type":"std.value.identity","stats":{"max_ns":1000,"mean_ns":730,"median_ns":700,"min_ns":500,"p95_ns":1000,"p99_ns":1000,"samples":10}}],"overhead":{"max_ns":858600,"mean_ns":762140,"median_ns":734100,"min_ns":705000,"p95_ns":858600,"p99_ns":858600,"samples":10},"total":{"max_ns":20924900,"mean_ns":20435180,"median_ns":20390900,"min_ns":20074900,"p95_ns":20924900,"p99_ns":20924900,"samples":10},"warmup":2},"schema":"openvision.mcp.benchmark_workflow","schema_version":1}
 ```
 
 ## 20. Read the quick dataset
@@ -281,7 +284,7 @@ Result:
 Result:
 
 ```json
-{"counts":{"accepted":0,"by_outcome":{"good":20},"cancelled":0,"classified":20,"invalid":0,"rejected":0},"agreement":{"defective_accepted":0,"defective_rejected":0,"good_accepted":0,"good_rejected":0},"duration_ms":448.3201}
+{"counts":{"accepted":0,"by_outcome":{"good":20},"cancelled":0,"classified":20,"invalid":0,"rejected":0},"agreement":{"defective_accepted":0,"defective_rejected":0,"good_accepted":0,"good_rejected":0},"duration_ms":444.8084}
 ```
 
 ## 22. Save it
@@ -330,4 +333,40 @@ Result:
 
 ```json
 {"content_hash":"fnv1a64:a38bbb8c0a72e6ad","document":{"dirty":false,"document":"d2","errors":0,"last_run":null,"name":"Hybrid PCB inspection — classical alignment + AI anomaly + classical measurement","path":"hybrid-inspection/inspect_hybrid.ovflow.json","revision":1,"valid":true,"warnings":0},"result":{"center":"inspect","connections":[{"from":"inspect","to":"heatmap"},{"from":"load","to":"inspect"},{"from":"locate","to":"inspect"},{"from":"mean","to":"inspect"},{"from":"model","to":"inspect"},{"from":"pose","to":"inspect"},{"from":"std","to":"inspect"},{"from":"inspect","to":"outlines"},{"from":"locate","to":"pose"}],"depth":1,"nodes":{"heatmap":{"capabilities":{"deterministic":true,"side_effects":false,"stateful":false},"inputs":{"auto_range":{"binding":{"const":false},"type":"core.bool"},"field":{"binding":{"connection":{"node":"inspect","port":"anomaly_map"}},"type":"core.image"},"interpolation":{"type":"std.image.interpolation"},"map":{"binding":{"const":"heat"},"type":"std.color_map.kind"},"max":{"binding":{"expression":"@image_threshold * 2.0"},"type":"core.float"},"min":{"binding":{"const":0},"type":"core.float"},"opacity":{"binding":{"const":0.55},"type":"core.float"}}," …
+```
+
+## 26. Open the classical PCB workflow
+
+```json
+{"tool":"open_workflow","arguments":{"path":"pcb-inspection/inspect_pcb.ovflow.json"}}
+```
+
+Result:
+
+```json
+{"dirty":false,"document":"d3","errors":0,"last_run":null,"name":"PCB inspection — HC-SR04 module (VisA PCB1)","path":"pcb-inspection/inspect_pcb.ovflow.json","revision":1,"schema":"openvision.mcp.open_workflow","schema_version":1,"valid":true,"warnings":0}
+```
+
+## 27. Run it on the reference board (with diagnostics)
+
+```json
+{"tool":"run_workflow","arguments":{"document":"d3","inputs":{"image_path":"C:\\Users\\birli\\Documents\\rust\\OpenVision-showcase\\examples\\real-world-showcase\\cache\\visa\\extracted\\pcb1\\Data\\Images\\Normal\\0083.JPG"},"diagnostics":"full"}}
+```
+
+Result:
+
+```json
+{"status":"completed","outcome":"good","plots":[]}
+```
+
+## 28. Read a diagnostic plot
+
+```json
+{"tool":"plot_output","arguments":{}}
+```
+
+Error:
+
+```json
+run_workflow listed no plots for this workflow
 ```

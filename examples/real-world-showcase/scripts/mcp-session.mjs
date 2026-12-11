@@ -96,6 +96,11 @@ await step("Save it", "save_workflow", { document: doc, path: "mcp-session/part_
 const hybrid = await step("Open the hybrid workflow for review", "open_workflow", { path: "hybrid-inspection/inspect_hybrid.ovflow.json" });
 await step("Summary of the hybrid workflow", "inspect_workflow", { document: hybrid.document, view: "summary" }, (r) => short(r, 1500));
 await step("Neighbourhood of the decision", "inspect_workflow", { document: hybrid.document, view: "neighbourhood", node: "inspect", depth: 1 }, (r) => short(r, 1200));
+const pcb = await step("Open the classical PCB workflow", "open_workflow", { path: "pcb-inspection/inspect_pcb.ovflow.json" });
+const pcbRun = await step("Run it on the reference board (with diagnostics)", "run_workflow", { document: pcb.document, inputs: { image_path: join(extracted, "pcb1", "Data", "Images", "Normal", "0083.JPG") }, diagnostics: "full" }, (r) => short({ status: r.status, outcome: r.outputs?.outcome?.value, plots: r.spatial?.plots }, 1200));
+const plot = (pcbRun.spatial?.plots ?? [])[0];
+if (plot) await step("Read a diagnostic plot (caliper / fit profile)", "plot_output", { document: pcb.document, node: plot.node, port: plot.port, index: 0 }, (r) => short(r, 1500));
+else log.push({ title: "Read a diagnostic plot", tool: "plot_output", args: {}, ok: false, ms: 0, summary: "run_workflow listed no plots for this workflow" });
 await mcp.close();
 
 const md = [

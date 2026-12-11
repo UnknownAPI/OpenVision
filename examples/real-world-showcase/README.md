@@ -23,6 +23,7 @@ millimetre is claimed anywhere.
 | [hybrid-inspection](hybrid-inspection) | **Hybrid** (Demonstration F): classical localisation and alignment, then the same AI anomaly model on the upright board, then classical measurement and explicit rules | PCB1 | **AUROC 0.914, F1 0.873, pixel Dice 0.583** (AI-only: 0.847 / 0.797 / 0.215) |
 | [multi-component](multi-component) | Many parts per image: colour segmentation, watershed separation of touching capsules, the same inspection function run per capsule with `for_each`, per-capsule typed results | capsules | segmentation artefacts dominate: balanced accuracy 0.59 |
 | [surface-inspection](surface-inspection) | Classical surface inspection: Otsu parts, eroded care region, `std.inspect.surface`, part count, pixel metrics against the VisA masks | candle, macaroni1 | macaroni1 AUROC 0.767, Dice 0.299 (better than the AI model's 0.015); candle AUROC 0.685 |
+| [identification](identification) | Board identification: alignment, a fixture-relative crop of the printed marking, PP-OCRv5 text recognition (greedy CTC) | PCB1 | 50 of 89 localised boards read exactly "HC-SR04", 87 of 89 up to an O/0 confusion |
 | [mcp-session](mcp-session) | A part-count workflow built from an empty document over MCP, recorded step by step in [reports/mcp-session.md](reports/mcp-session.md) | macaroni1 | 23 of 25 tool calls succeed; the 2 failures are deliberate mistakes, answered with structured error codes |
 
 Full results and their interpretation: [reports/results.md](reports/results.md).
@@ -30,7 +31,7 @@ Feature coverage: [reports/feature-coverage.md](reports/feature-coverage.md)
 ([JSON](reports/feature-coverage.json)). Assessment of the platform, with
 bug reports: [reports/platform-assessment.md](reports/platform-assessment.md).
 Acceptance criteria: [reports/acceptance.md](reports/acceptance.md).
-Tutorials: [tutorials/](tutorials).
+Tutorials: [hybrid walkthrough](tutorials/hybrid-walkthrough.md), [debugging exercise](tutorials/debugging.md), [demonstration sequence](tutorials/demo-sequence.md).
 
 The PCB1 evaluation contains one central finding. In VisA PCB1, most
 anomalous boards were photographed rotated by 180° and most normal ones
@@ -62,12 +63,14 @@ node scripts/visa.mjs subsets              # deterministic dataset profiles (*.o
 OV_PRETRAINED_CACHE=<cache with SqueezeNet 1.0> node scripts/prepare-models.mjs
 
 node scripts/build-pcb.mjs && node scripts/build-anomaly.mjs && node scripts/build-hybrid.mjs \
-  && node scripts/build-capsules.mjs && node scripts/build-surface.mjs   # (re)generate the workflows
+  && node scripts/build-capsules.mjs && node scripts/build-surface.mjs && node scripts/build-ocr.mjs   # (re)generate the workflows
 
 node scripts/run-anomaly.mjs pcb1                    # train, tune, evaluate (AI only)
 node scripts/run-anomaly.mjs pcb1 --variant hybrid   # the same for the hybrid workflow
 node scripts/evaluate.mjs pcb pcb-inspection/inspect_pcb.ovflow.json pcb1 evaluation
+node scripts/evaluate.mjs ocr identification/read_board_marking.ovflow.json pcb1 evaluation --record text,score,localized
 node scripts/benchmark.mjs
+node scripts/coverage.mjs                  # feature-coverage matrix from the workflow files
 node scripts/mcp-session.mjs
 ov test hybrid-inspection/inspect_hybrid.ovtest.json   # and the other *.ovtest.json
 ```
@@ -106,4 +109,4 @@ cross-file function library yet; see the assessment.
 VisA dataset by Zou et al. (Amazon), CC BY 4.0
 ([registry](https://registry.opendata.aws/visa/),
 [paper](https://arxiv.org/abs/2207.14315)). SqueezeNet 1.0 (BSD-2-Clause)
-as pinned in the repository's `fixtures/pretrained/manifest.json`.
+and PP-OCRv5 English mobile recogniser (Apache-2.0, PaddleOCR), as pinned in the repository's `fixtures/pretrained/manifest.json`.
