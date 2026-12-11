@@ -293,6 +293,44 @@ pub fn mean_two_ways() -> Vec<u8> {
     )
 }
 
+/// Three spatial reductions of any `[1, C, H, W]` f32 input, for
+/// characterising a runtime (M6.5-M, macOS arm64): `global` by
+/// GlobalAveragePool, `reduced` by ReduceMean over axes 2 and 3, and
+/// `max` by GlobalMaxPool, each `[1, C, 1, 1]`.
+pub fn pool_probe() -> Vec<u8> {
+    let dims = [D::N(1), D::Sym("channels"), D::N(1), D::N(1)];
+    model(
+        "pool_probe",
+        &[
+            node("GlobalAveragePool", &["image"], &["global"], &[]),
+            node(
+                "ReduceMean",
+                &["image"],
+                &["reduced"],
+                &[Attr::Ints("axes", vec![2, 3]), Attr::Int("keepdims", 1)],
+            ),
+            node("GlobalMaxPool", &["image"], &["max"], &[]),
+        ],
+        &[value_info(
+            "image",
+            dtype::FLOAT,
+            &[
+                D::N(1),
+                D::Sym("channels"),
+                D::Sym("height"),
+                D::Sym("width"),
+            ],
+        )],
+        &[
+            value_info("global", dtype::FLOAT, &dims),
+            value_info("reduced", dtype::FLOAT, &dims),
+            value_info("max", dtype::FLOAT, &dims),
+        ],
+        &[],
+        17,
+    )
+}
+
 /// A constructed sliding-window detector — **not trained**: for a 64 × 64
 /// image (values 0 to 1) the score of each 16 × 16 window at a stride of 8
 /// is its mean intensity (AveragePool), and the boxes are the 49 windows

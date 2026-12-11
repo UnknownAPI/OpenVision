@@ -197,7 +197,57 @@ fn ort_error(context: &str, e: impl std::fmt::Display) -> InferenceError {
 
 /// Builds a session; ONNX Runtime gets the model and its external data
 /// from memory and never opens a file.
-fn commit(model: &ModelArtifact, optimize: bool, threads: u32) -> Result<Session, InferenceError> {
+/// ONNX Runtime's graph optimisation levels, by the name a session option
+/// `optimization` gives them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Optimization {
+    Disable,
+    Basic,
+    Extended,
+    /// Extended plus layout transformations (NCHWc): ORT_ENABLE_LAYOUT.
+    Layout,
+    All,
+}
+
+impl Optimization {
+    pub const NAMES: [&'static str; 5] = ["disable", "basic", "extended", "layout", "all"];
+
+    pub fn parse(name: &str) -> Result<Self, InferenceError> {
+        Ok(match name {
+            "disable" => Self::Disable,
+            "basic" => Self::Basic,
+            "extended" => Self::Extended,
+            "layout" => Self::Layout,
+            "all" => Self::All,
+            other => {
+                return Err(InferenceError::new(
+                    "invalid-option",
+                    format!(
+                        "optimization `{other}` is not one of {}",
+                        Self::NAMES.join(", ")
+                    ),
+                ));
+            }
+        })
+    }
+
+    fn level(self) -> ort::session::builder::GraphOptimizationLevel {
+        use ort::session::builder::GraphOptimizationLevel as L;
+        match self {
+            Self::Disable => L::Disable,
+            Self::Basic => L::Level1,
+            Self::Extended => L::Level2,
+            Self::Layout => L::Level3,
+            Self::All => L::All,
+        }
+    }
+}
+
+fn commit(
+    model: &ModelArtifact,
+    optimization: Optimization,
+    threads: u32,
+) -> Result<Session, InferenceError> {
     let runtime = runtime()?;
     let info = read_model_info(&model.bytes)
         .map_err(|e| InferenceError::new("invalid-model", format!("`{}`: {}", model.name, e.0)))?;
@@ -211,12 +261,9 @@ fn commit(model: &ModelArtifact, optimize: bool, threads: u32) -> Result<Session
         |e: ort::Error<ort::session::builder::SessionBuilder>| ort_error("prepare", e.message());
     let mut builder =
         Session::builder(&runtime.environment).map_err(|e| ort_error("prepare", e))?;
-    let level = if optimize {
-        ort::session::builder::GraphOptimizationLevel::Level3
-    } else {
-        ort::session::builder::GraphOptimizationLevel::Disable
-    };
-    builder = builder.with_optimization_level(level).map_err(prepare)?;
+    builder = builder
+        .with_optimization_level(optimization.level())
+        .map_err(prepare)?;
     if threads > 0 {
         builder = builder
             .with_intra_threads(threads as usize)
@@ -606,7 +653,7 @@ impl InferenceBackend for OnnxBackend {
     }
 
     fn inspect(&self, model: &ModelArtifact) -> Result<ModelSchema, InferenceError> {
-        let session = commit(model, false, 1)?;
+        let session = commit(model, Optimization::Disable, 1)?;
         Ok(schema(&session, model))
     }
 
@@ -621,7 +668,11 @@ impl InferenceBackend for OnnxBackend {
                 format!("device `{}` is not enabled in this build", options.device),
             ));
         }
-        let session = commit(model, true, options.threads)?;
+        let optimization = match options.extra.get("optimization") {
+            Some(name) => Optimization::parse(name)?,
+            None => Optimization::Layout,
+        };
+        let session = commit(model, optimization, options.threads)?;
         let schema = schema(&session, model);
         refuse_unsupported(&schema)?;
         Ok(Box::new(OnnxSession {
