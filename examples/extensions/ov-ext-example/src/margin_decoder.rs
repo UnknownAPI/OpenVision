@@ -8,9 +8,112 @@
 //! engine or in `openvision.ai` knows it.
 
 use ov_core::{
-    Element, ExecContext, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId,
-    OutputDefinition, PortId, Registrar, Tensor, Type, Value, core_types, stateless,
+    Element, ExecContext, FieldDefinition, FieldId, InputDefinition, Literal, NodeDefinition,
+    NodeError, NodeTypeId, OutputDefinition, Plot, PlotAxis, PlotDefinition, PlotLevel, PlotSeries,
+    PlotSide, PortId, Registrar, RegistryError, SeriesKind, Tensor, Type, TypeDefinition, TypeId,
+    Value, core_types, stateless,
 };
+
+/// The structured result: the decision with the scores it came from.
+pub const MARGIN_DECISION: TypeId = TypeId::from_static("example.margin_decision");
+
+fn decision_type() -> TypeDefinition {
+    let field = |id: &'static str, name: &str, ty: Type, d: &str| {
+        FieldDefinition::new(FieldId::from_static(id), name, ty).with_description(d)
+    };
+    TypeDefinition::structure(
+        MARGIN_DECISION,
+        "Margin Decision",
+        "A class decided by the margin between the two best scores, with the scores it was \
+         decided from and the minimum margin applied. Ambiguous is a valid answer.",
+        vec![
+            field(
+                "label",
+                "Label",
+                core_types::STRING.into(),
+                "The decided class; empty when ambiguous.",
+            ),
+            field(
+                "best",
+                "Best",
+                core_types::INT.into(),
+                "Index of the best score.",
+            ),
+            field(
+                "margin",
+                "Margin",
+                core_types::FLOAT.into(),
+                "Best score minus the second best.",
+            ),
+            field(
+                "min_margin",
+                "Minimum Margin",
+                core_types::FLOAT.into(),
+                "The margin that decides.",
+            ),
+            field(
+                "ambiguous",
+                "Ambiguous",
+                core_types::BOOL.into(),
+                "The margin is below the minimum.",
+            ),
+            field(
+                "scores",
+                "Scores",
+                Type::list(core_types::FLOAT.into()),
+                "The scores, in class order.",
+            ),
+        ],
+    )
+}
+
+/// The decision's plot: the scores as bars, the best score and the
+/// smallest score that would still be decided (best − minimum margin) as
+/// levels. A second bar reaching the lower level means ambiguous.
+fn decision_plot(value: &Value) -> Result<Plot, String> {
+    let s = value.as_struct().ok_or("not a margin decision")?;
+    let min_margin = match s.field("min_margin") {
+        Some(Value::Float(v)) => *v,
+        _ => return Err("no min_margin".into()),
+    };
+    let scores: Vec<f64> = match s.field("scores") {
+        Some(Value::List(l)) => l
+            .items()
+            .iter()
+            .map(|v| match v {
+                Value::Float(f) => Ok(*f),
+                _ => Err("a score is not a number".to_string()),
+            })
+            .collect::<Result<_, _>>()?,
+        _ => return Err("no scores".into()),
+    };
+    let best = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let mut plot = Plot::new(
+        "Margin decision",
+        PlotAxis::new("class", None),
+        PlotAxis::new("score", None),
+    );
+    plot.series.push(
+        PlotSeries::new(
+            "scores",
+            "scores",
+            (0..scores.len()).map(|i| i as f64).collect(),
+            scores.iter().map(|&v| Some(v)).collect(),
+        )
+        .kind(SeriesKind::Bars),
+    );
+    plot.levels.push(PlotLevel {
+        value: best,
+        side: PlotSide::Left,
+        label: "best".into(),
+    });
+    plot.levels.push(PlotLevel {
+        value: best - min_margin,
+        side: PlotSide::Left,
+        label: "best − minimum margin".into(),
+    });
+    Ok(plot)
+}
 
 /// The decision of [`decide`].
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +168,11 @@ fn vector(t: &Tensor) -> Result<Vec<f64>, NodeError> {
         .collect())
 }
 
-pub fn register(registrar: &mut Registrar) {
+pub fn register(registrar: &mut Registrar) -> Result<(), RegistryError> {
+    let decision = decision_type();
+    registrar.register_struct_nodes(&decision, "AI/Example")?;
+    registrar.register_type(decision);
+    registrar.register_plot(PlotDefinition::new(MARGIN_DECISION, decision_plot));
     let port = PortId::from_static;
     registrar.register_node(
         NodeDefinition::new(
@@ -113,6 +220,10 @@ pub fn register(registrar: &mut Registrar) {
         .with_output(
             OutputDefinition::new(port("ambiguous"), "Ambiguous", core_types::BOOL)
                 .with_description("The margin is below the minimum."),
+        )
+        .with_output(
+            OutputDefinition::new(port("decision"), "Decision", MARGIN_DECISION)
+                .with_description("All of it as one structure, with the scores; it has a plot."),
         ),
         stateless(|ctx: &mut ExecContext<'_>| {
             let scores: Tensor = ctx.input("scores")?;
@@ -142,12 +253,31 @@ pub fn register(registrar: &mut Registrar) {
                 .get(d.best)
                 .cloned()
                 .unwrap_or_else(|| d.best.to_string());
-            ctx.set_output("label", if d.ambiguous { String::new() } else { name })?;
+            let label = if d.ambiguous { String::new() } else { name };
+            let scores_list = Value::list(
+                core_types::FLOAT.into(),
+                scores.iter().map(|&v| Value::Float(v)).collect(),
+            )
+            .map_err(|e| NodeError::invalid_input(e.to_string()))?;
+            let decision = Value::structure(
+                MARGIN_DECISION,
+                vec![
+                    (FieldId::from_static("label"), Value::from(label.clone())),
+                    (FieldId::from_static("best"), Value::Int(d.best as i64)),
+                    (FieldId::from_static("margin"), Value::Float(d.margin)),
+                    (FieldId::from_static("min_margin"), Value::Float(min_margin)),
+                    (FieldId::from_static("ambiguous"), Value::Bool(d.ambiguous)),
+                    (FieldId::from_static("scores"), scores_list),
+                ],
+            );
+            ctx.set_output("label", label)?;
             ctx.set_output("best", Value::Int(d.best as i64))?;
             ctx.set_output("margin", d.margin)?;
-            ctx.set_output("ambiguous", d.ambiguous)
+            ctx.set_output("ambiguous", d.ambiguous)?;
+            ctx.set_output("decision", decision)
         }),
     );
+    Ok(())
 }
 
 #[cfg(test)]
@@ -155,6 +285,47 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+
+    #[test]
+    fn the_decision_is_a_structure_with_a_plot() {
+        let mut registry = ov_core::Registry::with_core().unwrap();
+        registry.load(&crate::ExampleExtension).unwrap();
+        let registered = registry
+            .node(&NodeTypeId::from_static("example.decode.margin"))
+            .unwrap();
+        let scores =
+            Tensor::from_host(&[3], ov_core::HostData::from(vec![0.1f32, 0.7, 0.5])).unwrap();
+        let inputs = vec![
+            (PortId::from_static("scores"), Value::Tensor(scores)),
+            (
+                PortId::from_static("labels"),
+                Value::list(core_types::STRING.into(), vec![]).unwrap(),
+            ),
+            (PortId::from_static("min_margin"), Value::Float(0.3)),
+        ];
+        let mut outputs = Vec::new();
+        let cancel = ov_core::CancellationToken::new();
+        let mut ctx = ExecContext::new(&inputs, &mut outputs, &cancel, std::path::Path::new("."));
+        registered
+            .factory
+            .create()
+            .unwrap()
+            .execute(&mut ctx)
+            .unwrap();
+        let decision = &outputs
+            .iter()
+            .find(|(p, _)| p.as_str() == "decision")
+            .unwrap()
+            .1;
+        assert!(matches!(
+            decision.as_struct().unwrap().field("ambiguous"),
+            Some(Value::Bool(true))
+        ));
+        let plot = decision_plot(decision).unwrap();
+        assert_eq!(plot.series[0].y.len(), 3);
+        // 0.7 − 0.3 = 0.4: the second best (0.5) reaches it, so ambiguous.
+        assert!((plot.levels[1].value - 0.4).abs() < 1e-6);
+    }
 
     #[test]
     fn the_margin_decides_or_answers_ambiguous() {

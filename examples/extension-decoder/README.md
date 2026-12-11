@@ -18,7 +18,7 @@ How the files were made, with the application's own commands (ONNX build,
 ```sh
 ov resource create brightness_classifier.onnx --to brightness_margin.ovmodel.json --options-file margin_options.json
 ov resource starter brightness_margin.ovmodel.json --to decide_by_margin.ovflow.json
-ov patch decide_by_margin.ovflow.json margin_input.ovpatch.json   # min_margin as a workflow input
+ov patch decide_by_margin.ovflow.json margin_input.ovpatch.json   # min_margin as an input, the structured decision published
 ov test decide_by_margin.ovtest.json
 ```
 

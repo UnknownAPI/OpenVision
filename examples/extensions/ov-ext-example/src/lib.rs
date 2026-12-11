@@ -116,7 +116,7 @@ impl Extension for ExampleExtension {
         force::register(registrar)?;
         tolerance_file::register(registrar);
         histogram::register(registrar);
-        margin_decoder::register(registrar);
+        margin_decoder::register(registrar)?;
         reference_backend::register(registrar);
         dimensions::register(registrar)
     }

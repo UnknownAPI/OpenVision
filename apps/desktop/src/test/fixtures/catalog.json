@@ -1616,6 +1616,12 @@
             "display_name": "Ambiguous",
             "id": "ambiguous",
             "type": "core.bool"
+          },
+          {
+            "description": "All of it as one structure, with the scores; it has a plot.",
+            "display_name": "Decision",
+            "id": "decision",
+            "type": "example.margin_decision"
           }
         ],
         "type_params": [],
@@ -2098,6 +2104,147 @@
             "id": "t"
           }
         ],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "AI/Example",
+        "description": "The fields of a Margin Decision.",
+        "display_name": "Margin Decision Fields",
+        "id": "example.margin_decision.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Margin Decision",
+            "id": "value",
+            "type": "example.margin_decision"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The decided class; empty when ambiguous.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          },
+          {
+            "description": "Index of the best score.",
+            "display_name": "Best",
+            "id": "best",
+            "type": "core.int"
+          },
+          {
+            "description": "Best score minus the second best.",
+            "display_name": "Margin",
+            "id": "margin",
+            "type": "core.float"
+          },
+          {
+            "description": "The margin that decides.",
+            "display_name": "Minimum Margin",
+            "id": "min_margin",
+            "type": "core.float"
+          },
+          {
+            "description": "The margin is below the minimum.",
+            "display_name": "Ambiguous",
+            "id": "ambiguous",
+            "type": "core.bool"
+          },
+          {
+            "description": "The scores, in class order.",
+            "display_name": "Scores",
+            "id": "scores",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "AI/Example",
+        "description": "Builds a Margin Decision from its fields.",
+        "display_name": "Make Margin Decision",
+        "id": "example.margin_decision.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The decided class; empty when ambiguous.",
+            "display_name": "Label",
+            "id": "label",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "Index of the best score.",
+            "display_name": "Best",
+            "id": "best",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Best score minus the second best.",
+            "display_name": "Margin",
+            "id": "margin",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The margin that decides.",
+            "display_name": "Minimum Margin",
+            "id": "min_margin",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The margin is below the minimum.",
+            "display_name": "Ambiguous",
+            "id": "ambiguous",
+            "type": "core.bool"
+          },
+          {
+            "default": null,
+            "description": "The scores, in class order.",
+            "display_name": "Scores",
+            "id": "scores",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Margin Decision",
+            "id": "value",
+            "type": "example.margin_decision"
+          }
+        ],
+        "type_params": [],
         "version": 1
       },
       "extension": "example.imaging"
@@ -19402,6 +19549,66 @@
       "invariants": [],
       "kind": "opaque",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A class decided by the margin between the two best scores, with the scores it was decided from and the minimum margin applied. Ambiguous is a valid answer.",
+      "display_name": "Margin Decision",
+      "fields": [
+        {
+          "description": "The decided class; empty when ambiguous.",
+          "display_name": "Label",
+          "id": "label",
+          "type": "core.string"
+        },
+        {
+          "description": "Index of the best score.",
+          "display_name": "Best",
+          "id": "best",
+          "type": "core.int"
+        },
+        {
+          "description": "Best score minus the second best.",
+          "display_name": "Margin",
+          "id": "margin",
+          "type": "core.float"
+        },
+        {
+          "description": "The margin that decides.",
+          "display_name": "Minimum Margin",
+          "id": "min_margin",
+          "type": "core.float"
+        },
+        {
+          "description": "The margin is below the minimum.",
+          "display_name": "Ambiguous",
+          "id": "ambiguous",
+          "type": "core.bool"
+        },
+        {
+          "description": "The scores, in class order.",
+          "display_name": "Scores",
+          "id": "scores",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "example.margin_decision",
+      "invariants": [],
+      "kind": "struct",
+      "params": [],
+      "plot": true
     },
     {
       "capabilities": {

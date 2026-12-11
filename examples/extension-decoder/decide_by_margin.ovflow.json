@@ -12,7 +12,7 @@
     "min_margin": {
       "type": "core.float",
       "description": "Smallest margin between the best and second-best logit that decides.",
-      "default": 2.0
+      "default": 2
     }
   },
   "outputs": {
@@ -30,6 +30,14 @@
       "source": {
         "node": "decode",
         "port": "best"
+      }
+    },
+    "decision": {
+      "type": "example.margin_decision",
+      "description": "The decision with its scores and minimum margin; plotted.",
+      "source": {
+        "node": "decode",
+        "port": "decision"
       }
     },
     "input_tensor": {

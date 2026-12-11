@@ -456,6 +456,22 @@ async function extensionDecoder() {
       check(JSON.stringify(plain(outputs[id])) === JSON.stringify(plain(cli.json.outputs[id])), `${id}: the application gives what the CLI gives (${JSON.stringify(plain(outputs[id]))})`);
     }
     check(plain(outputs.label) === 'dark' && Math.abs(plain(outputs.margin) - 12 * (0.5 - 55 / 255)) < 1e-4, 'and it is the hand-computed answer (dark by 3.41176)');
+
+    // The original workflow publishes the decoder's structured decision,
+    // and the extension's plot of it is shown.
+  });
+  await session('decoder-plot', [workflow], [], async (page) => {
+    await page.waitFor(`${q('[aria-label="Run value of image_path"]')} !== null`, 'the editor', 30_000);
+    await page.fill('[aria-label="Run value of image_path"]', join(folder, 'parts.pgm'));
+    await run(page);
+    await selectNode(page, 'decode');
+    await page.waitFor(`${q(tid('plot-toggle-decision'))} !== null`, "the plot button of the decoder's decision");
+    await page.click(tid('plot-toggle-decision'));
+    await page.waitFor(`${q(`${tid('plot-panel-decision')} [data-testid="plot"]`)} !== null`, 'the decision plot');
+    const plot = await page.evaluate(text(tid('plot-panel-decision')));
+    check(plot.includes('Margin decision') && (await page.evaluate(`${q(`${tid('plot-panel-decision')} [data-testid="plot-series-scores"]`)} !== null`)), "the extension's plot of the decision: the scores as a series");
+    check(await page.evaluate(`${q(`${tid('plot-panel-decision')} [data-testid="plot-level-1"]`)} !== null`), 'both levels are drawn');
+    writeFileSync(join(output, '99-onnx-extension-decoder-plot.png'), await page.screenshot());
   });
 }
 

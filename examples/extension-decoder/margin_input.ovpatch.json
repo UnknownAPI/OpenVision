@@ -2,18 +2,36 @@
   "format": "openvision.patch",
   "format_version": 1,
   "policy": "executable",
-  "description": "Expose the margin decoder's minimum margin as a workflow input.",
+  "description": "Expose the margin decoder's minimum margin as a workflow input and publish its structured decision (with a plot).",
   "operations": [
     {
       "op": "set_workflow_input",
       "id": "min_margin",
-      "input": { "type": "core.float", "default": 2.0, "description": "Smallest margin between the best and second-best logit that decides." }
+      "input": {
+        "type": "core.float",
+        "default": 2,
+        "description": "Smallest margin between the best and second-best logit that decides."
+      }
     },
     {
       "op": "set_binding",
       "node": "decode",
       "port": "min_margin",
-      "binding": { "input": "min_margin" }
+      "binding": {
+        "input": "min_margin"
+      }
+    },
+    {
+      "op": "set_workflow_output",
+      "id": "decision",
+      "output": {
+        "type": "example.margin_decision",
+        "description": "The decision with its scores and minimum margin; plotted.",
+        "source": {
+          "node": "decode",
+          "port": "decision"
+        }
+      }
     }
   ]
 }
