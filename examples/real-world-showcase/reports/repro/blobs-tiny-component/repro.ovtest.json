@@ -114,6 +114,50 @@
           "equals": 1
         }
       }
+    },
+    {
+      "name": "a horizontal line of five pixels: one blob",
+      "inputs": {
+        "path": "line_five.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "a diagonal line of four pixels: one blob",
+      "inputs": {
+        "path": "diagonal_four.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "a one-pixel-wide L: one blob",
+      "inputs": {
+        "path": "thin_l.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "a 3×3 block with a one-pixel spike: one blob",
+      "inputs": {
+        "path": "block_spike.pgm"
+      },
+      "expect": {
+        "count": {
+          "equals": 1
+        }
+      }
     }
   ]
 }
