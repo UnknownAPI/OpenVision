@@ -519,8 +519,9 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 Specification: [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md).
 Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 (PR #5 merged with the owner's approval on 2026-12-11). Increments
-M6.5-A–M6.5-M as in the specification; the design direction (section 13)
-is proposed and becomes binding with ADRs 0046–0048. Statuses: not
+M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046).
+The rest of the design direction (section 13) becomes binding with ADRs
+0047–0048. Statuses: not
 started, partial, done (with the platforms verified), deferred with
 approval, deferred awaiting approval, blocked, unverified.
 
@@ -533,24 +534,24 @@ approval, deferred awaiting approval, blocked, unverified.
 | 5 | OpenCV and AI inference compose in the same workflow | not started | |
 | 6 | Existing workflows remain compatible | not started | |
 | 7 | Missing inference capabilities preserve workflow information | not started | |
-| 8 | Native inference dependency versions and licensing are documented | not started | |
-| 9 | Native dependency acquisition is reproducible | not started | |
-| 10 | Developer dependencies are distinguished from end-user runtime requirements | not started | |
-| 11 | Backend-independent typed tensor resources exist | not started | |
-| 12 | Tensor element types are explicit | not started | |
-| 13 | Shapes, ranks and layouts are explicit | not started | |
-| 14 | Large tensors use appropriate compact numerical storage | not started | |
-| 15 | Shared tensor input immutability is preserved | not started | |
-| 16 | Tensor views and resource ownership are safe | not started | |
-| 17 | Shape and allocation overflow are checked | not started | |
-| 18 | Explicit image-to-tensor conversion exists | not started | |
-| 19 | Explicit tensor-to-image and relevant raster conversions exist | not started | |
-| 20 | Representative tensor shape operations are implemented | not started | |
-| 21 | Representative tensor numerical operations are implemented | not started | |
-| 22 | Representative tensor reduction operations are implemented | not started | |
-| 23 | Tensor summaries and bounded previews exist | not started | |
-| 24 | Large tensors are not unnecessarily embedded in JSON | not started | |
-| 25 | Tensor memory and conversion performance are measured | not started | |
+| 8 | Native inference dependency versions and licensing are documented | partial | ONNX Runtime 1.32.0 (MIT) pinned in `native/onnxruntime/manifest.json`; acquisition, verification and runtime dependencies in docs/onnxruntime.md and the native-library table of docs/development.md. The Rust binding (`ort`, MIT OR Apache-2.0) is not added yet (M6.5-C, ADR 0048) |
+| 9 | Native dependency acquisition is reproducible | partial | `native/onnxruntime/fetch.sh`: official archives per platform, size and SHA-256 checked against the manifest, unpacked under the git-ignored `dist/`; fetched and verified on Windows x64 only. Linux and macOS archives are pinned but not yet fetched or loaded |
+| 10 | Developer dependencies are distinguished from end-user runtime requirements | partial | docs/onnxruntime.md separates the developer archive (with 448 MB of debug symbols) from what a distribution ships (DLLs, licence, notices) and names the end-user runtime requirement (Visual C++ redistributable on Windows). Packaging is not implemented |
+| 11 | Backend-independent typed tensor resources exist | done (headless) | `ov_core::tensor` (ADR 0046): `Value::Tensor`, type `core.tensor` registered by the core like images, used by `ov-std` and by any extension through `ov-core` only (SDK 0.6.0). Tests: `ov-core` tensor unit tests (9), `ov-std` tensor node tests (11). Windows 11, local, 2026-12-11; CI on Linux/macOS/Windows pending on the pushed head |
+| 12 | Tensor element types are explicit | done (headless) | 13 element types (`ElementType`: bool, u8–u64, i8–i64, f16, bf16, f32, f64), stored per type; storage type ≠ what a runtime executes (backends report that in M6.5-B). `f16`/`bf16` conversions in `ov-core` with round-to-even tests (`half_precision_round_trips_and_rounds_to_even`) |
+| 13 | Shapes, ranks and layouts are explicit | done (headless) | Shape, strides (in elements), offset, rank and optional axis names on every tensor; image layouts HWC/CHW with an optional batch axis are explicit inputs of `std.tensor.from_image`/`to_image` and recorded as axis names |
+| 14 | Large tensors use appropriate compact numerical storage | done (headless) | One typed `Arc<Vec<T>>` buffer per tensor, never lists of values (ADR 0039 lesson). A 4096 × 3000 RGB image as f32 NCHW is 140.6 MiB, exactly 4 bytes per element (docs/benchmark-results.md, Tensors) |
+| 15 | Shared tensor input immutability is preserved | done (headless) | Buffers are shared and immutable: no API hands out mutable access; every operation returns a new tensor or a view of the same buffer (`views_share_the_buffer_and_index_correctly` checks views alias, results do not) |
+| 16 | Tensor views and resource ownership are safe | done (headless) | Every view is checked once when made (largest reachable index inside the buffer, non-negative strides); `as_host_slice` never copies silently; device buffers are opaque until copied (`device_tensors_are_opaque_until_copied`); no `unsafe` anywhere |
+| 17 | Shape and allocation overflow are checked | done (headless) | Checked arithmetic for element counts and bytes; rank ≤ 16, ≤ 4 GiB (`rank-too-large`, `tensor-too-large`), also for `.npy` headers (`npy_from_numpy_bytes_and_malformed_files`: a (99999999999, 9) header is refused before allocation) |
+| 18 | Explicit image-to-tensor conversion exists | done (headless) | `std.tensor.from_image`: HWC or CHW, optional batch axis, element type from the pixel format, no normalisation or channel swap, frame and source kept (`images_become_tensors_and_back_with_their_frame`) |
+| 19 | Explicit tensor-to-image and relevant raster conversions exist | done (headless) | `std.tensor.to_image` for every pixel format: images, masks (gray8), label maps (gray32s), scalar fields (gray32f), gray16; anything else `unsupported-conversion`. The placement restores frame and source. Matrix ↔ tensor waits for the Matrix type (M7, approved M6 deferral of row 17) |
+| 20 | Representative tensor shape operations are implemented | done (headless) | `reshape`, `permute`, `squeeze`, `unsqueeze`, `slice`, `broadcast`, `concatenate`, `stack`, `gather`, `split` (views where possible); flatten is `reshape [-1]` (`shape_operations_are_views_where_possible`) |
+| 21 | Representative tensor numerical operations are implemented | done (headless) | `elementwise` (add, subtract, multiply, divide, minimum, maximum), `cast`, `abs`, `clamp`, `scale_offset`, `normalize`, `compare`, `select`, `threshold`, `sigmoid`, `softmax`, `quantize`, `dequantize`, `full`, `range`, `from_values`, `from_integers`; broadcasting, checked integers, IEEE floats and casts documented in docs/tensors.md with hand-computed expected values in the tests |
+| 22 | Representative tensor reduction operations are implemented | done (headless) | `reduce` (sum, mean, min, max, standard deviation over any axes, keep axes), `argmax`, `argmin`, `top_k`; result element types documented; integer sums checked (`reductions_follow_their_documented_types`, `argmax_top_k_softmax_and_sigmoid`) |
+| 23 | Tensor summaries and bounded previews exist | done (headless) | `ValueSummary::Tensor`: element type, shape, bytes, device, axes, frame and at most 8 leading elements; statistics on request (`std.tensor.statistics`, `ov resource inspect`, MCP `inspect_resource`). CLI test `tensors_are_reported_compactly_and_exported_as_resources`; MCP test `an_agent_inspects_saves_and_reloads_a_tensor`; the desktop shows the one-line summary (`formatTensor`, vitest) — a desktop tensor inspector is criterion 83 |
+| 24 | Large tensors are not unnecessarily embedded in JSON | done (headless) | Reports never serialize elements (a 1000-element tensor summary is under 300 bytes, `inspection_nodes_report_without_dumping`); tensors are saved as `*.ovtensor.json` + `.npy` (`openvision.tensor`, ADR 0042) and referenced by path through `core.tensor.load`, never embedded |
+| 25 | Tensor memory and conversion performance are measured | done (headless) | `cargo run --release -p ov-std --example tensor_bench`: conversions, casts, normalisation, reductions, `.npy`, softmax/top-K at 640 × 480, 1920 × 1200 and 4096 × 3000 with result memory (docs/benchmark-results.md, Tensors (M6.5-A)); the measurements led to three optimisations recorded there. Windows only |
 | 26 | A public inference backend contribution contract exists | not started | |
 | 27 | Backend discovery is available | not started | |
 | 28 | Device and provider capability discovery is available | not started | |

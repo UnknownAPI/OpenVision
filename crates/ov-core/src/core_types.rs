@@ -11,6 +11,8 @@ pub const INT: TypeId = TypeId::from_static("core.int");
 pub const FLOAT: TypeId = TypeId::from_static("core.float");
 pub const STRING: TypeId = TypeId::from_static("core.string");
 pub const IMAGE: TypeId = TypeId::from_static("core.image");
+/// Typed numbers in a shape (ADR 0046); element type and shape are run-time properties.
+pub const TENSOR: TypeId = TypeId::from_static("core.tensor");
 /// Type constructor of homogeneous lists: `core.list<t>`.
 pub const LIST: TypeId = TypeId::from_static("core.list");
 /// Type constructor of optional values: `core.optional<t>`.
@@ -92,6 +94,14 @@ impl Extension for CoreExtension {
             "Image",
             "Immutable, reference-counted 8-bit image buffer.",
         ));
+        registrar.register_type(TypeDefinition::new(
+            TENSOR,
+            "Tensor",
+            "Immutable, shared numbers of one element type (bool, integers of 8 to 64 bits, \
+             f16, bf16, f32, f64) in a shape of up to 16 axes. Distinct from images: \
+             conversions are explicit nodes.",
+        ));
+        crate::tensor_file::register(registrar);
         let element = || TypeParameter::new(TypeVarId::from_static("t"), "Element");
         registrar.register_type(
             TypeDefinition::new(

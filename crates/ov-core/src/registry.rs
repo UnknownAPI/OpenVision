@@ -63,7 +63,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 5, 0);
+pub const SDK_VERSION: Version = Version::new(0, 6, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -1819,7 +1819,7 @@ impl Registry {
                     Literal::String(value.unit_id().to_string()),
                 ),
             ])),
-            Value::Image(_) | Value::Custom(_) => return None,
+            Value::Image(_) | Value::Tensor(_) | Value::Custom(_) => return None,
         })
     }
 

@@ -1,0 +1,254 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Tensor Preprocessing",
+  "description": "Turns an image into a normalised CHW tensor with a batch axis, as many networks expect, and reports per-channel means: the M6.5-A tensor nodes end to end.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "RGB image to convert."
+    }
+  },
+  "outputs": {
+    "pixels": {
+      "type": "core.tensor",
+      "description": "The normalised tensor [1, 3, height, width], f32.",
+      "source": {
+        "node": "normalized",
+        "port": "tensor"
+      }
+    },
+    "tensor_shape": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.int"
+        ]
+      },
+      "description": "Shape of the tensor.",
+      "source": {
+        "node": "shape",
+        "port": "shape"
+      }
+    },
+    "red_mean": {
+      "type": "core.float",
+      "description": "Mean of the normalised red channel.",
+      "source": {
+        "node": "red",
+        "port": "value"
+      }
+    },
+    "green_mean": {
+      "type": "core.float",
+      "description": "Mean of the normalised green channel.",
+      "source": {
+        "node": "green",
+        "port": "value"
+      }
+    },
+    "brightest_channel": {
+      "type": "core.float",
+      "description": "Index of the channel with the largest mean (0 = red).",
+      "source": {
+        "node": "brightest_index",
+        "port": "value"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "pixels_u8": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "shape": {
+      "type": "std.tensor.shape",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "pixels_u8",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "pixels_u8",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "normalized": {
+      "type": "std.tensor.normalize",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        },
+        "mean": {
+          "const": [
+            0.5
+          ]
+        },
+        "std": {
+          "const": [
+            0.5
+          ]
+        },
+        "axis": {
+          "const": 1
+        }
+      }
+    },
+    "means": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "normalized",
+            "port": "tensor"
+          }
+        },
+        "reduction": {
+          "const": "mean"
+        },
+        "axes": {
+          "const": [
+            0,
+            2,
+            3
+          ]
+        }
+      }
+    },
+    "red": {
+      "type": "std.tensor.element_at",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "means",
+            "port": "tensor"
+          }
+        },
+        "index": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "green": {
+      "type": "std.tensor.element_at",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "means",
+            "port": "tensor"
+          }
+        },
+        "index": {
+          "const": [
+            1
+          ]
+        }
+      }
+    },
+    "brightest": {
+      "type": "std.tensor.argmax",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "means",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "brightest_index": {
+      "type": "std.tensor.element_at",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "brightest",
+            "port": "tensor"
+          }
+        },
+        "index": {
+          "const": []
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "node_types": [
+        "std.image.load",
+        "std.tensor.argmax",
+        "std.tensor.cast",
+        "std.tensor.element_at",
+        "std.tensor.from_image",
+        "std.tensor.normalize",
+        "std.tensor.reduce",
+        "std.tensor.scale_offset",
+        "std.tensor.shape"
+      ],
+      "version": "0.3.0"
+    }
+  }
+}

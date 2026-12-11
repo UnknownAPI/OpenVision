@@ -27,6 +27,7 @@ fn workspace(name: &str) -> PathBuf {
         "industrial-localization",
         "precision-measurement",
         "industrial-inspection",
+        "tensors",
     ] {
         let to = root.join(example);
         std::fs::create_dir_all(&to).unwrap();
@@ -2152,4 +2153,67 @@ fn an_agent_builds_a_fixture_from_a_feature_registration() {
     // ORB features on a synthetic plate: within 1 px and 0.3° of the drawn pose.
     assert!((x - 331.5).hypot(y - 228.2) < 1.0, "({x}, {y}): {part}");
     assert!((angle - 3.5).abs() < 0.3, "{angle}: {part}");
+}
+
+/// An agent runs a tensor workflow, reads the tensor as a bounded summary
+/// (never its elements), saves it as a resource, inspects its statistics
+/// and references it from the workflow, which then loads it.
+#[test]
+fn an_agent_inspects_saves_and_reloads_a_tensor() {
+    let root = workspace("tensors");
+    let mut s = service(&root, Permission::Write);
+    let doc = open(&mut s, "tensors/tensor_preprocessing.ovflow.json");
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "sample.ppm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    let output = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": "normalized", "port": "tensor"}),
+    );
+    let text = output.to_string();
+    assert!(text.contains("\"shape\":[1,3,4,4]"), "{text}");
+    assert!(text.contains("\"element\":\"f32\""), "{text}");
+    assert!(
+        text.len() < 2000,
+        "a bounded summary, not 48 elements: {text}"
+    );
+    let saved = call(
+        &mut s,
+        "export_resource",
+        json!({"document": doc, "node": "normalized", "port": "tensor", "path": "tensors/pixels.ovtensor.json"}),
+    );
+    assert_eq!(saved["format"]["format"], "openvision.tensor", "{saved}");
+    let inspected = call(
+        &mut s,
+        "inspect_resource",
+        json!({"path": "tensors/pixels.ovtensor.json"}),
+    );
+    assert_eq!(inspected["summary"]["details"]["max"], "1", "{inspected}");
+    assert_eq!(inspected["summary"]["details"]["nan"], "0", "{inspected}");
+    let revision = run["revision"].as_u64().unwrap();
+    let referenced = call(
+        &mut s,
+        "reference_resource",
+        json!({"document": doc, "path": "tensors/pixels.ovtensor.json", "expected_revision": revision}),
+    );
+    let node = referenced["node"].as_str().unwrap().to_owned();
+    let run = call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "sample.ppm"}}),
+    );
+    assert_eq!(run["status"], "completed", "{run}");
+    let loaded = call(
+        &mut s,
+        "get_output",
+        json!({"document": doc, "node": node, "port": "tensor"}),
+    );
+    assert!(
+        loaded.to_string().contains("\"shape\":[1,3,4,4]"),
+        "{loaded}"
+    );
 }

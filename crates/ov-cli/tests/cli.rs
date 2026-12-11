@@ -2081,3 +2081,64 @@ fn the_industrial_demonstration_reports_its_evidence() {
     let off = run("broken_bead.pgm", "off");
     assert_eq!(bead["outputs"], off["outputs"]);
 }
+
+// --------------------------------------------------------------- tensors
+
+/// A run reports a tensor as metadata and a bounded preview; `ov resource`
+/// saves it as `.ovtensor.json` plus `.npy` and inspects it with its
+/// statistics, without a tensor-specific command (ADR 0046).
+#[test]
+fn tensors_are_reported_compactly_and_exported_as_resources() {
+    let workflow = repo("examples/tensors/tensor_preprocessing.ovflow.json");
+    let image = repo("examples/tensors/sample.ppm");
+    let input = format!("image_path={}", image.display());
+    let run = ov(&["run", workflow.to_str().unwrap(), "-i", &input, "--json"]);
+    let report = stdout_json(&run);
+    assert!(run.status.success(), "{report:#}");
+    let pixels = &report["outputs"]["pixels"]["value"];
+    assert_eq!(pixels["type"], "core.tensor");
+    assert_eq!(pixels["element"], "f32");
+    assert_eq!(pixels["shape"], serde_json::json!([1, 3, 4, 4]));
+    assert_eq!(pixels["bytes"], 192);
+    assert_eq!(pixels["preview"].as_array().unwrap().len(), 8, "bounded");
+    assert_eq!(pixels["axes"][1], "channel");
+
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-tensor");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    let to = target.join("pixels.ovtensor.json");
+    let export = ov(&[
+        "resource",
+        "export",
+        workflow.to_str().unwrap(),
+        "-i",
+        &input,
+        "--output",
+        "pixels",
+        "--to",
+        to.to_str().unwrap(),
+        "--json",
+    ]);
+    let exported = stdout_json(&export);
+    assert!(export.status.success(), "{exported:#}");
+    assert_eq!(exported["format"]["format"], "openvision.tensor");
+    assert_eq!(exported["format"]["loader"]["node"], "core.tensor.load");
+    // The .npy file: a 128-byte header (format 1.0, 64-byte aligned) and
+    // 48 little-endian f32 values.
+    let npy = std::fs::read(target.join("pixels.npy")).unwrap();
+    assert_eq!(&npy[..8], b"\x93NUMPY\x01\x00");
+    assert_eq!(npy.len(), 128 + 48 * 4);
+    let first = f32::from_le_bytes([npy[128], npy[129], npy[130], npy[131]]);
+    assert_eq!(first, 1.0, "white normalises to 1");
+
+    let inspect = ov(&["resource", "inspect", to.to_str().unwrap(), "--json"]);
+    let inspected = stdout_json(&inspect);
+    assert!(inspect.status.success(), "{inspected:#}");
+    let details = &inspected["summary"]["details"];
+    assert_eq!(details["shape"], "[1, 3, 4, 4]");
+    assert_eq!(details["min"], "-1");
+    assert_eq!(details["max"], "1");
+    // (red mean + 2 × green mean) ÷ 3 = (−1310 − 2 × 1820) ÷ (3 × 4080).
+    let mean: f64 = details["mean"].as_str().unwrap().parse().unwrap();
+    assert!((mean - (-4950.0 / 12240.0)).abs() < 1e-6, "{mean}");
+}

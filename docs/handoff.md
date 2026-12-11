@@ -158,24 +158,33 @@ Last updated: 2026-12-10 (M6-I: acceptance review of the 80 criteria, final veri
 Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
 on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
 the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (all 100 not started).
+6.5 (18 rows updated: M6.5-A done headless, acquisition of ONNX Runtime partial).
 
-Done so far: M6 merged and its deferrals recorded as approved; the
-specification with the owner's 100 criteria and a proposed design
-(section 13); the baseline (section 2).
+Done so far:
+- M6 merged and its deferrals recorded as approved; the specification with
+  the owner's 100 criteria, a proposed design (section 13) and the
+  baseline (section 2).
+- ONNX Runtime 1.32.0 acquisition (owner's go-ahead 2026-12-11):
+  `native/onnxruntime/manifest.json` + `fetch.sh` + `env.sh`, verified on
+  Windows x64 (docs/onnxruntime.md). Nothing loads it yet.
+- **M6.5-A, typed tensors** (ADR 0046, docs/tensors.md, SDK 0.6.0):
+  `ov_core::tensor` (`Value::Tensor`, `core.tensor`, 13 element types,
+  typed `Arc<Vec<T>>` host buffers, checked views, opaque `DeviceTensor`,
+  axis names, quantisation, image placement with source, `.npy` I/O,
+  statistics); `ov_core::tensor_file` (`openvision.tensor` resource
+  format, loader `core.tensor.load`); 37 `std.tensor.*` nodes
+  (`crates/ov-std/src/tensor.rs`, kernels in `tensor_kernels.rs`);
+  `examples/tensors` (suite added to CLAUDE.md and CI); CLI and MCP
+  tests; `tensor_bench` in docs/benchmark-results.md. The desktop shows a
+  one-line tensor summary (`formatTensor`); no desktop scenario yet.
 
 Next, in order:
-1. ADR 0046 (tensors in `ov-core`: `Value::Tensor`, element types,
-   strides, shared host storage, opaque device storage, placement) and
-   M6.5-A: the type, limits, conversions to and from images, `std.tensor.*`
-   operations, summaries and `.npy` export, with tests and a benchmark.
-2. ADR 0047 (backend SDK in `ov-core`, model-dependent ports through a
+1. ADR 0047 (backend SDK in `ov-core`, model-dependent ports through a
    tensor map plus generated typed functions) and M6.5-B, with the example
    extension's deterministic test backend as proof.
-3. ADR 0048 (ONNX Runtime through `ort` 2.0.0-rc.15 with `load-dynamic`,
+2. ADR 0048 (ONNX Runtime through `ort` 2.0.0-rc.15 with `load-dynamic`,
    no download at build or run time; library from a pinned, checksummed
-   manifest) and M6.5-C. Fetching ONNX Runtime release archives needs the
-   owner's go-ahead first.
+   manifest) and M6.5-C; then Linux and macOS archives through CI.
 
 Unresolved for M6.5: `ort` is still a release candidate and targets ONNX
 Runtime 1.31 while 1.32.0 is the latest release; no Python on the

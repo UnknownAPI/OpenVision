@@ -261,7 +261,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 5,
+        "minor": 6,
         "patch": 0
       },
       "version": {
@@ -277,7 +277,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 5,
+        "minor": 6,
         "patch": 0
       },
       "version": {
@@ -293,12 +293,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 5,
+        "minor": 6,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 5,
+        "minor": 6,
         "patch": 0
       }
     },
@@ -309,7 +309,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 5,
+        "minor": 6,
         "patch": 0
       },
       "version": {
@@ -1110,6 +1110,39 @@
     }
   ],
   "nodes": [
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Loads a tensor saved as a `*.ovtensor.json` file with its `.npy` data beside it (`ov resource export`). Relative paths resolve against the run's base directory. The data is checked against the recorded checksum (`checksum-mismatch`); a missing file is `tensor-not-found`.",
+        "display_name": "Load Tensor",
+        "id": "core.tensor.load",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The `*.ovtensor.json` file.",
+            "display_name": "Path",
+            "id": "path",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.core"
+    },
     {
       "definition": {
         "capabilities": {
@@ -2127,6 +2160,72 @@
         "version": 1
       },
       "extension": "example.spatial"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor/Example",
+        "description": "The most frequent gray level of a histogram tensor (the lowest on ties). Reads the tensor's elements in place.",
+        "display_name": "Dominant Level",
+        "id": "example.tensor.dominant_level",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A u32 tensor of counts.",
+            "display_name": "Histogram",
+            "id": "histogram",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The level with the most pixels.",
+            "display_name": "Level",
+            "id": "level",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor/Example",
+        "description": "The number of pixels at each of the 256 gray levels of a gray8 image, as a u32 tensor [256] with its axis named `level`.",
+        "display_name": "Histogram Tensor",
+        "id": "example.tensor.histogram",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A gray8 image.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Counts per level.",
+            "display_name": "Histogram",
+            "id": "histogram",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
     },
     {
       "definition": {
@@ -15774,6 +15873,1815 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Tensor",
+        "description": "|x| elementwise; checked for integers (|−128| is not an i8).",
+        "display_name": "Absolute Value",
+        "id": "std.tensor.abs",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The absolute values.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The index (i64) of the largest element along an axis; the first on ties; a NaN is chosen first, as in NumPy.",
+        "display_name": "Argmax",
+        "id": "std.tensor.argmax",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": -1,
+            "description": "The axis to search.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          },
+          {
+            "default": false,
+            "description": "Keep the axis with length 1.",
+            "display_name": "Keep Axis",
+            "id": "keep_dims",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The indices.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The index (i64) of the smallest element along an axis; the first on ties; a NaN is chosen first, as in NumPy.",
+        "display_name": "Argmin",
+        "id": "std.tensor.argmin",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": -1,
+            "description": "The axis to search.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          },
+          {
+            "default": false,
+            "description": "Keep the axis with length 1.",
+            "display_name": "Keep Axis",
+            "id": "keep_dims",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The indices.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "A view of the tensor repeated to a larger shape by NumPy's rules (axes of length 1 repeat). Nothing is copied.",
+        "display_name": "Broadcast Tensor",
+        "id": "std.tensor.broadcast",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "The target shape.",
+            "display_name": "Shape",
+            "id": "shape",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The view.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Converts every element to another type. Float to integer rounds to nearest, ties to even. A value outside the target's range (or an infinity) is `out-of-range` unless Saturate clamps it; NaN to an integer is always `out-of-range`. Casting to bool is refused: compare instead.",
+        "display_name": "Cast Tensor",
+        "id": "std.tensor.cast",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": "f32",
+            "description": "The element type of the result.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          },
+          {
+            "default": false,
+            "description": "Clamp out-of-range values instead of failing.",
+            "display_name": "Saturate",
+            "id": "saturate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The converted tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Limits every element to [Min, Max]; NaN stays NaN. For an integer tensor the bounds are rounded inwards and must be representable.",
+        "display_name": "Clamp Tensor",
+        "id": "std.tensor.clamp",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "The lower bound.",
+            "display_name": "Min",
+            "id": "min",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The upper bound.",
+            "display_name": "Max",
+            "id": "max",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The clamped tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "A bool tensor: a compared with b elementwise (same element type, broadcast). Comparisons with NaN are false, except not equal.",
+        "display_name": "Compare Tensors",
+        "id": "std.tensor.compare",
+        "inputs": [
+          {
+            "default": "greater",
+            "description": "The comparison.",
+            "display_name": "Comparison",
+            "id": "comparison",
+            "type": "std.tensor.comparison"
+          },
+          {
+            "default": null,
+            "description": "The left operand.",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "The right operand.",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "True where the comparison holds.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Joins tensors of one element type along an existing axis; the other axes must agree.",
+        "display_name": "Concatenate Tensors",
+        "id": "std.tensor.concatenate",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensors, in order.",
+            "display_name": "Tensors",
+            "id": "tensors",
+            "type": {
+              "args": [
+                "core.tensor"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": 0,
+            "description": "The axis to join along.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The joined tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Scale × (stored − Zero Point) as f32, for an integer tensor of a quantised model.",
+        "display_name": "Dequantise Tensor",
+        "id": "std.tensor.dequantize",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "Finite and positive.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "The stored value of 0.",
+            "display_name": "Zero Point",
+            "id": "zero_point",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Real values (f32).",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The element at an index (one entry per axis) as a float; 64-bit integers beyond 2^53 are rounded.",
+        "display_name": "Tensor Element",
+        "id": "std.tensor.element_at",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "One position per axis.",
+            "display_name": "Index",
+            "id": "index",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The element.",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Adds, subtracts, multiplies, divides, or takes the minimum or maximum of two tensors of the same element type (`element-type-mismatch` otherwise: cast first), broadcast by NumPy's rules. Integer arithmetic is checked (`integer-overflow`, `division-by-zero`); floats follow IEEE 754.",
+        "display_name": "Elementwise",
+        "id": "std.tensor.elementwise",
+        "inputs": [
+          {
+            "default": "add",
+            "description": "What to compute.",
+            "display_name": "Operation",
+            "id": "operation",
+            "type": "std.tensor.operation"
+          },
+          {
+            "default": null,
+            "description": "The left operand.",
+            "display_name": "A",
+            "id": "a",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "The right operand.",
+            "display_name": "B",
+            "id": "b",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The result.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The image's pixels as a tensor: HWC [height, width, channel] or CHW [channel, height, width], with a leading batch axis of 1 if asked. Element types: gray8, rgb8 and rgba8 → u8; gray16 → u16; gray32s → i32; gray32f → f32. Channels keep their order (red first) and alpha is kept; nothing is normalised or cast. The tensor keeps the image's frame and source for the way back.",
+        "display_name": "Image to Tensor",
+        "id": "std.tensor.from_image",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The image to convert.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": "hwc",
+            "description": "Interleaved (HWC) or planar (CHW).",
+            "display_name": "Layout",
+            "id": "layout",
+            "type": "std.tensor.layout"
+          },
+          {
+            "default": false,
+            "description": "Prepend an axis of length 1.",
+            "display_name": "Batch Axis",
+            "id": "batch",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The pixels.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "An integer tensor from exact 64-bit integers in C order; each must be in the element type's range (`out-of-range`).",
+        "display_name": "Tensor from Integers",
+        "id": "std.tensor.from_integers",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The elements, in C order.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "The length of each axis; empty for a scalar.",
+            "display_name": "Shape",
+            "id": "shape",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "i64",
+            "description": "The element type of the result.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The new tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "A tensor of the given shape from numbers in C order (last axis fastest). Each value must be exactly representable in the element type: integral and in range for integers, 0 or 1 for bool (`out-of-range`); floats round once. A count that differs from the shape is `shape-mismatch`.",
+        "display_name": "Tensor from Values",
+        "id": "std.tensor.from_values",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The elements, in C order.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "The length of each axis; empty for a scalar.",
+            "display_name": "Shape",
+            "id": "shape",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "f32",
+            "description": "The element type of the result.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The new tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "A tensor of one shape with every element equal to Value (0 by default: zeros).",
+        "display_name": "Filled Tensor",
+        "id": "std.tensor.full",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The length of each axis.",
+            "display_name": "Shape",
+            "id": "shape",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "f32",
+            "description": "The element type of the result.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          },
+          {
+            "default": 0.0,
+            "description": "Every element's value; must be representable.",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The new tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The slices at the given indices along an axis, in that order (channel selection or reordering: [2, 1, 0] along the channel axis).",
+        "display_name": "Gather Slices",
+        "id": "std.tensor.gather",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": 0,
+            "description": "The axis to pick from.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Positions along the axis; negative from the end.",
+            "display_name": "Indices",
+            "id": "indices",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The gathered tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "(x − mean) ÷ std per position along Axis (per channel: the channel axis), for a float tensor. Give one value for all, or one per position along the axis. The statistics are the model's convention: nothing is assumed.",
+        "display_name": "Normalise Tensor",
+        "id": "std.tensor.normalize",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "One value, or one per position along the axis.",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "Non-zero; one, or one per position.",
+            "display_name": "Standard Deviation",
+            "id": "std",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": -1,
+            "description": "The channel axis (−1: last, as in HWC).",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The normalised tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Reorders the axes: result axis i is input axis order[i] ([2, 0, 1] turns HWC into CHW). A view: nothing is copied.",
+        "display_name": "Permute Axes",
+        "id": "std.tensor.permute",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "A permutation of the axes (negative from the end).",
+            "display_name": "Order",
+            "id": "order",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The view.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "round(x ÷ Scale) + Zero Point (ties to even), saturated to u8 or i8, for a float tensor. The result records its scale and zero point. NaN is `out-of-range`.",
+        "display_name": "Quantise Tensor",
+        "id": "std.tensor.quantize",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "Finite and positive.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          },
+          {
+            "default": 0,
+            "description": "The stored value of 0.",
+            "display_name": "Zero Point",
+            "id": "zero_point",
+            "type": "core.int"
+          },
+          {
+            "default": "u8",
+            "description": "The element type of the result.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The quantised tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The one-axis tensor start, start + step, … before end.",
+        "display_name": "Tensor Range",
+        "id": "std.tensor.range",
+        "inputs": [
+          {
+            "default": 0.0,
+            "description": "The first value.",
+            "display_name": "Start",
+            "id": "start",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The bound, not included.",
+            "display_name": "End",
+            "id": "end",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "Not 0.",
+            "display_name": "Step",
+            "id": "step",
+            "type": "core.float"
+          },
+          {
+            "default": "f32",
+            "description": "The element type of the result.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The values.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Combines the elements along the listed axes (all when empty): sum, mean, minimum, maximum or standard deviation. Sums of integers are checked i64 (u64 for u64); means and deviations of integers are f64; floats accumulate in f64 and keep their type. The minimum or maximum of nothing is `empty-reduction`.",
+        "display_name": "Reduce Tensor",
+        "id": "std.tensor.reduce",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": "sum",
+            "description": "How to combine.",
+            "display_name": "Reduction",
+            "id": "reduction",
+            "type": "std.tensor.reduction"
+          },
+          {
+            "default": [],
+            "description": "The axes to reduce; empty: all.",
+            "display_name": "Axes",
+            "id": "axes",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": false,
+            "description": "Keep reduced axes with length 1.",
+            "display_name": "Keep Axes",
+            "id": "keep_dims",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The reduced tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The same elements in another shape (C order); one dimension may be −1 and is inferred. Shares the elements when they are contiguous.",
+        "display_name": "Reshape Tensor",
+        "id": "std.tensor.reshape",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "The new shape; one entry may be −1.",
+            "display_name": "Shape",
+            "id": "shape",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The reshaped tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "x × Scale + Offset for every element of a float tensor (1/255 maps u8 values, cast to f32, onto 0 to 1).",
+        "display_name": "Scale and Offset",
+        "id": "std.tensor.scale_offset",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": 1.0,
+            "description": "The factor.",
+            "display_name": "Scale",
+            "id": "scale",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "Added after scaling.",
+            "display_name": "Offset",
+            "id": "offset",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The scaled tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Elementwise condition ? a : b, with the condition a bool tensor and a and b of one element type, all broadcast together.",
+        "display_name": "Select Elements",
+        "id": "std.tensor.select",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A bool tensor.",
+            "display_name": "Condition",
+            "id": "condition",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "Where the condition holds.",
+            "display_name": "If True",
+            "id": "a",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "Elsewhere.",
+            "display_name": "If False",
+            "id": "b",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The selected elements.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The tensor's shape, rank, element count and element type.",
+        "display_name": "Tensor Shape",
+        "id": "std.tensor.shape",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The length of each axis.",
+            "display_name": "Shape",
+            "id": "shape",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "The number of axes.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          },
+          {
+            "description": "The number of elements.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "The element type.",
+            "display_name": "Element Type",
+            "id": "element",
+            "type": "std.tensor.element"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "1 ÷ (1 + e^−x) for every element of a float tensor.",
+        "display_name": "Sigmoid",
+        "id": "std.tensor.sigmoid",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Values in [0, 1].",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Elements start, start + step, … before end along one axis; negative bounds count from the end and bounds beyond the axis are clamped (as in Python); the step is at least 1. A view. Slicing an image's height or width drops its placement.",
+        "display_name": "Slice Tensor",
+        "id": "std.tensor.slice",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": 0,
+            "description": "The axis to slice.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          },
+          {
+            "default": 0,
+            "description": "The first index.",
+            "display_name": "Start",
+            "id": "start",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The bound, not included.",
+            "display_name": "End",
+            "id": "end",
+            "type": "core.int"
+          },
+          {
+            "default": 1,
+            "description": "At least 1.",
+            "display_name": "Step",
+            "id": "step",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The view.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "exp(x) ÷ Σ exp(x) along an axis of a float tensor (computed in f64 with the maximum subtracted). Turns scores into values that sum to 1; they are only probabilities if the model was trained and calibrated for it.",
+        "display_name": "Softmax",
+        "id": "std.tensor.softmax",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": -1,
+            "description": "The axis to normalise along.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Values that sum to 1 along the axis.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Cuts a tensor along an axis into parts of the given sizes, which add up to the axis length. The parts are views.",
+        "display_name": "Split Tensor",
+        "id": "std.tensor.split",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": 0,
+            "description": "The axis to cut.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The length of each part.",
+            "display_name": "Sizes",
+            "id": "sizes",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The parts, in order.",
+            "display_name": "Tensors",
+            "id": "tensors",
+            "type": {
+              "args": [
+                "core.tensor"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Removes axes of length 1: the listed ones (an error if one is longer), or all of them when the list is empty. A view.",
+        "display_name": "Squeeze Tensor",
+        "id": "std.tensor.squeeze",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": [],
+            "description": "The axes to remove; empty: every axis of length 1.",
+            "display_name": "Axes",
+            "id": "axes",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The view.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Joins tensors of one shape and element type along a new axis (a batch, say).",
+        "display_name": "Stack Tensors",
+        "id": "std.tensor.stack",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensors, in order.",
+            "display_name": "Tensors",
+            "id": "tensors",
+            "type": {
+              "args": [
+                "core.tensor"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": 0,
+            "description": "Where the new axis goes.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The stacked tensor.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Minimum and maximum (NaN excluded, infinities included), mean and population standard deviation of the finite elements, and the counts of NaN and infinite elements. Reads every element; NaN where undefined.",
+        "display_name": "Tensor Statistics",
+        "id": "std.tensor.statistics",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The smallest element.",
+            "display_name": "Min",
+            "id": "min",
+            "type": "core.float"
+          },
+          {
+            "description": "The largest element.",
+            "display_name": "Max",
+            "id": "max",
+            "type": "core.float"
+          },
+          {
+            "description": "Of the finite elements.",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "description": "Of the finite elements.",
+            "display_name": "Standard Deviation",
+            "id": "std_dev",
+            "type": "core.float"
+          },
+          {
+            "description": "Elements that are NaN.",
+            "display_name": "NaN Count",
+            "id": "nan",
+            "type": "core.int"
+          },
+          {
+            "description": "Elements that are ±∞.",
+            "display_name": "Infinite Count",
+            "id": "infinite",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "A bool tensor: element ≥ Threshold (or > when not inclusive). NaN is false.",
+        "display_name": "Threshold Tensor",
+        "id": "std.tensor.threshold",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": null,
+            "description": "The level.",
+            "display_name": "Threshold",
+            "id": "threshold",
+            "type": "core.float"
+          },
+          {
+            "default": true,
+            "description": "Whether the level itself passes.",
+            "display_name": "Inclusive",
+            "id": "inclusive",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "True where the element passes.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "A tensor laid out as HWC or CHW (rank 2 for one channel, rank 4 with a batch of 1) as an image, where a pixel format holds it exactly: u8 with 1, 3 or 4 channels, or one channel of u16, i32 or f32. Anything else is `unsupported-conversion`: cast or select channels first. A tensor made from an image (or computed elementwise from one) is placed in the image's frame again.",
+        "display_name": "Tensor to Image",
+        "id": "std.tensor.to_image",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": "hwc",
+            "description": "How the tensor is laid out.",
+            "display_name": "Layout",
+            "id": "layout",
+            "type": "std.tensor.layout"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The image.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Every element in C order as a list of floats, for small tensors (class scores, a box). More elements than Limit is `too-many-elements`.",
+        "display_name": "Tensor to List",
+        "id": "std.tensor.to_list",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": 10000,
+            "description": "The most elements returned.",
+            "display_name": "Limit",
+            "id": "limit",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The elements.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "The K largest (or smallest) elements along an axis, sorted, with their indices (i64). Ties keep the lower index first; NaN ranks above every number.",
+        "display_name": "Top K",
+        "id": "std.tensor.top_k",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": -1,
+            "description": "The axis to search.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "How many; at most the axis length.",
+            "display_name": "K",
+            "id": "k",
+            "type": "core.int"
+          },
+          {
+            "default": true,
+            "description": "The largest (true) or smallest.",
+            "display_name": "Largest",
+            "id": "largest",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The selected elements.",
+            "display_name": "Values",
+            "id": "values",
+            "type": "core.tensor"
+          },
+          {
+            "description": "Their positions along the axis.",
+            "display_name": "Indices",
+            "id": "indices",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Tensor",
+        "description": "Inserts an axis of length 1 at Axis of the result (0 = first, −1 = last). A view.",
+        "display_name": "Unsqueeze Tensor",
+        "id": "std.tensor.unsqueeze",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The tensor to read.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          },
+          {
+            "default": 0,
+            "description": "Where the new axis goes.",
+            "display_name": "Axis",
+            "id": "axis",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The view.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Quantities",
         "description": "The same Time expressed in another unit. Equality and comparisons do not depend on the unit; this changes how the value is written and shown.",
         "display_name": "Convert Time",
@@ -16772,6 +18680,33 @@
       "kind": "scalar",
       "params": [],
       "repr": "string"
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "Immutable, shared numbers of one element type (bool, integers of 8 to 64 bits, f16, bf16, f32, f64) in a shape of up to 16 axes. Distinct from images: conversions are explicit nodes.",
+      "display_name": "Tensor",
+      "id": "core.tensor",
+      "invariants": [],
+      "kind": "opaque",
+      "params": [],
+      "resource": {
+        "description": "A tensor: a JSON description (element type, shape, axis names, checksum) with the elements in a NumPy `.npy` file beside it.",
+        "format": "openvision.tensor",
+        "loader": {
+          "node": "core.tensor.load",
+          "path": "path"
+        },
+        "max_bytes": 1073741824,
+        "suffix": ".ovtensor.json",
+        "version": 1
+      }
     },
     {
       "capabilities": {
@@ -20673,6 +22608,261 @@
       "invariants": [],
       "kind": "struct",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "equal",
+      "description": "How two elements are compared. Comparisons with NaN are false, except not equal.",
+      "display_name": "Comparison",
+      "id": "std.tensor.comparison",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Equal.",
+          "display_name": "=",
+          "id": "equal"
+        },
+        {
+          "description": "Not equal.",
+          "display_name": "≠",
+          "id": "not_equal"
+        },
+        {
+          "description": "Less than.",
+          "display_name": "<",
+          "id": "less"
+        },
+        {
+          "description": "Less than or equal.",
+          "display_name": "≤",
+          "id": "less_equal"
+        },
+        {
+          "description": "Greater than.",
+          "display_name": ">",
+          "id": "greater"
+        },
+        {
+          "description": "Greater than or equal.",
+          "display_name": "≥",
+          "id": "greater_equal"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "bool",
+      "description": "The type of a tensor's elements.",
+      "display_name": "Element Type",
+      "id": "std.tensor.element",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "True or false.",
+          "display_name": "bool",
+          "id": "bool"
+        },
+        {
+          "description": "Unsigned 8-bit integer (0 to 255).",
+          "display_name": "u8",
+          "id": "u8"
+        },
+        {
+          "description": "Signed 8-bit integer (−128 to 127).",
+          "display_name": "i8",
+          "id": "i8"
+        },
+        {
+          "description": "Unsigned 16-bit integer.",
+          "display_name": "u16",
+          "id": "u16"
+        },
+        {
+          "description": "Signed 16-bit integer.",
+          "display_name": "i16",
+          "id": "i16"
+        },
+        {
+          "description": "Unsigned 32-bit integer.",
+          "display_name": "u32",
+          "id": "u32"
+        },
+        {
+          "description": "Signed 32-bit integer.",
+          "display_name": "i32",
+          "id": "i32"
+        },
+        {
+          "description": "Unsigned 64-bit integer.",
+          "display_name": "u64",
+          "id": "u64"
+        },
+        {
+          "description": "Signed 64-bit integer.",
+          "display_name": "i64",
+          "id": "i64"
+        },
+        {
+          "description": "IEEE 754 half precision.",
+          "display_name": "f16",
+          "id": "f16"
+        },
+        {
+          "description": "bfloat16: the range of f32 with 8 significant bits.",
+          "display_name": "bf16",
+          "id": "bf16"
+        },
+        {
+          "description": "IEEE 754 single precision.",
+          "display_name": "f32",
+          "id": "f32"
+        },
+        {
+          "description": "IEEE 754 double precision.",
+          "display_name": "f64",
+          "id": "f64"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "hwc",
+      "description": "How an image's pixels are laid out as a tensor.",
+      "display_name": "Image Layout",
+      "id": "std.tensor.layout",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "[height, width, channel] (interleaved, as images store pixels).",
+          "display_name": "HWC",
+          "id": "hwc"
+        },
+        {
+          "description": "[channel, height, width] (planar, as many networks expect).",
+          "display_name": "CHW",
+          "id": "chw"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "add",
+      "description": "An elementwise operation of two tensors of one element type.",
+      "display_name": "Elementwise Operation",
+      "id": "std.tensor.operation",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "a + b; checked for integers.",
+          "display_name": "Add",
+          "id": "add"
+        },
+        {
+          "description": "a − b; checked for integers.",
+          "display_name": "Subtract",
+          "id": "subtract"
+        },
+        {
+          "description": "a × b; checked for integers.",
+          "display_name": "Multiply",
+          "id": "multiply"
+        },
+        {
+          "description": "a ÷ b; integers truncate toward zero, ÷ 0 is an error.",
+          "display_name": "Divide",
+          "id": "divide"
+        },
+        {
+          "description": "The smaller; NaN propagates.",
+          "display_name": "Minimum",
+          "id": "minimum"
+        },
+        {
+          "description": "The larger; NaN propagates.",
+          "display_name": "Maximum",
+          "id": "maximum"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "sum",
+      "description": "How the elements along the reduced axes are combined.",
+      "display_name": "Reduction",
+      "id": "std.tensor.reduction",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The sum; integers as checked i64 (u64 for u64).",
+          "display_name": "Sum",
+          "id": "sum"
+        },
+        {
+          "description": "The mean; f64 for integer tensors.",
+          "display_name": "Mean",
+          "id": "mean"
+        },
+        {
+          "description": "The smallest element; NaN if any is NaN.",
+          "display_name": "Minimum",
+          "id": "min"
+        },
+        {
+          "description": "The largest element; NaN if any is NaN.",
+          "display_name": "Maximum",
+          "id": "max"
+        },
+        {
+          "description": "Population standard deviation; f64 for integers.",
+          "display_name": "Standard Deviation",
+          "id": "std_dev"
+        }
+      ]
     },
     {
       "base_unit": "s",

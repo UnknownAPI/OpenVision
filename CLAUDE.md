@@ -26,6 +26,7 @@ cargo run -p ov-cli -- test examples/multi-component/multi_component.ovtest.json
 cargo run -p ov-cli -- test examples/industrial-localization/edge_localization.ovtest.json
 cargo run -p ov-cli -- test examples/precision-measurement/precision_measurement.ovtest.json
 cargo run -p ov-cli -- test examples/industrial-inspection/industrial_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/tensors/tensor_preprocessing.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a

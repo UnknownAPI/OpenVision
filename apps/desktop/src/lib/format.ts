@@ -1,4 +1,5 @@
 import type { Literal } from '$lib/bindings/Literal';
+import type { TensorSummary } from '$lib/bindings/TensorSummary';
 import type { Type } from '$lib/bindings/Type';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import { formatType, typeArgs, typeHead, type TypeMap } from '$lib/types';
@@ -55,7 +56,20 @@ export function formatValue(value: ValueSummary | null | undefined, types?: Type
     const origin = value.origin_x !== 0 || value.origin_y !== 0 ? ` at (${formatNumber(value.origin_x)}, ${formatNumber(value.origin_y)})` : '';
     return `image ${value.width}×${value.height} ${value.format} in ${value.frame}${origin}`;
   }
+  if ('element' in value) return formatTensor(value);
   return value.display;
+}
+
+/**
+ * A tensor's summary on one line: element type, shape, where it lives and
+ * a short preview. Elements are never all transferred (ADR 0046).
+ */
+export function formatTensor(value: TensorSummary): string {
+  const device = value.device ? ` on ${value.device}` : '';
+  const frame = value.frame ? ` in ${value.frame}` : '';
+  const count = value.shape.reduce((n, d) => n * d, 1);
+  const preview = value.preview.length === 0 ? '' : ` [${value.preview.map((v) => (v === null ? 'NaN' : formatNumber(v))).join(', ')}${count > value.preview.length ? ', …' : ''}]`;
+  return `tensor ${value.element} [${value.shape.join(', ')}]${device}${frame}${preview}`;
 }
 
 /**

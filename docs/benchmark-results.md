@@ -722,3 +722,64 @@ every keypoint of this deliberately busy texture. On 4K images, detection
 on a region (the `mask` input) or a reduced pyramid level is the practical
 route; SIFT, AKAZE and BRISK over a whole 4K image take about a second.
 Synthetic workload on one machine, not a production cycle time.
+
+## Tensors (M6.5-A)
+
+`cargo run --release -p ov-std --example tensor_bench` on Windows 11,
+Intel Core Ultra 7 356H, 2026-12-11. RGB images with pseudo-random pixels;
+each figure is the median of 21, 11 and 5 repetitions for the three sizes
+(one unmeasured run first). "Result memory" is the size of the result's
+elements; a view adds none. Single-threaded, no SIMD: these are the
+baseline for M9, not tuned figures. Repeated runs on this machine vary by
+up to about a third for the slower rows.
+
+| Image | Step | Time | Result | Result memory |
+| --- | --- | ---: | --- | ---: |
+| 640×480 | image → tensor, HWC (one copy) | 0.02 ms | u8 [480, 640, 3] | 0.9 MiB |
+| 640×480 | image → tensor, NCHW (copy and transpose) | 0.67 ms | u8 [1, 3, 480, 640] | 0.9 MiB |
+| 640×480 | cast u8 → f32 (contiguous fast path) | 0.97 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | cast u8 → f32 of a permuted view (general path) | 4.96 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | scale and offset (× 1/255) | 1.18 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | normalise per channel (two broadcast passes) | 5.82 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | mean per channel (reduce 3 axes) | 5.78 ms | f32 [3] | 0.0 MiB |
+| 640×480 | permuted view → contiguous copy | 1.81 ms | u8 [3, 480, 640] | 0.9 MiB |
+| 640×480 | f32 tensor → .npy bytes | 0.98 ms | 3686528 bytes | 3.5 MiB |
+| 640×480 | .npy bytes → tensor | 1.15 ms | f32 [1, 3, 480, 640] | 3.5 MiB |
+| 640×480 | HWC u8 tensor → image | 0.24 ms | 640×480 rgb8 | 0.9 MiB |
+| 1920×1200 | image → tensor, HWC (one copy) | 1.67 ms | u8 [1200, 1920, 3] | 6.6 MiB |
+| 1920×1200 | image → tensor, NCHW (copy and transpose) | 4.77 ms | u8 [1, 3, 1200, 1920] | 6.6 MiB |
+| 1920×1200 | cast u8 → f32 (contiguous fast path) | 7.17 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | cast u8 → f32 of a permuted view (general path) | 40.04 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | scale and offset (× 1/255) | 8.97 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | normalise per channel (two broadcast passes) | 48.11 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | mean per channel (reduce 3 axes) | 43.88 ms | f32 [3] | 0.0 MiB |
+| 1920×1200 | permuted view → contiguous copy | 14.11 ms | u8 [3, 1200, 1920] | 6.6 MiB |
+| 1920×1200 | f32 tensor → .npy bytes | 7.55 ms | 27648128 bytes | 26.4 MiB |
+| 1920×1200 | .npy bytes → tensor | 9.13 ms | f32 [1, 3, 1200, 1920] | 26.4 MiB |
+| 1920×1200 | HWC u8 tensor → image | 2.14 ms | 1920×1200 rgb8 | 6.6 MiB |
+| 4096×3000 | image → tensor, HWC (one copy) | 8.45 ms | u8 [3000, 4096, 3] | 35.2 MiB |
+| 4096×3000 | image → tensor, NCHW (copy and transpose) | 26.50 ms | u8 [1, 3, 3000, 4096] | 35.2 MiB |
+| 4096×3000 | cast u8 → f32 (contiguous fast path) | 37.10 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | cast u8 → f32 of a permuted view (general path) | 214.24 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | scale and offset (× 1/255) | 47.77 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | normalise per channel (two broadcast passes) | 246.06 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | mean per channel (reduce 3 axes) | 228.40 ms | f32 [3] | 0.0 MiB |
+| 4096×3000 | permuted view → contiguous copy | 85.97 ms | u8 [3, 3000, 4096] | 35.2 MiB |
+| 4096×3000 | f32 tensor → .npy bytes | 42.72 ms | 147456128 bytes | 140.6 MiB |
+| 4096×3000 | .npy bytes → tensor | 53.91 ms | f32 [1, 3, 3000, 4096] | 140.6 MiB |
+| 4096×3000 | HWC u8 tensor → image | 11.79 ms | 4096×3000 rgb8 | 35.2 MiB |
+| logits [32, 1000] | softmax over 1000 classes | 0.32 ms | f32 [32, 1000] | 0.1 MiB |
+| logits [32, 1000] | top 5 per row | 1.41 ms | f32 [32, 5] | 0.0 MiB |
+| logits [32, 1000] | argmax per row | 0.08 ms | i64 [32] | 0.0 MiB |
+
+Before the measurements led to three changes in this increment, the
+4096 × 3000 rows took: NCHW conversion 121 ms, contiguous cast 100 ms,
+normalisation 440 ms, channel means 738 ms, the general cast 417 ms. The
+changes: host buffers are `Arc<Vec<T>>`, so a finished result is
+shared without the copy `Arc<[T]>` needs; reductions and casts stream
+over the elements instead of first collecting them (590 MB at that size);
+contiguous views are walked linearly and HWC → CHW is one planar pass.
+What remains slow is anything that walks a non-contiguous view (the
+general cast, a broadcast right operand, reductions over several axes):
+about 6 ns per element through the generic strided index.
+

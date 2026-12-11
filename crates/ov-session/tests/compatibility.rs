@@ -123,6 +123,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "part_check.ovflow.json",
             "precision_measurement.ovflow.json",
             "raster_overlays.ovflow.json",
+            "tensor_preprocessing.ovflow.json",
             "train_bracket.ovflow.json",
             "width_tolerances.ovflow.json",
         ]

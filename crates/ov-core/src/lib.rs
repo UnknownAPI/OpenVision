@@ -22,6 +22,8 @@ pub mod registry;
 pub mod render;
 pub mod resources;
 pub mod structs;
+pub mod tensor;
+pub mod tensor_file;
 pub mod types;
 pub mod value;
 
@@ -73,6 +75,11 @@ pub use resources::Resources;
 /// The JSON library of agent tools, so extensions need no dependency of their own.
 pub use serde_json;
 pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
+pub use tensor::{
+    DeviceTensor, Element, ElementType, HostData, HostSlice, Quantization, Storage, Tensor,
+    TensorError, TensorPlacement, TensorStatistics, TensorSummary, broadcast_shapes,
+    contiguous_strides, resolve_axis, strided_indices,
+};
 pub use types::{
     BaseDimension, Capability, Dimension, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr,
     Type, TypeCapabilities, TypeDefinition, TypeKind, TypeParameter, UnitDefinition,

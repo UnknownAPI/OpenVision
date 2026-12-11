@@ -10,6 +10,7 @@ pub mod component_result;
 pub mod contrast;
 pub mod dimensions;
 pub mod force;
+pub mod histogram;
 pub mod journal;
 pub mod shift;
 pub mod tolerance_file;
@@ -111,6 +112,7 @@ impl Extension for ExampleExtension {
         contrast::register(registrar);
         force::register(registrar)?;
         tolerance_file::register(registrar);
+        histogram::register(registrar);
         dimensions::register(registrar)
     }
 }

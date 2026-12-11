@@ -94,6 +94,8 @@
   {/if}
 {:else if typeof value === 'object' && 'width' in value}
   <span class="font-mono text-xs" data-testid="value-image">{formatValue(value, types)}</span>
+{:else if typeof value === 'object' && 'element' in value}
+  <span class="font-mono text-xs" data-testid="value-tensor">{formatValue(value, types)}</span>
 {:else if typeof value === 'object'}
   <div data-testid="value-opaque">
     <span class="font-mono text-xs">{value.display}</span>

@@ -45,6 +45,12 @@ describe('formatting', () => {
     expect(formatLiteral('a')).toBe('"a"');
     expect(formatLiteral(false)).toBe('false');
     expect(formatValue(0.6875)).toBe('0.6875');
+    expect(
+      formatValue({ type: 'core.tensor', element: 'f32', shape: [1, 3, 2, 2], bytes: 48, preview: [0.5, null, 2] }),
+    ).toBe('tensor f32 [1, 3, 2, 2] [0.5, NaN, 2, …]');
+    expect(formatValue({ type: 'core.tensor', element: 'u8', shape: [2], bytes: 2, device: 'cuda:0', preview: [] })).toBe(
+      'tensor u8 [2] on cuda:0',
+    );
     expect(formatValue(1 / 3)).toBe('0.33333333');
     expect(formatValue({ type: 'core.image', width: 4, height: 4, format: 'gray8', frame: 'image', origin_x: 0, origin_y: 0 })).toBe(
       'image 4×4 gray8 in image',

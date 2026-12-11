@@ -3,6 +3,7 @@ import type { CompositeSummary } from "./CompositeSummary";
 import type { PixelFormat } from "./PixelFormat";
 import type { Scalar } from "./Scalar";
 import type { SummaryField } from "./SummaryField";
+import type { TensorSummary } from "./TensorSummary";
 import type { Type } from "./Type";
 import type { TypeId } from "./TypeId";
 
@@ -17,7 +18,7 @@ frame: string,
 /**
  * The position of pixel (0, 0) in `frame`.
  */
-origin_x: number, origin_y: number, } | { type: Type, display: string, 
+origin_x: number, origin_y: number, } | TensorSummary | { type: Type, display: string, 
 /**
  * Named parts exposed by the value for generic inspection.
  */

@@ -261,6 +261,19 @@ Resource files (ADR 0042; `ov resource …`, MCP `export_resource`, `inspect_res
 | `invalid-placement` | (session) | `relate_images` with `through` | the chosen pose is not finite or its scale is not positive |
 | `uncalibrated` | (session) | `image_calibration`, `measure_image` | the image has no calibration: measurements are in pixels |
 | `measure-invalid-shape`, `measure-too-few-points`, `measure-unknown-unit` | (session) | `measure_image` | the shape or the unit cannot be measured |
+| `rank-too-large`, `tensor-too-large` | invalid_input | tensor construction (`ov_core::Tensor`, every `std.tensor.*` node that builds one) | more than 16 axes, or more than 4 GiB of elements (ADR 0046) |
+| `shape-mismatch` | invalid_input | `std.tensor.from_values`/`from_integers`, `concatenate`, `stack`, `normalize` | the number of values does not fit the shape, or shapes differ outside the joined axis, or a per-axis list has the wrong length |
+| `out-of-bounds`, `invalid-axis`, `invalid-index`, `invalid-reshape`, `invalid-broadcast` | invalid_input | tensor views and `std.tensor.*` shape nodes | a view would reach outside its buffer; an axis or index does not exist; the shape cannot hold the elements; shapes do not broadcast (both named) |
+| `element-type-mismatch` | invalid_input | `std.tensor.elementwise`, `compare`, `select`, `concatenate` | two tensors of different element types: nothing is promoted, cast first |
+| `unsupported-element-type` | invalid_input | tensor nodes (an operation not defined for bool or integers: softmax, sigmoid, normalise …), `.npy` export of bf16, `.npy` files of other types | the element type has no meaning for the operation or the file |
+| `integer-overflow`, `division-by-zero` | invalid_input | `std.tensor.elementwise`, `abs`, `reduce` (sums) | integer arithmetic is checked, never wrapped |
+| `out-of-range` | invalid_input | `std.tensor.cast` (without Saturate), `from_values`, `from_integers`, `full`, `quantize` (NaN) | a value does not fit the target element type; NaN has no integer value |
+| `empty-reduction`, `invalid-k`, `invalid-split`, `invalid-shape` | invalid_input | `std.tensor.reduce` (min/max of nothing), `argmax`/`argmin`, `top_k`, `split`, construction nodes | the result is undefined, K exceeds the axis, sizes do not add up, a dimension is negative |
+| `too-many-elements` | invalid_input | `std.tensor.to_list` | more elements than the limit: tensors are not turned into long lists by accident |
+| `unsupported-conversion` | invalid_input | `std.tensor.to_image` | no pixel format holds the element type and channel count exactly |
+| `not-on-host`, `device-error` | invalid_input | tensor element access, device buffers | the elements live on a backend's device; copying them failed |
+| `invalid-quantization`, `invalid-tensor-placement` | invalid_input | `std.tensor.quantize`/`dequantize`, `Tensor::with_quantization`/`with_placement` | scale not positive and finite, zero point outside the type; placement axes not two distinct axes |
+| `invalid-npy`, `invalid-tensor-file`, `tensor-not-found` | invalid_input / io | `core.tensor.load`, `Tensor::from_npy`, resource inspection | a malformed `.npy` or `*.ovtensor.json` file, or none |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its
