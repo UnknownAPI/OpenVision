@@ -932,3 +932,13 @@ After (the figures to use):
 - **Not measured.** Other GPUs, batch sizes above 1, thread counts, memory
   per model, Linux and macOS.
 
+
+### Inspecting large model resources (row 91)
+
+`ov resource inspect --json` (release) on the pretrained resources, same
+machine: FCN ResNet-50 (141 MB) 480 ms, peak working set ≥ 144 MiB, 23 KB
+of JSON; Mask R-CNN (170 MB) 624 ms, ≥ 179 MiB, 28 KB. The JSON is bounded
+(schema, labels, files and checksums; never weights). The whole file is
+read once because inspection verifies the recorded SHA-256; memory is
+therefore about the model's size. Tensor windows stay bounded at 4096
+elements whatever the tensor (ADR 0056).

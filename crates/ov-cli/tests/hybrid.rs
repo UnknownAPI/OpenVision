@@ -289,3 +289,51 @@ fn hybrid_results_do_not_depend_on_the_diagnostic_level() {
     assert_eq!(outputs("off"), full);
     assert_eq!(outputs("summary"), full);
 }
+
+/// The same for every ONNX example workflow (M6.5 row 87): classification,
+/// detection, segmentation, anomaly, localisation, matching, precision,
+/// the extension's decoder and the hybrid workflows, each run with its
+/// default inputs at off, summary and full, give identical outputs.
+#[test]
+fn no_onnx_example_depends_on_the_diagnostic_level() {
+    let workflows = [
+        "examples/onnx-inference/onnx_inference.ovflow.json",
+        "examples/onnx-inference/classify_brightness.ovflow.json",
+        "examples/onnx-inference/detect_parts.ovflow.json",
+        "examples/onnx-inference/segment_parts.ovflow.json",
+        "examples/onnx-inference/inspect_anomalies.ovflow.json",
+        "examples/onnx-inference/locate_marks.ovflow.json",
+        "examples/onnx-inference/match_parts.ovflow.json",
+        "examples/onnx-inference/compare_precision.ovflow.json",
+        "examples/extension-decoder/decide_by_margin.ovflow.json image_path=parts.pgm",
+        "examples/hybrid-ai/ai_localized_measurement.ovflow.json image_path=defects.pgm",
+    ];
+    let mut compared = 0;
+    for entry in workflows {
+        let mut words = entry.split(' ');
+        let workflow = words.next().unwrap();
+        let inputs: Vec<&str> = words.flat_map(|i| ["-i", i]).collect();
+        let path = repo(workflow);
+        if !path.exists() {
+            continue;
+        }
+        let outputs = |level: &str| {
+            let output = Command::new(env!("CARGO_BIN_EXE_ov"))
+                .arg("run")
+                .arg(&path)
+                .args(&inputs)
+                .args(["--diagnostics", level, "--json"])
+                .current_dir(path.parent().unwrap())
+                .output()
+                .unwrap();
+            let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(report["status"], "completed", "{workflow}: {report:#}");
+            report["outputs"].clone()
+        };
+        let full = outputs("full");
+        assert_eq!(outputs("off"), full, "{workflow}");
+        assert_eq!(outputs("summary"), full, "{workflow}");
+        compared += 1;
+    }
+    assert!(compared >= 9, "{compared} workflows compared");
+}
