@@ -264,3 +264,154 @@ fn components_of_one_or_two_pixels_are_blobs_with_cell_outlines() {
     assert_eq!(field(blob, "pixel_count").as_f64().unwrap(), 11.0);
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// (file, pixels, pixel_count, area, contour_area, perimeter, outline
+/// area, holes).
+type Case = (
+    &'static str,
+    Vec<(usize, usize)>,
+    i64,
+    f64,
+    f64,
+    f64,
+    f64,
+    i64,
+);
+
+/// Shoelace area of a polygon summary (a pinched one included).
+fn shoelace(polygon: &Value) -> f64 {
+    let v = vertices(polygon);
+    let mut twice = 0.0;
+    for (i, a) in v.iter().enumerate() {
+        let b = v[(i + 1) % v.len()];
+        twice += a.0 * b.1 - b.0 * a.1;
+    }
+    (twice / 2.0).abs()
+}
+
+fn quantity(blob: &Value, name: &str) -> f64 {
+    field(blob, name)["value"].as_f64().unwrap()
+}
+
+/// The area quantities of a blob are different definitions and stay apart
+/// (ADR 0061, "Area quantities"): `pixel_count` counts label cells,
+/// `area` is the cells' area in the frame, `contour_area` and `perimeter`
+/// belong to the walk through boundary pixel centres, and the outline is
+/// that walk or, where the walk is no simple polygon, the cells' boundary.
+#[test]
+fn the_area_quantities_of_a_blob_are_kept_apart() {
+    let dir = std::env::temp_dir().join(format!("ov-area-quantities-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(
+        data().join("tiny_components.ovflow.json"),
+        dir.join("tiny_components.ovflow.json"),
+    )
+    .unwrap();
+    let block = |x0: usize, y0: usize, w: usize, h: usize| -> Vec<(usize, usize)> {
+        (y0..y0 + h)
+            .flat_map(|y| (x0..x0 + w).map(move |x| (x, y)))
+            .collect()
+    };
+    let mut ring = block(1, 1, 5, 5);
+    ring.retain(|p| *p != (3, 3));
+    let d = std::f64::consts::SQRT_2;
+    // (file, pixels, pixel_count, area, contour_area, perimeter, outline
+    // area, holes); the image is 8 × 8, unscaled.
+    let cases: Vec<Case> = vec![
+        ("single", vec![(2, 1)], 1, 1.0, 0.0, 0.0, 1.0, 0),
+        (
+            "adjacent_pair",
+            vec![(2, 1), (3, 1)],
+            2,
+            2.0,
+            0.0,
+            2.0,
+            2.0,
+            0,
+        ),
+        (
+            "horizontal_line",
+            block(1, 2, 4, 1),
+            4,
+            4.0,
+            0.0,
+            6.0,
+            4.0,
+            0,
+        ),
+        ("vertical_line", block(2, 1, 1, 4), 4, 4.0, 0.0, 6.0, 4.0, 0),
+        (
+            "diagonal",
+            vec![(1, 1), (2, 2), (3, 3)],
+            3,
+            3.0,
+            0.0,
+            4.0 * d,
+            3.0,
+            0,
+        ),
+        // A thin bent component: its walk cuts the inner corner and
+        // encloses half a pixel; its outline is its five cells.
+        (
+            "thin_bend",
+            vec![(1, 1), (1, 2), (1, 3), (2, 3), (3, 3)],
+            5,
+            5.0,
+            0.5,
+            f64::NAN,
+            5.0,
+            0,
+        ),
+        // A 5 × 5 square with a one-pixel hole: the walk through the outer
+        // boundary centres is the 4 × 4 square (holes included).
+        ("ring", ring, 24, 24.0, 16.0, 16.0, 16.0, 1),
+    ];
+    for (name, pixels, count_, area, contour, perimeter, outline, holes) in cases {
+        let file = format!("{name}.pgm");
+        pgm(&dir, &file, 8, 8, &pixels);
+        let out = run(&dir, &file, &["width=8", "height=8"]);
+        assert_eq!(count(&out), 1, "{name}: {out:#}");
+        let blob = &items(&out["blobs"])[0];
+        assert_eq!(
+            field(blob, "pixel_count").as_i64().unwrap(),
+            count_,
+            "{name} pixel_count"
+        );
+        assert!((quantity(blob, "area") - area).abs() < 1e-9, "{name} area");
+        assert!(
+            (quantity(blob, "contour_area") - contour).abs() < 1e-9,
+            "{name} contour_area {}",
+            quantity(blob, "contour_area")
+        );
+        if !perimeter.is_nan() {
+            assert!(
+                (quantity(blob, "perimeter") - perimeter).abs() < 1e-9,
+                "{name} perimeter {}",
+                quantity(blob, "perimeter")
+            );
+        }
+        assert!(
+            (shoelace(&field(blob, "outline")) - outline).abs() < 1e-9,
+            "{name} outline area {}",
+            shoelace(&field(blob, "outline"))
+        );
+        assert_eq!(
+            field(blob, "holes").as_i64().unwrap(),
+            holes,
+            "{name} holes"
+        );
+    }
+
+    // A mask in a larger frame (a resized mask, as a low-resolution model
+    // mask placed over its source image): one cell covers 10 × 10 frame
+    // units. pixel_count still counts cells; area and the outline are in
+    // the frame; the walk of one cell encloses nothing.
+    let large: Vec<(usize, usize)> = block(20, 10, 10, 10);
+    pgm(&dir, "scaled.pgm", 60, 50, &large);
+    let out = run(&dir, "scaled.pgm", &[]);
+    let blob = &items(&out["blobs"])[0];
+    assert_eq!(field(blob, "pixel_count").as_i64().unwrap(), 1);
+    assert!((quantity(blob, "area") - 100.0).abs() < 1e-9);
+    assert!(quantity(blob, "contour_area").abs() < 1e-9);
+    assert!((shoelace(&field(blob, "outline")) - 100.0).abs() < 1e-9);
+}

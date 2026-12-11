@@ -91,12 +91,28 @@ or two pixels (its own copy: extensions share no code).
   counts mask cells while `area` is in the frame: 23 cells can be
   4866 px². Both are correct; rules on size should use `area`.
 
+## Area semantics (resolved at the M6.5 acceptance)
+
+The owner asked whether `contour_area` is correct for thin shapes. It
+is: it is defined as the area inside the walk through the outer boundary
+pixel centres, and that is what it gives in every case. The defect was
+in its wording. The descriptions of `contour_area`, `perimeter` and
+`circularity` said "outer outline", but since this ADR the outline of a
+thin region is its cells. They now name the walk. docs/segmentation.md,
+"Area quantities", distinguishes pixel count, occupied cell area,
+pixel-centre contour area, pixel-cell boundary area, area mapped into
+another frame and calibrated physical area. A test checks each of them
+on a single pixel, a pair, horizontal, vertical and diagonal lines, a thin
+bend, a region with a hole and a scaled mask:
+`the_area_quantities_of_a_blob_are_kept_apart`. No value changed.
+
 ## Open questions
 
 - Contour area and perimeter stay those of the walk (a bent line has
-  contour area 0.5 and a small circularity, a straight one 0). They are
-  documented as the walk's; a cell-based contour area would change them
-  for every component.
+  contour area 0.5 and a small circularity, a straight one 0). A
+  cell-based contour area, or a separate cell-boundary area output, would
+  be a compatible addition for M7 (precision metrology): it would
+  change no existing value.
 - Tracing cells for every component would make outlines uniform, but it
   would shift every outline by half a pixel. No example result moved
   with the rule above.

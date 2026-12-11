@@ -1236,14 +1236,16 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
                 "contour_area",
                 "Contour Area",
                 ar(),
-                "The area inside the outer outline (through boundary pixel centres; holes \
-                 included): smaller than Area by about half the perimeter, 0 for a line.",
+                "The area inside the walk through the outer boundary pixel centres (holes \
+                 included): smaller than Area by about half the perimeter, 0 for a straight \
+                 line one pixel wide. Not the area of Outline where that is the boundary of \
+                 the pixel cells.",
             ),
             def(
                 "perimeter",
                 "Perimeter",
                 len(),
-                "The length of the outer outline through boundary pixel centres.",
+                "The length of the closed walk through the outer boundary pixel centres.",
             ),
             def(
                 "centroid",
@@ -1292,7 +1294,7 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
                 "circularity",
                 "Circularity",
                 core_types::FLOAT,
-                "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a \
+                "4π · Contour Area / Perimeter² of the walk through boundary pixel centres, at most 1: about 0.9 for a \
                  digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
             ),
             def(

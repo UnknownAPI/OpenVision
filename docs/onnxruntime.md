@@ -9,6 +9,8 @@ Linux x64 and macOS arm64 run in the CI job `ONNX Runtime`.
 
 `native/onnxruntime/manifest.json`:
 - the version: 1.32.0, Microsoft's official release of 2026-11-13, MIT;
+  macOS arm64 is pinned to 1.30.1 instead (Known issues: 1.31.1 and
+  1.32.0 give wrong pooling results there);
 - the CPU archive per platform, with its size and SHA-256.
 
 The digests are the ones GitHub records for the release assets (REST API,
@@ -21,7 +23,7 @@ The digests are the ones GitHub records for the release assets (REST API,
 | windows-arm64 | `onnxruntime-win-arm64-1.32.0.zip` | `lib/onnxruntime.dll` |
 | linux-x64 | `onnxruntime-linux-x64-1.32.0.tgz` | `lib/libonnxruntime.so` |
 | linux-aarch64 | `onnxruntime-linux-aarch64-1.32.0.tgz` | `lib/libonnxruntime.so` |
-| macos-arm64 | `onnxruntime-osx-arm64-1.32.0.tgz` | `lib/libonnxruntime.dylib` |
+| macos-arm64 | `onnxruntime-osx-arm64-1.30.1.tgz` (1.30.1, see Known issues) | `lib/libonnxruntime.dylib` |
 
 The 1.32.0 release has no macOS x86_64 archive. Intel Macs are not
 covered by this manifest.
@@ -133,9 +135,12 @@ node native/onnxruntime/smoke.mjs        # the package, outside the developer en
   made it work); an installer (`pnpm tauri build` with bundling) and
   code signing; Windows arm64 and Linux packages (the script supports
   Linux x64/aarch64 but it has not been run there).
-- **macOS is refused** by the script: the pinned runtime fails the
-  self-check there (Known issues), so there is no working macOS inference
-  distribution to package.
+- **macOS is refused** by the script. Inference on macOS arm64 with the
+  pinned 1.30.1 is verified headless in CI: the pooling self-check passes
+  and the ONNX tests and suites pass (ONNX Runtime job, run 48874021806).
+  A macOS package is neither implemented nor verified: bundle layout,
+  library search paths, signing and notarisation. There is no macOS
+  inference distribution. Intel Macs have no official archive.
 
 ## Execution providers (ADR 0060)
 

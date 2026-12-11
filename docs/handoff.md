@@ -530,21 +530,20 @@ locally at each pushed commit of 2026-12-09.
 
 ## Unresolved issues
 
-- **macOS ONNX Runtime: the documents disagree** (found 2026-12-11, not
-  resolved).
-  - `native/onnxruntime/manifest.json` pins macOS arm64 to 1.30.1, which
-    "passes the same probe".
-  - The platform table in docs/onnxruntime.md still lists 1.32.0 for
-    macos-arm64.
-  - `package.mjs` refuses macOS because "the pinned runtime fails the
-    self-check".
-  - Which is current must be read from a macOS CI run (the ONNX Runtime
-    job). No working macOS inference distribution is claimed.
+- **macOS:** resolved 2026-12-11. CI run 48874021806 runs ONNX Runtime
+  1.30.1 on macOS arm64; the pooling self-check passes, and the tests and
+  suites pass. docs/onnxruntime.md and `package.mjs` said otherwise and
+  were corrected. No macOS package exists (it is neither implemented nor
+  verified), and Intel Macs are not covered.
 - Counts in outcome batches: `counts.accepted`/`rejected` are verdict
   counts and stay 0 by outcome (documented, showcase D6 follow-up).
-- D1: `contour_area`, `perimeter` and `circularity` of thin components
-  are still computed on the walk, not on the cell outline (ADR 0061, open
-  questions).
+- Area semantics (ADR 0061), resolved at the M6.5 acceptance:
+  - `contour_area`, `perimeter` and `circularity` are defined on the walk
+    through boundary pixel centres, and are correct in every case tested;
+  - their descriptions now say so;
+  - docs/segmentation.md, "Area quantities", separates the six areas.
+
+  A cell-boundary area and calibrated areas are planned for M7.
 
 - No person has reviewed the screenshots of the e2e scenarios (CI artifact
   `e2e-screenshots`): artifact downloads are blocked by the container's

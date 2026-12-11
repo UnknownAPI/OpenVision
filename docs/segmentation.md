@@ -39,23 +39,46 @@ calibration (`std.measure.*`).
 | --- | --- | --- |
 | `pixel_count` | number of pixels with the label | a count |
 | `area` | pixel_count × \|det\| of the pixel-to-frame map | the area the pixel squares cover |
-| `contour_area` | shoelace area of the outer outline | through boundary pixel centres; holes included; about half a perimeter smaller than `area`; 0 for a one-pixel-wide region |
-| `perimeter` | length of the closed outer outline | steps of 1 or √2 between 8-neighbouring boundary pixel centres; overestimates a smooth curve's length by up to ~8 % |
+| `contour_area` | shoelace area of the walk through the outer boundary pixel centres | holes included; about half a perimeter smaller than `area`; 0 for a straight or diagonal line one pixel wide, a pair or a single pixel, ½ for a thin bend (the walk cuts the corner). Not the area of `outline` where that is the cells' boundary (see below) |
+| `perimeter` | length of the closed walk through the outer boundary pixel centres | steps of 1 or √2 between 8-neighbouring boundary pixel centres; overestimates a smooth curve's length by up to ~8 % |
 | `centroid` | mean of the pixel centres | |
 | `bounds` | axis-aligned box of the pixel squares | |
 | `oriented_bounds` | minimum-area rectangle around the pixel squares | rotating calipers over the convex hull; `width` is the longer side, angle in (−90°, 90°] |
 | `width`, `height` | sides of `oriented_bounds` | |
 | `orientation` | ½·atan2(2μ₁₁, μ₂₀ − μ₀₂) of the pixel centres | second central moments, in the frame; image axes (y down), so 45° points right and down; undefined (0) for a disc |
 | `aspect_ratio` | width / height | 1 when height is 0 |
-| `circularity` | 4π · contour_area / perimeter² | the isoperimetric ratio of the outline polygon, ≤ 1; about 0.9 for a digital disc; 0 for a line or a single pixel |
+| `circularity` | 4π · contour_area / perimeter² | the isoperimetric ratio of the walk, ≤ 1; about 0.9 for a digital disc; 0 for a line or a single pixel |
 | `convex_area` | area of the convex hull of the pixel squares | the hull spans the staircase of a digital curve |
 | `solidity` | area / convex_area | 1 for a rectangle; about 0.96 for a digital disc of radius 20 |
 | `extent` | area / (bounds width × height) | |
 | `equivalent_diameter` | √(4 · area / π) | |
 | `holes` | enclosed pieces of other pixels | background taken with the other connectivity (4 for an 8-connected region); other labels count as background |
 | `touches_border` | a pixel on the first or last row or column | the region may be cut off |
-| `outline` | outer boundary pixel centres in order | Moore-neighbour tracing, clockwise on screen, each boundary pixel listed per visit |
+| `outline` | outer boundary pixel centres in order (the walk), or the boundary of the pixel cells where the walk visits a pixel twice | Moore-neighbour tracing, clockwise on screen; cells for one or two pixels, lines one pixel wide, spikes and bridges (ADR 0061) |
 | intensity fields | mean, min, max, standard deviation (population) of the intensity image | optional; none without an intensity image |
+
+### Area quantities
+
+Six different areas can be asked of a region; they legitimately differ
+and no node substitutes one for another:
+
+| Quantity | Where | Single pixel | Line 1 × 4 | 5 × 5 with a one-pixel hole |
+| --- | --- | --- | --- | --- |
+| Pixel count (cells with the label) | `pixel_count` (Int, not an area) | 1 | 4 | 24 |
+| Occupied pixel-cell area | `area` | 1 | 4 | 24 |
+| Pixel-centre contour area (the walk; holes included) | `contour_area` | 0 | 0 | 16 |
+| Pixel-cell boundary area (outer boundary of the cells, holes included) | not an output; equals the area of `outline` where the outline is the cells | 1 | 4 | 25 |
+| Area mapped into another frame | `area`, `contour_area` and `outline` are always in the image's frame: a mask resized or placed over its source (a low-resolution model mask) has `pixel_count` in mask cells and the areas in source units (one cell of 10 × 10 source pixels: `pixel_count` 1, `area` 100) | | | |
+| Calibrated physical area | only through a valid calibration (`std.measure.*`); M7 (calibration and precision metrology) | | | |
+
+The area of the `outline` polygon is the walk's (`contour_area`) for
+a region whose walk is simple and the cells' for one whose walk is not:
+the outline follows one convention or the other per region (ADR 0061).
+Rules on size should use `area`. Checked case by case (single pixel,
+adjacent pair, horizontal and vertical lines, diagonal, thin bend, a
+region with a hole, a mask in a 10 × larger frame) by
+`the_area_quantities_of_a_blob_are_kept_apart`
+(`crates/ov-cli/tests/tiny_components.rs`).
 
 Limitations:
 

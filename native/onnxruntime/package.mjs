@@ -11,9 +11,10 @@
 //   node native/onnxruntime/package.mjs [--out <folder>] [--platform windows-x64]
 //
 // Needs `pnpm tauri build --no-bundle --features onnx` (apps/desktop) and
-// `cargo build --release -p ov-cli --features onnx`. macOS is refused: its
-// runtime fails OpenVision's self-check (docs/onnxruntime.md), so no
-// working macOS inference distribution exists to package.
+// `cargo build --release -p ov-cli --features onnx`. macOS is refused: inference
+// on macOS arm64 (ONNX Runtime 1.30.1) is verified headless in CI, but a
+// macOS package (app bundle layout, library paths, signing) is neither
+// implemented nor verified (docs/onnxruntime.md).
 
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -37,7 +38,7 @@ function hostPlatform() {
 const platform = option('--platform', hostPlatform());
 if (platform.startsWith('macos')) {
   console.error(
-    'macOS is not packaged: the pinned ONNX Runtime fails the runtime self-check there (wrong results for a non-uniform image), so the backend refuses it. See docs/onnxruntime.md.',
+    'macOS is not packaged: inference on macOS arm64 is verified headless in CI (ONNX Runtime 1.30.1), but a macOS package (bundle layout, library paths, signing) is not implemented or verified. See docs/onnxruntime.md.',
   );
   process.exit(2);
 }

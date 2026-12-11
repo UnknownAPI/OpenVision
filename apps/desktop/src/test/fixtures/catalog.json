@@ -3446,13 +3446,13 @@
             "type": "std.pixel_area"
           },
           {
-            "description": "The area inside the outer outline (through boundary pixel centres; holes included): smaller than Area by about half the perimeter, 0 for a line.",
+            "description": "The area inside the walk through the outer boundary pixel centres (holes included): smaller than Area by about half the perimeter, 0 for a straight line one pixel wide. Not the area of Outline where that is the boundary of the pixel cells.",
             "display_name": "Contour Area",
             "id": "contour_area",
             "type": "std.pixel_area"
           },
           {
-            "description": "The length of the outer outline through boundary pixel centres.",
+            "description": "The length of the closed walk through the outer boundary pixel centres.",
             "display_name": "Perimeter",
             "id": "perimeter",
             "type": "std.pixel_length"
@@ -3500,7 +3500,7 @@
             "type": "core.float"
           },
           {
-            "description": "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
+            "description": "4π · Contour Area / Perimeter² of the walk through boundary pixel centres, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
             "display_name": "Circularity",
             "id": "circularity",
             "type": "core.float"
@@ -3632,14 +3632,14 @@
           },
           {
             "default": null,
-            "description": "The area inside the outer outline (through boundary pixel centres; holes included): smaller than Area by about half the perimeter, 0 for a line.",
+            "description": "The area inside the walk through the outer boundary pixel centres (holes included): smaller than Area by about half the perimeter, 0 for a straight line one pixel wide. Not the area of Outline where that is the boundary of the pixel cells.",
             "display_name": "Contour Area",
             "id": "contour_area",
             "type": "std.pixel_area"
           },
           {
             "default": null,
-            "description": "The length of the outer outline through boundary pixel centres.",
+            "description": "The length of the closed walk through the outer boundary pixel centres.",
             "display_name": "Perimeter",
             "id": "perimeter",
             "type": "std.pixel_length"
@@ -3695,7 +3695,7 @@
           },
           {
             "default": null,
-            "description": "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
+            "description": "4π · Contour Area / Perimeter² of the walk through boundary pixel centres, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
             "display_name": "Circularity",
             "id": "circularity",
             "type": "core.float"
@@ -20579,13 +20579,13 @@
           "type": "std.pixel_area"
         },
         {
-          "description": "The area inside the outer outline (through boundary pixel centres; holes included): smaller than Area by about half the perimeter, 0 for a line.",
+          "description": "The area inside the walk through the outer boundary pixel centres (holes included): smaller than Area by about half the perimeter, 0 for a straight line one pixel wide. Not the area of Outline where that is the boundary of the pixel cells.",
           "display_name": "Contour Area",
           "id": "contour_area",
           "type": "std.pixel_area"
         },
         {
-          "description": "The length of the outer outline through boundary pixel centres.",
+          "description": "The length of the closed walk through the outer boundary pixel centres.",
           "display_name": "Perimeter",
           "id": "perimeter",
           "type": "std.pixel_length"
@@ -20633,7 +20633,7 @@
           "type": "core.float"
         },
         {
-          "description": "4π · Contour Area / Perimeter² of the outer outline, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
+          "description": "4π · Contour Area / Perimeter² of the walk through boundary pixel centres, at most 1: about 0.9 for a digital disc, lower for elongated or ragged regions, 0 for a line or a pixel.",
           "display_name": "Circularity",
           "id": "circularity",
           "type": "core.float"
