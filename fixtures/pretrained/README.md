@@ -13,6 +13,8 @@ photographs are committed.
 | `fetch.mjs` | downloads the artifacts into the cache, checks size and SHA-256 (a mismatch deletes the file and fails), unpacks archives |
 | `verify.mjs` | runs the pipelines in `workflows/` through `ov` and compares them with independent references |
 | `pb2npy.mjs`, `npy.mjs` | ONNX `TensorProto` and NumPy `.npy` reading and writing |
+| `make_text_lines.ps1` | renders the OCR lines with their truth (Windows, System.Drawing) into the cache |
+| `coco_labels.txt` | the 91 COCO category ids of SSD MobileNet (index = id; unused ids named `unused N`) |
 | `workflows/` | the pipelines, ordinary OpenVision workflows |
 | `cache/` | downloads and results; ignored by Git (`OV_PRETRAINED_CACHE` moves it) |
 
@@ -22,6 +24,7 @@ node fixtures/pretrained/fetch.mjs            # about 200 MiB
 cargo build --release -p ov-cli --features onnx
 . native/onnxruntime/env.sh
 node fixtures/pretrained/verify.mjs           # or: classification detection segmentation ocr
+# the report: fixtures/pretrained/cache/work/report.json
 cargo test -p ov-onnx --features pretrained --test pretrained   # Model Zoo reference data
 ```
 
@@ -56,6 +59,20 @@ cargo test -p ov-onnx --features pretrained --test pretrained   # Model Zoo refe
   these inputs are synthetic (SqueezeNet's is noise with σ ≈ 10) and some
   give no detections; they check the runtime, not the preprocessing.
 
+## What is verified
+
+| Pipeline (workflow) | Models | Checks |
+| --- | --- | --- |
+| classification (`classify_squeezenet`) | SqueezeNet 1.0 f32 and int8 | preprocessing bit-identical to the reference; ONNX Runtime within 1.3e-6 of tract; top-5 identical to the independent pipeline; top-1 plausible on 3 photographs; int8 keeps every top-1 |
+| detection (`detect_ssd`) | SSD MobileNet v1 f32 and int8 | detections equal an independent decoding of the raw outputs (boxes within 0 px, classes, scores); no second NMS; expected classes found; int8 finds every f32 detection (IoU > 0.5) |
+| segmentation (`segment_fcn`) | FCN ResNet-50 f32 and QDQ | preprocessing within 7e-7; ONNX Runtime within 2.2e-5 of tract; label map identical cell for cell; the largest blob's cells and bounds equal an independent connected-component pass, in source pixels; QDQ mask IoU 0.96–0.99 |
+| OCR (`read_ppocr`) | PP-OCRv5 English mobile recogniser | preprocessing within one grey level of PaddleOCR's definition; ONNX Runtime within 2.5e-5 of tract; text identical to tract + an independent CTC decoder on all 60 lines; CER 0 % and 20/20 exact on clean and on moderately degraded lines; severe lines are reported only (CER 64 %, 0/20) |
+
+Measured on Windows x64 with ONNX Runtime 1.32.0 (CPU), 2026-12-11. The
+OCR lines are synthetic (rendered fonts); no photographed text is verified.
+OCR covers recognition of cropped lines only: PP-OCR text detection is not
+part of M6.5.
+
 ## Licence notes
 
 The model repositories declare Apache-2.0 in their metadata, but this is not
@@ -73,6 +90,12 @@ here for verification only and are not redistributed.
   mean [104, 117, 123]**, not the RGB ImageNet mean and standard deviation.
   With the latter every photograph came out as "mosquito net". The model
   resource records the Caffe convention in its `preprocessing`.
+- SSD MobileNet's non-maximum suppression is inside the model; the workflow
+  sets `ai.detect`'s IoU threshold to 1, which suppresses nothing.
+- FCN's quantised (QDQ) model labels the Model Zoo's own test input entirely
+  as background but segments the photographs like the f32 model.
+- PP-OCR pads lines narrower than 320 to 320 on the right with 0 after
+  normalisation; the workflow does the same with a concatenation and a slice.
 - `std.image.resize` had only nearest and bilinear (four neighbours):
   shrinking a 4000-pixel photograph to 224 aliases. The `area`
   interpolation was added for model preprocessing.

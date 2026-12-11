@@ -1,0 +1,375 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Read a text line with PP-OCRv5",
+  "description": "Text-line recognition with the pretrained PP-OCRv5 English mobile recogniser (PaddleOCR, Apache-2.0; fixtures/pretrained), preprocessed as PaddleOCR does: bilinear resize to height 48 keeping the aspect ratio (width ceil(48·w/h), or floor above 320), BGR, (v/255 − 0.5)/0.5, padded on the right with 0 to at least 320; then greedy CTC decoding over blank + the model's 436 characters + space. No Python and no PaddlePaddle at run time: the model is ONNX and the decoding is ai.ocr.ctc_decode. The line must already be cropped (text detection is not part of this workflow).",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The cropped text line.",
+      "default": "../cache/text-lines/line_00.png"
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The model resource.",
+      "default": "../cache/resources/ppocr/5.0.0/ppocr_rec.ovmodel.json"
+    }
+  },
+  "outputs": {
+    "text": {
+      "type": "core.string",
+      "description": "The text read.",
+      "source": {
+        "node": "decode",
+        "port": "text"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "Mean probability of the characters read.",
+      "source": {
+        "node": "decode",
+        "port": "score"
+      }
+    },
+    "pixels": {
+      "type": "core.tensor",
+      "description": "The model input, f32 [1, 3, 48, W].",
+      "source": {
+        "node": "padded",
+        "port": "tensor"
+      }
+    },
+    "probabilities": {
+      "type": "core.tensor",
+      "description": "The model output, f32 [1, T, 438].",
+      "source": {
+        "node": "out",
+        "port": "tensor"
+      }
+    },
+    "decoded": {
+      "type": "core.tensor",
+      "description": "The decoded line, u8 [H, W, 3].",
+      "source": {
+        "node": "decoded",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "decoded": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        }
+      }
+    },
+    "shape": {
+      "type": "std.tensor.shape",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "decoded",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "resized": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "height": {
+          "const": 48
+        },
+        "width": {
+          "expression": "if (48.0 * ($shape.shape[1] * 1.0 / $shape.shape[0])) >= 320.0 then floor((48.0 * ($shape.shape[1] * 1.0 / $shape.shape[0]))) else ceil((48.0 * ($shape.shape[1] * 1.0 / $shape.shape[0])))"
+        },
+        "interpolation": {
+          "const": "bilinear"
+        }
+      }
+    },
+    "chw": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "resized",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "bgr": {
+      "type": "std.tensor.gather",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "chw",
+            "port": "tensor"
+          }
+        },
+        "axis": {
+          "const": 1
+        },
+        "indices": {
+          "const": [
+            2,
+            1,
+            0
+          ]
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "bgr",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.00392156862745098
+        }
+      }
+    },
+    "normalized": {
+      "type": "std.tensor.normalize",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        },
+        "mean": {
+          "const": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "std": {
+          "const": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "axis": {
+          "const": 1
+        }
+      }
+    },
+    "zeros": {
+      "type": "std.tensor.full",
+      "type_version": 1,
+      "inputs": {
+        "shape": {
+          "const": [
+            1,
+            3,
+            48,
+            320
+          ]
+        },
+        "element": {
+          "const": "f32"
+        },
+        "value": {
+          "const": 0
+        }
+      }
+    },
+    "joined": {
+      "type": "std.tensor.concatenate",
+      "type_version": 1,
+      "inputs": {
+        "tensors": {
+          "expression": "[$normalized.tensor, $zeros.tensor]"
+        },
+        "axis": {
+          "const": 3
+        }
+      }
+    },
+    "padded": {
+      "type": "std.tensor.slice",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "joined",
+            "port": "tensor"
+          }
+        },
+        "axis": {
+          "const": 3
+        },
+        "start": {
+          "const": 0
+        },
+        "end": {
+          "expression": "max(if (48.0 * ($shape.shape[1] * 1.0 / $shape.shape[0])) >= 320.0 then floor((48.0 * ($shape.shape[1] * 1.0 / $shape.shape[0]))) else ceil((48.0 * ($shape.shape[1] * 1.0 / $shape.shape[0]))), 320)"
+        },
+        "step": {
+          "const": 1
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "5.0.0"
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "x"
+        },
+        "tensor": {
+          "connection": {
+            "node": "padded",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "out": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "fetch_name_0"
+        }
+      }
+    },
+    "steps": {
+      "type": "std.tensor.squeeze",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "out",
+            "port": "tensor"
+          }
+        },
+        "axes": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "decode": {
+      "type": "ai.ocr.ctc_decode",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "steps",
+            "port": "tensor"
+          }
+        },
+        "alphabet": {
+          "const": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!\"#$%&'()*+,-./:;<=>?@[\\]_`{|}^~©®℉№Ω℮™∆✓✔✗✘✕☑☒●▪▫◼▶◀⬆¤¦§¨ª«¬¯°²³´µ¶¸¹º»¼½¾¿×‐‑‒—―‖‗‘’‚‛“”„‟†‡‣․…‧‰‴‵‶‷‸‹›※‼‽‾−₤₡₹₽₴₿¢€£¥ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹⅺⅻ➀➁➂➃➄➅➆➇➈➉➊➋➌➍➎➏➐➑➒➓❶❷❸❹❺❻❼❽❾❿①②③④⑤⑥⑦⑧⑨⑩↑→↓↕←↔⇒⇐⇔∀∃∄∴∵∝∞∩∪∂∫∬∭∮∯∰∑∏√∛∜∱∲∳∶∷∼∖∗≈≠≡≤≥⊂⊃⊥⊾⊿□∥∋ƒ′″ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρσςτυφχψωÅℏ⌀⍺⍵𝑢𝜓०‥︽﹥•÷∕∙⋅·±∓∟∠∡∢℧☺ "
+        },
+        "blank": {
+          "const": 0
+        },
+        "softmax": {
+          "const": false
+        }
+      }
+    }
+  }
+}

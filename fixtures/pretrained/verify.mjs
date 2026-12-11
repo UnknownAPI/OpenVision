@@ -477,7 +477,177 @@ function segmentation() {
   }
 }
 
-const tasks = { classification, detection, segmentation };
+// ---------------------------------------------------------------- OCR
+
+/** The PP-OCR dictionary of inference.yml (YAML list of quoted characters). */
+function ppocrDictionary(yml) {
+  const text = readFileSync(yml, 'utf8');
+  const dict = [];
+  for (const raw of text.slice(text.indexOf('character_dict:')).split('\n').slice(1)) {
+    const m = /^\s+- (.*)$/.exec(raw.replace(/\r$/, ''));
+    if (!m) break;
+    let v = m[1];
+    if (v.startsWith("'")) v = v.slice(1, -1).replace(/''/g, "'");
+    else if (v.startsWith('"')) v = JSON.parse(v);
+    dict.push(v);
+  }
+  return dict;
+}
+
+/** Bilinear resize as OpenCV's INTER_LINEAR defines it (half-pixel centres, edges clamped), rounded to u8. */
+function bilinearResize(img, width, height, w, h) {
+  const axis = (out, len) =>
+    Array.from({ length: out }, (_, i) => {
+      let f = (i + 0.5) * (len / out) - 0.5;
+      let k = Math.floor(f);
+      f -= k;
+      if (k < 0) {
+        k = 0;
+        f = 0;
+      }
+      if (k >= len - 1) {
+        k = len - 1;
+        f = 0;
+      }
+      return [k, Math.min(k + 1, len - 1), f];
+    });
+  const xs = axis(w, width);
+  const ys = axis(h, height);
+  const out = new Uint8Array(w * h * 3);
+  for (let j = 0; j < h; j++) {
+    const [y0, y1, fy] = ys[j];
+    for (let i = 0; i < w; i++) {
+      const [x0, x1, fx] = xs[i];
+      for (let c = 0; c < 3; c++) {
+        const p = (y, x) => img[(y * width + x) * 3 + c];
+        const v = (p(y0, x0) * (1 - fx) + p(y0, x1) * fx) * (1 - fy) + (p(y1, x0) * (1 - fx) + p(y1, x1) * fx) * fy;
+        out[(j * w + i) * 3 + c] = Math.min(255, Math.max(0, Math.round(v)));
+      }
+    }
+  }
+  return out;
+}
+
+/** Greedy CTC: best class per step, repeats merged, blank (0) dropped. */
+function ctcGreedy(probs, steps, classes, alphabet) {
+  let text = '';
+  let previous = -1;
+  for (let t = 0; t < steps; t++) {
+    let best = 0;
+    for (let c = 1; c < classes; c++) if (probs[t * classes + c] > probs[t * classes + best]) best = c;
+    if (best !== 0 && best !== previous) text += alphabet[best - 1];
+    previous = best;
+  }
+  return text;
+}
+
+function levenshtein(a, b) {
+  const x = [...a];
+  const y = [...b];
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[y.length];
+}
+
+function ocr() {
+  const task = 'ocr';
+  const workflow = join(here, 'workflows', 'read_ppocr.ovflow.json');
+  const folder = join(cache, 'en_PP-OCRv5_mobile_rec');
+  const lines = join(cache, 'text-lines');
+  if (!existsSync(join(lines, 'truth.json'))) {
+    if (process.platform !== 'win32') {
+      report.checks.push({ task, name: 'text lines', ok: null, limitation: 'make_text_lines.ps1 needs Windows (System.Drawing)' });
+      console.log('note ocr: no text lines; generate them on Windows with make_text_lines.ps1');
+      return;
+    }
+    run('pwsh', ['-NoProfile', '-File', join(here, 'make_text_lines.ps1'), '-Cache', cache]);
+  }
+  const dict = ppocrDictionary(join(folder, 'inference.yml'));
+  writeFileSync(join(folder, 'dict.txt'), dict.join('\n') + '\n');
+  const alphabet = [...dict, ' '];
+  const resource = join(cache, 'resources', 'ppocr', '5.0.0', 'ppocr_rec.ovmodel.json');
+  const created = modelResource(join(folder, 'inference.onnx'), resource, {
+    id: 'paddleocr.en_ppocrv5_mobile_rec',
+    version: '5.0.0',
+    name: 'PP-OCRv5 English mobile recogniser',
+    task: 'ocr',
+    labels_file: 'dict.txt',
+    licence: 'Apache-2.0 (PaddleOCR)',
+    preprocessing: { layout: 'NCHW', channels: 'BGR', height: 48, resize: 'bilinear, aspect kept', normalise: '(v/255 - 0.5)/0.5', pad: 'right, 0, to at least 320' },
+    postprocessing: { output: 'fetch_name_0', decoding: 'greedy CTC, blank 0, dictionary then space' },
+  });
+  const workflowAlphabet = JSON.parse(readFileSync(workflow, 'utf8')).nodes.decode.inputs.alphabet.const;
+  check(task, 'model resource and workflow alphabet match the model dictionary', created.summary.details.labels === String(dict.length) && workflowAlphabet === alphabet.join(''), {
+    characters: alphabet.length,
+  });
+  const truth = JSON.parse(readFileSync(join(lines, 'truth.json'), 'utf8').replace(/^\uFEFF/, ''));
+  let agree = 0;
+  let worstPre = 0;
+  let worstInference = 0;
+  const rows = [];
+  for (const line of truth) {
+    const dir = join(work, task, line.file);
+    const inputs = { image_path: join(lines, line.file), model_path: resource };
+    const read = runWorkflow(workflow, inputs).outputs.text.value;
+    const decoded = exportTensor(workflow, inputs, 'decoded', dir);
+    const [height, width] = decoded.shape;
+    const ratio = width / height;
+    const scaled = 48 * ratio;
+    const w = scaled >= 320 ? Math.floor(scaled) : Math.ceil(scaled);
+    const padded = Math.max(w, 320);
+    const small = bilinearResize(decoded.data, width, height, w, 48);
+    const reference = new Float32Array(3 * 48 * padded);
+    for (let c = 0; c < 3; c++)
+      for (let y = 0; y < 48; y++) for (let x = 0; x < w; x++) reference[(c * 48 + y) * padded + x] = (small[(y * w + x) * 3 + (2 - c)] / 255 - 0.5) / 0.5;
+    writeNpy(join(dir, 'reference_pixels.npy'), [1, 3, 48, padded], reference);
+    const pixels = exportTensor(workflow, inputs, 'pixels', dir);
+    const pre = pixels.shape.join() === [1, 3, 48, padded].join() ? maxAbsDiff(pixels.data, reference).max : Infinity;
+    worstPre = Math.max(worstPre, pre);
+    const probs = exportTensor(workflow, inputs, 'probabilities', dir);
+    const model = join(folder, 'inference.onnx');
+    const tractOurs = tractRun(model, join(dir, 'tract_ours'), { x: join(dir, 'pixels.npy') })('fetch_name_0');
+    const tractRef = tractRun(model, join(dir, 'tract_reference'), { x: join(dir, 'reference_pixels.npy') })('fetch_name_0');
+    worstInference = Math.max(worstInference, maxAbsDiff(probs.data, tractOurs.data).max);
+    const [, steps, classes] = tractRef.shape;
+    const independent = ctcGreedy(tractRef.data, steps, classes, alphabet);
+    if (independent === read) agree++;
+    const distance = levenshtein(read, line.text);
+    rows.push({ file: line.file, font: line.font, height: line.height, inverted: line.inverted, truth: line.text, read, reference: independent, edits: distance });
+  }
+  check(task, 'preprocessing equals the PaddleOCR definition', worstPre <= 2 / 255 / 0.5 + 1e-6, { max_abs: worstPre, one_level: 1 / 255 / 0.5 });
+  check(task, 'ONNX Runtime equals tract on the same input', worstInference < 1e-3, { max_abs_probability: worstInference });
+  check(task, 'text equals the independent pipeline (tract + CTC) on every line', agree === truth.length, { agreeing: agree, of: truth.length });
+  // Severe lines are reported, not required: they show where the model stops.
+  for (const [subset, limit] of [
+    ['clean', 0.02],
+    ['moderate', 0.05],
+    ['severe', null],
+  ]) {
+    const part = rows.filter((r) => truth.find((t) => t.file === r.file).level === subset);
+    const n = part.reduce((sum, r) => sum + [...r.truth].length, 0);
+    const cer = part.reduce((sum, r) => sum + r.edits, 0) / n;
+    const right = part.filter((r) => r.read === r.truth).length;
+    const result = {
+      cer,
+      exact_accuracy: right / part.length,
+      exact: right,
+      lines: part.length,
+      characters: n,
+      errors: part.filter((r) => r.edits).map((r) => `${r.file} (${r.font}, ${r.height} px): "${r.truth}" read "${r.read}"`),
+    };
+    if (limit === null) {
+      report.checks.push({ task, name: `${subset} lines (reported only)`, ok: null, ...result });
+      console.log(`info ${task}: ${subset} lines: CER ${(cer * 100).toFixed(1)} %, ${right} of ${part.length} exact`);
+    } else check(task, `${subset} lines: character error rate under ${limit * 100} %`, cer < limit, result);
+  }
+  report.ocr = rows;
+}
+
+const tasks = { classification, detection, segmentation, ocr };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {
