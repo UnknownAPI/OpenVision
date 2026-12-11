@@ -12,6 +12,7 @@ const server = process.env.OV_MCP ?? join(repo, "target", "release", process.pla
 const out = arg("out", join(showcase, "reports", "verification", "save-folders.json"));
 const base = join(showcase, "cache", "proto", "g12");
 rmSync(base, { recursive: true, force: true });
+rmSync(join(showcase, "cache", "proto", "g12-escape"), { recursive: true, force: true });
 mkdirSync(base, { recursive: true });
 const report = { generated_by: "scripts/verify-save-folders.mjs", server, steps: [] };
 const step = async (name, args, check) => {

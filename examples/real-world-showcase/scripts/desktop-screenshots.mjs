@@ -4,7 +4,10 @@
 // taken through the WebView2 DevTools protocol like the repository's e2e
 // scenarios. Windows only.
 //
-//   node desktop-screenshots.mjs <workflow> <dataset> <out-prefix> [sample-index]
+//   node desktop-screenshots.mjs <workflow> <dataset> <out-prefix> [sample-index] steps...
+//   OV_STUDIO=<app> OV_MEDIA=<folder>: another build, another output folder.
+//   steps: image:<id> node:<id> tab:<id> toggle:<port> shot:<name> clip:<name> fit options testids
+//          text (viewer lines naming a frame or position) status (status bar) click:<css selector> find:<regex> (matching test ids)
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +18,7 @@ import { repo, showcase } from "./common.mjs";
 const { connect } = await import(pathToFileURL(join(repo, "apps", "desktop", "e2e", "cdp.mjs")).href);
 const [workflow, dataset, prefix, sampleIndex = "0", ...steps] = process.argv.slice(2);
 const APP = process.env.OV_STUDIO ?? join(repo, "target", "debug", "openvision-studio.exe");
-const out = join(showcase, "reports", "media");
+const out = process.env.OV_MEDIA ?? join(showcase, "reports", "media");
 mkdirSync(out, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), "ov-showcase-"));
 const port = 9420 + Math.floor(Math.random() * 50);
@@ -64,6 +67,11 @@ try {
       const r = await page.send("Page.captureScreenshot", { format: "png", clip: { x: box.x, y: box.y, width: box.width, height: box.height, scale: 2 } });
       const f = join(out, `${prefix}-${arg}.png`); writeFileSync(f, Buffer.from(r.data, "base64")); console.log(f); continue;
     }
+    else if (kind === "text") { console.log(await page.evaluate(`(() => { const v = document.querySelectorAll('[data-testid="image-viewer"]')[0]; return v ? v.innerText.split(String.fromCharCode(10)).filter(l => l.includes("frame") || l.includes(" at (")).join(" | ") : "no viewer"; })()`)); continue; }
+    else if (kind === "status") { console.log(await page.evaluate(`document.querySelector('[data-testid="status-bar"]')?.innerText ?? "no status bar"`)); continue; }
+    else if (kind === "find") { console.log(await page.evaluate(`JSON.stringify([...new Set([...document.querySelectorAll('[data-testid]')].map(e => e.dataset.testid).filter(t => new RegExp(${JSON.stringify(arg)}).test(t)))])`)); continue; }
+    else if (kind === "controls") { console.log(await page.evaluate(`JSON.stringify([...document.querySelectorAll('button, input[type="checkbox"], [role="switch"]')].map(e => [e.tagName, e.getAttribute('title'), e.getAttribute('aria-label'), (e.closest('label')?.innerText ?? e.innerText ?? '').trim().slice(0, 40), e.dataset.testid ?? null].filter(Boolean).join('|')).filter(s => /label|layer|overlay/i.test(s)))`)); continue; }
+    else if (kind === "click") { await page.click(arg); }
     else if (kind === "fit") { await page.click('[title="Fit to the panel (double-click)"]'); }
     else if (kind === "options") { console.log(await page.evaluate(`JSON.stringify([...document.querySelectorAll('[data-testid="image-viewer"]')[0].querySelectorAll('select[aria-label="Image output"] option')].map(o => o.value))`)); continue; }
     else if (kind === "testids") { console.log(await page.evaluate(`JSON.stringify([...new Set([...document.querySelectorAll('[data-testid]')].map(e => e.dataset.testid.replace(/-s\\d+$/, '-s*')))].slice(0, 200))`)); continue; }
