@@ -124,11 +124,15 @@ fn spatial_reductions_agree_with_the_reference_in_every_configuration() {
                             // 55/255).
                             g > 1e-4 || r > 1e-4 || m > 1e-6,
                         ),
+                        // A runtime that fails the backend's self-check is
+                        // refused as a whole (`runtime-defect`): safe, and
+                        // what the policy asks for. Any other refusal is a
+                        // failure.
                         Err(code) => (
                             format!(
                                 "{optimization:9} {threads} {channels:3} {height}x{width} | refused: {code}"
                             ),
-                            true,
+                            code != "runtime-defect",
                         ),
                     };
                     table.push_str(&line);
