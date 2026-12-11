@@ -725,7 +725,8 @@ function presets() {
 // ---------------------------------------------------------------- anomaly detection
 
 /**
- * PaDiM-style anomaly detection with a pretrained feature extractor
+ * Anomaly detection by per-cell feature statistics (diagonal Gaussian,
+ * after PaDiM but not PaDiM) with a pretrained feature extractor
  * (README.md, "Anomaly detection"): SqueezeNet 1.0's ImageNet weights,
  * unchanged, with fire4 and fire5 exposed; reference statistics fitted on
  * crops of a textile in a CC0 photograph and saved as tensor resources;

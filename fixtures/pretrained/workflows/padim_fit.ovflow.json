@@ -1,8 +1,8 @@
 {
   "format": "openvision.workflow",
   "format_version": 1,
-  "name": "Fit PaDiM-style reference statistics",
-  "description": "Reference statistics of good samples for anomaly detection with a pretrained feature extractor (PaDiM-style, diagonal covariance): each 224 × 224 crop of the photograph goes through the model resource's preprocessing and SqueezeNet 1.0 (ImageNet weights, unchanged; fire4 and fire5 exposed as outputs), the two 256-channel 27 × 27 feature maps are concatenated, and the mean and population standard deviation over the samples are published per channel and cell. Export them with `ov resource export` as persistent tensor resources. Statistics are estimated, nothing is trained.",
+  "name": "Fit reference feature statistics",
+  "description": "Reference statistics of good samples for anomaly detection with a pretrained feature extractor (per-cell feature statistics with a diagonal covariance, after PaDiM but not PaDiM): each 224 × 224 crop of the photograph goes through the model resource's preprocessing and SqueezeNet 1.0 (ImageNet weights, unchanged; fire4 and fire5 exposed as outputs), the two 256-channel 27 × 27 feature maps are concatenated, and the mean and population standard deviation over the samples are published per channel and cell. Export them with `ov resource export` as persistent tensor resources. Statistics are estimated, nothing is trained.",
   "inputs": {
     "image_path": {
       "type": "core.string",

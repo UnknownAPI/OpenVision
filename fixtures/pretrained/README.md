@@ -77,8 +77,9 @@ part of M6.5.
 
 ## Anomaly detection
 
-PaDiM-style anomaly detection (Defard et al., 2020) with a diagonal
-covariance: a network pretrained on ImageNet extracts features, and the
+Anomaly detection by feature statistics, after the idea of PaDiM (Defard
+et al., 2020) but **not PaDiM**: a network pretrained on ImageNet extracts
+features, and the
 "model" of normal appearance is the mean and standard deviation of those
 features per channel and cell over good samples. Nothing is trained; the
 statistics are estimated by an ordinary workflow (`padim_fit`) and saved
@@ -99,8 +100,18 @@ every channel is below 60; a crop with at least 5 % fur is anomalous, one
 without fur normal, one in between is reported. Image score = the largest
 cell of the mean over the 512 channels of |feature − mean| / (std + 1).
 
-What this is not: a model trained for anomaly detection, an industrial
-dataset, or PatchCore/EfficientAD. One photograph, one texture, a few dozen
+How it differs from PaDiM, which it must not be called: PaDiM fits a
+multivariate Gaussian with a full covariance matrix per position, scores
+by the Mahalanobis distance and usually reduces the channels by a random
+selection (100–550 of them); it was evaluated with ResNet-18 or
+Wide-ResNet-50 features. Here each channel and cell has its own mean and
+standard deviation (a diagonal covariance), the score is the mean
+standard score |f − µ| / (σ + 1) over all 512 channels, and the features
+are SqueezeNet's. The files are named `padim_fit` and `padim_inspect`
+after the idea; renaming them would break the recorded evidence.
+
+What this is not: PaDiM, a model trained for anomaly detection, an
+industrial dataset, or PatchCore/EfficientAD. One photograph, one texture, a few dozen
 overlapping crops; damage, borderline cases and lighting changes are not
 covered. The map has the feature map's 27 × 27 resolution (8.3 px cells):
 region areas are whole cells in the photograph's frame, not a

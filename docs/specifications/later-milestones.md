@@ -103,6 +103,28 @@ frames, transforms and `std.calibration` (uniform pixel size in M4).
 - **Scientific validation:** dataset-driven validation with
   classification and measurement statistics, image and geometry
   assertions, reports.
+- **Dataset Quality and Bias workspace** (added after the M6.5 real-world
+  showcase). On VisA PCB1 the board's orientation alone predicted the
+  label, with a balanced accuracy of 0.85 and no defect evidence. A dataset
+  can teach a shortcut that no metric of the model reveals. The workspace
+  must:
+  - compute, per label and per partition, the distributions of
+    acquisition properties: image size, mean and spread of intensity,
+    sharpness, pose and scale of the localised part, and its position in
+    the frame. The properties are measured by ordinary workflows, so an
+    application adds its own;
+  - give, for each property, how well it alone predicts the label (a
+    one-feature classifier's balanced accuracy, with a confidence
+    interval from the sample count), and flag those above a threshold as
+    possible confounders;
+  - show near-duplicates across partitions, label disagreements between
+    annotators, and classes or partitions too small for the claimed
+    statistics (with a warning for tuning sets below a stated size);
+  - report as an artefact that a validation report links to: a model's
+    results are shown next to the confounders of the data it was
+    evaluated on;
+  - expose all of it through the same operations to the CLI, MCP and the
+    desktop. Nothing here changes a label: a person decides.
 
 ## 8.5 — model training, anomaly detection, AI-assisted labelling, active learning
 

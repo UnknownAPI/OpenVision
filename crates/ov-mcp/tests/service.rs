@@ -2689,7 +2689,11 @@ fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
     let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
     let target = "new/deeper/copy.ovflow.json";
     // Without the option the missing folder is refused, as before.
-    let error = fail(&mut s, "save_workflow", json!({"document": doc, "path": target}));
+    let error = fail(
+        &mut s,
+        "save_workflow",
+        json!({"document": doc, "path": target}),
+    );
     assert_eq!(error.code, "not-found", "{}", error.to_json());
     assert!(!root.join("new").exists());
     // With it, the folders are created and the file is written.
@@ -2706,7 +2710,14 @@ fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
         "../ov-mcp-create-folders-outside/x/copy.ovflow.json".to_owned(),
         "new/../../ov-mcp-create-folders-outside/copy.ovflow.json".to_owned(),
         "missing/../../ov-mcp-create-folders-outside/copy.ovflow.json".to_owned(),
-        outside.join("x/copy.ovflow.json").to_string_lossy().into_owned(),
+        // Inside the root, but not plain names (found by the showcase:
+        // Windows resolves `x/..` without `x`).
+        "new/x/../../escape/copy.ovflow.json".to_owned(),
+        "new/./dot/copy.ovflow.json".to_owned(),
+        outside
+            .join("x/copy.ovflow.json")
+            .to_string_lossy()
+            .into_owned(),
     ] {
         let error = fail(
             &mut s,
@@ -2714,11 +2725,15 @@ fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
             json!({"document": doc, "path": path, "create_folders": true}),
         );
         assert!(
-            matches!(error.code.as_str(), "path-outside-roots" | "invalid-arguments"),
+            matches!(
+                error.code.as_str(),
+                "path-outside-roots" | "invalid-arguments"
+            ),
             "{path}: {}",
             error.to_json()
         );
     }
     assert!(!outside.exists());
     assert!(!root.join("missing").exists());
+    assert!(!root.join("escape").exists() && !root.join("new/dot").exists());
 }

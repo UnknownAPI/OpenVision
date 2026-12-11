@@ -52,7 +52,7 @@ const cases = [
   ['semantic segmentation', 'FCN ResNet-50 QDQ', 'cpu', wf('segment_fcn'), { image_path: cat.image, width: 480, height: 360, class: 8, model_path: res('fcn-qdq', '1.0.0', 'fcn.ovmodel.json') }],
   ['instance segmentation', 'Mask R-CNN R-50-FPN f32', 'cpu', wf('segment_maskrcnn'), { image_path: cat.image, model_path: res('maskrcnn', '1.0.0', 'maskrcnn.ovmodel.json'), score_threshold: 0.7 }],
   ['text recognition', 'PP-OCRv5 mobile rec', 'cpu', wf('read_ppocr'), () => ({ image_path: textLine(), model_path: res('ppocr', '5.0.0', 'ppocr_rec.ovmodel.json') })],
-  ['anomaly (PaDiM-style)', 'SqueezeNet features + Gaussian', 'cpu', wf('padim_inspect'), {
+  ['anomaly (feature statistics)', 'SqueezeNet features + diagonal Gaussian score', 'cpu', wf('padim_inspect'), {
     image_path: cat.image,
     model_path: res('squeezenet-features', '1.0.0', 'squeezenet_features.ovmodel.json'),
     mean_path: join(cache, 'work', 'anomaly', 'reference', 'mean.ovtensor.json'),

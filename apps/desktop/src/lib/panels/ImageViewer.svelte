@@ -36,6 +36,7 @@
   import type { Affine2 } from '$lib/bindings/Affine2';
   import { IDENTITY, apply, meanScale } from '$lib/viewer/affine';
   import type { Gesture } from '$lib/bindings/Gesture';
+  import { frameText } from '$lib/format';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
   import type { Placement } from '$lib/bindings/Placement';
@@ -130,7 +131,7 @@
     // finished: the last run's overlays are not their own.
     if (current?.pinned || current?.paused) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
+    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, hideLabels: model.overlayLabelsHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
   });
   const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
   /** The layer whose overlay was clicked, highlighted until another click. */
@@ -1761,8 +1762,7 @@
     {#if current}
       <span>{current.info.width}×{current.info.height} {current.info.format}</span>
       <span title="The coordinate frame of the pixel coordinates" data-testid="image-frame"
-        >frame {current.info.frame}{#if current.info.origin_x !== 0 || current.info.origin_y !== 0}
-          at ({current.info.origin_x}, {current.info.origin_y}){/if}</span
+        >{frameText(current.info)}</span
       >
       <span title="Image pixels per device pixel: 100 % shows every image pixel on one screen pixel" data-testid="image-zoom"
         >{Math.round(view.scale * ratio * 100)}%</span

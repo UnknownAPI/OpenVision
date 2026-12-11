@@ -1,7 +1,7 @@
 {
   "format": "openvision.workflow",
   "format_version": 1,
-  "name": "Inspect a textile crop for anomalies (PaDiM-style)",
+  "name": "Inspect a textile crop for anomalies (feature statistics)",
   "description": "Anomaly inspection with a pretrained feature extractor (SqueezeNet 1.0, ImageNet weights) and persistent reference statistics fitted on good samples (padim_fit): per channel and cell |feature − mean| / (std + ε), averaged over the 512 channels into a 27 × 27 anomaly map placed over the crop in the photograph's frame, decoded with thresholds, its regions labelled and measured by the classical blob tools, and an application-defined outcome. Scores are deviations from the reference, not probabilities; an anomaly is not called a defect. The map has the model's 27 × 27 resolution: areas in the source frame are cell areas, not a source-resolution segmentation.",
   "inputs": {
     "image_path": {

@@ -150,6 +150,17 @@ impl Config {
     /// `..`, `.` or a prefix among the missing part is refused, so nothing
     /// is created outside the roots.
     pub fn writable_creating(&self, path: &str) -> Result<PathBuf, ToolError> {
+        // Checked on the path as given: Windows resolves `x/..` without
+        // `x`, so a missing folder followed by `..` would otherwise pass;
+        // `components()` drops a `.` inside a path: look at the segments.
+        if path
+            .split(['/', '\\'])
+            .any(|segment| segment == "." || segment == "..")
+        {
+            return Err(ToolError::invalid_arguments(format!(
+                "`{path}`: with `create_folders`, a path may not contain `..` or `.`"
+            )));
+        }
         let candidate = self.join(path)?;
         let Some(parent) = candidate.parent() else {
             return Err(ToolError::invalid_arguments(format!(

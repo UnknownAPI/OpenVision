@@ -417,6 +417,33 @@ subgraph leads to the node that failed. While a run executes the status
 bar shows how many nodes and iterations have run. See
 [tracing.md](tracing.md#in-the-desktop-application).
 
+## Planned: a maximised and a detached image viewer (showcase G13)
+
+**Not implemented.** At 1440 × 880 the viewer shares the window with the
+canvas, the inspector and the bottom panel, and overlays on a 1000 × 640
+board are small. The showcase cropped its screenshots through the DevTools
+protocol. Plan, in this order:
+
+1. **Maximise inside the window.** A button and a shortcut (F11 inside
+   the viewer, Escape to leave) give the viewer pane the whole window
+   below the menu. The canvas, inspector and bottom panel are hidden, not
+   unmounted, so a run, a selection and the layers carry on. The state is
+   presentation only: it is never written to the layout. The e2e scenario
+   checks that the viewer's client size equals the window's, and that
+   overlay hit-testing still maps to image coordinates (`hidpi.mjs`
+   covers the device-pixel ratios).
+2. **Detach into a second window.** A Tauri window that shows a
+   pinned image (pins exist: `model.pins`). It reads the same
+   `AppModel` through the backend's image handles, never a copy of the
+   workflow, and closes with the document. This needs a second webview,
+   events for the run and selection, and a decision on which window owns
+   the keyboard. That is an ADR before code.
+3. **Fullscreen** (operating-system fullscreen of a detached window) is
+   a flag of (2).
+
+(1) is a frontend change of a day. (2) is a design task. Neither changes
+the backend or the workflow format.
+
 ## Limitations
 
 Stated so that nothing here is mistaken for more than it is.

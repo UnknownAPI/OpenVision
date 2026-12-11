@@ -19,6 +19,12 @@ export interface LayerStyle {
   line?: LineStyle;
   /** Closed shapes are filled, translucent; a style the workflow set wins. */
   fill?: boolean;
+  /**
+   * Text is drawn: the overlay's label, label shapes and axis names (absent:
+   * yes). With many items the same label repeats on each one (showcase: 19
+   * capsules); the shapes stay.
+   */
+  labels?: boolean;
 }
 
 export interface Layer {
@@ -82,6 +88,8 @@ export interface SceneOptions {
   hiddenGroups?: readonly string[];
   /** The list item of a run value drawn emphasised on top (ADR 0059). */
   emphasis?: { key: string; item: number } | null;
+  /** Draws no text on any layer (each layer keeps its own switch). */
+  hideLabels?: boolean;
 }
 
 /** How an emphasised item is drawn: above everything, thick and amber. */
@@ -100,7 +108,8 @@ export function sceneOf(values: readonly RunValue[], layers: readonly Layer[], s
     const overlays = value.output.overlays ?? [];
     if (overlays.length === 0) return;
     const items = value.output.overlay_items;
-    scene.push({ key: value.key, path: value.path, style: { ...style, opacity: style.opacity * options.opacity }, overlays, selection, locked, items: items ?? undefined });
+    const labels = !options.hideLabels && style.labels !== false;
+    scene.push({ key: value.key, path: value.path, style: { ...style, opacity: style.opacity * options.opacity, labels }, overlays, selection, locked, items: items ?? undefined });
     const e = options.emphasis;
     if (e && e.key === value.key && items) {
       const chosen = overlays.filter((_, i) => items[i] === e.item);

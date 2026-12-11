@@ -825,6 +825,14 @@ mod tests {
         let rgb = Image::from_vec(1, 1, PixelFormat::Rgb8, vec![1, 2, 3]).unwrap();
         let error = run_node("std.image.to_gray8", &[("image", Value::Image(rgb))]).unwrap_err();
         assert_eq!(error.code.as_deref(), Some("unsupported-format"));
+        // Infinities do not move the limits; they are clamped to 0 and 255.
+        let values: [f32; 4] = [f32::NEG_INFINITY, 2.0, 4.0, f32::INFINITY];
+        let data: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let infinite = Image::from_vec(4, 1, PixelFormat::Gray32F, data).unwrap();
+        let o = run_node("std.image.to_gray8", &[("image", Value::Image(infinite))]).unwrap();
+        assert_eq!(pixels(&o).2, vec![0, 0, 255, 255]);
+        assert!(matches!(output(&o, "low"), Value::Float(l) if l == 2.0));
+        assert!(matches!(output(&o, "nan"), Value::Int(0)));
         // gray16 by its full range.
         let deep = Image::from_vec(
             2,

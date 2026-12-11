@@ -893,7 +893,7 @@ in docs/security-review.md). Before:
 | semantic segmentation | FCN ResNet-50 QDQ | cpu | 1601.9 | 931.7 | 1252.5 | 359.0 | 497.3 / 527.5 | 39.0 |
 | instance segmentation | Mask R-CNN R-50-FPN f32 | cpu | 4784.4 | 2900.4 | 3076.5 | 1544.4 | 1269.0 / 1394.6 | 65.7 |
 | text recognition | PP-OCRv5 mobile rec | cpu | 485.1 | 102.5 | 161.6 | 61.1 | 38.6 / 54.0 | 0.51 |
-| anomaly (PaDiM-style) | SqueezeNet features + Gaussian | cpu | 527.6 | 193.2 | 222.0 | 94.8 | 16.4 / 21.9 | 76.2 |
+| anomaly (feature statistics) | SqueezeNet features + diagonal Gaussian score | cpu | 527.6 | 193.2 | 222.0 | 94.8 | 16.4 / 21.9 | 76.2 |
 
 After (the figures to use):
 
@@ -908,7 +908,7 @@ After (the figures to use):
 | semantic segmentation | FCN ResNet-50 QDQ | cpu | 1047.0 | 369.4 | 388.1 | 71.3 | 255.7 / 280.9 | 31.7 |
 | instance segmentation | Mask R-CNN R-50-FPN f32 | cpu | 4849.3 | 1395.9 | 1423.3 | 113.9 | 1218.8 / 1240.2 | 58.9 |
 | text recognition | PP-OCRv5 mobile rec | cpu | 453.3 | 43.6 | 50.7 | 4.92 | 37.9 / 44.5 | 0.51 |
-| anomaly (PaDiM-style) | SqueezeNet features + Gaussian | cpu | 386.7 | 124.4 | 132.6 | 44.2 | 12.3 / 17.3 | 66.5 |
+| anomaly (feature statistics) | SqueezeNet features + diagonal Gaussian score | cpu | 386.7 | 124.4 | 132.6 | 44.2 | 12.3 / 17.3 | 66.5 |
 
 - **Quantised models were measured, not assumed faster.** Here they are:
   SqueezeNet int8 inference 6.8 ms against 12.4 ms, SSD int8 32.6 against
@@ -942,3 +942,41 @@ of JSON; Mask R-CNN (170 MB) 624 ms, ≥ 179 MiB, 28 KB. The JSON is bounded
 read once because inspection verifies the recorded SHA-256; memory is
 therefore about the model's size. Tensor windows stay bounded at 4096
 elements whatever the tensor (ADR 0056).
+
+## Corrective work of the real-world showcase: before and after (M6.5)
+
+The corrections D1 (cell outlines of thin components) and D4 (find-tool
+plausibility checks) are in the inner loop of segmentation and
+measurement. To measure what they cost, `ov bench --iterations 300 --json`
+(release, default features, diagnostics as in the workflow) was run at
+4e099e2 (before the corrective work) and at 94abdf4 (after D1–D6, G1, G2,
+G6, G8, G12). The binaries were built side by side and run in alternation,
+two rounds each; the table keeps the lower median of the two rounds.
+Machine: Windows 11, Intel Core Ultra 7 356H, 31 GiB, 2026-12-11.
+
+| Workflow | Node | Before (ms) | After (ms) | Change |
+| --- | --- | --- | --- | --- |
+| edge_localization | total | 27.833 | 27.563 | −1.0 % |
+| | `std.pattern.find_shape` | 27.117 | 26.895 | |
+| industrial_inspection | total | 21.375 | 21.410 | +0.2 % |
+| | `std.find.line` (top / bottom) | 0.326 / 0.340 | 0.331 / 0.342 | |
+| | `std.find.circle` | 0.160 | 0.163 | |
+| multi_component | total | 1.417 | 1.405 | −0.8 % |
+| | `std.segment.blobs` | 0.446 | 0.451 | |
+| precision_measurement | total | 1.188 | 1.181 | −0.6 % |
+| | `std.find.circle` | 0.216 | 0.231 | |
+| | `std.find.rectangle` | 0.654 | 0.647 | |
+
+Every difference is within the spread between rounds (about ±2 %): the
+corrections cost nothing measurable on these workflows. Their images have
+no one-pixel structures, so the cell-outline tracer of D1 rarely runs.
+On masks that consist mostly of thin lines it does more work than the old
+walk; that case is not benchmarked here. `component_inspection` is left
+out: without inputs it stops at its first node (0.02 ms), and that
+measures nothing.
+
+G11 (an opened model resource kept across runs of one process) was
+measured by the showcase on its hybrid workflow, not here.
+`ai.model.open` takes 0.55–1.8 ms warm, against 21–23 ms when it was
+reopened on every run (showcase `reports/verification`, commit 27cb92d of
+the showcase branch).

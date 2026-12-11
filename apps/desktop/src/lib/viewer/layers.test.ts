@@ -3,7 +3,7 @@ import type { Overlay } from '$lib/bindings/Overlay';
 import type { OutputView } from '$lib/bindings/OutputView';
 import { PALETTE, SELECTION_STYLE, filterLayers, groupsOf, hitScene, moveLayer, newLayer, pickLayers, sceneOf, shapeDistance, type Layer } from './layers';
 import type { RunValue } from './overlays';
-import { dashes } from './draw';
+import { dashes, drawOverlay } from './draw';
 
 const overlay = (shapes: Overlay['shapes']): Overlay => ({ frame: 'camera', shapes });
 const value = (path: string, port: string, overlays: Overlay[]): RunValue => ({
@@ -36,7 +36,7 @@ describe('overlay layers', () => {
     const scene = sceneOf([circle, box, plain], layers, 'find', { hidden: false, opacity: 0.5 });
     expect(scene.map((l) => [l.key, l.selection, l.style])).toEqual([
       // Hidden layers stay hidden even when their node is selected.
-      [box.key, false, { color: '#f00', width: 3, opacity: 0.25 }],
+      [box.key, false, { color: '#f00', width: 3, opacity: 0.25, labels: true }],
     ]);
     const selected = sceneOf([circle, box, plain], [layers[0]!], 'find', { hidden: false, opacity: 1 });
     expect(selected.map((l) => [l.key, l.selection, l.style.color])).toEqual([
@@ -44,6 +44,39 @@ describe('overlay layers', () => {
       [circle.key, true, SELECTION_STYLE.color],
     ]);
     expect(sceneOf([circle, box], layers, 'find', { hidden: true, opacity: 1 })).toEqual([]);
+  });
+
+  it('draws the shapes without text when labels are switched off, per layer or for all', () => {
+    const labelled: Overlay = {
+      frame: 'camera',
+      style: { label: 'capsule' } as Overlay['style'],
+      shapes: [
+        { kind: 'circle', x: 5, y: 5, radius: 2 },
+        { kind: 'label', x: 1, y: 1, text: 'ok' },
+      ],
+    };
+    const item = value('caps', 'value', [labelled]);
+    const layer: Layer = { key: item.key, visible: true, style: { color: '#f00', width: 1, opacity: 1 }, group: '', locked: false };
+    const styleOf = (layers: Layer[], hideLabels?: boolean) => sceneOf([item], layers, null, { hidden: false, opacity: 1, hideLabels })[0]!.style;
+    expect(styleOf([layer]).labels).toBe(true);
+    expect(styleOf([{ ...layer, style: { ...layer.style, labels: false } }]).labels).toBe(false);
+    expect(styleOf([layer], true).labels).toBe(false);
+    // What reaches the canvas: strokes always, text only with labels.
+    const texts: string[] = [];
+    let strokes = 0;
+    const context = new Proxy(
+      {},
+      {
+        get: (_, name) =>
+          name === 'fillText' ? (t: string) => texts.push(t) : name === 'stroke' ? () => strokes++ : () => undefined,
+        set: () => true,
+      },
+    ) as unknown as CanvasRenderingContext2D;
+    drawOverlay(context, labelled, identity, 1, 100, styleOf([layer]), false);
+    expect([texts.sort(), strokes]).toEqual([['capsule', 'ok'], 1]);
+    texts.length = 0;
+    drawOverlay(context, labelled, identity, 1, 100, styleOf([layer], true), false);
+    expect([texts, strokes]).toEqual([[], 2]);
   });
 
   it('measures how far a point is from each kind of shape', () => {
