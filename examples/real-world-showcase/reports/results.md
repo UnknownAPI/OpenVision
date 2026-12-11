@@ -122,6 +122,13 @@ part count 22 ms. Cold `ov run` per image: 315 ms, 314 ms, 539 ms, 130 ms,
 every run (`model` ≈ 21–23 ms): opening is not cached across runs of the
 same process.
 
+## Memory
+
+Peak working set of one cold `ov run` process (polled every 10 ms, so a
+lower bound; [results/memory.json](results/memory.json)): hybrid 172 MiB
+(ONNX Runtime and the 384 × 55 × 55 statistics), identification 79 MiB,
+classical PCB 42 MiB, capsules 47 MiB, surface 28 MiB.
+
 ## Reproducibility notes
 
 - All runs use the deterministic profiles in `cache/visa/extracted/<category>/*.ovdata.json`

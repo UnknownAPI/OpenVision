@@ -52,7 +52,7 @@ Statuses: **Done**, **Partial**, **Blocked**, **Unavailable**, **N/A**
 | 44 | Debugging exercise | Done | [../tutorials/debugging.md](../tutorials/debugging.md) |
 | 45 | Numerical and evaluation metrics | Done | AUROC, F1, FA/FR, balanced accuracy, Dice/IoU, read rates ([results.md](results.md)) |
 | 46 | Classical vs AI compared | Done | [results.md](results.md): PCB1 classical / AI / hybrid / orientation baseline; macaroni1 and candle classical vs AI |
-| 47 | Performance benchmarks | Done | [results/benchmarks.json](results/benchmarks.json); memory not measured (see final report) |
+| 47 | Performance benchmarks | Done | [results/benchmarks.json](results/benchmarks.json), [results/memory.json](results/memory.json) |
 | 48 | Feature-coverage matrix | Done | [feature-coverage.md](feature-coverage.md), [feature-coverage.json](feature-coverage.json) |
 | 49 | Usability and correctness findings | Done | [platform-assessment.md](platform-assessment.md): 6 defects, 13 gaps, usability findings, priorities |
 | 50 | Workflows, docs, tests committed and pushed | Done | Branch `claude/real-world-industrial-showcase`; remote head checked against `git rev-parse HEAD` after each push |

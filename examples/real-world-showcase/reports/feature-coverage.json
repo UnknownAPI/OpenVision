@@ -535,8 +535,8 @@
     "subgraph_ids": 17,
     "features": 55,
     "by_status": {
-      "done": 46,
-      "partial": 6,
+      "done": 47,
+      "partial": 5,
       "unavailable": 3
     }
   },
@@ -922,9 +922,9 @@
     {
       "family": "Performance",
       "feature": "Memory measurements",
-      "status": "partial",
-      "evidence": "not measured by the showcase scripts",
-      "note": "the repository's measure-desktop scenario measures memory; not run on showcase workflows"
+      "status": "done",
+      "evidence": "reports/results/memory.json: peak working set per cold ov run (hybrid 172 MiB, OCR 79 MiB, PCB 42 MiB, capsules 47 MiB, surface 28 MiB)",
+      "note": "desktop memory not measured on showcase workflows"
     }
   ]
 }

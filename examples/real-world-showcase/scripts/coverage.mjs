@@ -87,7 +87,7 @@ const features = [
   F("Tools", "Desktop editor: open, run, dataset, viewer, overlays", "done", "reports/media/*.png (real application, debug build with OpenCV and ONNX Runtime)"),
   F("Tools", "Debugger (pause, step) on a showcase workflow", "partial", "tutorials/debugging.md uses `ov run --trace debug`", "the desktop debugger was not driven by the screenshot script"),
   F("Performance", "Benchmarks (warm, cold)", "done", "reports/results/benchmarks.json"),
-  F("Performance", "Memory measurements", "partial", "not measured by the showcase scripts", "the repository's measure-desktop scenario measures memory; not run on showcase workflows"),
+  F("Performance", "Memory measurements", "done", "reports/results/memory.json: peak working set per cold ov run (hybrid 172 MiB, OCR 79 MiB, PCB 42 MiB, capsules 47 MiB, surface 28 MiB)", "desktop memory not measured on showcase workflows"),
 ];
 const doc = {
   generated_by: "scripts/coverage.mjs",
