@@ -1,0 +1,54 @@
+{
+  "dataset": "VisA (Visual Anomaly)",
+  "version": "VisA_20220922",
+  "authors": "Yang Zou, Jongheon Jeong, Latha Pemula, Dongqing Zhang, Onkar Dabeer (Amazon)",
+  "homepage": "https://github.com/amazon-science/spot-diff",
+  "registry": "https://registry.opendata.aws/visa/",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "license_checked": "2026-12-11: CC BY 4.0 in the AWS Open Data registry entry (open-data-registry datasets/visa.yaml) and in the License section of the spot-diff README; the repository's LICENSE file (Apache-2.0) covers its code.",
+  "attribution": "VisA dataset by Zou et al. (Amazon), CC BY 4.0. Images are shown unmodified except where a figure says it is cropped or overlaid.",
+  "citation": "Zou, Yang, Jongheon Jeong, Latha Pemula, Dongqing Zhang, and Onkar Dabeer. \"SPot-the-Difference Self-Supervised Pre-training for Anomaly Detection and Segmentation.\" ECCV 2022 (arXiv:2207.14315).",
+  "archive": {
+    "name": "VisA_20220922.tar",
+    "url": "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar",
+    "size": 1929840640,
+    "s3_etag": "05c830591a1172938cb714895c9e0cfb-113",
+    "s3_etag_note": "a multipart ETag, not a content hash; the server publishes no checksum",
+    "sha256": "2eb8690c803ab37de0324772964100169ec8ba1fa3f7e94291c9ca673f40f362",
+    "sha256_note": "recorded locally at the first download (see README); fetch fails if it is set and differs"
+  },
+  "split": {
+    "name": "1cls.csv",
+    "url": "https://raw.githubusercontent.com/amazon-science/spot-diff/2a692ab575001cbde74d402d897a7286086c6199/split_csv/1cls.csv",
+    "commit": "2a692ab575001cbde74d402d897a7286086c6199",
+    "sha256": "a48557e6033318cb90556f706196bc9d247a776a23ea51aecee5a80dd0332995",
+    "meaning": "the authors' one-class split: 'train' holds only normal images, 'test' normal and anomalous ones"
+  },
+  "categories": [
+    { "id": "pcb1", "name": "PCB1", "selected": true, "extracted_bytes_estimate": 180000000, "train_normal": 904, "test_normal": 100, "test_anomaly": 100 },
+    { "id": "capsules", "name": "Capsules", "selected": true, "extracted_bytes_estimate": 120000000, "train_normal": 542, "test_normal": 60, "test_anomaly": 100 },
+    { "id": "candle", "name": "Candles", "selected": true, "extracted_bytes_estimate": 170000000, "train_normal": 900, "test_normal": 100, "test_anomaly": 100 },
+    { "id": "macaroni1", "name": "Macaroni1", "selected": true, "extracted_bytes_estimate": 120000000, "train_normal": 900, "test_normal": 100, "test_anomaly": 100 },
+    { "id": "pcb2", "name": "PCB2", "selected": false, "extracted_bytes_estimate": 180000000 },
+    { "id": "pcb3", "name": "PCB3", "selected": false, "extracted_bytes_estimate": 180000000 },
+    { "id": "pcb4", "name": "PCB4", "selected": false, "extracted_bytes_estimate": 180000000 },
+    { "id": "macaroni2", "name": "Macaroni2", "selected": false, "extracted_bytes_estimate": 120000000 },
+    { "id": "cashew", "name": "Cashew", "selected": false, "extracted_bytes_estimate": 120000000 },
+    { "id": "chewinggum", "name": "Chewing gum", "selected": false, "extracted_bytes_estimate": 120000000 },
+    { "id": "fryum", "name": "Fryum", "selected": false, "extracted_bytes_estimate": 120000000 },
+    { "id": "pipe_fryum", "name": "Pipe fryum", "selected": false, "extracted_bytes_estimate": 120000000 }
+  ],
+  "profiles": [
+    { "id": "references", "name": "References", "seed": "references", "from": "train normal", "normal": 100,
+      "description": "Known-good images of the official training split, used to build references (golden images, statistics). Never evaluated." },
+    { "id": "tuning", "name": "Tuning", "seed": "tuning", "from": "train normal + test anomaly", "normal": 10, "anomaly": 10,
+      "description": "Images used to choose parameters: normal ones from the training split (not references), anomalous ones from the test split, which are then excluded from every evaluation profile." },
+    { "id": "quick", "name": "Quick start", "seed": "evaluation", "from": "test minus tuning", "normal": 10, "anomaly": 10,
+      "description": "The first 10 normal and 10 anomalous test images in the evaluation order: a subset of the evaluation profile for demonstrations." },
+    { "id": "evaluation", "name": "Evaluation", "seed": "evaluation", "from": "test minus tuning", "normal": 50, "anomaly": 50,
+      "description": "50 normal and 50 anomalous test images (all normal ones where the category has fewer), never used for tuning." },
+    { "id": "extended", "name": "Extended", "seed": "evaluation", "from": "test minus tuning", "normal": "all", "anomaly": "all",
+      "description": "Every test image of the category except the tuning ones." }
+  ]
+}

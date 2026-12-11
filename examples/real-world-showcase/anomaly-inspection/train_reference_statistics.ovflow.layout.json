@@ -1,0 +1,141 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "model": {
+      "x": 0,
+      "y": 0
+    },
+    "each": {
+      "x": 320,
+      "y": 0
+    },
+    "samples": {
+      "x": 640,
+      "y": 0
+    },
+    "mean": {
+      "x": 960,
+      "y": 0
+    },
+    "std": {
+      "x": 960,
+      "y": 170
+    },
+    "count": {
+      "x": 960,
+      "y": 340
+    }
+  },
+  "comments": {
+    "n1": {
+      "text": "The normal distribution is built from the official TRAINING split only (references profile). Evaluation images never enter it.",
+      "x": 0,
+      "y": -160,
+      "width": 420,
+      "color": "#fde68a"
+    }
+  },
+  "subgraphs": {
+    "extract_features": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "prepare": {
+          "x": 0,
+          "y": 0
+        },
+        "infer": {
+          "x": 0,
+          "y": 170
+        },
+        "fire3": {
+          "x": 320,
+          "y": 0
+        },
+        "fire5": {
+          "x": 320,
+          "y": 170
+        },
+        "fire3_even_rows": {
+          "x": 640,
+          "y": 0
+        },
+        "fire3_even": {
+          "x": 640,
+          "y": 170
+        },
+        "fire3_blocks": {
+          "x": 640,
+          "y": 340
+        },
+        "fire3_pooled": {
+          "x": 640,
+          "y": 510
+        },
+        "pair": {
+          "x": 960,
+          "y": 0
+        },
+        "pair2": {
+          "x": 960,
+          "y": 170
+        },
+        "features": {
+          "x": 960,
+          "y": 340
+        }
+      },
+      "groups": {
+        "g_infer": {
+          "label": "Model-specific preprocessing and inference",
+          "nodes": [
+            "prepare",
+            "infer"
+          ],
+          "color": "#3b82f6"
+        },
+        "g_pool": {
+          "label": "Two scales on one 55 × 55 grid",
+          "nodes": [
+            "fire3",
+            "fire5",
+            "fire3_even_rows",
+            "fire3_even",
+            "fire3_blocks",
+            "fire3_pooled",
+            "pair",
+            "pair2",
+            "features"
+          ],
+          "color": "#8b5cf6"
+        }
+      }
+    },
+    "describe_reference": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "load": {
+          "x": 0,
+          "y": 0
+        },
+        "features": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    }
+  }
+}

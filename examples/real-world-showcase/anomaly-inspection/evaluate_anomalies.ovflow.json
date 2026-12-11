@@ -1,0 +1,937 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Anomaly inspection — evaluation against ground truth",
+  "description": "The inspection of inspect_anomalies.ovflow.json, unchanged, followed by an evaluation that compares its predicted mask with the dataset's ground-truth mask. Ground truth enters only the evaluation nodes (gt_*); nothing the inspection decides depends on it. Use for metrics, never on a line.",
+  "inputs": {
+    "epsilon": {
+      "type": "core.float",
+      "description": "Added to every reference deviation; keeps cells whose features never vary from dominating.",
+      "default": 1
+    },
+    "ground_truth_path": {
+      "type": "core.string",
+      "description": "The VisA mask of this image; empty for a normal image (no defect pixels).",
+      "default": ""
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "The image to inspect.",
+      "default": ""
+    },
+    "image_threshold": {
+      "type": "core.float",
+      "description": "Image score (maximum cell value) from which the image is anomalous; chosen on the tuning profile.",
+      "default": 10
+    },
+    "mean_path": {
+      "type": "core.string",
+      "description": "Reference means (tensor resource).",
+      "default": ""
+    },
+    "min_region_area": {
+      "type": "core.float",
+      "description": "Smallest anomalous region, in source pixels², that is reported.",
+      "default": 400
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The feature extractor's model resource.",
+      "default": "../cache/models/squeezenet_features/1.0.0/squeezenet_features.ovmodel.json"
+    },
+    "model_sha256": {
+      "type": "core.string",
+      "description": "Pinned checksum of the model file.",
+      "default": ""
+    },
+    "pixel_threshold": {
+      "type": "core.float",
+      "description": "Cell value from which a cell belongs to an anomalous region.",
+      "default": 10
+    },
+    "review_band": {
+      "type": "core.float",
+      "description": "Scores within this factor below the image threshold go to manual review (illustrative policy).",
+      "default": 0.85
+    },
+    "std_path": {
+      "type": "core.string",
+      "description": "Reference deviations (tensor resource).",
+      "default": ""
+    }
+  },
+  "outputs": {
+    "anomalous": {
+      "type": "core.bool",
+      "description": "Decision.",
+      "source": {
+        "node": "decode",
+        "port": "anomalous"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "Outcome of the inspection.",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "predicted_pixels": {
+      "type": "core.int",
+      "description": "Predicted defect pixels.",
+      "source": {
+        "node": "gt_pred",
+        "port": "count"
+      }
+    },
+    "score": {
+      "type": "core.float",
+      "description": "Image score.",
+      "source": {
+        "node": "decode",
+        "port": "raw_score"
+      }
+    },
+    "total_pixels": {
+      "type": "core.int",
+      "description": "Pixels in the image.",
+      "source": {
+        "node": "gt_true",
+        "port": "total"
+      }
+    },
+    "true_positive_pixels": {
+      "type": "core.int",
+      "description": "Predicted and true defect pixels (source resolution).",
+      "source": {
+        "node": "gt_tp",
+        "port": "count"
+      }
+    },
+    "truth_pixels": {
+      "type": "core.int",
+      "description": "Ground-truth defect pixels.",
+      "source": {
+        "node": "gt_true",
+        "port": "count"
+      }
+    }
+  },
+  "subgraphs": {
+    "anomaly_map": {
+      "name": "Anomaly map",
+      "description": "Mean squared standard score of the 384 features per cell: a diagonal Mahalanobis distance against the reference statistics.",
+      "inputs": {
+        "epsilon": {
+          "type": "core.float",
+          "description": "Added to every deviation."
+        },
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55]"
+        },
+        "mean": {
+          "type": "core.tensor",
+          "description": "Reference means."
+        },
+        "std": {
+          "type": "core.tensor",
+          "description": "Reference deviations."
+        }
+      },
+      "outputs": {
+        "map": {
+          "type": "core.tensor",
+          "description": "[55, 55] mean squared z-score per cell.",
+          "source": {
+            "node": "per_cell",
+            "port": "tensor"
+          }
+        }
+      },
+      "nodes": {
+        "per_cell": {
+          "type": "std.tensor.reduce",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "z2",
+                "port": "tensor"
+              }
+            },
+            "reduction": {
+              "const": "mean"
+            },
+            "axes": {
+              "const": [
+                0,
+                1
+              ]
+            }
+          }
+        },
+        "z": {
+          "type": "ai.anomaly.standard_score",
+          "type_version": 1,
+          "inputs": {
+            "features": {
+              "input": "features"
+            },
+            "mean": {
+              "input": "mean"
+            },
+            "std": {
+              "input": "std"
+            },
+            "epsilon": {
+              "input": "epsilon"
+            }
+          }
+        },
+        "z2": {
+          "type": "std.tensor.elementwise",
+          "type_version": 1,
+          "inputs": {
+            "operation": {
+              "const": "multiply"
+            },
+            "a": {
+              "connection": {
+                "node": "z",
+                "port": "scores"
+              }
+            },
+            "b": {
+              "connection": {
+                "node": "z",
+                "port": "scores"
+              }
+            }
+          }
+        }
+      }
+    },
+    "extract_features": {
+      "name": "Extract features",
+      "description": "Model preprocessing, inference and the pooling of two intermediate feature maps onto one grid.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "The image to describe (any size; the model resource resizes it)."
+        },
+        "model": {
+          "type": "ai.model",
+          "description": "The feature extractor."
+        }
+      },
+      "outputs": {
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55] features per cell.",
+          "source": {
+            "node": "features",
+            "port": "tensor"
+          }
+        },
+        "model_view": {
+          "type": "core.image",
+          "description": "What the model sees, placed in the source frame (the reference for decoded maps).",
+          "source": {
+            "node": "prepare",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "features": {
+          "type": "std.tensor.concatenate",
+          "type_version": 1,
+          "inputs": {
+            "tensors": {
+              "connection": {
+                "node": "pair2",
+                "port": "result"
+              }
+            },
+            "axis": {
+              "const": 1
+            }
+          }
+        },
+        "fire3": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire3/concat_1"
+            }
+          }
+        },
+        "fire3_blocks": {
+          "type": "std.tensor.reshape",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_even",
+                "port": "tensor"
+              }
+            },
+            "shape": {
+              "const": [
+                1,
+                128,
+                55,
+                2,
+                55,
+                2
+              ]
+            }
+          }
+        },
+        "fire3_even": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_even_rows",
+                "port": "tensor"
+              }
+            },
+            "axis": {
+              "const": 3
+            },
+            "start": {
+              "const": 0
+            },
+            "end": {
+              "const": 110
+            }
+          }
+        },
+        "fire3_even_rows": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3",
+                "port": "tensor"
+              }
+            },
+            "axis": {
+              "const": 2
+            },
+            "start": {
+              "const": 0
+            },
+            "end": {
+              "const": 110
+            }
+          }
+        },
+        "fire3_pooled": {
+          "type": "std.tensor.reduce",
+          "type_version": 1,
+          "inputs": {
+            "tensor": {
+              "connection": {
+                "node": "fire3_blocks",
+                "port": "tensor"
+              }
+            },
+            "reduction": {
+              "const": "mean"
+            },
+            "axes": {
+              "const": [
+                3,
+                5
+              ]
+            }
+          }
+        },
+        "fire5": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire5/concat_1"
+            }
+          }
+        },
+        "infer": {
+          "type": "ai.infer",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "inputs": {
+              "connection": {
+                "node": "prepare",
+                "port": "inputs"
+              }
+            },
+            "backend": {
+              "const": "openvision.onnx"
+            }
+          }
+        },
+        "pair": {
+          "type": "std.list.single",
+          "type_version": 1,
+          "inputs": {
+            "item": {
+              "connection": {
+                "node": "fire3_pooled",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "pair2": {
+          "type": "std.list.append",
+          "type_version": 1,
+          "inputs": {
+            "list": {
+              "connection": {
+                "node": "pair",
+                "port": "list"
+              }
+            },
+            "item": {
+              "connection": {
+                "node": "fire5",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "prepare": {
+          "type": "ai.preprocess",
+          "type_version": 1,
+          "inputs": {
+            "model": {
+              "input": "model"
+            },
+            "image": {
+              "input": "image"
+            }
+          }
+        }
+      }
+    },
+    "load_truth": {
+      "name": "Load ground truth",
+      "description": "The dataset's mask, binarised (VisA masks hold class ids > 0 for defects).",
+      "inputs": {
+        "like": {
+          "type": "core.image",
+          "description": ""
+        },
+        "path": {
+          "type": "core.string",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "mask": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "binary",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "binary": {
+          "type": "std.image.threshold",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "gray",
+                "port": "image"
+              }
+            },
+            "threshold": {
+              "const": 0
+            }
+          }
+        },
+        "gray": {
+          "type": "std.image.to_grayscale",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "mask",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "mask": {
+          "type": "std.image.load",
+          "type_version": 1,
+          "inputs": {
+            "path": {
+              "input": "path"
+            }
+          }
+        }
+      }
+    },
+    "no_truth": {
+      "name": "No ground truth",
+      "description": "A normal image: an empty mask of the image's size.",
+      "inputs": {
+        "like": {
+          "type": "core.image",
+          "description": ""
+        },
+        "path": {
+          "type": "core.string",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "mask": {
+          "type": "core.image",
+          "description": "",
+          "source": {
+            "node": "empty",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "empty": {
+          "type": "std.image.threshold",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "gray",
+                "port": "image"
+              }
+            },
+            "threshold": {
+              "const": 255
+            }
+          }
+        },
+        "gray": {
+          "type": "std.image.to_grayscale",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "like"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "decode": {
+      "type": "ai.anomaly.decode",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "scores",
+            "port": "map"
+          }
+        },
+        "normalization": {
+          "const": "none"
+        },
+        "pixel_threshold": {
+          "input": "pixel_threshold"
+        },
+        "image_threshold": {
+          "input": "image_threshold"
+        },
+        "image_score": {
+          "const": "max"
+        },
+        "reference": {
+          "connection": {
+            "node": "features",
+            "port": "model_view"
+          }
+        }
+      }
+    },
+    "features": {
+      "call": "extract_features",
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "gt": {
+      "if": {
+        "then": "load_truth",
+        "else": "no_truth"
+      },
+      "inputs": {
+        "condition": {
+          "expression": "@ground_truth_path != \"\""
+        },
+        "path": {
+          "input": "ground_truth_path"
+        },
+        "like": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "gt_and": {
+      "type": "opencv.core.bitwise_and",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "pred_source",
+            "port": "result"
+          }
+        },
+        "other": {
+          "connection": {
+            "node": "gt",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "gt_pred": {
+      "type": "std.image.count_nonzero",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "pred_source",
+            "port": "result"
+          }
+        }
+      }
+    },
+    "gt_tp": {
+      "type": "std.image.count_nonzero",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gt_and",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "gt_true": {
+      "type": "std.image.count_nonzero",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gt",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "heatmap": {
+      "type": "std.draw.heatmap",
+      "type_version": 1,
+      "inputs": {
+        "field": {
+          "connection": {
+            "node": "decode",
+            "port": "map"
+          }
+        },
+        "map": {
+          "const": "heat"
+        },
+        "opacity": {
+          "const": 0.55
+        },
+        "auto_range": {
+          "const": false
+        },
+        "min": {
+          "const": 0
+        },
+        "max": {
+          "expression": "@image_threshold * 2.0"
+        }
+      }
+    },
+    "labels": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "map_source",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "map_source": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "decode",
+            "port": "mask"
+          }
+        },
+        "width": {
+          "expression": "$source_size.shape[1]"
+        },
+        "height": {
+          "expression": "$source_size.shape[0]"
+        },
+        "interpolation": {
+          "const": "nearest"
+        }
+      }
+    },
+    "mean": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "mean_path"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "version": {
+          "const": "1.0.0"
+        },
+        "sha256": {
+          "input": "model_sha256"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $decode.anomalous then \"bad\" else if $decode.raw_score >= @image_threshold * @review_band then \"manual_review\" else \"good\""
+        }
+      }
+    },
+    "outlines": {
+      "type": "std.draw",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "regions",
+            "port": "blobs"
+          }
+        },
+        "color": {
+          "const": "#ef4444"
+        },
+        "label": {
+          "const": "anomalous region"
+        }
+      }
+    },
+    "pred_source": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "map_source",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "regions": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "labels",
+            "port": "labels"
+          }
+        },
+        "order": {
+          "const": "area_descending"
+        },
+        "min_area": {
+          "input": "min_region_area"
+        }
+      }
+    },
+    "scores": {
+      "call": "anomaly_map",
+      "inputs": {
+        "features": {
+          "connection": {
+            "node": "features",
+            "port": "features"
+          }
+        },
+        "mean": {
+          "connection": {
+            "node": "mean",
+            "port": "tensor"
+          }
+        },
+        "std": {
+          "connection": {
+            "node": "std",
+            "port": "tensor"
+          }
+        },
+        "epsilon": {
+          "input": "epsilon"
+        }
+      }
+    },
+    "source_pixels": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "hwc"
+        }
+      }
+    },
+    "source_size": {
+      "type": "std.tensor.shape",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "source_pixels",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "std": {
+      "type": "core.tensor.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "std_path"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.anomaly.decode",
+        "ai.anomaly.standard_score",
+        "ai.infer",
+        "ai.model.open",
+        "ai.preprocess",
+        "ai.tensor_map.get"
+      ]
+    },
+    "openvision.core": {
+      "version": "0.11.0",
+      "node_types": [
+        "core.tensor.load"
+      ]
+    },
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.core.bitwise_and"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.draw",
+        "std.draw.heatmap",
+        "std.image.count_nonzero",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.threshold",
+        "std.image.to_grayscale",
+        "std.list.append",
+        "std.list.single",
+        "std.segment.blobs",
+        "std.segment.label",
+        "std.tensor.concatenate",
+        "std.tensor.elementwise",
+        "std.tensor.from_image",
+        "std.tensor.reduce",
+        "std.tensor.reshape",
+        "std.tensor.shape",
+        "std.tensor.slice",
+        "std.value.identity"
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+[
+  { "id": "good", "name": "Good", "description": "Nothing found: the part passes.", "color": "#22c55e", "order": 0, "severity": 0, "routing": "line", "acceptance": "accept" },
+  { "id": "to_clean", "name": "To clean", "description": "Illustrative policy: only small, faint surface findings; clean and inspect again. VisA has no such label.", "color": "#eab308", "order": 1, "severity": 1, "routing": "cleaning", "acceptance": "rework" },
+  { "id": "manual_review", "name": "Manual review", "description": "Illustrative policy: evidence near a threshold; a person decides. VisA has no such label.", "color": "#a855f7", "order": 2, "severity": 2, "routing": "review", "acceptance": "review" },
+  { "id": "unknown", "name": "Unknown", "description": "The inspection ran but could not judge the part (e.g. not localized): not a failed run.", "color": "#64748b", "order": 3, "severity": 3, "routing": "review", "acceptance": "undecided" },
+  { "id": "bad", "name": "Bad", "description": "A finding beyond tolerance: reject.", "color": "#ef4444", "order": 4, "severity": 4, "routing": "scrap", "acceptance": "reject" }
+]

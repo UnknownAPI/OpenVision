@@ -1,0 +1,234 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "model": {
+      "x": 0,
+      "y": 170
+    },
+    "mean": {
+      "x": 0,
+      "y": 340
+    },
+    "std": {
+      "x": 0,
+      "y": 510
+    },
+    "features": {
+      "x": 320,
+      "y": 0
+    },
+    "scores": {
+      "x": 320,
+      "y": 170
+    },
+    "decode": {
+      "x": 640,
+      "y": 0
+    },
+    "source_pixels": {
+      "x": 640,
+      "y": 170
+    },
+    "source_size": {
+      "x": 640,
+      "y": 340
+    },
+    "map_source": {
+      "x": 640,
+      "y": 510
+    },
+    "labels": {
+      "x": 960,
+      "y": 0
+    },
+    "regions": {
+      "x": 960,
+      "y": 170
+    },
+    "heatmap": {
+      "x": 1280,
+      "y": 0
+    },
+    "outlines": {
+      "x": 1280,
+      "y": 170
+    },
+    "outcome": {
+      "x": 1280,
+      "y": 340
+    },
+    "pred_source": {
+      "x": 1600,
+      "y": 0
+    },
+    "gt": {
+      "x": 1600,
+      "y": 170
+    },
+    "gt_and": {
+      "x": 1920,
+      "y": 0
+    },
+    "gt_tp": {
+      "x": 1920,
+      "y": 170
+    },
+    "gt_pred": {
+      "x": 1920,
+      "y": 340
+    },
+    "gt_true": {
+      "x": 1920,
+      "y": 510
+    }
+  },
+  "subgraphs": {
+    "extract_features": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "prepare": {
+          "x": 0,
+          "y": 0
+        },
+        "infer": {
+          "x": 0,
+          "y": 170
+        },
+        "fire3": {
+          "x": 320,
+          "y": 0
+        },
+        "fire5": {
+          "x": 320,
+          "y": 170
+        },
+        "fire3_even_rows": {
+          "x": 640,
+          "y": 0
+        },
+        "fire3_even": {
+          "x": 640,
+          "y": 170
+        },
+        "fire3_blocks": {
+          "x": 640,
+          "y": 340
+        },
+        "fire3_pooled": {
+          "x": 640,
+          "y": 510
+        },
+        "pair": {
+          "x": 960,
+          "y": 0
+        },
+        "pair2": {
+          "x": 960,
+          "y": 170
+        },
+        "features": {
+          "x": 960,
+          "y": 340
+        }
+      },
+      "groups": {
+        "g_infer": {
+          "label": "Model-specific preprocessing and inference",
+          "nodes": [
+            "prepare",
+            "infer"
+          ],
+          "color": "#3b82f6"
+        },
+        "g_pool": {
+          "label": "Two scales on one 55 × 55 grid",
+          "nodes": [
+            "fire3",
+            "fire5",
+            "fire3_even_rows",
+            "fire3_even",
+            "fire3_blocks",
+            "fire3_pooled",
+            "pair",
+            "pair2",
+            "features"
+          ],
+          "color": "#8b5cf6"
+        }
+      }
+    },
+    "anomaly_map": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "z": {
+          "x": 0,
+          "y": 0
+        },
+        "z2": {
+          "x": 0,
+          "y": 170
+        },
+        "per_cell": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    },
+    "load_truth": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "mask": {
+          "x": 0,
+          "y": 0
+        },
+        "gray": {
+          "x": 0,
+          "y": 170
+        },
+        "binary": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    },
+    "no_truth": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "gray": {
+          "x": 0,
+          "y": 0
+        },
+        "empty": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    }
+  }
+}
