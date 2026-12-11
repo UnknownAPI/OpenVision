@@ -1,0 +1,125 @@
+{
+  "generated_by": "scripts/verify-batch-mcp.mjs",
+  "server": "C:/Users/birli/Documents/rust/OpenVision-verify/target/release/ov-mcp.exe",
+  "steps": [
+    {
+      "name": "run_batch with tuned inputs (macaroni1 quick)",
+      "ok": true,
+      "value": {
+        "inputs": {
+          "edge_margin": 12,
+          "reject_area": 100,
+          "review_area": 60,
+          "tolerance": 20
+        },
+        "counts": {
+          "accepted": 0,
+          "by_outcome": {
+            "bad": 7,
+            "good": 11,
+            "manual_review": 2
+          },
+          "cancelled": 0,
+          "classified": 20,
+          "invalid": 0,
+          "rejected": 0
+        },
+        "by_expected": {
+          "defective": {
+            "bad": 5,
+            "good": 5
+          },
+          "good": {
+            "bad": 2,
+            "good": 6,
+            "manual_review": 2
+          }
+        },
+        "agreement": {
+          "defective_accepted": 5,
+          "defective_rejected": 5,
+          "good_accepted": 6,
+          "good_rejected": 2
+        }
+      }
+    },
+    {
+      "name": "run_batch with the defaults (same profile, for contrast)",
+      "ok": true,
+      "value": {
+        "counts": {
+          "accepted": 0,
+          "by_outcome": {
+            "bad": 16,
+            "good": 1,
+            "manual_review": 3
+          },
+          "cancelled": 0,
+          "classified": 20,
+          "invalid": 0,
+          "rejected": 0
+        },
+        "by_expected": {
+          "defective": {
+            "bad": 9,
+            "good": 1
+          },
+          "good": {
+            "bad": 7,
+            "manual_review": 3
+          }
+        },
+        "agreement": {
+          "defective_accepted": 1,
+          "defective_rejected": 9,
+          "good_accepted": 0,
+          "good_rejected": 7
+        }
+      }
+    },
+    {
+      "name": "run_batch overriding the sample input (expect a refusal)",
+      "ok": false,
+      "value": {
+        "code": "run-input",
+        "message": "run input `image_path`: a batch gives this input each sample's path; it cannot be overridden"
+      }
+    },
+    {
+      "name": "run_batch hybrid agreement (pcb1 quick)",
+      "ok": true,
+      "value": {
+        "counts": {
+          "accepted": 0,
+          "by_outcome": {
+            "bad": 12,
+            "good": 3,
+            "manual_review": 3,
+            "unknown": 2
+          },
+          "cancelled": 0,
+          "classified": 20,
+          "invalid": 0,
+          "rejected": 0
+        },
+        "by_expected": {
+          "defective": {
+            "bad": 10
+          },
+          "good": {
+            "bad": 2,
+            "good": 3,
+            "manual_review": 3,
+            "unknown": 2
+          }
+        },
+        "agreement": {
+          "defective_accepted": 0,
+          "defective_rejected": 10,
+          "good_accepted": 3,
+          "good_rejected": 2
+        }
+      }
+    }
+  ]
+}
