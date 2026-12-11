@@ -43,6 +43,22 @@ the model sees the board. Among boards at the same orientation it still
 reaches AUROC 0.911, against 0.838 for the AI-only workflow (see
 [reports/results.md](reports/results.md#the-orientation-confound)).
 
+## Planned: calibration and metrology (M7)
+
+The examples above are in image pixels. When M7 (calibration and
+precision metrology) is specified, this showcase gains real calibration
+and metrology examples:
+
+- a calibration from images of a known target, evaluated on held-out
+  views;
+- a part with independently measured dimensions, measured through that
+  calibration with its uncertainty;
+- unit propagation through the existing PCB workflows.
+
+They follow the same rules as here: public licensed data, checksums,
+held-out evaluation and no tuning on evaluation images. The plan and its
+open questions are in [docs/m7-baseline.md](../../docs/m7-baseline.md).
+
 ## Reproducing
 
 Requirements: the release CLI and MCP server with OpenCV and ONNX Runtime

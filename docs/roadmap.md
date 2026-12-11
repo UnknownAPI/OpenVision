@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-12.
 
 ## Milestone 1 — first vertical slice
 
@@ -517,6 +517,10 @@ build and rules: [opencv.md](opencv.md). Statuses as for Milestone 5.
 ## Milestone 6.5 — Deep Learning and AI Inference
 
 Specification: [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md).
+**Merged into `main` on 2026-12-11 (PR #6, merge commit `fcc1616`) with the
+owner's approval**, with the deferrals of 67, 92 and 95 approved; the real-world
+showcase followed (PR #7, merge commit `c5ea3d0`). Next: M7, from
+[m7-baseline.md](m7-baseline.md), once its specification exists.
 Branch `claude/m6.5-deep-learning-inference`, from `main` at `019309f`
 (PR #5 merged with the owner's approval on 2026-12-11). Increments
 M6.5-A–M6.5-M as in the specification; done: M6.5-A (typed tensors, ADR 0046), M6.5-B (backend
