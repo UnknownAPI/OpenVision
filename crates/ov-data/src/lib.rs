@@ -24,6 +24,7 @@ mod query;
 mod run;
 mod snapshot;
 mod store;
+mod transform;
 mod version;
 
 pub use agreement::{
@@ -44,8 +45,8 @@ pub use explore::{
     VectorSource, Vectors,
 };
 pub use export::{EXPORT_FILE, ExportRequest, Exported};
-pub use features::{IMAGE_VALUES, ImageFeatures};
-pub use files::{FolderStore, Result, digest, now};
+pub use features::{IMAGE_VALUES, ImageFeatures, parallel};
+pub use files::{FolderStore, Result, digest, error, now, pretty, read, read_json, replace};
 pub use import::{
     Duplicate, Duplicates, FolderFiles, GroupRule, IMAGE_EXTENSIONS, ImportReport, ImportRequest,
     suggest_format,
@@ -72,6 +73,7 @@ pub use run::{
 };
 pub use snapshot::{Reader, Snapshot, Watch, unwatched};
 pub use store::{Applied, Dataset, NewDataset, SampleChange, UNDO_LIMIT, folder_of, is_dataset};
+pub use transform::{AppliedStep, Recipe, Step, Variation, VariedAnnotations};
 pub use version::{Comparison, FreezeRequest, IntegrityReport, SampleDifference};
 
 use ov_core::{
@@ -98,6 +100,7 @@ impl Extension for DataExtension {
         for contribution in check::contributions()
             .into_iter()
             .chain(formats::contributions())
+            .chain(transform::contributions())
         {
             registrar.register_data(contribution);
         }

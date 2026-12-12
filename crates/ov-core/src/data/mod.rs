@@ -27,7 +27,7 @@ pub use contribution::{
     DataContributions, DataError, DataFiles, DataSink, DatasetFormat, ExportData, ExportReport,
     Finding, FindingLevel, FormatInfo, ImportProblem, ImportedData, ImportedImage, ImportedSample,
     MetricFn, MetricInput, MetricResult, MetricSample, ObjectStore, Parameters, ReportFn, RuleFn,
-    StorageFn, StudyFn, TransformFn, Transformed,
+    StorageFn, StudyFn, TransformEffect, TransformFn, Transformed,
 };
 pub use record::{
     Acceptance, Annotation, AnnotationId, Derivation, FieldValue, Geometry, ImageRef, ImageStorage,

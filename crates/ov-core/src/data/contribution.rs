@@ -343,6 +343,45 @@ pub struct Transformed {
     pub occluded: Vec<Geometry>,
 }
 
+/// What a transformation does to what an image says. An application may
+/// forbid one: mirroring where there is text, colour where the colour is
+/// inspected.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransformEffect {
+    /// Things are elsewhere.
+    Position,
+    /// Things have another direction.
+    Rotation,
+    /// Left and right are exchanged: text and handed parts change.
+    Mirroring,
+    /// Things have another size in pixels.
+    Size,
+    /// Brighter, darker, flatter.
+    Intensity,
+    Colour,
+    /// Fine structure is lost or added.
+    Detail,
+    /// Parts of the scene are no longer seen.
+    Hiding,
+}
+
+impl TransformEffect {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Position => "position",
+            Self::Rotation => "direction",
+            Self::Mirroring => "handedness",
+            Self::Size => "size",
+            Self::Intensity => "intensity",
+            Self::Colour => "colour",
+            Self::Detail => "detail",
+            Self::Hiding => "visibility",
+        }
+    }
+}
+
 pub type RuleFn =
     dyn Fn(&Sample, &AnnotationSchema, Shapes<'_>, &Parameters) -> Vec<Finding> + Send + Sync;
 pub type AnalyzerFn = dyn Fn(AnalysisInput<'_>) -> Result<Analysis, DataError> + Send + Sync;
@@ -395,6 +434,8 @@ pub struct DataContribution {
     pub title: String,
     pub description: String,
     pub parameters: Vec<MetadataField>,
+    /// Of a transformation: what it changes.
+    pub effects: Vec<TransformEffect>,
     kind: Kind,
 }
 
@@ -405,6 +446,7 @@ impl DataContribution {
             title: title.into(),
             description: description.into(),
             parameters: Vec::new(),
+            effects: Vec::new(),
             kind,
         }
     }
@@ -497,6 +539,12 @@ impl DataContribution {
 
     pub fn with_parameters(mut self, parameters: Vec<MetadataField>) -> Self {
         self.parameters = parameters;
+        self
+    }
+
+    /// Says what a transformation changes.
+    pub fn with_effects(mut self, effects: &[TransformEffect]) -> Self {
+        self.effects = effects.to_vec();
         self
     }
 
@@ -687,6 +735,7 @@ impl DataContribution {
             parameters: self.parameters.clone(),
             format: self.as_format(),
             field: self.as_field().cloned(),
+            effects: self.effects.clone(),
             extension: extension.into(),
         }
     }
@@ -713,6 +762,10 @@ pub struct DataContributionDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub field: Option<MetadataField>,
+    /// Of a transformation: what it changes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<TransformEffect>>", optional))]
+    pub effects: Vec<TransformEffect>,
     pub extension: String,
 }
 

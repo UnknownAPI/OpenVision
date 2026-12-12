@@ -230,7 +230,11 @@ pub struct Prompts {
 pub(crate) struct Extra<'a> {
     pub source_image: Option<&'a Image>,
     pub prompts: Option<&'a Prompts>,
+    /// Changes every image of the sample before the workflow gets it.
+    pub vary: Option<&'a Vary<'a>>,
 }
+
+type Vary<'a> = dyn Fn(&Image) -> Result<Image> + Sync + 'a;
 
 /// What a caller provides for runs: limits and what nodes act on.
 #[derive(Clone, Default)]
@@ -497,12 +501,23 @@ impl PreparedWorkflow {
                     );
                 };
                 if ty.is(&core_types::STRING) {
+                    if extra.vary.is_some() {
+                        return error(
+                            "unsupported-transform",
+                            "the workflow reads image files itself; a changed image can only go \
+                             to an input of type `core.image`",
+                        );
+                    }
                     // Relative paths are resolved against the workflow.
                     let file = reader.verify_image(image)?;
                     let file = std::path::absolute(&file).unwrap_or(file);
                     Value::from(file.to_string_lossy().as_ref())
                 } else {
-                    Value::Image(reader.pixels(image)?)
+                    let pixels = reader.pixels(image)?;
+                    Value::Image(match extra.vary {
+                        Some(vary) => vary(&pixels)?,
+                        None => pixels,
+                    })
                 }
             }
             InputSource::SourceImage => match extra.source_image {
@@ -625,6 +640,40 @@ impl PreparedWorkflow {
             &Extra::default(),
             |t| sample(t),
             finish,
+        )
+    }
+
+    /// Like [`PreparedWorkflow::each`], with every image changed before the
+    /// workflow gets it. The time the change takes is not part of the run.
+    pub fn each_varied<T: Sync, R: Send>(
+        &self,
+        reader: &Reader,
+        items: &[T],
+        watch: &Watch<'_>,
+        sample: impl Fn(&T) -> Result<Arc<Sample>> + Sync,
+        vary: impl Fn(&T, &Image) -> Result<Image> + Sync,
+        finish: impl Fn(&T, Result<(Arc<Sample>, SampleRun)>) -> R + Sync,
+    ) -> Result<Vec<R>> {
+        drop(self.executor()?);
+        crate::features::parallel_with(
+            items,
+            self.workers,
+            watch,
+            || self.executor(),
+            |executor, item| {
+                let change = |image: &Image| vary(item, image);
+                let extra = Extra {
+                    vary: Some(&change),
+                    ..Extra::default()
+                };
+                let run = sample(item).and_then(|s| match executor {
+                    Ok(e) => self
+                        .run(e, reader, &s, &extra, watch.cancel)
+                        .map(|run| (s, run)),
+                    Err(e) => Err(e.clone()),
+                });
+                finish(item, run)
+            },
         )
     }
 

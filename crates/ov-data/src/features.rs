@@ -352,7 +352,7 @@ impl ImageFeatures {
 
 /// Does `work` for every item on several threads; the results keep the
 /// order of the items.
-pub(crate) fn parallel<T: Sync, R: Send>(
+pub fn parallel<T: Sync, R: Send>(
     items: &[T],
     watch: &Watch<'_>,
     work: impl Fn(&T) -> R + Sync,

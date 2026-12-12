@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 
 pub type Result<T> = std::result::Result<T, DataError>;
 
-pub(crate) fn error<T>(code: &str, message: impl Into<String>) -> Result<T> {
+pub fn error<T>(code: &str, message: impl Into<String>) -> Result<T> {
     Err(DataError::new(code, message))
 }
 
@@ -66,7 +66,7 @@ fn timestamp(seconds: u64, millis: u32) -> String {
 }
 
 /// Writes a whole file so that a reader sees the old one or the new one.
-pub(crate) fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
+pub fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).map_err(io(folder, "create"))?;
     }
@@ -87,11 +87,11 @@ pub(crate) fn unique() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-pub(crate) fn read(path: &Path) -> Result<Vec<u8>> {
+pub fn read(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).map_err(io(path, "read"))
 }
 
-pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
+pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
     parse(&read(path)?, &path.display().to_string())
 }
 
@@ -104,7 +104,7 @@ pub(crate) fn json<T: Serialize>(value: &T) -> Result<Vec<u8>> {
     serde_json::to_vec(value).map_err(|e| DataError::new("internal", e.to_string()))
 }
 
-pub(crate) fn pretty<T: Serialize>(value: &T) -> Result<Vec<u8>> {
+pub fn pretty<T: Serialize>(value: &T) -> Result<Vec<u8>> {
     let mut bytes =
         serde_json::to_vec_pretty(value).map_err(|e| DataError::new("internal", e.to_string()))?;
     bytes.push(b'\n');

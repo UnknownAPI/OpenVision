@@ -35,7 +35,17 @@ pub fn overlap(
         if first.is_empty() || second.is_empty() {
             return Ok(None);
         }
-        if let ([first], [second]) = (first.as_slice(), second.as_slice()) {
+        // What lies beyond the image cannot be seen and does not count.
+        let inside = |o: &[Vec<[f64; 2]>]| {
+            o.iter().flatten().all(|[x, y]| {
+                *x >= 0.0 && *y >= 0.0 && *x <= f64::from(width) && *y <= f64::from(height)
+            })
+        };
+        if let ([first], [second], true) = (
+            first.as_slice(),
+            second.as_slice(),
+            inside(&first) && inside(&second),
+        ) {
             if let Ok(found) = convex_iou(first, second) {
                 return Ok(found.value());
             }
