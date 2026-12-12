@@ -840,7 +840,7 @@ only.
 | 61 | Annotation coordinate mappings are correct. | done (Windows local) | `draws a rectangle with one gesture as one change, in pixels of the image`; crops and frames in `workflow_tests`; CI at real scale |
 | 62 | Annotation validation produces useful diagnostics. | done (Windows local) | `checks_say_what_is_wrong_and_can_be_told_what_matters`, `what_cannot_be_an_annotation_is_refused` |
 | 63 | Large-image annotation behavior is measured. | done (Windows local) | 4096 × 3000: stroke 18 ms, corner of a polygon with 848 points 38 ms, drawing 27 ms in the service ([benchmark-results.md](benchmark-results.md)); the time the window needs to paint was not measured |
-| 64 | Built-application annotation E2E is verified through CI. | unverified | `e2e/dataset-studio.mjs` drives the built application in CI; see the last run in [handoff.md](handoff.md) |
+| 64 | Built-application annotation E2E is verified through CI. | done (Windows CI) | `e2e/dataset-studio.mjs`: 34 checks in CI run 49032908656 on `ee6499e` |
 | 65 | Extension-defined annotation contributions are demonstrated. | done (Windows local) | `an_annulus_is_drawn_and_edited_with_handles`, `an_extension_takes_part_in_datasets_and_studies`: type, check, field, metric, analysis, transformation, report |
 | 66 | Classical vision annotation proposals work. | done (Windows local) | `blobs_become_proposals_that_a_person_accepts`; 861 capsules in demonstration A; CI |
 | 67 | Deep-learning annotation proposals work. | done (Windows local) | Learned areas in demonstration A (ONNX Runtime, SqueezeNet features): 19 on 19 pictures |
@@ -895,8 +895,8 @@ only.
 | 116 | Independent extension contributions use public contracts. | done (Windows local) | `ov-ext-example` depends on `ov-core` only: `an_extension_takes_part_in_datasets_and_studies` |
 | 117 | CLI and actual MCP protocol verification pass. | done (Windows local) | `crates/ov-cli/tests/data.rs`; `crates/ov-mcp/tests/data.rs` through the protocol: `an_agent_proposes_evaluates_and_leaves_decisions_to_people`, `files_outside_the_roots_are_out_of_reach` |
 | 118 | Real-world demonstrations and representative benchmarks are documented. | done (Windows local) | `examples/dataset-validation` (README, results), [benchmark-results.md](benchmark-results.md) |
-| 119 | Final regression tests and required CI pass on the actual final commit. | unverified | waits for the final commit |
-| 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | partial | with the final commit |
+| 119 | Final regression tests and required CI pass on the actual final commit. | done (local and CI) | All commands locally and CI run 49032908656 (14 of 14 jobs) on the last code, `ee6499e`; the run on the head, which only adds documents, is named in PR #9 |
+| 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | done | [m8-acceptance-review.md](m8-acceptance-review.md), this table, [handoff.md](handoff.md), PR #9 |
 
 ## Later milestones
 

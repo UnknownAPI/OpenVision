@@ -21,7 +21,10 @@ production.
 
 ## Summary
 
-@SUMMARY@
+| Status | Count | Criteria |
+| --- | ---: | --- |
+| Done | 119 | all but the following |
+| Blocked | 1 | 71: needs a download the owner has to allow |
 
 ## Interactive segmentation
 
@@ -103,4 +106,26 @@ project.
 
 ## Verification
 
-@VERIFICATION@
+Windows 11, 2026-12-12. Rust on `eaf48a1`; after it only the desktop, its
+scenarios and documents changed. Frontend on `ee6499e`.
+
+| What | Result |
+| --- | --- |
+| `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace` | 1243 passed, 0 failed, 1 ignored (it only prints a comparison) |
+| `pnpm check`, `pnpm test`, `pnpm build` | clean; 374 tests in 44 files passed |
+| Example suites without native libraries | 23 of 23 passed |
+| `ov-opencv` with OpenCV 4.14.0 | 344 tests passed, clippy clean |
+| `ov-onnx` with ONNX Runtime; hybrid tests | 18 and 7 passed |
+| `ov-mcp` with OpenCV | 49 passed |
+| Suites with OpenCV and ONNX Runtime | 22 of 22 passed |
+
+**Desktop.** The built application is driven in CI only, as the owner asked.
+Run 49032908656 on `ee6499e`: 14 of 14 jobs; `dataset-studio.mjs` passed with 34
+checks, `hidpi.mjs` with 109. Its first complete run found a fault, now fixed: a
+dataset opened again stayed in the editor instead of showing its samples.
+Nobody has looked at the screenshots CI made.
+
+**Correction.** Reports before `93b3e73` said that CI ran `calibration.mjs` and
+`inference.mjs`. It did not. Since then a test fails when a scenario of
+`pnpm e2e` is missing in CI.
